@@ -6,8 +6,8 @@ using Xunit;
 namespace Sebreiro.CodeRules.Analyzers.Tests;
 
 /// <summary>
-/// In-memory proofs of SCR0001: a positional argument fails, a named one passes, and each exemption agreed in the
-/// 01-06 spike (E1, E2, E3, E4, E5, E7, E10) passes, while the dropped candidates (E6, E8, E9) still fail.
+/// In-memory proofs of SCR0001: a positional argument fails, a named one passes, and each exemption
+/// (E1, E2, E3, E4, E5, E7, E10) passes, while the candidates that were not accepted (E6, E8, E9) still fail.
 /// </summary>
 public sealed class NamedArgumentAnalyzerTests
 {

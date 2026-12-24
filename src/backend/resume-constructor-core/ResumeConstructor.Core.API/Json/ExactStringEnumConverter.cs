@@ -7,10 +7,10 @@ using System.Text.Json.Serialization;
 namespace ResumeConstructor.Core.API.Json;
 
 /// <summary>
-/// Reads and writes an enum only as the exact names pinned with <see cref="JsonStringEnumMemberNameAttribute"/>
-///. Reading accepts a JSON string that equals a pinned name, compared ordinally: no numbers, no case
-/// folding, no trimming and no comma-joined values. The member with value 0, <c>Unknown</c>, is never read and
-/// never written.
+/// Reads and writes an enum only as the exact names pinned with <see cref="JsonStringEnumMemberNameAttribute"/>,
+/// as a value and as the key of a dictionary. Reading accepts a JSON string that equals a pinned name, compared
+/// ordinally: no numbers, no case folding, no trimming and no comma-joined values. The member with value 0,
+/// <c>Unknown</c>, is never read and never written.
 /// </summary>
 /// <typeparam name="TEnum">The enum type.</typeparam>
 internal sealed class ExactStringEnumConverter<TEnum> : JsonConverter<TEnum>
@@ -37,7 +37,35 @@ internal sealed class ExactStringEnumConverter<TEnum> : JsonConverter<TEnum>
                     message: $"A {typeof(TEnum).Name} value is a JSON string, but the token is {reader.TokenType}.");
         }
 
-        string? name = reader.GetString();
+        return MemberOf(name: reader.GetString());
+    }
+
+    /// <inheritdoc />
+    public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options)
+    {
+        writer.WriteStringValue(value: NameOf(member: value));
+    }
+
+    /// <inheritdoc />
+    public override TEnum ReadAsPropertyName(
+            ref Utf8JsonReader reader,
+            Type typeToConvert,
+            JsonSerializerOptions options)
+    {
+        return MemberOf(name: reader.GetString());
+    }
+
+    /// <inheritdoc />
+    public override void WriteAsPropertyName(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options)
+    {
+        writer.WritePropertyName(propertyName: NameOf(member: value));
+    }
+
+    private readonly Dictionary<string, TEnum> _membersByName = new(comparer: StringComparer.Ordinal);
+    private readonly Dictionary<TEnum, string> _namesByMember = [];
+
+    private TEnum MemberOf(string? name)
+    {
         if (name is null || !_membersByName.TryGetValue(key: name, value: out TEnum member))
         {
             throw new JsonException(message: $"'{name}' is not a {typeof(TEnum).Name} value.");
@@ -46,20 +74,16 @@ internal sealed class ExactStringEnumConverter<TEnum> : JsonConverter<TEnum>
         return member;
     }
 
-    /// <inheritdoc />
-    public override void Write(Utf8JsonWriter writer, TEnum value, JsonSerializerOptions options)
+    private string NameOf(TEnum member)
     {
-        if (!_namesByMember.TryGetValue(key: value, value: out string? name))
+        if (!_namesByMember.TryGetValue(key: member, value: out string? name))
         {
-            throw new JsonException(message: $"{typeof(TEnum).Name} value '{value}' is not written to JSON; "
+            throw new JsonException(message: $"{typeof(TEnum).Name} value '{member}' is not written to JSON; "
                     + "Unknown and undeclared values are never sent.");
         }
 
-        writer.WriteStringValue(value: name);
+        return name;
     }
-
-    private readonly Dictionary<string, TEnum> _membersByName = new(comparer: StringComparer.Ordinal);
-    private readonly Dictionary<TEnum, string> _namesByMember = [];
 
     private void AddMember(FieldInfo field)
     {

@@ -9,7 +9,8 @@ a browser app that talks to it only over HTTP.
 | Frontend | One static single-page app in TypeScript and React, built by Vite | [Frontend index](../../src/frontend/AGENTS.md), [app docs](../../src/frontend/user-app/docs/README.md) |
 
 The contract between them is the HTTP API. Its DTOs, enums and routes live in the backend project
-`ResumeConstructor.Core.API.Abstractions`; the frontend reads an OpenAPI contract and generates its client from it.
+`ResumeConstructor.Core.API.Abstractions`. The frontend generates its client from an OpenAPI file it keeps in its
+own `contract/` folder. The backend does not publish an OpenAPI document yet, so nothing compares the two yet.
 Neither part imports code of the other.
 
 ## Repository-wide docs

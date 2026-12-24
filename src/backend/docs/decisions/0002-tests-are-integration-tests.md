@@ -29,4 +29,4 @@ class; [testing](../testing.md#when-persistence-arrives) describes that harness.
   template keeps the run short.
 - Code that is hard to reach through the host is a signal to check the design first; testing it directly in the
   integration test project is allowed.
-- The database harness needs Docker on the machine that runs the tests.
+- The database harness, once it is built, needs Docker on the machine that runs the tests.

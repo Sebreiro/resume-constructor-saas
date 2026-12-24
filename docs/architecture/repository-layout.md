@@ -39,7 +39,8 @@ fits, add the line in the same change.
 - A backend service is one folder under `src/backend/` in kebab-case, holding one solution. Its projects are
   PascalCase and named `<Product>.<Service>.<Layer>`; the folder, the project file and the root namespace share
   that name.
-- Inside a .NET project, folders are PascalCase and group code by feature. A folder name is a namespace segment.
+- Inside a .NET project, folders are PascalCase and group code by feature. A folder name is a namespace segment;
+  [code architecture](../../src/backend/docs/code-architecture.md#folders-and-namespaces) names the checks.
 - A reusable .NET project that knows nothing about the product goes under the solution's `packages/` folder and is
   named `Sebreiro.<Name>`.
 - A frontend app is one folder under `src/frontend/` in kebab-case. Inside it every file and folder is kebab-case,

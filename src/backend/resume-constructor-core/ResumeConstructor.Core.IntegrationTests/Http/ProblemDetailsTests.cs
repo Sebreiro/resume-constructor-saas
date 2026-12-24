@@ -4,8 +4,6 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
@@ -21,7 +19,7 @@ namespace ResumeConstructor.Core.IntegrationTests.Http;
 
 /// <summary>
 /// Proofs that every error is an RFC 9457 ProblemDetails body with a <c>traceId</c>, and no body holds exception
-/// text, in Development and in Production. The throwing middleware exists only in these tests, so the production
+/// text, in Development and in Production. The throwing middleware exists only in the tests, so the production
 /// host still has exactly one route.
 /// </summary>
 public sealed class ProblemDetailsTests
@@ -52,7 +50,7 @@ public sealed class ProblemDetailsTests
     [Fact]
     public async Task UnhandledException_InDevelopment_Returns500WithoutExceptionText()
     {
-        ErrorResult result = await GetAsync(path: ThrowPath, environment: Environments.Development);
+        ErrorResult result = await GetAsync(path: ThrowingRoute.Path, environment: Environments.Development);
 
         ShouldBeProblemWithoutExceptionText(result: result);
     }
@@ -65,7 +63,7 @@ public sealed class ProblemDetailsTests
     [Fact]
     public async Task UnhandledException_InProduction_Returns500WithoutExceptionText()
     {
-        ErrorResult result = await GetAsync(path: ThrowPath, environment: Environments.Production);
+        ErrorResult result = await GetAsync(path: ThrowingRoute.Path, environment: Environments.Production);
 
         ShouldBeProblemWithoutExceptionText(result: result);
     }
@@ -88,8 +86,6 @@ public sealed class ProblemDetailsTests
     }
 
     private const string ProblemMediaType = "application/problem+json";
-    private const string ThrowPath = "/test/throw";
-    private const string SecretExceptionText = "SECRET-EXCEPTION-TEXT";
     private const string ThrowInRoutingHeader = "X-Test-Throw-In-Routing";
 
     private static async Task<ErrorResult> GetAsync(string path, string environment, bool throwInRouting = false)
@@ -121,10 +117,10 @@ public sealed class ProblemDetailsTests
         result.StatusCode.ShouldBe(expected: HttpStatusCode.InternalServerError);
         result.MediaType.ShouldBe(expected: ProblemMediaType);
         TraceId(body: result.Body).ShouldNotBeNullOrWhiteSpace();
-        result.Body.ShouldNotContain(expected: SecretExceptionText, caseSensitivity: Case.Insensitive);
+        result.Body.ShouldNotContain(expected: ThrowingRoute.ExceptionText, caseSensitivity: Case.Insensitive);
         result.Body.ShouldNotContain(expected: nameof(InvalidOperationException), caseSensitivity: Case.Insensitive);
         result.Body.ShouldNotContain(expected: "Exception", caseSensitivity: Case.Insensitive);
-        result.Body.ShouldNotContain(expected: nameof(ThrowingMiddleware), caseSensitivity: Case.Insensitive);
+        result.Body.ShouldNotContain(expected: nameof(ThrowingRoute), caseSensitivity: Case.Insensitive);
         result.Body.ShouldNotContain(expected: "   at ", caseSensitivity: Case.Sensitive);
     }
 
@@ -138,7 +134,7 @@ public sealed class ProblemDetailsTests
 
     private static void AddThrowingMiddleware(IServiceCollection services)
     {
-        services.AddTransient<IStartupFilter, ThrowingStartupFilter>();
+        ThrowingRoute.AddTo(services: services);
         services.AddSingleton<MatcherPolicy, ThrowingMatcherPolicy>();
     }
 
@@ -158,23 +154,6 @@ public sealed class ProblemDetailsTests
         internal string Body { get; }
     }
 
-    private sealed class ThrowingStartupFilter : IStartupFilter
-    {
-        public Action<IApplicationBuilder> Configure(Action<IApplicationBuilder> next)
-        {
-            return builder =>
-            {
-                next(builder);
-                builder.Use(middleware: CreateThrowingMiddleware);
-            };
-        }
-
-        private static RequestDelegate CreateThrowingMiddleware(RequestDelegate next)
-        {
-            return new ThrowingMiddleware(next: next).InvokeAsync;
-        }
-    }
-
     private sealed class ThrowingMatcherPolicy : MatcherPolicy, IEndpointSelectorPolicy
     {
         public override int Order => 0;
@@ -188,30 +167,10 @@ public sealed class ProblemDetailsTests
         {
             if (httpContext.Request.Headers.ContainsKey(key: ThrowInRoutingHeader))
             {
-                throw new InvalidOperationException(message: SecretExceptionText);
+                throw new InvalidOperationException(message: ThrowingRoute.ExceptionText);
             }
 
             return Task.CompletedTask;
         }
-    }
-
-    private sealed class ThrowingMiddleware
-    {
-        internal ThrowingMiddleware(RequestDelegate next)
-        {
-            _next = next;
-        }
-
-        internal Task InvokeAsync(HttpContext context)
-        {
-            if (context.Request.Path.Equals(other: ThrowPath, comparisonType: StringComparison.Ordinal))
-            {
-                throw new InvalidOperationException(message: SecretExceptionText);
-            }
-
-            return _next(context);
-        }
-
-        private readonly RequestDelegate _next;
     }
 }

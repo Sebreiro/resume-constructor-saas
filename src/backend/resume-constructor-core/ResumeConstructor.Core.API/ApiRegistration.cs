@@ -31,13 +31,15 @@ public static class ApiRegistration
     }
 
     /// <summary>
-    /// Adds the HTTP layer's middleware and maps its endpoints. Every response writes one request log line. An
-    /// unhandled exception becomes a 500 ProblemDetails, and an empty error response, such as a 404 for an unknown
-    /// path, becomes a ProblemDetails body, never with exception text. The exception handler and the status-code
-    /// pages come first and routing is added explicitly after them, so the handler also wraps the routing
-    /// middleware; request logging comes after routing, so it sees each endpoint's logging metadata. The only
-    /// endpoint is the health endpoint at <see cref="ApiRoutes.Health"/>, which writes the health body, answers 200
-    /// for Healthy and Degraded and 503 for Unhealthy, and writes no request log line.
+    /// Adds the HTTP layer's middleware and maps its endpoints. An unhandled exception becomes a 500
+    /// ProblemDetails, and an empty error response, such as a 404 for an unknown path, becomes a ProblemDetails
+    /// body, never with exception text. The exception handler and the status-code pages come first and routing is
+    /// added explicitly after them, so the handler also wraps the routing middleware. Request logging comes after
+    /// routing, so it sees each endpoint's logging metadata, and a second exception handler comes after request
+    /// logging, so the request log line of a failed endpoint says 500. A request that fails inside routing is
+    /// answered by the first handler and writes no request log line. The only endpoint is the health endpoint at
+    /// <see cref="ApiRoutes.Health"/>, which writes the health body, answers 200 for Healthy and Degraded and 503
+    /// for Unhealthy, and writes no request log line.
     /// </summary>
     /// <param name="app">The application to map the endpoints on.</param>
     /// <returns>The same application, so that calls can be chained.</returns>
@@ -47,6 +49,7 @@ public static class ApiRegistration
         app.UseStatusCodePages();
         app.UseRouting();
         app.UseHttpLogging();
+        app.UseExceptionHandler();
         app.MapHealthChecks(pattern: ApiRoutes.Health, options: CreateHealthCheckOptions())
                 .WithHttpLogging(loggingFields: HttpLoggingFields.None);
         return app;

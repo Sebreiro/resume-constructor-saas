@@ -15,12 +15,14 @@ A SaaS for building resumes: a .NET 10 backend and a React single-page app, in o
 | `tools/node-setup/` | Scripts that give GSD a local Node after cloning |
 | `.claude/`, `.codex/` | The GSD planning tool, committed for Claude Code and Codex |
 | `global.json` | The pinned .NET SDK and the test runner |
-| `.editorconfig` | The text conventions of every file: UTF-8, LF, four spaces |
+| `.editorconfig` | The text conventions: UTF-8, LF, and four spaces, or two in project, JSON and YAML files and in the frontend app |
 
 ## Build and run
 
-You need the .NET SDK named in `global.json`, and for the frontend the Node version in
-`src/frontend/user-app/.node-version` with the pnpm version in its `package.json`.
+You need the .NET SDK named in `global.json`; a newer patch of the same feature band also works. The frontend
+needs exactly the Node version in `src/frontend/user-app/.node-version` and the pnpm version in the
+`packageManager` field of its `package.json`, and its `check:toolchain` script fails on any other. With that Node
+installed, `corepack enable pnpm` provides that pnpm.
 
 Backend, from the repository root:
 

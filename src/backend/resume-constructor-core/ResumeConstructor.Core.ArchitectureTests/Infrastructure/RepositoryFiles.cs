@@ -65,7 +65,9 @@ internal static class RepositoryFiles
         }
 
         string current = Root;
-        foreach (string segment in relative.Split(separator: _separators))
+        foreach (string segment in relative.Split(
+                separator: _separators,
+                options: StringSplitOptions.RemoveEmptyEntries))
         {
             if (!Directory.Exists(path: current) || !HasEntry(directory: current, name: segment))
             {

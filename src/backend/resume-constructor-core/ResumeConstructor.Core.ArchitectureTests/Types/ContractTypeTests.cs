@@ -10,35 +10,65 @@ using Xunit;
 namespace ResumeConstructor.Core.ArchitectureTests.Types;
 
 /// <summary>
-/// Proofs of the type rules of the HTTP contract project: its classes are request and response DTOs that are set
-/// only through their constructors, and its enums are extensible and have pinned wire names.
+/// Proofs of the type rules of the HTTP contract project: it holds only request and response DTOs that are set
+/// through their constructors, enums that are extensible and have pinned wire names, and constants.
 /// </summary>
 public sealed class ContractTypeTests
 {
     /// <summary>
-    /// Every public class of the contract project that is not static is named <c>*RequestDto</c> or
-    /// <c>*ResponseDto</c>.
+    /// Every public type of the contract project is a class named <c>*RequestDto</c> or <c>*ResponseDto</c>, an
+    /// enum, or a static class whose public members are all constants. A struct, an interface, a delegate or a
+    /// class with behaviour is not part of the contract.
     /// </summary>
     [Fact]
-    public void Classes_InTheContractProject_AreRequestOrResponseDtos()
+    public void Types_InTheContractProject_AreDtosEnumsOrConstantHolders()
     {
-        DataClasses()
-                .Where(predicate: type => !_dtoSuffixes.Any(predicate: suffix => type.Name.EndsWith(
-                        value: suffix,
-                        comparisonType: StringComparison.Ordinal)))
+        ContractTypes()
+                .Where(predicate: type => !type.IsEnum && !IsDto(type: type) && !IsConstantHolder(type: type))
                 .Select(selector: type => type.FullName)
                 .ShouldBeEmpty();
     }
 
-    /// <summary>No DTO of the contract project has a public setter; its constructor sets every property.</summary>
+    /// <summary>No DTO of the contract project has a public field or a property with a public setter.</summary>
     [Fact]
-    public void Properties_OfContractDtos_HaveNoPublicSetter()
+    public void Members_OfContractDtos_AreNotPubliclySettable()
     {
-        DataClasses()
-                .SelectMany(
-                        collectionSelector: type => type.GetProperties().Where(predicate: HasPublicSetter),
-                        resultSelector: (type, property) => $"{type.FullName}.{property.Name}")
-                .ShouldBeEmpty();
+        List<string> wrong = [];
+        foreach (Type type in ContractTypes().Where(predicate: IsDto))
+        {
+            wrong.AddRange(collection: type.GetProperties()
+                    .Where(predicate: property => property.SetMethod is { IsPublic: true })
+                    .Select(selector: property => $"{type.FullName}.{property.Name}: a public setter"));
+            wrong.AddRange(collection: type.GetFields()
+                    .Select(selector: field => $"{type.FullName}.{field.Name}: a public field"));
+        }
+
+        wrong.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// Every DTO of the contract project has exactly one public constructor, and that constructor has a parameter
+    /// for every public property, so a DTO cannot be created half set.
+    /// </summary>
+    [Fact]
+    public void Constructors_OfContractDtos_TakeEveryProperty()
+    {
+        List<string> wrong = [];
+        foreach (Type type in ContractTypes().Where(predicate: IsDto))
+        {
+            ConstructorInfo[] constructors = type.GetConstructors();
+            if (constructors.Length != 1)
+            {
+                wrong.Add(item: $"{type.FullName}: {constructors.Length} public constructors");
+                continue;
+            }
+
+            wrong.AddRange(collection: type.GetProperties()
+                    .Where(predicate: property => !HasParameter(constructor: constructors[0], name: property.Name))
+                    .Select(selector: property => $"{type.FullName}.{property.Name}: no constructor parameter"));
+        }
+
+        wrong.ShouldBeEmpty();
     }
 
     /// <summary>
@@ -65,20 +95,43 @@ public sealed class ContractTypeTests
         wrong.ShouldBeEmpty();
     }
 
+    private const BindingFlags DeclaredPublic =
+            BindingFlags.Public | BindingFlags.Static | BindingFlags.Instance | BindingFlags.DeclaredOnly;
+
     private static readonly string[] _dtoSuffixes = ["RequestDto", "ResponseDto"];
 
     private static Type[] ContractTypes()
     {
-        return typeof(ApiRoutes).Assembly.GetExportedTypes();
+        Type[] types = typeof(ApiRoutes).Assembly.GetExportedTypes();
+        types.ShouldNotBeEmpty();
+        return types;
     }
 
-    private static IEnumerable<Type> DataClasses()
+    private static bool IsDto(Type type)
     {
-        return ContractTypes().Where(predicate: type => type.IsClass && !(type.IsAbstract && type.IsSealed));
+        return type.IsClass
+                && !type.IsAbstract
+                && _dtoSuffixes.Any(predicate: suffix => type.Name.EndsWith(
+                        value: suffix,
+                        comparisonType: StringComparison.Ordinal));
     }
 
-    private static bool HasPublicSetter(PropertyInfo property)
+    private static bool IsConstantHolder(Type type)
     {
-        return property.SetMethod is { IsPublic: true };
+        return type.IsClass
+                && type.IsAbstract
+                && type.IsSealed
+                && type.GetMembers(bindingAttr: DeclaredPublic).All(predicate: member => member is FieldInfo
+                {
+                    IsLiteral: true,
+                });
+    }
+
+    private static bool HasParameter(ConstructorInfo constructor, string name)
+    {
+        return constructor.GetParameters().Any(predicate: parameter => string.Equals(
+                a: parameter.Name,
+                b: name,
+                comparisonType: StringComparison.OrdinalIgnoreCase));
     }
 }

@@ -32,18 +32,45 @@ internal sealed partial class MarkdownDocument
     {
         string directory = Path.GetDirectoryName(path: FilePath)
                 ?? throw new InvalidOperationException(message: $"The document {FilePath} has no folder.");
-        string prose = CodeSpan().Replace(
-                input: FencedCode().Replace(input: Text, replacement: string.Empty),
-                replacement: string.Empty);
         return
         [
-            .. Link().Matches(input: prose)
+            .. Link().Matches(input: Prose())
                     .Select(selector: match => match.Groups[groupname: "target"].Value)
                     .Where(predicate: IsRelative)
                     .Select(selector: target => Path.GetFullPath(
                             path: Uri.UnescapeDataString(stringToUnescape: target.Split(separator: '#')[0]),
                             basePath: directory)),
         ];
+    }
+
+    /// <summary>
+    /// Finds the links that <see cref="LinkedPaths"/> cannot read, so that a test can fail on them instead of
+    /// leaving them unchecked: a link that is not a plain inline link, such as a link around an image, a target
+    /// with a title in single quotes or a target in angle brackets with a space; a reference-style link
+    /// definition; an HTML link; and a target written with a backslash.
+    /// </summary>
+    /// <returns>The lines that hold such a link, trimmed.</returns>
+    internal IReadOnlyList<string> UnreadLinks()
+    {
+        string prose = Prose();
+        IEnumerable<string> backslashes = Link().Matches(input: prose)
+                .Where(predicate: match => match.Groups[groupname: "target"].Value.Contains(value: '\\'))
+                .Select(selector: match => match.Value);
+        IEnumerable<string> unread = Link().Replace(input: prose, replacement: string.Empty)
+                .Split(separator: '\n')
+                .Where(predicate: line => UnreadLink().IsMatch(input: line))
+                .Select(selector: line => line.Trim());
+        return [.. backslashes, .. unread];
+    }
+
+    /// <summary>
+    /// Finds the <c>@path</c> imports outside code blocks and code spans: an <c>@</c> at the start of a line or
+    /// after a space or a bracket, followed by a path.
+    /// </summary>
+    /// <returns>The imports, as written.</returns>
+    internal IReadOnlyList<string> Imports()
+    {
+        return [.. Import().Matches(input: Prose()).Select(selector: match => match.Value.Trim())];
     }
 
     /// <summary>Finds the text of a second-level section, from its heading to the next heading of that level.</summary>
@@ -68,6 +95,13 @@ internal sealed partial class MarkdownDocument
         return string.Join(separator: '\n', values: body);
     }
 
+    private string Prose()
+    {
+        return CodeSpan().Replace(
+                input: FencedCode().Replace(input: Text, replacement: string.Empty),
+                replacement: string.Empty);
+    }
+
     private static bool IsRelative(string target)
     {
         return !target.Contains(value: "://", comparisonType: StringComparison.Ordinal)
@@ -83,4 +117,10 @@ internal sealed partial class MarkdownDocument
 
     [GeneratedRegex("""\[[^\]]*\]\(\s*<?(?<target>[^)\s>]+)>?(\s+"[^"]*")?\s*\)""", RegexOptions.ExplicitCapture, 5000)]
     private static partial Regex Link();
+
+    [GeneratedRegex("""\]\(|^\s*\[[^\]]+\]:\s|<a\s[^>]*href""", RegexOptions.ExplicitCapture, 5000)]
+    private static partial Regex UnreadLink();
+
+    [GeneratedRegex("""(^|[\s(\[])@[A-Za-z0-9_~./-]+""", RegexOptions.ExplicitCapture | RegexOptions.Multiline, 5000)]
+    private static partial Regex Import();
 }

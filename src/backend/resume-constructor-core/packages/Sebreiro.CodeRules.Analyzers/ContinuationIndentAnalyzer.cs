@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.Text;
 namespace Sebreiro.CodeRules.Analyzers;
 
 /// <summary>
-/// SCR0009: a continuation line of an agreed kind (plan 01-06 <c>## Agreed</c>) is indented 8 spaces past the line
+/// SCR0009: a continuation line of an agreed kind is indented 8 spaces past the line
 /// it continues. Only the first token of a physical line is checked, and only when it is one of these:
 /// <list type="bullet">
 /// <item>the first token of a wrapped argument, attribute argument or parameter: 8 past the line holding the

@@ -30,7 +30,7 @@ imports only that file.
 - `e2e/`: Playwright browser tests and their fixtures, run on Chromium, Firefox and WebKit.
 - `tooling/`: the app's own check scripts, run by the package scripts, and their proofs.
 - `proofs/`: the known-bad and clean samples the tooling proofs run the checks against.
-- `docs/`: this page and the decision records.
+- `docs/`: this page, the rules (`rules.md`), the rule matrix (`rule-matrix.md`) and the decision records.
 
 Tests live in two places. A component test sits beside the file it tests (`button.tsx` and
 `button.test.tsx`). A browser test that opens the whole app lives in `e2e/`, and every e2e test imports `test`

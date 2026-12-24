@@ -6,14 +6,14 @@ namespace ResumeConstructor.Core.CompositionRoot.Hosting;
 internal static partial class HostingLog
 {
     /// <summary>The event id of the startup line that names the environment.</summary>
-    internal const int ServiceStartedEventId = 1000;
+    internal const int ServiceStartingEventId = 1000;
 
-    /// <summary>Logs that the service started, with its environment name.</summary>
+    /// <summary>Logs that the service is starting, with its environment name, before it binds its address.</summary>
     /// <param name="logger">The logger to write to.</param>
     /// <param name="environment">The hosting environment name.</param>
     [LoggerMessage(
-            EventId = ServiceStartedEventId,
+            EventId = ServiceStartingEventId,
             Level = LogLevel.Information,
-            Message = "ResumeConstructor API started in the {Environment} environment")]
-    internal static partial void ServiceStarted(ILogger logger, string environment);
+            Message = "ResumeConstructor API is starting in the {Environment} environment")]
+    internal static partial void ServiceStarting(ILogger logger, string environment);
 }

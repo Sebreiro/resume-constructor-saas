@@ -6,7 +6,9 @@ using Xunit;
 
 namespace ResumeConstructor.Core.ArchitectureTests.Documentation;
 
-/// <summary>Proofs that the documents of the repository link only to files that exist.</summary>
+/// <summary>
+/// Proofs that the documents of the repository link only to files that exist, in a form the checks can read.
+/// </summary>
 public sealed class MarkdownLinkTests
 {
     /// <summary>
@@ -26,6 +28,24 @@ public sealed class MarkdownLinkTests
         }
 
         broken.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// Every link of every document is written in the one form the checks read, a plain inline link with forward
+    /// slashes, so no link is left out of the checks without anyone noticing.
+    /// </summary>
+    [Fact]
+    public void Links_InEveryDocument_AreWrittenInTheFormTheChecksRead()
+    {
+        List<string> unread = [];
+        foreach (string file in RepositoryFiles.Find(directory: RepositoryFiles.Root, pattern: "*.md"))
+        {
+            var document = new MarkdownDocument(filePath: file);
+            unread.AddRange(collection: document.UnreadLinks()
+                    .Select(selector: line => $"{RepositoryFiles.Relative(path: file)}: {line}"));
+        }
+
+        unread.ShouldBeEmpty();
     }
 
     private static string Describe(string file, string target)

@@ -15,8 +15,8 @@ profile, which starts the API on `http://localhost:5080`.
 ## Rules
 
 - It holds no product logic: only hosting, configuration and the order of the registrations.
-- It is the only project that may resolve services from `IServiceProvider`; the layer ban list is not applied
-  to it.
+- It is the only production project that may resolve services from `IServiceProvider`; the layer ban list is not
+  applied to it.
 - Its log messages are source-generated in `Hosting/HostingLog` with fixed event ids.
 - A setting has one home, `appsettings.json` or an environment variable in deployment. Secrets are never committed.
 - Every rule in [code style](../../../docs/code-style.md) and

@@ -69,8 +69,8 @@ internal static class StructureVerifier
             }
 
             int colon = source.IndexOf(value: ':', startIndex: i);
-            int close = source.IndexOf(value: "|}", startIndex: colon, comparisonType: StringComparison.Ordinal);
-            if (colon < 0 || close < 0)
+            int close = source.IndexOf(value: "|}", startIndex: i, comparisonType: StringComparison.Ordinal);
+            if (colon < 0 || close < colon)
             {
                 throw new InvalidOperationException(message: "Invalid expected diagnostic markup");
             }

@@ -1,0 +1,91 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Microsoft.Extensions.Logging;
+
+namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
+
+/// <summary>
+/// A logger provider that keeps every log entry of a test host in memory, so a test can read what the host
+/// logged. A test adds it to the services of the host as an <see cref="ILoggerProvider"/>.
+/// </summary>
+internal sealed class CapturedLogs : ILoggerProvider
+{
+    /// <inheritdoc />
+    public ILogger CreateLogger(string categoryName)
+    {
+        return new CategoryLogger(entries: _entries, category: categoryName);
+    }
+
+    /// <inheritdoc />
+    public void Dispose()
+    {
+        _entries.Clear();
+    }
+
+    /// <summary>Finds the entries written so far by the loggers of one category, oldest first.</summary>
+    /// <param name="category">The logger category.</param>
+    /// <returns>The entries of the category.</returns>
+    internal IReadOnlyList<CapturedLogEntry> InCategory(string category)
+    {
+        return
+        [
+            .. _entries.Where(predicate: entry => string.Equals(
+                    a: entry.Category,
+                    b: category,
+                    comparisonType: StringComparison.Ordinal)),
+        ];
+    }
+
+    private readonly ConcurrentQueue<CapturedLogEntry> _entries = new();
+
+    private sealed class CategoryLogger : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state)
+                where TState : notnull
+        {
+            return null;
+        }
+
+        public bool IsEnabled(LogLevel logLevel)
+        {
+            return true;
+        }
+
+        public void Log<TState>(
+                LogLevel logLevel,
+                EventId eventId,
+                TState state,
+                Exception? exception,
+                Func<TState, Exception?, string> formatter)
+        {
+            _entries.Enqueue(item: new CapturedLogEntry(category: _category, values: Values(state: state)));
+        }
+
+        internal CategoryLogger(ConcurrentQueue<CapturedLogEntry> entries, string category)
+        {
+            _entries = entries;
+            _category = category;
+        }
+
+        private readonly ConcurrentQueue<CapturedLogEntry> _entries;
+        private readonly string _category;
+
+        private static KeyValuePair<string, string?>[] Values<TState>(TState state)
+        {
+            if (state is not IEnumerable<KeyValuePair<string, object?>> pairs)
+            {
+                return [];
+            }
+
+            return
+            [
+                .. pairs.Select(selector: pair => KeyValuePair.Create(
+                        key: pair.Key,
+                        value: Convert.ToString(value: pair.Value, provider: CultureInfo.InvariantCulture))),
+            ];
+        }
+    }
+}

@@ -15,11 +15,11 @@ sit in `resume-constructor-core/`, reusable packages in `resume-constructor-core
 | [ResumeConstructor.Core.API](resume-constructor-core/ResumeConstructor.Core.API/docs/README.md) | The HTTP layer: middleware, endpoints, the JSON contract and the health endpoint |
 | [ResumeConstructor.Core.API.Abstractions](resume-constructor-core/ResumeConstructor.Core.API.Abstractions/docs/README.md) | The HTTP contract: request and response DTOs, their enums and the route constants |
 | [ResumeConstructor.Core.IntegrationTests](resume-constructor-core/ResumeConstructor.Core.IntegrationTests/docs/README.md) | Integration tests that run the real host in process |
-| [ResumeConstructor.Core.ArchitectureTests](resume-constructor-core/ResumeConstructor.Core.ArchitectureTests/docs/README.md) | Tests of the docs tree, the project references, the contract types and the CI workflows |
+| [ResumeConstructor.Core.ArchitectureTests](resume-constructor-core/ResumeConstructor.Core.ArchitectureTests/docs/README.md) | Tests of the docs tree, the project references, the contract types, the source files and the CI workflows |
 | [Sebreiro.CodeRules.Analyzers](resume-constructor-core/packages/Sebreiro.CodeRules.Analyzers/docs/README.md) | The reusable Roslyn analyzers with the custom `SCR` code rules |
 | [Sebreiro.CodeRules.Analyzers.Tests](resume-constructor-core/packages/Sebreiro.CodeRules.Analyzers.Tests/docs/README.md) | In-memory tests of every analyzer rule |
 
-The other layers (Application, Domain, DAL and their abstractions) are part of the
+The other layers (Application, Domain, DAL, Integration and their abstractions) are part of the
 [layer graph](docs/code-architecture.md#layer-graph) and are created by the first feature that needs them.
 
 ## Dependency rules
@@ -27,7 +27,7 @@ The other layers (Application, Domain, DAL and their abstractions) are part of t
 - CompositionRoot is the only host and the only production project that references implementation projects.
 - Transitive project references are disabled: a project uses only the projects it references directly.
 - Consumers reference only `.Abstractions` projects and the domain.
-- No code outside CompositionRoot resolves services from `IServiceProvider`.
+- No production code outside CompositionRoot resolves services from `IServiceProvider`; test projects may.
 - Packages under `packages/` are product-agnostic: nothing in them names `ResumeConstructor`.
 
 ## Code rules

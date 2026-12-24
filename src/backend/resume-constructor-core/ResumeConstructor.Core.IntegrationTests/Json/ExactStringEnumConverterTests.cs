@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ResumeConstructor.Core.API.Abstractions.Health;
@@ -65,6 +66,38 @@ public sealed class ExactStringEnumConverterTests
     {
         Should.Throw<JsonException>(
                 actual: () => JsonSerializer.Serialize(value: (HealthCheckStatus)99, options: _options));
+    }
+
+    /// <summary>
+    /// An enum that is the key of a dictionary is written and read as its pinned name, like an enum value.
+    /// </summary>
+    [Fact]
+    public void Converter_DictionaryKey_RoundTrips()
+    {
+        var counts = new Dictionary<HealthCheckStatus, int> { [HealthCheckStatus.Degraded] = 2 };
+
+        string written = JsonSerializer.Serialize(value: counts, options: _options);
+        Dictionary<HealthCheckStatus, int>? read = JsonSerializer.Deserialize<Dictionary<HealthCheckStatus, int>>(
+                json: written,
+                options: _options);
+
+        written.ShouldBe(expected: "{\"Degraded\":2}");
+        read.ShouldNotBeNull()[HealthCheckStatus.Degraded].ShouldBe(expected: 2);
+    }
+
+    /// <summary>
+    /// A dictionary key that is not an exact pinned name is rejected, and <c>Unknown</c> is never written as a key.
+    /// </summary>
+    [Fact]
+    public void Converter_InvalidDictionaryKey_IsRejected()
+    {
+        var unknown = new Dictionary<HealthCheckStatus, int> { [HealthCheckStatus.Unknown] = 1 };
+
+        Should.Throw<JsonException>(
+                actual: () => JsonSerializer.Deserialize<Dictionary<HealthCheckStatus, int>>(
+                        json: "{\"degraded\":2}",
+                        options: _options));
+        Should.Throw<JsonException>(actual: () => JsonSerializer.Serialize(value: unknown, options: _options));
     }
 
     /// <summary>A nullable enum reads <see langword="null"/> as null and a pinned name as its member.</summary>

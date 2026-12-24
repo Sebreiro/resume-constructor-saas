@@ -29,12 +29,14 @@ API never references Application, DAL or Domain.
 An unhandled exception becomes a `500` ProblemDetails body (RFC 9457), and an empty error response, such as a `404`
 for an unknown path, gets a ProblemDetails body too. No exception text reaches a client. `UseApi` adds the exception
 handler and the status-code pages first and then calls `UseRouting()` itself, so the handler also catches an
-exception from routing; request logging comes after routing.
+exception from routing. Request logging comes after routing, and a second exception handler comes after request
+logging, so the handler that answers a failed endpoint runs before the request line is written.
 
 ## Request logging
 
 Each request writes one log line with the method, the path, the status code and the duration, and no headers or
-bodies. The health endpoint writes no request line.
+bodies. The status code is the one the client gets: `500` for an unhandled exception in an endpoint and `404` for
+an unknown path. The health endpoint writes no request line, and neither does a request that fails inside routing.
 
 ## Health endpoint
 

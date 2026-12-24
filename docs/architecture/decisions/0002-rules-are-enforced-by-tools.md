@@ -19,8 +19,9 @@ removed it, because keeping it in step cost more than it gave.
   when it gets a check.
 - An exemption is recorded where it applies, with its reason: a `[SuppressMessage]` with a justification, or a
   scoped `.editorconfig` section with a comment. There is no exemption registry for C#.
-- Every custom check has its own tests: the analyzers have in-memory tests, and the frontend's custom lint rules
-  and scripts have proofs with a known-bad and a clean sample.
+- A custom check is tested where a test framework fits it: the analyzers have in-memory tests, and the
+  frontend's custom lint rules and scripts have proofs with a known-bad and a clean sample. The backend's
+  architecture tests have no tests of their own; whoever changes one tries it against a deliberate violation.
 - The frontend keeps the rule matrix it came with. Its tooling reads the matrix, for example to know which inline
   suppressions are allowed, so there the matrix is itself a tool input, checked on every run by
   `pnpm run check:matrix`.

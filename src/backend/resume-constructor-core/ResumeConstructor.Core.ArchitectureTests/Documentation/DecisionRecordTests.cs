@@ -13,8 +13,9 @@ namespace ResumeConstructor.Core.ArchitectureTests.Documentation;
 public sealed partial class DecisionRecordTests
 {
     /// <summary>
-    /// Every file in a <c>decisions</c> folder is named <c>NNNN-short-name.md</c>, states its status and has the
-    /// Context, Decision and Consequences sections.
+    /// Every file in a <c>decisions</c> folder is named <c>NNNN-short-name.md</c>, has one <c>Status:</c> line that
+    /// starts with Proposed, Accepted, Superseded or Deprecated, and has the Context, Decision and Consequences
+    /// sections, none of them empty.
     /// </summary>
     [Fact]
     public void DecisionRecords_Everywhere_FollowTheTemplate()
@@ -27,11 +28,13 @@ public sealed partial class DecisionRecordTests
             string name = RepositoryFiles.Relative(path: file);
             var document = new MarkdownDocument(filePath: file);
             FileName().IsMatch(input: Path.GetFileName(path: file)).ShouldBeTrue(customMessage: name);
-            int statusLines = document.Text.Split(separator: '\n').Count(predicate: IsStatusLine);
-            statusLines.ShouldBe(expected: 1, customMessage: name);
+            string[] statusLines = [.. document.Text.Split(separator: '\n').Where(predicate: IsStatusLine)];
+            statusLines.Length.ShouldBe(expected: 1, customMessage: name);
+            Status().IsMatch(input: statusLines[0]).ShouldBeTrue(customMessage: $"{name}: {statusLines[0]}");
             foreach (string heading in _sections)
             {
-                document.Section(heading: heading).ShouldNotBeNull(customMessage: $"{name}: ## {heading}");
+                document.Section(heading: heading).ShouldNotBeNullOrWhiteSpace(
+                        customMessage: $"{name}: ## {heading}");
             }
         }
     }
@@ -73,4 +76,7 @@ public sealed partial class DecisionRecordTests
 
     [GeneratedRegex("^[0-9]{4}-[a-z0-9]+(-[a-z0-9]+)*\\.md$", RegexOptions.ExplicitCapture, 5000)]
     private static partial Regex FileName();
+
+    [GeneratedRegex("^Status: (Proposed|Accepted|Superseded|Deprecated)\\b", RegexOptions.ExplicitCapture, 5000)]
+    private static partial Regex Status();
 }

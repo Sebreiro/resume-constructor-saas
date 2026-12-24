@@ -13,7 +13,7 @@ namespace Sebreiro.CodeRules.Analyzers.Tests;
 /// </summary>
 public sealed class MemberOrderAnalyzerTests
 {
-    /// <summary>The full D-27 order passes.</summary>
+    /// <summary>The full member order passes.</summary>
     /// <returns>A task that completes when the verification has run.</returns>
     [Fact]
     public Task Analyze_FullOrder_Passes()

@@ -157,9 +157,10 @@ dotnet_diagnostic.CA1506.severity = error
 [packages/**.cs]
 dotnet_diagnostic.MA0004.severity = error
 
-# Test projects: test methods are named Method_State_Expected, an awaited call in a test keeps the test
-# context, and the structure and complexity limits measure production code only
-[**Tests/**.cs]
+# Test projects, by project folder name: test methods are named Method_State_Expected, an awaited call in a test
+# keeps the test context, and the structure and complexity limits measure production code only. The pattern names
+# the project folders, so a folder that ends in Tests inside a production project keeps every rule.
+[{ResumeConstructor.Core.*Tests,packages/*Tests}/**.cs]
 dotnet_diagnostic.CA1707.severity = none
 dotnet_diagnostic.MA0004.severity = none
 sebreiro_structure_rules = false

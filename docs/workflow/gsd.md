@@ -27,8 +27,9 @@ GSD keeps its planning files under `.planning/`: the project, requirements, road
 phase under `.planning/phases/` with its context, plans and summaries, and research under `.planning/research/`. Its
 settings are in `.planning/config.json`. The folder appears with the first GSD command that needs it.
 
-This file is written by hand on purpose. GSD's `generate-claude-md` command leaves a file without its section
-markers unchanged, so it never rewrites this doc.
+This file is written by hand. GSD's `generate-claude-md` command is not used in this repository: without a
+`claude_md_path` setting in `.planning/config.json` it writes a new `.claude/CLAUDE.md`, which is not part of the
+docs tree.
 
 ## Repository rules GSD follows
 

@@ -32,12 +32,12 @@ Do not load every linked doc: open only the docs the current task needs.
   documented in the root docs or in a project's own `docs/` as rules for whoever does the work. A tool doc, such as
   the GSD doc, describes only the tool.
 - Every change follows the [git workflow](docs/workflow/git-workflow.md): a feature branch, a pull request, and
-  the author merges.
+  the repository owner merges.
 - Use "versions" (v1, v2, …) in all writing, never "MVP".
 
 ## Docs rules
 
-The backend's architecture tests check these on every build. The
+The backend's architecture tests check these on every test run and in CI. The
 [documentation rules](docs/workflow/documentation.md) explain each one.
 
 - Every relative link points at a file or folder that exists, with the same casing.

@@ -6,6 +6,6 @@ WebApplicationBuilder builder = WebApplication.CreateBuilder(args: args);
 builder.Services.AddApi();
 
 WebApplication app = builder.Build();
-HostingLog.ServiceStarted(logger: app.Logger, environment: app.Environment.EnvironmentName);
+HostingLog.ServiceStarting(logger: app.Logger, environment: app.Environment.EnvironmentName);
 app.UseApi();
 await app.RunAsync();

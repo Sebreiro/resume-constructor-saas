@@ -6,11 +6,11 @@ Tests of the rules that no compiler diagnostic can express. They read the workin
 
 | Folder | What its tests prove |
 |--------|----------------------|
-| `Documentation/` | Relative links point to existing files with the same casing; each `CLAUDE.md` only imports the `AGENTS.md` beside it; every document is reached from the root `AGENTS.md`; decision records follow the template |
-| `Projects/` | Every project is in the solution and has `docs/README.md` with the required sections; a project references only what its document allows; only the host and the tests reference implementation projects |
-| `Sources/` | Test methods are named `Method_State_Expected` |
-| `Types/` | The classes and enums of the HTTP contract follow the DTO and enum rules |
-| `Workflows/` | CI jobs have a timeout, read-only permissions and the pinned runner; actions are pinned to a commit; the frontend entry workflow has its triggers, its path filter and the concurrency rule; the frontend workflows run the package scripts with the pinned toolchain; the Node pin of `tools/node-setup` equals the frontend pin |
+| `Documentation/` | Relative links point to existing files with the same casing and are written in the one form the tests read; each `CLAUDE.md` only imports the `AGENTS.md` beside it, and no `AGENTS.md` imports anything; every document is reached from the root `AGENTS.md`; decision records follow the template |
+| `Projects/` | Every project is in the solution and has `docs/README.md` with the required sections; a project references only the projects its document lists; only the host and the tests reference implementation projects; no project file references an assembly by its file, and the shared build files add only the analyzer edge |
+| `Sources/` | Test methods are named `Method_State_Expected`; no source file looks generated or switches a warning off with a pragma; source folders are PascalCase; `ResumeApiFactory` is the only test host factory |
+| `Types/` | The HTTP contract holds only DTOs, enums and constants; a DTO is set only through its one constructor; an enum starts with `Unknown` and pins every name |
+| `Workflows/` | The workflow files are written in the plain style the tests read; CI jobs have a timeout, read-only permissions and the pinned runner; actions are pinned to a commit; the frontend entry workflow has its triggers, its path filter and the concurrency rule; the frontend workflows run the package scripts with the pinned toolchain; the Node pin of `tools/node-setup` equals the frontend pin |
 | `Infrastructure/` | The helpers the tests share: the repository files, a Markdown document, a solution project |
 
 ## Allowed dependencies
@@ -25,4 +25,7 @@ Tests of the rules that no compiler diagnostic can express. They read the workin
   than `.github`, and the build and package folders. `RepositoryFiles` holds that list.
 - A new structure rule gets its test here in the change that states the rule, and the test is named in the doc
   that states the rule.
+- The tests read text, not parsed C#, Markdown or YAML. A test that cannot read a form fails on it instead of
+  skipping it, so an unusual link, test declaration or workflow line is rewritten in the usual form.
+- The tests have no tests of their own. Whoever changes one tries it against a deliberate violation.
 - Every rule in [code style](../../../docs/code-style.md) and [testing](../../../docs/testing.md) applies.

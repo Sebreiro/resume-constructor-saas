@@ -12,6 +12,9 @@ internal sealed class SolutionProject
     /// <summary>Gets the project name, which is also the name of its folder and of its project file.</summary>
     internal string Name { get; }
 
+    /// <summary>Gets the absolute path of the project file.</summary>
+    internal string ProjectFile { get; }
+
     /// <summary>Gets the absolute path of the project folder.</summary>
     internal string Directory { get; }
 
@@ -21,7 +24,10 @@ internal sealed class SolutionProject
     /// <summary>Gets a value indicating whether the project is a test project.</summary>
     internal bool IsTestProject { get; }
 
-    /// <summary>Gets the names of the projects the project file references.</summary>
+    /// <summary>
+    /// Gets the names of the projects the project file references. The analyzer edge that the shared build files
+    /// add to every project is not part of this list.
+    /// </summary>
     internal IReadOnlyList<string> References { get; }
 
     /// <summary>Reads the projects the solution file lists.</summary>
@@ -44,6 +50,7 @@ internal sealed class SolutionProject
 
     private SolutionProject(string projectFile)
     {
+        ProjectFile = projectFile;
         Name = Path.GetFileNameWithoutExtension(path: projectFile);
         Directory = Path.GetDirectoryName(path: projectFile)
                 ?? throw new InvalidOperationException(message: $"The project file {projectFile} has no folder.");
@@ -55,6 +62,9 @@ internal sealed class SolutionProject
                     .Descendants(name: "ProjectReference")
                     .Select(selector: element => element.Attribute(name: "Include")?.Value)
                     .OfType<string>()
+                    .SelectMany(selector: include => include.Split(
+                            separator: ';',
+                            options: StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
                     .Select(selector: include => include.Replace(oldChar: '\\', newChar: '/'))
                     .Select(selector: include => Path.GetFileNameWithoutExtension(path: include)),
         ];

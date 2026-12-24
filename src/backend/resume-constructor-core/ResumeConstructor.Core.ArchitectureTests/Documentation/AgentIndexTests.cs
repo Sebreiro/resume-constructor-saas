@@ -28,13 +28,14 @@ public sealed class AgentIndexTests
             File.ReadAllText(path: file).Trim().ShouldBe(
                     expected: "@AGENTS.md",
                     customMessage: RepositoryFiles.Relative(path: file));
-            File.Exists(path: Sibling(file: file, name: "AGENTS.md")).ShouldBeTrue(
+            RepositoryFiles.Exists(path: Sibling(file: file, name: "AGENTS.md")).ShouldBeTrue(
                     customMessage: RepositoryFiles.Relative(path: file));
         }
     }
 
     /// <summary>
-    /// Every <c>AGENTS.md</c> has a <c>CLAUDE.md</c> beside it and uses plain links, never an <c>@</c> import.
+    /// Every <c>AGENTS.md</c> has a <c>CLAUDE.md</c> beside it and uses plain links, never an <c>@</c> import,
+    /// neither on a line of its own nor inside a sentence.
     /// </summary>
     [Fact]
     public void AgentsFiles_Everywhere_HaveClaudeFileAndNoImports()
@@ -44,10 +45,9 @@ public sealed class AgentIndexTests
         agentsFiles.ShouldNotBeEmpty();
         foreach (string file in agentsFiles)
         {
-            File.Exists(path: Sibling(file: file, name: "CLAUDE.md")).ShouldBeTrue(
+            RepositoryFiles.Exists(path: Sibling(file: file, name: "CLAUDE.md")).ShouldBeTrue(
                     customMessage: RepositoryFiles.Relative(path: file));
-            File.ReadLines(path: file)
-                    .Where(predicate: line => line.StartsWith(value: '@'))
+            new MarkdownDocument(filePath: file).Imports()
                     .ShouldBeEmpty(customMessage: RepositoryFiles.Relative(path: file));
         }
     }
@@ -97,7 +97,8 @@ public sealed class AgentIndexTests
 
     private static bool IsDocument(string path)
     {
-        return path.EndsWith(value: ".md", comparisonType: StringComparison.Ordinal) && File.Exists(path: path);
+        return path.EndsWith(value: ".md", comparisonType: StringComparison.Ordinal)
+                && RepositoryFiles.Exists(path: path);
     }
 
     private static bool IsOutsideTheTree(string file)

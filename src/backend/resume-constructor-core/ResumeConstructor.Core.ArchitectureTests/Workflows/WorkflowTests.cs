@@ -13,13 +13,15 @@ namespace ResumeConstructor.Core.ArchitectureTests.Workflows;
 /// <summary>
 /// Proofs of the CI workflow rules: every job is bounded and read-only, every action is pinned to a commit, and
 /// the frontend workflows run the app's own package scripts with the pinned toolchain when a file they depend on
-/// changes.
+/// changes. The tests read the text of the files, not parsed YAML, so one test keeps the files in the plain style
+/// the others can read. A line that is only a comment counts for nothing.
 /// </summary>
 public sealed partial class WorkflowTests
 {
     /// <summary>
-    /// Every workflow grants only read access to the repository contents, and every job that runs steps has a
-    /// timeout and runs on the pinned runner image.
+    /// Every workflow grants only read access to the repository contents and no write access to anything, and
+    /// every job that runs steps has a timeout of its own, not only a timeout on a step, and runs on the pinned
+    /// runner image.
     /// </summary>
     [Fact]
     public void Workflows_EveryJob_HasTimeoutReadOnlyPermissionsAndPinnedRunner()
@@ -28,31 +30,51 @@ public sealed partial class WorkflowTests
         foreach (string file in WorkflowFiles())
         {
             string name = RepositoryFiles.Relative(path: file);
-            string text = Read(file: file);
             string[] lines = Lines(file: file);
-            if (!text.Contains(value: "\npermissions:\n  contents: read\n", comparisonType: StringComparison.Ordinal))
+            if (!Active(file: file).Contains(value: ReadOnlyPermissions, comparisonType: StringComparison.Ordinal))
             {
                 problems.Add(item: $"{name}: no top-level read-only permissions");
             }
 
-            if (lines.Any(predicate: line => line.EndsWith(value: ": write", comparisonType: StringComparison.Ordinal)))
+            if (lines.Any(predicate: line => WriteGrant().IsMatch(input: line)))
             {
                 problems.Add(item: $"{name}: a write permission");
             }
 
-            string[] runners = [.. lines.Where(predicate: line => HasKey(line: line, key: "runs-on"))];
-            if (!runners.All(predicate: IsPinnedRunner))
+            string[] runners = JobKeys(file: file, key: "runs-on");
+            if (!runners.All(predicate: IsPinnedRunner)
+                    || runners.Length != lines.Count(predicate: line => HasKey(line: line, key: "runs-on")))
             {
-                problems.Add(item: $"{name}: a runner other than {PinnedRunner}");
+                problems.Add(item: $"{name}: a runner other than {PinnedRunner}, or a runner that is not a job key");
             }
 
-            if (runners.Length != lines.Count(predicate: line => HasKey(line: line, key: "timeout-minutes")))
+            if (runners.Length != JobKeys(file: file, key: "timeout-minutes").Length)
             {
-                problems.Add(item: $"{name}: a job without a timeout");
+                problems.Add(item: $"{name}: a job without a timeout of its own");
             }
         }
 
         problems.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// The workflow and action files are written in the plain style these tests read: the extension is
+    /// <c>.yml</c>, no key is quoted and no mapping is written in braces on one line.
+    /// </summary>
+    [Fact]
+    public void WorkflowFiles_Everywhere_UseThePlainStyleTheTestsRead()
+    {
+        List<string> unread = [];
+        foreach (string file in RepositoryFiles.Find(directory: GitHubDirectory, pattern: "*.yml"))
+        {
+            unread.AddRange(collection: Lines(file: file)
+                    .Where(predicate: line => UnreadStyle().IsMatch(input: line))
+                    .Select(selector: line => $"{RepositoryFiles.Relative(path: file)}: {line}"));
+        }
+
+        WorkflowFiles().ShouldNotBeEmpty();
+        RepositoryFiles.Find(directory: GitHubDirectory, pattern: "*.yaml").ShouldBeEmpty();
+        unread.ShouldBeEmpty();
     }
 
     /// <summary>
@@ -84,13 +106,13 @@ public sealed partial class WorkflowTests
     {
         foreach ((string workflow, string script) in _frontendScripts)
         {
-            string text = Read(file: Path.Combine(path1: WorkflowDirectory, path2: workflow));
+            string text = Active(file: Path.Combine(path1: WorkflowDirectory, path2: workflow));
             text.ShouldContain(expected: "uses: ./.github/actions/setup-frontend", customMessage: workflow);
             text.ShouldContain(expected: "working-directory: src/frontend/user-app", customMessage: workflow);
             text.ShouldContain(expected: script, customMessage: workflow);
         }
 
-        string entry = Read(file: Path.Combine(path1: WorkflowDirectory, path2: "frontend.yml"));
+        string entry = Active(file: Path.Combine(path1: WorkflowDirectory, path2: "frontend.yml"));
         entry.ShouldContain(expected: "fail-fast: false");
         foreach (string engine in _engines)
         {
@@ -110,7 +132,7 @@ public sealed partial class WorkflowTests
                 path2: "actions",
                 path3: "setup-frontend",
                 path4: "action.yml");
-        string text = Read(file: file);
+        string text = Active(file: file);
 
         text.ShouldContain(expected: "package_json_file: src/frontend/user-app/package.json");
         text.ShouldContain(expected: "node-version-file: src/frontend/user-app/.node-version");
@@ -128,8 +150,8 @@ public sealed partial class WorkflowTests
     [Fact]
     public void FrontendWorkflow_Entry_HasTriggersPathFilterAndConcurrency()
     {
-        string frontend = Read(file: Path.Combine(path1: WorkflowDirectory, path2: "frontend.yml"));
-        string backend = Read(file: Path.Combine(path1: WorkflowDirectory, path2: "backend.yml"));
+        string frontend = Active(file: Path.Combine(path1: WorkflowDirectory, path2: "frontend.yml"));
+        string backend = Active(file: Path.Combine(path1: WorkflowDirectory, path2: "backend.yml"));
         string paths = string.Concat(values: _frontendPaths.Select(selector: path => $"      - {path}\n"));
         string triggers = "on:\n  push:\n    branches:\n      - main\n    paths:\n" + paths
                 + "  pull_request:\n    paths:\n" + paths + "\n";
@@ -164,6 +186,13 @@ public sealed partial class WorkflowTests
     }
 
     private const string PinnedRunner = "runs-on: ubuntu-24.04";
+    private const string JobIndent = "    ";
+    private const string ReadOnlyPermissions = "\npermissions:\n  contents: read\n";
+    private const string PermissionScopes =
+            "permissions|actions|attestations|checks|contents|deployments|discussions|id-token|issues|models"
+                    + "|packages|pages|pull-requests|security-events|statuses";
+    private const string WriteGrantPattern = "^[\"']?(" + PermissionScopes + ")[\"']?\\s*:.*\\bwrite";
+    private const string UnreadStylePattern = "^(-\\s*)?[\"'][^\"']+[\"']\\s*:|^-\\s*\\{|^(-\\s*)?[A-Za-z_-]+:\\s*\\{";
     private const string ConcurrencyBlock =
             "concurrency:\n"
                     + "  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}\n"
@@ -206,9 +235,36 @@ public sealed partial class WorkflowTests
         return File.ReadAllText(path: file).ReplaceLineEndings(replacementText: "\n");
     }
 
+    private static string[] ActiveLines(string file)
+    {
+        return
+        [
+            .. Read(file: file)
+                    .Split(separator: '\n')
+                    .Where(predicate: line => !line.TrimStart().StartsWith(value: '#')),
+        ];
+    }
+
+    private static string Active(string file)
+    {
+        return string.Join(separator: '\n', value: ActiveLines(file: file));
+    }
+
     private static string[] Lines(string file)
     {
-        return [.. Read(file: file).Split(separator: '\n').Select(selector: line => line.Trim())];
+        return [.. ActiveLines(file: file).Select(selector: line => line.Trim())];
+    }
+
+    private static string[] JobKeys(string file, string key)
+    {
+        return
+        [
+            .. ActiveLines(file: file)
+                    .Where(predicate: line => line.StartsWith(
+                            value: JobIndent + key + ":",
+                            comparisonType: StringComparison.Ordinal))
+                    .Select(selector: line => line.Trim()),
+        ];
     }
 
     private static bool IsPinnedRunner(string line)
@@ -228,4 +284,10 @@ public sealed partial class WorkflowTests
 
     [GeneratedRegex(PinnedActionPattern, RegexOptions.ExplicitCapture, 5000)]
     private static partial Regex PinnedAction();
+
+    [GeneratedRegex(WriteGrantPattern, RegexOptions.ExplicitCapture, 5000)]
+    private static partial Regex WriteGrant();
+
+    [GeneratedRegex(UnreadStylePattern, RegexOptions.ExplicitCapture, 5000)]
+    private static partial Regex UnreadStyle();
 }

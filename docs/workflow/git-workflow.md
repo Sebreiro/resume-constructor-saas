@@ -9,7 +9,7 @@ does not change them.
 - `main` is the integration branch and the GitHub default branch.
 - Every piece of work runs on its own feature branch, created from `main`.
 - Nobody pushes commits to `main` directly. Every change, whether code, docs or planning files, reaches `main` only
-  through a feature branch and a pull request that the author merges.
+  through a feature branch and a pull request that the repository owner merges.
 - Branch names follow `feature/<task-id>-<short-name>`:
   - `<task-id>` is the plan id when the work belongs to a plan, for example `01-03`
     (`feature/01-03-resume-entity`).
@@ -23,10 +23,11 @@ does not change them.
 - Work that depends on an unmerged branch is created from that branch instead of waiting for it.
 - Every pull request targets `main`, stacked or not. Until the parent merges, a stacked pull request's diff also
   shows the parent's changes.
-- The author merges stacked pull requests in order.
+- The repository owner merges stacked pull requests in order.
 - Force-pushing is allowed on feature branches only, never on `main`.
 - A conflict in a `packages.lock.json` file is resolved by regenerating the lock files with
-  `dotnet restore --force-evaluate`, not by editing them by hand. A conflict in `pnpm-lock.yaml` is resolved by
+  `dotnet restore src/backend/resume-constructor-core/ResumeConstructor.Core.slnx --force-evaluate`, not by
+  editing them by hand. A conflict in `pnpm-lock.yaml` is resolved by
   running `pnpm install` again.
 
 ## Commits and pull request titles
@@ -39,10 +40,11 @@ does not change them.
 ## Pull requests
 
 - Pull requests target `main`.
-- The implementer opens the pull request and never merges it. The author reviews and merges.
+- The implementer opens the pull request and never merges it. The repository owner reviews and merges.
 - A pull request is opened as a draft when the work starts and marked ready when the work is finished and
   reviewed by the implementer.
-- CI must be green before the pull request is handed to the author. A red run is fixed on the same branch.
+- CI must be green before the pull request is handed to the repository owner. A red run is fixed on the same
+  branch.
 - The pull request description is a short review card:
   - a one-paragraph summary;
   - the requirements covered;
@@ -62,9 +64,10 @@ does not change them.
   every `packages.lock.json` on the same branch.
 - Frontend dependency versions are exact in `package.json`. A change to them also updates `pnpm-lock.yaml` on the
   same branch.
-- The .NET SDK, Node and pnpm are updated by hand, each in its one pin: `global.json`, `.node-version` and
-  `packageManager`. `tools/node-setup/node.json` repeats the Node version for agent sessions and changes with
-  `.node-version` in the same change; a test compares the two.
+- The .NET SDK, Node and pnpm are updated by hand. The SDK is named in `global.json`, which also accepts a newer
+  patch of the same feature band. Node is pinned in `.node-version`; the same version is repeated in
+  `engines.node` of `package.json` (`check:toolchain` compares the two) and in `tools/node-setup/node.json`, the
+  Node of agent sessions (a test compares the two). pnpm is pinned in `packageManager`.
 - GitHub Actions are pinned to a commit hash with the version in a trailing comment, and are updated the same way.
 
 ## Scope notes

@@ -7,7 +7,7 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Sebreiro.CodeRules.Analyzers;
 
 /// <summary>
-/// SCR0001: every argument at every call site is named, except for the exemptions agreed in the 01-06 spike:
+/// SCR0001: every argument at every call site is named, except for these exemptions:
 /// E1 <c>params</c> elements, E2 extension receivers, E3 attribute arguments, E4 indexer arguments, E5 delegate
 /// and function-pointer invocations, E7 <c>nameof</c>, tuples, <c>typeof</c> and <c>default</c> (which are not
 /// arguments), and E10 generated code.

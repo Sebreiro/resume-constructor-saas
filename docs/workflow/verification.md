@@ -1,7 +1,9 @@
 # Verification
 
-Run the checks of the area you changed before you open or update a pull request. CI runs the same commands, so a
-green local run means a green CI run, apart from what the last section lists.
+Run the checks of the area you changed before you open or update a pull request. CI runs the same checks and adds
+the backend's coverage gate, which [testing](../../src/backend/docs/testing.md#coverage-gate) shows how to measure
+locally. A green local run with the gate, on a working tree with no untracked files, means a green CI run, apart
+from what the last section lists.
 
 ## Backend
 
@@ -13,9 +15,9 @@ From the repository root. The solution is `src/backend/resume-constructor-core/R
 | Build; every rule violation is an error | `dotnet build src/backend/resume-constructor-core/ResumeConstructor.Core.slnx -c Release --no-restore` |
 | Run every test project | `dotnet test --solution src/backend/resume-constructor-core/ResumeConstructor.Core.slnx -c Release --no-build` |
 
-After a change to package versions, run `dotnet restore --force-evaluate` once and commit the changed
-`packages.lock.json` files. [Testing](../../src/backend/docs/testing.md#coverage-gate) shows how to measure the
-coverage gate locally.
+After a change to package versions, run
+`dotnet restore src/backend/resume-constructor-core/ResumeConstructor.Core.slnx --force-evaluate` once and commit
+the changed `packages.lock.json` files.
 
 ## Frontend
 
@@ -38,18 +40,21 @@ the index tree:
 
 `dotnet test --project src/backend/resume-constructor-core/ResumeConstructor.Core.ArchitectureTests -c Release`
 
+A Markdown change under `src/frontend/user-app/` also runs `pnpm run format:check` and `pnpm run check:matrix`
+there, because Prettier formats the app's docs and the rule matrix is a tool input.
+
 ## What CI runs
 
 | Workflow | Runs on | Jobs |
 |----------|---------|------|
 | `backend` | Every pull request and every push to `main` | `fast`: build, architecture tests, analyzer tests with their coverage gate. `integration`: integration tests with the coverage gate of the product assemblies |
-| `frontend` | A pull request or a push to `main` that changes the app or its workflow files | `static`: `pnpm run check:static`. `component`: `pnpm run test:component`. `e2e`: `pnpm run test:e2e` on Chromium, Firefox and WebKit |
+| `frontend` | A pull request or a push to `main` that changes the app, its workflow and action files, or the workflow tests | `static`: `pnpm run check:static`. `component`: `pnpm run test:component`. `e2e`: `pnpm run test:e2e` on Chromium, Firefox and WebKit |
 
 Every job has a timeout, read-only permissions and actions pinned to a commit.
 
 ## Local runs on Windows
 
-The frontend tooling proofs were written for Linux, where CI runs them. On Windows without Developer Mode a few
-of them fail for reasons that are not defects of the code under test: they create symbolic links, and they start
-`pnpm` as a child process without a shell. `pnpm run check:static` then stops at `generate:check` or at
-`test:tooling`. Run the remaining package scripts one by one, or rely on CI for those proofs.
+The frontend tooling proofs were written for Linux, where CI runs them. On Windows a few of them fail for reasons
+that are not defects of the code under test: they create symbolic links, which need Developer Mode, and they
+start `pnpm` as a child process without a shell, which Windows cannot do. `pnpm run check:static` then stops at
+`test:tooling` or at `generate:check`. Run the remaining package scripts one by one, or rely on CI for those proofs.

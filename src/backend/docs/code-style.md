@@ -1,7 +1,9 @@
 # C# code style
 
-Every rule on this page fails the build. The rule id in brackets is the diagnostic the compiler reports. The
-settings live in three places, and a rule is changed there and on this page in the same change:
+Every rule on this page fails the build or an architecture test, except the few under
+[Review checklist](#review-checklist). The rule id in brackets is the diagnostic the compiler reports, and a name
+that ends in `Tests` is an architecture test. The settings live in three places, and a rule is changed there and
+on this page in the same change:
 
 - [`.editorconfig`](../resume-constructor-core/.editorconfig): the severity and the options of every rule;
 - [`Directory.Build.props`](../resume-constructor-core/Directory.Build.props): the compiler settings;
@@ -35,7 +37,9 @@ The rule set and the way it is enforced come from the KingdomZombies repository;
 - Private fields, instance and static, are `_camelCase`; constants are PascalCase (`IDE1006`).
 - A task-returning method needs no `Async` suffix.
 - Member names have no underscores (`CA1707`), except test methods.
-- A namespace is the project's root namespace plus the folder path, every segment in PascalCase (`IDE0130`).
+- A namespace is the project's root namespace plus the folder path (`IDE0130`), every segment in PascalCase
+  (`IDE1006`). The compiler compares a namespace with its folder without regard to case, so the casing of the
+  folders has its own check (`SourceFileTests`).
 
 ## Types and members
 
@@ -54,7 +58,8 @@ The rule set and the way it is enforced come from the KingdomZombies repository;
 
 ## Calls and expressions
 
-- Every argument is named (`SCR0001`). Arguments of attributes and of delegate invocations are not.
+- Every argument is named (`SCR0001`). The exemptions are the arguments of attributes, of indexers and of
+  delegate and function-pointer invocations, and the elements of a `params` parameter.
 - `var` is used only when the type is apparent, and a local created with `new` is always `var` (`IDE0007`,
   `IDE0008`, `SCR0012`). Elsewhere `new()` is target-typed (`IDE0090`).
 - Collections are written as collection expressions (`IDE0028`, `IDE0300` to `IDE0305`).
@@ -63,7 +68,8 @@ The rule set and the way it is enforced come from the KingdomZombies repository;
 
 ## Comments and docs
 
-- Every public and internal member that the compiler documents has an XML doc comment that says what it does.
+- Every publicly visible type and member has an XML doc comment that says what it does (`CS1591`). Internal
+  types and members have one too; that part is a review item.
 - No comment inside a member body (`SCR0002`). If a body needs explaining, split it and name the parts.
 
 ## Size limits
@@ -79,7 +85,8 @@ The rule set and the way it is enforced come from the KingdomZombies repository;
 | Maintainability index of a member | at least 10 | `CA1505` |
 | Class coupling | 95 per type, 40 per member | `CA1506` |
 
-The size and complexity limits measure production code. Test projects are outside them.
+The file, type and complexity limits (`SCR0013`, `CA1502`, `CA1505`, `CA1506`) measure production code. The
+60-line body limit (`SCR0006`) applies to tests too.
 
 ## Banned APIs
 
@@ -89,25 +96,28 @@ Banned APIs are reported as `RS0030`. The lists and their scopes are in the
 - time comes from `TimeProvider`, never from `DateTime.Now` and its relatives;
 - no `Console`, no `Thread.Sleep`, no blocking on a task (`.Result`, `.Wait()`, `GetAwaiter().GetResult()`);
 - `HttpClient` comes from `IHttpClientFactory`;
-- outside CompositionRoot, no service is resolved from `IServiceProvider`.
+- outside CompositionRoot, no production code resolves a service from `IServiceProvider` or builds a service
+  provider.
 
 ## Logging
 
-Log messages are source-generated with `[LoggerMessage]` and a fixed event id (`CA1848`, `CA1873`). A project keeps
-them in one `partial` static class per feature.
+Log messages are source-generated with `[LoggerMessage]` (`CA1848`, `CA1873`). Each has a fixed event id, and a
+project keeps them in one `partial` static class per feature; those two parts are review items.
 
 ## Reusable packages
 
-Code under `packages/` says `ConfigureAwait(false)` on every await (`MA0004`), because a package may run under a
-synchronization context. Product code does not.
+Production code under `packages/` says `ConfigureAwait(false)` on every await (`MA0004`), because a package may
+run under a synchronization context. Product code and tests do not.
 
 ## Tests
 
-Tests follow every rule above, with these differences, all set in `.editorconfig`:
+Tests follow every rule above, with these differences. The first two are set in the test-project section of
+`.editorconfig`, which names the test project folders; a folder that ends in `Tests` inside a production project
+keeps every rule.
 
-- test methods are named `Method_State_Expected`, so `CA1707` is off;
-- the size and complexity limits are off;
-- assertions use Shouldly; `Xunit.Assert` is banned.
+- Test methods are named `Method_State_Expected`, so `CA1707` is off.
+- The structure rules `SCR0013` to `SCR0015`, the complexity limits and `MA0004` are off.
+- Assertions use Shouldly; `Xunit.Assert` is banned (`RS0030`, from `build/BannedSymbols.Tests.txt`).
 
 ## Exemptions
 
@@ -117,4 +127,20 @@ There is no separate list of exemptions. An exemption is recorded where it appli
 - a scoped section in `.editorconfig` with a comment that states the reason, when the exemption covers a kind of
   file rather than one member.
 
-A `#pragma warning disable` is not used. An exemption without a written reason does not pass review.
+A `#pragma warning disable` is not used (`SourceFileTests`). An exemption without a written reason does not pass
+review.
+
+## Generated code
+
+The code rules skip generated code, and `partial` is allowed on a type that has a generated part. A hand-written
+file therefore never looks generated: no source file of the solution has a generated-code name (`.g.cs`,
+`.g.i.cs`, `.designer.cs`, `.generated.cs`) or an `<auto-generated>` header, and no `.editorconfig` sets
+`generated_code` (`SourceFileTests`).
+
+## Review checklist
+
+No tool checks these rules, so a reviewer does:
+
+- internal types and members have an XML doc comment;
+- every log message has a fixed event id, and a feature keeps its messages in one class;
+- an exemption states its reason.
