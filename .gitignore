@@ -2,3 +2,34 @@
 /.local/
 # Claude Code session worktrees.
 /.claude/worktrees/
+
+# .NET build results. No folder of the repository may be named after one of these patterns,
+# because git would silently skip it.
+[Bb]in/
+[Oo]bj/
+artifacts/
+*.nupkg
+*.snupkg
+*.binlog
+[Tt]est[Rr]esult*/
+CodeCoverage/
+
+# dotenv environment variables file
+.env
+
+# IDE state
+.vs/
+.idea/
+*.user
+
+# GSD research tool cache
+.planning/research/.cache/
+
+# Frontend (src/frontend/user-app): installed packages, build output and test output.
+node_modules/
+dist/
+coverage/
+.vitest/
+playwright-report/
+test-results/
+blob-report/
