@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <ItemGroup>
+    <ProjectReference Include="..\ResumeConstructor.Core.API\ResumeConstructor.Core.API.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.API.Abstractions\ResumeConstructor.Core.API.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

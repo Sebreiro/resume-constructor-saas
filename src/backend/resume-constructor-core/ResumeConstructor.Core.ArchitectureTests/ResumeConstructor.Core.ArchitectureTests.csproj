@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- An xUnit v3 test project is an executable. -->
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ResumeConstructor.Core.API.Abstractions\ResumeConstructor.Core.API.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

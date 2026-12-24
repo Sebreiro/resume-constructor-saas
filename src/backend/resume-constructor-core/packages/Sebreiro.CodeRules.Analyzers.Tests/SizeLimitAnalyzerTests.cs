@@ -9,9 +9,9 @@ namespace Sebreiro.CodeRules.Analyzers.Tests;
 
 /// <summary>
 /// In-memory proofs of SCR0013: a file of 500 newlines passes and 501 fails; a type of 500 lines, 20 methods and 15
-/// fields passes and one more fails; the counting follows the master plan's definition (the same shapes as the
-/// structure tool's self-check); a Godot type of several hand-written parts is summed; generated code is not counted;
-/// thresholds come from analyzer options; the rule is silent without the gate key.
+/// fields passes and one more fails; the counting covers every member shape; a Godot type of several hand-written
+/// parts is summed; generated code is not counted; thresholds come from analyzer options; the rule is silent
+/// without the gate key.
 /// </summary>
 public sealed class SizeLimitAnalyzerTests
 {

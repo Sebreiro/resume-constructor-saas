@@ -1,0 +1,83 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Json;
+using Microsoft.AspNetCore.HttpLogging;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using ResumeConstructor.Core.API.Abstractions;
+using ResumeConstructor.Core.API.Health;
+using ResumeConstructor.Core.API.Json;
+
+namespace ResumeConstructor.Core.API;
+
+/// <summary>Registers the HTTP layer's services and maps its endpoints.</summary>
+public static class ApiRegistration
+{
+    /// <summary>
+    /// Adds the services the HTTP layer needs: health checks, RFC 9457 ProblemDetails for errors, the shared
+    /// JSON contract settings and request logging that writes one line per request with the method, path,
+    /// status code and duration, and no headers or bodies.
+    /// </summary>
+    /// <param name="services">The service collection to add the HTTP layer's services to.</param>
+    /// <returns>The same service collection, so that calls can be chained.</returns>
+    public static IServiceCollection AddApi(this IServiceCollection services)
+    {
+        services.AddHealthChecks();
+        services.AddProblemDetails();
+        services.ConfigureHttpJsonOptions(configureOptions: ApplyJsonContract);
+        services.AddHttpLogging(configureOptions: ConfigureRequestLogging);
+        return services;
+    }
+
+    /// <summary>
+    /// Adds the HTTP layer's middleware and maps its endpoints. Every response writes one request log line. An
+    /// unhandled exception becomes a 500 ProblemDetails, and an empty error response, such as a 404 for an unknown
+    /// path, becomes a ProblemDetails body, never with exception text. The exception handler and the status-code
+    /// pages come first and routing is added explicitly after them, so the handler also wraps the routing
+    /// middleware; request logging comes after routing, so it sees each endpoint's logging metadata. The only
+    /// endpoint is the health endpoint at <see cref="ApiRoutes.Health"/>, which writes the health body, answers 200
+    /// for Healthy and Degraded and 503 for Unhealthy, and writes no request log line.
+    /// </summary>
+    /// <param name="app">The application to map the endpoints on.</param>
+    /// <returns>The same application, so that calls can be chained.</returns>
+    public static WebApplication UseApi(this WebApplication app)
+    {
+        app.UseExceptionHandler();
+        app.UseStatusCodePages();
+        app.UseRouting();
+        app.UseHttpLogging();
+        app.MapHealthChecks(pattern: ApiRoutes.Health, options: CreateHealthCheckOptions())
+                .WithHttpLogging(loggingFields: HttpLoggingFields.None);
+        return app;
+    }
+
+    private static HealthCheckOptions CreateHealthCheckOptions()
+    {
+        return new HealthCheckOptions
+        {
+            ResponseWriter = HealthResponseWriter.WriteAsync,
+            ResultStatusCodes =
+            {
+                [HealthStatus.Healthy] = StatusCodes.Status200OK,
+                [HealthStatus.Degraded] = StatusCodes.Status200OK,
+                [HealthStatus.Unhealthy] = StatusCodes.Status503ServiceUnavailable,
+            },
+            AllowCachingResponses = false,
+        };
+    }
+
+    private static void ConfigureRequestLogging(HttpLoggingOptions options)
+    {
+        options.LoggingFields = HttpLoggingFields.RequestMethod
+                | HttpLoggingFields.RequestPath
+                | HttpLoggingFields.ResponseStatusCode
+                | HttpLoggingFields.Duration;
+        options.CombineLogs = true;
+    }
+
+    private static void ApplyJsonContract(JsonOptions options)
+    {
+        JsonContract.Configure(options: options.SerializerOptions);
+    }
+}

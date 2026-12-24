@@ -7,7 +7,7 @@
     <DevelopmentDependency>true</DevelopmentDependency>
     <SuppressDependenciesWhenPacking>true</SuppressDependenciesWhenPacking>
     <PackageId>Sebreiro.CodeRules.Analyzers</PackageId>
-    <Description>Roslyn analyzers for the Sebreiro code rules: named arguments and no comments inside member bodies.</Description>
+    <Description>Roslyn analyzers for the Sebreiro code rules: named arguments, member order, size limits and the other SCR rules.</Description>
     <Authors>Sebreiro</Authors>
   </PropertyGroup>
 
