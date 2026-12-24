@@ -1,0 +1,143 @@
+# Backend code architecture
+
+The backend is a layered solution with one host. This page states the target shape and the rules. Each rule names
+what enforces it; the rules that no tool checks are listed once more under [Review checklist](#review-checklist).
+
+## Layer graph
+
+A project is created by the first feature that needs it, with its `docs/README.md`. Today the solution holds the
+host, the HTTP layer and the HTTP contract.
+
+| Project | May reference |
+|---------|---------------|
+| `ResumeConstructor.Core.CompositionRoot` | Every product project |
+| `ResumeConstructor.Core.API` | `API.Abstractions`, `Application.Abstractions` |
+| `ResumeConstructor.Core.API.Abstractions` | Nothing |
+| `ResumeConstructor.Core.Application` | `Application.Abstractions`, `DAL.Abstractions`, `Integration.Abstractions`, `Domain` |
+| `ResumeConstructor.Core.Application.Abstractions` | Nothing |
+| `ResumeConstructor.Core.Domain` | Nothing |
+| `ResumeConstructor.Core.DAL` | `DAL.Abstractions`, `Domain` |
+| `ResumeConstructor.Core.DAL.Abstractions` | `Domain` |
+| `ResumeConstructor.Core.Integration.Abstractions` | Nothing |
+| `ResumeConstructor.Core.Integration.<Vendor>` | `Integration.Abstractions` |
+| `ResumeConstructor.Core.IntegrationTests` | CompositionRoot and any other product project |
+| `ResumeConstructor.Core.ArchitectureTests` | Any product project it inspects |
+| `packages/Sebreiro.*` | Other `Sebreiro.*` packages only |
+
+Every project also gets the analyzers of `Sebreiro.CodeRules.Analyzers` through
+[`Directory.Build.targets`](../resume-constructor-core/Directory.Build.targets). That edge loads the analyzers
+into the compiler and adds no assembly reference, so no project lists it.
+
+## Dependency rules
+
+- A project references only the projects that the list in the Allowed dependencies section of its own
+  `docs/README.md` names. A new reference is therefore always a visible change to a document. Enforced by
+  `ProjectDocumentationTests`. The table above shows the target shape and is kept in step with those sections
+  by review.
+- Only CompositionRoot and the test projects reference an implementation project. Every other project depends on
+  `.Abstractions` projects and on the domain. Enforced by `ProjectDocumentationTests`.
+- Transitive project references are disabled, so a project cannot use a layer it does not reference. Enforced by
+  `DisableTransitiveProjectReferences` in `Directory.Build.props`.
+- Outside CompositionRoot no production code resolves services from `IServiceProvider`, a scope or
+  `ActivatorUtilities`, or builds a service provider; dependencies arrive through the constructor. Enforced by
+  `RS0030` with [`BannedSymbols.Layers.txt`](../resume-constructor-core/build/BannedSymbols.Layers.txt). Test
+  projects may resolve services from the host under test.
+- Every project file is listed in the solution file. No project file references an assembly by its file, and the
+  shared build files add no project reference other than the analyzer edge. Enforced by
+  `ProjectDocumentationTests`.
+- The layers stay pure: Domain uses only the base class library, and Application uses no infrastructure type,
+  such as a database, HTTP or file-system type. Neither project exists yet; this is a review item.
+- Packages under `packages/` name nothing of the product.
+
+## Type rules
+
+- An `.Abstractions` project holds interfaces, DTOs, enums and constants, and no behaviour. The HTTP contract
+  project holds only DTOs, enums and static classes of constants. Enforced for the HTTP contract by
+  `ContractTypeTests`.
+- An implementation project has one public type, its registration class, with an `AddXxx` extension method and,
+  for the HTTP layer, a `UseXxx` one (`ApiRegistration.AddApi`, `ApiRegistration.UseApi`). Everything else is
+  `internal`.
+- A DTO is a class named `*Dto`; a DTO of the HTTP contract is named `*RequestDto` or `*ResponseDto`. It has no
+  public setter and no public field, and its one public constructor takes every property. Enforced for the HTTP
+  contract by `ContractTypeTests`.
+- No entity and no options class exists yet. An entity will have private setters and a constructor that takes
+  every required value; the parameterless constructor an ORM needs is private and marked `[Obsolete]`. An options
+  class will have private setters and be bound with `BindNonPublicProperties`.
+- Mapping between entities, application DTOs and HTTP DTOs is written by hand, with constructors. There is no
+  mapping library.
+- A domain enum never leaves the backend: the HTTP contract has its own enums.
+
+## Folders and namespaces
+
+- Inside a project, code is grouped by feature in PascalCase folders (`Health/`, `Json/`), and the namespace is
+  the root namespace plus the folder path. `IDE0130` enforces that the namespace follows the folder, without
+  regard to case, and `SourceFileTests` enforces the casing of the folder.
+- A project's own document is `docs/README.md` with the sections Responsibility, Allowed dependencies and Rules.
+  Enforced by `ProjectDocumentationTests`.
+
+## JSON contract
+
+The HTTP JSON settings are set once, in `JsonContract.Configure`. The tests in `IntegrationTests/Json/` prove
+the settings below; that no other code changes the JSON options is a review item.
+
+- Property names are camelCase.
+- An enum is written as its pinned name, as a value and as the key of a dictionary, and an incoming enum must
+  equal a pinned name exactly: a number, another casing or `Unknown` is rejected.
+- Null properties are left out of responses; unknown request properties are ignored.
+- A missing required value, or a null for a non-nullable one, is rejected before app code runs.
+
+## Enums
+
+- An enum of the HTTP contract starts with `Unknown = 0`, which is never sent and never accepted, and every member
+  pins its wire name with `[JsonStringEnumMemberName]`. Enforced by `ContractTypeTests`.
+- Values are only added, never renamed or removed, so a client maps a value it does not know to its own fallback.
+
+## Time
+
+- Time is a `DateTimeOffset`, read from an injected `TimeProvider`. Reading the current time from `DateTime` or
+  `DateTimeOffset` is banned (`RS0030`). Using the `DateTime` type or the static `TimeProvider.System` is a
+  review item.
+
+## Errors
+
+- An unhandled exception becomes a `500` ProblemDetails body (RFC 9457), and an empty error response gets a
+  ProblemDetails body too. No exception text reaches a client, in any environment. Enforced by the tests in
+  `IntegrationTests/Http/`.
+
+## Request log
+
+- Each request writes one log line with the method, the path, the duration and the status code that the client
+  gets, also when an endpoint throws. The health endpoint writes none. Enforced by the tests in
+  `IntegrationTests/Http/`.
+
+## Health checks
+
+- `GET /health` reports the registered health checks. Only the statuses and the durations reach a client.
+  Enforced by the tests in `IntegrationTests/Health/`.
+- No health check is registered yet. The first external dependency brings one, registered by the layer that owns
+  the dependency and tagged `critical` or `non-critical`: a failing `critical` check makes `/health` Unhealthy
+  (`503`), and a failing `non-critical` one makes it Degraded (`200`). Nothing reads the tags yet; the change that
+  adds the first check adds that.
+
+## Versions
+
+- The version is one value, `VersionPrefix` in `Directory.Build.props`. Nothing else states a version.
+
+## Review checklist
+
+No tool checks these rules yet, so a reviewer does:
+
+- the layer graph table matches the Allowed dependencies sections of the projects;
+- Domain uses only the base class library, and Application uses no infrastructure type;
+- an `.Abstractions` project other than the HTTP contract holds no behaviour;
+- an implementation project has exactly one public type, its registration class;
+- entities, options classes and DTOs outside the HTTP contract follow the type rules;
+- no code other than `JsonContract.Configure` changes the JSON options;
+- no code uses the `DateTime` type or the static `TimeProvider.System`;
+- mapping is written by hand;
+- a domain enum does not appear in the HTTP contract;
+- every external dependency has a tagged health check;
+- contract enum values are only added;
+- a package under `packages/` names nothing of the product.
+
+When one of these gets a check, it moves out of this list.

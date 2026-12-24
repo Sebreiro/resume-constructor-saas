@@ -1,0 +1,60 @@
+name: Coverage gate (line 90%, branch 80%)
+description: Fails below 90% line or 80% branch coverage of the Cobertura reports and uploads the summary.
+
+inputs:
+  reports:
+    description: The ReportGenerator -reports value, a glob of Cobertura files.
+    required: true
+  assembly-filters:
+    description: The ReportGenerator -assemblyfilters value.
+    required: true
+  file-filters:
+    description: The ReportGenerator -filefilters value; passed only when set.
+    required: false
+    default: ""
+  target-directory:
+    description: The folder that receives the text summary.
+    required: true
+  artifact-name:
+    description: The name of the uploaded summary artifact.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Restore local tools
+      shell: bash
+      working-directory: src/backend/resume-constructor-core
+      run: dotnet tool restore
+
+    - name: Coverage gate
+      shell: bash
+      working-directory: src/backend/resume-constructor-core
+      env:
+        REPORTS: ${{ inputs.reports }}
+        TARGET_DIRECTORY: ${{ inputs.target-directory }}
+        ASSEMBLY_FILTERS: ${{ inputs.assembly-filters }}
+        FILE_FILTERS: ${{ inputs.file-filters }}
+      run: |
+        arguments=(
+          "-reports:$REPORTS"
+          "-targetdir:$TARGET_DIRECTORY"
+          "-assemblyfilters:$ASSEMBLY_FILTERS"
+          "-reporttypes:TextSummary"
+          "minimumCoverageThresholds:lineCoverage=90"
+          "minimumCoverageThresholds:branchCoverage=80"
+        )
+        if [ -n "$FILE_FILTERS" ]; then
+          arguments+=(
+            "-filefilters:$FILE_FILTERS"
+          )
+        fi
+        dotnet reportgenerator "${arguments[@]}"
+
+    - name: Upload coverage summary
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ inputs.target-directory }}
+        if-no-files-found: warn

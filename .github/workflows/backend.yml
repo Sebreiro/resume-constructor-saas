@@ -1,0 +1,23 @@
+name: backend
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fast:
+    name: fast
+    uses: ./.github/workflows/backend-fast.yml
+
+  integration:
+    name: integration
+    uses: ./.github/workflows/backend-integration.yml

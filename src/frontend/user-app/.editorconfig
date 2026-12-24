@@ -1,0 +1,6 @@
+# Editor settings for the user app. The root .editorconfig still applies (this file sets no root);
+# this file only narrows the indentation to the 2 spaces that Prettier uses here (.prettierrc.json).
+
+[*]
+indent_size = 2
+tab_width = 2

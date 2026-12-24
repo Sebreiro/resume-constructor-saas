@@ -1,0 +1,59 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 20px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.filled {
+  background: var(--blue);
+  color: var(--on-blue);
+}
+
+.filled:hover {
+  background: var(--blue-hover);
+}
+
+.tonal {
+  background: var(--chip);
+  color: var(--on-chip);
+}
+
+.tonal:hover {
+  background: var(--chip-hover);
+}
+
+.outlined {
+  height: 34px;
+  padding: 0 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+.outlined:hover {
+  border-color: var(--blue);
+}
+
+.compact {
+  height: 36px;
+}
+
+.button:disabled,
+.button:disabled:hover {
+  border-color: var(--line-strong);
+  background: var(--line-strong);
+  color: var(--text);
+  cursor: not-allowed;
+}

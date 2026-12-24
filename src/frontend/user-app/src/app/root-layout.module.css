@@ -1,0 +1,8 @@
+.main {
+  padding: var(--box-top) var(--gutter);
+}
+
+.page {
+  max-width: var(--box-w);
+  margin: 0 auto;
+}

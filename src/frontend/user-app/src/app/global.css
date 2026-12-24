@@ -1,0 +1,66 @@
+:root {
+  color-scheme: light;
+  --bg: #f5f6f8;
+  --side: #eceef2;
+  --surface: #ffffff;
+  --surface-head: #f8f9fb;
+  --surface-2: #eaedf1;
+  --hover: #e2e5ea;
+  --current: #ffffff;
+  --line: #e1e4e9;
+  --line-strong: #c8cdd5;
+  --text: #24292f;
+  --bright: #0f1419;
+  --muted: #555d68;
+  --dim: #646c77;
+  --kbd-text: #3b424b;
+  --blue: #0b62c4;
+  --blue-hover: #0954a8;
+  --on-blue: #ffffff;
+  --green: #18763a;
+  --yellow: #875a00;
+  --red: #c0303d;
+  --orange: #a34f08;
+  --purple: #7a3dc8;
+  --cyan: #0a7080;
+  --blue-soft: rgba(11, 98, 196, 0.08);
+  --green-soft: rgba(24, 118, 58, 0.08);
+  --yellow-soft: rgba(135, 90, 0, 0.08);
+  --red-soft: rgba(192, 48, 61, 0.08);
+  --purple-soft: rgba(122, 61, 200, 0.08);
+  --cyan-soft: rgba(10, 112, 128, 0.08);
+  --shadow-near: rgba(24, 32, 48, 0.06);
+  --shadow-far: rgba(24, 32, 48, 0.14);
+  --skeleton-a: #eceff3;
+  --skeleton-b: #dde1e7;
+  --input-container: #e6ebf3;
+  --input-container-hover: #e0e6f0;
+  --input-container-off: #eceef2;
+  --chip: #d3ddec;
+  --chip-hover: #c8d4e6;
+  --on-chip: #142a45;
+  --state-hover: rgba(11, 98, 196, 0.08);
+  --switch-off: #8a929d;
+  --red-hover: #a82834;
+  --on-red: #ffffff;
+  --scrim: rgba(24, 32, 48, 0.32);
+  --side-w: 240px;
+  --box-w: 1120px;
+  --gutter: 24px;
+  --box-top: 16px;
+  --dock-pad-bottom: 8px;
+}
+
+body {
+  margin: 0;
+  font-family: "Noto Sans", sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--text);
+  background: var(--bg);
+}
+
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+}

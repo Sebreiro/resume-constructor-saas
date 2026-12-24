@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <!-- An xUnit v3 test project is an executable. -->
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ResumeConstructor.Core.API\ResumeConstructor.Core.API.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.API.Abstractions\ResumeConstructor.Core.API.Abstractions.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.CompositionRoot\ResumeConstructor.Core.CompositionRoot.csproj" />
+  </ItemGroup>
+</Project>

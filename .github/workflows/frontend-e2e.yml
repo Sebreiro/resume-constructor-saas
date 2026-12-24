@@ -1,0 +1,52 @@
+name: frontend-e2e
+
+on:
+  workflow_call:
+    inputs:
+      browser:
+        description: The Playwright project to run, chromium, firefox or webkit.
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    name: e2e
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm, Node and the packages
+        uses: ./.github/actions/setup-frontend
+
+      - name: Install the browser
+        working-directory: src/frontend/user-app
+        env:
+          BROWSER: ${{ inputs.browser }}
+        run: pnpm exec playwright install --with-deps "$BROWSER"
+
+      - name: E2e tests
+        working-directory: src/frontend/user-app
+        env:
+          BROWSER: ${{ inputs.browser }}
+        run: pnpm run test:e2e --project="$BROWSER"
+
+      - name: Upload the Playwright report
+        if: always()
+        uses: ./.github/actions/upload-results
+        with:
+          name: e2e-report-${{ inputs.browser }}
+          path: src/frontend/user-app/playwright-report
+
+      - name: Upload the e2e test results
+        if: always()
+        uses: ./.github/actions/upload-results
+        with:
+          name: e2e-results-${{ inputs.browser }}
+          path: src/frontend/user-app/test-results

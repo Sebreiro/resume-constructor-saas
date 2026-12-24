@@ -1,0 +1,29 @@
+name: frontend-static
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    name: static
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm, Node and the packages
+        uses: ./.github/actions/setup-frontend
+
+      - name: Install Chromium for the browser-based tooling proofs
+        working-directory: src/frontend/user-app
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Static checks and tooling proofs
+        working-directory: src/frontend/user-app
+        run: pnpm run check:static

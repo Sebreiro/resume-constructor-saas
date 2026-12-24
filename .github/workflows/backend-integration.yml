@@ -1,0 +1,46 @@
+name: backend-integration
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: integration
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET, restore and build
+        uses: ./.github/actions/setup-dotnet
+
+      - name: Integration tests
+        run: >-
+          dotnet test
+          --project src/backend/resume-constructor-core/ResumeConstructor.Core.IntegrationTests/ResumeConstructor.Core.IntegrationTests.csproj
+          -c Release
+          --no-build
+          --hangdump --hangdump-timeout 10m
+          --coverage --coverage-output-format cobertura
+          --results-directory ${{ runner.temp }}/integration-results
+
+      - name: Integration coverage gate (line 90%, branch 80%)
+        uses: ./.github/actions/coverage-gate
+        with:
+          reports: ${{ runner.temp }}/integration-results/**/*.cobertura.xml
+          assembly-filters: "+ResumeConstructor.Core.*;-*Tests"
+          target-directory: ${{ runner.temp }}/integration-coverage
+          artifact-name: integration-coverage
+
+      - name: Upload test results
+        if: always()
+        uses: ./.github/actions/upload-results
+        with:
+          name: integration-results
+          path: ${{ runner.temp }}/integration-results

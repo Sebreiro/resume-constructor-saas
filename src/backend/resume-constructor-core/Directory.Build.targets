@@ -1,0 +1,23 @@
+<Project>
+  <!-- The analyzer project is the only project that must not reference itself. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' != 'Sebreiro.CodeRules.Analyzers'">
+    <ProjectReference Include="$(MSBuildThisFileDirectory)packages/Sebreiro.CodeRules.Analyzers/Sebreiro.CodeRules.Analyzers.csproj"
+                      OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+  </ItemGroup>
+  <!-- IDE0130 compares each namespace with the project's root namespace and folder. -->
+  <ItemGroup>
+    <CompilerVisibleProperty Include="RootNamespace" />
+    <CompilerVisibleProperty Include="ProjectDir" />
+  </ItemGroup>
+  <!-- Banned APIs: every project gets the production list, and test projects add their own. -->
+  <ItemGroup>
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)build/BannedSymbols.txt" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(IsTestProject)' == 'true'">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)build/BannedSymbols.Tests.txt" />
+  </ItemGroup>
+  <!-- Service location is banned in every production project except the host. -->
+  <ItemGroup Condition="'$(IsTestProject)' != 'true' And '$(MSBuildProjectName)' != 'ResumeConstructor.Core.CompositionRoot'">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)build/BannedSymbols.Layers.txt" />
+  </ItemGroup>
+</Project>

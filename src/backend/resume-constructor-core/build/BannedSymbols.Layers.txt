@@ -1,0 +1,9 @@
+T:System.IServiceProvider;Take dependencies through the constructor; only CompositionRoot resolves services
+T:Microsoft.Extensions.DependencyInjection.IKeyedServiceProvider;Take dependencies through the constructor; only CompositionRoot resolves services
+T:Microsoft.Extensions.DependencyInjection.IServiceScopeFactory;Take dependencies through the constructor; only CompositionRoot resolves services
+T:Microsoft.Extensions.DependencyInjection.IServiceScope;Take dependencies through the constructor; only CompositionRoot resolves services
+T:Microsoft.Extensions.DependencyInjection.ActivatorUtilities;Take dependencies through the constructor; only CompositionRoot resolves services
+T:Microsoft.Extensions.DependencyInjection.ServiceProviderServiceExtensions;Take dependencies through the constructor; only CompositionRoot resolves services
+T:Microsoft.Extensions.DependencyInjection.ServiceProviderKeyedServiceExtensions;Take dependencies through the constructor; only CompositionRoot resolves services
+T:Microsoft.Extensions.DependencyInjection.ServiceProvider;Take dependencies through the constructor; only CompositionRoot resolves services
+T:Microsoft.Extensions.DependencyInjection.ServiceCollectionContainerBuilderExtensions;Take dependencies through the constructor; only CompositionRoot resolves services

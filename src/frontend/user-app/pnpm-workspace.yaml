@@ -1,0 +1,17 @@
+# pnpm settings for the user app (pnpm 12). There is no packages list: the app is a single project.
+# The minimum release age keeps its default (1440 minutes) and has no exclusions.
+
+# Dependency build scripts stay off: every package with a build script gets an explicit false.
+# Both packages below work with their scripts denied.
+allowBuilds:
+  esbuild: false
+  unrs-resolver: false
+
+# An install fails on any build script that has no decision above.
+strictDepBuilds: true
+
+# An install fails on any package whose engines field rejects the pinned Node version.
+engineStrict: true
+
+# pnpm add writes exact versions.
+savePrefix: ""

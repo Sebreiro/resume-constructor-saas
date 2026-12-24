@@ -1,0 +1,10 @@
+{
+  "path": ["src"],
+  "format": ["typescript", "tsx"],
+  "ignore": ["**/src/api/generated/**"],
+  "minLines": 6,
+  "minTokens": 20,
+  "threshold": 0,
+  "exitCode": 1,
+  "reporters": ["console"]
+}
