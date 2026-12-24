@@ -1,0 +1,25 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0; exec sh \"$top/tools/node-setup/hook.sh\" \"$top/.codex/hooks/gsd-check-update.js\"'",
+            "commandWindows": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"try { $top = git rev-parse --show-toplevel 2>$null; if ($top) { & (Join-Path $top 'tools/node-setup/hook.ps1') (Join-Path $top '.codex/hooks/gsd-check-update.js') } } catch {}; exit 0\""
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'top=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0; sh \"$top/tools/node-setup/session-path.sh\" --codex; exit 0'",
+            "commandWindows": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"try { $top = git rev-parse --show-toplevel 2>$null; if ($top) { & (Join-Path $top 'tools/node-setup/session-path.ps1') } } catch {}; exit 0\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

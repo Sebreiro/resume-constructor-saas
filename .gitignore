@@ -1,0 +1,4 @@
+# Repository-only tools (portable Node), downloads and the npm cache; see tools/node-setup/README.md.
+/.local/
+# Claude Code session worktrees.
+/.claude/worktrees/
