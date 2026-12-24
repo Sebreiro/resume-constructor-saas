@@ -1,0 +1,31 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <LangVersion>14.0</LangVersion>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
+    <!-- NuGet vulnerability-audit warnings stay warnings, so a new advisory never blocks a build. -->
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <AnalysisLevel>10.0-recommended</AnalysisLevel>
+    <DisableTransitiveProjectReferences>true</DisableTransitiveProjectReferences>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- The single version value of the backend. No other project or build file sets a version. -->
+    <VersionPrefix>0.1.0</VersionPrefix>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(IsTestProject)' == 'true'">
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Shouldly" />
+    <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" />
+    <PackageReference Include="Microsoft.Testing.Extensions.HangDump" />
+  </ItemGroup>
+
+  <!-- The integration tests reach the internal types of the product projects; nothing else does. -->
+  <ItemGroup Condition="$(MSBuildProjectName.StartsWith('ResumeConstructor.Core.')) And !$(MSBuildProjectName.EndsWith('Tests'))">
+    <InternalsVisibleTo Include="ResumeConstructor.Core.IntegrationTests" />
+  </ItemGroup>
+</Project>

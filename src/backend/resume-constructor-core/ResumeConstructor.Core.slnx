@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="packages/Sebreiro.CodeRules.Analyzers/Sebreiro.CodeRules.Analyzers.csproj" />
+  <Project Path="packages/Sebreiro.CodeRules.Analyzers.Tests/Sebreiro.CodeRules.Analyzers.Tests.csproj" />
+</Solution>

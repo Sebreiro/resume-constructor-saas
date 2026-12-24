@@ -1,0 +1,3 @@
+T:Xunit.Assert;Use Shouldly
+M:Microsoft.AspNetCore.Mvc.Testing.WebApplicationFactory`1.#ctor;Host the application only through ResumeApiFactory, so every test host is built the same way
+T:Microsoft.AspNetCore.TestHost.TestServer;Host the application only through ResumeApiFactory, so every test host is built the same way
