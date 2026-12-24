@@ -32,8 +32,8 @@ imports only that file.
 - `proofs/`: the known-bad and clean samples the tooling proofs run the checks against.
 - `docs/`: this page and the decision records.
 
-Tests live in two places. A component test sits beside the file it tests (`search-box.tsx` and
-`search-box.test.tsx`). A browser test that opens the whole app lives in `e2e/`, and every e2e test imports `test`
+Tests live in two places. A component test sits beside the file it tests (`button.tsx` and
+`button.test.tsx`). A browser test that opens the whole app lives in `e2e/`, and every e2e test imports `test`
 and `expect` from `e2e/fixtures.ts`, which fails the test on any request to an origin other than the app's.
 
 ## Commands
@@ -73,8 +73,9 @@ runs one package script in this folder:
 
 Each job installs the browser it needs with `playwright install --with-deps`. `pnpm check` runs `check:static` and
 then `test:component`, so a local run checks what the `static` and `component` jobs check, and `pnpm check:full`
-adds the e2e tests. `WorkflowTests` in the backend ArchitectureTests check the package scripts, the engines, the
-toolchain setup and the hardening of every workflow; the matrix row [F-35](rule-matrix.md#f-35) names them.
+adds the e2e tests. `WorkflowTests` in the backend ArchitectureTests check the triggers, the path filter, the
+package scripts, the engines, the toolchain setup and the hardening of the workflows; the matrix rows
+[F-08](rule-matrix.md#f-08), [F-10](rule-matrix.md#f-10) and [F-35](rule-matrix.md#f-35) name them.
 
 ## Rules
 

@@ -3,12 +3,12 @@ import { render } from "vitest-browser-react";
 import { PageTitle } from "./page-title";
 
 test("PageTitle renders a level-one heading", async () => {
-  const screen = await render(<PageTitle>Word lists</PageTitle>);
+  const screen = await render(<PageTitle>My resumes</PageTitle>);
 
-  await expect.element(screen.getByRole("heading", { level: 1, name: "Word lists" })).toBeVisible();
+  await expect.element(screen.getByRole("heading", { level: 1, name: "My resumes" })).toBeVisible();
 });
 
-test("PageTitle has the page-title role: 32 px, weight 700, line height 1.25, --bright", async () => {
+test("PageTitle has the page-title style: 32 px, weight 700, line height 1.25, --bright", async () => {
   const screen = await render(<PageTitle>Settings</PageTitle>);
   const style = getComputedStyle(screen.getByRole("heading", { name: "Settings" }).element());
 

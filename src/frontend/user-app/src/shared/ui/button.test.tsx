@@ -14,7 +14,7 @@ const backgroundOf = (element: Element): string => getComputedStyle(element).bac
 
 test("Button passes native attributes through", async () => {
   const screen = await render(
-    <Button type="submit" disabled title="Save the word" aria-describedby="hint" className="extra" data-kind="save">
+    <Button type="submit" disabled title="Save the resume" aria-describedby="hint" className="extra" data-kind="save">
       Save
     </Button>,
   );
@@ -22,7 +22,7 @@ test("Button passes native attributes through", async () => {
 
   await expect.element(button).toHaveAttribute("type", "submit");
   await expect.element(button).toBeDisabled();
-  await expect.element(button).toHaveAttribute("title", "Save the word");
+  await expect.element(button).toHaveAttribute("title", "Save the resume");
   await expect.element(button).toHaveAttribute("aria-describedby", "hint");
   await expect.element(button).toHaveAttribute("data-kind", "save");
   await expect.element(button).toHaveClass("extra");

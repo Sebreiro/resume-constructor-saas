@@ -6,7 +6,13 @@ import { checkRuleMatrix, type RuleMatrixInput } from "./rule-matrix.ts";
 
 const appDirectory = fileURLToPath(new URL("..", import.meta.url));
 
-const git = (args: readonly string[], cwd: string): string => execFileSync("git", args, { cwd, encoding: "utf8" });
+/**
+ * The most output one git command may print, 64 MiB: the listing of every tracked file of the repository must fit.
+ */
+const gitOutputLimit = 64 * 1024 * 1024;
+
+const git = (args: readonly string[], cwd: string): string =>
+  execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: gitOutputLimit });
 
 /**
  * Collects the input of the rule-matrix check from the working tree: the repository root from

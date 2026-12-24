@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using ResumeConstructor.Core.ArchitectureTests.Infrastructure;
 using Shouldly;
@@ -11,7 +12,8 @@ namespace ResumeConstructor.Core.ArchitectureTests.Workflows;
 
 /// <summary>
 /// Proofs of the CI workflow rules: every job is bounded and read-only, every action is pinned to a commit, and
-/// the frontend workflows run the app's own package scripts with the pinned toolchain.
+/// the frontend workflows run the app's own package scripts with the pinned toolchain when a file they depend on
+/// changes.
 /// </summary>
 public sealed partial class WorkflowTests
 {
@@ -118,13 +120,70 @@ public sealed partial class WorkflowTests
                 .ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// The frontend entry workflow runs on a push to <c>main</c> and on pull requests, both limited to the same
+    /// paths: the app, the frontend workflows, the actions they use and these workflow tests, which the frontend
+    /// rule matrix cites. Like the backend entry workflow, it cancels the older run of a pull request.
+    /// </summary>
+    [Fact]
+    public void FrontendWorkflow_Entry_HasTriggersPathFilterAndConcurrency()
+    {
+        string frontend = Read(file: Path.Combine(path1: WorkflowDirectory, path2: "frontend.yml"));
+        string backend = Read(file: Path.Combine(path1: WorkflowDirectory, path2: "backend.yml"));
+        string paths = string.Concat(values: _frontendPaths.Select(selector: path => $"      - {path}\n"));
+        string triggers = "on:\n  push:\n    branches:\n      - main\n    paths:\n" + paths
+                + "  pull_request:\n    paths:\n" + paths + "\n";
+
+        frontend.ShouldContain(expected: triggers, caseSensitivity: Case.Sensitive);
+        frontend.ShouldContain(expected: ConcurrencyBlock, caseSensitivity: Case.Sensitive);
+        backend.ShouldContain(expected: ConcurrencyBlock, caseSensitivity: Case.Sensitive);
+    }
+
+    /// <summary>
+    /// The Node version that the node-setup tool installs for agent sessions equals the frontend's pin in
+    /// <c>.node-version</c>, so the frontend's toolchain check passes on the repository's own Node.
+    /// </summary>
+    [Fact]
+    public void NodePin_InNodeSetup_EqualsTheFrontendPin()
+    {
+        string setupPath = Path.Combine(
+                path1: RepositoryFiles.Root,
+                path2: "tools",
+                path3: "node-setup",
+                path4: "node.json");
+        string frontendPath = Path.Combine(
+                path1: RepositoryFiles.Root,
+                path2: "src",
+                path3: "frontend",
+                path4: "user-app");
+        using var setup = JsonDocument.Parse(json: Read(file: setupPath));
+
+        string? setupVersion = setup.RootElement.GetProperty(propertyName: "version").GetString();
+
+        setupVersion.ShouldBe(expected: Read(file: Path.Combine(path1: frontendPath, path2: ".node-version")).Trim());
+    }
+
     private const string PinnedRunner = "runs-on: ubuntu-24.04";
+    private const string ConcurrencyBlock =
+            "concurrency:\n"
+                    + "  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}\n"
+                    + "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n";
     private const string PinnedActionPattern =
             "^[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}( # v[0-9]+(\\.[0-9]+)*)?$";
 
     private static readonly char[] _listMarker = ['-', ' '];
 
     private static readonly string[] _engines = ["chromium", "firefox", "webkit"];
+
+    private static readonly string[] _frontendPaths =
+    [
+        "src/frontend/user-app/**",
+        ".github/workflows/frontend.yml",
+        ".github/workflows/frontend-*.yml",
+        ".github/actions/setup-frontend/**",
+        ".github/actions/upload-results/**",
+        "src/backend/resume-constructor-core/ResumeConstructor.Core.ArchitectureTests/Workflows/**",
+    ];
 
     private static readonly (string Workflow, string Script)[] _frontendScripts =
     [

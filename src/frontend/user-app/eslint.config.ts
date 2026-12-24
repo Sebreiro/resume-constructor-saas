@@ -15,7 +15,7 @@ import { localRulesPlugin } from "./tooling/eslint-rules/index.ts";
 const maxLineLength = 120;
 
 /**
- * The one file through which a module is reached from outside it (D-06).
+ * The one file through which a module is reached from outside it.
  */
 const moduleIndex = "index.ts";
 

@@ -63,7 +63,8 @@ does not change them.
 - Frontend dependency versions are exact in `package.json`. A change to them also updates `pnpm-lock.yaml` on the
   same branch.
 - The .NET SDK, Node and pnpm are updated by hand, each in its one pin: `global.json`, `.node-version` and
-  `packageManager`.
+  `packageManager`. `tools/node-setup/node.json` repeats the Node version for agent sessions and changes with
+  `.node-version` in the same change; a test compares the two.
 - GitHub Actions are pinned to a commit hash with the version in a trailing comment, and are updated the same way.
 
 ## Scope notes

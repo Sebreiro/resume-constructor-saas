@@ -10,7 +10,7 @@ Tests of the rules that no compiler diagnostic can express. They read the workin
 | `Projects/` | Every project is in the solution and has `docs/README.md` with the required sections; a project references only what its document allows; only the host and the tests reference implementation projects |
 | `Sources/` | Test methods are named `Method_State_Expected` |
 | `Types/` | The classes and enums of the HTTP contract follow the DTO and enum rules |
-| `Workflows/` | CI jobs have a timeout, read-only permissions and the pinned runner; actions are pinned to a commit; the frontend workflows run the package scripts with the pinned toolchain |
+| `Workflows/` | CI jobs have a timeout, read-only permissions and the pinned runner; actions are pinned to a commit; the frontend entry workflow has its triggers, its path filter and the concurrency rule; the frontend workflows run the package scripts with the pinned toolchain; the Node pin of `tools/node-setup` equals the frontend pin |
 | `Infrastructure/` | The helpers the tests share: the repository files, a Markdown document, a solution project |
 
 ## Allowed dependencies

@@ -34,10 +34,10 @@ const isAborted = ({ status, error }: Pick<ReaskableQuery, "status" | "error">):
   status === "error" && toRequestDisplayState(error).kind === "none";
 
 /**
- * Asks again once after an aborted request, as the UI-SPEC's App Foundation Contract row "Abort" says: an abort is
- * never shown as an error (D-22), so while the query holds an abort the screen shows its loading line and this hook
- * repeats the request once. When that request is aborted too, `gaveUp` turns `true` and the screen shows the failed
- * state with "Try again", so repeated aborts cannot ask again forever.
+ * Asks again once after an aborted request: an abort is never shown as an error, so while the query holds an abort
+ * the screen shows its loading line and this hook repeats the request once. When that request is aborted too,
+ * `gaveUp` turns `true` and the screen shows the failed state with "Try again", so repeated aborts cannot ask again
+ * forever.
  *
  * @param query - The query's status, error, fetching flag and `refetch`.
  * @returns Whether the re-ask was aborted too, and the "Try again" action.

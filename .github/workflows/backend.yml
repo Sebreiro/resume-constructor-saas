@@ -21,4 +21,3 @@ jobs:
   integration:
     name: integration
     uses: ./.github/workflows/backend-integration.yml
-

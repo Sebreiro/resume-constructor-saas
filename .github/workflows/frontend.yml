@@ -10,6 +10,7 @@ on:
       - .github/workflows/frontend-*.yml
       - .github/actions/setup-frontend/**
       - .github/actions/upload-results/**
+      - src/backend/resume-constructor-core/ResumeConstructor.Core.ArchitectureTests/Workflows/**
   pull_request:
     paths:
       - src/frontend/user-app/**
@@ -17,6 +18,7 @@ on:
       - .github/workflows/frontend-*.yml
       - .github/actions/setup-frontend/**
       - .github/actions/upload-results/**
+      - src/backend/resume-constructor-core/ResumeConstructor.Core.ArchitectureTests/Workflows/**
 
 permissions:
   contents: read

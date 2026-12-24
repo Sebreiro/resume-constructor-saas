@@ -31,8 +31,8 @@ export const defaultTransportOptions: TransportOptions = {
 };
 
 /**
- * Calls the fetch function that is current at call time, so a fetch replaced after start-up (the MSW service worker
- * in development and tests, the Tauri HTTP plugin in the desktop and mobile apps) handles the request.
+ * Calls the fetch function that is current at call time, so a fetch replaced after start-up, such as the MSW service
+ * worker in development and tests, handles the request.
  */
 const currentFetch = (input: Request, init?: RequestInit): Promise<Response> => globalThis.fetch(input, init);
 

@@ -15,8 +15,8 @@ const sampleGreetingRoute = createRoute({
 const routeTree = rootRoute.addChildren([sampleGreetingRoute]);
 
 /**
- * The app's router: a code-based TanStack Router route tree (decision record 0003) whose root renders the page's
- * `main` landmark and whose `/` route renders the sample greeting screen.
+ * The app's router: a code-based TanStack Router route tree whose root renders the page's `main` landmark and whose
+ * `/` route renders the sample greeting screen.
  */
 export const router = createRouter({ routeTree });
 

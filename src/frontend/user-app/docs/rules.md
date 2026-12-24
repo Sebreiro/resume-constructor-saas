@@ -167,7 +167,7 @@ client, use exact file paths.
 The backend's member-body rules translate to TypeScript functions: function declarations, function expressions (class
 and object methods, getters and setters included) and arrow functions. They hold in the app, its tests, its tooling
 and its tool configs. A React component is a function, so both rules apply to it. The component rules keep similar
-components from copying each other (SPEC R8): a shared component is a base component, such as `Button` in
+components from copying each other: a shared component is a base component, such as `Button` in
 `src/shared/ui/`, plus variant components that wrap it with fixed props, such as `PrimaryButton`.
 
 ### Function bodies of 60 lines or fewer
@@ -220,8 +220,9 @@ cannot see, such as the same logic written in other words, are caught in PR revi
 
 Enforcement: [F-08](rule-matrix.md#f-08)
 
-The Node version is written once, in [`.node-version`](../.node-version). CI installs Node from that file; nothing else
-hard-codes a Node version.
+The Node version is written once, in [`.node-version`](../.node-version). CI installs Node from that file. The
+only other file that names a Node version is `tools/node-setup/node.json`, the Node that agent sessions run, and it
+names the same version.
 `engines.node` in `package.json` repeats the exact pin, and the Node that runs the checks must be that version.
 `packageManager` pins pnpm as an exact `pnpm@x.y.z`, and the pnpm that runs the package scripts must be that
 version.
@@ -334,8 +335,8 @@ Enforcement: [F-35](rule-matrix.md#f-35)
 The `frontend` workflow runs the app's own package scripts, so CI and a local run check the same things:
 `pnpm run check:static`, `pnpm run test:component`, and the e2e tests on Chromium, Firefox and WebKit in the same run
 with fail-fast off, so a failure on any one engine fails CI. It runs on a push to `main` and on pull
-requests when a file it depends on changes: its path filter covers the app folder and the workflow and action files
-the frontend workflow uses. A
+requests when a file it depends on changes: its path filter covers the app folder, the workflow and action files
+the frontend workflow uses, and the backend workflow tests that the rule matrix cites. A
 newer push to a pull request cancels the older run. CI installs pnpm from `packageManager` and Node from
 `.node-version` and installs with the lockfile frozen, and every job has a timeout, read-only permissions, the pinned
 runner and actions pinned by commit SHA.

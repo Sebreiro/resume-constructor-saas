@@ -13,8 +13,8 @@ export type RequestDisplayState =
     };
 
 /**
- * How {@link toRequestDisplayState} shows an abort: `none` shows nothing, because an abort is the caller's own choice
- * (D-22); `failed` shows the failed state with the fixed "The server failed to answer.", for a screen whose one
+ * How {@link toRequestDisplayState} shows an abort: `none` shows nothing, because an abort is the caller's own
+ * choice; `failed` shows the failed state with the fixed "The server failed to answer.", for a screen whose one
  * automatic re-ask after an abort was aborted too.
  */
 export type AbortDisplay = "none" | "failed";
@@ -40,7 +40,7 @@ const fromHttpError = (error: ApiHttpError): RequestDisplayState => {
 };
 
 /**
- * The one shared mapper from a request error to what a screen shows (D-22). Screens pass `query.error` and render the
+ * The one shared mapper from a request error to what a screen shows. Screens pass `query.error` and render the
  * result, so no screen handles request errors itself. No error maps to `none`, and an abort to `none` unless
  * `abortDisplay` is `failed`; an HTTP error maps to `failed` with the problem-details title and trace id; a network
  * error to `offline`; a timeout to `timed-out`; a body that breaks the contract to `invalid-response`; any other error

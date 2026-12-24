@@ -24,7 +24,7 @@ export type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 /**
- * The shared base button. Variant components wrap it with fixed props instead of copying it (SPEC R8). It renders a
+ * The shared base button. Variant components wrap it with fixed props instead of copying it. It renders a
  * native `<button>` of type `button` unless `type` says otherwise, and adds a passed `className` after its own.
  *
  * @param props - The variant, the size and the native button attributes.
