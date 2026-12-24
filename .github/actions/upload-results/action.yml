@@ -1,0 +1,21 @@
+name: Upload results
+description: Uploads a results folder as an artifact, also after a failed step, and warns when the folder is empty.
+
+inputs:
+  name:
+    description: The artifact name.
+    required: true
+  path:
+    description: The folder to upload.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Upload results
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        if-no-files-found: warn

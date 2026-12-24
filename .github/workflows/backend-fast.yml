@@ -1,0 +1,62 @@
+name: backend-fast
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  fast:
+    name: fast
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up .NET, restore and build
+        uses: ./.github/actions/setup-dotnet
+
+      - name: Architecture tests
+        run: >-
+          dotnet test
+          --project src/backend/resume-constructor-core/ResumeConstructor.Core.ArchitectureTests/ResumeConstructor.Core.ArchitectureTests.csproj
+          -c Release
+          --no-build
+          --hangdump --hangdump-timeout 10m
+          --results-directory ${{ runner.temp }}/architecture-results
+
+      - name: Upload architecture test results
+        if: always()
+        uses: ./.github/actions/upload-results
+        with:
+          name: architecture-results
+          path: ${{ runner.temp }}/architecture-results
+
+      - name: Analyzer tests
+        run: >-
+          dotnet test
+          --project src/backend/resume-constructor-core/packages/Sebreiro.CodeRules.Analyzers.Tests/Sebreiro.CodeRules.Analyzers.Tests.csproj
+          -c Release
+          --no-build
+          --hangdump --hangdump-timeout 10m
+          --coverage --coverage-output-format cobertura
+          --results-directory ${{ runner.temp }}/analyzer-results
+
+      - name: Upload analyzer test results
+        if: always()
+        uses: ./.github/actions/upload-results
+        with:
+          name: analyzer-results
+          path: ${{ runner.temp }}/analyzer-results
+
+      - name: Analyzer coverage gate (line 90%, branch 80%)
+        uses: ./.github/actions/coverage-gate
+        with:
+          reports: ${{ runner.temp }}/analyzer-results/**/*.cobertura.xml
+          assembly-filters: "+Sebreiro.CodeRules.Analyzers"
+          target-directory: ${{ runner.temp }}/analyzer-coverage
+          artifact-name: analyzer-coverage

@@ -1,0 +1,36 @@
+name: frontend-component
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  component:
+    name: component
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up pnpm, Node and the packages
+        uses: ./.github/actions/setup-frontend
+
+      - name: Install Chromium for the component tests
+        working-directory: src/frontend/user-app
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Component tests with the coverage gate
+        working-directory: src/frontend/user-app
+        run: pnpm run test:component
+
+      - name: Upload component coverage
+        if: always()
+        uses: ./.github/actions/upload-results
+        with:
+          name: component-coverage
+          path: src/frontend/user-app/coverage
