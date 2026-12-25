@@ -15,10 +15,11 @@ in minutes, with no copy-paste and no drift between copies.
 ## Business Context
 
 - **Customer**: Any job seeker in the EU, the UK, the US and Canada, paying for their own account.
-- **Revenue model**: Paid plans. AI features are paid. The pricing model (subscription, AI allowance, credits) and
-  what else sits behind the paywall are decided after market research.
+- **Revenue model**: Paid levels. The owner's starting idea is a free level, a cheap paid level for composing
+  resumes without AI (bought once, or as a subscription), and a level with AI under fair-use limits, with no
+  credits shown. The model is worked out when the plans phase is discussed.
 - **Success metric**: Not set yet. It is defined together with the pricing decision.
-- **Strategy notes**: None yet.
+- **Strategy notes**: `.planning/research/PRICING.md` (competitor prices, three pricing options, AI unit cost).
 
 ## Requirements
 
@@ -42,114 +43,120 @@ in minutes, with no copy-paste and no drift between copies.
 
 ### Active
 
-<!-- Hypotheses until shipped and validated. Versions are assigned in REQUIREMENTS.md. -->
+<!-- The scope of v1, as hypotheses until shipped and validated. REQUIREMENTS.md holds each requirement with its
+     ID; this list is the summary by group. -->
 
 **Accounts**
 
-- [ ] A person can sign up and sign in with a sign-in that is built into the product and needs no cloud identity
-      service
-- [ ] Each user's library, resumes, releases and job postings are private to that user
-- [ ] A user can export and delete their account data (EU and UK privacy rules)
+- [ ] Sign-up and sign-in built into the product: e-mail and password with verification and password reset, and
+      sign-in with Google
+- [ ] Each user's data is private to that user
+- [ ] Terms and privacy policy accepted at sign-up; account data export and account deletion
 
 **Experience library**
 
-- [ ] A user keeps their experience once: profile and contacts, summaries, jobs with roles and bullets, skills in
-      groups, education and spoken languages
+- [ ] A user keeps their experience once: profile and contacts, an optional photo and personal fields, summaries,
+      jobs with roles and bullets, skills in groups, education, spoken languages, projects, certifications and a
+      custom section
 - [ ] Every item has a stable identity, so a resume refers to an item and never copies it
-- [ ] Advanced, opt-in: tags on items, alternative wordings of a bullet or summary, reusable fragments of bullets,
-      and computed values such as years of experience
-- [ ] One library can hold its content in more than one language
+- [ ] Advanced, opt-in: reusable fragments of bullets, and a computed value for the total years of experience
 
 **Resumes**
 
 - [ ] A resume is a selection from the library: the user ticks, reorders and rewords items for that resume, and the
       library is not changed
-- [ ] A user can make a resume for a desired position and a resume for one job application, linked to a saved job
-      posting
-- [ ] A resume can be derived from another resume and follows its parent: a change to the parent reaches it until
-      it is released
+- [ ] A resume can be linked to a saved job posting
+- [ ] A resume can be derived from another resume: it holds only its differences and receives the parent's later
+      changes, also after it was released; it can be detached, and a resume can be copied
 - [ ] A user is told when the library text under a per-resume rewording has changed
-- [ ] Advanced, opt-in: selection by rules (tags, exclusions, limits, pinned items) instead of ticking each item
+- [ ] A resume has a market (paper size, date format, "CV" or "resume", photo and personal fields) and a language
+      (English or Spanish)
 - [ ] One switch gives an anonymized variant, with placeholders for the name and the contacts
 
 **Constructor UI**
 
-- [ ] A composer shows the content of a resume beside a live preview of the rendered resume
-- [ ] A user picks a built-in template and changes its settings: fonts, colors, spacing, section order and one or
-      two columns
+- [ ] A composer shows the content of a resume beside a live preview that is the file the download gives
+- [ ] One built-in template, a classic one-column layout, with settings: font, colors, spacing and section order
 - [ ] The default UI is simple; advanced features appear only when the user switches them on
 
 **Outputs**
 
-- [ ] A resume is built as a PDF
-- [ ] A resume is built as an ATS-first DOCX: real heading styles, no tables and no text boxes
-- [ ] Paper size (A4, US Letter) and date format fit the market of the resume
+- [ ] PDF with extractable text, and an ATS-first DOCX: real heading styles, no tables and no text boxes
 
 **Versioning**
 
-- [ ] A release is a frozen copy of a resume as it was sent; it can be opened and downloaded again exactly as it
-      was, however the library changes later
-- [ ] A release has a version number and an optional name
-- [ ] A user can compare two resumes or two releases at content level: items added, dropped and reworded
+- [ ] A release is made by the user and is a frozen copy of a resume with its built files; it can be opened and
+      downloaded again exactly as it was
+- [ ] A release has a version `major.minor.patch` and an optional name
+- [ ] A user can compare two resumes or two releases at content level
 - [ ] Every change to the library and to a resume is recorded, can be looked at and can be undone
-
-**AI**
-
-- [ ] From a job posting (pasted text or a link) the AI drafts a resume from the user's library, with the keywords
-      of the posting that the resume does not cover
-- [ ] For a target position the AI selects and orders the library items that fit it into a general resume
-- [ ] The AI reviews the wording of bullets and summaries and proposes clearer wording
-- [ ] The AI fills the library: it imports an uploaded resume (PDF or DOCX) into library entries, and interviews
-      the user about experience that is missing
-- [ ] Every AI change is a proposal the user accepts or rejects
-- [ ] New content the AI suggests (a metric, a skill) is marked unconfirmed, and a resume with unconfirmed content
-      cannot be released or exported until the user confirms or removes it
-- [ ] A match score shows how well a resume covers a posting's keywords and requirements
-
-**Quality checks**
-
-- [ ] Spelling, content lint (date gaps and overlaps, long bullets, duplicate bullets), a page limit and an ATS
-      text-extraction check on the built files
 
 **Applications**
 
 - [ ] A user saves job postings, and logs which release went to which application on which date
 
-**Cover letters**
+**Quality checks**
 
-- [ ] A user writes a cover letter per application, built with the styling of the resume's template, with AI
-      drafting
+- [ ] Spelling, content lint, a page limit and an ATS text-extraction check on the built files
+
+**AI**
+
+- [ ] From a job posting the AI drafts a resume from the user's library, with a match score and the keywords of
+      the posting that the resume does not cover
+- [ ] For a target position the AI builds a general resume from the library
+- [ ] The AI reviews the wording of bullets and summaries
+- [ ] Every AI change is a proposal the user accepts or rejects
+- [ ] New content the AI suggests is marked unconfirmed, and a resume with unconfirmed content cannot be released
+      or downloaded as a final file
+- [ ] A notice and an agreement before the first AI use; fair-use limits, with no credits shown
 
 **Plans and payments**
 
-- [ ] The product has plans, limits and a paywall, and takes payments from customers in the EU, the UK, the US and
-      Canada
-- [ ] Before a real payment provider is connected, a payment emulation stands in for it: the user clicks pay, is
-      redirected, and the payment succeeds by itself, so plans, limits and the paywall are tested without a payment
-      service
-- [ ] AI features are available on paid terms only, apart from what a free trial allows
-- [ ] The operator can see AI usage and its cost per user (needed to price AI; an assumption, not stated by the
-      owner)
+- [ ] Plans, prices and limits are visible before work starts, and reaching a limit deletes nothing
+- [ ] Levels, limits, prices and fair-use limits are configuration, and a level can be bought once or renew
+- [ ] A payment emulation stands in for the payment provider first: the user clicks pay, is redirected, and the
+      payment succeeds by itself
+- [ ] A real payment provider for the EU, the UK, the US and Canada
+- [ ] The operator sees which limits users reach, how far they get in the checkout, and the AI usage and cost per
+      user
 
 **Languages**
 
-- [ ] The interface is in English and Spanish at launch
-- [ ] Every interface text and every template label comes from translation files, so a language is added without a
-      code change
+- [ ] The interface is in English and Spanish at launch, and a language is added with translation files only
 
 **Running it**
 
-- [ ] The whole project starts with one docker-compose command
-- [ ] The product runs on any host that runs Docker and depends on no service of one cloud provider
+- [ ] The whole project starts with one docker-compose command, runs on any host that runs Docker, and has
+      documented backup and restore
 
 ### Out of Scope
+
+**Not in v1, planned for a later version** (REQUIREMENTS.md lists them as v2):
+
+- AI import of an uploaded resume, and the AI interview — the AI features of v1 are tailoring, the target position
+  and wording review
+- Cover letters — a second document type; after the resume flow is live
+- Tags, alternative wordings and rule-based selection, with years of experience per tag — v1 ships the simple
+  model plus fragments and one computed value
+- Library content in more than one language — v1 has one language per resume; the schema keeps the language slot
+- More templates and a two-column layout — v1 has one classic one-column template
+- More section kinds (volunteering, awards, publications, courses) — the custom section covers them in v1
+- An importer for the library of the owner's CLI tool
+- Accessibility to WCAG 2.1 AA, pages that work on a phone, saving while typing with a visible state, and a trash
+  with restore — the owner placed all four after v1
+
+**Not planned:**
 
 - A free canvas designer (place and size anything anywhere) — it cannot guarantee an ATS-first DOCX and clean text
   extraction; the designer is settings on templates
 - A block layout editor and templates made by users — not chosen; the designer is settings on built-in templates
 - A full application pipeline (statuses, notes, contacts, reminders, a board) — the tracker stays a basic log
-- LinkedIn import — not chosen; an uploaded PDF or DOCX and the AI interview fill the library
+- LinkedIn import — not chosen
 - A public share link of a resume, and plain-text or Markdown outputs — not chosen during questioning
+- AI credits shown to the user — the owner wants fair-use limits
+- A trial that turns paid by itself, and a paywall that appears only at download — the market's worst complaints
+- A browser extension for job postings, auto-apply, a job board and native mobile apps — another product, or high
+  cost for little gain
 - Reusing the code of the CLI tool — the concepts carry over and are built again in C# and React; no Python runs in
   the product
 - Sign-in through a cloud provider's identity service — the product must run on any host
@@ -180,24 +187,31 @@ in minutes, with no copy-paste and no drift between copies.
     suggestions, under rules that keep the AI from changing facts or inventing numbers.
 - **What changes for the web.** Many users in place of one. A UI in place of YAML and an editor. A database in
   place of files in git, so edit history, undo and releases are product features. The AI rule is relaxed from
-  "never suggests a number" to "may suggest, clearly marked, and blocked from export until confirmed".
+  "never suggests a number" to "may suggest, clearly marked, and blocked from export until confirmed". A derived
+  resume may hide what it inherits, which the CLI tool does not allow.
 - **What is already in this repository.** The foundation only: the backend answers `GET /health`, and the frontend
   shows one sample screen on a fake contract. The sample screen, the fake contract and the design tokens are
   placeholders until the first real feature. The backend layers Application, Domain, DAL and Integration are
   created by the first feature that needs them. The conventions come from two other repositories of the owner,
   KingdomZombies and LangProj (decision record 0001 in `docs/architecture/decisions/`).
 - **Markets.** EU and UK: GDPR, VAT, A4 paper. US and Canada: US Letter paper, US resume conventions, sales tax.
+- **Research.** `.planning/research/` holds five files (stack, features, architecture, pitfalls, market and
+  pricing) and `SUMMARY.md`, which lists where they disagree. In short: no product read has a resume that follows
+  a parent, a frozen copy of what was sent, a content compare, or an enforced block on unconfirmed AI content;
+  half of the market exports no DOCX; the market's worst complaints are about billing.
 - **Lessons from the CLI tool worth keeping.** ATS parsers read a Word file with real heading styles more reliably
-  than some PDFs, so DOCX is a first-class output. A two-column PDF is an ATS risk, so the DOCX stays single-flow.
-  A release must hold everything needed to build its files again.
-- **Open questions for research.**
-  - The pricing model, and what is paid besides AI.
-  - The AI provider, and how AI cost per user is limited.
-  - The payment provider for the EU, the UK, the US and Canada, including tax handling.
-  - How PDF and DOCX are rendered from .NET inside Docker, with a live preview in the browser.
-  - How library content in several languages is modelled.
-  - Sign-in details: e-mail verification, password reset, and whether sign-in with Google or others is offered.
-  - Whether the owner's existing CLI library gets an importer.
+  than some PDFs, so DOCX is a first-class output. A release must hold everything needed to give its files again.
+- **Open questions, each settled when its phase is discussed.**
+  - The pricing model and the prices; the starting free level is the one `PRICING.md` proposes (the whole
+    library, 3 resumes, clean PDF, 3 releases, 7 days of history, a small one-time AI allowance).
+  - The payment provider (a merchant of record is recommended) and the country the business is established in.
+  - The AI provider and the model tier of each AI feature, after the real cost per action is measured.
+  - The Spanish variant (Spain or Latin America) and the words on screen for library, release and derived resume.
+  - Whether a stale rewording blocks a release or only warns, and whether editing unconfirmed text by hand
+    confirms it (research recommends: warns; does not confirm).
+  - How long history is kept per level, the minimum age in the terms, and whether anything works before sign-up.
+  - Points that need a lawyer or an accountant before launch: the lawful basis for sensitive data in resumes,
+    withdrawal rights, price display, US state taxes, and the transparency duties for AI.
 
 ## Constraints
 
@@ -217,8 +231,9 @@ in minutes, with no copy-paste and no drift between copies.
 - **Privacy**: Resume data is personal data — EU and UK rules apply from launch.
 - **Languages**: English and Spanish interface at launch, all texts in translation files — more languages follow.
 - **Scope of v1**: A public launch with payments — strangers can sign up, build resumes, use the AI and pay.
-- **Order of payments**: A payment emulation comes first and the real payment provider in the last phases — the
-  owner tests the pricing model before a payment service is connected.
+- **Build order**: The main features, then the AI features, then the plans with a payment emulation, then the
+  real payment provider — the owner's order; the pricing model is tested with the emulation before a payment
+  service is connected.
 - **Repository rules**: Every change goes through a feature branch and a pull request that the owner merges; rules
   are enforced by tools; docs are tool-neutral; writing says "versions" (v1, v2, …).
 
@@ -228,22 +243,32 @@ in minutes, with no copy-paste and no drift between copies.
 |----------|-----------|---------|
 | The audience is any job seeker, not only tech professionals | A broad market | — Pending |
 | The model of the CLI tool carries over, built again in C# and React | The model is proven in the owner's own use; one stack for the product | — Pending |
-| Simple by default (tick, reorder, reword); tags, alternative wordings and rule-based selection are opt-in | A non-technical user must understand the product, and the power must not be lost | — Pending |
-| A derived resume follows its parent until it is released | Improve a position resume once and every job resume built on it gets the change | — Pending |
-| Versioning means releases with numbers and names, compare, and edit history with undo | All four were asked for | — Pending |
+| Simple by default (tick, reorder, reword); advanced features are opt-in | A non-technical user must understand the product, and the power must not be lost | — Pending |
+| A derived resume follows its parent, also after a release; a release is the frozen copy; "detach" stops it | Improve a position resume once and every job resume built on it gets the change. Revised during scoping from "until it is released" | — Pending |
+| Versioning means releases with numbers and names, compare, and edit history with undo, all in v1 | All four were asked for, and the owner kept them in v1 | — Pending |
+| A release is made by an explicit action and numbered `major.minor.patch` with an optional name | As in the CLI tool | — Pending |
 | The constructor is a content composer with live preview plus settings on built-in templates | Structured settings keep the output ATS-safe; a free canvas does not | — Pending |
+| v1 has one built-in template, a classic one-column layout; more templates and two columns come later | Each template multiplies the test work | — Pending |
 | The AI may suggest new content, marked unconfirmed and blocked from export until confirmed | More helpful than a strict "never suggest", and still no unapproved claim leaves the product | — Pending |
-| AI covers tailoring to a posting, a resume for a target position, wording review and filling the library | All four were asked for | — Pending |
+| AI in v1 is tailoring with a match score, a resume for a target position and wording review; import and the interview come later | The owner's scope for v1. Revised during scoping from "all four" | — Pending |
 | Outputs are PDF and ATS-first DOCX, with an anonymized variant | What the owner sends today | — Pending |
 | The tracker is a basic log | It records what was sent; a pipeline is another product | — Pending |
-| Interface in English and Spanish at launch, built translatable; resumes in more than one language | The markets at launch and after it | — Pending |
+| The library has the six kinds of the CLI tool plus projects, certifications and a custom section | "Any job seeker" needs more than the six, and the custom section covers the rest | — Pending |
+| Photo and personal fields are in v1, off by default and set by the market of a resume | Usual on CVs in Spain and other EU markets | — Pending |
+| Advanced features in v1 are fragments and a computed value; tags, alternative wordings and rules come later | The owner's scope for v1 | — Pending |
+| Interface in English and Spanish at launch, built translatable; one language per resume in v1 | The markets at launch. Multilingual library content comes later; the schema keeps the language slot | — Pending |
+| Sign-in is built in: e-mail and password, and Google | Works on any host; adding Google after launch would need account-linking rules | — Pending |
+| Accessibility to WCAG 2.1 AA, phone pages, saving while typing and a trash come after v1 | The owner's choice, to keep v1 smaller | — Pending |
+| Cover letters and the importer for the CLI library come after v1 | The owner's choice | — Pending |
 | Markets at launch are the EU, the UK, the US and Canada | They set the payment provider, the taxes and the privacy rules | — Pending |
 | v1 is a public launch with payments | The product must earn money from its first public version | — Pending |
-| The pricing model and the paywall are decided after market research; AI is paid | The owner is not sure yet and asked for research and suggestions | — Pending |
-| A payment emulation (click, redirect, automatic success) comes before the real payment provider, which is connected in the last phases | The owner wants to test plans, limits and the paywall without a payment service | — Pending |
-| PostgreSQL; Redis only if needed; Docker with docker-compose; built-in sign-in | The product must run on any host | — Pending |
-| The AI provider and the payment provider come from research | Not decided | — Pending |
+| The build order is main features, AI features, plans with a payment emulation, the real payment provider | The owner's order; the pricing model is tested before a payment service is connected | — Pending |
+| The pricing model is worked out at the plans phase; the starting idea is a free level, a paid level without AI and a level with AI under fair use | The owner wants to brainstorm it with the research in hand | — Pending |
+| The free level starts from the one the pricing research proposes, and every limit is configuration | The emulation is there to change the numbers and watch what users do | — Pending |
+| PostgreSQL; Redis only if needed; Docker with docker-compose | The product must run on any host | — Pending |
+| The AI provider and the payment provider are chosen when their phases are discussed | Research recommends a provider-neutral port for each | — Pending |
 | Codebase mapping was skipped at initialization | The foundation is one day old and its docs tree is kept accurate by tests | — Pending |
+| A fifth research file covers market and pricing | The owner asked for market research and pricing suggestions | — Pending |
 
 ## Evolution
 
@@ -263,4 +288,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-25 after initialization*
+*Last updated: 2026-12-25 after requirements scoping*
