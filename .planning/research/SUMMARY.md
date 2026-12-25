@@ -11,6 +11,11 @@ and `PRICING.md`. It does not repeat them. Where two files disagree, both positi
 "Where the research files disagree". Decisions that only the owner can make are in one list, "Decisions for the
 owner before requirements are scoped".
 
+A sixth file, `CLIENT-SIDE.md`, was added after this summary, on the owner's question whether most of the work can
+run in the browser. It measured the render time and found a browser build of Typst on the server's version, so it
+replaces three statements below; each one is marked. Its recommendation: the server builds every file and makes
+every decision, and the browser may compile the live preview as a second preview source.
+
 ## Executive Summary
 
 Resume Constructor is a resume builder whose core is a data model, not a designer. A person keeps their
@@ -53,9 +58,12 @@ band of Microsoft packages; .NET 11 exists and its packages must not be pulled i
 **Core technologies:**
 
 - **Typst CLI 0.15.1** (bundled static binary): PDF, cover letters and the live preview. Deterministic, takes
-  user text as data, Apache-2.0, carries over the owner's template knowledge. Render time is not measured yet.
-- **Server-rendered PDF shown with `pdfjs-dist` 6.5.438**: the only preview that is the downloaded file. Typst
-  in the browser is ruled out (typst.ts is built on Typst 0.14.2, the server is 0.15.1).
+  user text as data, Apache-2.0, carries over the owner's template knowledge. Render time, measured later in
+  `CLIENT-SIDE.md`: about 57 ms for a two-page resume, with `--ignore-system-fonts`.
+- **Server-rendered PDF shown with `pdfjs-dist` 6.5.438**: the only preview that is the downloaded file. This
+  summary first ruled Typst in the browser out, because typst.ts was built on Typst 0.14.2. `CLIENT-SIDE.md`
+  found release candidate 0.8.0-rc4 on Typst 0.15.1, with the same layout as the server's PDF, and recommends
+  it as a second preview source after the server path exists.
 - **`DocumentFormat.OpenXml` 3.5.1**: the ATS-first DOCX, written directly so heading styles, tabs and
   numbering are exact. Also reads uploaded DOCX files.
 - **EF Core 10.0.16 + Npgsql 10.0.4, PostgreSQL 18.7**: data, `jsonb` release snapshots with a schema version
@@ -514,7 +522,8 @@ Phases with standard patterns (research can be light):
 
 ### Gaps to Address
 
-- **Render time is not measured.** The whole preview design assumes well under a second. Spike in phase 5.
+- **Render time was not measured when this summary was written.** `CLIENT-SIDE.md` measured it since: about
+  57 ms a render on one laptop. A Linux server is still to be measured. Spike in phase 5.
 - **Real AI cost per action is unknown.** Measure in phase 13 and update credit weights before prices are fixed.
 - **Willingness to pay is unknown.** The emulation shows choices and stopping points only.
 - **Stripe eligibility depends on the seller's country,** which the research does not know. Apply early.
