@@ -124,6 +124,9 @@ in minutes, with no copy-paste and no drift between copies.
 
 - [ ] The product has plans, limits and a paywall, and takes payments from customers in the EU, the UK, the US and
       Canada
+- [ ] Before a real payment provider is connected, a payment emulation stands in for it: the user clicks pay, is
+      redirected, and the payment succeeds by itself, so plans, limits and the paywall are tested without a payment
+      service
 - [ ] AI features are available on paid terms only, apart from what a free trial allows
 - [ ] The operator can see AI usage and its cost per user (needed to price AI; an assumption, not stated by the
       owner)
@@ -214,6 +217,8 @@ in minutes, with no copy-paste and no drift between copies.
 - **Privacy**: Resume data is personal data — EU and UK rules apply from launch.
 - **Languages**: English and Spanish interface at launch, all texts in translation files — more languages follow.
 - **Scope of v1**: A public launch with payments — strangers can sign up, build resumes, use the AI and pay.
+- **Order of payments**: A payment emulation comes first and the real payment provider in the last phases — the
+  owner tests the pricing model before a payment service is connected.
 - **Repository rules**: Every change goes through a feature branch and a pull request that the owner merges; rules
   are enforced by tools; docs are tool-neutral; writing says "versions" (v1, v2, …).
 
@@ -235,6 +240,7 @@ in minutes, with no copy-paste and no drift between copies.
 | Markets at launch are the EU, the UK, the US and Canada | They set the payment provider, the taxes and the privacy rules | — Pending |
 | v1 is a public launch with payments | The product must earn money from its first public version | — Pending |
 | The pricing model and the paywall are decided after market research; AI is paid | The owner is not sure yet and asked for research and suggestions | — Pending |
+| A payment emulation (click, redirect, automatic success) comes before the real payment provider, which is connected in the last phases | The owner wants to test plans, limits and the paywall without a payment service | — Pending |
 | PostgreSQL; Redis only if needed; Docker with docker-compose; built-in sign-in | The product must run on any host | — Pending |
 | The AI provider and the payment provider come from research | Not decided | — Pending |
 | Codebase mapping was skipped at initialization | The foundation is one day old and its docs tree is kept accurate by tests | — Pending |
