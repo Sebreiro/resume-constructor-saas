@@ -1,0 +1,52 @@
+.sentence {
+  max-width: 560px;
+  margin: 8px 0 0;
+}
+
+.status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  margin-top: 24px;
+}
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: calc((1lh - 8px) / 2);
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.dot[data-tone="ready"] {
+  background: var(--green);
+}
+
+.dot[data-tone="problem"] {
+  background: var(--red);
+}
+
+.message {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.trace {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.retry {
+  flex: none;
+  margin-top: 16px;
+  white-space: nowrap;
+}

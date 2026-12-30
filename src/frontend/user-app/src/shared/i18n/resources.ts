@@ -1,5 +1,7 @@
 import enCommon from "./locales/en/common.json";
+import enStart from "./locales/en/start.json";
 import esCommon from "./locales/es/common.json";
+import esStart from "./locales/es/start.json";
 
 /**
  * The interface languages, in the fixed order in which the language select lists them.
@@ -27,6 +29,6 @@ export const defaultNamespace = "common";
  * missing in another language fails the type check here.
  */
 export const resources = {
-  en: { common: enCommon },
-  es: { common: esCommon },
-} as const satisfies Record<Language, { common: typeof enCommon }>;
+  en: { common: enCommon, start: enStart },
+  es: { common: esCommon, start: esStart },
+} as const satisfies Record<Language, { common: typeof enCommon; start: typeof enStart }>;
