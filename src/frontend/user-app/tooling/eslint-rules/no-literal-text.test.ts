@@ -131,6 +131,7 @@ test("a string or template literal child with no letter passes", () => {
     [
       'export const Row = ({ first, second }: { first: string; second: string }) => <p>{first}{" "}{second}</p>;',
       "export const Row = ({ done, all }: { done: string; all: string }) => <p>{`${done} / ${all} (100%)`}</p>;",
+      "export const Row = ({ first, last }: { first: string; last: string }) => <pre>{`${first}\\n${last}`}</pre>;",
     ],
     [],
   );
