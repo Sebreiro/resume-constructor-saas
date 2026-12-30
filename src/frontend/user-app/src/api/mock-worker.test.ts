@@ -45,6 +45,21 @@ const outcomeWithin = async (promise: Promise<unknown>, waitMs: number): Promise
   return Promise.race([settled, waited]);
 };
 
+/**
+ * Sends one status request and sees its status code and its JSON body.
+ *
+ * @param status - The expected status code.
+ * @param body - The expected JSON body.
+ * @returns The response, for a test that checks more of it.
+ */
+const expectStatusAnswer = async (status: number, body: unknown): Promise<Response> => {
+  const response = await fetch(statusUrl);
+
+  expect(response.status).toBe(status);
+  await expect(response.json()).resolves.toEqual(body);
+  return response;
+};
+
 afterEach(async () => {
   globalThis.history.replaceState(null, "", testPageUrl);
   await stopMockWorker().catch(() => undefined);
@@ -52,38 +67,27 @@ afterEach(async () => {
 });
 
 test("the worker starts with the ready scenario", async () => {
-  const response = await fetch(statusUrl);
-
-  expect(response.status).toBe(200);
-  await expect(response.json()).resolves.toEqual({ status: "Ready" });
+  await expectStatusAnswer(200, { status: "Ready" });
 });
 
 test("the worker reads no search parameter of the page and starts with the ready scenario", async () => {
   await restartOnPageWithMockParameter("failed");
 
-  const response = await fetch(statusUrl);
-
-  expect(response.status).toBe(200);
-  await expect(response.json()).resolves.toEqual({ status: "Ready" });
+  await expectStatusAnswer(200, { status: "Ready" });
 });
 
 test("the applied failed scenario answers 500 with a problem-details body", async () => {
   await applyMockScenario("failed");
 
-  const response = await fetch(statusUrl);
+  const response = await expectStatusAnswer(500, failedProblem);
 
-  expect(response.status).toBe(500);
   expect(response.headers.get("Content-Type")).toBe("application/problem+json");
-  await expect(response.json()).resolves.toEqual(failedProblem);
 });
 
 test("the applied not-ready scenario answers 200 with the status NotReady", async () => {
   await applyMockScenario("not-ready");
 
-  const response = await fetch(statusUrl);
-
-  expect(response.status).toBe(200);
-  await expect(response.json()).resolves.toEqual({ status: "NotReady" });
+  await expectStatusAnswer(200, { status: "NotReady" });
 });
 
 /**
