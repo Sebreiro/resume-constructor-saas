@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -218,9 +219,74 @@ public sealed class ApiContractTests
         generated.ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// The copy of the contract that is committed in the web app equals the document the host serves. The two are
+    /// compared as JSON values, so the layout of the copy does not matter. Nobody types the copy by hand: a
+    /// change of the HTTP contract is followed by the command that writes it.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task OpenApiDocument_CommittedCopy_EqualsTheServedDocument()
+    {
+        JsonObject served = await GetDocumentAsync();
+
+        JsonObject copy = await ReadCommittedCopyAsync();
+
+        JsonNode.DeepEquals(node1: copy, node2: served).ShouldBeTrue(customMessage: CopyAdvice);
+    }
+
+    /// <summary>
+    /// The committed copy holds only paths under <c>/api/</c>, names no server address and nowhere holds the text
+    /// of the monitoring route, which the web app's check of its contract folder searches for.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task OpenApiDocument_CommittedCopy_HoldsOnlyProductPathsAndNoServer()
+    {
+        string text = await ReadCommittedCopyTextAsync();
+        JsonObject copy = await ReadCommittedCopyAsync();
+
+        string[] paths = [.. Descend(root: copy, names: ["paths"]).Select(selector: path => path.Key)];
+
+        paths.ShouldNotBeEmpty();
+        paths.Where(predicate: path => !IsProductPath(path: path)).ShouldBeEmpty();
+        copy["servers"].ShouldBeNull();
+        text.ShouldNotContain(expected: ApiRoutes.Health, caseSensitivity: Case.Sensitive);
+    }
+
     private const string DocumentPath = "/openapi/v1.json";
     private const string DocumentTitle = "Resume Constructor API";
     private const string ProductPathPrefix = "/api/";
+    private const string CommittedCopyPath = "src/frontend/user-app/contract/api.json";
+
+    private const string CopyCommand =
+            "Run `pnpm run contract:write` in src/frontend/user-app while the backend runs in the Development "
+                    + "environment, and commit the file it writes.";
+
+    private const string CopyAdvice =
+            $"The committed copy {CommittedCopyPath} differs from the document the host serves at {DocumentPath}. "
+                    + CopyCommand;
+
+    private const string MissingCopyAdvice =
+            $"The committed copy {CommittedCopyPath} of the document the host serves at {DocumentPath} is missing. "
+                    + CopyCommand;
+
+    private static async Task<string> ReadCommittedCopyTextAsync()
+    {
+        string path = RepositoryRoot.PathOf(relativePath: CommittedCopyPath);
+        File.Exists(path: path).ShouldBeTrue(customMessage: MissingCopyAdvice);
+
+        return await File.ReadAllTextAsync(
+                path: path,
+                cancellationToken: TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<JsonObject> ReadCommittedCopyAsync()
+    {
+        var copy = JsonNode.Parse(json: await ReadCommittedCopyTextAsync());
+        copy.ShouldNotBeNull(customMessage: CopyAdvice);
+        return copy.AsObject();
+    }
 
     private static async Task<JsonObject> GetDocumentAsync()
     {
