@@ -96,7 +96,7 @@ the finding in the code instead wherever that is possible.
 Enforcement: [F-23](rule-matrix.md#f-23)
 
 Every file and folder of the app has a kebab-case name: lower-case letters and digits in words joined by `-`, such
-as `sample-greeting-screen.tsx` and `shared/ui/`. Extensions after the name keep the same form
+as `request-display-state.ts` and `shared/ui/`. Extensions after the name keep the same form
 (`button.module.css`, `button.test.tsx`, `vite.config.ts`), and a leading dot is allowed (`.node-version`).
 Components and types stay PascalCase in code; only the names of files and folders follow this rule. A TypeScript
 file name starts with a letter. A name a tool fixes, such as the generated MSW worker, is an exemption row of this
