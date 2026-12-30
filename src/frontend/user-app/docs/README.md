@@ -21,6 +21,9 @@ imports only that file.
 - `src/features/<name>/`: one feature per folder, for example `src/features/sample/`, the sample screen. A
   feature reads data only through the api module.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.
+- `src/shared/i18n/`: the interface texts. It holds the translation files
+  (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
+  module that imports the translation library.
 - `src/api/`: the api module, with the transport, the mutator, the typed errors, the query options and the mock
   worker bootstrap. The generated client lives inside it, in `src/api/generated/`, and only the api module imports
   it.
@@ -90,3 +93,6 @@ Each record states its context, the decision and its consequences.
 
 - [0001 Frontend stack](decisions/0001-frontend-stack.md): TypeScript, a Vite static SPA and React, with pnpm,
   orval, ky, TanStack Query, Zod, MSW, TanStack Router and CSS Modules, taken as one set from the LangProj frontend.
+- [0003 Interface translations](decisions/0003-interface-translations.md): `i18next` with `react-i18next` behind the
+  one module `src/shared/i18n/`, bundled JSON files with keys typed from English, and the language saved in the
+  browser and kept out of the address.
