@@ -33,6 +33,8 @@ The other layers (Domain, and Integration with its abstractions) are part of the
 - Consumers reference only `.Abstractions` projects and the domain.
 - No production code outside CompositionRoot resolves services from `IServiceProvider`; test projects may.
 - Only DAL references an EF Core package and names the database provider.
+- Data access goes through EF Core queries and committed migrations. Raw SQL through EF Core and `EnsureCreated`
+  are a build error.
 - Packages under `packages/` are product-agnostic: nothing in them names `ResumeConstructor`.
 
 ## Code rules
@@ -40,8 +42,9 @@ The other layers (Domain, and Integration with its abstractions) are part of the
 - [Code style](docs/code-style.md): build settings, formatting, naming, members, named arguments, size limits,
   banned APIs and how to record an exemption.
 - [Code architecture](docs/code-architecture.md): the layer graph, the dependency rules, the type rules, the JSON
-  contract, enums, time and health checks.
-- [Testing](docs/testing.md): the three test projects, how an integration test is written and the coverage gate.
+  contract, the published contract, enums, time and health checks.
+- [Testing](docs/testing.md): the three test projects, how an integration test is written, the database tests
+  and the coverage gate.
 - [Build policy files](resume-constructor-core/build/README.md): the banned-API lists and where each applies.
 
 ## Decision records
@@ -49,6 +52,8 @@ The other layers (Domain, and Integration with its abstractions) are part of the
 - [0001 Layer graph](docs/decisions/0001-layer-graph.md): the host, the abstractions and the allowed references.
 - [0002 Tests are integration tests](docs/decisions/0002-tests-are-integration-tests.md): behaviour is tested
   through the real host, not through isolated classes.
+- [0003 Database tests run on SQLite](docs/decisions/0003-database-tests-run-on-sqlite.md): each test host gets
+  its own SQLite file, with no container; the gaps are accepted until the tests move to PostgreSQL in Phase 33.
 - [0004 Scaffolded migrations are generated code](docs/decisions/0004-scaffolded-migrations-are-generated-code.md):
   generated code is allowed only in the migrations folder of DAL, as the files EF Core scaffolds.
 

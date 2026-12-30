@@ -60,18 +60,26 @@ an unknown path. The health endpoint writes no request line, and neither does a 
 ## Health endpoint
 
 `GET /health` (`ApiRoutes.Health`) reports the registered health checks. `HealthResponseWriter` maps the report
-into `HealthResponseDto`, so only the statuses and the durations reach a client: no description, exception or tag.
-The answer is never cached.
+into `HealthResponseDto`, so only the statuses and the durations reach a client: no description, exception, data
+or tag. The answer is never cached. The layer that owns a dependency registers its check; today the one check is
+`database`, which DAL registers.
 
 ```json
-{"status":"Healthy","totalDurationMs":0.1,"checks":{}}
+{"status":"Healthy","totalDurationMs":1.2,"checks":{"database":{"status":"Healthy","durationMs":1.1}}}
 ```
 
-| Overall status | HTTP status |
-|----------------|-------------|
-| `Healthy` | `200` |
-| `Degraded` | `200` |
-| `Unhealthy` | `503` |
+`HealthResponseWriter` is also the one place that decides the overall status and the status code. It reads the
+status and the tags of each check; the options of the endpoint in `ApiRegistration` set no status code.
+
+| A check that is | Overall status | HTTP status |
+|-----------------|----------------|-------------|
+| `Unhealthy` and tagged `critical` | `Unhealthy` | `503` |
+| `Unhealthy` and tagged `non-critical` | `Degraded` | `200` |
+| `Unhealthy` with neither tag, or with both | `Unhealthy` | `503` |
+| `Degraded`, with any tag | `Degraded` | `200` |
+
+With no such check the overall status is `Healthy` and the answer is `200`. The worst row wins. The entry of a
+check always shows the check's own status.
 
 ## Service status endpoint
 

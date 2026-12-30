@@ -2,6 +2,12 @@
 
 Status: Accepted, 2026-12-24
 
+Note, 2026-12-30: [0003 Database tests run on SQLite](0003-database-tests-run-on-sqlite.md) replaces two parts of
+this record: the paragraph of the Decision about PostgreSQL in a container, and the last consequence, about
+Docker. The section of the testing doc that the paragraph links to is now
+[Database tests](../testing.md#database-tests). The rest of this record stands, and its text is left as it was
+written.
+
 ## Context
 
 Tests of single classes with mocked collaborators pass while the product is broken at the seams: the wrong JSON

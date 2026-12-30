@@ -9,7 +9,7 @@ namespace ResumeConstructor.Core.API.Abstractions.Health;
 public sealed class HealthResponseDto
 {
     /// <summary>Initializes a new instance of the <see cref="HealthResponseDto"/> class.</summary>
-    /// <param name="status">The overall status, the worst status of any check.</param>
+    /// <param name="status">The overall status, which follows the status and the tag of every check.</param>
     /// <param name="totalDurationMs">How long all checks took together, in milliseconds.</param>
     /// <param name="checks">One entry per health check, keyed by the check's name.</param>
     public HealthResponseDto(
@@ -22,7 +22,10 @@ public sealed class HealthResponseDto
         Checks = checks;
     }
 
-    /// <summary>Gets the overall status, the worst status of any check.</summary>
+    /// <summary>
+    /// Gets the overall status, which follows the status and the tag of every check: a failing check that is not
+    /// critical makes it <c>Degraded</c>, not <c>Unhealthy</c>.
+    /// </summary>
     public HealthCheckStatus Status { get; private set; }
 
     /// <summary>Gets how long all checks took together, in milliseconds.</summary>
