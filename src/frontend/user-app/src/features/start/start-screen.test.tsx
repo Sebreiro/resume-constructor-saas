@@ -531,6 +531,25 @@ test("a long message wraps and the dot stays beside its first line", async () =>
   }
 });
 
+test("the status block is capped at the 560 px of the sentence, so a long message wraps under it", async () => {
+  onTestFinished(() => page.viewport(414, 896));
+  await page.viewport(1280, 900);
+  const { screen } = await renderStart({ error: new ApiValidationError([]) });
+
+  for (const [language, texts] of bothLanguages) {
+    await setLanguage(language);
+    await expectProblem(screen, texts, texts.invalidResponse);
+    const sentenceBox = screen.getByText(texts.sentence, { exact: true }).element().getBoundingClientRect();
+    const message = screen.getByRole("alert").element();
+
+    expect(sentenceBox.width).toBe(560);
+    expect(dotOf(screen).getBoundingClientRect().left).toBe(sentenceBox.left);
+    expect(message.getBoundingClientRect().right).toBeLessThanOrEqual(sentenceBox.right);
+  }
+
+  expect(linesOf(screen.getByRole("alert").element())).toBeGreaterThan(1.5);
+});
+
 test("a long trace id breaks inside the id and never widens its box", async () => {
   const error = new ApiHttpError(500, { traceId: longTraceId });
   const { screen } = await renderStart({ error, boxWidth: narrowBoxWidth });
