@@ -17,6 +17,7 @@
     "generate:api": "orval",
     "generate:worker": "msw init public-dev --no-save",
     "generate:check": "node tooling/check-generated.ts",
+    "contract:write": "node tooling/write-contract.ts",
     "test:e2e": "playwright test",
     "browsers": "playwright install --with-deps chromium firefox webkit",
     "test:tooling": "vitest run --project tooling",
