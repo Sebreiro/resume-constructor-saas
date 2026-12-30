@@ -176,7 +176,7 @@ Requirements for the first public version. Each maps to roadmap phases.
 
 ### Languages
 
-- [ ] **I18N-01**: User can use the interface in English or in Spanish and switch between them
+- [x] **I18N-01**: User can use the interface in English or in Spanish and switch between them
 - [ ] **I18N-02**: Operator can add an interface language by adding translation files, with no code change; this
       covers interface texts, template labels and e-mails
 
@@ -327,7 +327,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | PAY-01 | Phase 31 | Pending |
 | PAY-02 | Phase 32 | Pending |
 | PAY-03 | Phase 32 | Pending |
-| I18N-01 | Phase 1 | Pending |
+| I18N-01 | Phase 1 | Complete |
 | I18N-02 | Phase 12 | Pending |
 | OPS-01 | Phase 33 | Pending |
 | OPS-02 | Phase 34 | Pending |

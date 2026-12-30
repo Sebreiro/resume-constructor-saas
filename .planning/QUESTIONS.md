@@ -33,6 +33,7 @@ How to read an entry:
 | 15 | 1 | input | The Spanish and English texts of the start screen, the not-found screen and the error screen are drafts. Final wording, and the Spanish word for "resume" | The drafts in `src/shared/i18n/locales` | small |
 | 16 | 1 | check | Frontend rule F-21 ("no test-only exception") now names one recorded exemption, FX-33: the literal-text lint rule does not cover test files. Accept, or apply the rule to test files too? | Accepted with the exemption row | small |
 | 17 | 1 | check | Firefox from Playwright does not start on the developer machine (`spawn UNKNOWN`), so the Firefox browser tests are proved by CI only. Worth fixing locally? | CI is the proof for Firefox | small |
+| 18 | 1 | check | Three prohibitions of the Phase 1 plans can only be confirmed by a person: no `EnsureCreated` call, no language loader or detector package, no sample or fake-contract file left. The verification and a search both found them kept. Confirm? | Kept; the phase is closed with the verification status "human needed" | small |
 
 ## Answered
 

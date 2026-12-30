@@ -110,7 +110,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 Part 1, the main features:
 
-- [ ] **Phase 1: Local run and interface languages** - First screen on the real backend, in English and Spanish
+- [x] **Phase 1: Local run and interface languages** - First screen on the real backend, in English and Spanish (completed 2026-12-30)
 - [ ] **Phase 2: Accounts** - Sign-up, e-mail verification, sign-in, sign-out and password reset
 - [ ] **Phase 3: Google sign-in** - Sign-up and sign-in with Google; a password, a Google link or both
 - [ ] **Phase 4: Library core** - Profile, jobs, roles and bullets, private to the user, every change recorded
@@ -186,7 +186,7 @@ new decision record that replaces that part, and brings the testing doc in line 
      the repository needs Docker. A new decision record, written in this phase, replaces the part of the
      backend's record 0002 and of its testing doc that starts PostgreSQL in a container for the tests, and
      says that the tests move to PostgreSQL in Phase 33.
-**Plans**: 15/15 plans executed
+**Plans**: 15/15 plans complete
 
 Plans:
 **Wave 1**
@@ -879,7 +879,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Local run and interface languages | 15/15 | In Progress | - |
+| 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
 | 2. Accounts | 0/TBD | Not started | - |
 | 3. Google sign-in | 0/TBD | Not started | - |
 | 4. Library core | 0/TBD | Not started | - |
