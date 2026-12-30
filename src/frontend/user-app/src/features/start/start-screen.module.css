@@ -21,6 +21,7 @@
   flex: none;
   width: 8px;
   height: 8px;
+  margin-top: 8px;
   margin-top: calc((1lh - 8px) / 2);
   border-radius: 50%;
   background: var(--muted);
