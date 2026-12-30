@@ -105,3 +105,25 @@ description in code.
 
 The tests in `IntegrationTests/OpenApi/` read the served document and prove each point, and one of them fails
 when an assembly holds the code of that generator.
+
+### The copy in the web app
+
+The web app holds a committed copy of the document,
+[`contract/api.json`](../../../../frontend/user-app/contract/api.json), and generates its client and its mocks
+from `contract/`. Nobody types the copy by hand. One command writes it:
+
+```sh
+pnpm run contract:write
+```
+
+Run it in `src/frontend/user-app` while the backend runs in the Development environment. It reads
+`/openapi/v1.json` from `http://localhost:5080`, the address of the launch profile, and writes the document
+formatted by Prettier. A backend at another address is given as the command's one argument, for example
+`pnpm run contract:write http://127.0.0.1:5090`. The command writes nothing when the address does not answer
+`200` with an OpenAPI 3.1 document, and no build step writes the file.
+
+A change of the HTTP contract is followed by that command and then by `pnpm run generate` in the web app, and
+the new copy is committed with the change. Until it is, the test
+`OpenApiDocument_CommittedCopy_EqualsTheServedDocument` fails: it compares the copy with the served document
+as JSON values, so the layout of the copy does not matter, and its message names the command. A second test
+checks the copy itself: only paths under `/api/`, no server address and no text of the health route.
