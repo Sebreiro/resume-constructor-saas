@@ -69,6 +69,9 @@ Stop each program with Ctrl+C in its terminal.
   It makes the folder and the file at its first start, and it applies the migrations itself at every start. No
   command sets the database up.
 - Git skips the folder `.local/`, so the file is never committed.
+- That file is the default of the Development environment only, which is the environment the `dotnet run` step
+  above starts the backend in. In any other environment the backend has no default: it does not start until the
+  setting names a file, and its error names the setting.
 - The setting `Database:Path`, or the environment variable `Database__Path`, names another file. The
   [host's docs](src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot/docs/README.md) say how
   a path is resolved.

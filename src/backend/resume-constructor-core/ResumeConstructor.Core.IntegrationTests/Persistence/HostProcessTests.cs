@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Hosting;
 using Shouldly;
 using Xunit;
 
@@ -13,7 +14,8 @@ namespace ResumeConstructor.Core.IntegrationTests.Persistence;
 
 /// <summary>
 /// Proofs on the real process of the host, which the in-process host cannot give: the exit code. The host is
-/// started as a child process, and its settings go into the environment of the child only.
+/// started as a child process in the Production environment, and its settings go into the environment of the
+/// child only.
 /// </summary>
 public sealed class HostProcessTests
 {
@@ -44,16 +46,40 @@ public sealed class HostProcessTests
                 .ShouldBe(expected: databasePath);
     }
 
+    /// <summary>
+    /// The built host, started in the Production environment with no database path, ends by itself with an exit
+    /// code that is not zero, and its output names the setting. The default path is a setting of the Development
+    /// environment only, so no other environment gets a database file at a place nobody chose. The data access
+    /// layer never runs, so it writes no log line.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Run_ProductionWithoutDatabasePath_ExitsNonZeroNamingTheSetting()
+    {
+        HostRun run = await RunHostAsync(databasePath: null);
+
+        run.ExitCode.ShouldNotBe(expected: 0, customMessage: run.Output);
+        run.Output.ShouldContain(expected: "Database:Path", customMessage: run.Output);
+        DalLines(output: run.Output).ShouldBeEmpty(customMessage: run.Output);
+    }
+
     private const string HostName = "ResumeConstructor.Core.CompositionRoot";
     private const string DalNamespace = "ResumeConstructor.Core.DAL.";
+    private const string DatabasePathVariable = "Database__Path";
     private const int DatabaseUnavailableEventId = 2000;
 
     private const int ExitBoundSeconds = 60;
 
-    private static async Task<HostRun> RunHostAsync(string databasePath)
+    private static async Task<HostRun> RunHostAsync(string? databasePath)
     {
         ProcessStartInfo startInfo = HostStartInfo();
-        startInfo.Environment["Database__Path"] = databasePath;
+        startInfo.Environment["ASPNETCORE_ENVIRONMENT"] = Environments.Production;
+        startInfo.Environment.Remove(key: DatabasePathVariable);
+        if (databasePath is not null)
+        {
+            startInfo.Environment[DatabasePathVariable] = databasePath;
+        }
+
         startInfo.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
         startInfo.Environment["Logging__Console__FormatterName"] = "json";
         using var process = new Process { StartInfo = startInfo };
