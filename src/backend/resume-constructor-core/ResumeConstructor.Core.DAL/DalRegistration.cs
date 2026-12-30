@@ -12,8 +12,9 @@ public static class DalRegistration
     /// <summary>
     /// Adds the services of the data access layer: the factory of the EF Core context on the database file that
     /// the setting <c>Database:Path</c> names, the step that makes and migrates that file when the host starts,
-    /// and the reader that tells whether the database can be used. The setting is read once, here. A relative
-    /// path is resolved against the content root.
+    /// the reader that tells whether the database can be used, and the health check named <c>database</c>, tagged
+    /// <c>critical</c>, which asks that reader. The setting is read once, here. A relative path is resolved
+    /// against the content root.
     /// </summary>
     /// <param name="services">The service collection to add the data access layer's services to.</param>
     /// <param name="configuration">The configuration of the host, which holds the path of the database file.</param>
@@ -33,6 +34,9 @@ public static class DalRegistration
                 optionsAction: builder => DatabaseProvider.Configure(builder: builder, file: file));
         services.AddHostedService<DatabaseMigrator>();
         services.AddSingleton<IDatabaseStatusReader, DatabaseStatusReader>();
+        services.AddHealthChecks().AddCheck<DatabaseHealthCheck>(
+                name: DatabaseHealthCheck.Name,
+                tags: [DatabaseHealthCheck.Tag]);
         return services;
     }
 

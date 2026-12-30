@@ -147,12 +147,23 @@ rules below, unless a rule says that it is a review item.
 
 ## Health checks
 
-- `GET /health` reports the registered health checks. Only the statuses and the durations reach a client.
-  Enforced by the tests in `IntegrationTests/Health/`.
-- No health check is registered yet. The first external dependency brings one, registered by the layer that owns
-  the dependency and tagged `critical` or `non-critical`: a failing `critical` check makes `/health` Unhealthy
-  (`503`), and a failing `non-critical` one makes it Degraded (`200`). Nothing reads the tags yet; the change that
-  adds the first check adds that.
+The tests in `IntegrationTests/Health/` enforce the rules below, unless a rule says that it is a review item.
+
+- `GET /health` reports the registered health checks. Only the statuses and the durations reach a client: no
+  description, exception, data or tag of a check.
+- An external dependency has a health check, registered by hand by the layer that owns the dependency, with no
+  health check package. The database is the first one: DAL registers `DatabaseHealthCheck` under the name
+  `database`. The check asks the reader that the service status route asks, so it is Healthy when the database
+  file opens and holds every committed migration, and Unhealthy otherwise. That a new external dependency comes
+  with its check is a review item.
+- A health check has exactly one of the tags `critical` and `non-critical`. The database check is `critical`.
+  A test reads the registrations of the product host and fails on a check with neither tag or with both.
+- The HTTP layer reads the tags. `HealthResponseWriter` is the one place that decides the overall status and the
+  status code, from the status and the tags of each check:
+  - a check that is Unhealthy and tagged `critical` makes `/health` Unhealthy (`503`);
+  - a check that is Unhealthy and tagged `non-critical`, or that is Degraded, makes it Degraded (`200`);
+  - a check with neither tag, or with both, counts as `critical`.
+- The entry of a check in the body always shows the check's own status, whatever its tag.
 
 ## Versions
 
@@ -174,7 +185,7 @@ No tool checks these rules yet, so a reviewer does:
 - no code uses the `DateTime` type or the static `TimeProvider.System`;
 - mapping is written by hand;
 - a domain enum does not appear in the HTTP contract;
-- every external dependency has a tagged health check;
+- a new external dependency comes with its health check;
 - contract enum values are only added;
 - a package under `packages/` names nothing of the product.
 

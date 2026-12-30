@@ -4,7 +4,6 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.Hosting;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.API.Health;
@@ -42,8 +41,10 @@ public static class ApiRegistration
     /// routing, so it sees each endpoint's logging metadata, and a second exception handler comes after request
     /// logging, so the request log line of a failed endpoint says 500. A request that fails inside routing is
     /// answered by the first handler and writes no request log line. The health endpoint at
-    /// <see cref="ApiRoutes.Health"/> writes the health body, answers 200 for Healthy and Degraded and 503 for
-    /// Unhealthy, and writes no request log line. The service status endpoint at
+    /// <see cref="ApiRoutes.Health"/> writes the health body and no request log line. Its writer,
+    /// <see cref="HealthResponseWriter"/>, decides the overall status and the status code from the status and the
+    /// tags of each check: 200 for Healthy and Degraded and 503 for Unhealthy. The options here set no status
+    /// code of their own. The service status endpoint at
     /// <see cref="ApiRoutes.ServiceStatus"/> answers 200 with the readiness of the service. The OpenAPI document
     /// of the product routes is served at <c>/openapi/v1.json</c> in the Development environment only; in any
     /// other environment that address is an unknown path.
@@ -76,12 +77,6 @@ public static class ApiRegistration
         return new HealthCheckOptions
         {
             ResponseWriter = HealthResponseWriter.WriteAsync,
-            ResultStatusCodes =
-            {
-                [HealthStatus.Healthy] = StatusCodes.Status200OK,
-                [HealthStatus.Degraded] = StatusCodes.Status200OK,
-                [HealthStatus.Unhealthy] = StatusCodes.Status503ServiceUnavailable,
-            },
             AllowCachingResponses = false,
         };
     }
