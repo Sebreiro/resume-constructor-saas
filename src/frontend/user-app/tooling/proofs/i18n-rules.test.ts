@@ -29,3 +29,28 @@ test("shared/i18n importing the translation library passes", { timeout: proofTim
   expect(result.diagnostics).toEqual([]);
   expect(result.exitCode).toBe(0);
 });
+
+test(
+  "a component with a literal title and a literal aria-label fails lint with local/no-literal-text",
+  { timeout: proofTimeout },
+  async () => {
+    const result = await runLint(sample("literal-text", "known-bad"));
+
+    expect(result.exitCode).not.toBe(0);
+    expect(result.diagnostics).toEqual([
+      { file: "src/features/sample/literal-title.tsx", code: "local/no-literal-text" },
+      { file: "src/features/sample/literal-title.tsx", code: "local/no-literal-text" },
+    ]);
+  },
+);
+
+test(
+  "a component that reads its title and its aria-label by their keys passes lint",
+  { timeout: proofTimeout },
+  async () => {
+    const result = await runLint(sample("literal-text", "clean"));
+
+    expect(result.diagnostics).toEqual([]);
+    expect(result.exitCode).toBe(0);
+  },
+);

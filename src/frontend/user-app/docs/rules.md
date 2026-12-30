@@ -310,6 +310,22 @@ reach the page.
 
 ## Interface texts
 
+### Screen text lives in the translation files
+
+Enforcement: [F-36](rule-matrix.md#f-36)
+
+A production component holds no screen text: every text a user reads or hears is a text of the translation files,
+read by its key through `@/shared/i18n`. The lint rule reports three places in a `.tsx` file under `src/`: JSX
+text; a string literal or a template literal used directly as a JSX child; and a string literal or a template literal
+as the value of the attributes `aria-label`, `aria-description`, `aria-placeholder`, `aria-roledescription`,
+`aria-valuetext`, `title`, `alt`, `placeholder` and `label`, written with or without braces. Text with no
+letter, such as digits, punctuation and spaces, passes, and so does the value of every other attribute, such as
+`className`, `id`, `type`, `role`, `lang` and `data-*`. Test files are outside the rule, because a test asserts
+the visible texts by their literal values and a text of a test never reaches a user.
+
+The rule reads literals in JSX only. It cannot see a text that reaches the screen through a constant, a prop, a
+function result or a larger expression such as a conditional; review checks those.
+
 ### Every language has every text
 
 Enforcement: [F-37](rule-matrix.md#f-37)
@@ -342,7 +358,9 @@ factory needs a matching schema in the test before the test passes.
 Enforcement: [F-21](rule-matrix.md#f-21)
 
 The colocated component tests, the e2e tests and the tooling tests are linted and formatted with the same rules as
-the production source, as in the backend. No lint or format rule has a test-only exception. Only the proof samples
+the production source, as in the backend. No lint or format rule has a test-only exception but one, which the rule
+matrix records as [FX-33](rule-matrix.md#fx-33): the rule that keeps screen text in the translation files covers
+production components only, because a test asserts the visible texts by their literal values. Only the proof samples
 under `proofs/` are left out: all of them from the normal lint run, which the proofs replace by linting each sample in
 a copy of the app, and the known-bad ones from the format run, because they break the rules on purpose.
 

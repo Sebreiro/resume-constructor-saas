@@ -356,6 +356,17 @@ export default defineConfig(
     },
   },
   {
+    name: "user-app/literal-text",
+    files: ["src/**/*.tsx"],
+    ignores: ["src/**/*.test.tsx", "src/api/generated/**"],
+    plugins: {
+      local: localRules,
+    },
+    rules: {
+      "local/no-literal-text": "error",
+    },
+  },
+  {
     name: "user-app/react",
     files: ["src/**/*.{ts,tsx}"],
     extends: [

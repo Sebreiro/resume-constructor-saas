@@ -36,9 +36,14 @@ accounts to keep it in.
   text speaks to the user it uses the informal "tú", and it avoids direct address where it can. The product name is
   not translated.
 - **Checks.** Three checks guard the texts. A lint rule fails on a text a user reads that is written in a component
-  and not in the translation files. A check fails when a language lacks a file or a key that another language has,
-  holds an empty text, or uses other placeholders. A lint rule fails on an import of the library outside
-  `src/shared/i18n/`:
+  and not in the translation files:
+  [the screen text rule](../rules.md#screen-text-lives-in-the-translation-files). That check covers production
+  components only. Test files are outside it, because a test asserts the visible texts by their literal values. This
+  is the one test-only exception to the rule that
+  [tests follow every production lint rule](../rules.md#tests-follow-every-production-lint-rule) (F-21), recorded in
+  the rule matrix as exemption [FX-33](../rule-matrix.md#fx-33). A check fails when a language lacks a file or a key
+  that another language has, holds an empty text, or uses other placeholders. A lint rule fails on an import of the
+  library outside `src/shared/i18n/`:
   [the import rule](../rules.md#only-the-shared-i18n-module-imports-the-translation-library).
 
 ## Consequences
