@@ -13,6 +13,9 @@ does not change them.
 - Branch names follow `feature/<task-id>-<short-name>`:
   - `<task-id>` is the plan id when the work belongs to a plan, for example `01-03`
     (`feature/01-03-resume-entity`).
+  - When one branch carries every plan of a phase, `<task-id>` is the phase number in two digits, for example
+    `01` (`feature/01-local-run`). Its pull request title uses the phase number too, and each commit uses the id
+    of its plan, or the phase number when it belongs to no single plan.
   - For work outside a plan, `<task-id>` is a short unique task id: the start date as `YYMMDD`, a dash and a suffix
     of lowercase letters and digits that no other task of that day uses, for example `261224-fnd`
     (`feature/261224-fnd-project-foundation`).

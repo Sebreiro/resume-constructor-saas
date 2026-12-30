@@ -60,6 +60,11 @@ Recent decisions affecting current work:
 - [Roadmap]: The browser does all it can (`CLIENT-SIDE.md`, Option C): one resolver in TypeScript, the preview, the PDF, the DOCX, the checks and the compare. The server stores, calls the AI, takes payments and enforces only what it sees in the stored data. There is no resolver in C#; where PROJECT.md ("built again in C#") or an older research file says otherwise, this holds. A release (Phase 14) is built in the browser and uploaded; the server stores it with a hash and never changes it.
 - [Roadmap]: Translation files from Phase 1; per-user isolation and the change log from Phase 4; the first PDF phase is Phase 7, straight after the resolver (Phase 6) and before rewording (8) and derived resumes (9), so the risks of Typst in the browser are met first; levels, limits and prices are configuration, settled when Phase 26 is discussed.
 
+- [Run]: On 2026-12-30 the owner started an autonomous run of Phases 1 to 25: the main features and the AI features. The run leaves out the plan and payment phases (26 to 32) and the PostgreSQL and Docker phases (33 and 34).
+- [Run]: No question is asked during the run. A decision the owner would normally take is made with the safest default and recorded in the phase's CONTEXT.md. When it is hard to reverse, or needs something only the owner has (an account, a key, a legal text), it is also listed in `.planning/QUESTIONS.md` with what was assumed meanwhile. A decision that can wait moves to a later phase.
+- [Run]: Tests. While a phase is built, run only the tests of what changed, never the full suite. The full test suite runs once, at the end of the phase. After a fix, run again only the tests that failed.
+- [Run]: One branch and one pull request per phase: `feature/NN-<short-name>`, opened as a draft with the first commit, marked ready when the phase is finished and CI is green, then merged, by the owner's instruction for this run. Commits carry the plan id (`feat(01-02): …`) or the phase number (`docs(01): …`).
+
 ### Pending Todos
 
 None yet.
