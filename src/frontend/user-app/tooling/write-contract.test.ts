@@ -93,15 +93,10 @@ const stopBackends = async (): Promise<void> => {
 };
 
 /**
- * Gives a loopback address that nothing listens on: the address of a test backend that was started and stopped.
- *
- * @returns The base address.
+ * A loopback address that never answers. Port 1 is on the list of ports that `fetch` refuses to ask, so the request
+ * fails before any connection, and no other process can take the address between two steps of a test.
  */
-const unusedAddress = async (): Promise<string> => {
-  const address = await startBackend({ status: 200, body: "" });
-  await stopBackends();
-  return address;
-};
+const unansweredAddress = "http://127.0.0.1:1";
 
 const newAppFolder = (): string => {
   const folder = mkdtempSync(join(tmpdir(), "write-contract-"));
@@ -175,7 +170,7 @@ test.each([
 });
 
 test("an address that does not answer writes nothing and names the backend that must run there", async () => {
-  const baseAddress = await unusedAddress();
+  const baseAddress = unansweredAddress;
   const appFolder = newAppFolder();
 
   expect(await writeContract(baseAddress, appFolder)).toEqual([
@@ -208,8 +203,8 @@ test("a base address that is not an address writes nothing and is reported", asy
   expect(existsSync(join(appFolder, "contract"))).toBe(false);
 });
 
-test("the script prints the problem and ends with exit code 1 when the address does not answer", async () => {
-  const baseAddress = await unusedAddress();
+test("the script prints the problem and ends with exit code 1 when the address does not answer", () => {
+  const baseAddress = unansweredAddress;
 
   const result = runCommand(
     process.execPath,
