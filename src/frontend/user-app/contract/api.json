@@ -1,0 +1,83 @@
+{
+  "openapi": "3.1.1",
+  "info": {
+    "title": "Resume Constructor API",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/service-status": {
+      "get": {
+        "tags": ["service-status"],
+        "operationId": "getServiceStatus",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceStatusResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": ["null", "string"]
+          },
+          "title": {
+            "type": ["null", "string"]
+          },
+          "status": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          },
+          "detail": {
+            "type": ["null", "string"]
+          },
+          "instance": {
+            "type": ["null", "string"]
+          },
+          "traceId": {
+            "type": ["null", "string"]
+          }
+        }
+      },
+      "ServiceReadiness": {
+        "enum": ["Ready", "NotReady"],
+        "type": "string"
+      },
+      "ServiceStatusResponseDto": {
+        "required": ["status"],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/ServiceReadiness"
+          }
+        }
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "service-status"
+    }
+  ]
+}
