@@ -66,4 +66,7 @@ Run from the repository root.
 | `dotnet restore src/backend/resume-constructor-core/ResumeConstructor.Core.slnx --locked-mode` | Restores exactly the packages of the committed lock files |
 | `dotnet build src/backend/resume-constructor-core/ResumeConstructor.Core.slnx -c Release` | Builds every project; any rule violation is an error |
 | `dotnet test --solution src/backend/resume-constructor-core/ResumeConstructor.Core.slnx -c Release` | Runs the three test projects |
-| `dotnet run --project src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot` | Starts the API on `http://localhost:5080`; `GET /health` answers |
+| `dotnet run --project src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot` | Starts the API on `http://localhost:5080` and makes its database file at the first start; `GET /api/service-status` answers |
+
+The [README](../../README.md#start-the-product) has the steps that start the whole product, the backend and the
+web app, and says where the local database file is.
