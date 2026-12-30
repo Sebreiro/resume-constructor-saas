@@ -96,7 +96,7 @@ const countRequests = (queryClient: QueryClient) => {
  */
 const renderStart = async (options: { readonly error?: Error; readonly boxWidth?: number } = {}) => {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, retryOnMount: false, refetchOnReconnect: false } },
+    defaultOptions: { queries: { retry: false, retryOnMount: false } },
   });
   if (options.error !== undefined) {
     const query = queryClient.getQueryCache().build(queryClient, { queryKey });
@@ -155,9 +155,16 @@ const expectCalm = async (screen: Screen, message: string): Promise<void> => {
   expect(screen.container.querySelector("[role='alert'], button")).toBeNull();
 };
 
+const statusRegionsOf = (screen: Screen): Element[] => [...screen.container.querySelectorAll("[role='status']")];
+
+const busyOf = (screen: Screen): string | null | undefined =>
+  screen.container.querySelector("[aria-busy]")?.getAttribute("aria-busy");
+
+const dotOf = (screen: Screen): Element => screen.container.querySelector("[aria-hidden='true']") ?? document.body;
+
 /**
- * Asserts a failure state of the status line: one `alert` that holds exactly the message, no `status` region, and
- * the "Try again" button.
+ * Asserts a failure state of the status line: one `alert` that holds exactly the message, the one `status` region
+ * still mounted and empty, and the "Try again" button.
  *
  * @param screen - The rendered screen.
  * @param texts - The texts of the active language.
@@ -168,7 +175,7 @@ const expectProblem = async (screen: Screen, texts: Texts, message: string): Pro
   await expect.element(alert, settleTimeout).toHaveTextContent(message);
   expect(alert.element().textContent).toBe(message);
   expect(screen.container.querySelectorAll("[role='alert']")).toHaveLength(1);
-  expect(screen.container.querySelector("[role='status']")).toBeNull();
+  expect(statusRegionsOf(screen).map((region) => region.textContent)).toEqual([""]);
   await expect.element(screen.getByRole("button", { name: texts.tryAgain, exact: true })).toBeVisible();
 };
 
@@ -288,6 +295,8 @@ test.for([
   await applyMockScenario(scenario);
   const { screen } = await renderStart();
   await expectProblem(screen, english, english[state]);
+  const alert = screen.getByRole("alert").element();
+  expect(busyOf(screen)).toBe("false");
   await applyMockScenario("loading");
 
   await tryAgainOf(screen).click();
@@ -297,12 +306,15 @@ test.for([
   await expect.element(tryAgainOf(screen)).toBeDisabled();
   await expectProblem(screen, english, english[state]);
   expect(screen.container.textContent).not.toContain(english.checking);
+  expect(busyOf(screen)).toBe("true");
+  expect(screen.getByRole("alert").element()).toBe(alert);
 });
 
-test("when the request of Try again fails the failure stays and the button is enabled again", async () => {
+test("when Try again fails the failure stays, in a new alert, and the button is enabled again", async () => {
   await applyMockScenario("failed");
   const { screen, queryClient, requests } = await renderStart();
   await expectProblem(screen, english, english.failed);
+  const firstAlert = screen.getByRole("alert").element();
 
   await tryAgainOf(screen).click();
   await expect.poll(() => queryClient.isFetching({ queryKey }), settleTimeout).toBe(0);
@@ -311,18 +323,66 @@ test("when the request of Try again fails the failure stays and the button is en
   await expectProblem(screen, english, english.failed);
   await expect.element(traceLineOf(screen, english, mockProblem.traceId)).toBeVisible();
   await expect.element(tryAgainOf(screen)).toBeEnabled();
+  expect(busyOf(screen)).toBe("false");
+  expect([firstAlert.isConnected, screen.getByRole("alert").element() === firstAlert]).toEqual([false, false]);
 });
 
-test("when the request of Try again succeeds the ready text shows, with no trace id and no button", async () => {
+test("when Try again succeeds the ready text shows in the first status region, with no trace id", async () => {
   await applyMockScenario("failed");
   const { screen } = await renderStart();
+  const [region, ...others] = statusRegionsOf(screen);
   await expectProblem(screen, english, english.failed);
+  const regionInFailure = statusRegionsOf(screen)[0];
   await applyMockScenario("ready");
 
   await tryAgainOf(screen).click();
 
   await expectCalm(screen, english.ready);
   expect(screen.container.textContent).not.toContain(mockProblem.traceId);
+  expect(others).toEqual([]);
+  expect([regionInFailure === region, statusRegionsOf(screen)[0] === region]).toEqual([true, true]);
+  expect([region?.tagName, region?.textContent, region?.isConnected]).toEqual(["P", english.ready, true]);
+});
+
+test.for([
+  ["loading", "true"],
+  ["ready", "false"],
+  ["not-ready", "false"],
+  ["failed", "false"],
+] as const)("the status block of the %s scenario is marked with aria-busy %s", async ([scenario, busy]) => {
+  await applyMockScenario(scenario);
+  const { screen } = await renderStart();
+
+  await expect.poll(() => busyOf(screen), settleTimeout).toBe(busy);
+  await wait(300);
+
+  const block = screen.container.querySelector("[aria-busy]");
+  expect(busyOf(screen)).toBe(busy);
+  expect(screen.container.querySelectorAll("[aria-busy]")).toHaveLength(1);
+  expect(block?.contains(statusRegionsOf(screen)[0] ?? null)).toBe(true);
+  expect(screen.container.querySelector("[role='alert'], button")?.closest("[aria-busy]") ?? block).toBe(block);
+});
+
+test.for([
+  ["ready", "ready"],
+  ["failed", "failed"],
+] as const)("a return to the tab or a reconnect after the %s answer sends no request", async (row) => {
+  const [scenario, state] = row;
+  await applyMockScenario(scenario);
+  const { screen, requests } = await renderStart();
+  await expect.element(screen.getByText(english[state], { exact: true }), settleTimeout).toBeVisible();
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+
+  window.dispatchEvent(new Event("visibilitychange"));
+  onlineManager.setOnline(false);
+  onlineManager.setOnline(true);
+  await wait(300);
+
+  expect(document.visibilityState).toBe("visible");
+  expect(requests.count).toBe(1);
+  await expect.element(screen.getByText(english[state], { exact: true })).toBeVisible();
 });
 
 test("an aborted request shows the checking line, not a failure", async () => {
@@ -368,6 +428,7 @@ test("setLanguage changes every text of a rendered screen at once, with no new r
   const { screen, requests } = await renderStart();
   await expectProblem(screen, english, english.failed);
   const section = screen.container.querySelector("section");
+  const alert = screen.getByRole("alert").element();
   const asked = requests.count;
   const textsOf = (texts: Texts): string =>
     [texts.title, texts.sentence, texts.failed, `${texts.traceLabel}${mockProblem.traceId}`, texts.tryAgain].join("");
@@ -378,6 +439,7 @@ test("setLanguage changes every text of a rendered screen at once, with no new r
   await expect.element(screen.getByRole("heading", { level: 1, name: spanish.title })).toBeVisible();
   expect(section?.textContent).toBe(textsOf(spanish));
   expect(screen.container.querySelector("section")).toBe(section);
+  expect(screen.getByRole("alert").element()).toBe(alert);
   expect(requests.count).toBe(asked);
 });
 
@@ -420,7 +482,7 @@ test("the status block keeps the trace id 4 px under the message and Try again 1
   await expectProblem(screen, english, english.failed);
   const message = screen.getByRole("alert").element();
   const trace = traceLineOf(screen, english, mockProblem.traceId).element();
-  const leftEdges = [message.previousElementSibling ?? message, trace, tryAgainOf(screen).element()].map(
+  const leftEdges = [dotOf(screen), trace, tryAgainOf(screen).element()].map(
     (element) => element.getBoundingClientRect().left,
   );
 
@@ -439,16 +501,16 @@ test.for([
 ] as const)("the %s scenario draws its 8 px dot, hidden from assistive technology", async ([scenario, color]) => {
   await applyMockScenario(scenario);
   const { screen } = await renderStart();
-  const dotOf = (): Element | null => screen.container.querySelector("[aria-hidden='true']");
 
-  await expect.poll(() => getComputedStyle(dotOf() ?? document.body).backgroundColor, settleTimeout).toBe(color);
-  const dot = dotOf() ?? document.body;
+  await expect.poll(() => getComputedStyle(dotOf(screen)).backgroundColor, settleTimeout).toBe(color);
+  const dot = dotOf(screen);
   const box = dot.getBoundingClientRect();
 
   expect(screen.container.querySelectorAll("[aria-hidden='true']")).toHaveLength(1);
   expect([box.width, box.height, dot.textContent]).toEqual([8, 8, ""]);
   expect(getComputedStyle(dot).borderRadius).toBe("50%");
-  expect(dot.nextElementSibling?.getAttribute("role")).toMatch(/^(status|alert)$/);
+  expect(dot.nextElementSibling?.querySelectorAll("[role='status']")).toHaveLength(1);
+  expect(dot.nextElementSibling?.textContent).not.toBe("");
 });
 
 test("a long message wraps and the dot stays beside its first line", async () => {
@@ -459,7 +521,7 @@ test("a long message wraps and the dot stays beside its first line", async () =>
     await expectProblem(screen, texts, texts.offline);
     const message = screen.getByRole("alert").element();
     const messageBox = message.getBoundingClientRect();
-    const dotBox = (message.previousElementSibling ?? message).getBoundingClientRect();
+    const dotBox = dotOf(screen).getBoundingClientRect();
 
     expect(linesOf(message)).toBeGreaterThan(1.5);
     expect(dotBox.top).toBeGreaterThanOrEqual(messageBox.top);
@@ -467,6 +529,25 @@ test("a long message wraps and the dot stays beside its first line", async () =>
     expect(messageBox.left - dotBox.right).toBeCloseTo(8, 1);
     expect([fitsItsBox(message), messageBox.right <= dotBox.left + narrowBoxWidth]).toEqual([true, true]);
   }
+});
+
+test("the status block is capped at the 560 px of the sentence, so a long message wraps under it", async () => {
+  onTestFinished(() => page.viewport(414, 896));
+  await page.viewport(1280, 900);
+  const { screen } = await renderStart({ error: new ApiValidationError([]) });
+
+  for (const [language, texts] of bothLanguages) {
+    await setLanguage(language);
+    await expectProblem(screen, texts, texts.invalidResponse);
+    const sentenceBox = screen.getByText(texts.sentence, { exact: true }).element().getBoundingClientRect();
+    const message = screen.getByRole("alert").element();
+
+    expect(sentenceBox.width).toBe(560);
+    expect(dotOf(screen).getBoundingClientRect().left).toBe(sentenceBox.left);
+    expect(message.getBoundingClientRect().right).toBeLessThanOrEqual(sentenceBox.right);
+  }
+
+  expect(linesOf(screen.getByRole("alert").element())).toBeGreaterThan(1.5);
 });
 
 test("a long trace id breaks inside the id and never widens its box", async () => {

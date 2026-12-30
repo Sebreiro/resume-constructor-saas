@@ -1,8 +1,7 @@
-import { randomUUID } from "node:crypto";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, devices } from "@playwright/test";
+import { runDatabaseFolder } from "./e2e/database-folder.ts";
 
 const isCi = process.env["CI"] !== undefined;
 const backendUrl = "http://localhost:5081";
@@ -10,7 +9,7 @@ const appUrl = "http://localhost:5174";
 const backendProject = fileURLToPath(
   new URL("../../backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot", import.meta.url),
 );
-const databasePath = join(tmpdir(), `resume-constructor-e2e-${randomUUID()}.db`);
+const databasePath = join(runDatabaseFolder(), "resume-constructor.db");
 
 export default defineConfig({
   testDir: "e2e",

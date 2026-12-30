@@ -31,13 +31,14 @@ test("shared/i18n importing the translation library passes", { timeout: proofTim
 });
 
 test(
-  "a component with a literal title and a literal aria-label fails lint with local/no-literal-text",
+  "a literal title, a literal aria-label and a literal in a conditional fail lint with local/no-literal-text",
   { timeout: proofTimeout },
   async () => {
     const result = await runLint(sample("literal-text", "known-bad"));
 
     expect(result.exitCode).not.toBe(0);
     expect(result.diagnostics).toEqual([
+      { file: "src/features/sample/literal-title.tsx", code: "local/no-literal-text" },
       { file: "src/features/sample/literal-title.tsx", code: "local/no-literal-text" },
       { file: "src/features/sample/literal-title.tsx", code: "local/no-literal-text" },
     ]);

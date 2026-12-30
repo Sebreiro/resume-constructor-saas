@@ -18,8 +18,10 @@ imports only that file.
 - `src/app/`: the app shell. `main.tsx` starts the translations and then renders; it loads no mock code.
   `app.tsx` holds the providers and `router.tsx` the code-based route tree. `page-header.tsx` is the banner
   with the product name and the language select. `root-layout.tsx` puts the header above the `main` landmark, which
-  sets the page padding and centres the 1120 px page box (`--box-w`) once for every screen. `query-client.ts` holds
-  the TanStack Query client. Nothing imports the shell, so it has no `index.ts`.
+  sets the page padding and centres the 1120 px page box (`--box-w`) once for every screen. `fallback-screens.tsx`
+  holds the two screens the router shows by itself, for an address with no route and for a screen that fails to
+  render, with texts of the translation files. `query-client.ts` holds the TanStack Query client. Nothing imports
+  the shell, so it has no `index.ts`.
 - `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
   reads data only through the api module.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.
@@ -34,7 +36,8 @@ imports only that file.
 - `public-dev/`: the MSW service worker script, served only to the component tests. The dev server and the
   production build have no public folder.
 - `e2e/`: Playwright browser tests and their fixtures, run on Chromium, Firefox and WebKit. A run starts the backend
-  and the dev server itself, on ports 5081 and 5174, with a new SQLite file.
+  and the dev server itself, on ports 5081 and 5174, with a new SQLite file. `database-folder.ts` makes the temp
+  folder of that file and removes it when the run ends.
 - `tooling/`: the app's own check scripts, run by the package scripts, and their proofs.
 - `proofs/`: the known-bad and clean samples the tooling proofs run the checks against.
 - `docs/`: this page, the rules (`rules.md`), the rule matrix (`rule-matrix.md`) and the decision records.
@@ -66,8 +69,8 @@ starts the backend. A browser that opened the app while the dev server still ser
 that service worker: unregister it once in the browser's developer tools.
 
 The e2e tests do not use that backend. A run starts its own backend on port 5081 and its own dev server on port
-5174, with a new SQLite file in the temp folder, so it needs the .NET SDK and both ports free, and it never touches
-a developer's running programs or database.
+5174, with a new SQLite file in a temp folder of its own, so it needs the .NET SDK and both ports free, and it never
+touches a developer's running programs or database. The run removes that folder when it ends.
 
 CI runs the same package scripts, so a local run and a CI run check the same things.
 

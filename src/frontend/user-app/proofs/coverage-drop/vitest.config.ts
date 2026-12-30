@@ -11,8 +11,10 @@ const merged = mergeConfig(appConfig, {
   },
 });
 
-// The measured set is one small tested module plus the file no test imports, so the result does not depend on how
-// much code the app holds. `mergeConfig` joins arrays, so the include list is replaced after the merge.
+// The measured set is the proof's own: the tested module `src/shared/ui/` plus the file no test imports. The run
+// proves that the gate fails a set whose lines are below the threshold; it does not depend on the rest of the app,
+// only on `src/shared/ui/`, and it stays below 90% while that module has fewer than nine covered lines for each
+// line of the untested file. `mergeConfig` joins arrays, so the include list is replaced after the merge.
 export default {
   ...merged,
   test: {

@@ -49,7 +49,8 @@ docs that `pnpm dev` needs no backend. The rest of record 0001 stands. The rules
   proven in the component tests, with the mock scenarios.
 - Ports 5081 and 5174 must be free when the browser tests start. A taken port fails the run; no running program is
   reused or stopped.
-- Every run of the browser tests leaves its database file in the temp folder of the machine.
+- Every run of the browser tests keeps its database in a temp folder of its own and removes that folder when the run
+  ends, after the backend has stopped, so no database file stays on the machine.
 - A browser that opened the app while the dev server still served the mock worker can still hold that service
   worker. A developer unregisters it once, in the developer tools of the browser.
 - The forward exists in the dev server only and is not part of the production build. How the built app and the

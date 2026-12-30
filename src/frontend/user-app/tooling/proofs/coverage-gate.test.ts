@@ -17,7 +17,7 @@ const runComponentCoverage = (extraArgs: readonly string[]): CommandResult =>
   runCommand(process.execPath, [vitestPath, "run", "--project", "component", "--coverage", ...extraArgs], appDirectory);
 
 test(
-  "a source file no test imports drops the component coverage below the lines threshold and fails the run",
+  "the coverage run fails when the lines of the measured set fall below the threshold",
   () => {
     const run = runComponentCoverage(["--config", "proofs/coverage-drop/vitest.config.ts"]);
     const output = `${run.stdout}\n${run.stderr}`;

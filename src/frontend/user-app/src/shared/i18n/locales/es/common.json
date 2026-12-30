@@ -4,6 +4,14 @@
     "label": "Idioma",
     "name": "Español"
   },
+  "notFound": {
+    "title": "Página no encontrada",
+    "text": "Esta dirección no tiene ninguna página. Revisa la dirección y vuelve a intentarlo."
+  },
+  "pageError": {
+    "title": "Algo salió mal",
+    "text": "No se pudo abrir la página. Vuelve a intentarlo."
+  },
   "request": {
     "failed": "El servidor no pudo responder. Vuelve a intentarlo.",
     "offline": "La aplicación no puede conectarse con el servidor. Revisa tu conexión y vuelve a intentarlo.",

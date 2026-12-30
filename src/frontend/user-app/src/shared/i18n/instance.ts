@@ -30,12 +30,20 @@ const saveLanguage = (language: Language): void => {
   }, undefined);
 };
 
-const applyDocumentLanguage = (language: string): void => {
+/**
+ * Makes the page follow the active language: the `lang` attribute of the page, and the document title, which is
+ * the product name of the translation files, so the title has one source. The `title` element of `index.html` only
+ * names the page until the texts start.
+ *
+ * @param language - The code of the active language.
+ */
+const applyLanguageToDocument = (language: string): void => {
   document.documentElement.lang = language;
+  document.title = i18n.t("productName", { lng: language });
 };
 
 const start = async (language: Language): Promise<void> => {
-  i18n.on("languageChanged", applyDocumentLanguage);
+  i18n.on("languageChanged", applyLanguageToDocument);
   await i18n.use(initReactI18next).init({
     resources,
     lng: language,
@@ -45,7 +53,7 @@ const start = async (language: Language): Promise<void> => {
     defaultNS: defaultNamespace,
     interpolation: { escapeValue: false },
   });
-  applyDocumentLanguage(i18n.language);
+  applyLanguageToDocument(i18n.language);
 };
 
 /**
@@ -57,10 +65,11 @@ export const currentLanguage = (): Language =>
   languages.find((language) => language === i18n.language) ?? fallbackLanguage;
 
 /**
- * Starts the one translation instance with the bundled texts and sets the `lang` attribute of the page. The
- * language is the saved choice, else the first language of the browser's list that the app has, else English;
- * storage that cannot be read counts as no saved choice. The address is never read. The app calls it once,
- * before the first render. A later call resolves the language again and switches to it without saving it.
+ * Starts the one translation instance with the bundled texts and sets the `lang` attribute of the page and the
+ * document title, which is the product name of the texts. The language is the saved choice, else the first
+ * language of the browser's list that the app has, else English; storage that cannot be read counts as no saved
+ * choice. The address is never read. The app calls it once, before the first render. A later call resolves the
+ * language again and switches to it without saving it.
  *
  * @param language - A language to start in, for tests; it skips the saved choice and the browser's list.
  * @returns A promise that settles when the texts of the resolved language are active.
@@ -77,9 +86,9 @@ export const initI18n = async (language?: Language): Promise<void> => {
 };
 
 /**
- * Switches the interface language: every rendered text changes at once, the `lang` attribute of the page
- * follows, and the choice is saved for the next visit. Storage that cannot be written is ignored: the switch
- * still applies to the open page and nothing is raised. The address does not change.
+ * Switches the interface language: every rendered text changes at once, the `lang` attribute of the page and
+ * the document title follow, and the choice is saved for the next visit. Storage that cannot be written is
+ * ignored: the switch still applies to the open page and nothing is raised. The address does not change.
  *
  * @param language - The code of the language to show.
  * @returns A promise that settles when the texts of the language are active.

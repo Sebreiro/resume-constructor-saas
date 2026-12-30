@@ -113,6 +113,21 @@ test("a storage write that throws leaves the new language active and raises noth
   expect(document.documentElement.lang).toBe("es");
 });
 
+test("the document title is the product name of the texts, after a start and after a language change", async () => {
+  const titles: string[] = [];
+  setBrowserLanguages(["es-MX", "en"]);
+
+  document.title = "";
+  await initI18n();
+  titles.push(document.title);
+  document.title = "";
+  await setLanguage("en");
+  titles.push(document.title);
+
+  expect(titles).toEqual(["Resume Constructor", "Resume Constructor"]);
+  expect(document.documentElement.lang).toBe("en");
+});
+
 test("the saved choice is still there after a new start", async () => {
   setBrowserLanguages(["en"]);
   await setLanguage("es");
