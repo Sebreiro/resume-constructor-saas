@@ -96,6 +96,9 @@ Banned APIs are reported as `RS0030`. The lists and their scopes are in the
 - time comes from `TimeProvider`, never from `DateTime.Now` and its relatives;
 - no `Console`, no `Thread.Sleep`, no blocking on a task (`.Result`, `.Wait()`, `GetAwaiter().GetResult()`);
 - `HttpClient` comes from `IHttpClientFactory`;
+- data access goes through EF Core queries and committed migrations: no raw SQL through EF Core (the
+  `ExecuteSql…`, `SqlQuery…` and `FromSql…` methods, and `MigrationBuilder.Sql`) and no `EnsureCreated`. An
+  integration test, `RawSqlBanTests`, proves that these entries name members that exist;
 - outside CompositionRoot, no production code resolves a service from `IServiceProvider` or builds a service
   provider.
 

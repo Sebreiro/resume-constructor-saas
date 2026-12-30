@@ -49,6 +49,13 @@ into the compiler and adds no assembly reference, so no project lists it.
 - Only DAL references an EF Core package, and only its provider class, `DatabaseProvider`, names the namespace
   of the database engine; the test host factory is the one other file that names it. Every other layer reaches
   stored data through the ports of `DAL.Abstractions`. Enforced by `PackageReferenceTests`.
+- Data access goes through EF Core queries and the migration chain. Raw SQL through EF Core and schema creation
+  without migrations are banned (`RS0030`), by the seventeen EF Core entries of
+  [`BannedSymbols.txt`](../resume-constructor-core/build/BannedSymbols.txt): the raw SQL method of the migration
+  builder, the `ExecuteSql…`, `SqlQuery…` and `FromSql…` methods, and `EnsureCreated`. `RawSqlBanTests` proves
+  that every entry names a member that exists and that no overload on those types is left out. SQL text given
+  another way is not in the list: through the model builder, as with `HasDefaultValueSql` and
+  `HasComputedColumnSql`, or through the connection of the context. That is a review item.
 - The layers stay pure: Domain uses only the base class library, and Application uses no infrastructure type,
   such as a database, HTTP or file-system type. Application exists and Domain does not yet; this is a review
   item.
@@ -175,6 +182,7 @@ No tool checks these rules yet, so a reviewer does:
 
 - the layer graph table matches the Allowed dependencies sections of the projects;
 - Domain uses only the base class library, and Application uses no infrastructure type;
+- no code gives SQL text to the model builder or to the connection of the context;
 - an `.Abstractions` project other than the HTTP contract holds no behaviour;
 - an implementation project has exactly one public type, its registration class, besides the scaffolded
   migration classes of DAL;

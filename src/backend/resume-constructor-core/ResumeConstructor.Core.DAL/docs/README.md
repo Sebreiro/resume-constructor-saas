@@ -40,6 +40,9 @@ service collection, of hosted services and of health checks.
 - The schema changes only through committed migrations. `EnsureCreated` is never used. The files in `Migrations/`
   are committed as EF Core scaffolds them, under the rules for
   [generated code](../../../docs/code-style.md#generated-code).
+- Data is read and written through EF Core queries only. Raw SQL through EF Core and `EnsureCreated` are banned
+  API (`RS0030`), also in a migration; the [build policy files](../../build/README.md) list the entries and the
+  test that proves them.
 - The migrations are applied at every start of the host, in every environment, before the first request. A start
   that cannot migrate fails. When the file cannot be made or opened, one error line names its full path first.
 - The layer's log messages are source-generated in `DalLog`, each with a fixed event id. The error line of a
