@@ -1,0 +1,9 @@
+{
+  "title": "One library, many resumes",
+  "sentence": "Keep your experience in one library and build a tailored resume for every job in minutes.",
+  "status": {
+    "checking": "Checking the service…",
+    "ready": "The service is ready.",
+    "notReady": "The service is not ready yet. Try again in a moment."
+  }
+}

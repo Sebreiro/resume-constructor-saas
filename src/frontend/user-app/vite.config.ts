@@ -2,9 +2,11 @@ import { fileURLToPath } from "node:url";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
-export default defineConfig(({ command }) => ({
+const backendUrl = process.env["BACKEND_URL"] ?? "http://localhost:5080";
+
+export default defineConfig({
   plugins: [react()],
-  publicDir: command === "serve" ? "public-dev" : false,
+  publicDir: false,
   resolve: {
     alias: {
       "@": fileURLToPath(new URL("./src", import.meta.url)),
@@ -13,5 +15,8 @@ export default defineConfig(({ command }) => ({
   server: {
     port: 5173,
     strictPort: true,
+    proxy: {
+      "/api/": { target: backendUrl },
+    },
   },
-}));
+});

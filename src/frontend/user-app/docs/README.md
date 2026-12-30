@@ -5,29 +5,39 @@
 `src/frontend/user-app/` is the browser app of Resume Constructor: a static single-page app, built by Vite, written
 in TypeScript and React. It calls the backend only through the generated API client in its api module.
 
-The app holds no product feature yet and calls no real API: its one sample screen reads a fake operation, answered
-by mocks in development and tests. The sample screen, the fake contract and the sample feature are replaced when the
-first real feature is built.
+The app's first screen is the start screen at `/`. The page header holds the product name and the language select.
+The screen holds its title, one sentence that says what the product is, and one status line that reads the
+backend's service status. In development and in the browser tests the real backend answers the API calls, through
+the app's own origin. In the component tests mocks answer them.
 
 ## Structure
 
 The app's code is split into layers. A module's public API is its one root `index.ts`; code outside the module
 imports only that file.
 
-- `src/app/`: the app shell. `main.tsx` starts the mock worker in development and then renders, `app.tsx` holds
-  the providers, `router.tsx` the code-based route tree, `root-layout.tsx` the `main` landmark that sets the page
-  padding and centres the 1120 px page box (`--box-w`) once for every screen, and `query-client.ts` the TanStack
-  Query client. Nothing imports the shell, so it has no `index.ts`.
-- `src/features/<name>/`: one feature per folder, for example `src/features/sample/`, the sample screen. A
-  feature reads data only through the api module.
+- `src/app/`: the app shell. `main.tsx` starts the translations and then renders; it loads no mock code.
+  `app.tsx` holds the providers and `router.tsx` the code-based route tree. `page-header.tsx` is the banner
+  with the product name and the language select. `root-layout.tsx` puts the header above the `main` landmark, which
+  sets the page padding and centres the 1120 px page box (`--box-w`) once for every screen. `fallback-screens.tsx`
+  holds the two screens the router shows by itself, for an address with no route and for a screen that fails to
+  render, with texts of the translation files. `query-client.ts` holds the TanStack Query client. Nothing imports
+  the shell, so it has no `index.ts`.
+- `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
+  reads data only through the api module.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.
+- `src/shared/i18n/`: the interface texts. It holds the translation files
+  (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
+  module that imports the translation library.
 - `src/api/`: the api module, with the transport, the mutator, the typed errors, the query options and the mock
-  worker bootstrap. The generated client lives inside it, in `src/api/generated/`, and only the api module imports
-  it.
-- `contract/`: the OpenAPI contract the client is generated from; for now the frontend-owned fake contract.
-- `public-dev/`: files that only the dev server serves, the MSW service worker script. The production build has no
-  public folder.
-- `e2e/`: Playwright browser tests and their fixtures, run on Chromium, Firefox and WebKit.
+  worker bootstrap of the component tests. The generated client lives inside it, in `src/api/generated/`, and only
+  the api module imports it.
+- `contract/`: the OpenAPI contract the client and the mocks are generated from. It holds `api.json`, the committed
+  copy of the contract the backend publishes, written by `pnpm run contract:write`.
+- `public-dev/`: the MSW service worker script, served only to the component tests. The dev server and the
+  production build have no public folder.
+- `e2e/`: Playwright browser tests and their fixtures, run on Chromium, Firefox and WebKit. A run starts the backend
+  and the dev server itself, on ports 5081 and 5174, with a new SQLite file. `database-folder.ts` makes the temp
+  folder of that file and removes it when the run ends.
 - `tooling/`: the app's own check scripts, run by the package scripts, and their proofs.
 - `proofs/`: the known-bad and clean samples the tooling proofs run the checks against.
 - `docs/`: this page, the rules (`rules.md`), the rule matrix (`rule-matrix.md`) and the decision records.
@@ -40,28 +50,41 @@ and `expect` from `e2e/fixtures.ts`, which fails the test on any request to an o
 
 Run each command in `src/frontend/user-app/`.
 
-| Command                          | What it does                                                                       |
-| -------------------------------- | ---------------------------------------------------------------------------------- |
-| `pnpm install --frozen-lockfile` | Installs exactly the packages in the committed lockfile                            |
-| `pnpm run browsers`              | Downloads Chromium, Firefox and WebKit with their system libraries                 |
-| `pnpm dev`                       | Starts the dev server on port 5173; MSW answers the API calls                      |
-| `pnpm run generate`              | Regenerates the client and mocks from `contract/`, and the MSW worker              |
-| `pnpm run check:static`          | `pnpm check` without the component tests; the CI `static` job runs it              |
-| `pnpm check`                     | Every check except the e2e tests, from the toolchain pins to the production bundle |
-| `pnpm check:full`                | `pnpm check`, then the e2e tests on the three engines                              |
+| Command                          | What it does                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `pnpm install --frozen-lockfile` | Installs exactly the packages in the committed lockfile                                           |
+| `pnpm run browsers`              | Downloads Chromium, Firefox and WebKit with their system libraries                                |
+| `pnpm dev`                       | Starts the dev server on port 5173; it forwards `/api/` to the backend                            |
+| `pnpm run contract:write`        | Run while the backend runs in Development: writes the published contract into `contract/api.json` |
+| `pnpm run generate`              | Regenerates the client and mocks from `contract/`, and the MSW worker                             |
+| `pnpm run check:static`          | `pnpm check` without the component tests; the CI `static` job runs it                             |
+| `pnpm check`                     | Every check except the e2e tests, from the toolchain pins to the production bundle                |
+| `pnpm run test:e2e`              | The e2e tests on the three engines; the run starts the backend and the dev server itself          |
+| `pnpm check:full`                | `pnpm check`, then the e2e tests on the three engines                                             |
 
-`pnpm dev` needs no backend: the MSW worker answers every API call. CI runs the same package scripts, so a local
-run and a CI run check the same things.
+`pnpm dev` needs the backend on `http://localhost:5080`: the dev server forwards every request under `/api/` to
+it, so the page calls only its own origin, `http://localhost:5173`. To forward to another address, set the
+environment variable `BACKEND_URL` before `pnpm dev`. The [root README](../../../../README.md) has the command that
+starts the backend. A browser that opened the app while the dev server still served the mock worker can still hold
+that service worker: unregister it once in the browser's developer tools.
+
+The e2e tests do not use that backend. A run starts its own backend on port 5081 and its own dev server on port
+5174, with a new SQLite file in a temp folder of its own, so it needs the .NET SDK and both ports free, and it never
+touches a developer's running programs or database. The run removes that folder when it ends.
+
+CI runs the same package scripts, so a local run and a CI run check the same things.
 
 ## CI
 
 The frontend has its own GitHub Actions workflow, `.github/workflows/frontend.yml`, named `frontend`. It runs on a
 push to `main` and on pull requests, but only when a file it depends on changes: a file under
-`src/frontend/user-app/`, one of the frontend workflow files, or one of the actions they use (`setup-frontend` and
-`upload-results`). A pull request that changes only backend files or only Markdown outside the app does not run it;
-the `backend` workflow runs on every pull request. A newer push to a pull request cancels the older run.
+`src/frontend/user-app/`, one of the frontend workflow files, one of the actions they use (`setup-frontend`,
+`setup-dotnet` and `upload-results`), a file of the backend solution folder `src/backend/resume-constructor-core/`, or
+`global.json`. The backend files are in the list because the browser tests start the real backend. A pull request
+that changes none of these, such as one that changes only Markdown in the root `docs/`, does not run it; the
+`backend` workflow runs on every pull request. A newer push to a pull request cancels the older run.
 
-The workflow calls three reusable workflows, one job each. Every job first runs the `setup-frontend` action, which
+The workflow calls three reusable workflows, one job each. Every job runs the `setup-frontend` action, which
 installs pnpm from `packageManager` and Node from `.node-version` and runs `pnpm install --frozen-lockfile`, and then
 runs one package script in this folder:
 
@@ -71,11 +94,16 @@ runs one package script in this folder:
 | `component` | `frontend-component.yml` | `pnpm run test:component`: the component tests on Chromium with the coverage gate                |
 | `e2e`       | `frontend-e2e.yml`       | `pnpm run test:e2e --project=<engine>`, once each on Chromium, Firefox and WebKit, fail-fast off |
 
-Each job installs the browser it needs with `playwright install --with-deps`. `pnpm check` runs `check:static` and
-then `test:component`, so a local run checks what the `static` and `component` jobs check, and `pnpm check:full`
-adds the e2e tests. `WorkflowTests` in the backend ArchitectureTests check the triggers, the path filter, the
-package scripts, the engines, the toolchain setup and the hardening of the workflows; the matrix rows
-[F-08](rule-matrix.md#f-08), [F-10](rule-matrix.md#f-10) and [F-35](rule-matrix.md#f-35) name them.
+Each job installs the browser it needs with `playwright install --with-deps`. The `e2e` job also runs the
+`setup-dotnet` action, before the `setup-frontend` action: it installs the .NET SDK of `global.json`, restores the
+backend in locked mode and builds it in Release, so the browser tests can start the backend. No job uses a container
+or Docker.
+
+`pnpm check` runs `check:static` and then `test:component`, so a local run checks what the `static` and `component`
+jobs check, and `pnpm check:full` adds the e2e tests. `WorkflowTests` in the backend ArchitectureTests check the
+triggers, the path filter, the package scripts, the engines, the toolchain setup, the .NET step of the e2e job, the
+ban on containers and the hardening of the workflows; the matrix rows [F-08](rule-matrix.md#f-08),
+[F-10](rule-matrix.md#f-10) and [F-35](rule-matrix.md#f-35) name them.
 
 ## Rules
 
@@ -90,3 +118,9 @@ Each record states its context, the decision and its consequences.
 
 - [0001 Frontend stack](decisions/0001-frontend-stack.md): TypeScript, a Vite static SPA and React, with pnpm,
   orval, ky, TanStack Query, Zod, MSW, TanStack Router and CSS Modules, taken as one set from the LangProj frontend.
+- [0002 Development and browser tests use the real backend](decisions/0002-dev-and-e2e-use-the-real-backend.md):
+  the dev server forwards `/api/` to the backend, the browser tests start the backend and the dev server themselves
+  with a new SQLite file, and the mock worker runs only in the component tests.
+- [0003 Interface translations](decisions/0003-interface-translations.md): `i18next` with `react-i18next` behind the
+  one module `src/shared/i18n/`, bundled JSON files with keys typed from English, and the language saved in the
+  browser and kept out of the address.

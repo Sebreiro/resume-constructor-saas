@@ -4,6 +4,17 @@
     <ProjectReference Include="$(MSBuildThisFileDirectory)packages/Sebreiro.CodeRules.Analyzers/Sebreiro.CodeRules.Analyzers.csproj"
                       OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
   </ItemGroup>
+  <!--
+    The OpenAPI package brings a source generator that compiles the XML doc comments of a project into its
+    assembly and copies them into the published document. The published contract holds no text taken from the
+    code, so the generator is removed. It also reaches the projects that reference the HTTP layer, which is why
+    the removal is here, for every project, and not in one project file.
+  -->
+  <Target Name="RemoveOpenApiXmlCommentGenerator" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <Analyzer Remove="@(Analyzer)" Condition="'%(Analyzer.Filename)' == 'Microsoft.AspNetCore.OpenApi.SourceGenerators'" />
+    </ItemGroup>
+  </Target>
   <!-- IDE0130 compares each namespace with the project's root namespace and folder. -->
   <ItemGroup>
     <CompilerVisibleProperty Include="RootNamespace" />

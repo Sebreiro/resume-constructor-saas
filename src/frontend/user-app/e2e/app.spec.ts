@@ -1,5 +1,9 @@
 import { expect, test } from "./fixtures.ts";
 
+const statusPath = "/api/service-status";
+
+const screenTitle = "One library, many resumes";
+
 test("the app shell renders into the root element", async ({ page }) => {
   await page.goto("/");
 
@@ -7,16 +11,23 @@ test("the app shell renders into the root element", async ({ page }) => {
   await expect(page.locator("#root > *").first()).toBeAttached();
 });
 
-test("the sample screen shows the mocked greeting", async ({ page }) => {
+test("the start screen shows the ready text from the real backend through the app's own origin", async ({ page }) => {
+  const statusAnswered = page.waitForResponse((response) => new URL(response.url()).pathname === statusPath);
   await page.goto("/");
+  const response = await statusAnswered;
 
-  await expect(page.getByRole("heading", { level: 1, name: "Hello, world!" })).toBeVisible();
-  await expect(page.getByText("Mood: Happy", { exact: true })).toBeVisible();
+  expect(new URL(response.url()).origin).toBe(new URL(page.url()).origin);
+  expect(response.status()).toBe(200);
+  expect(response.fromServiceWorker()).toBe(false);
+  expect(await response.json()).toEqual({ status: "Ready" });
+  await expect(page.getByRole("status")).toHaveText("The service is ready.");
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
-test("the sample screen centres its 1120 px page box and keeps the 24 px gutter below 1168 px", async ({ page }) => {
+test("the start screen centres its 1120 px page box and keeps the 24 px gutter below 1168 px", async ({ page }) => {
   await page.goto("/");
-  const title = page.getByRole("heading", { level: 1, name: "Hello, world!" });
+  const main = page.getByRole("main");
+  const title = page.getByRole("heading", { level: 1, name: screenTitle });
   await expect(title).toBeVisible();
 
   for (const [width, x, contentWidth] of [
@@ -25,27 +36,11 @@ test("the sample screen centres its 1120 px page box and keeps the 24 px gutter 
     [1440, 160, 1120],
   ] as const) {
     await page.setViewportSize({ width, height: 900 });
-    expect(await title.boundingBox()).toMatchObject({ x, y: 16, width: contentWidth });
+    const mainBox = await main.boundingBox();
+    const titleBox = await title.boundingBox();
+
+    expect(titleBox).toMatchObject({ x, width: contentWidth });
+    expect((titleBox?.y ?? Number.NaN) - (mainBox?.y ?? Number.NaN)).toBe(16);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }
-});
-
-test("the sample screen shows the loading line while the greeting has not arrived", async ({ page }) => {
-  await page.goto("/?mock=loading");
-
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sample greeting");
-  await expect(page.getByRole("status")).toHaveText("Loading the greeting…");
-  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
-});
-
-test("the sample screen shows the mapped failure with its trace id and Try again", async ({ page }) => {
-  await page.goto("/?mock=failed");
-
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Sample greeting");
-  await expect(page.getByRole("alert")).toHaveText("The greeting service failed.");
-  await expect(page.getByText("Trace ID: 00-sample-trace-00", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  await expect(page.getByRole("alert").getByRole("button")).toHaveCount(0);
-  await expect(page.locator("body")).not.toContainText("InvalidOperationException");
-  await expect(page.locator("body")).not.toContainText("traceId");
 });

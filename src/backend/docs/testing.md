@@ -19,8 +19,9 @@ integration tests access to the internals of every product project.
 
 ## Writing an integration test
 
-- Tests are grouped by feature in folders: `Health/` and `Json/` match the production folders, `Http/` holds
-  the tests of the pipeline as a whole, and `Infrastructure/` holds what the tests share.
+- Tests are grouped by feature in folders. `Health/`, `Json/`, `OpenApi/`, `Persistence/` and `ServiceStatus/`
+  match the production folders of the same names, `Http/` holds the tests of the pipeline as a whole, and
+  `Infrastructure/` holds what the tests share.
 - A test method is named `Method_State_Expected`, in exactly three parts. Enforced by `TestNameTests`.
 - A public test class and a public test method have an XML doc comment that says what the test proves
   (`CS1591`).
@@ -30,6 +31,8 @@ integration tests access to the internals of every product project.
 - A test changes the host through the factory: test-only services through its constructor or
   `ConfigureTestServices`, settings through `UseSetting`. A test never changes the environment variables of the
   test process.
+- A test that needs a database uses the database file of its own host. It never shares a database file with
+  another host and never uses an in-memory database; [Database tests](#database-tests) describes the harness.
 - Assertions use Shouldly. `Xunit.Assert` is banned (`RS0030`).
 - Tests of one class run in order and classes run in parallel, the xUnit default. Do not enable
   `ParallelMode.All`.
@@ -57,17 +60,39 @@ No tool checks these rules, so a reviewer does:
 
 - a test folder matches the production folder of the feature it tests;
 - a test changes a host only through the factory and never changes the environment variables of the process;
+- no test uses an in-memory database, the database file of another host or the database of a local run;
 - `ParallelMode.All` is not enabled.
 
-## When persistence arrives
+## Database tests
 
-This section describes a harness that is not built yet, because nothing stores data yet. The first feature that
-stores data adds it to the integration tests, in the same change:
+The tests that need a database run on SQLite files through EF Core, the engine the product itself runs on today.
+Nothing is installed or started for them: no database server and no other program beside the tests.
+[0003 Database tests run on SQLite](decisions/0003-database-tests-run-on-sqlite.md) records the decision, lists
+what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
 
-- PostgreSQL runs in a container started once per test run with Testcontainers, never a shared server and never an
-  in-memory substitute.
-- The schema is migrated once into a template database, and each test class gets its own database cloned from the
-  template, so classes stay independent and can run in parallel.
-- The host under test connects with the application's own database role, so a missing privilege fails a test.
+- Every `ResumeApiFactory` has a temp folder of its own, and every host it builds gets a new database file in
+  that folder, through the setting `Database:Path`. The host makes and migrates the file itself at its start,
+  with the committed migrations, as the product does. No test makes the schema another way.
+- Disposing the factory closes the pooled connections of the database driver and deletes the folder, so a test
+  always disposes its factory (`await using`).
+- Test classes stay parallel, because no two hosts share a file.
+- A test that removes or replaces the database file of its host calls `ResumeApiFactory.ClearConnectionPools()`
+  first. On Windows a file stays locked while a pooled connection is open.
+- A test that proves where the file is made, or that it cannot be made, gives the factory the `databasePath`
+  itself and owns that place.
+- A test gets a database that is not ready, without touching the file, by migrating the chain down to the empty
+  database: it takes the factory of the context from the services of its host and asks the migrator of EF Core
+  for the target `Migration.InitialDatabase`.
+- The tests in `Persistence/` prove the start-up step, the exit code of the real process, the migration chain
+  down and up again, and the banned-API entries for raw SQL. They also prove that the database path has a default
+  in the Development environment only: one test reads the settings of the host for Development without building
+  a host, so the database of a local run is never opened, and one starts the real process in Production with no
+  path and expects it to end.
+
+## Answers of external providers
+
+This section describes a harness that is not built yet, because nothing calls an external provider yet. The
+first feature that calls one adds it to the integration tests, in the same change:
+
 - Calls to an external provider are answered from recorded responses in `Fixtures/<provider>/`, and a handler
-  filter fails any request to a host other than loopback and the test containers.
+  filter fails any request to a host other than loopback.

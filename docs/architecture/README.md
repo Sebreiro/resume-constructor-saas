@@ -9,9 +9,11 @@ a browser app that talks to it only over HTTP.
 | Frontend | One static single-page app in TypeScript and React, built by Vite | [Frontend index](../../src/frontend/AGENTS.md), [app docs](../../src/frontend/user-app/docs/README.md) |
 
 The contract between them is the HTTP API. Its DTOs, enums and routes live in the backend project
-`ResumeConstructor.Core.API.Abstractions`. The frontend generates its client from an OpenAPI file it keeps in its
-own `contract/` folder. The backend does not publish an OpenAPI document yet, so nothing compares the two yet.
-Neither part imports code of the other.
+`ResumeConstructor.Core.API.Abstractions`. The backend publishes the contract as an OpenAPI document, and one
+command of the frontend writes it into the committed copy in its own `contract/` folder, from which the frontend
+generates its client. A backend test fails when the copy differs from the document the backend serves;
+[record 0003](decisions/0003-one-address-and-the-api-contract.md) states the flow. Neither part imports code of
+the other.
 
 ## Repository-wide docs
 
@@ -27,3 +29,6 @@ that part's own `decisions/` folder: [backend](../../src/backend/AGENTS.md#decis
   KingdomZombies and LangProj repositories, and what this repository does differently.
 - [0002 Rules are enforced by tools](decisions/0002-rules-are-enforced-by-tools.md): a rule is a tool setting with
   a test, and an exemption is recorded where it applies.
+- [0003 One address and the API contract](decisions/0003-one-address-and-the-api-contract.md): the product opens
+  at one address, every product route is under `/api/`, the frontend's client is generated from the contract the
+  backend publishes, and every text a user reads lives in the frontend's translation files.

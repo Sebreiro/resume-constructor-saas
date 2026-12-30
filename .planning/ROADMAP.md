@@ -110,7 +110,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 
 Part 1, the main features:
 
-- [ ] **Phase 1: Local run and interface languages** - First screen on the real backend, in English and Spanish
+- [x] **Phase 1: Local run and interface languages** - First screen on the real backend, in English and Spanish (completed 2026-12-30)
 - [ ] **Phase 2: Accounts** - Sign-up, e-mail verification, sign-in, sign-out and password reset
 - [ ] **Phase 3: Google sign-in** - Sign-up and sign-in with Google; a password, a Google link or both
 - [ ] **Phase 4: Library core** - Profile, jobs, roles and bullets, private to the user, every change recorded
@@ -186,7 +186,40 @@ new decision record that replaces that part, and brings the testing doc in line 
      the repository needs Docker. A new decision record, written in this phase, replaces the part of the
      backend's record 0002 and of its testing doc that starts PostgreSQL in a container for the tests, and
      says that the tests move to PostgreSQL in Phase 33.
-**Plans**: TBD
+**Plans**: 15/15 plans complete
+
+Plans:
+**Wave 1**
+- [x] 01-01-PLAN.md — Status route through every backend layer, on EF Core and a SQLite file (wave 1)
+- [x] 01-02-PLAN.md — The `shared/i18n` module and the language switcher (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 01-03-PLAN.md — The import rule F-38 and record 0003 for the interface translations (wave 2)
+- [x] 01-04-PLAN.md — Documents of the new backend projects, the generated-code rule with record 0004, EF Core kept inside DAL (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 01-05-PLAN.md — The translation check F-37: every language has every text (wave 3)
+- [x] 01-06-PLAN.md — Database start failure: one error line with the path, a non-zero exit, the migration chain (wave 3)
+- [x] 01-07-PLAN.md — The backend publishes its OpenAPI document in Development (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 01-08-PLAN.md — CI: path filter, .NET in the e2e job, no containers, rule F-35 (wave 4)
+- [x] 01-09-PLAN.md — Database health check and tags, the raw SQL ban, record 0003 for database tests (wave 4)
+- [x] 01-10-PLAN.md — The committed contract copy, its write command and the compare test (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 01-11-PLAN.md — Client from the published contract; the sample feature leaves; rules F-11 and F-14 follow (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 01-12-PLAN.md — The start screen with its status line, and the page header (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [x] 01-13-PLAN.md — Dev server and browser tests on the real backend, rules F-12 and F-13 (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [x] 01-14-PLAN.md — The literal-text lint rule F-36 (wave 8)
+- [x] 01-15-PLAN.md — Start steps in the root README, walked once on the default ports, and the repository-wide record (wave 8)
+
 **UI hint**: yes
 
 ### Phase 2: Accounts
@@ -846,7 +879,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Local run and interface languages | 0/TBD | Not started | - |
+| 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
 | 2. Accounts | 0/TBD | Not started | - |
 | 3. Google sign-in | 0/TBD | Not started | - |
 | 4. Library core | 0/TBD | Not started | - |

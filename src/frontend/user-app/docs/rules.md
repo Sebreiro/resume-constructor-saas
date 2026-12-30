@@ -96,7 +96,7 @@ the finding in the code instead wherever that is possible.
 Enforcement: [F-23](rule-matrix.md#f-23)
 
 Every file and folder of the app has a kebab-case name: lower-case letters and digits in words joined by `-`, such
-as `sample-greeting-screen.tsx` and `shared/ui/`. Extensions after the name keep the same form
+as `request-display-state.ts` and `shared/ui/`. Extensions after the name keep the same form
 (`button.module.css`, `button.test.tsx`, `vite.config.ts`), and a leading dot is allowed (`.node-version`).
 Components and types stay PascalCase in code; only the names of files and folders follow this rule. A TypeScript
 file name starts with a letter. A name a tool fixes, such as the generated MSW worker, is an exemption row of this
@@ -161,6 +161,16 @@ Enforcement: [F-30](rule-matrix.md#f-30)
 From outside a module, code imports a feature, a shared module or the api module only through its root `index.ts`
 (`@/shared/ui`, not `@/shared/ui/button`). Imports inside a module, and the api module's imports of the generated
 client, use exact file paths.
+
+### Only the shared i18n module imports the translation library
+
+Enforcement: [F-38](rule-matrix.md#f-38)
+
+Only the files of `src/shared/i18n/` import the translation library, the packages `i18next` and `react-i18next`, by
+name or by sub-path and in every form: an `import`, an `import type`, an `export … from` re-export and a dynamic
+`import()`. Every other file under `src/` reads its texts and switches the language through the exports of
+`@/shared/i18n`, so the keys stay typed, the app has one translation instance, and a change of the library touches
+one module.
 
 ## Components and functions
 
@@ -257,17 +267,21 @@ check, and a new setting is added to the check's list before the file uses it.
 
 Enforcement: [F-11](rule-matrix.md#f-11)
 
-The orval client and mocks under `src/api/generated/` and the MSW worker `public-dev/mockServiceWorker.js` are
-generated from the committed fixture `contract/fake-api.json` and the installed MSW version, and are committed. Nobody
-edits them by hand: a change starts in the fixture or the generator config, then `pnpm run generate` runs and its
-output is committed with the change.
+The orval client and mocks under `src/api/generated/` are generated from `contract/api.json`, the committed copy of
+the contract the backend publishes, and the MSW worker `public-dev/mockServiceWorker.js` from the installed MSW
+version; all of them are committed. Nobody edits them by hand, and nobody types the contract by hand: a change of the
+contract starts in the backend, `pnpm run contract:write` writes the new copy while the backend runs, then
+`pnpm run generate` runs and its output is committed with the change. The backend test
+`OpenApiDocument_CommittedCopy_EqualsTheServedDocument` fails when the copy differs from the document the backend
+serves.
 
 ### No mock code in the production build
 
 Enforcement: [F-12](rule-matrix.md#f-12)
 
 The production bundle in `dist/` holds no mock code: no MSW worker script, no MSW browser setup and no faker. Mock
-code is loaded only by the dev server, through `public-dev/` and dynamic imports in development.
+code is loaded only by the component tests: their test project serves `public-dev/`, and their setup file starts
+the mock worker. The app's entry imports no mock code, so the dev server and the build load none.
 
 ## Backend calls
 
@@ -276,7 +290,8 @@ code is loaded only by the dev server, through `public-dev/` and dynamic imports
 Enforcement: [F-13](rule-matrix.md#f-13)
 
 The backend monitoring route is for backend monitoring only, so no frontend source file names it. No page in the e2e
-tests requests an origin other than the app's own; every API call there is answered by the mock.
+tests requests an origin other than the app's own;
+every API call there goes to the real backend through the app's own origin.
 
 ## Requests and errors
 
@@ -287,9 +302,40 @@ Enforcement: [F-14](rule-matrix.md#f-14)
 Every request goes through the api module's mutator, which throws one of four errors: `ApiHttpError` for a status
 outside 2xx (with the problem details and the trace id), `ApiNetworkError` when no response arrives,
 `ApiTimeoutError` when the transport times out, and `ApiValidationError` when a 2xx body breaks the generated schema.
-An abort rejects with the abort reason unchanged. A screen passes `query.error` to `toRequestDisplayState` and renders
-only its result, so no screen handles request errors itself and no raw body, stack or validation detail reaches the
-page.
+An abort rejects with the abort reason unchanged. A screen passes `query.error` to `toRequestDisplayState`, which
+returns a kind (`failed`, `offline`, `timed-out` or `invalid-response`) and the trace id when the server sent one, and
+no text. The screen shows its own translated text for the kind, and it may show the trace id. So no screen handles
+request errors itself, and the title and the detail of a problem, a raw body, a stack or a validation detail never
+reach the page.
+
+## Interface texts
+
+### Screen text lives in the translation files
+
+Enforcement: [F-36](rule-matrix.md#f-36)
+
+A production component holds no screen text: every text a user reads or hears is a text of the translation files,
+read by its key through `@/shared/i18n`. The lint rule reports three places in a `.tsx` file under `src/`: JSX
+text; a string literal or a template literal used as a JSX child; and a string literal or a template literal as the
+value of the attributes `aria-label`, `aria-description`, `aria-placeholder`, `aria-roledescription`,
+`aria-valuetext`, `title`, `alt`, `placeholder` and `label`, written with or without braces. A child or such a
+value is reported when it is the literal itself, and when it is a conditional or a logical expression (`&&`, `||`,
+`??`) with the literal in one of its branches. Text with no letter, such as digits, punctuation and spaces, passes,
+and so does the value of every other attribute, such as `className`, `id`, `type`, `role`, `lang` and `data-*`.
+Test files are outside the rule, because a test asserts the visible texts by their literal values and a text of a
+test never reaches a user.
+
+The rule reads literals in JSX only. It cannot see a text that reaches the screen through a constant, a prop or a
+function result; review checks those.
+
+### Every language has every text
+
+Enforcement: [F-37](rule-matrix.md#f-37)
+
+The interface texts are JSON files under `src/shared/i18n/locales/<language>/`, one folder per interface language,
+and English (`en`) is the reference. Every language has the same translation files and the same keys; a nested object
+counts as dotted keys. Every value is a text, no text is empty or whitespace only, and a text carries the same
+`{{name}}` placeholders in every language. A new text goes into every language in the same change.
 
 ## Tests
 
@@ -314,7 +360,9 @@ factory needs a matching schema in the test before the test passes.
 Enforcement: [F-21](rule-matrix.md#f-21)
 
 The colocated component tests, the e2e tests and the tooling tests are linted and formatted with the same rules as
-the production source, as in the backend. No lint or format rule has a test-only exception. Only the proof samples
+the production source, as in the backend. No lint or format rule has a test-only exception but one, which the rule
+matrix records as [FX-33](rule-matrix.md#fx-33): the rule that keeps screen text in the translation files covers
+production components only, because a test asserts the visible texts by their literal values. Only the proof samples
 under `proofs/` are left out: all of them from the normal lint run, which the proofs replace by linting each sample in
 a copy of the app, and the known-bad ones from the format run, because they break the rules on purpose.
 
@@ -336,7 +384,11 @@ The `frontend` workflow runs the app's own package scripts, so CI and a local ru
 `pnpm run check:static`, `pnpm run test:component`, and the e2e tests on Chromium, Firefox and WebKit in the same run
 with fail-fast off, so a failure on any one engine fails CI. It runs on a push to `main` and on pull
 requests when a file it depends on changes: its path filter covers the app folder, the workflow and action files
-the frontend workflow uses, and the backend workflow tests that the rule matrix cites. A
+the frontend workflow uses, and the backend workflow tests that the rule matrix cites. The browser tests start the
+real backend, so the path filter also covers the backend solution folder (`src/backend/resume-constructor-core/`),
+`global.json` and the `setup-dotnet` action, and the e2e job runs that action before the tests: it installs the .NET
+SDK of `global.json`, restores the backend in locked mode and builds it in Release. A
 newer push to a pull request cancels the older run. CI installs pnpm from `packageManager` and Node from
 `.node-version` and installs with the lockfile frozen, and every job has a timeout, read-only permissions, the pinned
-runner and actions pinned by commit SHA.
+runner and actions pinned by commit SHA. No job uses a container: no workflow file and no action file has a service
+container, a job container or a line that names Docker.

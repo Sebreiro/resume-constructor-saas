@@ -1,38 +1,89 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { expect, onTestFinished, test } from "vitest";
-import { page } from "vitest/browser";
+import { afterEach, expect, onTestFinished, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
+import { applyMockScenario } from "@/api";
+import { setLanguage } from "@/shared/i18n";
 import { App } from "./app";
+import { queryClient } from "./query-client";
 import { router } from "./router";
 
-test("the app shell renders the sample screen at the root route inside the main landmark", async () => {
+const productName = "Resume Constructor";
+
+const bothLanguages = [
+  { language: "en", title: "One library, many resumes", selectName: "Language" },
+  { language: "es", title: "Una biblioteca, muchos currículums", selectName: "Idioma" },
+] as const;
+
+const [english, spanish] = bothLanguages;
+
+/**
+ * Renders the app at `/` with an empty query cache. The cache is the app's one query client, so it is emptied here,
+ * after the test before this one is unmounted: emptied in a hook after that test, its screen is still mounted, asks
+ * again and fills the cache with an answer this test would start with.
+ *
+ * @returns The locator of the `main` landmark.
+ */
+const renderShellAtRoot = async () => {
+  queryClient.clear();
   router.update({ ...router.options, history: createMemoryHistory({ initialEntries: ["/"] }) });
 
   const screen = await render(<App />);
+  const main = screen.getByRole("main");
+  await expect.element(main).toBeVisible();
 
-  await expect.element(screen.getByRole("main")).toBeVisible();
-  await expect.element(screen.getByRole("heading", { name: "Hello, world!" })).toBeVisible();
+  return main;
+};
+
+const measureChildrenOf = (main: Element) => {
+  const mainBox = main.getBoundingClientRect();
+
+  return [...main.children].map((child) => {
+    const box = child.getBoundingClientRect();
+
+    return { top: box.top - mainBox.top, left: box.left, width: box.width };
+  });
+};
+
+/**
+ * Finds the parts of the page header: the banner landmark, the product name in it and the language select.
+ *
+ * @param selectName - The label of the select in the active language.
+ * @returns The locators of the three parts.
+ */
+const headerParts = (selectName: string = english.selectName) => {
+  const banner = page.getByRole("banner");
+
+  return {
+    banner,
+    name: banner.getByText(productName, { exact: true }),
+    select: banner.getByRole("combobox", { name: selectName, exact: true }),
+  };
+};
+
+const leftOf = (element: Element): number => element.getBoundingClientRect().left;
+
+afterEach(() => {
+  window.localStorage.clear();
 });
 
-test("the app shell puts the page title at the 16 px top offset and the 24 px gutter in a narrow window", async () => {
-  router.update({ ...router.options, history: createMemoryHistory({ initialEntries: ["/"] }) });
+test("the start screen renders at the root route inside the main landmark", async () => {
+  const main = await renderShellAtRoot();
 
-  const screen = await render(<App />);
-  const title = screen.getByRole("heading", { name: "Hello, world!" });
-  await expect.element(title).toBeVisible();
-  const box = title.element().getBoundingClientRect();
+  await expect.element(main.getByRole("heading", { level: 1, name: english.title })).toBeVisible();
+  expect(page.getByRole("heading").elements()).toHaveLength(1);
+});
+
+test("the app shell keeps the 16 px top offset and the 24 px gutter in a narrow window", async () => {
+  const main = await renderShellAtRoot();
 
   expect(getComputedStyle(document.body).margin).toBe("0px");
-  expect({ top: box.top, left: box.left, width: box.width }).toEqual({ top: 16, left: 24, width: innerWidth - 48 });
+  expect(measureChildrenOf(main.element())).toEqual([{ top: 16, left: 24, width: innerWidth - 48 }]);
 });
 
 test("the app shell centres the 1120 px page box and keeps the 24 px gutter below 1168 px", async () => {
   onTestFinished(() => page.viewport(414, 896));
-  router.update({ ...router.options, history: createMemoryHistory({ initialEntries: ["/"] }) });
-
-  const screen = await render(<App />);
-  const title = screen.getByRole("heading", { name: "Hello, world!" });
-  await expect.element(title).toBeVisible();
+  const main = await renderShellAtRoot();
 
   for (const [width, left, contentWidth] of [
     [1024, 24, 976],
@@ -40,10 +91,92 @@ test("the app shell centres the 1120 px page box and keeps the 24 px gutter belo
     [1440, 160, 1120],
   ] as const) {
     await page.viewport(width, 900);
-    const main = screen.getByRole("main").element().getBoundingClientRect();
-    const box = title.element().getBoundingClientRect();
 
-    expect(main.width).toBe(width);
-    expect({ top: box.top, left: box.left, width: box.width }).toEqual({ top: 16, left, width: contentWidth });
+    expect(main.element().getBoundingClientRect().width).toBe(width);
+    expect(measureChildrenOf(main.element())).toEqual([{ top: 16, left, width: contentWidth }]);
   }
+});
+
+test("a banner above main holds the product name and the language select while the status is pending", async () => {
+  await applyMockScenario("loading");
+  const main = await renderShellAtRoot();
+  const { banner, name, select } = headerParts();
+
+  await expect.element(name).toBeVisible();
+  await expect.element(select).toBeVisible();
+  await expect.element(main.getByRole("status")).toHaveTextContent("Checking the service…");
+  expect(banner.element().tagName).toBe("HEADER");
+  expect(banner.element().nextElementSibling).toBe(main.element());
+  expect(banner.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    main.element().getBoundingClientRect().top,
+  );
+  expect(banner.element().querySelector("h1, h2, h3, h4, h5, h6, a")).toBeNull();
+});
+
+test("the header is a quiet bar: full width, not sticky, with the product name in 15 px bold on one line", async () => {
+  await renderShellAtRoot();
+  const { banner, name } = headerParts();
+  await expect.element(name).toBeVisible();
+  const bar = getComputedStyle(banner.element());
+  const text = getComputedStyle(name.element());
+
+  expect(banner.element().getBoundingClientRect().width).toBe(innerWidth);
+  expect([bar.position, bar.backgroundColor]).toEqual(["static", "rgb(255, 255, 255)"]);
+  expect([bar.borderBottomWidth, bar.borderBottomColor]).toEqual(["1px", "rgb(225, 228, 233)"]);
+  expect([text.fontSize, text.fontWeight, text.color]).toEqual(["15px", "700", "rgb(15, 20, 25)"]);
+  expect(text.whiteSpace).toBe("nowrap");
+});
+
+test("choosing Español in the header changes the screen title and the select label at once", async () => {
+  const main = await renderShellAtRoot();
+  const address = window.location.href;
+  await expect.element(main.getByRole("heading", { level: 1, name: english.title })).toBeVisible();
+
+  await userEvent.selectOptions(headerParts().select, spanish.language);
+
+  await expect.element(main.getByRole("heading", { level: 1, name: spanish.title })).toBeVisible();
+  await expect.element(headerParts(spanish.selectName).select).toHaveValue(spanish.language);
+  await expect.element(headerParts(spanish.selectName).name).toBeVisible();
+  expect(document.documentElement.lang).toBe(spanish.language);
+  expect([window.location.href, router.state.location.href]).toEqual([address, "/"]);
+});
+
+test("at 320 px the header wraps in both languages, with the product name on one line and no scroll", async () => {
+  onTestFinished(() => page.viewport(414, 896));
+  await page.viewport(320, 700);
+  await renderShellAtRoot();
+  const selectWidths: number[] = [];
+
+  for (const { language, selectName } of bothLanguages) {
+    await setLanguage(language);
+    const { name, select } = headerParts(selectName);
+    await expect.element(select).toBeVisible();
+    const nameBox = name.element().getBoundingClientRect();
+    const switcherBox = (select.element().parentElement ?? select.element()).getBoundingClientRect();
+    selectWidths.push(select.element().getBoundingClientRect().width);
+
+    expect(nameBox.height).toBeLessThan(1.5 * Number.parseFloat(getComputedStyle(name.element()).lineHeight));
+    expect(switcherBox.top - nameBox.bottom).toBeCloseTo(8, 1);
+    expect([nameBox.left, switcherBox.left]).toEqual([24, 24]);
+    expect(switcherBox.right).toBeLessThanOrEqual(320 - 24);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+  }
+
+  expect(selectWidths[1]).toBe(selectWidths[0]);
+});
+
+test("at 1280 px the product name lines up with the screen title and the select ends the row", async () => {
+  onTestFinished(() => page.viewport(414, 896));
+  await page.viewport(1280, 900);
+  const main = await renderShellAtRoot();
+  const { name, select } = headerParts();
+  const title = main.getByRole("heading", { level: 1, name: english.title });
+  await expect.element(title).toBeVisible();
+  const nameBox = name.element().getBoundingClientRect();
+  const selectBox = select.element().getBoundingClientRect();
+
+  expect([leftOf(name.element()), leftOf(title.element())]).toEqual([80, 80]);
+  expect(selectBox.right).toBe(1200);
+  expect(selectBox.top).toBeLessThan(nameBox.bottom);
+  expect(selectBox.bottom).toBeGreaterThan(nameBox.top);
 });

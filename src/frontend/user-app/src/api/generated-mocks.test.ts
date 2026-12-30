@@ -1,16 +1,16 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "vitest";
 import type { ZodMiniType } from "zod/mini";
-import * as sampleMocks from "./generated/mocks/sample/sample.faker";
-import { SampleGreetingResponse } from "./generated/model/sample-greeting-response.zod";
+import * as serviceStatusMocks from "./generated/mocks/service-status/service-status.faker";
+import { ServiceStatusResponseDto } from "./generated/model/service-status-response-dto.zod";
 
 const seeds = [1, 2, 3, 17, 42, 1000, 65_535];
 
 const schemaOfMock: Readonly<Record<string, ZodMiniType>> = {
-  getGetSampleGreetingResponseMock: SampleGreetingResponse,
+  getGetServiceStatusResponseMock: ServiceStatusResponseDto,
 };
 
-const mockFactories = Object.entries(sampleMocks).filter(([name]) => name.endsWith("ResponseMock"));
+const mockFactories = Object.entries(serviceStatusMocks).filter(([name]) => name.endsWith("ResponseMock"));
 
 test("every generated mock factory has a schema to check against", () => {
   expect(mockFactories.map(([name]) => name).sort()).toEqual(Object.keys(schemaOfMock).sort());

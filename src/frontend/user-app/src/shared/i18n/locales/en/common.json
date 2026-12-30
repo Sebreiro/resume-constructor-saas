@@ -1,0 +1,23 @@
+{
+  "productName": "Resume Constructor",
+  "language": {
+    "label": "Language",
+    "name": "English"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "text": "This address has no page. Check the address and try again."
+  },
+  "pageError": {
+    "title": "Something went wrong",
+    "text": "The page failed to open. Try again."
+  },
+  "request": {
+    "failed": "The server failed to answer. Try again.",
+    "offline": "The app cannot reach the server. Check your connection and try again.",
+    "timedOut": "The server did not answer in time. Try again.",
+    "invalidResponse": "The server sent an answer the app cannot read. Reload the page and try again.",
+    "tryAgain": "Try again",
+    "traceId": "Trace ID: {{traceId}}"
+  }
+}

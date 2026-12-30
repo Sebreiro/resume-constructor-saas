@@ -6,7 +6,8 @@ what enforces it; the rules that no tool checks are listed once more under [Revi
 ## Layer graph
 
 A project is created by the first feature that needs it, with its `docs/README.md`. Today the solution holds the
-host, the HTTP layer and the HTTP contract.
+host, the HTTP layer, the application layer and the data access layer, each layer with its abstractions project.
+The domain project and the integration projects do not exist yet.
 
 | Project | May reference |
 |---------|---------------|
@@ -45,8 +46,19 @@ into the compiler and adds no assembly reference, so no project lists it.
 - Every project file is listed in the solution file. No project file references an assembly by its file, and the
   shared build files add no project reference other than the analyzer edge. Enforced by
   `ProjectDocumentationTests`.
+- Only DAL references an EF Core package, and only its provider class, `DatabaseProvider`, names the namespace
+  of the database engine; the test host factory is the one other file that names it. Every other layer reaches
+  stored data through the ports of `DAL.Abstractions`. Enforced by `PackageReferenceTests`.
+- Data access goes through EF Core queries and the migration chain. Raw SQL through EF Core and schema creation
+  without migrations are banned (`RS0030`), by the seventeen EF Core entries of
+  [`BannedSymbols.txt`](../resume-constructor-core/build/BannedSymbols.txt): the raw SQL method of the migration
+  builder, the `ExecuteSql…`, `SqlQuery…` and `FromSql…` methods, and `EnsureCreated`. `RawSqlBanTests` proves
+  that every entry names a member that exists and that no overload on those types is left out. SQL text given
+  another way is not in the list: through the model builder, as with `HasDefaultValueSql` and
+  `HasComputedColumnSql`, or through the connection of the context. That is a review item.
 - The layers stay pure: Domain uses only the base class library, and Application uses no infrastructure type,
-  such as a database, HTTP or file-system type. Neither project exists yet; this is a review item.
+  such as a database, HTTP or file-system type. Application exists and Domain does not yet; this is a review
+  item.
 - Packages under `packages/` name nothing of the product.
 
 ## Type rules
@@ -56,7 +68,8 @@ into the compiler and adds no assembly reference, so no project lists it.
   `ContractTypeTests`.
 - An implementation project has one public type, its registration class, with an `AddXxx` extension method and,
   for the HTTP layer, a `UseXxx` one (`ApiRegistration.AddApi`, `ApiRegistration.UseApi`). Everything else is
-  `internal`.
+  `internal`. The one exception is the migration classes that EF Core scaffolds in DAL, which stay `public`; see
+  [0004 Scaffolded migrations are generated code](decisions/0004-scaffolded-migrations-are-generated-code.md).
 - A DTO is a class named `*Dto`; a DTO of the HTTP contract is named `*RequestDto` or `*ResponseDto`. It has no
   public setter and no public field, and its one public constructor takes every property. Enforced for the HTTP
   contract by `ContractTypeTests`.
@@ -85,12 +98,46 @@ the settings below; that no other code changes the JSON options is a review item
   equal a pinned name exactly: a number, another casing or `Unknown` is rejected.
 - Null properties are left out of responses; unknown request properties are ignored.
 - A missing required value, or a null for a non-nullable one, is rejected before app code runs.
+- A number is read and written only as a JSON number: a number given as a JSON string is rejected.
+
+## Published contract
+
+The backend publishes its HTTP contract in one OpenAPI 3.1 document, named `v1`, at `/openapi/v1.json`. The
+document is shaped once, in `OpenApiContract.Configure`. The tests in `IntegrationTests/OpenApi/` enforce the
+rules below, unless a rule says that it is a review item.
+
+- The document is served in the Development environment only. In any other environment its address answers
+  `404`.
+- Every product route sits under `/api/`, in lower-case kebab-case, with no version segment. The monitoring route
+  `/health` stays outside `/api` and outside the document.
+- The document names no server address, so it is the same on every machine, and its title is fixed.
+- The document holds no text taken from the code: no summary or description on a schema, whether it sits under
+  `components` or is written in place under `paths`, and none on a path, an operation, a parameter, a request
+  body or a header. The one text of an operation is the description that OpenAPI requires of each answer, and it
+  is the reason phrase of the status code. `DocumentTextTests` prove on sample documents that the search of these
+  tests finds such a text.
+- The OpenAPI package brings a source generator that compiles the XML comments of a project into its assembly
+  and copies them into the document. [`Directory.Build.targets`](../resume-constructor-core/Directory.Build.targets)
+  removes it from every project, so no assembly holds its code. A route is not given a summary or a description
+  in code either.
+- An enum is the list of its pinned names and never offers `Unknown`. A number is typed as a number, with no
+  string form.
+- An error answer is described as `ProblemDetails` with the member `traceId`.
+- A product route is mapped with an operation name in camelCase (`getServiceStatus`) and one tag in kebab-case
+  (`service-status`), because a client generator names its calls after the first and its files after the second.
+  The tests check this for the status route; for a new route it is a review item.
+- A response carries codes and values, never a sentence for a person to read: an enum of the contract, or
+  `ProblemDetails` with a `traceId`. The client turns them into text. That no DTO holds such a sentence is a
+  review item.
 
 ## Enums
 
 - An enum of the HTTP contract starts with `Unknown = 0`, which is never sent and never accepted, and every member
   pins its wire name with `[JsonStringEnumMemberName]`. Enforced by `ContractTypeTests`.
-- Values are only added, never renamed or removed, so a client maps a value it does not know to its own fallback.
+- Values are only added, never renamed or removed. A new value of an enum in the published contract is still a
+  change of the contract: the web app checks an answer against the values of its committed copy and rejects a
+  value it does not know. So the copy is written again and the web app is updated before the backend sends the
+  new value. A review item.
 
 ## Time
 
@@ -112,12 +159,23 @@ the settings below; that no other code changes the JSON options is a review item
 
 ## Health checks
 
-- `GET /health` reports the registered health checks. Only the statuses and the durations reach a client.
-  Enforced by the tests in `IntegrationTests/Health/`.
-- No health check is registered yet. The first external dependency brings one, registered by the layer that owns
-  the dependency and tagged `critical` or `non-critical`: a failing `critical` check makes `/health` Unhealthy
-  (`503`), and a failing `non-critical` one makes it Degraded (`200`). Nothing reads the tags yet; the change that
-  adds the first check adds that.
+The tests in `IntegrationTests/Health/` enforce the rules below, unless a rule says that it is a review item.
+
+- `GET /health` reports the registered health checks. Only the statuses and the durations reach a client: no
+  description, exception, data or tag of a check.
+- An external dependency has a health check, registered by hand by the layer that owns the dependency, with no
+  health check package. The database is the first one: DAL registers `DatabaseHealthCheck` under the name
+  `database`. The check asks the reader that the service status route asks, so it is Healthy when the database
+  file opens and holds every committed migration, and Unhealthy otherwise. That a new external dependency comes
+  with its check is a review item.
+- A health check has exactly one of the tags `critical` and `non-critical`. The database check is `critical`.
+  A test reads the registrations of the product host and fails on a check with neither tag or with both.
+- The HTTP layer reads the tags. `HealthResponseWriter` is the one place that decides the overall status and the
+  status code, from the status and the tags of each check:
+  - a check that is Unhealthy and tagged `critical` makes `/health` Unhealthy (`503`);
+  - a check that is Unhealthy and tagged `non-critical`, or that is Degraded, makes it Degraded (`200`);
+  - a check with neither tag, or with both, counts as `critical`.
+- The entry of a check in the body always shows the check's own status, whatever its tag.
 
 ## Versions
 
@@ -129,14 +187,18 @@ No tool checks these rules yet, so a reviewer does:
 
 - the layer graph table matches the Allowed dependencies sections of the projects;
 - Domain uses only the base class library, and Application uses no infrastructure type;
+- no code gives SQL text to the model builder or to the connection of the context;
 - an `.Abstractions` project other than the HTTP contract holds no behaviour;
-- an implementation project has exactly one public type, its registration class;
+- an implementation project has exactly one public type, its registration class, besides the scaffolded
+  migration classes of DAL;
 - entities, options classes and DTOs outside the HTTP contract follow the type rules;
 - no code other than `JsonContract.Configure` changes the JSON options;
+- every product route has an operation name and one tag;
+- no response DTO holds a sentence for a person to read;
 - no code uses the `DateTime` type or the static `TimeProvider.System`;
 - mapping is written by hand;
 - a domain enum does not appear in the HTTP contract;
-- every external dependency has a tagged health check;
+- a new external dependency comes with its health check;
 - contract enum values are only added;
 - a package under `packages/` names nothing of the product.
 

@@ -1,9 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
   </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\ResumeConstructor.Core.API.Abstractions\ResumeConstructor.Core.API.Abstractions.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.Application.Abstractions\ResumeConstructor.Core.Application.Abstractions.csproj" />
   </ItemGroup>
 </Project>

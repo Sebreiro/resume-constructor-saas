@@ -1,9 +1,9 @@
 // A plain object, not orval's defineConfig: orval's type declarations import optional packages that are not
 // installed, and the node TypeScript project checks library types (skipLibCheck is false).
-const contract = "./contract/fake-api.json";
+const contract = "./contract/api.json";
 
 export default {
-  fake: {
+  api: {
     input: { target: contract },
     output: {
       mode: "tags-split",
@@ -26,7 +26,7 @@ export default {
       },
     },
   },
-  fakeMocks: {
+  apiMocks: {
     input: { target: contract },
     output: {
       mode: "tags-split",

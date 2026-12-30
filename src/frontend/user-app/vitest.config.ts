@@ -22,16 +22,19 @@ export default defineConfig({
       },
       {
         extends: "./vite.config.ts",
+        publicDir: "public-dev",
         optimizeDeps: {
           include: [
             "@faker-js/faker",
             "@tanstack/react-query",
             "@tanstack/react-router",
+            "i18next",
             "ky",
             "msw",
             "msw/browser",
             "react",
             "react-dom/client",
+            "react-i18next",
             "react/jsx-dev-runtime",
             "vitest-browser-react",
             "zod/mini",

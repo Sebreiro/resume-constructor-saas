@@ -24,8 +24,8 @@ const startForeignServer = async (): Promise<{ server: Server; url: string }> =>
 
 /**
  * The app's entry module, answered with an empty module in the proof, so the page is the app's own document served by
- * the dev server but no app script and no MSW service worker handles its requests, and only the guard can stop the
- * request to the foreign server.
+ * the dev server but no app script runs in it and it calls no backend. Service workers are blocked as well, so only
+ * the guard can stop the request to the foreign server.
  */
 const appEntry = "/src/app/main.tsx";
 

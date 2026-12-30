@@ -1,0 +1,9 @@
+{
+  "productName": "Sample",
+  "greeting": "Hello, {{name}}",
+  "actions": {
+    "save": "Save",
+    "undo": "Undo",
+    "close": "Close"
+  }
+}

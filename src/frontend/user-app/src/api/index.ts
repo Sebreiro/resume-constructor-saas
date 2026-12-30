@@ -4,5 +4,4 @@ export { applyMockScenario, resetMockScenarios, startMockWorker, stopMockWorker 
 export type { MockScenarioName } from "./mock-scenarios";
 export { toRequestDisplayState } from "./request-display-state";
 export type { AbortDisplay, RequestDisplayState } from "./request-display-state";
-export { sampleGreetingQueryOptions } from "./sample-greeting-query";
-export type { SampleGreetingQueryInput } from "./sample-greeting-query";
+export { serviceStatusQueryOptions } from "./service-status-query";

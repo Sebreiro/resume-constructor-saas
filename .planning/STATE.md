@@ -1,12 +1,19 @@
 ---
-gsd_state_version: '1.0'
+gsd_state_version: "1.0"
+current_phase: 2
+current_phase_name: Accounts
 status: planning
+stopped_at: Phase 1 complete, ready to plan Phase 2
+last_updated: "2026-12-30T20:31:05.938Z"
+last_activity: 2026-12-30
+last_activity_desc: Phase 1 complete, transitioned to Phase 2
+state_head: 3e70487bbfe5c95f796ef25eb47fc707e500a5ed
 progress:
   total_phases: 34
-  completed_phases: 0
-  total_plans: 0
-  completed_plans: 0
-  percent: 0
+  completed_phases: 1
+  total_plans: 15
+  completed_plans: 15
+  percent: 3
 ---
 
 # Project State
@@ -16,21 +23,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-30)
 
 **Core value:** One library, many resumes: a person keeps their experience once and gets a tailored resume per position or per job in minutes, with no copy-paste and no drift between copies.
-**Current focus:** Phase 1: Local run and interface languages
+**Current focus:** Phase 01 — Local run and interface languages
 
 ## Current Position
 
-Phase: 1 of 34 (Local run and interface languages)
+Phase: 2 — Accounts
 Plan: Not started
 Status: Ready to plan
-Last activity: 2026-12-30 — Roadmap revised for the owner's choice "SQLite first, PostgreSQL with Docker": 34 phases, 81 of 81 v1 requirements mapped
+Last activity: 2026-12-30 — Phase 1 complete, transitioned to Phase 2
 
-Progress: [░░░░░░░░░░] 0%
+Progress: [░░░░░░░░░░] 3%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 0
+- Total plans completed: 15
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -38,7 +45,7 @@ Progress: [░░░░░░░░░░] 0%
 
 | Phase | Plans | Total | Avg/Plan |
 |-------|-------|-------|----------|
-| - | - | - | - |
+| 1 | 15 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -59,6 +66,12 @@ Recent decisions affecting current work:
 - [Roadmap]: Per-user isolation in Phases 4 to 32 is the owner column, the EF Core query filters and the two-user tests. Row-level security is added in Phase 33 and proved by the two-user tests with the query filters switched off.
 - [Roadmap]: The browser does all it can (`CLIENT-SIDE.md`, Option C): one resolver in TypeScript, the preview, the PDF, the DOCX, the checks and the compare. The server stores, calls the AI, takes payments and enforces only what it sees in the stored data. There is no resolver in C#; where PROJECT.md ("built again in C#") or an older research file says otherwise, this holds. A release (Phase 14) is built in the browser and uploaded; the server stores it with a hash and never changes it.
 - [Roadmap]: Translation files from Phase 1; per-user isolation and the change log from Phase 4; the first PDF phase is Phase 7, straight after the resolver (Phase 6) and before rewording (8) and derived resumes (9), so the risks of Typst in the browser are met first; levels, limits and prices are configuration, settled when Phase 26 is discussed.
+
+- [Run]: On 2026-12-30 the owner started an autonomous run of Phases 1 to 25: the main features and the AI features. The run leaves out the plan and payment phases (26 to 32) and the PostgreSQL and Docker phases (33 and 34).
+- [Run]: No question is asked during the run. A decision the owner would normally take is made with the safest default and recorded in the phase's CONTEXT.md. When it is hard to reverse, or needs something only the owner has (an account, a key, a legal text), it is also listed in `.planning/QUESTIONS.md` with what was assumed meanwhile. A decision that can wait moves to a later phase.
+- [Run]: Tests. While a phase is built, run only the tests of what changed, never the full suite. The full test suite runs once, at the end of the phase. After a fix, run again only the tests that failed.
+- [Run]: One branch and one pull request per phase: `feature/NN-<short-name>`, opened as a draft with the first commit, marked ready when the phase is finished and CI is green, then merged, by the owner's instruction for this run. Commits carry the plan id (`feat(01-02): …`) or the phase number (`docs(01): …`).
+- [Run]: The plans of one wave are built in parallel, each in its own git worktree (`workflow.use_worktrees` is `true` in `.planning/config.json`), by the owner's instruction of 2026-12-30. When that causes problems (a worktree that cannot be removed on Windows, clashing ports, failed merges), the run sets it to `false`, builds the plans one at a time on the phase branch, and records what happened here.
 
 ### Pending Todos
 
@@ -101,5 +114,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-30 01:26
-Stopped at: Roadmap revised for the owner's choice "SQLite first, PostgreSQL with Docker"; ROADMAP.md and STATE.md updated; REQUIREMENTS.md not changed, because no requirement moved
+Stopped at: Phase 1 complete, ready to plan Phase 2
 Resume file: None

@@ -2,17 +2,29 @@
 
 ## Responsibility
 
-The HTTP layer: middleware, endpoints and the JSON contract. `ApiRegistration.AddApi` registers health checks,
-ProblemDetails, the shared JSON settings and request logging, and `ApiRegistration.UseApi` adds the middleware and
-maps the endpoints. Endpoints answer with the DTOs of `API.Abstractions`. Today the only endpoint is the health
-endpoint.
+The HTTP layer: middleware, endpoints, the JSON contract and the published contract. `ApiRegistration.AddApi`
+registers health checks, ProblemDetails, the shared JSON settings, request logging and the generator of the
+OpenAPI document, and `ApiRegistration.UseApi` adds the middleware and maps the endpoints. Endpoints answer with
+the DTOs of `API.Abstractions`, and a product endpoint reaches its use case through a port of
+`Application.Abstractions`. Today the endpoints are the health endpoint, the service status endpoint and, in the
+Development environment only, the OpenAPI document.
+
+## Folders
+
+| Folder | What it holds |
+|--------|---------------|
+| `Health/` | The writer of the health answer |
+| `Json/` | The shared JSON settings and the enum converter |
+| `OpenApi/` | The shape of the published OpenAPI document |
+| `ServiceStatus/` | The service status endpoint |
 
 ## Allowed dependencies
 
 - `ResumeConstructor.Core.API.Abstractions`
-- `ResumeConstructor.Core.Application.Abstractions`, once it exists
+- `ResumeConstructor.Core.Application.Abstractions`
 
-API never references Application, DAL or Domain.
+API never references Application, DAL or Domain. Its one package is `Microsoft.AspNetCore.OpenApi`, the built-in
+generator of the OpenAPI document, pinned exactly.
 
 ## Rules
 
@@ -20,7 +32,14 @@ API never references Application, DAL or Domain.
   Only CompositionRoot and the test projects reference it.
 - Route templates come from the constants of `ApiRoutes` in `API.Abstractions`, never from string literals in the
   endpoint mapping.
-- The JSON contract is set once, in `JsonContract.Configure`.
+- The JSON contract is set once, in `JsonContract.Configure`. A number is read and written only as a JSON number.
+- The published contract is shaped once, in `OpenApiContract.Configure`, and served at `/openapi/v1.json` in the
+  Development environment only. It describes only the product routes under `/api/`, never the health endpoint.
+  It names no server address, holds no text taken from the code and never offers `Unknown`.
+- A product route is mapped with an operation name and one tag, and an error answer with `ProblemDetails`.
+- A response carries codes and values, never a sentence for a person to read.
+- The [published contract](../../../docs/code-architecture.md#published-contract) section of the code
+  architecture states these rules in full and names what enforces each.
 - Every rule in [code style](../../../docs/code-style.md) and
   [code architecture](../../../docs/code-architecture.md) applies.
 
@@ -41,15 +60,78 @@ an unknown path. The health endpoint writes no request line, and neither does a 
 ## Health endpoint
 
 `GET /health` (`ApiRoutes.Health`) reports the registered health checks. `HealthResponseWriter` maps the report
-into `HealthResponseDto`, so only the statuses and the durations reach a client: no description, exception or tag.
-The answer is never cached.
+into `HealthResponseDto`, so only the statuses and the durations reach a client: no description, exception, data
+or tag. The answer is never cached. The layer that owns a dependency registers its check; today the one check is
+`database`, which DAL registers.
 
 ```json
-{"status":"Healthy","totalDurationMs":0.1,"checks":{}}
+{"status":"Healthy","totalDurationMs":1.2,"checks":{"database":{"status":"Healthy","durationMs":1.1}}}
 ```
 
-| Overall status | HTTP status |
-|----------------|-------------|
-| `Healthy` | `200` |
-| `Degraded` | `200` |
-| `Unhealthy` | `503` |
+`HealthResponseWriter` is also the one place that decides the overall status and the status code. It reads the
+status and the tags of each check; the options of the endpoint in `ApiRegistration` set no status code.
+
+| A check that is | Overall status | HTTP status |
+|-----------------|----------------|-------------|
+| `Unhealthy` and tagged `critical` | `Unhealthy` | `503` |
+| `Unhealthy` and tagged `non-critical` | `Degraded` | `200` |
+| `Unhealthy` with neither tag, or with both | `Unhealthy` | `503` |
+| `Degraded`, with any tag | `Degraded` | `200` |
+
+With no such check the overall status is `Healthy` and the answer is `200`. The worst row wins. The entry of a
+check always shows the check's own status.
+
+## Service status endpoint
+
+`GET /api/service-status` (`ApiRoutes.ServiceStatus`) tells whether the service can read its database.
+`ServiceStatusEndpoint` asks `IServiceStatusService` of `Application.Abstractions` and maps the answer into
+`ServiceStatusResponseDto`. The answer is `200` with one readiness code, `Ready` or `NotReady`, so no engine name,
+file path, version or migration name reaches a client.
+
+```json
+{"status":"Ready"}
+```
+
+In the published contract the route is the operation `getServiceStatus` under the tag `service-status`. It
+answers `ServiceStatusResponseDto` for `200` and `ProblemDetails` for `500`.
+
+## Published contract
+
+`GET /openapi/v1.json` answers the OpenAPI 3.1 document of the product routes, in the Development environment
+only; in any other environment the address is an unknown path and answers `404`. `OpenApiContract` in `OpenApi/`
+shapes the document with transformers:
+
+- the title is `Resume Constructor API`, and the list of servers is removed;
+- an enum is the string names its members pin, without the zero member;
+- `ProblemDetails` gets the member `traceId`, a string or null;
+- the description of every schema is cleared.
+
+The package also brings a source generator that copies XML comments into the document. The shared build file
+[`Directory.Build.targets`](../../Directory.Build.targets) removes it from every project, so the comments of the
+handlers and the DTOs stay out of the document and out of the assemblies. A route gets no summary and no
+description in code.
+
+The tests in `IntegrationTests/OpenApi/` read the served document and prove each point, and one of them fails
+when an assembly holds the code of that generator.
+
+### The copy in the web app
+
+The web app holds a committed copy of the document,
+[`contract/api.json`](../../../../frontend/user-app/contract/api.json), and generates its client and its mocks
+from `contract/`. Nobody types the copy by hand. One command writes it:
+
+```sh
+pnpm run contract:write
+```
+
+Run it in `src/frontend/user-app` while the backend runs in the Development environment. It reads
+`/openapi/v1.json` from `http://localhost:5080`, the address of the launch profile, and writes the document
+formatted by Prettier. A backend at another address is given as the command's one argument, for example
+`pnpm run contract:write http://127.0.0.1:5090`. The command writes nothing when the address does not answer
+`200` with an OpenAPI 3.1 document, and no build step writes the file.
+
+A change of the HTTP contract is followed by that command and then by `pnpm run generate` in the web app, and
+the new copy is committed with the change. Until it is, the test
+`OpenApiDocument_CommittedCopy_EqualsTheServedDocument` fails: it compares the copy with the served document
+as JSON values, so the layout of the copy does not matter, and its message names the command. A second test
+checks the copy itself: only paths under `/api/`, no server address and no text of the health route.

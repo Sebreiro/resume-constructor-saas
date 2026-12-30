@@ -18,3 +18,7 @@ needs. The [root guide](../../AGENTS.md) has the repository-wide rules and the i
 
 Run the app's checks from `user-app/`: `pnpm check` runs every check except the e2e tests, and `pnpm check:full`
 adds the e2e tests on Chromium, Firefox and WebKit. The [app docs](user-app/docs/README.md) list every command.
+
+The app runs against the real backend: `pnpm dev` serves it on `http://localhost:5173` and forwards `/api/` to the
+backend, so the backend has to run too. The [README](../../README.md#start-the-product) has the steps that start
+both.

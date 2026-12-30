@@ -1,22 +1,22 @@
 import { afterEach, expect, test } from "vitest";
-import { sampleProblem } from "./mock-scenarios";
+import { failedProblem } from "./mock-scenarios";
 import { applyMockScenario, mustBeMocked, resetMockScenarios, startMockWorker, stopMockWorker } from "./mock-worker";
 
-const greetingUrl = "/api/sample-greetings/world";
+const statusUrl = "/api/service-status";
 
 const testPageUrl = globalThis.location.href;
 
 /**
- * Restarts the mock worker on a page whose `mock` search parameter names a scenario, as a developer's `?mock=` URL
- * does, then puts the test page's own URL back.
+ * Restarts the mock worker on a page whose address carries a `mock` search parameter, then puts the test page's own
+ * URL back. The worker reads no search parameter, so the value must change nothing.
  *
- * @param scenario - The value of the `mock` search parameter.
+ * @param value - The value of the `mock` search parameter.
  * @returns A promise that settles when the worker has started, or rejects with its start error.
  */
-const restartWithPageScenario = async (scenario: string): Promise<void> => {
+const restartOnPageWithMockParameter = async (value: string): Promise<void> => {
   await stopMockWorker();
   const pageUrl = new URL(testPageUrl);
-  pageUrl.searchParams.set("mock", scenario);
+  pageUrl.searchParams.set("mock", value);
   globalThis.history.replaceState(null, "", pageUrl);
   try {
     await startMockWorker();
@@ -25,29 +25,131 @@ const restartWithPageScenario = async (scenario: string): Promise<void> => {
   }
 };
 
+/**
+ * Tells whether a promise settled within a wait.
+ *
+ * @param promise - The promise to watch, for example a request or the stop of the worker.
+ * @param waitMs - The wait in milliseconds.
+ * @returns `"settled"` when the promise resolved or rejected in time, `"waiting"` when it did not.
+ */
+const outcomeWithin = async (promise: Promise<unknown>, waitMs: number): Promise<"settled" | "waiting"> => {
+  const settled = promise.then(
+    () => "settled" as const,
+    () => "settled" as const,
+  );
+  const waited = new Promise<"waiting">((resolve) => {
+    setTimeout(() => {
+      resolve("waiting");
+    }, waitMs);
+  });
+  return Promise.race([settled, waited]);
+};
+
+/**
+ * Sends one status request and sees its status code and its JSON body.
+ *
+ * @param status - The expected status code.
+ * @param body - The expected JSON body.
+ * @returns The response, for a test that checks more of it.
+ */
+const expectStatusAnswer = async (status: number, body: unknown): Promise<Response> => {
+  const response = await fetch(statusUrl);
+
+  expect(response.status).toBe(status);
+  await expect(response.json()).resolves.toEqual(body);
+  return response;
+};
+
 afterEach(async () => {
   globalThis.history.replaceState(null, "", testPageUrl);
   await stopMockWorker().catch(() => undefined);
   await startMockWorker();
 });
 
-test("the page's mock search parameter picks the scenario the worker starts with", async () => {
-  await restartWithPageScenario("failed");
-
-  const response = await fetch(greetingUrl);
-
-  expect(response.status).toBe(500);
-  await expect(response.json()).resolves.toEqual(sampleProblem);
+test("the worker starts with the ready scenario", async () => {
+  await expectStatusAnswer(200, { status: "Ready" });
 });
 
-test("an unknown scenario on the page stops the start with an error", async () => {
-  await expect(restartWithPageScenario("nope")).rejects.toThrow('The page names the unknown mock scenario "nope".');
+test("the worker reads no search parameter of the page and starts with the ready scenario", async () => {
+  await restartOnPageWithMockParameter("failed");
+
+  await expectStatusAnswer(200, { status: "Ready" });
+});
+
+test("the applied failed scenario answers 500 with a problem-details body", async () => {
+  await applyMockScenario("failed");
+
+  const response = await expectStatusAnswer(500, failedProblem);
+
+  expect(response.headers.get("Content-Type")).toBe("application/problem+json");
+});
+
+test("the applied not-ready scenario answers 200 with the status NotReady", async () => {
+  await applyMockScenario("not-ready");
+
+  await expectStatusAnswer(200, { status: "NotReady" });
+});
+
+/**
+ * Applies the loading scenario, sends one status request and sees that it is still waiting after a short wait.
+ *
+ * @returns The request that the scenario holds.
+ */
+const sendHeldRequest = async (): Promise<{ readonly held: Promise<Response> }> => {
+  await applyMockScenario("loading");
+  const held = fetch(statusUrl);
+  await expect(outcomeWithin(held, 300)).resolves.toBe("waiting");
+  return { held };
+};
+
+/**
+ * Sees that a held request got its answer, the body of the ready scenario.
+ *
+ * @param held - The request that the loading scenario held.
+ */
+const expectReleased = async (held: Promise<Response>): Promise<void> => {
+  await expect(outcomeWithin(held, 2_000)).resolves.toBe("settled");
+  const response = await held;
+  await expect(response.json()).resolves.toEqual({ status: "Ready" });
+};
+
+test("a reset of the scenarios answers the request that the loading scenario holds", async () => {
+  const { held } = await sendHeldRequest();
+
+  resetMockScenarios();
+
+  await expectReleased(held);
+});
+
+test("a stop of the worker answers the held request and does not wait for it", async () => {
+  const { held } = await sendHeldRequest();
+
+  await expect(outcomeWithin(stopMockWorker(), 2_000)).resolves.toBe("settled");
+
+  await expectReleased(held);
+});
+
+test("an applied scenario answers until the scenarios are reset", async () => {
+  await applyMockScenario("not-ready");
+  const applied = await fetch(statusUrl);
+  resetMockScenarios();
+  const reset = await fetch(statusUrl);
+
+  await expect(applied.json()).resolves.toEqual({ status: "NotReady" });
+  await expect(reset.json()).resolves.toEqual({ status: "Ready" });
+});
+
+test("the failed scenario keeps server text and a trace id in its problem body", () => {
+  const texts: readonly string[] = [failedProblem.title, failedProblem.detail, failedProblem.traceId];
+
+  expect(failedProblem.status).toBe(500);
+  expect(texts.filter((text) => text.trim() === "")).toEqual([]);
 });
 
 test("scenario calls without a running worker throw", async () => {
   await stopMockWorker();
 
-  await expect(applyMockScenario("result")).rejects.toThrow("The mock worker is not running");
+  await expect(applyMockScenario("ready")).rejects.toThrow("The mock worker is not running");
   expect(() => {
     resetMockScenarios();
   }).toThrow("The mock worker is not running");

@@ -18,10 +18,10 @@ export interface GuardFixtures {
 /**
  * Playwright's `test` with a guarded page: every request to an origin other than the app's `baseURL` is recorded in
  * `foreignRequests` and aborted through `context.route`, and a test that uses `page` fails after its body when any
- * such request was made. The MSW worker runs on the app's origin, so the mocked API calls pass the guard; nothing
- * may reach a real backend or a third party. `context.route` does not see a request the MSW service worker answers;
- * the worker fails a foreign request itself through its unhandled-frame callback, so the abort is proven on a page
- * with service workers blocked.
+ * such request was made. An API call goes to the real backend through the app's own origin: the dev server forwards
+ * the path prefix `/api/` to the backend that the browser tests start, so the call passes the guard. No mock worker
+ * runs in the page and no API call is answered by a mock. Nothing may reach a third party, and the page never calls
+ * the backend at the backend's own address.
  */
 export const test = base.extend<GuardFixtures>({
   foreignRequests: async ({ context, baseURL }, use) => {
