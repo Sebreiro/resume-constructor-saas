@@ -7,6 +7,7 @@ const ruleHeadings = new Map<string, string>([
   ["max-body-lines", "function-bodies-of-60-lines-or-fewer"],
   ["max-optional-props", "components-have-at-most-3-optional-props-of-their-own"],
   ["no-body-comments", "no-comments-inside-function-bodies"],
+  ["no-literal-text", "screen-text-lives-in-the-translation-files"],
 ]);
 
 /**
