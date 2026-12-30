@@ -10,7 +10,8 @@ namespace ResumeConstructor.Core.DAL.Persistence;
 
 /// <summary>
 /// Reads whether the database file opens and holds every committed migration. Each call makes a short-lived
-/// context, and neither question makes a missing file.
+/// context, and neither question makes a missing file. The one exception is a file that is deleted between the
+/// two questions: the second one then makes an empty file, and the answer is still that the database is not ready.
 /// </summary>
 internal sealed class DatabaseStatusReader : IDatabaseStatusReader
 {
