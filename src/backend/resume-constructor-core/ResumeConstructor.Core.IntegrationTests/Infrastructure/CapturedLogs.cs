@@ -39,6 +39,24 @@ internal sealed class CapturedLogs : ILoggerProvider
         ];
     }
 
+    /// <summary>
+    /// Finds the entries written so far by the loggers of one namespace, oldest first: the loggers whose category
+    /// is the namespace or starts with it and a dot.
+    /// </summary>
+    /// <param name="rootNamespace">The namespace, such as the root namespace of a project.</param>
+    /// <returns>The entries of every category in the namespace.</returns>
+    internal IReadOnlyList<CapturedLogEntry> InNamespace(string rootNamespace)
+    {
+        return
+        [
+            .. _entries.Where(predicate: entry => string.Equals(
+                    a: entry.Category,
+                    b: rootNamespace,
+                    comparisonType: StringComparison.Ordinal)
+                    || entry.Category.StartsWith(value: $"{rootNamespace}.", comparisonType: StringComparison.Ordinal)),
+        ];
+    }
+
     private readonly ConcurrentQueue<CapturedLogEntry> _entries = new();
 
     private sealed class CategoryLogger : ILogger
@@ -61,7 +79,11 @@ internal sealed class CapturedLogs : ILoggerProvider
                 Exception? exception,
                 Func<TState, Exception?, string> formatter)
         {
-            _entries.Enqueue(item: new CapturedLogEntry(category: _category, values: Values(state: state)));
+            _entries.Enqueue(item: new CapturedLogEntry(
+                    category: _category,
+                    level: logLevel,
+                    eventId: eventId.Id,
+                    values: Values(state: state)));
         }
 
         internal CategoryLogger(ConcurrentQueue<CapturedLogEntry> entries, string category)
