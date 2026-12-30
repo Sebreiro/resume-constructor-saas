@@ -392,6 +392,15 @@ None - no external service configuration required.
 - Plans 14 and 15 can build on a dev server and browser tests that use the real backend.
 - Requirement I18N-01 is shared with plans 14 and 15, so it stays open until they finish.
 
+## Self-Check: PASSED
+
+- The 2 created and the 14 changed files of this summary exist in the worktree.
+- The six task commits `3f0b8a6`, `a37cb14`, `a8eb0c4`, `0b95e63`, `3865a07` and `5de4343` are ancestors of HEAD.
+- `check evaluation-scope --plan 01-13 --commits-only` resolves the plan's commits on this branch.
+- The coverage block is read by `uat classify-coverage`: 9 deliverables.
+- STATE.md, ROADMAP.md and REQUIREMENTS.md are unchanged; every changed path is under `src/frontend/user-app/`
+  or is this summary.
+
 ---
 *Phase: 01-local-run-and-interface-languages*
 *Completed: 2026-12-30*
