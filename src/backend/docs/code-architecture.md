@@ -111,9 +111,11 @@ rules below, unless a rule says that it is a review item.
 - Every product route sits under `/api/`, in lower-case kebab-case, with no version segment. The monitoring route
   `/health` stays outside `/api` and outside the document.
 - The document names no server address, so it is the same on every machine, and its title is fixed.
-- The document holds no text taken from the code: no description on a schema, and no summary or description on
-  an operation, a parameter or a request body. The one text of an operation is the description that OpenAPI
-  requires of each answer, and it is the reason phrase of the status code.
+- The document holds no text taken from the code: no summary or description on a schema, whether it sits under
+  `components` or is written in place under `paths`, and none on a path, an operation, a parameter, a request
+  body or a header. The one text of an operation is the description that OpenAPI requires of each answer, and it
+  is the reason phrase of the status code. `DocumentTextTests` prove on sample documents that the search of these
+  tests finds such a text.
 - The OpenAPI package brings a source generator that compiles the XML comments of a project into its assembly
   and copies them into the document. [`Directory.Build.targets`](../resume-constructor-core/Directory.Build.targets)
   removes it from every project, so no assembly holds its code. A route is not given a summary or a description

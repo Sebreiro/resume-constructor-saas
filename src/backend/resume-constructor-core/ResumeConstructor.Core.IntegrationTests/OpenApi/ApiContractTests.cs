@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -8,7 +7,6 @@ using System.Net.Http;
 using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Hosting;
 using ResumeConstructor.Core.API;
 using ResumeConstructor.Core.API.Abstractions;
@@ -157,7 +155,8 @@ public sealed class ApiContractTests
     }
 
     /// <summary>
-    /// No schema under <c>components</c> holds a description, so no code comment reaches the document.
+    /// No schema under <c>components</c> holds a summary or a description, so no code comment reaches the
+    /// document.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -166,15 +165,14 @@ public sealed class ApiContractTests
         JsonObject document = await GetDocumentAsync();
 
         JsonObject schemas = Descend(root: document, names: ["components", "schemas"]);
-        List<string> described = [];
-        CollectDescribed(node: schemas, pointer: "#/components/schemas", isPropertyMap: false, described: described);
 
         schemas.Count.ShouldBeGreaterThan(expected: 0);
-        described.ShouldBeEmpty();
+        DocumentText.Find(node: schemas, pointer: "#/components/schemas").ShouldBeEmpty();
     }
 
     /// <summary>
-    /// No operation holds a summary or a description, and neither does a parameter or a request body, so no code
+    /// Nothing under <c>paths</c> holds a summary or a description: not a path, an operation, a parameter, a
+    /// request body or a header, and not a schema that is written in place instead of as a reference. So no code
     /// comment reaches the document through an operation. The one text of an operation is the description that
     /// OpenAPI requires of every answer, and it is the standard reason phrase of the status code.
     /// </summary>
@@ -184,14 +182,15 @@ public sealed class ApiContractTests
     {
         JsonObject document = await GetDocumentAsync();
 
+        JsonObject paths = Descend(root: document, names: ["paths"]);
         JsonObject[] operations =
         [
-            .. Descend(root: document, names: ["paths"]).SelectMany(selector: path => Operations(pathItem: path.Value)),
+            .. paths.SelectMany(selector: path => DocumentText.Operations(pathItem: path.Value)),
         ];
 
         operations.ShouldNotBeEmpty();
-        operations.SelectMany(selector: TextMembers).ShouldBeEmpty();
-        operations.SelectMany(selector: AnswersWithOtherText).ShouldBeEmpty();
+        DocumentText.FindUnderPaths(paths: paths).ShouldBeEmpty();
+        operations.SelectMany(selector: DocumentText.AnswersWithOtherText).ShouldBeEmpty();
     }
 
     /// <summary>
@@ -348,97 +347,11 @@ public sealed class ApiContractTests
                 : [];
     }
 
-    private static IEnumerable<JsonObject> Operations(JsonNode? pathItem)
-    {
-        return pathItem is JsonObject members
-                ? members.Select(selector: member => member.Value)
-                        .OfType<JsonObject>()
-                        .Where(predicate: member => member.ContainsKey(propertyName: "responses"))
-                : [];
-    }
-
-    private static IEnumerable<string> TextMembers(JsonObject operation)
-    {
-        IEnumerable<JsonObject> parameters = operation["parameters"] is JsonArray items
-                ? items.OfType<JsonObject>()
-                : [];
-        IEnumerable<JsonObject> bodies = operation["requestBody"] is JsonObject body ? [body] : [];
-        return parameters.Concat(second: bodies)
-                .Prepend(element: operation)
-                .SelectMany(selector: item => item.Select(selector: member => member.Key))
-                .Where(predicate: IsTextKeyword);
-    }
-
-    private static bool IsTextKeyword(string name)
-    {
-        return IsKeyword(name: name, keyword: "summary") || IsKeyword(name: name, keyword: "description");
-    }
-
-    private static IEnumerable<string> AnswersWithOtherText(JsonObject operation)
-    {
-        return Descend(root: operation, names: ["responses"])
-                .Select(selector: answer => new
-                {
-                    StatusCode = answer.Key,
-                    Text = answer.Value?["description"]?.GetValue<string>(),
-                })
-                .Where(predicate: answer => !IsReasonPhrase(statusCode: answer.StatusCode, text: answer.Text))
-                .Select(selector: answer => $"{answer.StatusCode}: {answer.Text}");
-    }
-
-    private static bool IsReasonPhrase(string statusCode, string? text)
-    {
-        bool isNumber = int.TryParse(
-                s: statusCode,
-                style: NumberStyles.None,
-                provider: CultureInfo.InvariantCulture,
-                result: out int code);
-        return isNumber && string.Equals(
-                a: text,
-                b: ReasonPhrases.GetReasonPhrase(statusCode: code),
-                comparisonType: StringComparison.Ordinal);
-    }
-
-    private static void CollectDescribed(JsonNode? node, string pointer, bool isPropertyMap, List<string> described)
-    {
-        if (node is JsonArray array)
-        {
-            foreach (JsonNode? item in array)
-            {
-                CollectDescribed(node: item, pointer: pointer, isPropertyMap: false, described: described);
-            }
-        }
-
-        if (node is not JsonObject members)
-        {
-            return;
-        }
-
-        foreach (KeyValuePair<string, JsonNode?> member in members)
-        {
-            if (!isPropertyMap && IsKeyword(name: member.Key, keyword: "description"))
-            {
-                described.Add(item: pointer);
-            }
-
-            CollectDescribed(
-                    node: member.Value,
-                    pointer: $"{pointer}/{member.Key}",
-                    isPropertyMap: !isPropertyMap && IsKeyword(name: member.Key, keyword: "properties"),
-                    described: described);
-        }
-    }
-
     private static bool IsXmlCommentCode(Type type)
     {
         string name = type.FullName ?? type.Name;
         return name.Contains(value: "Microsoft.AspNetCore.OpenApi.Generated", comparisonType: StringComparison.Ordinal)
                 || name.Contains(value: "OpenApiXmlCommentSupport", comparisonType: StringComparison.Ordinal);
-    }
-
-    private static bool IsKeyword(string name, string keyword)
-    {
-        return string.Equals(a: name, b: keyword, comparisonType: StringComparison.Ordinal);
     }
 
     private static bool IsProductPath(string path)
