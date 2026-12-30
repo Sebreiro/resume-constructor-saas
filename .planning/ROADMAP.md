@@ -186,12 +186,12 @@ new decision record that replaces that part, and brings the testing doc in line 
      the repository needs Docker. A new decision record, written in this phase, replaces the part of the
      backend's record 0002 and of its testing doc that starts PostgreSQL in a container for the tests, and
      says that the tests move to PostgreSQL in Phase 33.
-**Plans**: 15 plans
+**Plans**: 2/15 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 01-01-PLAN.md — Status route through every backend layer, on EF Core and a SQLite file (wave 1)
-- [ ] 01-02-PLAN.md — The `shared/i18n` module and the language switcher (wave 1)
+- [x] 01-01-PLAN.md — Status route through every backend layer, on EF Core and a SQLite file (wave 1)
+- [x] 01-02-PLAN.md — The `shared/i18n` module and the language switcher (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 01-03-PLAN.md — The import rule F-38 and record 0003 for the interface translations (wave 2)
@@ -879,7 +879,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Local run and interface languages | 0/TBD | Not started | - |
+| 1. Local run and interface languages | 2/15 | In Progress | - |
 | 2. Accounts | 0/TBD | Not started | - |
 | 3. Google sign-in | 0/TBD | Not started | - |
 | 4. Library core | 0/TBD | Not started | - |
