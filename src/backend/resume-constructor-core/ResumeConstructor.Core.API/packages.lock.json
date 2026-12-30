@@ -22,6 +22,9 @@
       },
       "resumeconstructor.core.api.abstractions": {
         "type": "Project"
+      },
+      "resumeconstructor.core.application.abstractions": {
+        "type": "Project"
       }
     }
   }

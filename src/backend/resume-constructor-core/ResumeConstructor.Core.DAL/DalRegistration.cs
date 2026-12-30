@@ -1,0 +1,40 @@
+using System;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using ResumeConstructor.Core.DAL.Abstractions.Persistence;
+using ResumeConstructor.Core.DAL.Persistence;
+
+namespace ResumeConstructor.Core.DAL;
+
+/// <summary>Registers the data access layer's services.</summary>
+public static class DalRegistration
+{
+    /// <summary>
+    /// Adds the services of the data access layer: the factory of the EF Core context on the database file that
+    /// the setting <c>Database:Path</c> names, the step that makes and migrates that file when the host starts,
+    /// and the reader that tells whether the database can be used. The setting is read once, here. A relative
+    /// path is resolved against the content root.
+    /// </summary>
+    /// <param name="services">The service collection to add the data access layer's services to.</param>
+    /// <param name="configuration">The configuration of the host, which holds the path of the database file.</param>
+    /// <param name="contentRootPath">The full path of the content root, the base of a relative path.</param>
+    /// <returns>The same service collection, so that calls can be chained.</returns>
+    /// <exception cref="InvalidOperationException">The configuration holds no path of the database file.</exception>
+    public static IServiceCollection AddDal(
+            this IServiceCollection services,
+            IConfiguration configuration,
+            string contentRootPath)
+    {
+        string configuredPath = configuration[key: DatabasePathKey]
+                ?? throw new InvalidOperationException(message: $"The setting {DatabasePathKey} is missing.");
+        var file = DatabaseFile.Resolve(configuredPath: configuredPath, contentRootPath: contentRootPath);
+        services.AddSingleton(implementationInstance: file);
+        services.AddDbContextFactory<ResumeDbContext>(
+                optionsAction: builder => DatabaseProvider.Configure(builder: builder, file: file));
+        services.AddHostedService<DatabaseMigrator>();
+        services.AddSingleton<IDatabaseStatusReader, DatabaseStatusReader>();
+        return services;
+    }
+
+    private const string DatabasePathKey = "Database:Path";
+}
