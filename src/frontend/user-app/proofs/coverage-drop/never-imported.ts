@@ -4,8 +4,9 @@
 export type WordLengthClass = "empty" | "short" | "medium" | "long" | "very long";
 
 /**
- * A source file no test imports. The coverage proof adds it to the coverage include, so its lines count as uncovered
- * and the component coverage falls below the 90% line threshold.
+ * A source file no test imports. The coverage proof measures it together with `src/shared/ui/`, so its lines count
+ * as uncovered and the lines of that measured set fall below the 90% line threshold, which fails the coverage run.
+ * The app's own coverage set is larger: there, one untested file of this size does not fail the run by itself.
  *
  * @param word - The word to measure.
  * @returns The size class of the word's length.
