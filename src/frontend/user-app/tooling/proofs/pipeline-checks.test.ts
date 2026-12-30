@@ -111,12 +111,12 @@ test(
   "generate:check reports an uncommitted hand edit to a generated file with its path",
   () => {
     const folder = generatedCopy();
-    appendFileSync(join(folder, "src/api/generated/model/greeting-mood.zod.ts"), "export const handEdit = 1;\n");
+    appendFileSync(join(folder, "src/api/generated/model/service-readiness.zod.ts"), "export const handEdit = 1;\n");
 
     const result = runScript("check-generated.ts", folder);
 
     expect(result.exitCode).toBe(1);
-    expect(outputOf(result)).toContain("src/api/generated/model/greeting-mood.zod.ts");
+    expect(outputOf(result)).toContain("src/api/generated/model/service-readiness.zod.ts");
   },
   generateTimeout,
 );
@@ -125,33 +125,36 @@ test(
   "generate:check reports a committed hand edit to a generated file with its path",
   () => {
     const folder = generatedCopy();
-    appendFileSync(join(folder, "src/api/generated/endpoints/sample/sample.ts"), "export const handEdit = 1;\n");
+    appendFileSync(
+      join(folder, "src/api/generated/endpoints/service-status/service-status.ts"),
+      "export const handEdit = 1;\n",
+    );
     commitAll(folder, "Hand edit to a generated file");
 
     const result = runScript("check-generated.ts", folder);
 
     expect(result.exitCode).toBe(1);
-    expect(outputOf(result)).toContain("src/api/generated/endpoints/sample/sample.ts");
+    expect(outputOf(result)).toContain("src/api/generated/endpoints/service-status/service-status.ts");
   },
   generateTimeout,
 );
 
 test(
-  "generate:check reports a fixture change without regeneration",
+  "generate:check reports a contract change without regeneration",
   () => {
     const folder = generatedCopy();
-    const fixturePath = join(folder, "contract/fake-api.json");
-    const fixture = JSON.parse(readFileSync(fixturePath, "utf8")) as {
-      components: { schemas: { SampleGreetingResponse: { properties: Record<string, unknown> } } };
+    const contractPath = join(folder, "contract/api.json");
+    const contract = JSON.parse(readFileSync(contractPath, "utf8")) as {
+      components: { schemas: { ServiceStatusResponseDto: { properties: Record<string, unknown> } } };
     };
-    fixture.components.schemas.SampleGreetingResponse.properties["note"] = { type: "string" };
-    writeFileSync(fixturePath, `${JSON.stringify(fixture, null, 2)}\n`);
-    commitAll(folder, "Fixture change without regeneration");
+    contract.components.schemas.ServiceStatusResponseDto.properties["note"] = { type: "string" };
+    writeFileSync(contractPath, `${JSON.stringify(contract, null, 2)}\n`);
+    commitAll(folder, "Contract change without regeneration");
 
     const result = runScript("check-generated.ts", folder);
 
     expect(result.exitCode).toBe(1);
-    expect(outputOf(result)).toContain("src/api/generated/model/sample-greeting-response.zod.ts");
+    expect(outputOf(result)).toContain("src/api/generated/model/service-status-response-dto.zod.ts");
   },
   generateTimeout,
 );

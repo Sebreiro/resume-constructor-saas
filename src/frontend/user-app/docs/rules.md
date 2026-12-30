@@ -267,10 +267,13 @@ check, and a new setting is added to the check's list before the file uses it.
 
 Enforcement: [F-11](rule-matrix.md#f-11)
 
-The orval client and mocks under `src/api/generated/` and the MSW worker `public-dev/mockServiceWorker.js` are
-generated from the committed fixture `contract/fake-api.json` and the installed MSW version, and are committed. Nobody
-edits them by hand: a change starts in the fixture or the generator config, then `pnpm run generate` runs and its
-output is committed with the change.
+The orval client and mocks under `src/api/generated/` are generated from `contract/api.json`, the committed copy of
+the contract the backend publishes, and the MSW worker `public-dev/mockServiceWorker.js` from the installed MSW
+version; all of them are committed. Nobody edits them by hand, and nobody types the contract by hand: a change of the
+contract starts in the backend, `pnpm run contract:write` writes the new copy while the backend runs, then
+`pnpm run generate` runs and its output is committed with the change. The backend test
+`OpenApiDocument_CommittedCopy_EqualsTheServedDocument` fails when the copy differs from the document the backend
+serves.
 
 ### No mock code in the production build
 
@@ -297,9 +300,11 @@ Enforcement: [F-14](rule-matrix.md#f-14)
 Every request goes through the api module's mutator, which throws one of four errors: `ApiHttpError` for a status
 outside 2xx (with the problem details and the trace id), `ApiNetworkError` when no response arrives,
 `ApiTimeoutError` when the transport times out, and `ApiValidationError` when a 2xx body breaks the generated schema.
-An abort rejects with the abort reason unchanged. A screen passes `query.error` to `toRequestDisplayState` and renders
-only its result, so no screen handles request errors itself and no raw body, stack or validation detail reaches the
-page.
+An abort rejects with the abort reason unchanged. A screen passes `query.error` to `toRequestDisplayState`, which
+returns a kind (`failed`, `offline`, `timed-out` or `invalid-response`) and the trace id when the server sent one, and
+no text. The screen shows its own translated text for the kind, and it may show the trace id. So no screen handles
+request errors itself, and the title and the detail of a problem, a raw body, a stack or a validation detail never
+reach the page.
 
 ## Interface texts
 
