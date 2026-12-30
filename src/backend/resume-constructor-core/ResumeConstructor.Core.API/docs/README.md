@@ -96,8 +96,12 @@ shapes the document with transformers:
 - the title is `Resume Constructor API`, and the list of servers is removed;
 - an enum is the string names its members pin, without the zero member;
 - `ProblemDetails` gets the member `traceId`, a string or null;
-- every description of a schema is cleared, and so are the summary and the description of an operation, of its
-  parameters and of its request body. The package reads the XML comments of the handlers and the DTOs, and this
-  keeps them out of the document.
+- the description of every schema is cleared.
 
-The tests in `IntegrationTests/OpenApi/` read the served document and prove each point.
+The package also brings a source generator that copies XML comments into the document. The shared build file
+[`Directory.Build.targets`](../../Directory.Build.targets) removes it from every project, so the comments of the
+handlers and the DTOs stay out of the document and out of the assemblies. A route gets no summary and no
+description in code.
+
+The tests in `IntegrationTests/OpenApi/` read the served document and prove each point, and one of them fails
+when an assembly holds the code of that generator.

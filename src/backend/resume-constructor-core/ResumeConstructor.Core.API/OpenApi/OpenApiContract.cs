@@ -17,12 +17,8 @@ namespace ResumeConstructor.Core.API.OpenApi;
 /// The shape of the published OpenAPI document, configured once: a fixed title and no server address, so the
 /// document is the same on every machine; every enum as the string names its members pin, without the zero
 /// member, so the document never offers <c>Unknown</c>; the <c>traceId</c> that every error body carries; and no
-/// text taken from the code, so no code comment leaves the server. The generator of the package reads the XML
-/// comments of handlers and DTOs. A schema transformer clears the description of each schema as it is made, and
-/// the document transformer, which runs last, clears what is added after that: the summary and the description
-/// of an operation, of its parameters and of its request body, and the description beside a reference to a
-/// schema. The description of an answer stays: OpenAPI requires it, and it is the reason phrase of the status
-/// code.
+/// description on a schema. The source generator of the package that copies XML comments into the document is
+/// removed from the build in <c>Directory.Build.targets</c>, so no code comment reaches an operation either.
 /// </summary>
 internal static class OpenApiContract
 {
@@ -50,16 +46,6 @@ internal static class OpenApiContract
     {
         document.Info.Title = DocumentTitle;
         document.Servers = null;
-        foreach (OpenApiOperation operation in document.Paths.Values.SelectMany(selector: OperationsOf))
-        {
-            ClearText(operation: operation);
-        }
-
-        foreach (IOpenApiSchema schema in ComponentSchemasOf(document: document))
-        {
-            ClearDescriptions(schema: schema);
-        }
-
         return Task.CompletedTask;
     }
 
@@ -94,60 +80,6 @@ internal static class OpenApiContract
         }
 
         return Task.CompletedTask;
-    }
-
-    private static IEnumerable<OpenApiOperation> OperationsOf(IOpenApiPathItem path)
-    {
-        return path.Operations is null ? [] : path.Operations.Values;
-    }
-
-    private static IEnumerable<IOpenApiSchema> ComponentSchemasOf(OpenApiDocument document)
-    {
-        return document.Components?.Schemas is null ? [] : document.Components.Schemas.Values;
-    }
-
-    private static void ClearText(OpenApiOperation operation)
-    {
-        operation.Summary = null;
-        operation.Description = null;
-        foreach (IOpenApiParameter parameter in operation.Parameters ?? [])
-        {
-            parameter.Description = null;
-        }
-
-        if (operation.RequestBody is not null)
-        {
-            operation.RequestBody.Description = null;
-        }
-    }
-
-    private static void ClearDescriptions(IOpenApiSchema schema)
-    {
-        schema.Description = null;
-        if (schema is OpenApiSchemaReference)
-        {
-            return;
-        }
-
-        foreach (IOpenApiSchema child in ChildrenOf(schema: schema))
-        {
-            ClearDescriptions(schema: child);
-        }
-    }
-
-    private static IEnumerable<IOpenApiSchema> ChildrenOf(IOpenApiSchema schema)
-    {
-        IEnumerable<IOpenApiSchema?> children =
-        [
-            .. schema.Properties?.Values ?? [],
-            .. schema.AllOf ?? [],
-            .. schema.AnyOf ?? [],
-            .. schema.OneOf ?? [],
-            schema.Items,
-            schema.AdditionalProperties,
-            schema.Not,
-        ];
-        return children.OfType<IOpenApiSchema>();
     }
 
     private static IEnumerable<string> PinnedNames(Type enumType)

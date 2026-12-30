@@ -107,6 +107,10 @@ rules below, unless a rule says that it is a review item.
 - The document holds no text taken from the code: no description on a schema, and no summary or description on
   an operation, a parameter or a request body. The one text of an operation is the description that OpenAPI
   requires of each answer, and it is the reason phrase of the status code.
+- The OpenAPI package brings a source generator that compiles the XML comments of a project into its assembly
+  and copies them into the document. [`Directory.Build.targets`](../resume-constructor-core/Directory.Build.targets)
+  removes it from every project, so no assembly holds its code. A route is not given a summary or a description
+  in code either.
 - An enum is the list of its pinned names and never offers `Unknown`. A number is typed as a number, with no
   string form.
 - An error answer is described as `ProblemDetails` with the member `traceId`.
