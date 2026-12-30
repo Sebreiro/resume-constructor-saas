@@ -27,8 +27,9 @@
     "check:dist": "node tooling/check-dist.ts",
     "check:suppressions": "node tooling/check-suppressions.ts",
     "check:file-names": "node tooling/check-file-names.ts",
+    "check:translations": "node tooling/check-translations.ts",
     "duplication": "jscpd --config .jscpd.json",
-    "check:static": "pnpm run check:toolchain && pnpm run typecheck && pnpm run lint && pnpm run duplication && pnpm run check:suppressions && pnpm run check:file-names && pnpm run format:check && pnpm run check:no-backend-calls && pnpm run test:tooling && pnpm run check:matrix && pnpm run generate:check && pnpm run build && pnpm run check:dist",
+    "check:static": "pnpm run check:toolchain && pnpm run typecheck && pnpm run lint && pnpm run duplication && pnpm run check:suppressions && pnpm run check:file-names && pnpm run check:translations && pnpm run format:check && pnpm run check:no-backend-calls && pnpm run test:tooling && pnpm run check:matrix && pnpm run generate:check && pnpm run build && pnpm run check:dist",
     "check": "pnpm run check:static && pnpm run test:component",
     "check:full": "pnpm run check && pnpm run test:e2e"
   },

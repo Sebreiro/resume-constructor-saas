@@ -301,6 +301,17 @@ An abort rejects with the abort reason unchanged. A screen passes `query.error` 
 only its result, so no screen handles request errors itself and no raw body, stack or validation detail reaches the
 page.
 
+## Interface texts
+
+### Every language has every text
+
+Enforcement: [F-37](rule-matrix.md#f-37)
+
+The interface texts are JSON files under `src/shared/i18n/locales/<language>/`, one folder per interface language,
+and English (`en`) is the reference. Every language has the same translation files and the same keys; a nested object
+counts as dotted keys. Every value is a text, no text is empty or whitespace only, and a text carries the same
+`{{name}}` placeholders in every language. A new text goes into every language in the same change.
+
 ## Tests
 
 ### Component coverage of 90% lines and 80% branches
