@@ -45,12 +45,19 @@ does not change them.
   reviewed by the implementer.
 - CI must be green before the pull request is handed to the repository owner. A red run is fixed on the same
   branch.
-- The pull request description is a short review card:
+- The pull request description is a review card, in this order:
   - a one-paragraph summary;
+  - the plan as a task list: one short line per step, with sub-items where a step has parts. Each step is
+    followed by a collapsed `<details>` block that holds its longer description;
   - the requirements covered;
   - the commands and tests that prove them, with their results;
   - deviations from the request or the plan, and anything that was not verified;
   - "stacked on #N" when the branch is stacked.
+- The plan in the description is kept current while the work runs. A step or sub-item is ticked when it is done,
+  so the description always shows what is done and what is left. When the pull request is marked ready, every
+  item is ticked or named under the deviations.
+- The pull request title and description name no AI tool or agent. A commit message may carry a
+  `Co-Authored-By` trailer.
 
 ## Versioning
 
@@ -72,4 +79,5 @@ does not change them.
 
 ## Scope notes
 
-- Branch names and pull request targets are enforced by this document, not by machine checks.
+- Branch names, pull request targets and the form of the pull request description are enforced by this document,
+  not by machine checks.
