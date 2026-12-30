@@ -18,8 +18,10 @@ imports only that file.
 - `src/app/`: the app shell. `main.tsx` starts the translations and then renders; it loads no mock code.
   `app.tsx` holds the providers and `router.tsx` the code-based route tree. `page-header.tsx` is the banner
   with the product name and the language select. `root-layout.tsx` puts the header above the `main` landmark, which
-  sets the page padding and centres the 1120 px page box (`--box-w`) once for every screen. `query-client.ts` holds
-  the TanStack Query client. Nothing imports the shell, so it has no `index.ts`.
+  sets the page padding and centres the 1120 px page box (`--box-w`) once for every screen. `fallback-screens.tsx`
+  holds the two screens the router shows by itself, for an address with no route and for a screen that fails to
+  render, with texts of the translation files. `query-client.ts` holds the TanStack Query client. Nothing imports
+  the shell, so it has no `index.ts`.
 - `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
   reads data only through the api module.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.

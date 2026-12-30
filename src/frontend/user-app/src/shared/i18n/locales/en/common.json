@@ -4,6 +4,14 @@
     "label": "Language",
     "name": "English"
   },
+  "notFound": {
+    "title": "Page not found",
+    "text": "This address has no page. Check the address and try again."
+  },
+  "pageError": {
+    "title": "Something went wrong",
+    "text": "The page failed to open. Try again."
+  },
   "request": {
     "failed": "The server failed to answer. Try again.",
     "offline": "The app cannot reach the server. Check your connection and try again.",
