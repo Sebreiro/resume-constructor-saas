@@ -196,8 +196,8 @@ in minutes, with no copy-paste and no drift between copies.
   KingdomZombies and LangProj (decision record 0001 in `docs/architecture/decisions/`).
 - **Markets.** EU and UK: GDPR, VAT, A4 paper. US and Canada: US Letter paper, US resume conventions, sales tax.
 - **Research.** `.planning/research/` holds six files (stack, features, architecture, pitfalls, browser or
-  server, market and pricing) and `SUMMARY.md`, which lists where they disagree. In short: no product read has a resume that follows
-  a parent, a frozen copy of what was sent, a content compare, or an enforced block on unconfirmed AI content;
+  server, market and pricing) and `SUMMARY.md`, which lists where they disagree. In short: no product read has a
+  resume that follows a parent, a frozen copy of what was sent, a content compare, or an enforced block on unconfirmed AI content;
   half of the market exports no DOCX; the market's worst complaints are about billing.
 - **Lessons from the CLI tool worth keeping.** ATS parsers read a Word file with real heading styles more reliably
   than some PDFs, so DOCX is a first-class output. A release must hold everything needed to give its files again.
