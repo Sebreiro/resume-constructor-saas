@@ -84,6 +84,9 @@ interface StatusBlockProps {
   /** The last answer about the service, or `undefined` while there is none. */
   readonly answer: StatusAnswer | undefined;
 
+  /** When the query got its last answer, as the query's own time stamp; it changes with every new answer. */
+  readonly answeredAt: number;
+
   /** Whether a request for the status runs. */
   readonly isAsking: boolean;
 
@@ -93,27 +96,39 @@ interface StatusBlockProps {
 
 /**
  * The status block: the dot and the message, then the trace id line and "Try again" when the state is a failure.
- * Checking and ready are a `status` region; not ready and a failed request are an `alert`. The region holds the
- * message only: the dot is hidden from assistive technology, and the trace id line and the button are outside it.
- * While a request runs the button is disabled.
+ * Checking and ready are shown in a `status` region; not ready and a failed request are shown in an `alert`. A
+ * region holds the message only: the dot is hidden from assistive technology, and the trace id line and the button
+ * are outside it.
  *
- * @param props - The last answer, whether a request runs, and the "Try again" action.
+ * The `status` region is one element for the whole life of the screen and is empty in a failure state, so the
+ * ready text that follows "Try again" is a change inside a region that is already on the page, which a screen reader
+ * announces. The `alert` is a new element for every new answer, so a failure that comes back with the same text is
+ * announced again; a language change keeps the element. While a request runs the block is marked with `aria-busy`
+ * and the button is disabled.
+ *
+ * @param props - The last answer, when it came, whether a request runs, and the "Try again" action.
  * @returns The status block.
  */
-const StatusBlock = ({ answer, isAsking, onTryAgain }: StatusBlockProps) => {
+const StatusBlock = ({ answer, answeredAt, isAsking, onTryAgain }: StatusBlockProps) => {
   const { t } = useTranslation();
   const kind = answer?.kind ?? "checking";
   const message = useStatusMessage(kind);
   const isCalm = kind === "checking" || kind === "ready";
-  const role = isCalm ? "status" : "alert";
 
   return (
-    <div className={styles["status"]}>
+    <div className={styles["status"]} aria-busy={isAsking}>
       <div className={styles["line"]}>
         <span className={styles["dot"]} data-tone={isCalm ? kind : "problem"} aria-hidden="true" />
-        <p key={role} className={styles["message"]} role={role}>
-          {message}
-        </p>
+        <div className={styles["texts"]}>
+          <p className={styles["message"]} role="status">
+            {isCalm ? message : null}
+          </p>
+          {isCalm ? null : (
+            <p key={answeredAt} className={styles["message"]} role="alert">
+              {message}
+            </p>
+          )}
+        </div>
       </div>
       {answer?.traceId === undefined ? null : (
         <p className={styles["trace"]}>{t("request.traceId", { traceId: answer.traceId })}</p>
@@ -145,12 +160,13 @@ export const StartScreen = () => {
   const { gaveUp, tryAgain } = useAbortReask(query);
   const failure = toRequestDisplayState(query.error, gaveUp ? "failed" : "none");
   const answer = useLastAnswer(answerOf(query.data?.status, failure));
+  const answeredAt = Math.max(query.dataUpdatedAt, query.errorUpdatedAt);
 
   return (
     <section>
       <PageTitle>{t("title")}</PageTitle>
       <p className={styles["sentence"]}>{t("sentence")}</p>
-      <StatusBlock answer={answer} isAsking={query.isFetching} onTryAgain={tryAgain} />
+      <StatusBlock answer={answer} answeredAt={answeredAt} isAsking={query.isFetching} onTryAgain={tryAgain} />
     </section>
   );
 };

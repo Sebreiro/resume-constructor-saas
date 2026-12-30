@@ -33,6 +33,10 @@
   background: var(--red);
 }
 
+.texts {
+  min-width: 0;
+}
+
 .message {
   margin: 0;
   overflow-wrap: anywhere;
