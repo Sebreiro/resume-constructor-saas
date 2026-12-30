@@ -38,6 +38,14 @@ const translationLibraryPackages = ["i18next", "react-i18next"];
 const translationLibraryMessage =
   "Import the translation API from @/shared/i18n: only that module imports the translation library.";
 
+const translationLibraryNames = translationLibraryPackages.join("|");
+
+/**
+ * The selector of an `import()` call whose path is a translation library package or a sub-path of one. The slash is
+ * written as `\u002F`, because a regular expression of a selector cannot hold a slash.
+ */
+const translationLibraryImportCall = `ImportExpression[source.value=/^(${translationLibraryNames})(\\u002F|$)/]`;
+
 const isPlugin = (value: unknown): value is ESLint.Plugin =>
   typeof value === "object" && value !== null && "rules" in value && "meta" in value;
 
@@ -323,6 +331,7 @@ export default defineConfig(
           ],
         },
       ],
+      "no-restricted-syntax": ["error", { selector: translationLibraryImportCall, message: translationLibraryMessage }],
     },
   },
   {
