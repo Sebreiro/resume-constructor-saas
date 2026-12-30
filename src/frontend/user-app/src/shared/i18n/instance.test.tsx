@@ -43,6 +43,16 @@ const failStorage = (method: "getItem" | "setItem") =>
 const setBrowserLanguages = (tags: readonly string[]) =>
   vi.spyOn(window.navigator, "languages", "get").mockReturnValue(tags);
 
+/**
+ * Starts the module again, as a new visit does, with no language passed.
+ *
+ * @returns The `lang` attribute of the page after the start.
+ */
+const startAgain = async (): Promise<string> => {
+  await initI18n();
+  return document.documentElement.lang;
+};
+
 beforeEach(async () => {
   window.localStorage.removeItem(storageKey);
   await initI18n("en");
@@ -68,9 +78,7 @@ test("a saved value that is not an interface language falls back to the browser 
   window.localStorage.setItem(storageKey, "fr");
   setBrowserLanguages(["es-MX", "en"]);
 
-  await initI18n();
-
-  expect(document.documentElement.lang).toBe("es");
+  expect(await startAgain()).toBe("es");
 });
 
 test("a storage read that throws counts as no saved choice", async () => {
@@ -111,9 +119,7 @@ test("the saved choice is still there after a new start", async () => {
   await initI18n("en");
   expect(document.documentElement.lang).toBe("en");
 
-  await initI18n();
-
-  expect(document.documentElement.lang).toBe("es");
+  expect(await startAgain()).toBe("es");
 });
 
 test("the trace id text shows the id in both languages", async () => {

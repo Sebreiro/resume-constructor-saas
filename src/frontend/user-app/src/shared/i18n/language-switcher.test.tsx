@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { I18nProvider } from "./i18n-provider";
@@ -37,14 +37,13 @@ const optionsOf = (container: Element) =>
     value: option.value,
   }));
 
-beforeEach(() => {
+const forgetSavedLanguage = () => {
   window.localStorage.removeItem(storageKey);
-});
+};
 
-afterEach(() => {
-  vi.restoreAllMocks();
-  window.localStorage.removeItem(storageKey);
-});
+beforeEach(forgetSavedLanguage);
+
+afterEach(forgetSavedLanguage);
 
 test("the switcher is one label and one native select, with no listbox of its own", async () => {
   const screen = await renderSwitcher();
@@ -107,8 +106,11 @@ test("the select shows the active language when the page starts in Spanish", asy
 
 test("with storage that throws on write, choosing an option still switches and shows no message", async () => {
   const screen = await renderSwitcher();
-  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+  const failingWrite = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
     throw new DOMException("The quota is exceeded.", "QuotaExceededError");
+  });
+  onTestFinished(() => {
+    failingWrite.mockRestore();
   });
 
   await userEvent.selectOptions(screen.getByRole("combobox"), "es");
