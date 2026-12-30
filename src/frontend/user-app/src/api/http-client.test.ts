@@ -190,11 +190,7 @@ test("a 500 ProblemDetails body throws ApiHttpError with its status and traceId"
 
   expect(error).toBeInstanceOf(ApiHttpError);
   expect(error).toMatchObject({ status: 500, traceId: failedProblem.traceId });
-  expect(toRequestDisplayState(error)).toEqual({
-    kind: "failed",
-    message: failedProblem.title,
-    traceId: failedProblem.traceId,
-  });
+  expect(toRequestDisplayState(error)).toStrictEqual({ kind: "failed", traceId: failedProblem.traceId });
 });
 
 test("an error status without a problem-details body throws ApiHttpError without a traceId", async () => {

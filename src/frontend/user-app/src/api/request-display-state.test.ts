@@ -3,7 +3,11 @@ import { expect, test } from "vitest";
 import { ApiHttpError, ApiNetworkError, ApiTimeoutError, ApiValidationError } from "./errors";
 import { toRequestDisplayState } from "./request-display-state";
 
-const serverFailed = "The server failed to answer.";
+const problemTitle = "The status service is busy";
+
+const problemDetail = "ServiceStatusReader.Read threw InvalidOperationException at line 42.";
+
+const abort = (): DOMException => new DOMException("The user aborted a request.", "AbortError");
 
 test("no error maps to none", () => {
   expect(toRequestDisplayState(null)).toEqual({ kind: "none" });
@@ -11,21 +15,16 @@ test("no error maps to none", () => {
 });
 
 test("an abort and a query cancellation map to none", () => {
-  expect(toRequestDisplayState(new DOMException("The user aborted a request.", "AbortError"))).toEqual({
-    kind: "none",
-  });
+  expect(toRequestDisplayState(abort())).toEqual({ kind: "none" });
   expect(toRequestDisplayState(new CancelledError())).toEqual({ kind: "none" });
   expect(toRequestDisplayState(new CancelledError({ revert: false }))).toEqual({ kind: "none" });
 });
 
-test("an abort maps to failed with the fixed message when the caller asks to show it", () => {
-  const failed = { kind: "failed", message: serverFailed };
+test("an abort maps to failed when the caller asks to show it", () => {
   const timeout = new ApiTimeoutError();
 
-  expect(toRequestDisplayState(new DOMException("The user aborted a request.", "AbortError"), "failed")).toEqual(
-    failed,
-  );
-  expect(toRequestDisplayState(new CancelledError({ revert: false }), "failed")).toEqual(failed);
+  expect(toRequestDisplayState(abort(), "failed")).toStrictEqual({ kind: "failed" });
+  expect(toRequestDisplayState(new CancelledError({ revert: false }), "failed")).toStrictEqual({ kind: "failed" });
   expect(toRequestDisplayState(null, "failed")).toEqual({ kind: "none" });
   expect(toRequestDisplayState(timeout, "failed")).toEqual(toRequestDisplayState(timeout));
 });
@@ -43,63 +42,62 @@ test("the rejection of a query that TanStack Query cancels maps to none", async 
   expect(toRequestDisplayState(await rejection)).toEqual({ kind: "none" });
 });
 
-test("an HTTP error maps to failed with the problem title and trace id", () => {
-  const error = new ApiHttpError(503, { title: "The greeting service is busy", traceId: "00-trace-01" });
+test("an HTTP error maps to failed with its trace id and no text of the problem", () => {
+  const error = new ApiHttpError(503, { title: problemTitle, detail: problemDetail, traceId: "00-trace-01" });
 
-  expect(toRequestDisplayState(error)).toEqual({
-    kind: "failed",
-    message: "The greeting service is busy",
-    traceId: "00-trace-01",
-  });
+  const state = toRequestDisplayState(error);
+
+  expect(state).toStrictEqual({ kind: "failed", traceId: "00-trace-01" });
+  expect(JSON.stringify(state)).not.toContain(problemTitle);
+  expect(JSON.stringify(state)).not.toContain(problemDetail);
 });
 
-test("an HTTP error without a usable title maps to failed with the fixed message", () => {
-  expect(toRequestDisplayState(new ApiHttpError(500, undefined))).toEqual({ kind: "failed", message: serverFailed });
-  expect(toRequestDisplayState(new ApiHttpError(500, { title: "   ", traceId: "00-trace-02" }))).toEqual({
-    kind: "failed",
-    message: serverFailed,
-    traceId: "00-trace-02",
-  });
+test("an HTTP error without a trace id maps to failed alone", () => {
+  const withoutBody = toRequestDisplayState(new ApiHttpError(500, undefined));
+  const withoutTraceId = toRequestDisplayState(new ApiHttpError(500, { title: problemTitle, detail: problemDetail }));
+
+  expect(Object.keys(withoutBody)).toEqual(["kind"]);
+  expect(withoutBody).toStrictEqual({ kind: "failed" });
+  expect(Object.keys(withoutTraceId)).toEqual(["kind"]);
+  expect(withoutTraceId).toStrictEqual({ kind: "failed" });
 });
 
 test("a network error maps to offline", () => {
-  expect(toRequestDisplayState(new ApiNetworkError())).toEqual({
-    kind: "offline",
-    message: "The app cannot reach the server. Check your connection.",
-  });
+  expect(toRequestDisplayState(new ApiNetworkError())).toStrictEqual({ kind: "offline" });
 });
 
 test("a timeout maps to timed-out", () => {
-  expect(toRequestDisplayState(new ApiTimeoutError())).toEqual({
-    kind: "timed-out",
-    message: "The server did not answer in time.",
-  });
+  expect(toRequestDisplayState(new ApiTimeoutError())).toStrictEqual({ kind: "timed-out" });
 });
 
 test("a body that breaks the contract maps to invalid-response", () => {
-  expect(toRequestDisplayState(new ApiValidationError([]))).toEqual({
-    kind: "invalid-response",
-    message: "The server sent an answer the app cannot read.",
-  });
+  expect(toRequestDisplayState(new ApiValidationError([]))).toStrictEqual({ kind: "invalid-response" });
 });
 
 test("an unknown error maps to failed without exposing its text", () => {
   const state = toRequestDisplayState(new Error("SELECT * FROM secrets failed at line 9"));
 
-  expect(state).toEqual({ kind: "failed", message: serverFailed });
+  expect(state).toStrictEqual({ kind: "failed" });
   expect(JSON.stringify(state)).not.toContain("secrets");
 });
 
-test("no fixed message repeats the Try again action that the failed state ends with", () => {
-  const errors = [
-    new ApiNetworkError(),
-    new ApiTimeoutError(),
-    new ApiValidationError([]),
-    new ApiHttpError(500, undefined),
+test("no display state holds a message", () => {
+  const states = [
+    toRequestDisplayState(
+      new ApiHttpError(503, { title: problemTitle, detail: problemDetail, traceId: "00-trace-01" }),
+    ),
+    toRequestDisplayState(new ApiHttpError(500, undefined)),
+    toRequestDisplayState(new ApiNetworkError()),
+    toRequestDisplayState(new ApiTimeoutError()),
+    toRequestDisplayState(new ApiValidationError([])),
+    toRequestDisplayState(new Error("SELECT * FROM secrets failed at line 9")),
+    toRequestDisplayState(abort()),
+    toRequestDisplayState(abort(), "failed"),
   ];
 
-  for (const error of errors) {
-    const state = toRequestDisplayState(error);
-    expect(state.kind === "none" ? "" : state.message).not.toMatch(/try again/iu);
-  }
+  const otherMembers = states.flatMap((state) =>
+    Object.keys(state).filter((member) => member !== "kind" && member !== "traceId"),
+  );
+
+  expect(otherMembers).toEqual([]);
 });
