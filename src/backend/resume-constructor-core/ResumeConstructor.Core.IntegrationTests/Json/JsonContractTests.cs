@@ -15,8 +15,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Json;
 
 /// <summary>
 /// Proofs of the shared JSON settings: camelCase names, nulls omitted on write, unknown properties
-/// ignored on read, and a missing constructor parameter or a null in a non-nullable field rejected. The options are
-/// built like the host's: the web defaults, then <c>JsonContract.Configure</c>.
+/// ignored on read, a missing constructor parameter or a null in a non-nullable field rejected, and a number
+/// read only from a JSON number. The options are built like the host's: the web defaults, then
+/// <c>JsonContract.Configure</c>.
 /// </summary>
 public sealed class JsonContractTests
 {
@@ -95,8 +96,31 @@ public sealed class JsonContractTests
     }
 
     /// <summary>
-    /// The real host's HTTP JSON options carry the shared settings: the exact-match enum converter and the flags
-    /// that reject a missing or null required value.
+    /// A number given as a JSON string is rejected, so a number crosses the wire only as a JSON number.
+    /// </summary>
+    [Fact]
+    public void JsonContract_NumberAsString_IsRejected()
+    {
+        Should.Throw<JsonException>(actual: () => JsonSerializer.Deserialize<SampleCountRequestDto>(
+                json: "{\"totalCount\":\"2\"}",
+                options: _options));
+    }
+
+    /// <summary>A number given as a JSON number is read, so the strict setting rejects only the string form.</summary>
+    [Fact]
+    public void JsonContract_NumberAsNumber_IsRead()
+    {
+        SampleCountRequestDto? dto = JsonSerializer.Deserialize<SampleCountRequestDto>(
+                json: "{\"totalCount\":2}",
+                options: _options);
+
+        dto.ShouldNotBeNull();
+        dto.TotalCount.ShouldBe(expected: 2);
+    }
+
+    /// <summary>
+    /// The real host's HTTP JSON options carry the shared settings: the exact-match enum converter, the flags
+    /// that reject a missing or null required value, and strict numbers.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -113,6 +137,7 @@ public sealed class JsonContractTests
         options.UnmappedMemberHandling.ShouldBe(expected: JsonUnmappedMemberHandling.Skip);
         options.RespectRequiredConstructorParameters.ShouldBeTrue();
         options.RespectNullableAnnotations.ShouldBeTrue();
+        options.NumberHandling.ShouldBe(expected: JsonNumberHandling.Strict);
     }
 
     private static readonly JsonSerializerOptions _options = CreateOptions();
@@ -138,6 +163,16 @@ public sealed class JsonContractTests
         public HealthCheckStatus Status { get; }
 
         public string? Note { get; }
+    }
+
+    internal sealed class SampleCountRequestDto
+    {
+        public SampleCountRequestDto(int totalCount)
+        {
+            TotalCount = totalCount;
+        }
+
+        public int TotalCount { get; }
     }
 
     internal sealed class SampleResponseDto

@@ -5,9 +5,11 @@ using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
+using Microsoft.Extensions.Hosting;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.API.Health;
 using ResumeConstructor.Core.API.Json;
+using ResumeConstructor.Core.API.OpenApi;
 using ResumeConstructor.Core.API.ServiceStatus;
 
 namespace ResumeConstructor.Core.API;
@@ -17,8 +19,8 @@ public static class ApiRegistration
 {
     /// <summary>
     /// Adds the services the HTTP layer needs: health checks, RFC 9457 ProblemDetails for errors, the shared
-    /// JSON contract settings and request logging that writes one line per request with the method, path,
-    /// status code and duration, and no headers or bodies.
+    /// JSON contract settings, request logging that writes one line per request with the method, path,
+    /// status code and duration, and no headers or bodies, and the generator of the published OpenAPI document.
     /// </summary>
     /// <param name="services">The service collection to add the HTTP layer's services to.</param>
     /// <returns>The same service collection, so that calls can be chained.</returns>
@@ -28,6 +30,7 @@ public static class ApiRegistration
         services.AddProblemDetails();
         services.ConfigureHttpJsonOptions(configureOptions: ApplyJsonContract);
         services.AddHttpLogging(configureOptions: ConfigureRequestLogging);
+        services.AddOpenApi(documentName: OpenApiContract.DocumentName, configureOptions: OpenApiContract.Configure);
         return services;
     }
 
@@ -41,7 +44,9 @@ public static class ApiRegistration
     /// answered by the first handler and writes no request log line. The health endpoint at
     /// <see cref="ApiRoutes.Health"/> writes the health body, answers 200 for Healthy and Degraded and 503 for
     /// Unhealthy, and writes no request log line. The service status endpoint at
-    /// <see cref="ApiRoutes.ServiceStatus"/> answers 200 with the readiness of the service.
+    /// <see cref="ApiRoutes.ServiceStatus"/> answers 200 with the readiness of the service. The OpenAPI document
+    /// of the product routes is served at <c>/openapi/v1.json</c> in the Development environment only; in any
+    /// other environment that address is an unknown path.
     /// </summary>
     /// <param name="app">The application to map the endpoints on.</param>
     /// <returns>The same application, so that calls can be chained.</returns>
@@ -54,7 +59,15 @@ public static class ApiRegistration
         app.UseExceptionHandler();
         app.MapHealthChecks(pattern: ApiRoutes.Health, options: CreateHealthCheckOptions())
                 .WithHttpLogging(loggingFields: HttpLoggingFields.None);
-        app.MapGet(pattern: ApiRoutes.ServiceStatus, handler: ServiceStatusEndpoint.GetAsync);
+        app.MapGet(pattern: ApiRoutes.ServiceStatus, handler: ServiceStatusEndpoint.GetAsync)
+                .WithName(endpointName: ServiceStatusEndpoint.OperationName)
+                .WithTags(ServiceStatusEndpoint.Tag)
+                .ProducesProblem(statusCode: StatusCodes.Status500InternalServerError);
+        if (app.Environment.IsDevelopment())
+        {
+            app.MapOpenApi();
+        }
+
         return app;
     }
 

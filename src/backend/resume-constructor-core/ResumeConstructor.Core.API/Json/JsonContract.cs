@@ -5,8 +5,9 @@ namespace ResumeConstructor.Core.API.Json;
 
 /// <summary>
 /// The shared JSON serializer settings of the HTTP contract, configured once: camelCase property names,
-/// enums as their exact pinned names, null properties omitted on write, unknown request properties ignored, and a
-/// missing constructor parameter or a null in a non-nullable field rejected before app code runs.
+/// enums as their exact pinned names, null properties omitted on write, unknown request properties ignored, a
+/// missing constructor parameter or a null in a non-nullable field rejected before app code runs, and a number
+/// read and written only as a JSON number, never as a string, so the published document types it as a number.
 /// </summary>
 internal static class JsonContract
 {
@@ -22,6 +23,7 @@ internal static class JsonContract
         options.UnmappedMemberHandling = JsonUnmappedMemberHandling.Skip;
         options.RespectRequiredConstructorParameters = true;
         options.RespectNullableAnnotations = true;
+        options.NumberHandling = JsonNumberHandling.Strict;
         options.Converters.Add(item: new ExactStringEnumConverterFactory());
     }
 }

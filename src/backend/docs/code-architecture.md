@@ -91,6 +91,35 @@ the settings below; that no other code changes the JSON options is a review item
   equal a pinned name exactly: a number, another casing or `Unknown` is rejected.
 - Null properties are left out of responses; unknown request properties are ignored.
 - A missing required value, or a null for a non-nullable one, is rejected before app code runs.
+- A number is read and written only as a JSON number: a number given as a JSON string is rejected.
+
+## Published contract
+
+The backend publishes its HTTP contract in one OpenAPI 3.1 document, named `v1`, at `/openapi/v1.json`. The
+document is shaped once, in `OpenApiContract.Configure`. The tests in `IntegrationTests/OpenApi/` enforce the
+rules below, unless a rule says that it is a review item.
+
+- The document is served in the Development environment only. In any other environment its address answers
+  `404`.
+- Every product route sits under `/api/`, in lower-case kebab-case, with no version segment. The monitoring route
+  `/health` stays outside `/api` and outside the document.
+- The document names no server address, so it is the same on every machine, and its title is fixed.
+- The document holds no text taken from the code: no description on a schema, and no summary or description on
+  an operation, a parameter or a request body. The one text of an operation is the description that OpenAPI
+  requires of each answer, and it is the reason phrase of the status code.
+- The OpenAPI package brings a source generator that compiles the XML comments of a project into its assembly
+  and copies them into the document. [`Directory.Build.targets`](../resume-constructor-core/Directory.Build.targets)
+  removes it from every project, so no assembly holds its code. A route is not given a summary or a description
+  in code either.
+- An enum is the list of its pinned names and never offers `Unknown`. A number is typed as a number, with no
+  string form.
+- An error answer is described as `ProblemDetails` with the member `traceId`.
+- A product route is mapped with an operation name in camelCase (`getServiceStatus`) and one tag in kebab-case
+  (`service-status`), because a client generator names its calls after the first and its files after the second.
+  The tests check this for the status route; for a new route it is a review item.
+- A response carries codes and values, never a sentence for a person to read: an enum of the contract, or
+  `ProblemDetails` with a `traceId`. The client turns them into text. That no DTO holds such a sentence is a
+  review item.
 
 ## Enums
 
@@ -140,6 +169,8 @@ No tool checks these rules yet, so a reviewer does:
   migration classes of DAL;
 - entities, options classes and DTOs outside the HTTP contract follow the type rules;
 - no code other than `JsonContract.Configure` changes the JSON options;
+- every product route has an operation name and one tag;
+- no response DTO holds a sentence for a person to read;
 - no code uses the `DateTime` type or the static `TimeProvider.System`;
 - mapping is written by hand;
 - a domain enum does not appear in the HTTP contract;

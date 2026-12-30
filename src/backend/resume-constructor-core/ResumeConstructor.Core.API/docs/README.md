@@ -2,18 +2,29 @@
 
 ## Responsibility
 
-The HTTP layer: middleware, endpoints and the JSON contract. `ApiRegistration.AddApi` registers health checks,
-ProblemDetails, the shared JSON settings and request logging, and `ApiRegistration.UseApi` adds the middleware and
-maps the endpoints. Endpoints answer with the DTOs of `API.Abstractions`, and a product endpoint reaches its use
-case through a port of `Application.Abstractions`. Today the endpoints are the health endpoint and the service
-status endpoint.
+The HTTP layer: middleware, endpoints, the JSON contract and the published contract. `ApiRegistration.AddApi`
+registers health checks, ProblemDetails, the shared JSON settings, request logging and the generator of the
+OpenAPI document, and `ApiRegistration.UseApi` adds the middleware and maps the endpoints. Endpoints answer with
+the DTOs of `API.Abstractions`, and a product endpoint reaches its use case through a port of
+`Application.Abstractions`. Today the endpoints are the health endpoint, the service status endpoint and, in the
+Development environment only, the OpenAPI document.
+
+## Folders
+
+| Folder | What it holds |
+|--------|---------------|
+| `Health/` | The writer of the health answer |
+| `Json/` | The shared JSON settings and the enum converter |
+| `OpenApi/` | The shape of the published OpenAPI document |
+| `ServiceStatus/` | The service status endpoint |
 
 ## Allowed dependencies
 
 - `ResumeConstructor.Core.API.Abstractions`
 - `ResumeConstructor.Core.Application.Abstractions`
 
-API never references Application, DAL or Domain.
+API never references Application, DAL or Domain. Its one package is `Microsoft.AspNetCore.OpenApi`, the built-in
+generator of the OpenAPI document, pinned exactly.
 
 ## Rules
 
@@ -21,7 +32,14 @@ API never references Application, DAL or Domain.
   Only CompositionRoot and the test projects reference it.
 - Route templates come from the constants of `ApiRoutes` in `API.Abstractions`, never from string literals in the
   endpoint mapping.
-- The JSON contract is set once, in `JsonContract.Configure`.
+- The JSON contract is set once, in `JsonContract.Configure`. A number is read and written only as a JSON number.
+- The published contract is shaped once, in `OpenApiContract.Configure`, and served at `/openapi/v1.json` in the
+  Development environment only. It describes only the product routes under `/api/`, never the health endpoint.
+  It names no server address, holds no text taken from the code and never offers `Unknown`.
+- A product route is mapped with an operation name and one tag, and an error answer with `ProblemDetails`.
+- A response carries codes and values, never a sentence for a person to read.
+- The [published contract](../../../docs/code-architecture.md#published-contract) section of the code
+  architecture states these rules in full and names what enforces each.
 - Every rule in [code style](../../../docs/code-style.md) and
   [code architecture](../../../docs/code-architecture.md) applies.
 
@@ -65,3 +83,25 @@ file path, version or migration name reaches a client.
 ```json
 {"status":"Ready"}
 ```
+
+In the published contract the route is the operation `getServiceStatus` under the tag `service-status`. It
+answers `ServiceStatusResponseDto` for `200` and `ProblemDetails` for `500`.
+
+## Published contract
+
+`GET /openapi/v1.json` answers the OpenAPI 3.1 document of the product routes, in the Development environment
+only; in any other environment the address is an unknown path and answers `404`. `OpenApiContract` in `OpenApi/`
+shapes the document with transformers:
+
+- the title is `Resume Constructor API`, and the list of servers is removed;
+- an enum is the string names its members pin, without the zero member;
+- `ProblemDetails` gets the member `traceId`, a string or null;
+- the description of every schema is cleared.
+
+The package also brings a source generator that copies XML comments into the document. The shared build file
+[`Directory.Build.targets`](../../Directory.Build.targets) removes it from every project, so the comments of the
+handlers and the DTOs stay out of the document and out of the assemblies. A route gets no summary and no
+description in code.
+
+The tests in `IntegrationTests/OpenApi/` read the served document and prove each point, and one of them fails
+when an assembly holds the code of that generator.
