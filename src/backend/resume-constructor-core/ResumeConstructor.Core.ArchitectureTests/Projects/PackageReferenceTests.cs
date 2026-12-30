@@ -20,8 +20,8 @@ public sealed partial class PackageReferenceTests
     /// <summary>
     /// The project file of DAL is the only file that holds a package reference whose name starts with
     /// <c>Microsoft.EntityFrameworkCore</c>. The files read are the project files of the product projects and
-    /// the shared build files, which add package references to every project. A test project is not a product
-    /// project.
+    /// the shared build files (<c>Directory.*.props</c> and <c>Directory.*.targets</c>), which add package
+    /// references to every project. A test project is not a product project.
     /// </summary>
     [Fact]
     public void PackageReferences_InProductProjects_NameEfCoreOnlyInDal()
@@ -29,11 +29,8 @@ public sealed partial class PackageReferenceTests
         IEnumerable<string> projectFiles = SolutionProject.ReadAll()
                 .Where(predicate: project => !project.IsTestProject)
                 .Select(selector: project => project.ProjectFile);
-        IReadOnlyList<string> sharedBuildFiles = RepositoryFiles.Find(
-                directory: RepositoryFiles.SolutionDirectory,
-                pattern: SharedBuildFilePattern);
 
-        projectFiles.Concat(second: sharedBuildFiles)
+        projectFiles.Concat(second: _sharedBuildFilePatterns.SelectMany(selector: SharedBuildFiles))
                 .Where(predicate: ReferencesEfCore)
                 .Select(selector: InSolution)
                 .ShouldBe(expected: [DalProjectFile]);
@@ -56,7 +53,8 @@ public sealed partial class PackageReferenceTests
 
     private const string EfCorePrefix = "Microsoft.EntityFrameworkCore";
     private const string DalProjectFile = "ResumeConstructor.Core.DAL/ResumeConstructor.Core.DAL.csproj";
-    private const string SharedBuildFilePattern = "Directory.*";
+
+    private static readonly string[] _sharedBuildFilePatterns = ["Directory.*.props", "Directory.*.targets"];
 
     private static readonly string[] _referenceElements = ["PackageReference", "GlobalPackageReference"];
 
@@ -72,6 +70,11 @@ public sealed partial class PackageReferenceTests
     {
         return Path.GetRelativePath(relativeTo: RepositoryFiles.SolutionDirectory, path: file)
                 .Replace(oldChar: '\\', newChar: '/');
+    }
+
+    private static IReadOnlyList<string> SharedBuildFiles(string pattern)
+    {
+        return RepositoryFiles.Find(directory: RepositoryFiles.SolutionDirectory, pattern: pattern);
     }
 
     private static bool ReferencesEfCore(string file)
