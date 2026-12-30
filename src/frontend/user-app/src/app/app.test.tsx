@@ -17,7 +17,15 @@ const bothLanguages = [
 
 const [english, spanish] = bothLanguages;
 
+/**
+ * Renders the app at `/` with an empty query cache. The cache is the app's one query client, so it is emptied here,
+ * after the test before this one is unmounted: emptied in a hook after that test, its screen is still mounted, asks
+ * again and fills the cache with an answer this test would start with.
+ *
+ * @returns The locator of the `main` landmark.
+ */
 const renderShellAtRoot = async () => {
+  queryClient.clear();
   router.update({ ...router.options, history: createMemoryHistory({ initialEntries: ["/"] }) });
 
   const screen = await render(<App />);
@@ -56,7 +64,6 @@ const headerParts = (selectName: string = english.selectName) => {
 const leftOf = (element: Element): number => element.getBoundingClientRect().left;
 
 afterEach(() => {
-  queryClient.clear();
   window.localStorage.clear();
 });
 
