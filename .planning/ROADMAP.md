@@ -186,7 +186,7 @@ new decision record that replaces that part, and brings the testing doc in line 
      the repository needs Docker. A new decision record, written in this phase, replaces the part of the
      backend's record 0002 and of its testing doc that starts PostgreSQL in a container for the tests, and
      says that the tests move to PostgreSQL in Phase 33.
-**Plans**: 7/15 plans executed
+**Plans**: 10/15 plans executed
 
 Plans:
 **Wave 1**
@@ -203,9 +203,9 @@ Plans:
 - [x] 01-07-PLAN.md — The backend publishes its OpenAPI document in Development (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 01-08-PLAN.md — CI: path filter, .NET in the e2e job, no containers, rule F-35 (wave 4)
-- [ ] 01-09-PLAN.md — Database health check and tags, the raw SQL ban, record 0003 for database tests (wave 4)
-- [ ] 01-10-PLAN.md — The committed contract copy, its write command and the compare test (wave 4)
+- [x] 01-08-PLAN.md — CI: path filter, .NET in the e2e job, no containers, rule F-35 (wave 4)
+- [x] 01-09-PLAN.md — Database health check and tags, the raw SQL ban, record 0003 for database tests (wave 4)
+- [x] 01-10-PLAN.md — The committed contract copy, its write command and the compare test (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 01-11-PLAN.md — Client from the published contract; the sample feature leaves; rules F-11 and F-14 follow (wave 5)
@@ -879,7 +879,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Local run and interface languages | 7/15 | In Progress | - |
+| 1. Local run and interface languages | 10/15 | In Progress | - |
 | 2. Accounts | 0/TBD | Not started | - |
 | 3. Google sign-in | 0/TBD | Not started | - |
 | 4. Library core | 0/TBD | Not started | - |
