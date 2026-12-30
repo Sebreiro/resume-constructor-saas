@@ -4,10 +4,12 @@ using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Hosting;
+using ResumeConstructor.Core.API;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
@@ -191,6 +193,31 @@ public sealed class ApiContractTests
         operations.SelectMany(selector: AnswersWithOtherText).ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// The OpenAPI package brings a source generator that compiles the XML comments of a project into its
+    /// assembly and copies them into the document. The build removes it, so the HTTP layer, the host and this test
+    /// assembly hold none of its code.
+    /// </summary>
+    [Fact]
+    public void Build_AnyProject_AddsNoXmlCommentCode()
+    {
+        Assembly[] assemblies =
+        [
+            typeof(ApiRegistration).Assembly,
+            typeof(Program).Assembly,
+            typeof(ApiContractTests).Assembly,
+        ];
+
+        string[] generated =
+        [
+            .. assemblies.SelectMany(selector: assembly => assembly.GetTypes())
+                    .Where(predicate: IsXmlCommentCode)
+                    .Select(selector: type => $"{type.Assembly.GetName().Name}: {type.FullName}"),
+        ];
+
+        generated.ShouldBeEmpty();
+    }
+
     private const string DocumentPath = "/openapi/v1.json";
     private const string DocumentTitle = "Resume Constructor API";
     private const string ProductPathPrefix = "/api/";
@@ -334,6 +361,13 @@ public sealed class ApiContractTests
                     isPropertyMap: !isPropertyMap && IsKeyword(name: member.Key, keyword: "properties"),
                     described: described);
         }
+    }
+
+    private static bool IsXmlCommentCode(Type type)
+    {
+        string name = type.FullName ?? type.Name;
+        return name.Contains(value: "Microsoft.AspNetCore.OpenApi.Generated", comparisonType: StringComparison.Ordinal)
+                || name.Contains(value: "OpenApiXmlCommentSupport", comparisonType: StringComparison.Ordinal);
     }
 
     private static bool IsKeyword(string name, string keyword)
