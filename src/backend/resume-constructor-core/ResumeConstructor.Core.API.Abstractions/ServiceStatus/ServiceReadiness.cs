@@ -4,8 +4,10 @@ namespace ResumeConstructor.Core.API.Abstractions.ServiceStatus;
 
 /// <summary>
 /// Whether the service can do its work, as the service status endpoint reports it. On the wire each value is its
-/// pinned name, which equals the C# member name. The enum is extensible: values are only ever added, so a client
-/// maps a value it does not know to its own fallback.
+/// pinned name, which equals the C# member name. Values are only ever added, never renamed or removed. A new
+/// value is still a change of the published contract: the web app checks an answer against the values of its
+/// copy of the contract and rejects a value it does not know, so the copy and the web app are updated before the
+/// service sends a new value.
 /// </summary>
 public enum ServiceReadiness
 {

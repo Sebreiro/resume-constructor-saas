@@ -132,7 +132,10 @@ rules below, unless a rule says that it is a review item.
 
 - An enum of the HTTP contract starts with `Unknown = 0`, which is never sent and never accepted, and every member
   pins its wire name with `[JsonStringEnumMemberName]`. Enforced by `ContractTypeTests`.
-- Values are only added, never renamed or removed, so a client maps a value it does not know to its own fallback.
+- Values are only added, never renamed or removed. A new value of an enum in the published contract is still a
+  change of the contract: the web app checks an answer against the values of its committed copy and rejects a
+  value it does not know. So the copy is written again and the web app is updated before the backend sends the
+  new value. A review item.
 
 ## Time
 
