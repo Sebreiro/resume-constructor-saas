@@ -60,11 +60,13 @@ run and a CI run check the same things.
 
 The frontend has its own GitHub Actions workflow, `.github/workflows/frontend.yml`, named `frontend`. It runs on a
 push to `main` and on pull requests, but only when a file it depends on changes: a file under
-`src/frontend/user-app/`, one of the frontend workflow files, or one of the actions they use (`setup-frontend` and
-`upload-results`). A pull request that changes only backend files or only Markdown outside the app does not run it;
-the `backend` workflow runs on every pull request. A newer push to a pull request cancels the older run.
+`src/frontend/user-app/`, one of the frontend workflow files, one of the actions they use (`setup-frontend`,
+`setup-dotnet` and `upload-results`), a file of the backend solution folder `src/backend/resume-constructor-core/`, or
+`global.json`. The backend files are in the list because the browser tests start the real backend. A pull request
+that changes none of these, such as one that changes only Markdown in the root `docs/`, does not run it; the
+`backend` workflow runs on every pull request. A newer push to a pull request cancels the older run.
 
-The workflow calls three reusable workflows, one job each. Every job first runs the `setup-frontend` action, which
+The workflow calls three reusable workflows, one job each. Every job runs the `setup-frontend` action, which
 installs pnpm from `packageManager` and Node from `.node-version` and runs `pnpm install --frozen-lockfile`, and then
 runs one package script in this folder:
 
@@ -74,11 +76,16 @@ runs one package script in this folder:
 | `component` | `frontend-component.yml` | `pnpm run test:component`: the component tests on Chromium with the coverage gate                |
 | `e2e`       | `frontend-e2e.yml`       | `pnpm run test:e2e --project=<engine>`, once each on Chromium, Firefox and WebKit, fail-fast off |
 
-Each job installs the browser it needs with `playwright install --with-deps`. `pnpm check` runs `check:static` and
-then `test:component`, so a local run checks what the `static` and `component` jobs check, and `pnpm check:full`
-adds the e2e tests. `WorkflowTests` in the backend ArchitectureTests check the triggers, the path filter, the
-package scripts, the engines, the toolchain setup and the hardening of the workflows; the matrix rows
-[F-08](rule-matrix.md#f-08), [F-10](rule-matrix.md#f-10) and [F-35](rule-matrix.md#f-35) name them.
+Each job installs the browser it needs with `playwright install --with-deps`. The `e2e` job also runs the
+`setup-dotnet` action, before the `setup-frontend` action: it installs the .NET SDK of `global.json`, restores the
+backend in locked mode and builds it in Release, so the browser tests can start the backend. No job uses a container
+or Docker.
+
+`pnpm check` runs `check:static` and then `test:component`, so a local run checks what the `static` and `component`
+jobs check, and `pnpm check:full` adds the e2e tests. `WorkflowTests` in the backend ArchitectureTests check the
+triggers, the path filter, the package scripts, the engines, the toolchain setup, the .NET step of the e2e job, the
+ban on containers and the hardening of the workflows; the matrix rows [F-08](rule-matrix.md#f-08),
+[F-10](rule-matrix.md#f-10) and [F-35](rule-matrix.md#f-35) name them.
 
 ## Rules
 
