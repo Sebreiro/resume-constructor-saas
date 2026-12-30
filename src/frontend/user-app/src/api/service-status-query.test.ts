@@ -53,6 +53,10 @@ test("a 2xx body with a status outside the contract rejects with ApiValidationEr
   await expect(newQueryClient().query(serviceStatusQueryOptions())).rejects.toBeInstanceOf(ApiValidationError);
 });
 
+test("the status is asked once: the options turn off the refetch on window focus and on reconnect", () => {
+  expect(serviceStatusQueryOptions()).toMatchObject({ refetchOnWindowFocus: false, refetchOnReconnect: false });
+});
+
 test("the .NET-style readiness enum is the string-literal union", () => {
   expectTypeOf<ServiceReadiness>().toEqualTypeOf<"Ready" | "NotReady">();
   expectTypeOf<MockServiceReadiness>().toEqualTypeOf<"Ready" | "NotReady">();

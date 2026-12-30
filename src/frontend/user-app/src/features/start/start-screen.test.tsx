@@ -96,7 +96,7 @@ const countRequests = (queryClient: QueryClient) => {
  */
 const renderStart = async (options: { readonly error?: Error; readonly boxWidth?: number } = {}) => {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, retryOnMount: false, refetchOnReconnect: false } },
+    defaultOptions: { queries: { retry: false, retryOnMount: false } },
   });
   if (options.error !== undefined) {
     const query = queryClient.getQueryCache().build(queryClient, { queryKey });
@@ -323,6 +323,28 @@ test("when the request of Try again succeeds the ready text shows, with no trace
 
   await expectCalm(screen, english.ready);
   expect(screen.container.textContent).not.toContain(mockProblem.traceId);
+});
+
+test.for([
+  ["ready", "ready"],
+  ["failed", "failed"],
+] as const)("a return to the tab or a reconnect after the %s answer sends no request", async (row) => {
+  const [scenario, state] = row;
+  await applyMockScenario(scenario);
+  const { screen, requests } = await renderStart();
+  await expect.element(screen.getByText(english[state], { exact: true }), settleTimeout).toBeVisible();
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+
+  window.dispatchEvent(new Event("visibilitychange"));
+  onlineManager.setOnline(false);
+  onlineManager.setOnline(true);
+  await wait(300);
+
+  expect(document.visibilityState).toBe("visible");
+  expect(requests.count).toBe(1);
+  await expect.element(screen.getByText(english[state], { exact: true })).toBeVisible();
 });
 
 test("an aborted request shows the checking line, not a failure", async () => {
