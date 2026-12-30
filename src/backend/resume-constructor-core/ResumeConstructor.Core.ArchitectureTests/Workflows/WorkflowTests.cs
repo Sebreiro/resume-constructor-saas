@@ -11,10 +11,10 @@ using Xunit;
 namespace ResumeConstructor.Core.ArchitectureTests.Workflows;
 
 /// <summary>
-/// Proofs of the CI workflow rules: every job is bounded and read-only, every action is pinned to a commit, and
-/// the frontend workflows run the app's own package scripts with the pinned toolchain when a file they depend on
-/// changes. The tests read the text of the files, not parsed YAML, so one test keeps the files in the plain style
-/// the others can read. A line that is only a comment counts for nothing.
+/// Proofs of the CI workflow rules: every job is bounded and read-only, every action is pinned to a commit, no
+/// job uses a container, and the frontend workflows run the app's own package scripts with the pinned toolchain
+/// when a file they depend on changes. The tests read the text of the files, not parsed YAML, so one test keeps
+/// the files in the plain style the others can read. A line that is only a comment counts for nothing.
 /// </summary>
 public sealed partial class WorkflowTests
 {
@@ -144,8 +144,10 @@ public sealed partial class WorkflowTests
 
     /// <summary>
     /// The frontend entry workflow runs on a push to <c>main</c> and on pull requests, both limited to the same
-    /// paths: the app, the frontend workflows, the actions they use and these workflow tests, which the frontend
-    /// rule matrix cites. Like the backend entry workflow, it cancels the older run of a pull request.
+    /// paths: the app, the frontend workflows, the actions they use, these workflow tests, which the frontend
+    /// rule matrix cites, and what the e2e tests start the real backend from: the backend solution folder,
+    /// <c>global.json</c> and the .NET setup action. Like the backend entry workflow, it cancels the older run of
+    /// a pull request.
     /// </summary>
     [Fact]
     public void FrontendWorkflow_Entry_HasTriggersPathFilterAndConcurrency()
@@ -159,6 +161,45 @@ public sealed partial class WorkflowTests
         frontend.ShouldContain(expected: triggers, caseSensitivity: Case.Sensitive);
         frontend.ShouldContain(expected: ConcurrencyBlock, caseSensitivity: Case.Sensitive);
         backend.ShouldContain(expected: ConcurrencyBlock, caseSensitivity: Case.Sensitive);
+    }
+
+    /// <summary>
+    /// The e2e workflow sets up .NET with the repository's own action before the step that runs the browser
+    /// tests, because those tests start the real backend.
+    /// </summary>
+    [Fact]
+    public void FrontendE2eWorkflow_Job_SetsUpDotnetBeforeTheTests()
+    {
+        string[] steps =
+        [
+            .. Lines(file: Path.Combine(path1: WorkflowDirectory, path2: E2eWorkflow))
+                    .Select(selector: line => line.TrimStart(trimChars: _listMarker)),
+        ];
+
+        int setup = Array.IndexOf(array: steps, value: SetupDotnet);
+        int tests = Array.IndexOf(array: steps, value: E2eScript);
+
+        setup.ShouldBeGreaterThanOrEqualTo(expected: 0, customMessage: $"{E2eWorkflow} has no step '{SetupDotnet}'");
+        tests.ShouldBeGreaterThan(expected: setup, customMessage: $"{E2eWorkflow}: '{E2eScript}' is not after it");
+    }
+
+    /// <summary>
+    /// No workflow and no local action uses a container: no file has a <c>services</c> key or a <c>container</c>
+    /// key, and no line outside a comment names Docker, so no step runs a Docker command, a Docker action or a
+    /// Dockerfile. No CI job needs Docker, a container or a database server.
+    /// </summary>
+    [Fact]
+    public void Workflows_Everywhere_UseNoContainer()
+    {
+        List<string> containers = [];
+        foreach (string file in RepositoryFiles.Find(directory: GitHubDirectory, pattern: "*.yml"))
+        {
+            containers.AddRange(collection: Lines(file: file)
+                    .Where(predicate: UsesContainer)
+                    .Select(selector: line => $"{RepositoryFiles.Relative(path: file)}: {line}"));
+        }
+
+        containers.ShouldBeEmpty();
     }
 
     /// <summary>
@@ -199,10 +240,16 @@ public sealed partial class WorkflowTests
                     + "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n";
     private const string PinnedActionPattern =
             "^[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+@[0-9a-f]{40}( # v[0-9]+(\\.[0-9]+)*)?$";
+    private const string E2eWorkflow = "frontend-e2e.yml";
+    private const string E2eScript = "run: pnpm run test:e2e --project=\"$BROWSER\"";
+    private const string SetupDotnet = "uses: ./.github/actions/setup-dotnet";
+    private const string DockerName = "docker";
 
     private static readonly char[] _listMarker = ['-', ' '];
 
     private static readonly string[] _engines = ["chromium", "firefox", "webkit"];
+
+    private static readonly string[] _containerKeys = ["services", "container"];
 
     private static readonly string[] _frontendPaths =
     [
@@ -212,13 +259,16 @@ public sealed partial class WorkflowTests
         ".github/actions/setup-frontend/**",
         ".github/actions/upload-results/**",
         "src/backend/resume-constructor-core/ResumeConstructor.Core.ArchitectureTests/Workflows/**",
+        "src/backend/resume-constructor-core/**",
+        "global.json",
+        ".github/actions/setup-dotnet/**",
     ];
 
     private static readonly (string Workflow, string Script)[] _frontendScripts =
     [
         ("frontend-static.yml", "run: pnpm run check:static"),
         ("frontend-component.yml", "run: pnpm run test:component"),
-        ("frontend-e2e.yml", "run: pnpm run test:e2e --project=\"$BROWSER\""),
+        (E2eWorkflow, E2eScript),
     ];
 
     private static string GitHubDirectory { get; } = Path.Combine(path1: RepositoryFiles.Root, path2: ".github");
@@ -280,6 +330,14 @@ public sealed partial class WorkflowTests
     private static bool HasKey(string line, string key)
     {
         return line.StartsWith(value: key + ":", comparisonType: StringComparison.Ordinal);
+    }
+
+    private static bool UsesContainer(string line)
+    {
+        string entry = line.TrimStart(trimChars: _listMarker);
+
+        return _containerKeys.Any(predicate: key => HasKey(line: entry, key: key))
+                || line.Contains(value: DockerName, comparisonType: StringComparison.OrdinalIgnoreCase);
     }
 
     [GeneratedRegex(PinnedActionPattern, RegexOptions.ExplicitCapture, 5000)]
