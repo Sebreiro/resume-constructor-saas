@@ -188,6 +188,30 @@ public sealed class DatabaseStartupTests
         services.ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// A database path that is empty or only white space is a missing setting, not a path: the registration of
+    /// the data access layer fails, the failure names the setting, and nothing is registered. Without this the
+    /// content root itself would be taken for the database file.
+    /// </summary>
+    /// <param name="configuredPath">The value of the setting.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void AddDal_BlankDatabasePath_NamesTheSetting(string configuredPath)
+    {
+        var services = new ServiceCollection();
+        IConfigurationRoot configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                        initialData: [new KeyValuePair<string, string?>(key: "Database:Path", value: configuredPath)])
+                .Build();
+
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(actual: () =>
+                services.AddDal(configuration: configuration, contentRootPath: Path.GetTempPath()));
+
+        exception.Message.ShouldContain(expected: "Database:Path");
+        services.ShouldBeEmpty();
+    }
+
     private const string DalNamespace = "ResumeConstructor.Core.DAL";
     private const int DatabaseUnavailableEventId = 2000;
 

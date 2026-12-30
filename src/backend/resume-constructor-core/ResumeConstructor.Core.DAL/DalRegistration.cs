@@ -14,20 +14,26 @@ public static class DalRegistration
     /// the setting <c>Database:Path</c> names, the step that makes and migrates that file when the host starts,
     /// the reader that tells whether the database can be used, and the health check named <c>database</c>, tagged
     /// <c>critical</c>, which asks that reader. The setting is read once, here. A relative path is resolved
-    /// against the content root.
+    /// against the content root. A value that is empty or only white space is a missing setting, not a path.
     /// </summary>
     /// <param name="services">The service collection to add the data access layer's services to.</param>
     /// <param name="configuration">The configuration of the host, which holds the path of the database file.</param>
     /// <param name="contentRootPath">The full path of the content root, the base of a relative path.</param>
     /// <returns>The same service collection, so that calls can be chained.</returns>
-    /// <exception cref="InvalidOperationException">The configuration holds no path of the database file.</exception>
+    /// <exception cref="InvalidOperationException">
+    /// The configuration holds no path of the database file, or an empty one.
+    /// </exception>
     public static IServiceCollection AddDal(
             this IServiceCollection services,
             IConfiguration configuration,
             string contentRootPath)
     {
-        string configuredPath = configuration[key: DatabasePathKey]
-                ?? throw new InvalidOperationException(message: $"The setting {DatabasePathKey} is missing.");
+        string? configuredPath = configuration[key: DatabasePathKey];
+        if (string.IsNullOrWhiteSpace(value: configuredPath))
+        {
+            throw new InvalidOperationException(message: $"The setting {DatabasePathKey} is missing or empty.");
+        }
+
         var file = DatabaseFile.Resolve(configuredPath: configuredPath, contentRootPath: contentRootPath);
         services.AddSingleton(implementationInstance: file);
         services.AddDbContextFactory<ResumeDbContext>(
