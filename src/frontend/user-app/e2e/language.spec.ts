@@ -58,6 +58,28 @@ test("choosing Español changes the texts at once, a reload keeps Spanish and En
   expect(page.url()).toBe(address);
 });
 
+test("the keyboard reaches the language select first and an arrow key changes the language", async ({ page }) => {
+  await page.goto("/");
+  await expectLanguage(page, english);
+  const pageLoad = await page.evaluate(() => performance.timeOrigin);
+
+  await page.keyboard.press("Tab");
+
+  await expect(page.getByRole("combobox", { name: english.selectName, exact: true })).toBeFocused();
+
+  await page.keyboard.press("ArrowDown");
+
+  await expectLanguage(page, spanish);
+  await expect(page.getByRole("combobox", { name: spanish.selectName, exact: true })).toBeFocused();
+  expect(await savedLanguage(page)).toBe(spanish.code);
+
+  await page.keyboard.press("ArrowUp");
+
+  await expectLanguage(page, english);
+  expect(await savedLanguage(page)).toBe(english.code);
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(pageLoad);
+});
+
 test.describe("a browser whose language list starts with Spanish", () => {
   test.use({ locale: "es-MX" });
 
