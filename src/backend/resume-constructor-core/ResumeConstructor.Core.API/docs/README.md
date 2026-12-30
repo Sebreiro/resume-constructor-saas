@@ -4,13 +4,14 @@
 
 The HTTP layer: middleware, endpoints and the JSON contract. `ApiRegistration.AddApi` registers health checks,
 ProblemDetails, the shared JSON settings and request logging, and `ApiRegistration.UseApi` adds the middleware and
-maps the endpoints. Endpoints answer with the DTOs of `API.Abstractions`. Today the only endpoint is the health
-endpoint.
+maps the endpoints. Endpoints answer with the DTOs of `API.Abstractions`, and a product endpoint reaches its use
+case through a port of `Application.Abstractions`. Today the endpoints are the health endpoint and the service
+status endpoint.
 
 ## Allowed dependencies
 
 - `ResumeConstructor.Core.API.Abstractions`
-- `ResumeConstructor.Core.Application.Abstractions`, once it exists
+- `ResumeConstructor.Core.Application.Abstractions`
 
 API never references Application, DAL or Domain.
 
@@ -53,3 +54,14 @@ The answer is never cached.
 | `Healthy` | `200` |
 | `Degraded` | `200` |
 | `Unhealthy` | `503` |
+
+## Service status endpoint
+
+`GET /api/service-status` (`ApiRoutes.ServiceStatus`) tells whether the service can read its database.
+`ServiceStatusEndpoint` asks `IServiceStatusService` of `Application.Abstractions` and maps the answer into
+`ServiceStatusResponseDto`. The answer is `200` with one readiness code, `Ready` or `NotReady`, so no engine name,
+file path, version or migration name reaches a client.
+
+```json
+{"status":"Ready"}
+```

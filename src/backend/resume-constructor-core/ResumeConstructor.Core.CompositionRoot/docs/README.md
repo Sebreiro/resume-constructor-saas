@@ -10,7 +10,13 @@ profile, which starts the API on `http://localhost:5080`.
 
 - `ResumeConstructor.Core.API`
 - `ResumeConstructor.Core.API.Abstractions`
-- every other product project, once it exists: it is the one project that references every layer
+- `ResumeConstructor.Core.Application`
+- `ResumeConstructor.Core.Application.Abstractions`
+- `ResumeConstructor.Core.DAL`
+- `ResumeConstructor.Core.DAL.Abstractions`
+
+It is the one project that references every layer. A new product project joins this list in the change that
+creates it.
 
 ## Rules
 
