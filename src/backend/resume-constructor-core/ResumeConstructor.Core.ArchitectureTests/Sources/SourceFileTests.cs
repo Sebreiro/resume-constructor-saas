@@ -11,48 +11,66 @@ namespace ResumeConstructor.Core.ArchitectureTests.Sources;
 
 /// <summary>
 /// Proofs of the source rules that no analyzer checks: no hand-written file escapes the code rules by looking
-/// generated or by switching a warning off, feature folders are named in PascalCase, and the tests host the
-/// application through one factory.
+/// generated or by switching a warning off, the one folder of generated code holds only what EF Core scaffolds,
+/// feature folders are named in PascalCase, and the tests host the application through one factory.
 /// </summary>
 public sealed partial class SourceFileTests
 {
     /// <summary>
-    /// No source file of the solution has a generated-code file name or a generated-code header. The code rules
-    /// skip generated code, and <c>partial</c> is allowed on a type that has a generated part, so a hand-written
-    /// file that looked generated would escape both.
+    /// No source file of the solution outside the migrations folder of the DAL project has a generated-code file
+    /// name or a generated-code header. The code rules skip generated code, and <c>partial</c> is allowed on a
+    /// type that has a generated part, so a hand-written file that looked generated would escape both.
     /// </summary>
     [Fact]
-    public void SourceFiles_InTheSolution_AreNotMarkedAsGenerated()
+    public void SourceFiles_OutsideTheMigrationsFolder_AreNotMarkedAsGenerated()
     {
-        SourceFiles()
+        HandWrittenFiles()
                 .Where(predicate: file => HasGeneratedName(file: file) || HasGeneratedHeader(file: file))
                 .Select(selector: RepositoryFiles.Relative)
                 .ShouldBeEmpty();
     }
 
-    /// <summary>No <c>.editorconfig</c> of the repository marks code as generated or as hand-written.</summary>
+    /// <summary>
+    /// The <c>.editorconfig</c> files of the repository name <c>generated_code</c> exactly once: the solution's
+    /// file marks the <c>*.cs</c> files of the migrations folder of the DAL project as generated. No other
+    /// section and no other file marks code as generated or as hand-written.
+    /// </summary>
     [Fact]
-    public void EditorConfigFiles_InTheRepository_DoNotMarkCodeAsGenerated()
+    public void EditorConfigFiles_InTheRepository_MarkOnlyTheMigrationsFolderAsGenerated()
     {
-        IReadOnlyList<string> files = RepositoryFiles.Find(directory: RepositoryFiles.Root, pattern: ".editorconfig");
+        string file = $"{RepositoryFiles.Relative(path: RepositoryFiles.SolutionDirectory)}/.editorconfig";
 
-        files.ShouldNotBeEmpty();
-        files.Where(predicate: MentionsGeneratedCode)
+        RepositoryFiles.Find(directory: RepositoryFiles.Root, pattern: ".editorconfig")
+                .SelectMany(selector: GeneratedCodeMentions)
+                .ShouldBe(expected: [$"{file}: [{MigrationsFolder}*.cs] generated_code = true"]);
+    }
+
+    /// <summary>
+    /// No source file of the solution outside the migrations folder of the DAL project switches a warning off
+    /// with a pragma. An exemption is an attribute with a justification or a scoped section of
+    /// <c>.editorconfig</c>.
+    /// </summary>
+    [Fact]
+    public void SourceFiles_OutsideTheMigrationsFolder_DoNotDisableWarningsWithPragma()
+    {
+        HandWrittenFiles()
+                .Where(predicate: file => File.ReadLines(path: file).Any(predicate: IsPragmaDisable))
                 .Select(selector: RepositoryFiles.Relative)
                 .ShouldBeEmpty();
     }
 
     /// <summary>
-    /// No source file of the solution switches a warning off with a pragma. An exemption is an attribute with a
-    /// justification or a scoped section of <c>.editorconfig</c>.
+    /// The migrations folder of the DAL project, the one place where generated code is allowed, holds only the
+    /// three kinds of file that EF Core scaffolds: a migration, its designer file and the one model snapshot. Any
+    /// other file there, in a folder below it too, would escape the code rules.
     /// </summary>
     [Fact]
-    public void SourceFiles_InTheSolution_DoNotDisableWarningsWithPragma()
+    public void MigrationsFolder_InTheDalProject_HoldsOnlyScaffoldedFiles()
     {
-        SourceFiles()
-                .Where(predicate: file => File.ReadLines(path: file).Any(predicate: IsPragmaDisable))
-                .Select(selector: RepositoryFiles.Relative)
-                .ShouldBeEmpty();
+        IReadOnlyList<string> names = MigrationsFolderFileNames();
+
+        names.Where(predicate: name => !IsScaffoldedName(name: name)).ShouldBeEmpty();
+        names.Count(predicate: name => ModelSnapshot().IsMatch(input: name)).ShouldBe(expected: 1);
     }
 
     /// <summary>
@@ -88,6 +106,8 @@ public sealed partial class SourceFileTests
                 .ShouldBe(expected: ["ResumeApiFactory.cs"]);
     }
 
+    private const string MigrationsFolder = "ResumeConstructor.Core.DAL/Migrations/";
+
     private static readonly string[] _generatedSuffixes = [".g.cs", ".g.i.cs", ".designer.cs", ".generated.cs"];
 
     private static readonly string[] _generatedMarks = ["<auto-generated", "<autogenerated"];
@@ -99,9 +119,51 @@ public sealed partial class SourceFileTests
         return RepositoryFiles.Find(directory: RepositoryFiles.SolutionDirectory, pattern: "*.cs");
     }
 
-    private static bool MentionsGeneratedCode(string file)
+    private static IEnumerable<string> HandWrittenFiles()
     {
-        return File.ReadAllText(path: file).Contains(value: "generated_code", comparisonType: StringComparison.Ordinal);
+        return SourceFiles().Where(predicate: file => !IsInMigrationsFolder(file: file));
+    }
+
+    private static bool IsInMigrationsFolder(string file)
+    {
+        string path = Path.GetRelativePath(relativeTo: RepositoryFiles.SolutionDirectory, path: file)
+                .Replace(oldChar: '\\', newChar: '/');
+        return path.StartsWith(value: MigrationsFolder, comparisonType: StringComparison.Ordinal)
+                && !path[MigrationsFolder.Length..].Contains(value: '/');
+    }
+
+    private static IReadOnlyList<string> MigrationsFolderFileNames()
+    {
+        string folder = Path.Combine(path1: RepositoryFiles.SolutionDirectory, path2: MigrationsFolder);
+        return
+        [
+            .. Directory.EnumerateFiles(path: folder, searchPattern: "*", searchOption: SearchOption.AllDirectories)
+                    .Select(selector: file => Path.GetRelativePath(relativeTo: folder, path: file)
+                            .Replace(oldChar: '\\', newChar: '/'))
+                    .Order(comparer: StringComparer.Ordinal),
+        ];
+    }
+
+    private static bool IsScaffoldedName(string name)
+    {
+        return ScaffoldedMigration().IsMatch(input: name) || ModelSnapshot().IsMatch(input: name);
+    }
+
+    private static IEnumerable<string> GeneratedCodeMentions(string file)
+    {
+        string section = "[]";
+        foreach (string line in File.ReadLines(path: file).Select(selector: line => line.Trim()))
+        {
+            if (line.StartsWith(value: '[') && line.EndsWith(value: ']'))
+            {
+                section = line;
+            }
+
+            if (line.Contains(value: "generated_code", comparisonType: StringComparison.OrdinalIgnoreCase))
+            {
+                yield return $"{RepositoryFiles.Relative(path: file)}: {section} {line}";
+            }
+        }
     }
 
     private static bool HasGeneratedName(string file)
@@ -153,4 +215,10 @@ public sealed partial class SourceFileTests
 
     [GeneratedRegex(":\\s*WebApplicationFactory<", RegexOptions.ExplicitCapture, 5000)]
     private static partial Regex FactorySubclass();
+
+    [GeneratedRegex("^[0-9]{14}_[A-Za-z0-9_]+(\\.Designer)?\\.cs$", RegexOptions.ExplicitCapture, 5000)]
+    private static partial Regex ScaffoldedMigration();
+
+    [GeneratedRegex("^[A-Za-z][A-Za-z0-9_]*ModelSnapshot\\.cs$", RegexOptions.ExplicitCapture, 5000)]
+    private static partial Regex ModelSnapshot();
 }

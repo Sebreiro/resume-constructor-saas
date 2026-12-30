@@ -44,6 +44,8 @@ The other layers (Application, Domain, DAL, Integration and their abstractions) 
 - [0001 Layer graph](docs/decisions/0001-layer-graph.md): the host, the abstractions and the allowed references.
 - [0002 Tests are integration tests](docs/decisions/0002-tests-are-integration-tests.md): behaviour is tested
   through the real host, not through isolated classes.
+- [0004 Scaffolded migrations are generated code](docs/decisions/0004-scaffolded-migrations-are-generated-code.md):
+  generated code is allowed only in the migrations folder of DAL, as the files EF Core scaffolds.
 
 ## Commands
 
