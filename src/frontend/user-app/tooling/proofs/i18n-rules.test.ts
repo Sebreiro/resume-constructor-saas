@@ -18,6 +18,7 @@ test(
     expect(result.diagnostics).toEqual([
       { file: "src/features/sample/translated-title.ts", code: "no-restricted-imports" },
       { file: "src/features/sample/translated-title.ts", code: "no-restricted-imports" },
+      { file: "src/features/sample/translated-title.ts", code: "no-restricted-syntax" },
     ]);
   },
 );
