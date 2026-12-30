@@ -7,16 +7,16 @@ const statusUrl = "/api/service-status";
 const testPageUrl = globalThis.location.href;
 
 /**
- * Restarts the mock worker on a page whose `mock` search parameter names a scenario, as a `?mock=` URL does, then
- * puts the test page's own URL back.
+ * Restarts the mock worker on a page whose address carries a `mock` search parameter, then puts the test page's own
+ * URL back. The worker reads no search parameter, so the value must change nothing.
  *
- * @param scenario - The value of the `mock` search parameter.
+ * @param value - The value of the `mock` search parameter.
  * @returns A promise that settles when the worker has started, or rejects with its start error.
  */
-const restartWithPageScenario = async (scenario: string): Promise<void> => {
+const restartOnPageWithMockParameter = async (value: string): Promise<void> => {
   await stopMockWorker();
   const pageUrl = new URL(testPageUrl);
-  pageUrl.searchParams.set("mock", scenario);
+  pageUrl.searchParams.set("mock", value);
   globalThis.history.replaceState(null, "", pageUrl);
   try {
     await startMockWorker();
@@ -45,42 +45,49 @@ const outcomeWithin = async (promise: Promise<unknown>, waitMs: number): Promise
   return Promise.race([settled, waited]);
 };
 
+/**
+ * Sends one status request and sees its status code and its JSON body.
+ *
+ * @param status - The expected status code.
+ * @param body - The expected JSON body.
+ * @returns The response, for a test that checks more of it.
+ */
+const expectStatusAnswer = async (status: number, body: unknown): Promise<Response> => {
+  const response = await fetch(statusUrl);
+
+  expect(response.status).toBe(status);
+  await expect(response.json()).resolves.toEqual(body);
+  return response;
+};
+
 afterEach(async () => {
   globalThis.history.replaceState(null, "", testPageUrl);
   await stopMockWorker().catch(() => undefined);
   await startMockWorker();
 });
 
-test("a page without a mock search parameter starts the worker with the ready scenario", async () => {
-  const response = await fetch(statusUrl);
-
-  expect(response.status).toBe(200);
-  await expect(response.json()).resolves.toEqual({ status: "Ready" });
+test("the worker starts with the ready scenario", async () => {
+  await expectStatusAnswer(200, { status: "Ready" });
 });
 
-test("the page's mock search parameter picks the scenario the worker starts with", async () => {
-  await restartWithPageScenario("failed");
+test("the worker reads no search parameter of the page and starts with the ready scenario", async () => {
+  await restartOnPageWithMockParameter("failed");
 
-  const response = await fetch(statusUrl);
+  await expectStatusAnswer(200, { status: "Ready" });
+});
 
-  expect(response.status).toBe(500);
+test("the applied failed scenario answers 500 with a problem-details body", async () => {
+  await applyMockScenario("failed");
+
+  const response = await expectStatusAnswer(500, failedProblem);
+
   expect(response.headers.get("Content-Type")).toBe("application/problem+json");
-  await expect(response.json()).resolves.toEqual(failedProblem);
 });
 
-test("the not-ready scenario on the page answers 200 with the status NotReady", async () => {
-  await expect(restartWithPageScenario("not-ready")).resolves.toBeUndefined();
+test("the applied not-ready scenario answers 200 with the status NotReady", async () => {
+  await applyMockScenario("not-ready");
 
-  const response = await fetch(statusUrl);
-
-  expect(response.status).toBe(200);
-  await expect(response.json()).resolves.toEqual({ status: "NotReady" });
-});
-
-test("the loading scenario on the page never answers", async () => {
-  await expect(restartWithPageScenario("loading")).resolves.toBeUndefined();
-
-  await expect(outcomeWithin(fetch(statusUrl), 300)).resolves.toBe("waiting");
+  await expectStatusAnswer(200, { status: "NotReady" });
 });
 
 /**
@@ -137,10 +144,6 @@ test("the failed scenario keeps server text and a trace id in its problem body",
 
   expect(failedProblem.status).toBe(500);
   expect(texts.filter((text) => text.trim() === "")).toEqual([]);
-});
-
-test("an unknown scenario on the page stops the start with an error", async () => {
-  await expect(restartWithPageScenario("nope")).rejects.toThrow('The page names the unknown mock scenario "nope".');
 });
 
 test("scenario calls without a running worker throw", async () => {

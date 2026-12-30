@@ -2,6 +2,12 @@
 
 Status: Accepted
 
+Note, 2026-12-30:
+[0002 Development and browser tests use the real backend](0002-dev-and-e2e-use-the-real-backend.md) replaces one
+statement of this record: that MSW answers the calls in development and in tests. MSW now answers them in the
+component tests only; in development and in the browser tests the calls go to the real backend. The rest of this
+record stands, and its text is left as it was written.
+
 ## Context
 
 Resume Constructor needs a browser client for a .NET backend. The frontend of the LangProj repository already has a

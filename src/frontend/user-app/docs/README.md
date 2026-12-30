@@ -7,15 +7,16 @@ in TypeScript and React. It calls the backend only through the generated API cli
 
 The app's first screen is the start screen at `/`. The page header holds the product name and the language select.
 The screen holds its title, one sentence that says what the product is, and one status line that reads the
-backend's service status. In development and in tests mocks answer the API calls.
+backend's service status. In development and in the browser tests the real backend answers the API calls, through
+the app's own origin. In the component tests mocks answer them.
 
 ## Structure
 
 The app's code is split into layers. A module's public API is its one root `index.ts`; code outside the module
 imports only that file.
 
-- `src/app/`: the app shell. `main.tsx` starts the translations, and the mock worker in development, and then
-  renders. `app.tsx` holds the providers and `router.tsx` the code-based route tree. `page-header.tsx` is the banner
+- `src/app/`: the app shell. `main.tsx` starts the translations and then renders; it loads no mock code.
+  `app.tsx` holds the providers and `router.tsx` the code-based route tree. `page-header.tsx` is the banner
   with the product name and the language select. `root-layout.tsx` puts the header above the `main` landmark, which
   sets the page padding and centres the 1120 px page box (`--box-w`) once for every screen. `query-client.ts` holds
   the TanStack Query client. Nothing imports the shell, so it has no `index.ts`.
@@ -26,13 +27,14 @@ imports only that file.
   (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
   module that imports the translation library.
 - `src/api/`: the api module, with the transport, the mutator, the typed errors, the query options and the mock
-  worker bootstrap. The generated client lives inside it, in `src/api/generated/`, and only the api module imports
-  it.
+  worker bootstrap of the component tests. The generated client lives inside it, in `src/api/generated/`, and only
+  the api module imports it.
 - `contract/`: the OpenAPI contract the client and the mocks are generated from. It holds `api.json`, the committed
   copy of the contract the backend publishes, written by `pnpm run contract:write`.
-- `public-dev/`: files that only the dev server serves, the MSW service worker script. The production build has no
-  public folder.
-- `e2e/`: Playwright browser tests and their fixtures, run on Chromium, Firefox and WebKit.
+- `public-dev/`: the MSW service worker script, served only to the component tests. The dev server and the
+  production build have no public folder.
+- `e2e/`: Playwright browser tests and their fixtures, run on Chromium, Firefox and WebKit. A run starts the backend
+  and the dev server itself, on ports 5081 and 5174, with a new SQLite file.
 - `tooling/`: the app's own check scripts, run by the package scripts, and their proofs.
 - `proofs/`: the known-bad and clean samples the tooling proofs run the checks against.
 - `docs/`: this page, the rules (`rules.md`), the rule matrix (`rule-matrix.md`) and the decision records.
@@ -49,15 +51,25 @@ Run each command in `src/frontend/user-app/`.
 | -------------------------------- | ------------------------------------------------------------------------------------------------- |
 | `pnpm install --frozen-lockfile` | Installs exactly the packages in the committed lockfile                                           |
 | `pnpm run browsers`              | Downloads Chromium, Firefox and WebKit with their system libraries                                |
-| `pnpm dev`                       | Starts the dev server on port 5173; MSW answers the API calls                                     |
+| `pnpm dev`                       | Starts the dev server on port 5173; it forwards `/api/` to the backend                            |
 | `pnpm run contract:write`        | Run while the backend runs in Development: writes the published contract into `contract/api.json` |
 | `pnpm run generate`              | Regenerates the client and mocks from `contract/`, and the MSW worker                             |
 | `pnpm run check:static`          | `pnpm check` without the component tests; the CI `static` job runs it                             |
 | `pnpm check`                     | Every check except the e2e tests, from the toolchain pins to the production bundle                |
+| `pnpm run test:e2e`              | The e2e tests on the three engines; the run starts the backend and the dev server itself          |
 | `pnpm check:full`                | `pnpm check`, then the e2e tests on the three engines                                             |
 
-`pnpm dev` needs no backend: the MSW worker answers every API call. CI runs the same package scripts, so a local
-run and a CI run check the same things.
+`pnpm dev` needs the backend on `http://localhost:5080`: the dev server forwards every request under `/api/` to
+it, so the page calls only its own origin, `http://localhost:5173`. To forward to another address, set the
+environment variable `BACKEND_URL` before `pnpm dev`. The [root README](../../../../README.md) has the command that
+starts the backend. A browser that opened the app while the dev server still served the mock worker can still hold
+that service worker: unregister it once in the browser's developer tools.
+
+The e2e tests do not use that backend. A run starts its own backend on port 5081 and its own dev server on port
+5174, with a new SQLite file in the temp folder, so it needs the .NET SDK and both ports free, and it never touches
+a developer's running programs or database.
+
+CI runs the same package scripts, so a local run and a CI run check the same things.
 
 ## CI
 
@@ -103,6 +115,9 @@ Each record states its context, the decision and its consequences.
 
 - [0001 Frontend stack](decisions/0001-frontend-stack.md): TypeScript, a Vite static SPA and React, with pnpm,
   orval, ky, TanStack Query, Zod, MSW, TanStack Router and CSS Modules, taken as one set from the LangProj frontend.
+- [0002 Development and browser tests use the real backend](decisions/0002-dev-and-e2e-use-the-real-backend.md):
+  the dev server forwards `/api/` to the backend, the browser tests start the backend and the dev server themselves
+  with a new SQLite file, and the mock worker runs only in the component tests.
 - [0003 Interface translations](decisions/0003-interface-translations.md): `i18next` with `react-i18next` behind the
   one module `src/shared/i18n/`, bundled JSON files with keys typed from English, and the language saved in the
   browser and kept out of the address.

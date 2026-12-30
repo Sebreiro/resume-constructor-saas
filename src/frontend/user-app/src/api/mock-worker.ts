@@ -1,8 +1,6 @@
 import type { SetupWorker } from "msw/browser";
-import { createMockScenarioHandler, isMockScenarioName, releaseHeldRequests } from "./mock-scenarios";
+import { createMockScenarioHandler, releaseHeldRequests } from "./mock-scenarios";
 import type { MockScenarioName } from "./mock-scenarios";
-
-const scenarioParameter = "mock";
 
 let runningWorker: SetupWorker | undefined;
 
@@ -16,12 +14,12 @@ const isForeignOrApi = (url: URL, appOrigin: string): boolean =>
 
 /**
  * Tells whether a network frame that the handlers do not answer must fail. An HTTP frame carries a `request`: every
- * request to another origin and every request to the API path fails, and the dev server's own module requests
+ * request to another origin and every request to the API path fails, and the test server's own module requests
  * (`/src/...`, `/@react-refresh`, `/@id/...`) pass through. MSW's built-in `"error"` strategy skips only requests
- * that look like static files, so it would fail the extension-less dev server paths; a callback is used instead,
- * and it throws because MSW's `defaults.error()` only prints the message. A WebSocket frame carries a `connection`:
- * a socket to the app's own host, such as the dev server's HMR socket or the test runner's socket, passes through,
- * and a socket to another host or to the API path fails. A frame of any other shape fails.
+ * that look like static files, so it would fail the extension-less module paths; a callback is used instead, and it
+ * throws because MSW's `defaults.error()` only prints the message. A WebSocket frame carries a `connection`: a
+ * socket to the page's own host, such as the test runner's socket, passes through, and a socket to another host or
+ * to the API path fails. A frame of any other shape fails.
  *
  * @param frameData - The `data` of the unhandled frame.
  * @returns `true` when the frame must fail.
@@ -36,14 +34,6 @@ export const mustBeMocked = (frameData: unknown): boolean => {
   return !(socketUrl instanceof URL) || isForeignOrApi(socketUrl, socketOrigin);
 };
 
-const scenarioOfPage = (): MockScenarioName => {
-  const name = new URLSearchParams(globalThis.location.search).get(scenarioParameter) ?? "ready";
-  if (!isMockScenarioName(name)) {
-    throw new Error(`The page names the unknown mock scenario "${name}".`);
-  }
-  return name;
-};
-
 const workerOrThrow = (): SetupWorker => {
   if (runningWorker === undefined) {
     throw new Error("The mock worker is not running; call startMockWorker first.");
@@ -52,17 +42,16 @@ const workerOrThrow = (): SetupWorker => {
 };
 
 /**
- * For the dev server and tests only. Starts the MSW service worker with the `ready` scenario, then applies the
- * scenario the page's `mock` search parameter names (`?mock=not-ready`, `?mock=loading`, `?mock=failed`). An API
- * request or a request to another origin that no handler answers fails, so nothing reaches a real backend. MSW and
- * the generated mocks are loaded with dynamic imports only, so the production bundle carries no mock code when
- * nothing calls this outside development. The worker script is `/mockServiceWorker.js`, which only the dev server
+ * For component tests only. Starts the MSW service worker with the `ready` scenario; it reads nothing from the
+ * page's address, and a test picks another scenario with {@link applyMockScenario}. An API request or a request to
+ * another origin that no handler answers fails, so no component test reaches a real backend. The app's entry never
+ * calls this: the dev server and the production build load no mock code, and MSW and the generated mocks are loaded
+ * with dynamic imports only. The worker script is `/mockServiceWorker.js`, which only the component test project
  * serves.
  *
  * @returns A promise that settles when the worker is active.
  */
 export const startMockWorker = async (): Promise<void> => {
-  const scenario = scenarioOfPage();
   const [{ setupWorker }, readyHandler] = await Promise.all([
     import("msw/browser"),
     createMockScenarioHandler("ready"),
@@ -78,13 +67,10 @@ export const startMockWorker = async (): Promise<void> => {
     },
   });
   runningWorker = worker;
-  if (scenario !== "ready") {
-    await applyMockScenario(scenario);
-  }
 };
 
 /**
- * For the dev server and tests only. Makes the running mock worker answer with one scenario until
+ * For component tests only. Makes the running mock worker answer with one scenario until
  * {@link resetMockScenarios} runs.
  *
  * @param name - The scenario: `ready`, `not-ready`, `loading` or `failed`.
@@ -96,8 +82,8 @@ export const applyMockScenario = async (name: MockScenarioName): Promise<void> =
 };
 
 /**
- * For the dev server and tests only. Drops every applied scenario, so the running mock worker answers with the
- * `ready` scenario again, and answers every request that the `loading` scenario still holds.
+ * For component tests only. Drops every applied scenario, so the running mock worker answers with the `ready`
+ * scenario again, and answers every request that the `loading` scenario still holds.
  */
 export const resetMockScenarios = (): void => {
   workerOrThrow().resetHandlers();
@@ -105,9 +91,10 @@ export const resetMockScenarios = (): void => {
 };
 
 /**
- * For tests only. Stops the running mock worker, so the page's requests go to the network again, and forgets it, so
- * {@link startMockWorker} can start a new one. It first answers every request that the `loading` scenario holds:
- * the stop of the MSW worker waits for every request the worker took, so a held request would keep it waiting.
+ * For component tests only. Stops the running mock worker, so the page's requests go to the network again, and
+ * forgets it, so {@link startMockWorker} can start a new one. It first answers every request that the `loading`
+ * scenario holds: the stop of the MSW worker waits for every request the worker took, so a held request would keep
+ * it waiting.
  *
  * @returns A promise that settles when the worker has stopped.
  */

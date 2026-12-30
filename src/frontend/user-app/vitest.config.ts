@@ -22,6 +22,7 @@ export default defineConfig({
       },
       {
         extends: "./vite.config.ts",
+        publicDir: "public-dev",
         optimizeDeps: {
           include: [
             "@faker-js/faker",

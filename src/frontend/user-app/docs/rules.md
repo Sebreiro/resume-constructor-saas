@@ -280,7 +280,8 @@ serves.
 Enforcement: [F-12](rule-matrix.md#f-12)
 
 The production bundle in `dist/` holds no mock code: no MSW worker script, no MSW browser setup and no faker. Mock
-code is loaded only by the dev server, through `public-dev/` and dynamic imports in development.
+code is loaded only by the component tests: their test project serves `public-dev/`, and their setup file starts
+the mock worker. The app's entry imports no mock code, so the dev server and the build load none.
 
 ## Backend calls
 
@@ -289,7 +290,8 @@ code is loaded only by the dev server, through `public-dev/` and dynamic imports
 Enforcement: [F-13](rule-matrix.md#f-13)
 
 The backend monitoring route is for backend monitoring only, so no frontend source file names it. No page in the e2e
-tests requests an origin other than the app's own; every API call there is answered by the mock.
+tests requests an origin other than the app's own;
+every API call there goes to the real backend through the app's own origin.
 
 ## Requests and errors
 
