@@ -1,13 +1,20 @@
 import { queryOptions } from "@tanstack/react-query";
+import {
+  getGetServiceStatusQueryKey,
+  getGetServiceStatusQueryOptions,
+} from "./generated/endpoints/service-status/service-status";
+import type { ServiceStatusResponseDto } from "./generated/model/service-status-response-dto.zod";
 
 /**
- * A skeleton, so the tests of the status query load and fail on their own assertions: it sends no request and
- * resolves a body that is not a service status. The next commit builds it on the generated client.
+ * The query options for the `getServiceStatus` operation, for `useQuery(serviceStatusQueryOptions())`. The operation
+ * has no parameter, so the options are the generated options and key alone. The query function sends the request
+ * through the api module's mutator, so the data is the validated status body, with the status `Ready` or `NotReady`,
+ * and the error is one of the api module's errors.
  *
- * @returns Query options that ask nothing.
+ * @returns The query key, the query function and the defaults of the generated client.
  */
 export const serviceStatusQueryOptions = () =>
   queryOptions({
-    queryKey: ["service-status-not-built"],
-    queryFn: () => Promise.resolve({ status: "NotBuilt" }),
+    ...getGetServiceStatusQueryOptions<ServiceStatusResponseDto, Error>(),
+    queryKey: getGetServiceStatusQueryKey(),
   });

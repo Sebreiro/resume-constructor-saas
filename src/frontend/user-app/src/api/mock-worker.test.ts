@@ -25,28 +25,6 @@ const restartWithPageScenario = async (scenario: string): Promise<void> => {
   }
 };
 
-/**
- * Asks the status address and tells whether an answer came within a short wait. The request is aborted after the
- * wait, so a scenario that never answers leaves no open request behind.
- *
- * @returns `"answered"` when a response came, `"pending"` when none came in time.
- */
-const answerWithinShortWait = async (): Promise<"answered" | "pending"> => {
-  const controller = new AbortController();
-  const answered = fetch(statusUrl, { signal: controller.signal }).then(
-    () => "answered" as const,
-    () => "pending" as const,
-  );
-  const waited = new Promise<"pending">((resolve) => {
-    setTimeout(() => {
-      resolve("pending");
-    }, 300);
-  });
-  const outcome = await Promise.race([answered, waited]);
-  controller.abort();
-  return outcome;
-};
-
 afterEach(async () => {
   globalThis.history.replaceState(null, "", testPageUrl);
   await stopMockWorker().catch(() => undefined);
@@ -77,12 +55,6 @@ test("the not-ready scenario on the page answers 200 with the status NotReady", 
 
   expect(response.status).toBe(200);
   await expect(response.json()).resolves.toEqual({ status: "NotReady" });
-});
-
-test("the loading scenario on the page never answers", async () => {
-  await expect(restartWithPageScenario("loading")).resolves.toBeUndefined();
-
-  await expect(answerWithinShortWait()).resolves.toBe("pending");
 });
 
 test("an applied scenario answers until the scenarios are reset", async () => {

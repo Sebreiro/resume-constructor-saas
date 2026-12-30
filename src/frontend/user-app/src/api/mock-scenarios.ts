@@ -1,10 +1,10 @@
 import type { RequestHandler } from "msw";
 
 /**
- * The names of the mock scenarios: `result` answers with the fixed greeting, `loading` never answers, and `failed`
- * answers with a 500 problem-details body.
+ * The names of the mock scenarios of the status operation: `ready` answers that the service is ready, `not-ready`
+ * that it is not, `loading` never answers, and `failed` answers with a 500 problem-details body.
  */
-export const mockScenarioNames = ["result", "loading", "failed"] as const;
+export const mockScenarioNames = ["ready", "not-ready", "loading", "failed"] as const;
 
 /**
  * For the dev server and tests only. The name of one mock scenario.
@@ -12,19 +12,25 @@ export const mockScenarioNames = ["result", "loading", "failed"] as const;
 export type MockScenarioName = (typeof mockScenarioNames)[number];
 
 /**
- * The fixed sample greeting of the `result` scenario, so the dev server and the tests see the same data on every run.
+ * The fixed body of the `ready` scenario, so the dev server and the tests see the same data on every run.
  */
-export const sampleGreeting = { greeting: "Hello, world!", mood: "Happy" } as const;
+export const readyServiceStatus = { status: "Ready" } as const;
 
 /**
- * The problem-details body of the `failed` scenario. Its `detail` stands for server text the screen must never show.
+ * The fixed body of the `not-ready` scenario.
+ */
+export const notReadyServiceStatus = { status: "NotReady" } as const;
+
+/**
+ * The problem-details body of the `failed` scenario. Its `title` and its `detail` stand for server text a screen
+ * must never show; its `traceId` is the one value of the body a screen may show.
  */
 export const failedProblem = {
   type: "https://tools.ietf.org/html/rfc9110#section-15.6.1",
-  title: "The greeting service failed.",
+  title: "The status service failed.",
   status: 500,
-  detail: "GreetingStore.Read threw InvalidOperationException at line 42.",
-  traceId: "00-sample-trace-00",
+  detail: "ServiceStatusReader.Read threw InvalidOperationException at line 42.",
+  traceId: "00-mock-trace-00",
 } as const;
 
 /**
@@ -42,21 +48,21 @@ export const isMockScenarioName = (name: string): name is MockScenarioName =>
  * MSW and the generated mocks are loaded with dynamic imports, so the production bundle carries no mock code.
  *
  * @param name - The scenario.
- * @returns The handler for the fake `getSampleGreeting` operation.
+ * @returns The handler for the `getServiceStatus` operation.
  */
 export const createMockScenarioHandler = async (name: MockScenarioName): Promise<RequestHandler> => {
-  const [{ HttpResponse, delay, http }, { getGetSampleGreetingMockHandler }] = await Promise.all([
+  const [{ HttpResponse, delay, http }, { getGetServiceStatusMockHandler }] = await Promise.all([
     import("msw"),
-    import("./generated/mocks/sample/sample.msw"),
+    import("./generated/mocks/service-status/service-status.msw"),
   ]);
   if (name === "loading") {
-    return getGetSampleGreetingMockHandler(async () => {
+    return getGetServiceStatusMockHandler(async () => {
       await delay("infinite");
-      return sampleGreeting;
+      return readyServiceStatus;
     });
   }
   if (name === "failed") {
-    const { path } = getGetSampleGreetingMockHandler().info;
+    const { path } = getGetServiceStatusMockHandler().info;
     return http.get(path, () =>
       HttpResponse.json(failedProblem, {
         status: failedProblem.status,
@@ -64,5 +70,5 @@ export const createMockScenarioHandler = async (name: MockScenarioName): Promise
       }),
     );
   }
-  return getGetSampleGreetingMockHandler(sampleGreeting);
+  return getGetServiceStatusMockHandler(name === "not-ready" ? notReadyServiceStatus : readyServiceStatus);
 };
