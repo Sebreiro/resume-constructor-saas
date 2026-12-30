@@ -47,6 +47,13 @@ const reportedAttribute = (name: string): InvalidTestCase<MessageId, []>["errors
   { messageId: "literalAttribute", data: { name } },
 ];
 
+/**
+ * The start of a sample component whose props are a flag, an optional text, or the translation function and a flag.
+ */
+const withFlag = "export const Sample = ({ flag }: { flag: boolean }) => ";
+const withText = "export const Sample = ({ text }: { text?: string }) => ";
+const withT = "export const Sample = ({ t, flag }: { t: (key: string) => string; flag: boolean }) => ";
+
 test("JSX text that holds a letter is reported", () => {
   run(
     [],
@@ -160,11 +167,53 @@ test("an identifier or a member expression as a child or as an attribute value p
   );
 });
 
-test("a string literal outside JSX, or inside an expression of a child, is not screen text for the rule", () => {
+test("a literal in a branch of a conditional or logical expression used as a JSX child is reported once", () => {
+  run(
+    [],
+    [
+      { code: `${withFlag}<h1>{flag ? "My resumes" : "Resumes"}</h1>;`, errors: reportedOnce("literalChild") },
+      { code: withText + "<h1>{text === undefined ? `Resumes` : text}</h1>;", errors: reportedOnce("literalChild") },
+      { code: `${withFlag}<p>{flag && "Saved"}</p>;`, errors: reportedOnce("literalChild") },
+      { code: `${withText}<p>{text ?? "Something failed"}</p>;`, errors: reportedOnce("literalChild") },
+      { code: `${withText}<p>{text || "No name"}</p>;`, errors: reportedOnce("literalChild") },
+      { code: `${withFlag}<p>{flag ? (flag ? "Both" : null) : null}</p>;`, errors: reportedOnce("literalChild") },
+    ],
+  );
+});
+
+test("a literal in a branch of a conditional or logical expression of a text attribute is reported once", () => {
+  run(
+    [],
+    [
+      {
+        code: `${withFlag}<input placeholder={flag ? "Name" : "New name"} />;`,
+        errors: reportedAttribute("placeholder"),
+      },
+      { code: `${withText}<input aria-label={text ?? "Your name"} />;`, errors: reportedAttribute("aria-label") },
+      { code: withFlag + "<img alt={flag && `My photo`} />;", errors: reportedAttribute("alt") },
+    ],
+  );
+});
+
+test("a literal with no letter, or a call, in a branch of a conditional or logical expression passes", () => {
+  run(
+    [
+      `${withText}<p>{text ?? "-"}</p>;`,
+      `${withT}<h1>{flag ? t("mine") : t("all")}</h1>;`,
+      `${withT}<input placeholder={flag ? t("name") : ""} />;`,
+    ],
+    [],
+  );
+});
+
+test("a literal outside JSX, in the test of a conditional or in another attribute is not screen text", () => {
   run(
     [
       'export const title = "My resumes";',
-      'export const Title = ({ isMine }: { isMine: boolean }) => <h1>{isMine ? "My resumes" : "Resumes"}</h1>;',
+      `${withText}<p>{text === "ready" ? text : null}</p>;`,
+      `${withText}<p>{text === "ready" && text}</p>;`,
+      `${withFlag}<span role={flag ? "status" : "alert"} />;`,
+      `${withFlag}<span data-tone={flag ? "ready" : "problem"} />;`,
     ],
     [],
   );
