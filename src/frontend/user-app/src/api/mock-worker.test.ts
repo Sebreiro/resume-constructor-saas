@@ -83,28 +83,43 @@ test("the loading scenario on the page never answers", async () => {
   await expect(outcomeWithin(fetch(statusUrl), 300)).resolves.toBe("waiting");
 });
 
-test("a reset of the scenarios answers the request that the loading scenario holds", async () => {
+/**
+ * Applies the loading scenario, sends one status request and sees that it is still waiting after a short wait.
+ *
+ * @returns The request that the scenario holds.
+ */
+const sendHeldRequest = async (): Promise<{ readonly held: Promise<Response> }> => {
   await applyMockScenario("loading");
   const held = fetch(statusUrl);
   await expect(outcomeWithin(held, 300)).resolves.toBe("waiting");
+  return { held };
+};
+
+/**
+ * Sees that a held request got its answer, the body of the ready scenario.
+ *
+ * @param held - The request that the loading scenario held.
+ */
+const expectReleased = async (held: Promise<Response>): Promise<void> => {
+  await expect(outcomeWithin(held, 2_000)).resolves.toBe("settled");
+  const response = await held;
+  await expect(response.json()).resolves.toEqual({ status: "Ready" });
+};
+
+test("a reset of the scenarios answers the request that the loading scenario holds", async () => {
+  const { held } = await sendHeldRequest();
 
   resetMockScenarios();
 
-  await expect(outcomeWithin(held, 2_000)).resolves.toBe("settled");
-  const response = await held;
-  await expect(response.json()).resolves.toEqual({ status: "Ready" });
+  await expectReleased(held);
 });
 
 test("a stop of the worker answers the held request and does not wait for it", async () => {
-  await applyMockScenario("loading");
-  const held = fetch(statusUrl);
-  await expect(outcomeWithin(held, 300)).resolves.toBe("waiting");
+  const { held } = await sendHeldRequest();
 
   await expect(outcomeWithin(stopMockWorker(), 2_000)).resolves.toBe("settled");
 
-  await expect(outcomeWithin(held, 2_000)).resolves.toBe("settled");
-  const response = await held;
-  await expect(response.json()).resolves.toEqual({ status: "Ready" });
+  await expectReleased(held);
 });
 
 test("an applied scenario answers until the scenarios are reset", async () => {
