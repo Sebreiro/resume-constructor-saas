@@ -6,7 +6,8 @@ what enforces it; the rules that no tool checks are listed once more under [Revi
 ## Layer graph
 
 A project is created by the first feature that needs it, with its `docs/README.md`. Today the solution holds the
-host, the HTTP layer and the HTTP contract.
+host, the HTTP layer, the application layer and the data access layer, each layer with its abstractions project.
+The domain project and the integration projects do not exist yet.
 
 | Project | May reference |
 |---------|---------------|
@@ -45,8 +46,12 @@ into the compiler and adds no assembly reference, so no project lists it.
 - Every project file is listed in the solution file. No project file references an assembly by its file, and the
   shared build files add no project reference other than the analyzer edge. Enforced by
   `ProjectDocumentationTests`.
+- Only DAL references an EF Core package, and only its provider class, `DatabaseProvider`, names the namespace
+  of the database engine; the test host factory is the one other file that names it. Every other layer reaches
+  stored data through the ports of `DAL.Abstractions`. Enforced by `PackageReferenceTests`.
 - The layers stay pure: Domain uses only the base class library, and Application uses no infrastructure type,
-  such as a database, HTTP or file-system type. Neither project exists yet; this is a review item.
+  such as a database, HTTP or file-system type. Application exists and Domain does not yet; this is a review
+  item.
 - Packages under `packages/` name nothing of the product.
 
 ## Type rules
@@ -56,7 +61,8 @@ into the compiler and adds no assembly reference, so no project lists it.
   `ContractTypeTests`.
 - An implementation project has one public type, its registration class, with an `AddXxx` extension method and,
   for the HTTP layer, a `UseXxx` one (`ApiRegistration.AddApi`, `ApiRegistration.UseApi`). Everything else is
-  `internal`.
+  `internal`. The one exception is the migration classes that EF Core scaffolds in DAL, which stay `public`; see
+  [0004 Scaffolded migrations are generated code](decisions/0004-scaffolded-migrations-are-generated-code.md).
 - A DTO is a class named `*Dto`; a DTO of the HTTP contract is named `*RequestDto` or `*ResponseDto`. It has no
   public setter and no public field, and its one public constructor takes every property. Enforced for the HTTP
   contract by `ContractTypeTests`.
@@ -130,7 +136,8 @@ No tool checks these rules yet, so a reviewer does:
 - the layer graph table matches the Allowed dependencies sections of the projects;
 - Domain uses only the base class library, and Application uses no infrastructure type;
 - an `.Abstractions` project other than the HTTP contract holds no behaviour;
-- an implementation project has exactly one public type, its registration class;
+- an implementation project has exactly one public type, its registration class, besides the scaffolded
+  migration classes of DAL;
 - entities, options classes and DTOs outside the HTTP contract follow the type rules;
 - no code other than `JsonContract.Configure` changes the JSON options;
 - no code uses the `DateTime` type or the static `TimeProvider.System`;

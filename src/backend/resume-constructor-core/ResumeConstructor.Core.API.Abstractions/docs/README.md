@@ -5,6 +5,11 @@
 The HTTP contract of the service: the request and response DTOs, their enums and the route constants in
 `ApiRoutes`. It is what a client of the API depends on, and the source the frontend's generated client will follow.
 
+| Route constant | Route | Contract types |
+|----------------|-------|----------------|
+| `ApiRoutes.Health` | `GET /health` | `HealthResponseDto`, `HealthCheckEntryResponseDto` and the enum `HealthCheckStatus`, in `Health/` |
+| `ApiRoutes.ServiceStatus` | `GET /api/service-status` | `ServiceStatusResponseDto` and the enum `ServiceReadiness`, in `ServiceStatus/` |
+
 ## Allowed dependencies
 
 None. The project references no other project and no package.
