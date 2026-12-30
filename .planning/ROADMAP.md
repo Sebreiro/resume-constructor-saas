@@ -186,7 +186,40 @@ new decision record that replaces that part, and brings the testing doc in line 
      the repository needs Docker. A new decision record, written in this phase, replaces the part of the
      backend's record 0002 and of its testing doc that starts PostgreSQL in a container for the tests, and
      says that the tests move to PostgreSQL in Phase 33.
-**Plans**: TBD
+**Plans**: 15 plans
+
+Plans:
+**Wave 1**
+- [ ] 01-01-PLAN.md — Status route through every backend layer, on EF Core and a SQLite file (wave 1)
+- [ ] 01-02-PLAN.md — The `shared/i18n` module and the language switcher (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 01-03-PLAN.md — The import rule F-38 and record 0003 for the interface translations (wave 2)
+- [ ] 01-04-PLAN.md — Documents of the new backend projects, the generated-code rule with record 0004, EF Core kept inside DAL (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 01-05-PLAN.md — The translation check F-37: every language has every text (wave 3)
+- [ ] 01-06-PLAN.md — Database start failure: one error line with the path, a non-zero exit, the migration chain (wave 3)
+- [ ] 01-07-PLAN.md — The backend publishes its OpenAPI document in Development (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 01-08-PLAN.md — CI: path filter, .NET in the e2e job, no containers, rule F-35 (wave 4)
+- [ ] 01-09-PLAN.md — Database health check and tags, the raw SQL ban, record 0003 for database tests (wave 4)
+- [ ] 01-10-PLAN.md — The committed contract copy, its write command and the compare test (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 01-11-PLAN.md — Client from the published contract; the sample feature leaves; rules F-11 and F-14 follow (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 01-12-PLAN.md — The start screen with its status line, and the page header (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 01-13-PLAN.md — Dev server and browser tests on the real backend, rules F-12 and F-13 (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 01-14-PLAN.md — The literal-text lint rule F-36 (wave 8)
+- [ ] 01-15-PLAN.md — Start steps in the root README, walked once on the default ports, and the repository-wide record (wave 8)
+
 **UI hint**: yes
 
 ### Phase 2: Accounts

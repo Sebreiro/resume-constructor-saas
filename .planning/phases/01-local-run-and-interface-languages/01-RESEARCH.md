@@ -371,7 +371,7 @@ webServer: [
   },
   {
     name: "app",
-    command: "pnpm exec vite --port 5174 --strictPort",
+    command: "vite --port 5174 --strictPort", // the tool itself: the run is started through pnpm, so node_modules/.bin is on PATH; never a pnpm inside a pnpm
     url: "http://localhost:5174/api/service-status",
     env: { <the proxy-target setting>: "http://localhost:5081" },
     reuseExistingServer: false,
@@ -793,32 +793,49 @@ proxy: { "/api/": { target: process.env["<SETTING>"] ?? "http://localhost:5080" 
 | A14 | The proxy snippet works as written; `changeOrigin` is not needed for `localhost` | Code Examples | A 4xx from the backend through the proxy; `AllowedHosts` is `*`, so unlikely |
 | A15 | Spanish plural keys: CLDR gives Spanish a `many` form besides `one` and `other` | Pattern 7 | `check:translations` "same keys" would be wrong for plurals; no plural text is in this phase |
 
-## Open Questions
+## Open Questions (RESOLVED)
+
+Every question below is settled for this run, on 2026-12-30. The plans of the phase build the resolutions; the plan
+named in each one holds the detail.
 
 1. **Which versions of the two translation packages are pinned**
    - What we know: the latest versions are five days old and the gate flags them; versions older than 30 days exist and were probed.
    - What's unclear: whether the owner prefers the latest.
    - Recommendation: pin 27.2.10 and 18.0.3, add a `QUESTIONS.md` entry.
+   - **RESOLVED:** `i18next` 27.2.10 and `react-i18next` 18.0.3 are pinned exactly: the newest versions older than 30 days. The latest ones are flagged only for being too new. No human checkpoint; the item is row 11 of `.planning/QUESTIONS.md`. Built by plan 01-02.
 
 2. **How Application and DAL get `IServiceCollection`, `IHostedService` and health check types**
    - What we know: `<FrameworkReference Include="Microsoft.AspNetCore.App" />` works in DAL and adds no package `[VERIFIED: spike]`; the API project already uses it.
    - What's unclear: whether the layer rules want Application to see ASP.NET Core types at all. The alternative is a new pin, which the decisions forbid without a record.
    - Recommendation: the framework reference in both; say so in each project's `docs/README.md` and in the repository-wide record; add a `QUESTIONS.md` entry.
+   - **RESOLVED:** `Application` and `DAL` use `<FrameworkReference Include="Microsoft.AspNetCore.App" />` and add no package for these types. Each project's `docs/README.md` (plan 01-04) and the repository-wide record (plan 01-15) say so; the item is row 12 of `.planning/QUESTIONS.md`. Built by plan 01-01.
 
 3. **The e2e host environment**
    - What we know: Development and Production both start; the document is served in Development only.
    - Recommendation: Development, because criterion 1 proves the documented start.
+   - **RESOLVED:** the backend that the e2e tests start runs in the Development environment. Built by plan 01-13.
 
 4. **The scaffolded migration class is `public`**
    - What we know: the build and the architecture tests did not object `[VERIFIED: spike]`; the docs say an implementation project has one public type.
    - Recommendation: keep the file as scaffolded and state the exception in record 0004.
+   - **RESOLVED:** the scaffolded migration class stays as scaffolded (`public`), and record 0004 states the exception. Scaffolded by plan 01-01; the record is written by plan 01-04.
 
 5. **Does the literal-text rule cover test files** (Pitfall 10)
    - Recommendation: no, with a matrix exemption row.
+   - **RESOLVED:** the rule covers production files only. Test files are exempt, with the matrix exemption row FX-33. Built by plan 01-14.
 
 6. **Old e2e database files in the temp folder**
    - What we know: the backend is killed hard, so nothing deletes its file on Windows while it runs.
    - Recommendation: leave them; CI machines are thrown away, and a file is about 100 KB.
+   - **RESOLVED:** old e2e database files in the temp folder are left alone. Built by plan 01-13.
+
+Two more points were settled for this run, although they were not listed as questions:
+
+7. **What "one error log line" means** (Pitfall 4)
+   - **RESOLVED:** the proof asserts exactly one log entry of the DAL's category that holds the full path, and a non-zero exit code. Lines that the host and the runtime add are not counted. Built by plan 01-06.
+
+8. **How descriptions are kept out of the OpenAPI document** (Pitfall 5)
+   - **RESOLVED:** a schema transformer clears them. Built by plan 01-07.
 
 ## Environment Availability
 
@@ -828,7 +845,7 @@ proxy: { "/api/": { target: process.env["<SETTING>"] ?? "http://localhost:5080" 
 | NuGet packages 10.0.16 on runtime 10.0.15 | The host and the tests | ✓ | runs `[VERIFIED: spike]` | — |
 | nuget.org | Restore of the new packages | ✓ | reached this session | — |
 | Node | Frontend | ✓ | 24.22.1, under `.local/tools/node/` | — |
-| pnpm | Frontend | ✓ as `corepack pnpm` (plain `pnpm` is not on PATH) | 12.15.0 | Scripts started by pnpm can call `pnpm` |
+| pnpm | Frontend | ✓ as `corepack pnpm`; plain `pnpm` is on PATH on this machine only since `corepack enable pnpm` was run in the local Node folder | 12.15.0 | Corrected: when this was measured a script started by pnpm could NOT call `pnpm` (plain `pnpm` was not on PATH inside a pnpm child); it can now only because of that one-time step on this machine. A command that must start on every machine calls the tool itself (`vite`, `orval`, `msw`), which pnpm finds in `node_modules/.bin`, or runs the steps of a script one by one with `corepack pnpm run <step>` |
 | npm registry | The two packages | ✓ | installed in 6 s | — |
 | Playwright browsers | Component tests, e2e | ✗ | — | `corepack pnpm exec playwright install chromium`; Firefox and WebKit in CI |
 | Symbolic links, child `pnpm` without a shell | Some tooling proofs | ✗ on Windows | — | Run single test files; CI runs the proofs |
@@ -877,7 +894,7 @@ Backend commands run from `src/backend/resume-constructor-core/`; frontend comma
 | A local ESLint rule | `corepack pnpm exec vitest run --project tooling tooling/eslint-rules/<rule>.test.ts` |
 | The translation check | `corepack pnpm exec vitest run --project tooling tooling/check-translations.test.ts` and `corepack pnpm run check:translations` |
 | A component or the i18n module | `corepack pnpm exec vitest run --project component <path>` (needs Chromium) |
-| Generated client | `corepack pnpm run generate` then `corepack pnpm run typecheck` |
+| Generated client | `corepack pnpm run generate:api`, then `corepack pnpm run generate:worker` (the two steps of the script `generate`, run one by one so that no pnpm starts a pnpm), then `corepack pnpm run typecheck` |
 | Docs of the app, the matrix | `corepack pnpm run format:check` and `corepack pnpm run check:matrix` |
 | One e2e file | `corepack pnpm exec playwright test e2e/<file> --project=chromium` |
 
