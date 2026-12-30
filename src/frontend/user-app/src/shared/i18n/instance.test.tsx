@@ -1,0 +1,133 @@
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { render } from "vitest-browser-react";
+import { I18nProvider, useTranslation } from "./i18n-provider";
+import { initI18n, setLanguage } from "./instance";
+
+const storageKey = "resume-constructor.language";
+
+const TraceLine = ({ traceId }: { readonly traceId: string }) => {
+  const { t } = useTranslation();
+  return <p>{t("request.traceId", { traceId })}</p>;
+};
+
+/**
+ * Renders the trace id text inside the module's provider.
+ *
+ * @param traceId - The trace id to show.
+ * @returns The render result with its locators.
+ */
+const renderTraceLine = (traceId: string) =>
+  render(
+    <I18nProvider>
+      <TraceLine traceId={traceId} />
+    </I18nProvider>,
+  );
+
+/**
+ * Makes one storage method throw, as a browser does when storage is blocked.
+ *
+ * @param method - The storage method that throws.
+ * @returns The spy on that method.
+ */
+const failStorage = (method: "getItem" | "setItem") =>
+  vi.spyOn(Storage.prototype, method).mockImplementation(() => {
+    throw new DOMException("The storage is not available.", "SecurityError");
+  });
+
+/**
+ * Sets the browser's language list for one test.
+ *
+ * @param tags - The language tags, the most wanted first.
+ * @returns The spy on the list.
+ */
+const setBrowserLanguages = (tags: readonly string[]) =>
+  vi.spyOn(window.navigator, "languages", "get").mockReturnValue(tags);
+
+beforeEach(async () => {
+  window.localStorage.removeItem(storageKey);
+  await initI18n("en");
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  window.localStorage.removeItem(storageKey);
+});
+
+test("the start shows the saved choice, whatever the browser list says", async () => {
+  window.localStorage.setItem(storageKey, "es");
+  setBrowserLanguages(["en-GB", "en"]);
+
+  await initI18n();
+  const screen = await renderTraceLine("00-trace-01");
+
+  await expect.element(screen.getByText("ID de seguimiento: 00-trace-01")).toBeVisible();
+  expect(document.documentElement.lang).toBe("es");
+});
+
+test("a saved value that is not an interface language falls back to the browser list", async () => {
+  window.localStorage.setItem(storageKey, "fr");
+  setBrowserLanguages(["es-MX", "en"]);
+
+  await initI18n();
+
+  expect(document.documentElement.lang).toBe("es");
+});
+
+test("a storage read that throws counts as no saved choice", async () => {
+  failStorage("getItem");
+  setBrowserLanguages(["es-MX", "en"]);
+
+  await expect(initI18n()).resolves.toBeUndefined();
+
+  expect(document.documentElement.lang).toBe("es");
+});
+
+test("setLanguage switches a rendered text at once, saves the choice and sets the lang attribute", async () => {
+  const screen = await renderTraceLine("00-trace-02");
+  const address = window.location.href;
+  await expect.element(screen.getByText("Trace ID: 00-trace-02")).toBeVisible();
+
+  await setLanguage("es");
+
+  await expect.element(screen.getByText("ID de seguimiento: 00-trace-02")).toBeVisible();
+  expect(window.localStorage.getItem(storageKey)).toBe("es");
+  expect(document.documentElement.lang).toBe("es");
+  expect(window.location.href).toBe(address);
+});
+
+test("a storage write that throws leaves the new language active and raises nothing", async () => {
+  const screen = await renderTraceLine("00-trace-03");
+  failStorage("setItem");
+
+  await expect(setLanguage("es")).resolves.toBeUndefined();
+
+  await expect.element(screen.getByText("ID de seguimiento: 00-trace-03")).toBeVisible();
+  expect(document.documentElement.lang).toBe("es");
+});
+
+test("the saved choice is still there after a new start", async () => {
+  setBrowserLanguages(["en"]);
+  await setLanguage("es");
+  await initI18n("en");
+  expect(document.documentElement.lang).toBe("en");
+
+  await initI18n();
+
+  expect(document.documentElement.lang).toBe("es");
+});
+
+test("the trace id text shows the id in both languages", async () => {
+  const screen = await renderTraceLine("4bf92f3577b34da6");
+  await expect.element(screen.getByText("Trace ID: 4bf92f3577b34da6")).toBeVisible();
+
+  await initI18n("es");
+
+  await expect.element(screen.getByText("ID de seguimiento: 4bf92f3577b34da6")).toBeVisible();
+});
+
+test("a value put into a text is shown as text, never as markup", async () => {
+  const screen = await renderTraceLine("<b>bold</b>");
+
+  await expect.element(screen.getByText("Trace ID: <b>bold</b>")).toBeVisible();
+  expect(screen.container.querySelector("b")).toBeNull();
+});
