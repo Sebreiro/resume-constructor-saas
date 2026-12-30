@@ -2,7 +2,8 @@ import type { RequestHandler } from "msw";
 
 /**
  * The names of the mock scenarios of the status operation: `ready` answers that the service is ready, `not-ready`
- * that it is not, `loading` never answers, and `failed` answers with a 500 problem-details body.
+ * that it is not, `loading` holds its request and never answers while the scenario is in place, and `failed` answers
+ * with a 500 problem-details body.
  */
 export const mockScenarioNames = ["ready", "not-ready", "loading", "failed"] as const;
 
@@ -33,6 +34,31 @@ export const failedProblem = {
   traceId: "00-mock-trace-00",
 } as const;
 
+const heldRequests = new Set<() => void>();
+
+/**
+ * Holds one request of the `loading` scenario.
+ *
+ * @returns A promise that settles only when {@link releaseHeldRequests} runs.
+ */
+const holdRequest = (): Promise<void> =>
+  new Promise((resolve) => {
+    heldRequests.add(resolve);
+  });
+
+/**
+ * For the dev server and tests only. Answers every request that the `loading` scenario holds, with the body of the
+ * `ready` scenario. The mock worker calls it when the scenarios are reset and before it stops, because the stop of
+ * the MSW worker waits until every request the worker took has its answer: a request held for ever would keep the
+ * stop waiting for ever, and nothing the page does to the request (an abort, a cancelled query) ends that wait.
+ */
+export const releaseHeldRequests = (): void => {
+  for (const release of heldRequests) {
+    release();
+  }
+  heldRequests.clear();
+};
+
 /**
  * Tells whether a text names a mock scenario.
  *
@@ -45,19 +71,20 @@ export const isMockScenarioName = (name: string): name is MockScenarioName =>
 /**
  * Builds the MSW handler of one scenario from the generated handler factory, with an override response. The generated
  * handler always answers 200, so the `failed` scenario answers on the generated handler's path with its own handler.
- * MSW and the generated mocks are loaded with dynamic imports, so the production bundle carries no mock code.
+ * The `loading` scenario holds each request until {@link releaseHeldRequests} runs. MSW and the generated mocks are
+ * loaded with dynamic imports, so the production bundle carries no mock code.
  *
  * @param name - The scenario.
  * @returns The handler for the `getServiceStatus` operation.
  */
 export const createMockScenarioHandler = async (name: MockScenarioName): Promise<RequestHandler> => {
-  const [{ HttpResponse, delay, http }, { getGetServiceStatusMockHandler }] = await Promise.all([
+  const [{ HttpResponse, http }, { getGetServiceStatusMockHandler }] = await Promise.all([
     import("msw"),
     import("./generated/mocks/service-status/service-status.msw"),
   ]);
   if (name === "loading") {
     return getGetServiceStatusMockHandler(async () => {
-      await delay("infinite");
+      await holdRequest();
       return readyServiceStatus;
     });
   }
