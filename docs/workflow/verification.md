@@ -48,9 +48,10 @@ there, because Prettier formats the app's docs and the rule matrix is a tool inp
 | Workflow | Runs on | Jobs |
 |----------|---------|------|
 | `backend` | Every pull request and every push to `main` | `fast`: build, architecture tests, analyzer tests with their coverage gate. `integration`: integration tests with the coverage gate of the product assemblies |
-| `frontend` | A pull request or a push to `main` that changes the app, its workflow and action files, or the workflow tests | `static`: `pnpm run check:static`. `component`: `pnpm run test:component`. `e2e`: `pnpm run test:e2e` on Chromium, Firefox and WebKit |
+| `frontend` | A pull request or a push to `main` that changes the app, its workflow and action files, the workflow tests, the backend solution folder, `global.json` or the `setup-dotnet` action | `static`: `pnpm run check:static`. `component`: `pnpm run test:component`. `e2e`: the `setup-dotnet` action builds the backend, then `pnpm run test:e2e` on Chromium, Firefox and WebKit |
 
-Every job has a timeout, read-only permissions and actions pinned to a commit.
+The `frontend` workflow also runs on a backend change because its browser tests start the real backend. Every job
+has a timeout, read-only permissions and actions pinned to a commit. No job uses a container or Docker.
 
 ## Local runs on Windows
 

@@ -357,7 +357,11 @@ The `frontend` workflow runs the app's own package scripts, so CI and a local ru
 `pnpm run check:static`, `pnpm run test:component`, and the e2e tests on Chromium, Firefox and WebKit in the same run
 with fail-fast off, so a failure on any one engine fails CI. It runs on a push to `main` and on pull
 requests when a file it depends on changes: its path filter covers the app folder, the workflow and action files
-the frontend workflow uses, and the backend workflow tests that the rule matrix cites. A
+the frontend workflow uses, and the backend workflow tests that the rule matrix cites. The browser tests start the
+real backend, so the path filter also covers the backend solution folder (`src/backend/resume-constructor-core/`),
+`global.json` and the `setup-dotnet` action, and the e2e job runs that action before the tests: it installs the .NET
+SDK of `global.json`, restores the backend in locked mode and builds it in Release. A
 newer push to a pull request cancels the older run. CI installs pnpm from `packageManager` and Node from
 `.node-version` and installs with the lockfile frozen, and every job has a timeout, read-only permissions, the pinned
-runner and actions pinned by commit SHA.
+runner and actions pinned by commit SHA. No job uses a container: no workflow file and no action file has a service
+container, a job container or a line that names Docker.
