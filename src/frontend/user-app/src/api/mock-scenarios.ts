@@ -8,12 +8,12 @@ import type { RequestHandler } from "msw";
 export const mockScenarioNames = ["ready", "not-ready", "loading", "failed"] as const;
 
 /**
- * For the dev server and tests only. The name of one mock scenario.
+ * For component tests only. The name of one mock scenario.
  */
 export type MockScenarioName = (typeof mockScenarioNames)[number];
 
 /**
- * The fixed body of the `ready` scenario, so the dev server and the tests see the same data on every run.
+ * The fixed body of the `ready` scenario, so the component tests see the same data on every run.
  */
 export const readyServiceStatus = { status: "Ready" } as const;
 
@@ -47,8 +47,8 @@ const holdRequest = (): Promise<void> =>
   });
 
 /**
- * For the dev server and tests only. Answers every request that the `loading` scenario holds, with the body of the
- * `ready` scenario. The mock worker calls it when the scenarios are reset and before it stops, because the stop of
+ * For component tests only. Answers every request that the `loading` scenario holds, with the body of the `ready`
+ * scenario. The mock worker calls it when the scenarios are reset and before it stops, because the stop of
  * the MSW worker waits until every request the worker took has its answer: a request held for ever would keep the
  * stop waiting for ever, and nothing the page does to the request (an abort, a cancelled query) ends that wait.
  */
@@ -58,15 +58,6 @@ export const releaseHeldRequests = (): void => {
   }
   heldRequests.clear();
 };
-
-/**
- * Tells whether a text names a mock scenario.
- *
- * @param name - The text to check, for example the page's `mock` search parameter.
- * @returns `true` when the text is one of {@link mockScenarioNames}.
- */
-export const isMockScenarioName = (name: string): name is MockScenarioName =>
-  mockScenarioNames.some((scenario) => scenario === name);
 
 /**
  * Builds the MSW handler of one scenario from the generated handler factory, with an override response. The generated
