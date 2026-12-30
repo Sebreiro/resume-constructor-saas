@@ -34,6 +34,23 @@ How to read an entry:
 | 16 | 1 | check | Frontend rule F-21 ("no test-only exception") now names one recorded exemption, FX-33: the literal-text lint rule does not cover test files. Accept, or apply the rule to test files too? | Accepted with the exemption row | small |
 | 17 | 1 | check | Firefox from Playwright does not start on the developer machine (`spawn UNKNOWN`), so the Firefox browser tests are proved by CI only. Worth fixing locally? | CI is the proof for Firefox | small |
 | 18 | 1 | check | Three prohibitions of the Phase 1 plans can only be confirmed by a person: no `EnsureCreated` call, no language loader or detector package, no sample or fake-contract file left. The verification and a search both found them kept. Confirm? | Kept; the phase is closed with the verification status "human needed" | small |
+| 19 | 2 | decision | Are accounts built on ASP.NET Core Identity, placed inside DAL behind a port, with one recorded exemption from the entity rule for the account entity? The research proposed a project `Integration.Identity` with its own context. | Yes, in DAL: EF Core stays in DAL and there is one migration chain | large |
+| 20 | 2 | decision | Is the account id a version 7 `Guid` made by the application? Every owner column of later phases carries it. | Yes | large |
+| 21 | 2 | decision | Are the account routes actions under `/api/account/` (`sign-up`, `sign-in`, `sign-out`, `session`, `verify-email`, `resend-verification`, `forgot-password`, `reset-password`, `language`)? | Yes | large |
+| 22 | 2 | decision | Does an error answer carry a `code` and a list of field errors, both as enums of the contract, beside `traceId`? Every later form uses this shape. | Yes; the contract rule and frontend rule F-14 change with it | large |
+| 23 | 2 | decision | Are e-mails sent from a stored queue on EF Core with one worker in the backend, not inside the request and not by a job library? | Yes; a row is taken by a conditional update, with no row locks | medium |
+| 24 | 2 | decision | Are the Data Protection keys kept in the database? | Yes, through the EF Core key store, a new package in DAL | medium |
+| 25 | 2 | decision | Is a required custom header with `SameSite=Lax` enough against cross-site requests, with no anti-forgery token? | Yes | medium |
+| 26 | 2 | input | The legal texts of the terms of service and of the privacy policy, in English and Spanish, with their version names | Draft pages `/terms` and `/privacy`, marked as drafts, version name from configuration | small |
+| 27 | 2 | decision | What is the minimum age, and is it asked at sign-up? | Not asked; the draft terms name 16 | small |
+| 28 | 2 | input | The mail provider, the sender name and the sender address. Until then no e-mail leaves the machine. | E-mails are written as files into `.local/mail/`; the SMTP adapter comes in Phase 34 | medium |
+| 29 | 2 | decision | May a user sign in before the address is verified? | No; sign-in waits for the verification, and a reset link also verifies | small |
+| 30 | 2 | decision | How long does a session last, and is there a "remember me" box? | 30 days sliding, always kept after the browser closes, no box; configuration | small |
+| 31 | 2 | decision | Password rules and abuse limits | 12 to 128 characters, no character classes; lockout after 5 failed tries for 5 minutes; rate limits per address; all configuration | small |
+| 32 | 2 | decision | Does a verification link or a reset link sign the user in? | No; the user signs in afterwards | small |
+| 33 | 2 | check | The links in e-mails carry the token in the fragment of the address (after `#`), so no log holds it. Accept, or use the query? | Fragment | small |
+| 34 | 2 | input | The wording of the three e-mails and of the account screens, in English and Spanish; e-mails are plain text | The run's drafts | small |
+| 35 | 2 | decision | Is a form library or a component library wanted before the dense forms? | None in Phase 2; decided again in Phase 4 | small |
 
 ## Answered
 
