@@ -186,7 +186,7 @@ new decision record that replaces that part, and brings the testing doc in line 
      the repository needs Docker. A new decision record, written in this phase, replaces the part of the
      backend's record 0002 and of its testing doc that starts PostgreSQL in a container for the tests, and
      says that the tests move to PostgreSQL in Phase 33.
-**Plans**: 12/15 plans executed
+**Plans**: 13/15 plans executed
 
 Plans:
 **Wave 1**
@@ -214,7 +214,7 @@ Plans:
 - [x] 01-12-PLAN.md — The start screen with its status line, and the page header (wave 6)
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 01-13-PLAN.md — Dev server and browser tests on the real backend, rules F-12 and F-13 (wave 7)
+- [x] 01-13-PLAN.md — Dev server and browser tests on the real backend, rules F-12 and F-13 (wave 7)
 
 **Wave 8** *(blocked on Wave 7 completion)*
 - [ ] 01-14-PLAN.md — The literal-text lint rule F-36 (wave 8)
@@ -879,7 +879,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
-| 1. Local run and interface languages | 12/15 | In Progress | - |
+| 1. Local run and interface languages | 13/15 | In Progress | - |
 | 2. Accounts | 0/TBD | Not started | - |
 | 3. Google sign-in | 0/TBD | Not started | - |
 | 4. Library core | 0/TBD | Not started | - |
