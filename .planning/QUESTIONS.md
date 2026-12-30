@@ -26,6 +26,8 @@ How to read an entry:
 | 8 | 1 | decision | Which Spanish variant and form of address? | One neutral `es`, informal "tú"; the texts are the run's drafts | small |
 | 9 | 1 | input | The design, the brand and the wording of the first screen | A placeholder start screen with the existing styles | small |
 | 10 | 1 | check | `pnpm dev` now needs the running backend, and the e2e tests start a real backend. Is that acceptable? | Yes; the mock worker stays only in the component tests | small |
+| 11 | 1 | decision | Which versions of the two translation packages are pinned? The newest ones were five days old and the package check flags anything that new. | `i18next` 27.2.10 and `react-i18next` 18.0.3, the newest versions older than 30 days | small |
+| 12 | 1 | decision | May the Application and DAL projects use the ASP.NET Core framework reference for service registration, hosted services and health checks, instead of new package pins? | Yes, with a note in each project doc and in the decision record | medium |
 
 ## Answered
 
