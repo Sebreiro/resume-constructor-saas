@@ -12,8 +12,8 @@ Set by the owner. All five parts are in v1:
 2. The AI features.
 3. Plans with a payment emulation.
 4. The real payment provider.
-5. The container images, the docker-compose run and the run on a Docker host. Until then the product is built and
-   checked on a local run without Docker.
+5. PostgreSQL, the container images, the docker-compose run and the run on a Docker host. Until then the product
+   is built and checked on a local run without Docker, on SQLite through Entity Framework Core.
 
 The pricing model is not fixed yet. The owner's starting idea is a free level, a cheap paid level for composing
 resumes without AI (bought once, or as a subscription), and a level with AI under fair-use limits, with no credits

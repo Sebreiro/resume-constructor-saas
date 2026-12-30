@@ -195,8 +195,8 @@ in minutes, with no copy-paste and no drift between copies.
   created by the first feature that needs them. The conventions come from two other repositories of the owner,
   KingdomZombies and LangProj (decision record 0001 in `docs/architecture/decisions/`).
 - **Markets.** EU and UK: GDPR, VAT, A4 paper. US and Canada: US Letter paper, US resume conventions, sales tax.
-- **Research.** `.planning/research/` holds six files (stack, features, architecture, pitfalls, browser or server, market and
-  pricing) and `SUMMARY.md`, which lists where they disagree. In short: no product read has a resume that follows
+- **Research.** `.planning/research/` holds six files (stack, features, architecture, pitfalls, browser or
+  server, market and pricing) and `SUMMARY.md`, which lists where they disagree. In short: no product read has a resume that follows
   a parent, a frozen copy of what was sent, a content compare, or an enforced block on unconfirmed AI content;
   half of the market exports no DOCX; the market's worst complaints are about billing.
 - **Lessons from the CLI tool worth keeping.** ATS parsers read a Word file with real heading styles more reliably
@@ -224,8 +224,8 @@ in minutes, with no copy-paste and no drift between copies.
 - **Deployment**: Docker images, and one docker-compose file that runs the whole project — the host must not
   matter.
 - **Sign-in**: Built into the product — so it works on any cloud provider.
-- **No Python at run time**: The model of the CLI tool is built again, its rules in TypeScript in the web app and its storage in C# — one stack to run and
-  maintain.
+- **No Python at run time**: The model of the CLI tool is built again, its rules in TypeScript in the web app
+  and its storage in C# — one stack to run and maintain.
 - **ATS**: The DOCX uses real Word styles and no tables or text boxes, and the designer changes only template
   settings — so every output stays readable by applicant tracking systems.
 - **Where the work runs**: The browser does all it can: it builds a resume from the library, draws the preview,
@@ -240,8 +240,9 @@ in minutes, with no copy-paste and no drift between copies.
 - **Languages**: English and Spanish interface at launch, all texts in translation files — more languages follow.
 - **Scope of v1**: A public launch with payments — strangers can sign up, build resumes, use the AI and pay.
 - **Build order**: The main features, then the AI features, then the plans with a payment emulation, then the
-  real payment provider, and last the container images, the docker-compose run and the run on a Docker host — the owner's order; the pricing model is tested with the emulation before a payment
-  service is connected.
+  real payment provider, and last PostgreSQL, the container images, the docker-compose run and the run on a
+  Docker host — the owner's order; the pricing model is tested with the emulation before a payment service is
+  connected.
 - **Repository rules**: Every change goes through a feature branch and a pull request that the owner merges; rules
   are enforced by tools; docs are tool-neutral; writing says "versions" (v1, v2, …).
 
