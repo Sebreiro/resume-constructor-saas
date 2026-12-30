@@ -1,5 +1,5 @@
 import type { SetupWorker } from "msw/browser";
-import { createMockScenarioHandler, isMockScenarioName } from "./mock-scenarios";
+import { createMockScenarioHandler, isMockScenarioName, releaseHeldRequests } from "./mock-scenarios";
 import type { MockScenarioName } from "./mock-scenarios";
 
 const scenarioParameter = "mock";
@@ -97,20 +97,23 @@ export const applyMockScenario = async (name: MockScenarioName): Promise<void> =
 
 /**
  * For the dev server and tests only. Drops every applied scenario, so the running mock worker answers with the
- * `ready` scenario again.
+ * `ready` scenario again, and answers every request that the `loading` scenario still holds.
  */
 export const resetMockScenarios = (): void => {
   workerOrThrow().resetHandlers();
+  releaseHeldRequests();
 };
 
 /**
  * For tests only. Stops the running mock worker, so the page's requests go to the network again, and forgets it, so
- * {@link startMockWorker} can start a new one.
+ * {@link startMockWorker} can start a new one. It first answers every request that the `loading` scenario holds:
+ * the stop of the MSW worker waits for every request the worker took, so a held request would keep it waiting.
  *
  * @returns A promise that settles when the worker has stopped.
  */
 export const stopMockWorker = async (): Promise<void> => {
   const worker = workerOrThrow();
   runningWorker = undefined;
+  releaseHeldRequests();
   await worker.stop();
 };

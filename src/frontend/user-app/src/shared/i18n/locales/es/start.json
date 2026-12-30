@@ -1,0 +1,9 @@
+{
+  "title": "Una biblioteca, muchos currículums",
+  "sentence": "Guarda tu experiencia en una sola biblioteca y crea en minutos un currículum adaptado a cada puesto.",
+  "status": {
+    "checking": "Verificando el servicio…",
+    "ready": "El servicio está listo.",
+    "notReady": "El servicio aún no está listo. Vuelve a intentarlo en un momento."
+  }
+}

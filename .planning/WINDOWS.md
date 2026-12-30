@@ -1,10 +1,10 @@
 ---
 schema_version: 1
-open_count: 1
+open_count: 0
 waived_count: 0
-fixed_count: 0
+fixed_count: 1
 total_count: 1
-last_updated: 2026-12-30T17:38:55.692Z
+last_updated: 2026-12-30T17:58:01.836Z
 ---
 
 # Broken Windows Ledger
@@ -15,7 +15,7 @@ last_updated: 2026-12-30T17:38:55.692Z
 
 | id | phase | kind | file | line | description | status | reason | recorded_at | resolved_at |
 |----|-------|------|------|------|-------------|--------|--------|-------------|-------------|
-| 1 | 01 | deviation | src/frontend/user-app/src/api/mock-worker.test.ts |  | Plan 01-11: the mock scenario loading (answers never) has no test; a test of it hangs the stop of the MSW worker | open |  | 2026-12-30T17:38:55.692Z |  |
+| 1 | 01 | deviation | src/frontend/user-app/src/api/mock-worker.test.ts |  | Plan 01-11: the mock scenario loading (answers never) has no test; a test of it hangs the stop of the MSW worker | fixed |  | 2026-12-30T17:38:55.692Z | 2026-12-30T17:58:01.836Z |
 
 ````json
 [
@@ -26,10 +26,10 @@ last_updated: 2026-12-30T17:38:55.692Z
     "file": "src/frontend/user-app/src/api/mock-worker.test.ts",
     "line": null,
     "description": "Plan 01-11: the mock scenario loading (answers never) has no test; a test of it hangs the stop of the MSW worker",
-    "status": "open",
+    "status": "fixed",
     "reason": "",
     "recorded_at": "2026-12-30T17:38:55.692Z",
-    "resolved_at": null,
+    "resolved_at": "2026-12-30T17:58:01.836Z",
     "milestone": null
   }
 ]

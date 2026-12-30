@@ -25,6 +25,26 @@ const restartWithPageScenario = async (scenario: string): Promise<void> => {
   }
 };
 
+/**
+ * Tells whether a promise settled within a wait.
+ *
+ * @param promise - The promise to watch, for example a request or the stop of the worker.
+ * @param waitMs - The wait in milliseconds.
+ * @returns `"settled"` when the promise resolved or rejected in time, `"waiting"` when it did not.
+ */
+const outcomeWithin = async (promise: Promise<unknown>, waitMs: number): Promise<"settled" | "waiting"> => {
+  const settled = promise.then(
+    () => "settled" as const,
+    () => "settled" as const,
+  );
+  const waited = new Promise<"waiting">((resolve) => {
+    setTimeout(() => {
+      resolve("waiting");
+    }, waitMs);
+  });
+  return Promise.race([settled, waited]);
+};
+
 afterEach(async () => {
   globalThis.history.replaceState(null, "", testPageUrl);
   await stopMockWorker().catch(() => undefined);
@@ -55,6 +75,51 @@ test("the not-ready scenario on the page answers 200 with the status NotReady", 
 
   expect(response.status).toBe(200);
   await expect(response.json()).resolves.toEqual({ status: "NotReady" });
+});
+
+test("the loading scenario on the page never answers", async () => {
+  await expect(restartWithPageScenario("loading")).resolves.toBeUndefined();
+
+  await expect(outcomeWithin(fetch(statusUrl), 300)).resolves.toBe("waiting");
+});
+
+/**
+ * Applies the loading scenario, sends one status request and sees that it is still waiting after a short wait.
+ *
+ * @returns The request that the scenario holds.
+ */
+const sendHeldRequest = async (): Promise<{ readonly held: Promise<Response> }> => {
+  await applyMockScenario("loading");
+  const held = fetch(statusUrl);
+  await expect(outcomeWithin(held, 300)).resolves.toBe("waiting");
+  return { held };
+};
+
+/**
+ * Sees that a held request got its answer, the body of the ready scenario.
+ *
+ * @param held - The request that the loading scenario held.
+ */
+const expectReleased = async (held: Promise<Response>): Promise<void> => {
+  await expect(outcomeWithin(held, 2_000)).resolves.toBe("settled");
+  const response = await held;
+  await expect(response.json()).resolves.toEqual({ status: "Ready" });
+};
+
+test("a reset of the scenarios answers the request that the loading scenario holds", async () => {
+  const { held } = await sendHeldRequest();
+
+  resetMockScenarios();
+
+  await expectReleased(held);
+});
+
+test("a stop of the worker answers the held request and does not wait for it", async () => {
+  const { held } = await sendHeldRequest();
+
+  await expect(outcomeWithin(stopMockWorker(), 2_000)).resolves.toBe("settled");
+
+  await expectReleased(held);
 });
 
 test("an applied scenario answers until the scenarios are reset", async () => {

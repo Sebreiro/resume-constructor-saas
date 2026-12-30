@@ -5,19 +5,22 @@
 `src/frontend/user-app/` is the browser app of Resume Constructor: a static single-page app, built by Vite, written
 in TypeScript and React. It calls the backend only through the generated API client in its api module.
 
-The app has no screen of its own yet: the root route shows the page shell with an empty page box. The api module
-reads the backend's service status through the generated client, answered by mocks in development and in tests.
+The app's first screen is the start screen at `/`. The page header holds the product name and the language select.
+The screen holds its title, one sentence that says what the product is, and one status line that reads the
+backend's service status. In development and in tests mocks answer the API calls.
 
 ## Structure
 
 The app's code is split into layers. A module's public API is its one root `index.ts`; code outside the module
 imports only that file.
 
-- `src/app/`: the app shell. `main.tsx` starts the mock worker in development and then renders, `app.tsx` holds
-  the providers, `router.tsx` the code-based route tree, `root-layout.tsx` the `main` landmark that sets the page
-  padding and centres the 1120 px page box (`--box-w`) once for every screen, and `query-client.ts` the TanStack
-  Query client. Nothing imports the shell, so it has no `index.ts`.
-- `src/features/<name>/`: one feature per folder. A feature reads data only through the api module.
+- `src/app/`: the app shell. `main.tsx` starts the translations, and the mock worker in development, and then
+  renders. `app.tsx` holds the providers and `router.tsx` the code-based route tree. `page-header.tsx` is the banner
+  with the product name and the language select. `root-layout.tsx` puts the header above the `main` landmark, which
+  sets the page padding and centres the 1120 px page box (`--box-w`) once for every screen. `query-client.ts` holds
+  the TanStack Query client. Nothing imports the shell, so it has no `index.ts`.
+- `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
+  reads data only through the api module.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.
 - `src/shared/i18n/`: the interface texts. It holds the translation files
   (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
