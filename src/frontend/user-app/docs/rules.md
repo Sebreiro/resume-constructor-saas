@@ -162,6 +162,16 @@ From outside a module, code imports a feature, a shared module or the api module
 (`@/shared/ui`, not `@/shared/ui/button`). Imports inside a module, and the api module's imports of the generated
 client, use exact file paths.
 
+### Only the shared i18n module imports the translation library
+
+Enforcement: [F-38](rule-matrix.md#f-38)
+
+Only the files of `src/shared/i18n/` import the translation library, the packages `i18next` and `react-i18next`, by
+name or by sub-path and in every form: an `import`, an `import type`, an `export … from` re-export and a dynamic
+`import()`. Every other file under `src/` reads its texts and switches the language through the exports of
+`@/shared/i18n`, so the keys stay typed, the app has one translation instance, and a change of the library touches
+one module.
+
 ## Components and functions
 
 The backend's member-body rules translate to TypeScript functions: function declarations, function expressions (class
