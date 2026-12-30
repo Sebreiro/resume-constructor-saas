@@ -14,8 +14,8 @@ namespace ResumeConstructor.Core.IntegrationTests.Persistence;
 
 /// <summary>
 /// Proofs on the real process of the host, which the in-process host cannot give: the exit code. The host is
-/// started as a child process in the Production environment, and its settings go into the environment of the
-/// child only.
+/// started as a child process in the Production environment, from the copy that the build puts beside the tests,
+/// and its settings go into the environment of the child only.
 /// </summary>
 public sealed class HostProcessTests
 {
@@ -99,6 +99,9 @@ public sealed class HostProcessTests
     private static ProcessStartInfo HostStartInfo()
     {
         string folder = AppContext.BaseDirectory;
+        string runtimeConfig = Path.Combine(path1: folder, path2: $"{HostName}.runtimeconfig.json");
+        File.Exists(path: runtimeConfig).ShouldBeTrue(
+                customMessage: $"The build did not copy the host beside the tests: {runtimeConfig} is missing.");
         var startInfo = new ProcessStartInfo
         {
             FileName = "dotnet",
@@ -108,25 +111,7 @@ public sealed class HostProcessTests
             UseShellExecute = false,
             CreateNoWindow = true,
         };
-        if (File.Exists(path: Path.Combine(path1: folder, path2: $"{HostName}.runtimeconfig.json")))
-        {
-            startInfo.ArgumentList.Add(item: Path.Combine(path1: folder, path2: $"{HostName}.dll"));
-            return startInfo;
-        }
-
-        DirectoryInfo configuration = Directory.GetParent(
-                path: folder.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
-                ?? throw new InvalidOperationException(message: $"{folder} has no configuration folder.");
-        string hostProject = Path.GetFullPath(
-                path: Path.Combine(path1: "..", path2: "..", path3: "..", path4: HostName),
-                basePath: configuration.FullName);
-        string[] arguments =
-                ["run", "--no-build", "--no-launch-profile", "--project", hostProject, "-c", configuration.Name];
-        foreach (string argument in arguments)
-        {
-            startInfo.ArgumentList.Add(item: argument);
-        }
-
+        startInfo.ArgumentList.Add(item: Path.Combine(path1: folder, path2: $"{HostName}.dll"));
         return startInfo;
     }
 
