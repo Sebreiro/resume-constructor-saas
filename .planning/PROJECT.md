@@ -195,7 +195,7 @@ in minutes, with no copy-paste and no drift between copies.
   created by the first feature that needs them. The conventions come from two other repositories of the owner,
   KingdomZombies and LangProj (decision record 0001 in `docs/architecture/decisions/`).
 - **Markets.** EU and UK: GDPR, VAT, A4 paper. US and Canada: US Letter paper, US resume conventions, sales tax.
-- **Research.** `.planning/research/` holds five files (stack, features, architecture, pitfalls, market and
+- **Research.** `.planning/research/` holds six files (stack, features, architecture, pitfalls, browser or server, market and
   pricing) and `SUMMARY.md`, which lists where they disagree. In short: no product read has a resume that follows
   a parent, a frozen copy of what was sent, a content compare, or an enforced block on unconfirmed AI content;
   half of the market exports no DOCX; the market's worst complaints are about billing.
@@ -217,22 +217,30 @@ in minutes, with no copy-paste and no drift between copies.
 
 - **Tech stack**: .NET 10 backend and a React single-page app — already in the repository, with code rules that
   the build and the checks enforce.
-- **Database**: PostgreSQL — the owner's choice.
+- **Database**: PostgreSQL in the shipped product — the owner's choice. Until the Docker phases the product
+  runs on SQLite through Entity Framework Core, because the development machine has no Docker; data access uses
+  nothing that only one database has, so the move is a provider switch.
 - **Cache**: Redis only if a cache is needed — no component without a need.
 - **Deployment**: Docker images, and one docker-compose file that runs the whole project — the host must not
   matter.
 - **Sign-in**: Built into the product — so it works on any cloud provider.
-- **No Python at run time**: The model of the CLI tool is built again in C# and React — one stack to run and
+- **No Python at run time**: The model of the CLI tool is built again, its rules in TypeScript in the web app and its storage in C# — one stack to run and
   maintain.
 - **ATS**: The DOCX uses real Word styles and no tables or text boxes, and the designer changes only template
   settings — so every output stays readable by applicant tracking systems.
-- **AI honesty**: Content the AI suggests that the user has not confirmed can never be released or exported — a
-  resume must not state something its owner did not approve.
+- **Where the work runs**: The browser does all it can: it builds a resume from the library, draws the preview,
+  builds the PDF and the DOCX, and runs the checks and the compare. The server stores data and files, calls the
+  AI, takes payments, and enforces only what it can see in the stored data — the owner's choice, to keep the
+  server load low. The rules of the model are written once, in the browser.
+- **AI honesty**: Content the AI suggests that the user has not confirmed is blocked from release and export by
+  the app, and the server refuses a release whose stored content still holds it — a resume must not state
+  something its owner did not approve. A user who changes the code in their own browser can get around a block
+  that runs there; this is accepted with the choice above.
 - **Privacy**: Resume data is personal data — EU and UK rules apply from launch.
 - **Languages**: English and Spanish interface at launch, all texts in translation files — more languages follow.
 - **Scope of v1**: A public launch with payments — strangers can sign up, build resumes, use the AI and pay.
 - **Build order**: The main features, then the AI features, then the plans with a payment emulation, then the
-  real payment provider — the owner's order; the pricing model is tested with the emulation before a payment
+  real payment provider, and last the container images, the docker-compose run and the run on a Docker host — the owner's order; the pricing model is tested with the emulation before a payment
   service is connected.
 - **Repository rules**: Every change goes through a feature branch and a pull request that the owner merges; rules
   are enforced by tools; docs are tool-neutral; writing says "versions" (v1, v2, …).
@@ -266,6 +274,9 @@ in minutes, with no copy-paste and no drift between copies.
 | The pricing model is worked out at the plans phase; the starting idea is a free level, a paid level without AI and a level with AI under fair use | The owner wants to brainstorm it with the research in hand | — Pending |
 | The free level starts from the one the pricing research proposes, and every limit is configuration | The emulation is there to change the numbers and watch what users do | — Pending |
 | PostgreSQL; Redis only if needed; Docker with docker-compose | The product must run on any host | — Pending |
+| The product is built on SQLite through Entity Framework Core and moves to PostgreSQL in the Docker phase | The owner's choice: the development machine has no Docker. Differences between the two databases and the PostgreSQL-only isolation layer are met late | — Pending |
+| Docker, docker-compose and the production run are built in the last phases, after the real payment provider | The owner's choice. Until then the product runs locally without Docker; a hosted run and backups exist only at the end | — Pending |
+| The browser does all it can (resolve, preview, PDF, DOCX, checks, compare); the server stores, calls the AI, takes payments and enforces what it can see | The owner's choice after the research in `CLIENT-SIDE.md`, to keep server load low. The research recommended keeping file building and the rules on the server; the owner accepts that paid outputs and the block on unconfirmed AI content built in the browser cannot be fully enforced | — Pending |
 | The AI provider and the payment provider are chosen when their phases are discussed | Research recommends a provider-neutral port for each | — Pending |
 | Codebase mapping was skipped at initialization | The foundation is one day old and its docs tree is kept accurate by tests | — Pending |
 | A fifth research file covers market and pricing | The owner asked for market research and pricing suggestions | — Pending |
@@ -288,4 +299,4 @@ This document evolves at phase transitions and milestone boundaries.
 4. Update Context with current state
 
 ---
-*Last updated: 2026-12-25 after requirements scoping*
+*Last updated: 2026-12-30 after the decision on where the work runs*

@@ -6,17 +6,28 @@ position or per job in minutes, with no copy-paste and no drift between copies.
 
 ## Build order
 
-Set by the owner. All four parts are in v1:
+Set by the owner. All five parts are in v1:
 
 1. The main features: accounts, library, resumes, constructor, outputs, versioning, applications, checks.
 2. The AI features.
 3. Plans with a payment emulation.
 4. The real payment provider.
+5. The container images, the docker-compose run and the run on a Docker host. Until then the product is built and
+   checked on a local run without Docker.
 
 The pricing model is not fixed yet. The owner's starting idea is a free level, a cheap paid level for composing
 resumes without AI (bought once, or as a subscription), and a level with AI under fair-use limits, with no credits
 shown to the user. It is worked out when the plans phase is discussed, so the requirements below fix only that
 plans and limits are configuration.
+
+## Where the work runs
+
+Set by the owner after the research in `.planning/research/CLIENT-SIDE.md`. The browser does all it can: it
+builds a resume from the library, draws the preview, builds the PDF and the DOCX, and runs the checks and the
+compare. The server stores data and files, calls the AI, takes payments, and enforces only what it can see in the
+stored data. So a limit or a block that runs in the browser (a paid output, the block on unconfirmed AI content)
+holds for the app as shipped, not against a user who changes the code in their own browser. Limits on what is
+stored (how many resumes and releases) and on AI use are enforced by the server.
 
 ## v1 Requirements
 
@@ -240,12 +251,93 @@ Which phases cover which requirements. Filled during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
+| ACCT-01 | Phase 2 | Pending |
+| ACCT-02 | Phase 2 | Pending |
+| ACCT-03 | Phase 2 | Pending |
+| ACCT-04 | Phase 2 | Pending |
+| ACCT-05 | Phase 2 | Pending |
+| ACCT-06 | Phase 3 | Pending |
+| ACCT-07 | Phase 4 | Pending |
+| ACCT-08 | Phase 2 | Pending |
+| ACCT-09 | Phase 20 | Pending |
+| ACCT-10 | Phase 20 | Pending |
+| LIB-01 | Phase 4 | Pending |
+| LIB-02 | Phase 11 | Pending |
+| LIB-03 | Phase 4 | Pending |
+| LIB-04 | Phase 4 | Pending |
+| LIB-05 | Phase 5 | Pending |
+| LIB-06 | Phase 5 | Pending |
+| LIB-07 | Phase 5 | Pending |
+| LIB-08 | Phase 5 | Pending |
+| LIB-09 | Phase 5 | Pending |
+| LIB-10 | Phase 5 | Pending |
+| LIB-11 | Phase 5 | Pending |
+| LIB-12 | Phase 19 | Pending |
+| LIB-13 | Phase 19 | Pending |
+| LIB-14 | Phase 19 | Pending |
+| RES-01 | Phase 6 | Pending |
+| RES-02 | Phase 6 | Pending |
+| RES-03 | Phase 8 | Pending |
+| RES-04 | Phase 8 | Pending |
+| RES-05 | Phase 9 | Pending |
+| RES-06 | Phase 9 | Pending |
+| RES-07 | Phase 17 | Pending |
+| RES-08 | Phase 11 | Pending |
+| RES-09 | Phase 12 | Pending |
+| RES-10 | Phase 11 | Pending |
+| RES-11 | Phase 6 | Pending |
+| RES-12 | Phase 6 | Pending |
+| CON-01 | Phase 7 | Pending |
+| CON-02 | Phase 13 | Pending |
+| CON-03 | Phase 7 | Pending |
+| OUT-01 | Phase 7 | Pending |
+| OUT-02 | Phase 10 | Pending |
+| OUT-03 | Phase 14 | Pending |
+| VER-01 | Phase 14 | Pending |
+| VER-02 | Phase 14 | Pending |
+| VER-03 | Phase 14 | Pending |
+| VER-04 | Phase 15 | Pending |
+| VER-05 | Phase 16 | Pending |
+| VER-06 | Phase 16 | Pending |
+| APP-01 | Phase 17 | Pending |
+| APP-02 | Phase 17 | Pending |
+| APP-03 | Phase 17 | Pending |
+| CHK-01 | Phase 18 | Pending |
+| CHK-02 | Phase 18 | Pending |
+| CHK-03 | Phase 18 | Pending |
+| CHK-04 | Phase 18 | Pending |
+| AI-01 | Phase 24 | Pending |
+| AI-02 | Phase 23 | Pending |
+| AI-03 | Phase 21 | Pending |
+| AI-04 | Phase 24 | Pending |
+| AI-05 | Phase 21 | Pending |
+| AI-06 | Phase 22 | Pending |
+| AI-07 | Phase 22 | Pending |
+| AI-08 | Phase 21 | Pending |
+| AI-09 | Phase 25 | Pending |
+| PLAN-01 | Phase 26 | Pending |
+| PLAN-02 | Phase 27 | Pending |
+| PLAN-03 | Phase 28 | Pending |
+| PLAN-04 | Phase 28 | Pending |
+| PLAN-05 | Phase 27 | Pending |
+| PLAN-06 | Phase 29 | Pending |
+| PLAN-07 | Phase 26 | Pending |
+| PLAN-08 | Phase 30 | Pending |
+| PLAN-09 | Phase 30 | Pending |
+| PAY-01 | Phase 31 | Pending |
+| PAY-02 | Phase 32 | Pending |
+| PAY-03 | Phase 32 | Pending |
+| I18N-01 | Phase 1 | Pending |
+| I18N-02 | Phase 12 | Pending |
+| OPS-01 | Phase 33 | Pending |
+| OPS-02 | Phase 34 | Pending |
+| OPS-03 | Phase 34 | Pending |
 
 **Coverage:**
 - v1 requirements: 81 total
-- Mapped to phases: 0
-- Unmapped: 81 ⚠️
+- Mapped to phases: 81
+- Unmapped: 0
 
 ---
 *Requirements defined: 2026-12-25*
-*Last updated: 2026-12-25 after initial definition*
+*Last updated: 2026-12-30 after the decision on where the work runs and the roadmap traceability*
