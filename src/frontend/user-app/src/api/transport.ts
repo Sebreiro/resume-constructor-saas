@@ -31,8 +31,8 @@ export const defaultTransportOptions: TransportOptions = {
 };
 
 /**
- * Calls the fetch function that is current at call time, so a fetch replaced after start-up, such as the MSW service
- * worker in development and tests, handles the request.
+ * Calls the fetch function that is current at call time, so a fetch replaced after start-up, such as the spy a
+ * component test puts on `fetch`, handles the request. The mock worker runs in the component tests only.
  */
 const currentFetch = (input: Request, init?: RequestInit): Promise<Response> => globalThis.fetch(input, init);
 
