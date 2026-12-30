@@ -30,6 +30,14 @@ const defaultExportConfigs = [
   "vitest.config.ts",
 ];
 
+/**
+ * The packages of the translation library, which only the shared i18n module imports.
+ */
+const translationLibraryPackages = ["i18next", "react-i18next"];
+
+const translationLibraryMessage =
+  "Import the translation API from @/shared/i18n: only that module imports the translation library.";
+
 const isPlugin = (value: unknown): value is ESLint.Plugin =>
   typeof value === "object" && value !== null && "rules" in value && "meta" in value;
 
@@ -292,6 +300,25 @@ export default defineConfig(
             {
               from: { element: { type: "generated" } },
               allow: { to: { element: { type: ["api", "generated"] } } },
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    name: "user-app/i18n-imports",
+    files: ["src/**/*.{ts,tsx}"],
+    ignores: ["src/shared/i18n/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: translationLibraryPackages.map((name) => ({ name, message: translationLibraryMessage })),
+          patterns: [
+            {
+              group: translationLibraryPackages.map((name) => `${name}/*`),
+              message: translationLibraryMessage,
             },
           ],
         },
