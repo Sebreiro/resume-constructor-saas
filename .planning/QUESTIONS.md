@@ -51,6 +51,17 @@ How to read an entry:
 | 33 | 2 | check | The links in e-mails carry the token in the fragment of the address (after `#`), so no log holds it. Accept, or use the query? | Fragment | small |
 | 34 | 2 | input | The wording of the three e-mails and of the account screens, in English and Spanish; e-mails are plain text | The run's drafts | small |
 | 35 | 2 | decision | Is a form library or a component library wanted before the dense forms? | None in Phase 2; decided again in Phase 4 | small |
+| 36 | 2 | decision | The Data Protection keys are stored in the database without encryption at rest (the framework warns at each first start). Are they to be encrypted with a key of the production host? | Not encrypted on the local run; decided with the production host (Phase 33 or 34) | medium |
+| 37 | 2 | decision | The password hash uses 220,000 iterations of PBKDF2-HMAC-SHA512, the count OWASP names on 2026-12-30; a sign-in costs about 0.1 s of processor time on the developer machine. Keep it? | 220,000 in configuration; an older hash is renewed at the next sign-in | small |
+| 38 | 2 | decision | A verification link can be used again inside its 24 hours; the second use changes nothing and answers success. Only the reset link is spent by use. Accept? | Yes | small |
+| 39 | 2 | decision | A locked account gets the same answer as the rate limit ("too many attempts", `429`), and the default sign-in limit per address equals the lockout tries, so one client cannot tell whether an address has an account. Probing from many addresses can still tell. Accept, or answer a locked account like a wrong password? | Same answer as the rate limit | small |
+| 40 | 2 | check | The lifetimes of the links and the lockout time are counted by the library on the system clock, not on the injected clock; this is a recorded exception to the time rule, and its tests wait in real time with short lifetimes. | Accepted and recorded | small |
+| 41 | 2 | decision | The account table leaves out the library's phone and second-factor columns; a later version adds them when a second factor is built. | Left out | small |
+| 42 | 2 | check | Every page gets a footer with links to the terms of service and the privacy policy, so a signed-in user can read both. Wanted? | Yes | small |
+| 43 | 2 | decision | Sign-up and reset have one password field with a "Show password" checkbox, and no "repeat the password" field. Accept? | Yes | small |
+| 44 | 2 | check | The product name in the header becomes a link to the start page, so the language select is no longer the first stop of the Tab key; focus moves to the page title after every move inside the app. Accept? | Yes | small |
+| 45 | 2 | decision | Sign-out asks no confirmation, and the start screen still has no call to action (the header links are the way in). Accept? | Yes | small |
+| 46 | 2 | input | The stand-in legal texts state facts: one cookie, no tracking, what is stored, minimum age 16. A later phase that stores more or sets another cookie must change them. Final texts from the owner | The drafts, marked as drafts on the pages | small |
 
 ## Answered
 
