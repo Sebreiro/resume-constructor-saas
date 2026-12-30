@@ -5,6 +5,7 @@ using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -188,7 +189,58 @@ public sealed class DatabaseStartupTests
         services.ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// In the Development environment the settings of the host name the database file of the local run. From the
+    /// project folder of the host, which is the content root of <c>dotnet run</c>, the path is the file
+    /// <c>.local/data/resume-constructor.db</c> under the repository root. The builder is never built, so no
+    /// host starts and no file is made.
+    /// </summary>
+    [Fact]
+    public void CreateBuilder_Development_NamesTheLocalDatabaseFile()
+    {
+        WebApplicationBuilder builder = WebApplication.CreateBuilder(options: new WebApplicationOptions
+        {
+            EnvironmentName = Environments.Development,
+            ContentRootPath = RepositoryRoot.PathOf(relativePath: HostProjectPath),
+        });
+        using ConfigurationManager configuration = builder.Configuration;
+
+        string? configuredPath = configuration[key: "Database:Path"];
+
+        configuredPath.ShouldNotBeNull();
+        var file = DatabaseFile.Resolve(
+                configuredPath: configuredPath,
+                contentRootPath: builder.Environment.ContentRootPath);
+        file.FullPath.ShouldBe(expected: RepositoryRoot.PathOf(relativePath: LocalDatabasePath));
+    }
+
+    /// <summary>
+    /// A database path that is empty or only white space is a missing setting, not a path: the registration of
+    /// the data access layer fails, the failure names the setting, and nothing is registered. Without this the
+    /// content root itself would be taken for the database file.
+    /// </summary>
+    /// <param name="configuredPath">The value of the setting.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    public void AddDal_BlankDatabasePath_NamesTheSetting(string configuredPath)
+    {
+        var services = new ServiceCollection();
+        IConfigurationRoot configuration = new ConfigurationBuilder()
+                .AddInMemoryCollection(
+                        initialData: [new KeyValuePair<string, string?>(key: "Database:Path", value: configuredPath)])
+                .Build();
+
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(actual: () =>
+                services.AddDal(configuration: configuration, contentRootPath: Path.GetTempPath()));
+
+        exception.Message.ShouldContain(expected: "Database:Path");
+        services.ShouldBeEmpty();
+    }
+
     private const string DalNamespace = "ResumeConstructor.Core.DAL";
+    private const string HostProjectPath = "src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot";
+    private const string LocalDatabasePath = ".local/data/resume-constructor.db";
     private const int DatabaseUnavailableEventId = 2000;
 
     private sealed class TempFolder : IDisposable

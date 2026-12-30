@@ -84,7 +84,10 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
   database: it takes the factory of the context from the services of its host and asks the migrator of EF Core
   for the target `Migration.InitialDatabase`.
 - The tests in `Persistence/` prove the start-up step, the exit code of the real process, the migration chain
-  down and up again, and the banned-API entries for raw SQL.
+  down and up again, and the banned-API entries for raw SQL. They also prove that the database path has a default
+  in the Development environment only: one test reads the settings of the host for Development without building
+  a host, so the database of a local run is never opened, and one starts the real process in Production with no
+  path and expects it to end.
 
 ## Answers of external providers
 

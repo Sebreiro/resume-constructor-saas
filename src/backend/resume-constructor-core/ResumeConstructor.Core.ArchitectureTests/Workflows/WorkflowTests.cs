@@ -144,10 +144,10 @@ public sealed partial class WorkflowTests
 
     /// <summary>
     /// The frontend entry workflow runs on a push to <c>main</c> and on pull requests, both limited to the same
-    /// paths: the app, the frontend workflows, the actions they use, these workflow tests, which the frontend
-    /// rule matrix cites, and what the e2e tests start the real backend from: the backend solution folder,
-    /// <c>global.json</c> and the .NET setup action. Like the backend entry workflow, it cancels the older run of
-    /// a pull request.
+    /// paths: the app, the frontend workflows, the actions they use, and what the e2e tests start the real
+    /// backend from: the backend solution folder, <c>global.json</c> and the .NET setup action. The solution
+    /// folder also holds these workflow tests, which the frontend rule matrix cites, so they have no entry of
+    /// their own. Like the backend entry workflow, it cancels the older run of a pull request.
     /// </summary>
     [Fact]
     public void FrontendWorkflow_Entry_HasTriggersPathFilterAndConcurrency()
@@ -258,7 +258,6 @@ public sealed partial class WorkflowTests
         ".github/workflows/frontend-*.yml",
         ".github/actions/setup-frontend/**",
         ".github/actions/upload-results/**",
-        "src/backend/resume-constructor-core/ResumeConstructor.Core.ArchitectureTests/Workflows/**",
         "src/backend/resume-constructor-core/**",
         "global.json",
         ".github/actions/setup-dotnet/**",

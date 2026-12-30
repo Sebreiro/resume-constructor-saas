@@ -43,6 +43,11 @@ service collection, of hosted services and of health checks.
 - Data is read and written through EF Core queries only. Raw SQL through EF Core and `EnsureCreated` are banned
   API (`RS0030`), also in a migration; the [build policy files](../../build/README.md) list the entries and the
   test that proves them.
+- The path of the database file comes from the setting `Database:Path` only; the layer has no default of its own.
+  A value that is missing, empty or only white space fails `AddDal` with an error that names the setting, so the
+  host does not start. The host gives the setting a default in the Development environment only, as the
+  [host's docs](../../ResumeConstructor.Core.CompositionRoot/docs/README.md) state. `DatabaseStartupTests` and
+  `HostProcessTests` in the integration tests enforce this.
 - The migrations are applied at every start of the host, in every environment, before the first request. A start
   that cannot migrate fails. When the file cannot be made or opened, one error line names its full path first.
 - The layer's log messages are source-generated in `DalLog`, each with a fixed event id. The error line of a
