@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Hosting;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
@@ -150,6 +152,27 @@ public sealed class ApiContractTests
         described.ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// No operation holds a summary or a description, and neither does a parameter or a request body, so no code
+    /// comment reaches the document through an operation. The one text of an operation is the description that
+    /// OpenAPI requires of every answer, and it is the standard reason phrase of the status code.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetOpenApiDocument_Development_HasNoOperationText()
+    {
+        JsonObject document = await GetDocumentAsync();
+
+        JsonObject[] operations =
+        [
+            .. Descend(root: document, names: ["paths"]).SelectMany(selector: path => Operations(pathItem: path.Value)),
+        ];
+
+        operations.ShouldNotBeEmpty();
+        operations.SelectMany(selector: TextMembers).ShouldBeEmpty();
+        operations.SelectMany(selector: AnswersWithOtherText).ShouldBeEmpty();
+    }
+
     private const string DocumentPath = "/openapi/v1.json";
     private const string DocumentTitle = "Resume Constructor API";
     private const string ProductPathPrefix = "/api/";
@@ -212,6 +235,57 @@ public sealed class ApiContractTests
         return node is JsonObject item
                 ? item.SelectMany(selector: member => Objects(node: member.Value)).Prepend(element: item)
                 : [];
+    }
+
+    private static IEnumerable<JsonObject> Operations(JsonNode? pathItem)
+    {
+        return pathItem is JsonObject members
+                ? members.Select(selector: member => member.Value)
+                        .OfType<JsonObject>()
+                        .Where(predicate: member => member.ContainsKey(propertyName: "responses"))
+                : [];
+    }
+
+    private static IEnumerable<string> TextMembers(JsonObject operation)
+    {
+        IEnumerable<JsonObject> parameters = operation["parameters"] is JsonArray items
+                ? items.OfType<JsonObject>()
+                : [];
+        IEnumerable<JsonObject> bodies = operation["requestBody"] is JsonObject body ? [body] : [];
+        return parameters.Concat(second: bodies)
+                .Prepend(element: operation)
+                .SelectMany(selector: item => item.Select(selector: member => member.Key))
+                .Where(predicate: IsTextKeyword);
+    }
+
+    private static bool IsTextKeyword(string name)
+    {
+        return IsKeyword(name: name, keyword: "summary") || IsKeyword(name: name, keyword: "description");
+    }
+
+    private static IEnumerable<string> AnswersWithOtherText(JsonObject operation)
+    {
+        return Descend(root: operation, names: ["responses"])
+                .Select(selector: answer => new
+                {
+                    StatusCode = answer.Key,
+                    Text = answer.Value?["description"]?.GetValue<string>(),
+                })
+                .Where(predicate: answer => !IsReasonPhrase(statusCode: answer.StatusCode, text: answer.Text))
+                .Select(selector: answer => $"{answer.StatusCode}: {answer.Text}");
+    }
+
+    private static bool IsReasonPhrase(string statusCode, string? text)
+    {
+        bool isNumber = int.TryParse(
+                s: statusCode,
+                style: NumberStyles.None,
+                provider: CultureInfo.InvariantCulture,
+                result: out int code);
+        return isNumber && string.Equals(
+                a: text,
+                b: ReasonPhrases.GetReasonPhrase(statusCode: code),
+                comparisonType: StringComparison.Ordinal);
     }
 
     private static void CollectDescribed(JsonNode? node, string pointer, bool isPropertyMap, List<string> described)
