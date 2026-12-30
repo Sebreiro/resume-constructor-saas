@@ -60,7 +60,7 @@ coverage:
     requirement: "I18N-01"
     verification:
       - kind: other
-        ref: "the walk of the README steps on the default ports: dotnet run --project src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot and corepack pnpm dev, then GET http://localhost:5173/api/service-status answered 200 {\"status\":\"Ready\"} after 6 s"
+        ref: "the walk of the README steps on the default ports: dotnet run --project src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot and corepack pnpm dev, then GET http://localhost:5173/api/service-status answered 200 with the status Ready after 6 s"
         status: pass
       - kind: other
         ref: "grep -c 'localhost:5173' README.md (2); grep -c 'BACKEND_URL' README.md (1); the only line that names Docker, a container or a database server is the one that says none is needed"
@@ -297,6 +297,17 @@ None - no external service configuration required.
   same two commands.
 - Record 0003 is the place a later phase reads before it adds a route, changes the contract or adds a text.
 - Open: the owner's walk in a browser, and the heading of plan 14 named above.
+
+## Self-Check: PASSED
+
+- The 1 created and the 5 changed files of this summary exist in the worktree.
+- The two task commits `551fa71` and `4b9d42a` are ancestors of HEAD.
+- `check evaluation-scope --plan 01-15 --commits-only` resolves the plan's commits on this branch.
+- The coverage block is read by `uat classify-coverage`: 4 deliverables, each presented to a person.
+- The acceptance criteria of both tasks were run again after the last task commit and hold.
+- `STATE.md`, `ROADMAP.md` and `REQUIREMENTS.md` are unchanged: the plan's commits change the six doc paths and
+  this summary.
+- No listener on ports 5080 and 5173 after the last commit.
 
 ---
 *Phase: 01-local-run-and-interface-languages*
