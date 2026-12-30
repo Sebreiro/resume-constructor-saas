@@ -1,7 +1,9 @@
 using System;
+using System.IO;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
@@ -12,7 +14,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 /// constructing a plain <c>WebApplicationFactory</c> and using a <c>TestServer</c> directly, and an architecture
 /// test allows no other factory class, so every test host is built the same way. The host runs in the Development
 /// environment unless another one is given. A test passes a setting to the host through <c>UseSetting</c> on a
-/// derived host and does not change the environment variables of the test process.
+/// derived host and does not change the environment variables of the test process. Every factory has a temp
+/// folder of its own, and every host it builds gets a new database file in that folder, which the host makes and
+/// migrates at its start. The folder is deleted when the factory is disposed.
 /// </summary>
 internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
 {
@@ -23,18 +27,37 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
     {
         _environment = environment ?? Environments.Development;
         _testServices = testServices;
+        _databaseFolder = Directory.CreateTempSubdirectory(prefix: DatabaseFolderPrefix).FullName;
     }
 
     /// <inheritdoc />
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment(environment: _environment);
+        builder.UseSetting(
+                key: DatabasePathKey,
+                value: Path.Combine(path1: _databaseFolder, path2: $"{Guid.NewGuid():N}.db"));
         if (_testServices is not null)
         {
             builder.ConfigureTestServices(servicesConfiguration: _testServices);
         }
     }
 
+    /// <inheritdoc />
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing: disposing);
+        if (disposing)
+        {
+            SqliteConnection.ClearAllPools();
+            Directory.Delete(path: _databaseFolder, recursive: true);
+        }
+    }
+
+    private const string DatabasePathKey = "Database:Path";
+    private const string DatabaseFolderPrefix = "resume-constructor-tests-";
+
     private readonly string _environment;
     private readonly Action<IServiceCollection>? _testServices;
+    private readonly string _databaseFolder;
 }

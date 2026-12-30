@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\ResumeConstructor.Core.Application.Abstractions\ResumeConstructor.Core.Application.Abstractions.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.DAL.Abstractions\ResumeConstructor.Core.DAL.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

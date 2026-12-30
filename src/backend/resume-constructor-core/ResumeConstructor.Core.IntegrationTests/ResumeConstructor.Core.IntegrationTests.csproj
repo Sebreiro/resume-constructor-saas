@@ -15,5 +15,7 @@
     <ProjectReference Include="..\ResumeConstructor.Core.API\ResumeConstructor.Core.API.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.API.Abstractions\ResumeConstructor.Core.API.Abstractions.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.CompositionRoot\ResumeConstructor.Core.CompositionRoot.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.DAL\ResumeConstructor.Core.DAL.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.DAL.Abstractions\ResumeConstructor.Core.DAL.Abstractions.csproj" />
   </ItemGroup>
 </Project>
