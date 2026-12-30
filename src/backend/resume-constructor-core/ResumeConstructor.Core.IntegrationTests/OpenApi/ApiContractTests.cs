@@ -136,6 +136,24 @@ public sealed class ApiContractTests
     }
 
     /// <summary>
+    /// A number is typed as a number: the <c>status</c> of ProblemDetails is an integer or null, with no string
+    /// alternative and no pattern for a number written as a string.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetOpenApiDocument_Development_TypesNumbersAsNumbers()
+    {
+        JsonObject document = await GetDocumentAsync();
+
+        JsonObject status = Descend(
+                root: document,
+                names: ["components", "schemas", "ProblemDetails", "properties", "status"]);
+
+        Strings(node: status["type"]).ShouldBe(expected: ["null", "integer"], ignoreOrder: true);
+        status["pattern"].ShouldBeNull();
+    }
+
+    /// <summary>
     /// No schema under <c>components</c> holds a description, so no code comment reaches the document.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
