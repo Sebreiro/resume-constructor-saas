@@ -19,7 +19,7 @@ export const sampleGreeting = { greeting: "Hello, world!", mood: "Happy" } as co
 /**
  * The problem-details body of the `failed` scenario. Its `detail` stands for server text the screen must never show.
  */
-export const sampleProblem = {
+export const failedProblem = {
   type: "https://tools.ietf.org/html/rfc9110#section-15.6.1",
   title: "The greeting service failed.",
   status: 500,
@@ -58,8 +58,8 @@ export const createMockScenarioHandler = async (name: MockScenarioName): Promise
   if (name === "failed") {
     const { path } = getGetSampleGreetingMockHandler().info;
     return http.get(path, () =>
-      HttpResponse.json(sampleProblem, {
-        status: sampleProblem.status,
+      HttpResponse.json(failedProblem, {
+        status: failedProblem.status,
         headers: { "Content-Type": "application/problem+json" },
       }),
     );

@@ -1,16 +1,16 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiHttpError, ApiNetworkError, ApiTimeoutError, ApiValidationError } from "./errors";
-import { SampleGreetingResponse } from "./generated/model/sample-greeting-response.zod";
+import { ServiceStatusResponseDto } from "./generated/model/service-status-response-dto.zod";
 import { createHttpClient, httpClient } from "./http-client";
 import { applyMockScenario } from "./mock-worker";
-import { sampleGreeting, sampleProblem } from "./mock-scenarios";
+import { failedProblem, readyServiceStatus } from "./mock-scenarios";
 import { toRequestDisplayState } from "./request-display-state";
 import { createTransport } from "./transport";
 import type { Transport } from "./transport";
 
-const greetingUrl = "/api/sample-greetings/world";
+const statusUrl = "/api/service-status";
 
-const greetingOptions = { method: "GET", schema: SampleGreetingResponse };
+const statusOptions = { method: "GET", schema: ServiceStatusResponseDto };
 
 /**
  * Builds a transport that answers every request with one fixed response and records the requests it received.
@@ -44,14 +44,14 @@ const rejectionOf = async (promise: Promise<unknown>): Promise<unknown> => {
 };
 
 /**
- * Sends the greeting request with the controller's signal, aborts the controller, and returns the rejection reason.
+ * Sends the status request with the controller's signal, aborts the controller, and returns the rejection reason.
  *
  * @param client - The client that sends the request.
  * @param controller - The controller whose signal the request carries.
  * @returns The rejection reason.
  */
 const abortedRejectionOf = async (client: typeof httpClient, controller: AbortController): Promise<unknown> => {
-  const pending = rejectionOf(client(greetingUrl, { ...greetingOptions, signal: controller.signal }));
+  const pending = rejectionOf(client(statusUrl, { ...statusOptions, signal: controller.signal }));
   controller.abort();
   return pending;
 };
@@ -106,15 +106,15 @@ const answerOnlyOnAbort = (input: Request, init?: RequestInit): Promise<Response
  * @returns A function that builds a fresh response on each call.
  */
 const busyFor = (retryAfter: string) => (): Response =>
-  new Response(JSON.stringify(sampleProblem), {
+  new Response(JSON.stringify(failedProblem), {
     status: 503,
     headers: { "Content-Type": "application/problem+json", "Retry-After": retryAfter },
   });
 
 const busy = busyFor("0");
 
-const greeting = (): Response =>
-  new Response(JSON.stringify(sampleGreeting), { status: 200, headers: { "Content-Type": "application/json" } });
+const ready = (): Response =>
+  new Response(JSON.stringify(readyServiceStatus), { status: 200, headers: { "Content-Type": "application/json" } });
 
 /**
  * Builds a fetch stand-in that answers with the given responses in turn, and with the last one again once they run
@@ -134,7 +134,7 @@ const fetchInTurn = (responses: readonly (() => Response)[]) => {
 };
 
 /**
- * Sends the greeting request over a fetch stand-in through a transport with a 50 ms attempt timeout and no retry,
+ * Sends the status request over a fetch stand-in through a transport with a 50 ms attempt timeout and no retry,
  * and asserts that it rejects with ApiTimeoutError and maps to `timed-out`.
  *
  * @param fetch - The fetch stand-in.
@@ -143,7 +143,7 @@ const expectTimeoutOver = async (fetch: (input: Request, init?: RequestInit) => 
   vi.stubGlobal("fetch", fetch);
   const client = createHttpClient(createTransport({ attemptTimeoutMs: 50, retryLimit: 0 }));
 
-  const error = await rejectionOf(client(greetingUrl, greetingOptions));
+  const error = await rejectionOf(client(statusUrl, statusOptions));
 
   expect(error).toBeInstanceOf(ApiTimeoutError);
   expect(toRequestDisplayState(error)).toMatchObject({ kind: "timed-out" });
@@ -154,13 +154,13 @@ afterEach(() => {
 });
 
 test("a valid 2xx body returns the data", async () => {
-  await expect(httpClient(greetingUrl, greetingOptions)).resolves.toEqual(sampleGreeting);
+  await expect(httpClient(statusUrl, statusOptions)).resolves.toEqual(readyServiceStatus);
 });
 
 test("an invalid 2xx body throws ApiValidationError", async () => {
-  const { send } = answering(JSON.stringify({ greeting: 7, mood: "Angry" }), { status: 200 });
+  const { send } = answering(JSON.stringify({ status: "Starting" }), { status: 200 });
 
-  const error = await rejectionOf(createHttpClient(send)(greetingUrl, greetingOptions));
+  const error = await rejectionOf(createHttpClient(send)(statusUrl, statusOptions));
 
   expect(error).toBeInstanceOf(ApiValidationError);
   expect(toRequestDisplayState(error)).toMatchObject({ kind: "invalid-response" });
@@ -169,15 +169,15 @@ test("an invalid 2xx body throws ApiValidationError", async () => {
 test("a 2xx body that is not JSON throws ApiValidationError", async () => {
   const { send } = answering("<html>", { status: 200 });
 
-  await expect(createHttpClient(send)(greetingUrl, greetingOptions)).rejects.toBeInstanceOf(ApiValidationError);
+  await expect(createHttpClient(send)(statusUrl, statusOptions)).rejects.toBeInstanceOf(ApiValidationError);
 });
 
 test("an operation without a schema resolves an empty body and rejects any other body", async () => {
   const empty = answering(null, { status: 204 });
   const filled = answering("{}", { status: 200 });
 
-  await expect(createHttpClient(empty.send)(greetingUrl, { method: "DELETE" })).resolves.toBeUndefined();
-  await expect(createHttpClient(filled.send)(greetingUrl, { method: "DELETE" })).rejects.toBeInstanceOf(
+  await expect(createHttpClient(empty.send)(statusUrl, { method: "DELETE" })).resolves.toBeUndefined();
+  await expect(createHttpClient(filled.send)(statusUrl, { method: "DELETE" })).rejects.toBeInstanceOf(
     ApiValidationError,
   );
 });
@@ -186,14 +186,14 @@ test("a 500 ProblemDetails body throws ApiHttpError with its status and traceId"
   await applyMockScenario("failed");
   const client = createHttpClient(createTransport({ retryLimit: 0 }));
 
-  const error = await rejectionOf(client(greetingUrl, greetingOptions));
+  const error = await rejectionOf(client(statusUrl, statusOptions));
 
   expect(error).toBeInstanceOf(ApiHttpError);
-  expect(error).toMatchObject({ status: 500, traceId: sampleProblem.traceId });
+  expect(error).toMatchObject({ status: 500, traceId: failedProblem.traceId });
   expect(toRequestDisplayState(error)).toEqual({
     kind: "failed",
-    message: sampleProblem.title,
-    traceId: sampleProblem.traceId,
+    message: failedProblem.title,
+    traceId: failedProblem.traceId,
   });
 });
 
@@ -201,8 +201,8 @@ test("an error status without a problem-details body throws ApiHttpError without
   const notJson = answering("Bad gateway", { status: 502 });
   const notProblem = answering(JSON.stringify({ title: 5 }), { status: 400 });
 
-  const first = await rejectionOf(createHttpClient(notJson.send)(greetingUrl, greetingOptions));
-  const second = await rejectionOf(createHttpClient(notProblem.send)(greetingUrl, greetingOptions));
+  const first = await rejectionOf(createHttpClient(notJson.send)(statusUrl, statusOptions));
+  const second = await rejectionOf(createHttpClient(notProblem.send)(statusUrl, statusOptions));
 
   expect(first).toMatchObject({ status: 502, problem: undefined, traceId: undefined });
   expect(second).toMatchObject({ status: 400, problem: undefined, traceId: undefined });
@@ -212,7 +212,7 @@ test("a network error throws ApiNetworkError", async () => {
   vi.stubGlobal("fetch", () => Promise.reject(new TypeError("Failed to fetch")));
   const client = createHttpClient(createTransport({ retryLimit: 0 }));
 
-  const error = await rejectionOf(client(greetingUrl, greetingOptions));
+  const error = await rejectionOf(client(statusUrl, statusOptions));
 
   expect(error).toBeInstanceOf(ApiNetworkError);
   expect(toRequestDisplayState(error)).toMatchObject({ kind: "offline" });
@@ -226,7 +226,7 @@ test("a body that breaks off while it is read throws ApiNetworkError", async () 
   });
   const { send } = answering(brokenBody, { status: 200 });
 
-  await expect(createHttpClient(send)(greetingUrl, greetingOptions)).rejects.toBeInstanceOf(ApiNetworkError);
+  await expect(createHttpClient(send)(statusUrl, statusOptions)).rejects.toBeInstanceOf(ApiNetworkError);
 });
 
 test("a response slower than the transport timeout throws ApiTimeoutError", async () => {
@@ -259,25 +259,25 @@ test("an error the transport throws that is not a ky error passes through unchan
   const failure = new RangeError("The transport broke.");
   const send: Transport = () => Promise.reject(failure);
 
-  await expect(createHttpClient(send)(greetingUrl, greetingOptions)).rejects.toBe(failure);
+  await expect(createHttpClient(send)(statusUrl, statusOptions)).rejects.toBe(failure);
 });
 
 test("the mutator asks for JSON unless the caller sets Accept", async () => {
-  const defaults = answering(JSON.stringify(sampleGreeting), { status: 200 });
-  const custom = answering(JSON.stringify(sampleGreeting), { status: 200 });
+  const defaults = answering(JSON.stringify(readyServiceStatus), { status: 200 });
+  const custom = answering(JSON.stringify(readyServiceStatus), { status: 200 });
 
-  await createHttpClient(defaults.send)(greetingUrl, greetingOptions);
-  await createHttpClient(custom.send)(greetingUrl, { ...greetingOptions, headers: { Accept: "application/json" } });
+  await createHttpClient(defaults.send)(statusUrl, statusOptions);
+  await createHttpClient(custom.send)(statusUrl, { ...statusOptions, headers: { Accept: "application/json" } });
 
   expect(defaults.received[0]?.headers.get("Accept")).toBe("application/json, application/problem+json");
   expect(custom.received[0]?.headers.get("Accept")).toBe("application/json");
 });
 
 test("a GET answered 503 twice and then 200 is retried and resolves the body", async () => {
-  const server = fetchInTurn([busy, busy, greeting]);
+  const server = fetchInTurn([busy, busy, ready]);
   vi.stubGlobal("fetch", server.fetch);
 
-  await expect(createHttpClient(createTransport())(greetingUrl, greetingOptions)).resolves.toEqual(sampleGreeting);
+  await expect(createHttpClient(createTransport())(statusUrl, statusOptions)).resolves.toEqual(readyServiceStatus);
   expect(server.requests).toHaveLength(3);
 });
 
@@ -285,19 +285,19 @@ test("a GET still answered 503 after the last retry throws ApiHttpError with the
   const server = fetchInTurn([busy]);
   vi.stubGlobal("fetch", server.fetch);
 
-  const error = await rejectionOf(createHttpClient(createTransport())(greetingUrl, greetingOptions));
+  const error = await rejectionOf(createHttpClient(createTransport())(statusUrl, statusOptions));
 
   expect(error).toBeInstanceOf(ApiHttpError);
-  expect(error).toMatchObject({ status: 503, traceId: sampleProblem.traceId });
+  expect(error).toMatchObject({ status: 503, traceId: failedProblem.traceId });
   expect(server.requests).toHaveLength(3);
 });
 
 test("a 503 with Retry-After waits the seconds it names before the retry", async () => {
-  const server = fetchInTurn([busyFor("1"), greeting]);
+  const server = fetchInTurn([busyFor("1"), ready]);
   vi.stubGlobal("fetch", server.fetch);
   const startedAt = performance.now();
 
-  await createHttpClient(createTransport({ retryLimit: 1 }))(greetingUrl, greetingOptions);
+  await createHttpClient(createTransport({ retryLimit: 1 }))(statusUrl, statusOptions);
 
   expect(performance.now() - startedAt).toBeGreaterThanOrEqual(950);
   expect(server.requests).toHaveLength(2);
@@ -307,27 +307,25 @@ test.each([
   ["120 seconds", "120"],
   ["an HTTP date two minutes away", new Date(Date.now() + 120_000).toUTCString()],
 ])("a 503 with a Retry-After of %s is not retried and throws its ApiHttpError at once", async (_name, after) => {
-  const server = fetchInTurn([busyFor(after), greeting]);
+  const server = fetchInTurn([busyFor(after), ready]);
   vi.stubGlobal("fetch", server.fetch);
   const startedAt = performance.now();
 
   const error = await rejectionOf(
-    createHttpClient(createTransport({ totalTimeoutMs: 2_000 }))(greetingUrl, greetingOptions),
+    createHttpClient(createTransport({ totalTimeoutMs: 2_000 }))(statusUrl, statusOptions),
   );
 
   expect(performance.now() - startedAt).toBeLessThan(1_000);
   expect(error).toBeInstanceOf(ApiHttpError);
-  expect(error).toMatchObject({ status: 503, traceId: sampleProblem.traceId });
+  expect(error).toMatchObject({ status: 503, traceId: failedProblem.traceId });
   expect(server.requests).toHaveLength(1);
 });
 
 test("a request other than GET is not retried and keeps a text error body", async () => {
-  const server = fetchInTurn([() => new Response("Bad gateway", { status: 502 }), greeting]);
+  const server = fetchInTurn([() => new Response("Bad gateway", { status: 502 }), ready]);
   vi.stubGlobal("fetch", server.fetch);
 
-  const error = await rejectionOf(
-    createHttpClient(createTransport())(greetingUrl, { ...greetingOptions, method: "POST" }),
-  );
+  const error = await rejectionOf(createHttpClient(createTransport())(statusUrl, { ...statusOptions, method: "POST" }));
 
   expect(error).toMatchObject({ status: 502, problem: undefined, traceId: undefined });
   expect(server.requests).toHaveLength(1);
