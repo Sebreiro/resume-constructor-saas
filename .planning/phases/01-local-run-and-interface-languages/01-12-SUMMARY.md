@@ -340,7 +340,7 @@ record that stays.
   the button are outside the region. The message node is replaced when its role changes.
 - **The header has its own CSS module.** `root-layout.module.css` is in the plan's file list and did not need a
   change: the header is a sibling before `main`, and the two page box tests pass as they were.
-- **A long proof title sits on its own line.** The title of the failed-state test is 104 characters. As a
+- **A long proof title sits on its own line.** The title of the failed-state test is 103 characters. As a
   string literal on its own line inside `test(`, with the body in a named function, it passes the 120 character
   limit and Prettier, and the matrix check still finds it.
 
