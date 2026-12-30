@@ -37,7 +37,7 @@ export const mustBeMocked = (frameData: unknown): boolean => {
 };
 
 const scenarioOfPage = (): MockScenarioName => {
-  const name = new URLSearchParams(globalThis.location.search).get(scenarioParameter) ?? "result";
+  const name = new URLSearchParams(globalThis.location.search).get(scenarioParameter) ?? "ready";
   if (!isMockScenarioName(name)) {
     throw new Error(`The page names the unknown mock scenario "${name}".`);
   }
@@ -52,21 +52,22 @@ const workerOrThrow = (): SetupWorker => {
 };
 
 /**
- * For the dev server and tests only. Starts the MSW service worker with the `result` scenario, then applies the
- * scenario the page's `mock` search parameter names (`?mock=loading`, `?mock=failed`). An API request or a request
- * to another origin that no handler answers fails, so nothing reaches a real backend. MSW and the generated mocks are
- * loaded with dynamic imports only, so the production bundle carries no mock code when nothing calls this outside
- * development. The worker script is `/mockServiceWorker.js`, which only the dev server serves.
+ * For the dev server and tests only. Starts the MSW service worker with the `ready` scenario, then applies the
+ * scenario the page's `mock` search parameter names (`?mock=not-ready`, `?mock=loading`, `?mock=failed`). An API
+ * request or a request to another origin that no handler answers fails, so nothing reaches a real backend. MSW and
+ * the generated mocks are loaded with dynamic imports only, so the production bundle carries no mock code when
+ * nothing calls this outside development. The worker script is `/mockServiceWorker.js`, which only the dev server
+ * serves.
  *
  * @returns A promise that settles when the worker is active.
  */
 export const startMockWorker = async (): Promise<void> => {
   const scenario = scenarioOfPage();
-  const [{ setupWorker }, resultHandler] = await Promise.all([
+  const [{ setupWorker }, readyHandler] = await Promise.all([
     import("msw/browser"),
-    createMockScenarioHandler("result"),
+    createMockScenarioHandler("ready"),
   ]);
-  const worker = setupWorker(resultHandler);
+  const worker = setupWorker(readyHandler);
   await worker.start({
     quiet: true,
     onUnhandledFrame: ({ frame, defaults }) => {
@@ -77,7 +78,7 @@ export const startMockWorker = async (): Promise<void> => {
     },
   });
   runningWorker = worker;
-  if (scenario !== "result") {
+  if (scenario !== "ready") {
     await applyMockScenario(scenario);
   }
 };
@@ -86,7 +87,7 @@ export const startMockWorker = async (): Promise<void> => {
  * For the dev server and tests only. Makes the running mock worker answer with one scenario until
  * {@link resetMockScenarios} runs.
  *
- * @param name - The scenario: `result`, `loading` or `failed`.
+ * @param name - The scenario: `ready`, `not-ready`, `loading` or `failed`.
  * @returns A promise that settles when the scenario is in place.
  */
 export const applyMockScenario = async (name: MockScenarioName): Promise<void> => {
@@ -96,7 +97,7 @@ export const applyMockScenario = async (name: MockScenarioName): Promise<void> =
 
 /**
  * For the dev server and tests only. Drops every applied scenario, so the running mock worker answers with the
- * `result` scenario again.
+ * `ready` scenario again.
  */
 export const resetMockScenarios = (): void => {
   workerOrThrow().resetHandlers();

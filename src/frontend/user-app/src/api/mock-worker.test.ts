@@ -1,14 +1,14 @@
 import { afterEach, expect, test } from "vitest";
-import { sampleProblem } from "./mock-scenarios";
+import { failedProblem } from "./mock-scenarios";
 import { applyMockScenario, mustBeMocked, resetMockScenarios, startMockWorker, stopMockWorker } from "./mock-worker";
 
-const greetingUrl = "/api/sample-greetings/world";
+const statusUrl = "/api/service-status";
 
 const testPageUrl = globalThis.location.href;
 
 /**
- * Restarts the mock worker on a page whose `mock` search parameter names a scenario, as a developer's `?mock=` URL
- * does, then puts the test page's own URL back.
+ * Restarts the mock worker on a page whose `mock` search parameter names a scenario, as a `?mock=` URL does, then
+ * puts the test page's own URL back.
  *
  * @param scenario - The value of the `mock` search parameter.
  * @returns A promise that settles when the worker has started, or rejects with its start error.
@@ -31,13 +31,47 @@ afterEach(async () => {
   await startMockWorker();
 });
 
+test("a page without a mock search parameter starts the worker with the ready scenario", async () => {
+  const response = await fetch(statusUrl);
+
+  expect(response.status).toBe(200);
+  await expect(response.json()).resolves.toEqual({ status: "Ready" });
+});
+
 test("the page's mock search parameter picks the scenario the worker starts with", async () => {
   await restartWithPageScenario("failed");
 
-  const response = await fetch(greetingUrl);
+  const response = await fetch(statusUrl);
 
   expect(response.status).toBe(500);
-  await expect(response.json()).resolves.toEqual(sampleProblem);
+  expect(response.headers.get("Content-Type")).toBe("application/problem+json");
+  await expect(response.json()).resolves.toEqual(failedProblem);
+});
+
+test("the not-ready scenario on the page answers 200 with the status NotReady", async () => {
+  await expect(restartWithPageScenario("not-ready")).resolves.toBeUndefined();
+
+  const response = await fetch(statusUrl);
+
+  expect(response.status).toBe(200);
+  await expect(response.json()).resolves.toEqual({ status: "NotReady" });
+});
+
+test("an applied scenario answers until the scenarios are reset", async () => {
+  await applyMockScenario("not-ready");
+  const applied = await fetch(statusUrl);
+  resetMockScenarios();
+  const reset = await fetch(statusUrl);
+
+  await expect(applied.json()).resolves.toEqual({ status: "NotReady" });
+  await expect(reset.json()).resolves.toEqual({ status: "Ready" });
+});
+
+test("the failed scenario keeps server text and a trace id in its problem body", () => {
+  const texts: readonly string[] = [failedProblem.title, failedProblem.detail, failedProblem.traceId];
+
+  expect(failedProblem.status).toBe(500);
+  expect(texts.filter((text) => text.trim() === "")).toEqual([]);
 });
 
 test("an unknown scenario on the page stops the start with an error", async () => {
@@ -47,7 +81,7 @@ test("an unknown scenario on the page stops the start with an error", async () =
 test("scenario calls without a running worker throw", async () => {
   await stopMockWorker();
 
-  await expect(applyMockScenario("result")).rejects.toThrow("The mock worker is not running");
+  await expect(applyMockScenario("ready")).rejects.toThrow("The mock worker is not running");
   expect(() => {
     resetMockScenarios();
   }).toThrow("The mock worker is not running");

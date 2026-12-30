@@ -5,9 +5,8 @@
 `src/frontend/user-app/` is the browser app of Resume Constructor: a static single-page app, built by Vite, written
 in TypeScript and React. It calls the backend only through the generated API client in its api module.
 
-The app holds no product feature yet and calls no real API: its one sample screen reads a fake operation, answered
-by mocks in development and tests. The sample screen, the fake contract and the sample feature are replaced when the
-first real feature is built.
+The app has no screen of its own yet: the root route shows the page shell with an empty page box. The api module
+reads the backend's service status through the generated client, answered by mocks in development and in tests.
 
 ## Structure
 
@@ -18,8 +17,7 @@ imports only that file.
   the providers, `router.tsx` the code-based route tree, `root-layout.tsx` the `main` landmark that sets the page
   padding and centres the 1120 px page box (`--box-w`) once for every screen, and `query-client.ts` the TanStack
   Query client. Nothing imports the shell, so it has no `index.ts`.
-- `src/features/<name>/`: one feature per folder, for example `src/features/sample/`, the sample screen. A
-  feature reads data only through the api module.
+- `src/features/<name>/`: one feature per folder. A feature reads data only through the api module.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.
 - `src/shared/i18n/`: the interface texts. It holds the translation files
   (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
@@ -27,7 +25,8 @@ imports only that file.
 - `src/api/`: the api module, with the transport, the mutator, the typed errors, the query options and the mock
   worker bootstrap. The generated client lives inside it, in `src/api/generated/`, and only the api module imports
   it.
-- `contract/`: the OpenAPI contract the client is generated from; for now the frontend-owned fake contract.
+- `contract/`: the OpenAPI contract the client and the mocks are generated from. It holds `api.json`, the committed
+  copy of the contract the backend publishes, written by `pnpm run contract:write`.
 - `public-dev/`: files that only the dev server serves, the MSW service worker script. The production build has no
   public folder.
 - `e2e/`: Playwright browser tests and their fixtures, run on Chromium, Firefox and WebKit.
@@ -43,15 +42,16 @@ and `expect` from `e2e/fixtures.ts`, which fails the test on any request to an o
 
 Run each command in `src/frontend/user-app/`.
 
-| Command                          | What it does                                                                       |
-| -------------------------------- | ---------------------------------------------------------------------------------- |
-| `pnpm install --frozen-lockfile` | Installs exactly the packages in the committed lockfile                            |
-| `pnpm run browsers`              | Downloads Chromium, Firefox and WebKit with their system libraries                 |
-| `pnpm dev`                       | Starts the dev server on port 5173; MSW answers the API calls                      |
-| `pnpm run generate`              | Regenerates the client and mocks from `contract/`, and the MSW worker              |
-| `pnpm run check:static`          | `pnpm check` without the component tests; the CI `static` job runs it              |
-| `pnpm check`                     | Every check except the e2e tests, from the toolchain pins to the production bundle |
-| `pnpm check:full`                | `pnpm check`, then the e2e tests on the three engines                              |
+| Command                          | What it does                                                                                      |
+| -------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `pnpm install --frozen-lockfile` | Installs exactly the packages in the committed lockfile                                           |
+| `pnpm run browsers`              | Downloads Chromium, Firefox and WebKit with their system libraries                                |
+| `pnpm dev`                       | Starts the dev server on port 5173; MSW answers the API calls                                     |
+| `pnpm run contract:write`        | Run while the backend runs in Development: writes the published contract into `contract/api.json` |
+| `pnpm run generate`              | Regenerates the client and mocks from `contract/`, and the MSW worker                             |
+| `pnpm run check:static`          | `pnpm check` without the component tests; the CI `static` job runs it                             |
+| `pnpm check`                     | Every check except the e2e tests, from the toolchain pins to the production bundle                |
+| `pnpm check:full`                | `pnpm check`, then the e2e tests on the three engines                                             |
 
 `pnpm dev` needs no backend: the MSW worker answers every API call. CI runs the same package scripts, so a local
 run and a CI run check the same things.
