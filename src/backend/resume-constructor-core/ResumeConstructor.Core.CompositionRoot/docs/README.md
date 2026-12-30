@@ -25,5 +25,13 @@ creates it.
   applied to it.
 - Its log messages are source-generated in `Hosting/HostingLog` with fixed event ids.
 - A setting has one home, `appsettings.json` or an environment variable in deployment. Secrets are never committed.
+- The setting `Database:Path` names the database file. Its default, in `appsettings.json`, is
+  `../../../../.local/data/resume-constructor.db`: the file `.local/data/resume-constructor.db` under the
+  repository root, a folder that git skips. The environment variable `Database__Path` overrides it. A relative
+  path is resolved against the content root, not against the folder the process was started in, and a missing
+  folder is made.
+- When the database file cannot be made or opened, the host does not start: the process ends with an exit code
+  other than zero, after one error line of the data access layer (event id 2000) that holds the full path of the
+  file. The host and the runtime add lines of their own about the failed start. No HTTP response holds the path.
 - Every rule in [code style](../../../docs/code-style.md) and
   [code architecture](../../../docs/code-architecture.md) applies.

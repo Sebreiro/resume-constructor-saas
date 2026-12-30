@@ -1,4 +1,5 @@
 # Repository-only tools (portable Node), downloads and the npm cache; see tools/node-setup/README.md.
+# The local database of the backend is here too, in .local/data/.
 /.local/
 # Claude Code session worktrees.
 /.claude/worktrees/
@@ -16,6 +17,11 @@ CodeCoverage/
 
 # dotenv environment variables file
 .env
+
+# SQLite database files, and the files SQLite writes beside an open database.
+*.db
+*.db-shm
+*.db-wal
 
 # IDE state
 .vs/
