@@ -11,6 +11,9 @@ on:
       - .github/actions/setup-frontend/**
       - .github/actions/upload-results/**
       - src/backend/resume-constructor-core/ResumeConstructor.Core.ArchitectureTests/Workflows/**
+      - src/backend/resume-constructor-core/**
+      - global.json
+      - .github/actions/setup-dotnet/**
   pull_request:
     paths:
       - src/frontend/user-app/**
@@ -19,6 +22,9 @@ on:
       - .github/actions/setup-frontend/**
       - .github/actions/upload-results/**
       - src/backend/resume-constructor-core/ResumeConstructor.Core.ArchitectureTests/Workflows/**
+      - src/backend/resume-constructor-core/**
+      - global.json
+      - .github/actions/setup-dotnet/**
 
 permissions:
   contents: read
