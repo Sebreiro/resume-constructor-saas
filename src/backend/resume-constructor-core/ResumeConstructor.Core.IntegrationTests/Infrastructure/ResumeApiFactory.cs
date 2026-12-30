@@ -40,6 +40,16 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
         _databaseFolder = Directory.CreateTempSubdirectory(prefix: DatabaseFolderPrefix).FullName;
     }
 
+    /// <summary>
+    /// Closes every pooled connection of the database driver, so that no open connection locks a database file.
+    /// A test calls it before it removes or replaces the file of its host. This method is the one place in the
+    /// test project that names the connection type of the driver.
+    /// </summary>
+    internal static void ClearConnectionPools()
+    {
+        SqliteConnection.ClearAllPools();
+    }
+
     /// <inheritdoc />
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -59,7 +69,7 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
         base.Dispose(disposing: disposing);
         if (disposing && Directory.Exists(path: _databaseFolder))
         {
-            SqliteConnection.ClearAllPools();
+            ClearConnectionPools();
             Directory.Delete(path: _databaseFolder, recursive: true);
         }
     }

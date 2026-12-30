@@ -1,13 +1,16 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using ResumeConstructor.Core.API.Abstractions;
+using ResumeConstructor.Core.DAL;
 using ResumeConstructor.Core.DAL.Persistence;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
@@ -18,7 +21,7 @@ namespace ResumeConstructor.Core.IntegrationTests.Persistence;
 /// <summary>
 /// Proofs of what the host does with its database file at its start: it makes the file and a missing folder,
 /// applies the migrations in every environment, gives every test host a file of its own, and does not start when
-/// the file cannot be made, after one error entry that names the full path.
+/// the file cannot be made or opened, after one error entry that names the full path.
 /// </summary>
 public sealed class DatabaseStartupTests
 {
@@ -47,6 +50,29 @@ public sealed class DatabaseStartupTests
         entry.EventId.ShouldBe(expected: DatabaseUnavailableEventId);
         entry.Value(name: "Path").ShouldBe(expected: databasePath);
         File.Exists(path: databasePath).ShouldBeFalse();
+    }
+
+    /// <summary>
+    /// A host whose database path is a root folder, which no file can replace, cannot open its database: the
+    /// start fails with the error of the database engine, and the data access layer writes exactly one log
+    /// entry, at error level, with the event id 2000 and that path.
+    /// </summary>
+    [Fact]
+    public void CreateClient_DatabasePathIsARootFolder_FailsAfterOneDalErrorEntry()
+    {
+        string databasePath = Path.GetPathRoot(path: Path.GetTempPath())
+                ?? throw new InvalidOperationException(message: "The temp folder has no root.");
+        using var logs = new CapturedLogs();
+        using var factory = new ResumeApiFactory(
+                testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: logs),
+                databasePath: databasePath);
+
+        Should.Throw<DbException>(actual: () => factory.CreateClient());
+
+        CapturedLogEntry entry = logs.InNamespace(rootNamespace: DalNamespace).ShouldHaveSingleItem();
+        entry.Level.ShouldBe(expected: LogLevel.Error);
+        entry.EventId.ShouldBe(expected: DatabaseUnavailableEventId);
+        entry.Value(name: "Path").ShouldBe(expected: databasePath);
     }
 
     /// <summary>A host whose database path names a folder that does not exist makes the folder and the file.</summary>
@@ -143,6 +169,23 @@ public sealed class DatabaseStartupTests
                 contentRootPath: Path.Combine(path1: root, path2: "host"));
 
         file.FullPath.ShouldBe(expected: absolutePath);
+    }
+
+    /// <summary>
+    /// The registration of the data access layer fails when the configuration holds no database path, and the
+    /// failure names the setting; nothing is registered.
+    /// </summary>
+    [Fact]
+    public void AddDal_MissingDatabasePath_NamesTheSetting()
+    {
+        var services = new ServiceCollection();
+        IConfigurationRoot configuration = new ConfigurationBuilder().Build();
+
+        InvalidOperationException exception = Should.Throw<InvalidOperationException>(actual: () =>
+                services.AddDal(configuration: configuration, contentRootPath: Path.GetTempPath()));
+
+        exception.Message.ShouldContain(expected: "Database:Path");
+        services.ShouldBeEmpty();
     }
 
     private const string DalNamespace = "ResumeConstructor.Core.DAL";
