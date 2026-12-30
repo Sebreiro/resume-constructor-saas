@@ -16,6 +16,16 @@ How to read an entry:
 
 | # | Phase | Kind | Question | Assumed meanwhile | Cost of change |
 |---|-------|------|----------|-------------------|----------------|
+| 1 | 1 | decision | Are the backend's routes `/api/<resource>`, with no version segment? | Yes. The app and the backend ship together; a prefix can be added later | large |
+| 2 | 1 | decision | Do committed EF Core migrations for SQLite start in Phase 1, with an empty baseline, applied at every start? | Yes | medium |
+| 3 | 1 | check | May the EF Core migration files be the one exemption from the rule "no source file looks generated"? | Yes, only the `Migrations/` folder of the DAL project, with a decision record | medium |
+| 4 | 1 | decision | Is `i18next` with `react-i18next` the translation library? | Yes, as the research recommends | medium |
+| 5 | 1 | decision | Does the backend publish its API document with the built-in OpenAPI generator of .NET? | Yes; a test compares the committed copy with the served document | small |
+| 6 | 1 | decision | Is the interface language kept out of the address (no `/es/` prefix)? | Yes; the choice is kept in the browser's storage | medium |
+| 7 | 1 | decision | Does the server send codes and values only, never a sentence, with every text in the app's translation files? | Yes; e-mails are the one place with server-side texts | large |
+| 8 | 1 | decision | Which Spanish variant and form of address? | One neutral `es`, informal "tú"; the texts are the run's drafts | small |
+| 9 | 1 | input | The design, the brand and the wording of the first screen | A placeholder start screen with the existing styles | small |
+| 10 | 1 | check | `pnpm dev` now needs the running backend, and the e2e tests start a real backend. Is that acceptable? | Yes; the mock worker stays only in the component tests | small |
 
 ## Answered
 
