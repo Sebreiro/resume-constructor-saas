@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
 import { useTranslation } from "@/shared/i18n";
-import { Button, FormMessage, PageTitle, textLinkClassName } from "@/shared/ui";
+import { Button, FormMessage, PageTitle, focusPageTitle, textLinkClassName } from "@/shared/ui";
 import styles from "./account-pages.module.css";
 import type { AccountPage } from "./form-texts";
 import ownStyles from "./sign-up-screen.module.css";
@@ -40,6 +41,68 @@ const kindParts = {
   verify: { page: "verify", text: "inbox.verifyText", sent: "inbox.verifySent" },
   reset: { page: "forgot", text: "inbox.resetText", sent: "inbox.resetSent" },
 } as const satisfies Readonly<Record<InboxViewProps["kind"], Readonly<Record<"text" | "sent", string>> & PageOfKind>>;
+
+/**
+ * What {@link useInboxSwitch} gives a page that shows its form or the inbox view.
+ */
+export interface InboxSwitch {
+  /** The address the inbox view shows; the page shows its form when absent. */
+  readonly inboxAddress: string | undefined;
+
+  /** The address of the last request that went well, for the form that comes back; none before the first. */
+  readonly lastAddress: string | undefined;
+
+  /** Shows the inbox view for the address a request went well for. */
+  readonly showInbox: (address: string) => void;
+
+  /** Brings the form back; the address is kept as the last one. */
+  readonly showForm: () => void;
+}
+
+/**
+ * What the switch keeps: the address, which view shows, and how many times one view took the place of the other.
+ */
+interface SwitchState {
+  /** The address of the last request that went well. */
+  readonly address: string | undefined;
+
+  /** Whether the inbox view shows. */
+  readonly isInbox: boolean;
+
+  /** How many times a view took the place of the other. */
+  readonly moves: number;
+}
+
+const formAtFirst: SwitchState = { address: undefined, isInbox: false, moves: 0 };
+
+/**
+ * Keeps which of its two views a page shows: its form, or the inbox view after a request that went well. The form
+ * shows at first. After every change of view, and never on the first load, keyboard focus goes to the title of the
+ * view now shown. The switch keeps the address only: a page gets no password back from it.
+ *
+ * @returns The address of the inbox view when it shows, the last address, and the two functions that change the view.
+ */
+export const useInboxSwitch = (): InboxSwitch => {
+  const [state, setState] = useState(formAtFirst);
+  const { address, isInbox, moves } = state;
+
+  useEffect(() => {
+    if (moves > 0) {
+      focusPageTitle();
+    }
+  }, [moves]);
+
+  return {
+    inboxAddress: isInbox ? address : undefined,
+    lastAddress: address,
+    showInbox: (sentTo) => {
+      setState((last) => ({ address: sentTo, isInbox: true, moves: last.moves + 1 }));
+    },
+    showForm: () => {
+      setState((last) => ({ ...last, isInbox: false, moves: last.moves + 1 }));
+    },
+  };
+};
 
 /**
  * The inbox view of the sign-up page and of the forgot-password page: it takes the place of the form after a
