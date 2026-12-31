@@ -3,6 +3,7 @@ using ResumeConstructor.Core.API;
 using ResumeConstructor.Core.Application;
 using ResumeConstructor.Core.CompositionRoot.Hosting;
 using ResumeConstructor.Core.DAL;
+using ResumeConstructor.Core.Integration.Google;
 using ResumeConstructor.Core.Integration.GoogleStandIn;
 using ResumeConstructor.Core.Integration.MailCatcher;
 
@@ -11,6 +12,7 @@ builder.Services.AddDal(configuration: builder.Configuration, contentRootPath: b
 builder.Services.AddApplication();
 builder.Services.AddMailCatcher();
 builder.Services.AddGoogleStandIn();
+builder.Services.AddGoogle();
 builder.Services.AddApi();
 
 WebApplication app = builder.Build();

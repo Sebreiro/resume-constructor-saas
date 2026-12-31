@@ -7,10 +7,11 @@ what enforces it; the rules that no tool checks are listed once more under [Revi
 
 A project is created by the first feature that needs it, with its `docs/README.md`. Today the solution holds the
 host, the HTTP layer, the application layer, the data access layer and the integrations, each layer with its
-abstractions project. The integration projects are the local mail catcher, `Integration.MailCatcher`, and the
-identity provider of local runs and tests, `Integration.GoogleStandIn`; the adapter of a later vendor is a
-project of its own with the same rule. Like every implementation project, an integration project is referenced
-only by CompositionRoot and the test projects. The domain project does not exist yet.
+abstractions project. The integration projects are the local mail catcher, `Integration.MailCatcher`, the
+client of the identity provider, `Integration.Google`, and the identity provider of local runs and tests,
+`Integration.GoogleStandIn`; the adapter of a later vendor is a project of its own with the same rule. Like
+every implementation project, an integration project is referenced only by CompositionRoot and the test
+projects. The domain project does not exist yet.
 
 | Project | May reference |
 |---------|---------------|
@@ -24,6 +25,7 @@ only by CompositionRoot and the test projects. The domain project does not exist
 | `ResumeConstructor.Core.DAL.Abstractions` | `Domain` |
 | `ResumeConstructor.Core.Integration.Abstractions` | Nothing |
 | `ResumeConstructor.Core.Integration.MailCatcher` | `Integration.Abstractions` |
+| `ResumeConstructor.Core.Integration.Google` | `Integration.Abstractions` |
 | `ResumeConstructor.Core.Integration.GoogleStandIn` | `Integration.Abstractions` |
 | `ResumeConstructor.Core.Integration.<Vendor>`, each later adapter | `Integration.Abstractions` |
 | `ResumeConstructor.Core.IntegrationTests` | CompositionRoot and any other product project |
