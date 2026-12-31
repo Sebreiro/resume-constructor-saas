@@ -91,6 +91,7 @@ public static class DalRegistration
                 .AddDefaultTokenProviders()
                 .AddTokenProvider<PasswordResetTokenProvider>(providerName: PasswordResetTokenProvider.ProviderName);
         services.AddScoped<IAccountStore, AccountStore>();
+        services.AddScoped<IAccountSignInStore, AccountSignInStore>();
     }
 
     private static void AddKeyRing(IServiceCollection services)
