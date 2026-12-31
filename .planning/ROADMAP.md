@@ -111,7 +111,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 Part 1, the main features:
 
 - [x] **Phase 1: Local run and interface languages** - First screen on the real backend, in English and Spanish (completed 2026-12-30)
-- [ ] **Phase 2: Accounts** - Sign-up, e-mail verification, sign-in, sign-out and password reset
+- [x] **Phase 2: Accounts** - Sign-up, e-mail verification, sign-in, sign-out and password reset (completed 2026-12-31)
 - [ ] **Phase 3: Google sign-in** - Sign-up and sign-in with Google; a password, a Google link or both
 - [ ] **Phase 4: Library core** - Profile, jobs, roles and bullets, private to the user, every change recorded
 - [ ] **Phase 5: Library sections** - The other library kinds, from summaries to a custom section
@@ -238,7 +238,7 @@ PostgreSQL in Phase 33.
   3. User signs in, closes the browser, opens it again and is still signed in.
   4. User signs out from any page, and the browser can no longer open the pages of the account.
   5. User who forgot the password gets a link by e-mail and sets a new password with it; the link works once.
-**Plans**: 35/35 plans executed
+**Plans**: 35/35 plans complete
 
 Plans:
 **Wave 1**
@@ -949,7 +949,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
-| 2. Accounts | 35/35 | In Progress | - |
+| 2. Accounts | 35/35 | Complete    | 2026-12-31 |
 | 3. Google sign-in | 0/TBD | Not started | - |
 | 4. Library core | 0/TBD | Not started | - |
 | 5. Library sections | 0/TBD | Not started | - |
