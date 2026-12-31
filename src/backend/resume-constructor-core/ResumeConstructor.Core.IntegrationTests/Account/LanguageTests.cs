@@ -20,6 +20,7 @@ using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
 using Xunit;
 using StoredAccount = ResumeConstructor.Core.DAL.Accounts.Account;
+using StoredAccountStore = ResumeConstructor.Core.DAL.Accounts.AccountStore;
 
 namespace ResumeConstructor.Core.IntegrationTests.Account;
 
@@ -30,7 +31,7 @@ namespace ResumeConstructor.Core.IntegrationTests.Account;
 /// session, with a cookie that cannot be read, or with the cookie of an account that is gone gets 401 as a
 /// problem body with the code <c>NotSignedIn</c>, and never a redirect: every answer of this class is checked
 /// for a <c>Location</c> header and for a status of the 300 range. The request header check comes before the
-/// session is looked at.
+/// session is looked at. A write that the store refuses is a 500 and ends no session.
 /// </summary>
 public sealed class LanguageTests
 {
@@ -185,6 +186,34 @@ public sealed class LanguageTests
     }
 
     /// <summary>
+    /// The account port does not retry a write that loses to another write of the same account: it throws. The
+    /// use case does not hide that. On a host whose account port refuses the write of the language, the call
+    /// gets 500 as a problem body without a code and without the text of the failure, the answer sets no cookie,
+    /// and the caller is still signed in with the language the account had: a refused write is neither reported
+    /// as stored nor taken for an account that is gone.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PutLanguage_StoreRefusesTheWrite_Returns500AndKeepsTheSession()
+    {
+        await using var factory = new ResumeApiFactory(testServices: UseAStoreThatRefusesTheLanguage);
+        using HttpClient client = factory.CreateClient();
+        _ = await TestAccounts.CreateVerifiedAsync(factory: factory, client: client, email: Email);
+        await TestAccounts.SignInAsync(client: client, email: Email);
+
+        Answer answer = await PutLanguageAsync(client: client, language: Spanish);
+        string? shown = await LanguageOfTheSessionAsync(client: client);
+
+        answer.StatusCode.ShouldBe(expected: HttpStatusCode.InternalServerError);
+        answer.MediaType.ShouldBe(expected: ProblemMediaType);
+        answer.Body().ContainsKey(propertyName: "code").ShouldBeFalse();
+        TextOf(node: answer.Body()["traceId"]).ShouldNotBeNullOrWhiteSpace();
+        answer.Text.ShouldNotContain(expected: RefusalText);
+        answer.SetCookies.ShouldBeEmpty();
+        shown.ShouldBe(expected: TestAccounts.Language);
+    }
+
+    /// <summary>
     /// The next e-mail of the account uses the new language. The test first waits for the verification e-mail of
     /// its own sign-up, so the one pass of the mail worker that the sign-up started has read its rows. After the
     /// change to <c>es</c> it queues a reset e-mail through the account port, which signals nobody, so the row
@@ -222,6 +251,7 @@ public sealed class LanguageTests
     private const string LanguageMember = "language";
     private const int FirstRedirectStatus = 300;
     private const int LastRedirectStatus = 399;
+    private const string RefusalText = "ConcurrencyFailure";
     private const int MailWaitSeconds = 10;
 
     private static CancellationToken Token
@@ -254,6 +284,12 @@ public sealed class LanguageTests
                 formatProvider: CultureInfo.InvariantCulture,
                 styles: DateTimeStyles.AssumeUniversal);
         expiry.ShouldBeLessThan(expected: TimeProvider.System.GetUtcNow());
+    }
+
+    private static void UseAStoreThatRefusesTheLanguage(IServiceCollection services)
+    {
+        services.AddScoped<IAccountStore>(implementationFactory: provider => new RefusingStore(
+                inner: ActivatorUtilities.CreateInstance<StoredAccountStore>(provider: provider)));
     }
 
     private static string? TextOf(JsonNode? node)
@@ -389,5 +425,60 @@ public sealed class LanguageTests
             IEnumerable<JsonObject> items = Body()["errors"] is JsonArray array ? array.OfType<JsonObject>() : [];
             return [.. items.Select(selector: item => $"{TextOf(node: item["field"])}:{TextOf(node: item["code"])}")];
         }
+    }
+
+    private sealed class RefusingStore : IAccountStore
+    {
+        public RefusingStore(IAccountStore inner)
+        {
+            _inner = inner;
+        }
+
+        public Task<bool> CreateAsync(NewAccountDto account, CancellationToken cancellationToken)
+        {
+            return _inner.CreateAsync(account: account, cancellationToken: cancellationToken);
+        }
+
+        public Task<AccountDto?> FindByEmailAsync(string email, CancellationToken cancellationToken)
+        {
+            return _inner.FindByEmailAsync(email: email, cancellationToken: cancellationToken);
+        }
+
+        public Task<AccountDto?> FindByIdAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            return _inner.FindByIdAsync(accountId: accountId, cancellationToken: cancellationToken);
+        }
+
+        public Task<bool> SetLanguageAsync(Guid accountId, string language, CancellationToken cancellationToken)
+        {
+            throw new InvalidOperationException(message: RefusalText);
+        }
+
+        public Task<bool> QueueMailAsync(
+                Guid accountId,
+                MailKind kind,
+                TimeSpan minimumInterval,
+                CancellationToken cancellationToken)
+        {
+            return _inner.QueueMailAsync(
+                    accountId: accountId,
+                    kind: kind,
+                    minimumInterval: minimumInterval,
+                    cancellationToken: cancellationToken);
+        }
+
+        public Task<string?> CreateEmailVerificationTokenAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            return _inner.CreateEmailVerificationTokenAsync(
+                    accountId: accountId,
+                    cancellationToken: cancellationToken);
+        }
+
+        public Task<string?> CreatePasswordResetTokenAsync(Guid accountId, CancellationToken cancellationToken)
+        {
+            return _inner.CreatePasswordResetTokenAsync(accountId: accountId, cancellationToken: cancellationToken);
+        }
+
+        private readonly IAccountStore _inner;
     }
 }
