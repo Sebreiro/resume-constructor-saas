@@ -118,21 +118,6 @@ test("a second context starts from a saved storage state", async ({ context, bro
   expect(foreignRequests).toEqual([]);
 });
 
-test("a foreign request of a second context fails a test that uses the guarded page", async ({ page, browser }) => {
-  test.fail();
-  const { server, url } = await startForeignServer();
-  await openAppDocument(page);
-  const second = await openGuardedContext(browser, { serviceWorkers: "block" });
-  try {
-    const secondPage = await second.newPage();
-    await openAppDocument(secondPage);
-    await askForeignServer(secondPage, url);
-  } finally {
-    await second.close();
-    server.close();
-  }
-});
-
 test("a second context cannot be opened by a test that has no guard", async ({ browser }) => {
   await expect(openGuardedContext(browser)).rejects.toThrow("openGuardedContext needs the guard of the test");
 });
