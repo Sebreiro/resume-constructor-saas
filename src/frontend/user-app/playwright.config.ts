@@ -33,6 +33,22 @@ const accountSettings = {
 };
 
 /**
+ * The Google settings of the backend of a run. The backend serves the stand-in of Google itself and asks it at its
+ * own listening address of the run, so the authority names that address and not the one of a local run. The page
+ * of the stand-in that a browser sees opens under `App__PublicAddress`, which is the address of the app under test,
+ * so the guard of the tests against requests to a foreign origin sees no foreign request. No limit of the Google
+ * sign-in by client address is reached: every test of every engine calls from one address. The high limits are fit
+ * only for a test, as the weak account settings above are: they exist only here, as environment variables of the
+ * backend this run starts, and in no settings file of the backend.
+ */
+const googleSettings = {
+  Google__Authority: `${backendUrl}/dev/google-stand-in`,
+  RateLimits__GoogleStart__PermitLimit: "100000",
+  RateLimits__GoogleCallback__PermitLimit: "100000",
+  RateLimits__GoogleSignUp__PermitLimit: "100000",
+};
+
+/**
  * The session setting of the backend of a run. The backend asks at most once a second whether the password of an
  * account was reset since the cookie of a session was written; a real host asks every five minutes. It is the run's
  * own value, as the weak account settings above are: it exists only here, as an environment variable of the backend
@@ -62,6 +78,7 @@ export default defineConfig({
         ASPNETCORE_ENVIRONMENT: "Development",
         Database__Path: databasePath,
         ...accountSettings,
+        ...googleSettings,
         ...sessionSettings,
       },
       reuseExistingServer: false,
