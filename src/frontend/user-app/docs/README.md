@@ -55,7 +55,9 @@ imports only that file.
 
 Tests live in two places. A component test sits beside the file it tests (`button.tsx` and
 `button.test.tsx`). A browser test that opens the whole app lives in `e2e/`, and every e2e test imports `test`
-and `expect` from `e2e/fixtures.ts`, which fails the test on any request to an origin other than the app's.
+and `expect` from `e2e/fixtures.ts`, which fails the test on any request to an origin other than the app's. A test
+that needs one more browser context, for a second browser or for the same browser opened again from a saved storage
+state, opens it only with `openGuardedContext` of the same file, so that context is guarded too.
 
 ## Commands
 
