@@ -32,10 +32,74 @@
           }
         }
       }
+    },
+    "/api/account/sign-up": {
+      "post": {
+        "tags": ["account"],
+        "operationId": "signUp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignUpRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "FieldErrorCode": {
+        "enum": ["Required", "InvalidEmail", "TooShort", "TooLong", "Invalid"],
+        "type": "string"
+      },
+      "FieldErrorResponseDto": {
+        "required": ["field", "code"],
+        "type": "object",
+        "properties": {
+          "field": {
+            "type": "string"
+          },
+          "code": {
+            "$ref": "#/components/schemas/FieldErrorCode"
+          },
+          "limit": {
+            "type": ["null", "integer"],
+            "format": "int32"
+          }
+        }
+      },
+      "ProblemCode": {
+        "enum": [
+          "ValidationFailed",
+          "InvalidCredentials",
+          "NotSignedIn",
+          "EmailNotVerified",
+          "DocumentsChanged",
+          "LinkInvalid",
+          "RateLimited",
+          "RequestHeaderMissing"
+        ],
+        "type": "string"
+      },
       "ProblemDetails": {
         "type": "object",
         "properties": {
@@ -57,6 +121,38 @@
           },
           "traceId": {
             "type": ["null", "string"]
+          },
+          "code": {
+            "enum": [
+              "ValidationFailed",
+              "InvalidCredentials",
+              "NotSignedIn",
+              "EmailNotVerified",
+              "DocumentsChanged",
+              "LinkInvalid",
+              "RateLimited",
+              "RequestHeaderMissing"
+            ],
+            "type": "string"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "required": ["field", "code"],
+              "type": "object",
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "code": {
+                  "$ref": "#/components/schemas/FieldErrorCode"
+                },
+                "limit": {
+                  "type": ["null", "integer"],
+                  "format": "int32"
+                }
+              }
+            }
           }
         }
       },
@@ -72,12 +168,39 @@
             "$ref": "#/components/schemas/ServiceReadiness"
           }
         }
+      },
+      "SignUpRequestDto": {
+        "required": ["email", "password", "acceptsDocuments", "termsVersion", "privacyVersion", "language"],
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "acceptsDocuments": {
+            "type": "boolean"
+          },
+          "termsVersion": {
+            "type": "string"
+          },
+          "privacyVersion": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          }
+        }
       }
     }
   },
   "tags": [
     {
       "name": "service-status"
+    },
+    {
+      "name": "account"
     }
   ]
 }
