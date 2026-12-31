@@ -39,6 +39,7 @@ const english = {
   ].join(" "),
   required: "Enter your e-mail address.",
   rateLimited: "Too many attempts. Wait a few minutes and try again.",
+  failed: "The server failed to answer. Try again.",
 } as const;
 
 const spanish = {
@@ -150,7 +151,9 @@ const arrivedRequests = async () => {
  * Opens the page at an address and gives a test its parts. It waits until the fragment has left the address.
  *
  * @param path - The address; the address of a link when absent.
- * @returns The page, the router, the query client, the status block, and the locators of its parts.
+ * @returns The page, the router, the query client, the status block with the readers of its state, and the locators
+ * of the other parts. The block is read from its element: a locator of an element with no role is made from its
+ * text, which changes with every answer.
  */
 const openPage = async (path: string = linkAddress) => {
   const rendered = await renderScreen(<VerifyEmailScreen />, { path });
@@ -159,11 +162,14 @@ const openPage = async (path: string = linkAddress) => {
 
   await expect.element(title).toBeVisible();
   await expect.poll(() => router.history.location.href).toBe(pagePath);
+  const blockElement = screen.container.querySelector("[aria-busy]") ?? screen.container;
 
   return {
     ...rendered,
     title,
-    block: page.elementLocator(screen.container.querySelector("[aria-busy]") ?? screen.container),
+    blockElement,
+    busy: () => blockElement.getAttribute("aria-busy"),
+    blockAlert: () => blockElement.querySelector("[role='alert']"),
     status: screen.getByRole("status").first(),
     retry: screen.getByRole("button", { name: english.tryAgain }),
     signInLink: screen.getByRole("link", { name: english.goToSignIn, exact: true }),
@@ -204,14 +210,20 @@ const openAndTryAgain = async (nextAnswer: AccountCallAnswer): Promise<Opened> =
 /**
  * Opens the page with no link, so the small form is on the page at once, and gives a test the form.
  *
- * @returns What {@link openPage} gives, and the small form.
+ * @returns What {@link openPage} gives, the small form, and the readers of its status element and its alert.
  */
 const openSmallForm = async () => {
   const opened = await openPage(pagePath);
 
   await expect.element(opened.field).toBeVisible();
+  const formElement = opened.screen.container.querySelector("form") ?? document.body;
 
-  return { ...opened, form: page.elementLocator(opened.screen.container.querySelector("form") ?? document.body) };
+  return {
+    ...opened,
+    formElement,
+    formStatus: () => formElement.querySelector("[role='status']"),
+    formAlert: () => formElement.querySelector("[role='alert']"),
+  };
 };
 
 /**
@@ -233,11 +245,11 @@ const submitSmallForm = async ({ field }: Opened, text = ""): Promise<void> => {
  * @param opened - The page.
  * @returns A promise that settles when the view is on the page.
  */
-const expectLinkView = async ({ screen, block, field, sendAgain, signInLink, retry }: Opened): Promise<void> => {
-  const alert = block.getByRole("alert");
+const expectLinkView = async (opened: Opened): Promise<void> => {
+  const { screen, blockElement, blockAlert, field, sendAgain, signInLink, retry } = opened;
 
-  await expect.element(alert).toHaveTextContent(english.linkInvalid);
-  await expect.element(alert).toHaveAttribute("data-tone", "problem");
+  await expect.poll(() => blockAlert()?.textContent).toBe(english.linkInvalid);
+  expect(blockAlert()?.getAttribute("data-tone")).toBe("problem");
   await expect.element(field).toHaveValue("");
   await expect.element(sendAgain).toHaveAttribute("type", "submit");
   await expect.element(signInLink).toBeVisible();
@@ -246,7 +258,7 @@ const expectLinkView = async ({ screen, block, field, sendAgain, signInLink, ret
   const form = screen.container.querySelector("form");
   const formTop = form?.getBoundingClientRect().top ?? Number.NaN;
 
-  expect(formTop - block.element().getBoundingClientRect().bottom).toBe(formGap);
+  expect(formTop - blockElement.getBoundingClientRect().bottom).toBe(formGap);
   expect(form?.compareDocumentPosition(signInLink.element())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   expect(document.body.textContent).not.toMatch(/Trace ID/u);
 };
@@ -279,11 +291,11 @@ test("the strict mode of a test mounts a page twice", async () => {
 
 test("the page sends its request by itself, with the id and the token of the link, and shows it running", async () => {
   const opened = await openWithAnswer("loading");
-  const { screen, block, status, retry } = opened;
+  const { screen, busy, status, retry } = opened;
 
   await expect.element(status).toHaveTextContent(english.checking);
   await expect.element(status).toHaveAttribute("data-tone", "progress");
-  await expect.element(block).toHaveAttribute("aria-busy", "true");
+  await expect.poll(busy).toBe("true");
   await expect.poll(() => sentAccountRequests()).toEqual([verifyRequest]);
   await expect.element(retry).not.toBeInTheDocument();
   expect(screen.getByRole("alert").elements()).toHaveLength(0);
@@ -302,11 +314,11 @@ test("the request is sent once when the page is mounted twice", async () => {
 
 test("verified: the green dot, the message and the link to sign-in", async () => {
   const opened = await openPage();
-  const { screen, block, status, signInLink, retry } = opened;
+  const { screen, busy, status, signInLink, retry } = opened;
 
   await expect.element(status).toHaveTextContent(english.verified);
   await expect.element(status).toHaveAttribute("data-tone", "success");
-  await expect.element(block).toHaveAttribute("aria-busy", "false");
+  await expect.poll(busy).toBe("false");
   await expect.element(retry).not.toBeInTheDocument();
   expect(screen.getByRole("alert").elements()).toHaveLength(0);
   expect(screen.container.querySelector("form")).toBeNull();
@@ -352,20 +364,33 @@ test("a fragment with a token and no id shows the same view, and the token leave
 test.for(mockedRequestKindCases)(
   "a verification request of the kind $kind shows its text, its trace id line and 'Try again'",
   async (row) => {
-    const { screen, block, retry } = await openWithAnswer(row.answer);
+    const { screen, busy, blockAlert, retry } = await openWithAnswer(row.answer);
 
     await expectRequestProblem(screen, row);
-    await expect.element(block.getByRole("alert")).toHaveAttribute("data-tone", "problem");
     await expect.element(retry).toHaveAttribute("aria-disabled", "false");
-    await expect.element(block).toHaveAttribute("aria-busy", "false");
+    await expect.poll(busy).toBe("false");
+    expect(blockAlert()?.getAttribute("data-tone")).toBe("problem");
     expect(screen.container.querySelector("form")).toBeNull();
     expect(screen.getByRole("link").elements()).toHaveLength(0);
     expect(document.activeElement).toBe(document.body);
   },
 );
 
+test.for(["email", "accountId"] as const)(
+  "a verification the server refuses for the value of %s shows the failed text and 'Try again'",
+  async (field) => {
+    const { screen, blockAlert, retry } = await openWithAnswer([{ field, code: "Invalid" }]);
+
+    await expect.poll(() => blockAlert()?.textContent).toBe(english.failed);
+    await expect.element(retry).toHaveAttribute("aria-disabled", "false");
+    expect(screen.container.querySelector("form")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/Trace ID/u);
+  },
+);
+
 test("'Try again' sends the same request again, and a second press sends nothing", async () => {
-  const { screen, block, retry } = await openAndTryAgain("loading");
+  const { screen, blockElement, retry } = await openAndTryAgain("loading");
+  const block = page.elementLocator(blockElement);
 
   await expectRunningRequest({ block, button: retry, text: english.checking });
   await expect.poll(() => sentAccountRequests()).toEqual([verifyRequest, verifyRequest]);
@@ -399,59 +424,60 @@ test("when 'Try again' meets a refused link, the link view shows and the title h
 
 test("when 'Try again' fails again, a new alert shows and focus stays on the button", async () => {
   const opened = await openWithAnswer("failed");
-  const { block, retry } = opened;
+  const { busy, blockAlert, retry } = opened;
   await expect.element(retry).toBeVisible();
-  const firstAlert = block.getByRole("alert").element();
+  const firstAlert = blockAlert();
 
   await retry.click();
 
   await expect.poll(() => sentAccountRequests()).toEqual([verifyRequest, verifyRequest]);
-  await expect.poll(() => block.getByRole("alert").elements()[0]).not.toBe(firstAlert);
-  await expect.element(block).toHaveAttribute("aria-busy", "false");
+  await expect.poll(busy).toBe("false");
   await expect.element(retry).toHaveFocus();
-  await expect.element(block.getByRole("alert")).toHaveTextContent("The server failed to answer. Try again.");
+  expect(firstAlert?.textContent).toBe(english.failed);
+  expect(blockAlert()?.textContent).toBe(english.failed);
+  expect(blockAlert()).not.toBe(firstAlert);
 });
 
 test("the small form has one empty field, and a submit of it sends nothing and shows its error line", async () => {
   const opened = await openSmallForm();
-  const { screen, field, form } = opened;
+  const { screen, field, formStatus, formAlert } = opened;
 
   await expect.element(field).toHaveValue("");
   await expect.element(field).toHaveAttribute("autocomplete", "email");
   expect(screen.getByRole("textbox").elements()).toHaveLength(1);
-  expect(form.getByRole("status").element().textContent).toBe("");
+  expect(formStatus()?.textContent).toBe("");
 
   await submitSmallForm(opened);
 
-  await expect.element(form.getByRole("alert")).toHaveTextContent(english.required);
+  await expect.poll(() => formAlert()?.textContent).toBe(english.required);
   await expect.element(field).toHaveFocus();
   await expect.element(field).toHaveAttribute("aria-invalid", "true");
   expect(await arrivedRequests()).toEqual([]);
 });
 
-test("the small form sends one resend request with the address and shows the sent text in its own status", async () => {
+test("the small form sends one resend request with the trimmed address and shows the sent text", async () => {
   const opened = await openSmallForm();
-  const { block, form, status } = opened;
+  const { blockAlert, formStatus, formAlert, status } = opened;
 
-  await submitSmallForm(opened, address);
+  await submitSmallForm(opened, `  ${address} `);
 
-  await expect.element(form.getByRole("status")).toHaveTextContent(english.sent);
-  await expect.element(form.getByRole("status")).toHaveAttribute("data-tone", "success");
-  await expect.element(block.getByRole("alert")).toHaveTextContent(english.linkInvalid);
+  await expect.poll(() => formStatus()?.textContent).toBe(english.sent);
+  expect(formStatus()?.getAttribute("data-tone")).toBe("success");
+  expect(blockAlert()?.textContent).toBe(english.linkInvalid);
   expect(status.element().textContent).toBe("");
-  expect(form.getByRole("alert").elements()).toHaveLength(0);
+  expect(formAlert()).toBeNull();
   expect(sentAccountRequests()).toEqual([{ operation: "resendVerification", body: { email: address } }]);
 });
 
 test("the small form shows 'too many attempts' in its own form message", async () => {
   await applyAccountMock({ calls: { resendVerification: "RateLimited" } });
   const opened = await openSmallForm();
-  const { block, form, field } = opened;
+  const { blockAlert, formAlert, field } = opened;
 
   await submitSmallForm(opened, address);
 
-  await expect.element(form.getByRole("alert")).toHaveTextContent(english.rateLimited);
-  await expect.element(block.getByRole("alert")).toHaveTextContent(english.linkInvalid);
+  await expect.poll(() => formAlert()?.textContent).toBe(english.rateLimited);
+  expect(blockAlert()?.textContent).toBe(english.linkInvalid);
   await expect.element(field).toHaveValue(address);
   expect(document.body.textContent).not.toMatch(/Trace ID/u);
 });
@@ -463,7 +489,11 @@ requestTests({
 
     await submitSmallForm(opened, address);
 
-    return { block: opened.form, button: opened.sendAgain, submitAgain: () => submitSmallForm(opened) };
+    return {
+      block: page.elementLocator(opened.formElement),
+      button: opened.sendAgain,
+      submitAgain: () => submitSmallForm(opened),
+    };
   },
 });
 
@@ -476,7 +506,7 @@ test.for([
   const opened = await openWithAnswer(answer);
 
   await expect.poll(() => sentAccountRequests()).toEqual([verifyRequest]);
-  await expect.element(opened.block).toHaveAttribute("aria-busy", "false");
+  await expect.poll(opened.busy).toBe("false");
   await expect.poll(() => opened.status.element().textContent).not.toBe(english.checking);
 
   expectLinkValuesGone(opened);
@@ -486,11 +516,11 @@ test("the texts of the link view follow the language", async () => {
   onTestFinished(() => {
     window.localStorage.clear();
   });
-  const { screen, block } = await openSmallForm();
+  const { screen, blockAlert } = await openSmallForm();
 
   await setLanguage("es");
 
-  await expect.element(block.getByRole("alert")).toHaveTextContent(spanish.linkInvalid);
+  await expect.poll(() => blockAlert()?.textContent).toBe(spanish.linkInvalid);
   await expect.element(screen.getByRole("button", { name: spanish.sendAgain })).toBeVisible();
   await expect.element(screen.getByRole("link", { name: spanish.goToSignIn, exact: true })).toBeVisible();
 });
