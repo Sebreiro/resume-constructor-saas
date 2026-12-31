@@ -6,6 +6,8 @@
  */
 import type { ProblemDetails } from "../model/problem-details";
 
+import type { ResendVerificationRequestDto } from "../model/resend-verification-request-dto";
+
 import type { SessionResponseDto } from "../model/session-response-dto";
 
 import type { SetLanguageRequestDto } from "../model/set-language-request-dto";
@@ -13,6 +15,8 @@ import type { SetLanguageRequestDto } from "../model/set-language-request-dto";
 import type { SignInRequestDto } from "../model/sign-in-request-dto";
 
 import type { SignUpRequestDto } from "../model/sign-up-request-dto";
+
+import type { VerifyEmailRequestDto } from "../model/verify-email-request-dto";
 
 export type signUpResponse204 = {
   data: void;
@@ -78,6 +82,131 @@ export const signUp = async (signUpRequestDto: SignUpRequestDto, options?: Reque
 
   const data: signUpResponse["data"] = body ? JSON.parse(body) : undefined;
   return { data, status: res.status, headers: res.headers } as signUpResponse;
+};
+
+export type verifyEmailResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type verifyEmailResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type verifyEmailResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type verifyEmailResponseSuccess = verifyEmailResponse204 & {
+  headers: Headers;
+};
+export type verifyEmailResponseError = (verifyEmailResponse400 | verifyEmailResponse500) & {
+  headers: Headers;
+};
+
+export type verifyEmailResponse = verifyEmailResponseSuccess | verifyEmailResponseError;
+
+export const getVerifyEmailUrl = () => {
+  return `/api/account/verify-email`;
+};
+
+export const verifyEmail = async (
+  verifyEmailRequestDto: VerifyEmailRequestDto,
+  options?: RequestInit,
+): Promise<verifyEmailResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getVerifyEmailUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(verifyEmailRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: verifyEmailResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as verifyEmailResponse;
+};
+
+export type resendVerificationResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type resendVerificationResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type resendVerificationResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type resendVerificationResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type resendVerificationResponseSuccess = resendVerificationResponse204 & {
+  headers: Headers;
+};
+export type resendVerificationResponseError = (
+  resendVerificationResponse400 | resendVerificationResponse429 | resendVerificationResponse500
+) & {
+  headers: Headers;
+};
+
+export type resendVerificationResponse = resendVerificationResponseSuccess | resendVerificationResponseError;
+
+export const getResendVerificationUrl = () => {
+  return `/api/account/resend-verification`;
+};
+
+export const resendVerification = async (
+  resendVerificationRequestDto: ResendVerificationRequestDto,
+  options?: RequestInit,
+): Promise<resendVerificationResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getResendVerificationUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(resendVerificationRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: resendVerificationResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as resendVerificationResponse;
 };
 
 export type signInResponse204 = {
