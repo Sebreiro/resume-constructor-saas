@@ -26,3 +26,29 @@
 .item[aria-current="page"] {
   text-decoration: underline;
 }
+
+.item[aria-disabled="true"] {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+.failure {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  max-width: var(--box-w);
+  margin: 8px auto 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.failure::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 8px;
+  margin-top: calc((1lh - 8px) / 2);
+  border-radius: 50%;
+  background: var(--red);
+  content: "";
+}

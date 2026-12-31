@@ -1,8 +1,33 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouter } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { sessionQueryOptions } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import styles from "./account-nav.module.css";
+import { SignOutButton } from "./sign-out-button";
+import type { SignOutFailure } from "./sign-out-button";
+
+/**
+ * The props of {@link AccountNav}.
+ */
+export interface AccountNavProps {
+  /**
+   * The element of the header box that takes the sign-out failure line, under the row of the header; `null` until
+   * the header has put it on the page.
+   */
+  readonly failurePlace: HTMLElement | null;
+}
+
+/**
+ * The shared text of each kind of a failed sign-out, as a key of the shared translation files.
+ */
+const failureTextKeys = {
+  offline: "request.offline",
+  "timed-out": "request.timedOut",
+  "invalid-response": "request.invalidResponse",
+  failed: "request.failed",
+} as const satisfies Record<SignOutFailure, string>;
 
 /**
  * The account items of the page header, inside one `nav` element. They follow the app's one session query, the same
@@ -19,26 +44,54 @@ import styles from "./account-nav.module.css";
  * the account. The links are router links, so the router marks the link of the open page with `aria-current="page"`,
  * and that attribute gives it its underline.
  *
+ * The component also holds the state of a sign-out. While the call runs the `nav` has `aria-busy="true"`. When the
+ * call fails, the sign-out failure line shows the shared text of the kind of the failure as an `alert` with the red
+ * dot, and with no trace id line. The line is rendered into `failurePlace`, so it is a second row of the header box
+ * and not a part of the `nav`. It leaves on the next press of "Sign out" and when the router has resolved a move to
+ * another page. The user stays signed in after a failure, and the header says so: the items do not change.
+ *
+ * @param props - The place of the sign-out failure line.
  * @returns The `nav` element, or nothing while the session is not known.
  */
-export const AccountNav = () => {
+export const AccountNav = ({ failurePlace }: AccountNavProps) => {
   const { t } = useTranslation();
+  const router = useRouter();
   const { data: session, isError } = useQuery(sessionQueryOptions());
+  const [isSigningOut, setIsSigningOut] = useState(false);
+  const [failure, setFailure] = useState<SignOutFailure>();
+
+  useEffect(
+    () =>
+      router.subscribe("onResolved", ({ pathChanged }) => {
+        if (pathChanged) {
+          setFailure(undefined);
+        }
+      }),
+    [router],
+  );
 
   if (session === undefined && !isError) {
     return null;
   }
 
+  const startSignOut = (): void => {
+    setIsSigningOut(true);
+    setFailure(undefined);
+  };
+
+  const endSignOut = (kind?: SignOutFailure): void => {
+    setIsSigningOut(false);
+    setFailure(kind);
+  };
+
   return (
-    <nav className={styles["nav"]}>
+    <nav className={styles["nav"]} aria-busy={isSigningOut ? "true" : undefined}>
       {session?.state === "SignedIn" ? (
         <>
           <Link to="/account" className={styles["item"]}>
             {t("header.account")}
           </Link>
-          <button type="button" className={styles["item"]}>
-            {t("header.signOut")}
-          </button>
+          <SignOutButton onStart={startSignOut} onEnd={endSignOut} />
         </>
       ) : (
         <>
@@ -50,6 +103,14 @@ export const AccountNav = () => {
           </Link>
         </>
       )}
+      {failure === undefined || failurePlace === null
+        ? null
+        : createPortal(
+            <p role="alert" className={styles["failure"]}>
+              {t(failureTextKeys[failure])}
+            </p>,
+            failurePlace,
+          )}
     </nav>
   );
 };

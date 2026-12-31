@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { LanguageSwitcher, useTranslation } from "@/shared/i18n";
 import { AccountNav } from "./account-nav";
 import styles from "./page-header.module.css";
@@ -16,13 +17,15 @@ import styles from "./page-header.module.css";
  * reading order: the product name, the account items, the language select.
  *
  * In a narrow window the row wraps: the right group drops under the product name, and inside the group the select
- * may drop under the account items. The header is not sticky and holds no heading. It sends no request of its own:
- * the account items read the app's one session query.
+ * may drop under the account items. Under the row the header box has a place for the sign-out failure line, which
+ * `AccountNav` fills when a sign-out fails; the place is empty and takes no room otherwise. The header is not sticky
+ * and holds no heading. It sends no request of its own: the account items read the app's one session query.
  *
  * @returns The `header` element.
  */
 export const PageHeader = () => {
   const { t } = useTranslation();
+  const [failurePlace, setFailurePlace] = useState<HTMLElement | null>(null);
 
   return (
     <header className={styles["header"]}>
@@ -31,10 +34,11 @@ export const PageHeader = () => {
           {t("productName")}
         </Link>
         <div className={styles["group"]}>
-          <AccountNav />
+          <AccountNav failurePlace={failurePlace} />
           <LanguageSwitcher />
         </div>
       </div>
+      <div ref={setFailurePlace} />
     </header>
   );
 };
