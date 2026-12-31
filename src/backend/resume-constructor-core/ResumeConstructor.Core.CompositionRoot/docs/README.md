@@ -15,6 +15,8 @@ starts the API on `http://localhost:5080` in the Development environment.
 - `ResumeConstructor.Core.Application.Abstractions`
 - `ResumeConstructor.Core.DAL`
 - `ResumeConstructor.Core.DAL.Abstractions`
+- `ResumeConstructor.Core.Integration.Abstractions`
+- `ResumeConstructor.Core.Integration.MailCatcher`
 
 It is the one project that references every layer. A new product project joins this list in the change that
 creates it.
@@ -22,6 +24,16 @@ creates it.
 ## Rules
 
 - It holds no product logic: only hosting, configuration and the order of the registrations.
+- `Program.cs` registers the layers in this order: `AddDal`, `AddApplication`, `AddMailCatcher` of the
+  [local mail catcher](../../ResumeConstructor.Core.Integration.MailCatcher/docs/README.md), `AddApi`. Hosted
+  services start in the order of their registration, and DAL registers the step that migrates the database. A
+  hosted service that reads the database, such as the key ring of Data Protection that sign-in brings to the HTTP
+  layer and the e-mail worker of the application layer, is therefore registered after DAL and starts on a
+  migrated database.
+- The local mail catcher is the only mail adapter, and a host uses it only by name. A host whose setting
+  `Mail:Adapter` is not `LocalCatcher`, or whose setting `MailCatcher:Folder` is missing or blank, does not
+  start, and the error names the setting. Both settings have a default in the Development environment only.
+  `LocalMailCatcherTests` in the integration tests prove it.
 - It is the only production project that may resolve services from `IServiceProvider`; the layer ban list is not
   applied to it.
 - Its log messages are source-generated in `Hosting/HostingLog` with fixed event ids.
