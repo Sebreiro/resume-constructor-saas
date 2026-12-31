@@ -43,3 +43,53 @@ creates it.
   file. The host and the runtime add lines of their own about the failed start. No HTTP response holds the path.
 - Every rule in [code style](../../../docs/code-style.md) and
   [code architecture](../../../docs/code-architecture.md) applies.
+
+## Settings
+
+The settings of accounts are named here before the code that reads them exists: a project reads its settings
+from the change that builds it, and it then refuses a host that lacks a value it needs. A default that is safe
+only on a local run lives in the Development file only, so a host outside Development has to be given the value.
+`HostSettingsTests` in the integration tests prove the defaults and that split.
+
+In the table, "base" is `appsettings.json` and "Development" is `appsettings.Development.json`. A time is written
+as `days.hours:minutes:seconds`. Each of the four entries of `RateLimits` has the members `PermitLimit` and
+`Window`.
+
+| Section | Member | Default | File | Read by |
+|---------|--------|---------|------|---------|
+| `App` | `PublicAddress` | `http://localhost:5173` | Development | Application |
+| `Session` | `CookieSecure` | `Always` | base | API |
+| `Session` | `CookieSecure` | `SameAsRequest` | Development | API |
+| `Session` | `Lifetime` | `30.00:00:00` | base | API |
+| `Session` | `StampCheckInterval` | `00:05:00` | base | API |
+| `Account` | `PasswordMinLength` | `12` | base | Application |
+| `Account` | `PasswordMaxLength` | `128` | base | Application |
+| `Account` | `PasswordHashIterations` | `220000` | base | DAL |
+| `Account` | `LockoutMaxFailedAttempts` | `5` | base | DAL |
+| `Account` | `LockoutDuration` | `00:05:00` | base | DAL, API |
+| `Account` | `VerificationLinkLifetime` | `1.00:00:00` | base | DAL |
+| `Account` | `ResetLinkLifetime` | `01:00:00` | base | DAL |
+| `Account` | `MailInterval` | `00:01:00` | base | Application |
+| `Documents` | `TermsVersion` | `2026-12-draft` | base | Application |
+| `Documents` | `PrivacyVersion` | `2026-12-draft` | base | Application |
+| `RateLimits` | `SignUp` | `5` in `00:10:00` | base | API |
+| `RateLimits` | `SignIn` | `5` in `00:10:00` | base | API |
+| `RateLimits` | `ResendVerification` | `5` in `00:10:00` | base | API |
+| `RateLimits` | `ForgotPassword` | `5` in `00:10:00` | base | API |
+| `Mail` | `Adapter` | `LocalCatcher` | Development | The mail catcher |
+| `Mail` | `SenderName` | `Resume Constructor` | Development | Application |
+| `Mail` | `SenderAddress` | `no-reply@resume-constructor.localhost` | Development | Application |
+| `Mail` | `PollInterval` | `00:00:05` | base | Application |
+| `Mail` | `MaxAttempts` | `5` | base | Application |
+| `Mail` | `RetryBaseDelay` | `00:00:30` | base | Application |
+| `Mail` | `TakeTimeout` | `00:05:00` | base | Application |
+| `MailCatcher` | `Folder` | `../../../../.local/mail` | Development | The mail catcher |
+
+- `Account:LockoutDuration` has two readers, DAL and API: API compares it with the sign-in window when the host
+  starts. Nine tenths of `RateLimits:SignIn:Window` are longer than `Account:LockoutDuration`, so the sign-in limit
+  holds a client address longer than an account stays locked.
+- `MailCatcher:Folder` is resolved against the content root, as `Database:Path` is: from the project folder it is
+  the folder `.local/mail` under the repository root, which git skips.
+- The sender address of the local run uses a reserved name that reaches no real mailbox.
+- No settings file holds a value that is fit only for a test, such as a low hash iteration count or a high rate
+  limit. The integration tests give such values to their own hosts through `UseSetting`.
