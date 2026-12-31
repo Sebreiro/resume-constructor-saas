@@ -93,7 +93,7 @@ test("an HTTP error with a known code maps to problem with the code and the fiel
   });
 });
 
-test("an HTTP error with a code and a trace id maps to problem with the code, the field errors and the trace id", () => {
+test("an HTTP error with a code and a trace id maps to problem with the code, the field errors and that id", () => {
   const refused = new ApiHttpError(429, { code: "RateLimited", traceId: "00-trace-03" });
   const invalid = new ApiHttpError(400, {
     code: "ValidationFailed",
