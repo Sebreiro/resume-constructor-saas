@@ -1,0 +1,316 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { UseMutationResult } from "@tanstack/react-query";
+import { createElement } from "react";
+import type { ReactNode } from "react";
+import { afterEach, expect, test, vi } from "vitest";
+import { renderHook } from "vitest-browser-react";
+import {
+  useForgotPassword,
+  useResendVerification,
+  useResetPassword,
+  useSetLanguage,
+  useSignIn,
+  useSignOut,
+  useSignUp,
+  useVerifyEmail,
+} from "./account-calls";
+import { ApiHttpError } from "./errors";
+import { sessionQueryOptions } from "./session-query";
+
+type Answer = () => Response | Promise<Response>;
+
+type CallCase = readonly [name: string, method: string, path: string, run: (client: QueryClient) => Promise<void>];
+
+const sessionRoute = "/api/account/session";
+
+const visitor = { state: "SignedOut" } as const;
+
+const grace = { language: "es", email: "grace@example.test", state: "SignedIn" } as const;
+
+const secret = "the secret words of grace";
+
+const traceId = "00-account-trace-07";
+
+const noContent: Answer = () => new Response(null, { status: 204 });
+
+const body =
+  (value: unknown, status = 200): Answer =>
+  () =>
+    new Response(JSON.stringify(value), {
+      status,
+      headers: { "Content-Type": status < 400 ? "application/json" : "application/problem+json" },
+    });
+
+const serverFault = body({ title: "The account service failed.", status: 500, traceId }, 500);
+
+/**
+ * Stands in for the backend. Every request of the page is written down as its method and its path and gets the
+ * answer of its path; a path without an answer fails as a request that reached no server.
+ *
+ * @param routes - The answer of each path.
+ * @returns The list of the requests, which grows as the page sends them.
+ */
+const serve = (routes: Readonly<Record<string, Answer>>): readonly string[] => {
+  const sent: string[] = [];
+  vi.stubGlobal("fetch", (request: Request): Promise<Response> => {
+    const { pathname } = new URL(request.url);
+    sent.push(`${request.method} ${pathname}`);
+    const answer = routes[pathname];
+    return answer === undefined ? Promise.reject(new TypeError("No server answers.")) : Promise.resolve(answer());
+  });
+  return sent;
+};
+
+/**
+ * Makes a query client whose session answer is already in the cache, as it is once the app has opened.
+ *
+ * @param session - The cached session answer, or nothing for a cache that holds none yet.
+ * @returns The query client.
+ */
+const clientWith = (session?: typeof visitor | typeof grace): QueryClient => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  if (session !== undefined) {
+    client.setQueryData(sessionQueryOptions().queryKey, session);
+  }
+  return client;
+};
+
+const sessionOf = (client: QueryClient): unknown => client.getQueryData(sessionQueryOptions().queryKey);
+
+/**
+ * Renders one call hook inside a provider of the query client.
+ *
+ * @param useCall - The hook of the call.
+ * @param client - The query client the hook reads.
+ * @returns The rendered hook.
+ */
+const rendered = <TVariables>(useCall: () => UseMutationResult<void, Error, TVariables>, client: QueryClient) =>
+  renderHook(useCall, {
+    wrapper: ({ children }: { readonly children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children),
+  });
+
+/**
+ * Renders one call hook and makes the call once.
+ *
+ * @param useCall - The hook of the call.
+ * @param client - The query client the hook reads.
+ * @param variables - What the call sends.
+ * @returns A promise that settles as the call does.
+ */
+const call = async <TVariables>(
+  useCall: () => UseMutationResult<void, Error, TVariables>,
+  client: QueryClient,
+  variables: TVariables,
+): Promise<void> => {
+  const { result } = await rendered(useCall, client);
+  await result.current.mutateAsync(variables);
+};
+
+const failureOf = (running: Promise<void>): Promise<unknown> =>
+  running.then(
+    () => undefined,
+    (reason: unknown) => reason,
+  );
+
+const signUpData = {
+  language: "es",
+  privacyVersion: "2026-12-draft",
+  termsVersion: "2026-12-draft",
+  acceptsDocuments: true,
+  password: secret,
+  email: grace.email,
+};
+
+const link = { accountId: "0f8fad5b-d9cb-469f-a165-70867728950e", token: "a-link-token" };
+
+const signIn: CallCase = [
+  "sign-in",
+  "POST",
+  "/api/account/sign-in",
+  (client) => call(useSignIn, client, { data: { email: grace.email, password: secret } }),
+];
+
+const signOut: CallCase = [
+  "sign-out",
+  "POST",
+  "/api/account/sign-out",
+  (client) => call(useSignOut, client, undefined),
+];
+
+const reset: CallCase = [
+  "reset",
+  "POST",
+  "/api/account/reset-password",
+  (client) => call(useResetPassword, client, { data: { ...link, newPassword: secret } }),
+];
+
+const quietCalls: readonly CallCase[] = [
+  ["sign-up", "POST", "/api/account/sign-up", (client) => call(useSignUp, client, { data: signUpData })],
+  ["verify", "POST", "/api/account/verify-email", (client) => call(useVerifyEmail, client, { data: link })],
+  [
+    "resend",
+    "POST",
+    "/api/account/resend-verification",
+    (client) => call(useResendVerification, client, { data: { email: grace.email } }),
+  ],
+  [
+    "forgot",
+    "POST",
+    "/api/account/forgot-password",
+    (client) => call(useForgotPassword, client, { data: { email: grace.email } }),
+  ],
+  ["language", "PUT", "/api/account/language", (client) => call(useSetLanguage, client, { data: { language: "es" } })],
+];
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+test.each(quietCalls)("%s sends its one request and does not touch the session", async (_name, method, path, run) => {
+  const sent = serve({ [path]: noContent });
+  const client = clientWith(grace);
+
+  await run(client);
+
+  expect(sent).toEqual([`${method} ${path}`]);
+  expect(sessionOf(client)).toEqual(grace);
+});
+
+test.each([...quietCalls, signIn, signOut, reset])(
+  "%s that fails is not retried, rejects with the error of the api module and leaves the session as it was",
+  async (_name, method, path, run) => {
+    const sent = serve({ [path]: serverFault });
+    const client = clientWith(grace);
+
+    const failure = await failureOf(run(client));
+
+    expect(failure).toBeInstanceOf(ApiHttpError);
+    expect(failure).toMatchObject({ status: 500, traceId });
+    expect(sent).toEqual([`${method} ${path}`]);
+    expect(sessionOf(client)).toEqual(grace);
+  },
+);
+
+test("a call rejects with the api module's error, with its code and field errors", async () => {
+  const errors = [
+    { field: "password", code: "TooShort", limit: 12 },
+    { field: "email", code: "InvalidEmail" },
+  ];
+  serve({ "/api/account/sign-up": body({ status: 400, code: "ValidationFailed", errors, traceId }, 400) });
+
+  const failure = await failureOf(call(useSignUp, clientWith(), { data: signUpData }));
+
+  expect(failure).toBeInstanceOf(ApiHttpError);
+  expect(failure).toMatchObject({ status: 400, code: "ValidationFailed", fieldErrors: errors });
+});
+
+test("sign-in asks the session again before it reports success", async () => {
+  const sent = serve({ [signIn[2]]: noContent, [sessionRoute]: body(grace) });
+  const client = clientWith(visitor);
+
+  await signIn[3](client);
+
+  expect(sessionOf(client)).toEqual(grace);
+  expect(sent).toEqual(["POST /api/account/sign-in", `GET ${sessionRoute}`]);
+});
+
+test("sign-in asks the session when the cache holds no answer yet", async () => {
+  serve({ [signIn[2]]: noContent, [sessionRoute]: body(grace) });
+  const client = clientWith();
+
+  await signIn[3](client);
+
+  expect(sessionOf(client)).toEqual(grace);
+});
+
+test("a refused sign-in leaves the session as it was and asks nothing", async () => {
+  const sent = serve({ [signIn[2]]: body({ status: 401, code: "InvalidCredentials" }, 401) });
+  const client = clientWith(visitor);
+
+  const failure = await failureOf(signIn[3](client));
+
+  expect(failure).toMatchObject({ status: 401, code: "InvalidCredentials" });
+  expect(sent).toEqual(["POST /api/account/sign-in"]);
+  expect(sessionOf(client)).toEqual(visitor);
+});
+
+test("a sign-in whose session request fails reports success and leaves the session to be asked again", async () => {
+  const sent = serve({ [signIn[2]]: noContent, [sessionRoute]: serverFault });
+  const client = clientWith(visitor);
+
+  await signIn[3](client);
+  const state = client.getQueryState(sessionQueryOptions().queryKey);
+
+  expect(sent).toEqual(["POST /api/account/sign-in", `GET ${sessionRoute}`]);
+  expect(state).toMatchObject({ status: "error", data: visitor, isInvalidated: true });
+});
+
+test("sign-out sets the session to signed out and sends no session request", async () => {
+  const sent = serve({ [signOut[2]]: noContent });
+  const client = clientWith(grace);
+
+  await signOut[3](client);
+
+  expect(sessionOf(client)).toEqual(visitor);
+  expect(sent).toEqual(["POST /api/account/sign-out"]);
+});
+
+test("sign-out ends a session request that still runs, so a late answer does not bring the session back", async () => {
+  let giveLate: (answer: Response) => void = () => undefined;
+  const late = new Promise<Response>((resolve) => {
+    giveLate = resolve;
+  });
+  serve({ [signOut[2]]: noContent, [sessionRoute]: () => late });
+  const client = clientWith();
+  const firstRead = failureOf(client.query(sessionQueryOptions()).then(() => undefined));
+
+  await signOut[3](client);
+  giveLate(new Response(JSON.stringify(grace), { status: 200 }));
+  await firstRead;
+  await new Promise((resolve) => {
+    setTimeout(resolve, 50);
+  });
+
+  expect(sessionOf(client)).toEqual(visitor);
+});
+
+test("reset asks the session again, which the server left signed out", async () => {
+  const sent = serve({ [reset[2]]: noContent, [sessionRoute]: body(visitor) });
+  const client = clientWith(grace);
+
+  await reset[3](client);
+
+  expect(sessionOf(client)).toEqual(visitor);
+  expect(sent).toEqual(["POST /api/account/reset-password", `GET ${sessionRoute}`]);
+});
+
+test("reset sets the session to signed out when the session request fails", async () => {
+  const sent = serve({ [reset[2]]: noContent, [sessionRoute]: serverFault });
+  const client = clientWith(grace);
+
+  await reset[3](client);
+
+  expect(sessionOf(client)).toEqual(visitor);
+  expect(sent).toEqual(["POST /api/account/reset-password", `GET ${sessionRoute}`]);
+});
+
+test("a settled call leaves nothing of its request in a cache once no screen reads it", async () => {
+  serve({ [signIn[2]]: noContent, [sessionRoute]: body(grace) });
+  const client = clientWith(visitor);
+  const { result, unmount } = await rendered(useSignIn, client);
+
+  await result.current.mutateAsync({ data: { email: grace.email, password: secret } });
+  await unmount();
+
+  await vi.waitFor(() => {
+    expect(client.getMutationCache().getAll()).toEqual([]);
+  });
+  expect(
+    client
+      .getQueryCache()
+      .getAll()
+      .map((query) => query.queryKey),
+  ).toEqual([[sessionRoute]]);
+  expect(JSON.stringify(sessionOf(client))).not.toContain(secret);
+});
