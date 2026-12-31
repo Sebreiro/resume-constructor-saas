@@ -68,23 +68,25 @@ public static class ApiRegistration
 
     /// <summary>
     /// Adds the HTTP layer's middleware and maps its endpoints. The order of the pipeline is: the exception
-    /// handler, the status-code pages, routing, request logging, a second exception handler, the rate limiter,
-    /// the request header check, authentication, authorization, the endpoints. An unhandled exception becomes a 500
+    /// handler, the status-code pages, routing, request logging, a second exception handler, the request header
+    /// check, the rate limiter, authentication, authorization, the endpoints. An unhandled exception becomes a 500
     /// ProblemDetails, and an empty error response, such as a 404 for an unknown path, becomes a ProblemDetails
     /// body, never with exception text. The exception handler and the status-code pages come first and routing is
     /// added explicitly after them, so the handler also wraps the routing middleware. Request logging comes after
     /// routing, so it sees each endpoint's logging metadata, and a second exception handler comes after request
     /// logging, so the request log line of a failed endpoint says 500. A request that fails inside routing is
-    /// answered by the first handler and writes no request log line. The rate limiter comes after routing, which
-    /// it needs to find the limit policy of the matched route, and after request logging, so a request over a
-    /// limit writes its request log line with the status 429. The request header check,
-    /// <see cref="RequestHeaderMiddleware"/>, comes after the rate limiter and inside the second exception
+    /// answered by the first handler and writes no request log line. The request header check,
+    /// <see cref="RequestHeaderMiddleware"/>, comes after request logging and inside the second exception
     /// handler, so a request it refuses writes its request log line like any other, and it comes before every
     /// endpoint, so no request that changes something reaches an endpoint without the header. The check needs no
-    /// endpoint: a path under <c>/api</c> without a route is refused too. Authentication, which reads the
-    /// session cookie, and authorization come after the header check and before the endpoints: a request the
-    /// limiter or the header check refuses never has its cookie read, and a request that a route refuses for a
-    /// missing session writes its request log line like any other. The health endpoint at
+    /// endpoint: a path under <c>/api</c> without a route is refused too. It comes before the rate limiter, so a
+    /// request it refuses takes no permit: a page of another site, which cannot send the header, cannot use up
+    /// the permits of a visitor. The rate limiter comes after routing, which it needs to find the limit policy
+    /// of the matched route, and after request logging, so a request over a limit writes its request log line
+    /// with the status 429. Authentication, which reads the session cookie, and authorization come after the
+    /// header check and the rate limiter and before the endpoints: a request the header check or the limiter
+    /// refuses never has its cookie read, and a request that a route refuses for a missing session writes its
+    /// request log line like any other. The health endpoint at
     /// <see cref="ApiRoutes.Health"/> writes the health body and no request log line. Its writer,
     /// <see cref="HealthResponseWriter"/>, decides the overall status and the status code from the status and the
     /// tags of each check: 200 for Healthy and Degraded and 503 for Unhealthy. The options here set no status
@@ -103,8 +105,8 @@ public static class ApiRegistration
         app.UseRouting();
         app.UseHttpLogging();
         app.UseExceptionHandler();
-        app.UseRateLimiter();
         app.UseMiddleware<RequestHeaderMiddleware>();
+        app.UseRateLimiter();
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapHealthChecks(pattern: ApiRoutes.Health, options: CreateHealthCheckOptions())

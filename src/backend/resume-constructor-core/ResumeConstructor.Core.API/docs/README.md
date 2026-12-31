@@ -91,18 +91,20 @@ answers `400` as a problem body in the Development environment too.
    refuse a request, so a refused request writes its request log line.
 5. `UseExceptionHandler`: a second handler inside request logging, so the request log line of a failed endpoint
    says `500`.
-6. `UseRateLimiter`: after routing, which it needs to find the limit policy of the matched route.
-7. `UseMiddleware<RequestHeaderMiddleware>`: the request header check, before every endpoint; it needs no
-   endpoint, so it also refuses a path without a route.
-8. `UseAuthentication`: reads the session cookie and sets the user of the request. It stands after the rate
-   limiter and the header check, so a request they refuse never has its cookie read.
+6. `UseMiddleware<RequestHeaderMiddleware>`: the request header check, before every endpoint; it needs no
+   endpoint, so it also refuses a path without a route. It stands before the rate limiter, so a request it
+   refuses takes no permit of a limit: a page of another site cannot send the header, so it cannot use up the
+   permits of a visitor's address.
+7. `UseRateLimiter`: after routing, which it needs to find the limit policy of the matched route.
+8. `UseAuthentication`: reads the session cookie and sets the user of the request. It stands after the header
+   check and the rate limiter, so a request they refuse never has its cookie read.
 9. `UseAuthorization`: answers a request to a route that needs a session and has none; it needs the user that
    authentication set.
 10. The endpoints.
 
-Request logging follows routing and precedes every step that can refuse a request: the rate limiter, the request
-header check and authorization. So a request refused for a limit, for the missing header or for a missing session
-writes its request log line with the status the client gets.
+Request logging follows routing and precedes every step that can refuse a request: the request header check,
+the rate limiter and authorization. So a request refused for the missing header, for a limit or for a missing
+session writes its request log line with the status the client gets.
 
 ## Session
 

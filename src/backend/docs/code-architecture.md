@@ -213,13 +213,16 @@ records the decision.
   the test.
 - A route with the method `GET`, `HEAD` or `OPTIONS` needs no header, so it changes nothing. A review item.
 - A request body is JSON only. A body that a plain HTML form can send, such as a form body, answers `415`.
-- The check stands after request logging, so a request it refuses writes its request log line. The
+- The check stands after request logging, so a request it refuses writes its request log line, and before the
+  rate limiter, so a request it refuses takes no permit of a limit. Otherwise a page of another site, which
+  can make a browser send a request without the header, could use up the permits of a visitor's address. The
   [API project's document](../resume-constructor-core/ResumeConstructor.Core.API/docs/README.md#pipeline-order)
   lists the whole order of the pipeline.
 - Four limits count the requests of one client address: sign-up, sign-in, send-again and forgot-password, each
   a policy class with a `Name` constant (`SignInLimitPolicy.Name`), and each with a permit limit and a window
   from the section `RateLimits` of the settings. A route takes a limit with `RequireRateLimiting` and that
-  name. A limit counts every request, whether it succeeds or not, and has no queue.
+  name. A limit counts every request that passed the header check, whether it succeeds or not, and has no
+  queue.
 - The client address is the remote address of the connection. A host behind a reverse proxy sees the address of
   the proxy, so every client shares one limit there until the host reads the forwarded address, which comes
   with the proxy.

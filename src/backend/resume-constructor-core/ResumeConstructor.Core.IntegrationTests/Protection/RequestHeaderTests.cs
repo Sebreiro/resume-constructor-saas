@@ -4,8 +4,10 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.DependencyInjection;
@@ -122,6 +124,44 @@ public sealed class RequestHeaderTests
         line.Value(name: "Path").ShouldBe(expected: ApiRoutes.AccountSignUp);
     }
 
+    /// <summary>
+    /// A request that the check refuses takes no permit of the limit of its route: the check stands before the
+    /// rate limiter. On a host whose limit of the route is two requests, five requests without the header and
+    /// without a body, which a page of another site can make a browser send, all answer 400 with the code
+    /// <c>RequestHeaderMissing</c>. The limit is still whole afterwards: two requests with the header are
+    /// answered by the route, and only the third answers 429.
+    /// </summary>
+    /// <param name="permitLimitKey">The setting that holds the permit limit of the route.</param>
+    /// <param name="path">A route under a limit policy.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData("RateLimits:SignIn:PermitLimit", ApiRoutes.AccountSignIn)]
+    [InlineData("RateLimits:ForgotPassword:PermitLimit", ApiRoutes.AccountForgotPassword)]
+    public async Task PostLimitedRoute_WithoutTheHeader_TakesNoPermit(string permitLimitKey, string path)
+    {
+        await using var shared = new ResumeApiFactory();
+        await using WebApplicationFactory<Program> factory = shared.WithWebHostBuilder(
+                configuration: builder => builder.UseSetting(key: permitLimitKey, value: "2"));
+        using HttpClient withTheHeader = factory.CreateClient();
+        using HttpClient withoutTheHeader = factory.CreateClient();
+        withoutTheHeader.DefaultRequestHeaders.Remove(name: ApiHeaders.Request).ShouldBeTrue();
+
+        for (int call = 0; call < RefusedCalls; call++)
+        {
+            using var refused = new HttpRequestMessage(method: HttpMethod.Post, requestUri: path);
+            Answer answer = await SendAsync(client: withoutTheHeader, request: refused);
+            ShouldBeRefusedForTheHeader(answer: answer, call: path);
+        }
+
+        HttpStatusCode first = await PostEmptyObjectAsync(client: withTheHeader, path: path);
+        HttpStatusCode second = await PostEmptyObjectAsync(client: withTheHeader, path: path);
+        HttpStatusCode third = await PostEmptyObjectAsync(client: withTheHeader, path: path);
+
+        first.ShouldBe(expected: HttpStatusCode.BadRequest);
+        second.ShouldBe(expected: HttpStatusCode.BadRequest);
+        third.ShouldBe(expected: HttpStatusCode.TooManyRequests);
+    }
+
     /// <summary>A <c>GET</c> needs no header: the service status route answers 200 without it.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -165,6 +205,9 @@ public sealed class RequestHeaderTests
     private const string AnotherHeaderValue = "2";
     private const string ParameterValue = "1";
     private const string Email = "ada.lovelace@example.test";
+    private const string EmptyObject = "{}";
+    private const string JsonMediaType = "application/json";
+    private const int RefusedCalls = 5;
 
     private static readonly string[] _safeMethods = ["GET", "HEAD", "OPTIONS"];
 
@@ -200,6 +243,16 @@ public sealed class RequestHeaderTests
                 statusCode: response.StatusCode,
                 mediaType: response.Content.Headers.ContentType?.MediaType,
                 text: text);
+    }
+
+    private static async Task<HttpStatusCode> PostEmptyObjectAsync(HttpClient client, string path)
+    {
+        using var request = new HttpRequestMessage(method: HttpMethod.Post, requestUri: path)
+        {
+            Content = new StringContent(content: EmptyObject, encoding: Encoding.UTF8, mediaType: JsonMediaType),
+        };
+        Answer answer = await SendAsync(client: client, request: request);
+        return answer.StatusCode;
     }
 
     private static void ShouldBeRefusedForTheHeader(Answer answer, string call)
