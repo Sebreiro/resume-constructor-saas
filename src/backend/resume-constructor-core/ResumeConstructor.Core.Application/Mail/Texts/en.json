@@ -1,0 +1,14 @@
+{
+  "verifyEmail": {
+    "subject": "Verify your e-mail address",
+    "body": "Open this link to verify the e-mail address of your Resume Constructor account:\n\n{link}\n\nThe link works for a limited time.\n\nIf you did not create an account, ignore this e-mail.\n"
+  },
+  "resetPassword": {
+    "subject": "Set a new password",
+    "body": "Open this link to set a new password for your Resume Constructor account:\n\n{link}\n\nThe link works once and for a limited time.\n\nIf you did not ask for it, ignore this e-mail, and your password stays as it is.\n"
+  },
+  "accountExists": {
+    "subject": "You already have an account",
+    "body": "Somebody tried to create a Resume Constructor account with this e-mail address, and the address already has one.\n\nIf it was you, sign in here:\n\n{signInLink}\n\nIf you forgot your password, set a new one here:\n\n{forgotPasswordLink}\n\nIf it was not you, ignore this e-mail. Nothing changed.\n"
+  }
+}

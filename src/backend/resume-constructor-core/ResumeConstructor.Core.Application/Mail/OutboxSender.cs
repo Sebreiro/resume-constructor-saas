@@ -1,0 +1,131 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
+using ResumeConstructor.Core.DAL.Abstractions.Account;
+using ResumeConstructor.Core.DAL.Abstractions.Outbox;
+using ResumeConstructor.Core.Integration.Abstractions.Mail;
+
+namespace ResumeConstructor.Core.Application.Mail;
+
+/// <summary>
+/// Sends the queued e-mails that are due, one pass at a time. A pass gives back the rows whose taker did not
+/// finish within the time-out, lists the due rows and, for each, takes it, composes its e-mail, hands the e-mail
+/// to the mail port and deletes the row. A row is taken before anything is sent, so two senders never send the
+/// same row at the same time; a row whose e-mail was sent and whose delete failed is sent again after the
+/// time-out, so an e-mail leaves at least once. A row that fails stays taken and does not stop the pass.
+/// </summary>
+internal sealed class OutboxSender
+{
+    /// <summary>Initializes a new instance of the <see cref="OutboxSender"/> class.</summary>
+    /// <param name="outboxStore">The port of the e-mail queue.</param>
+    /// <param name="accountStore">The port that finds the account of a row.</param>
+    /// <param name="composer">The composer that turns a row into an e-mail.</param>
+    /// <param name="mailSender">The mail port the e-mails leave through.</param>
+    /// <param name="options">The settings that hold the time-out of a taken row.</param>
+    /// <param name="timeProvider">The clock that gives the current time.</param>
+    /// <param name="logger">The logger that gets the lines of a sent and of a failed e-mail.</param>
+    public OutboxSender(
+            IOutboxStore outboxStore,
+            IAccountStore accountStore,
+            MailComposer composer,
+            IMailSender mailSender,
+            IOptions<MailOptions> options,
+            TimeProvider timeProvider,
+            ILogger<OutboxSender> logger)
+    {
+        _outboxStore = outboxStore;
+        _accountStore = accountStore;
+        _composer = composer;
+        _mailSender = mailSender;
+        _options = options.Value;
+        _timeProvider = timeProvider;
+        _logger = logger;
+    }
+
+    /// <summary>
+    /// Runs one pass: gives back the rows taken longer ago than the time-out and sends up to twenty rows that
+    /// are due. A failure of one row is logged as a warning and the pass goes on with the next row; a failure
+    /// of the queue itself is passed on to the caller.
+    /// </summary>
+    /// <param name="cancellationToken">A token that cancels the pass; a cancelled pass is passed on.</param>
+    /// <returns>A task that completes when the pass is over.</returns>
+    internal async Task SendDueAsync(CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        _ = await _outboxStore.ReleaseExpiredAsync(
+                takenAtOrBefore: now - _options.TakeTimeout,
+                cancellationToken: cancellationToken);
+        IReadOnlyList<OutboxMessageDto> due = await _outboxStore.FindDueAsync(
+                now: now,
+                count: RowsInOnePass,
+                cancellationToken: cancellationToken);
+        foreach (OutboxMessageDto message in due)
+        {
+            await TrySendAsync(message: message, cancellationToken: cancellationToken);
+        }
+    }
+
+    private const int RowsInOnePass = 20;
+
+    private readonly IOutboxStore _outboxStore;
+    private readonly IAccountStore _accountStore;
+    private readonly MailComposer _composer;
+    private readonly IMailSender _mailSender;
+    private readonly MailOptions _options;
+    private readonly TimeProvider _timeProvider;
+    private readonly ILogger<OutboxSender> _logger;
+
+    private async Task TrySendAsync(OutboxMessageDto message, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await SendAsync(message: message, cancellationToken: cancellationToken);
+        }
+        catch (Exception exception)
+                when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            MailLog.SendFailed(
+                    logger: _logger,
+                    messageId: message.Id,
+                    kind: message.Kind,
+                    failureType: exception.GetType().ToString());
+        }
+    }
+
+    private async Task SendAsync(OutboxMessageDto message, CancellationToken cancellationToken)
+    {
+        bool isTaken = await _outboxStore.TryTakeAsync(
+                id: message.Id,
+                now: _timeProvider.GetUtcNow(),
+                cancellationToken: cancellationToken);
+        if (!isTaken)
+        {
+            return;
+        }
+
+        MailMessageDto? mail = await ComposeAsync(message: message, cancellationToken: cancellationToken);
+        if (mail is not null)
+        {
+            await _mailSender.SendAsync(message: mail, cancellationToken: cancellationToken);
+            MailLog.MailHandedOver(logger: _logger, messageId: message.Id, kind: message.Kind);
+        }
+
+        await _outboxStore.DeleteAsync(id: message.Id, cancellationToken: cancellationToken);
+    }
+
+    private async Task<MailMessageDto?> ComposeAsync(OutboxMessageDto message, CancellationToken cancellationToken)
+    {
+        AccountDto? account = await _accountStore.FindByIdAsync(
+                accountId: message.AccountId,
+                cancellationToken: cancellationToken);
+        return account is null
+                ? null
+                : await _composer.ComposeAsync(
+                        message: message,
+                        account: account,
+                        cancellationToken: cancellationToken);
+    }
+}
