@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using ResumeConstructor.Core.DAL.Abstractions.Account;
 using ResumeConstructor.Core.DAL.Abstractions.Outbox;
@@ -83,43 +84,114 @@ internal sealed class AccountStore : IAccountStore
     }
 
     /// <inheritdoc />
-    public Task<AccountDto?> FindByEmailAsync(string email, CancellationToken cancellationToken)
+    /// <remarks>The address is trimmed and looked up through the normalized form of the user manager.</remarks>
+    public async Task<AccountDto?> FindByEmailAsync(string email, CancellationToken cancellationToken)
     {
-        return Task.FromResult<AccountDto?>(result: null);
+        cancellationToken.ThrowIfCancellationRequested();
+        return ToDto(account: await _userManager.FindByEmailAsync(email: email.Trim()));
     }
 
     /// <inheritdoc />
-    public Task<AccountDto?> FindByIdAsync(Guid accountId, CancellationToken cancellationToken)
+    public async Task<AccountDto?> FindByIdAsync(Guid accountId, CancellationToken cancellationToken)
     {
-        return Task.FromResult<AccountDto?>(result: null);
+        cancellationToken.ThrowIfCancellationRequested();
+        return ToDto(account: await FindAsync(accountId: accountId));
     }
 
     /// <inheritdoc />
-    public Task<bool> SetLanguageAsync(Guid accountId, string language, CancellationToken cancellationToken)
+    /// <remarks>
+    /// The language is written by the user manager's update, which honours the concurrency stamp of the account
+    /// and gives it a new one.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// Identity did not store the change, for example because the account was changed by another request in the
+    /// same moment. The message holds the error codes of Identity and nothing of the account.
+    /// </exception>
+    public async Task<bool> SetLanguageAsync(Guid accountId, string language, CancellationToken cancellationToken)
     {
-        return Task.FromResult(result: false);
+        cancellationToken.ThrowIfCancellationRequested();
+        Account? account = await FindAsync(accountId: accountId);
+        if (account is null)
+        {
+            return false;
+        }
+
+        _context.Entry(entity: account).Property(propertyExpression: stored => stored.Language).CurrentValue = language;
+        IdentityResult result = await _userManager.UpdateAsync(user: account);
+        if (!result.Succeeded)
+        {
+            _context.ChangeTracker.Clear();
+            throw Refused(action: "store the language of the account", result: result);
+        }
+
+        return true;
     }
 
     /// <inheritdoc />
-    public Task<bool> QueueMailAsync(
+    /// <remarks>
+    /// The row is queued at the time of the injected clock, in the language the account has at that moment. The
+    /// mail stamp of the account and the kind decides, inside one transaction; see
+    /// <see cref="AccountMailQueue.AddUnlessRecentAsync"/>.
+    /// </remarks>
+    public async Task<bool> QueueMailAsync(
             Guid accountId,
             MailKind kind,
             TimeSpan minimumInterval,
             CancellationToken cancellationToken)
     {
-        return Task.FromResult(result: false);
+        string? language = await _context.Set<Account>()
+                .Where(predicate: account => account.Id == accountId)
+                .Select(selector: account => account.Language)
+                .SingleOrDefaultAsync(cancellationToken: cancellationToken);
+        if (language is null)
+        {
+            return false;
+        }
+
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        var message = new OutboxMessage(
+                id: Guid.CreateVersion7(timestamp: now),
+                accountId: accountId,
+                kind: kind,
+                language: language,
+                createdAt: now,
+                dueAt: now);
+        return await AccountMailQueue.AddUnlessRecentAsync(
+                context: _context,
+                message: message,
+                minimumInterval: minimumInterval,
+                cancellationToken: cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task<string?> CreateEmailVerificationTokenAsync(Guid accountId, CancellationToken cancellationToken)
+    /// <remarks>The token comes from Identity's default token provider. Nothing stores it or logs it.</remarks>
+    public async Task<string?> CreateEmailVerificationTokenAsync(Guid accountId, CancellationToken cancellationToken)
     {
-        return Task.FromResult<string?>(result: null);
+        cancellationToken.ThrowIfCancellationRequested();
+        Account? account = await FindAsync(accountId: accountId);
+        if (account is null)
+        {
+            return null;
+        }
+
+        return LinkToken.Encode(token: await _userManager.GenerateEmailConfirmationTokenAsync(user: account));
     }
 
     /// <inheritdoc />
-    public Task<string?> CreatePasswordResetTokenAsync(Guid accountId, CancellationToken cancellationToken)
+    /// <remarks>
+    /// The token comes from the token provider of the reset link, which Identity's options name for a reset.
+    /// Nothing stores it or logs it.
+    /// </remarks>
+    public async Task<string?> CreatePasswordResetTokenAsync(Guid accountId, CancellationToken cancellationToken)
     {
-        return Task.FromResult<string?>(result: null);
+        cancellationToken.ThrowIfCancellationRequested();
+        Account? account = await FindAsync(accountId: accountId);
+        if (account is null)
+        {
+            return null;
+        }
+
+        return LinkToken.Encode(token: await _userManager.GeneratePasswordResetTokenAsync(user: account));
     }
 
     private readonly ResumeDbContext _context;
@@ -132,10 +204,29 @@ internal sealed class AccountStore : IAccountStore
                 or nameof(IdentityErrorDescriber.DuplicateUserName);
     }
 
-    private static InvalidOperationException Refused(IdentityResult result)
+    private static InvalidOperationException Refused(string action, IdentityResult result)
     {
         string codes = string.Join(separator: ", ", values: result.Errors.Select(selector: error => error.Code));
-        return new InvalidOperationException(message: $"Identity did not make the account: {codes}.");
+        return new InvalidOperationException(message: $"Identity did not {action}: {codes}.");
+    }
+
+    private static AccountDto? ToDto(Account? account)
+    {
+        if (account is null)
+        {
+            return null;
+        }
+
+        return new AccountDto(
+                id: account.Id,
+                email: account.Email ?? string.Empty,
+                emailVerified: account.EmailConfirmed,
+                language: account.Language);
+    }
+
+    private async Task<Account?> FindAsync(Guid accountId)
+    {
+        return await _userManager.FindByIdAsync(userId: accountId.ToString());
     }
 
     private async Task ValidatePasswordAsync(Account entity, string password)
@@ -148,7 +239,7 @@ internal sealed class AccountStore : IAccountStore
                     password: password);
             if (!result.Succeeded)
             {
-                throw Refused(result: result);
+                throw Refused(action: "make the account", result: result);
             }
         }
     }
@@ -166,7 +257,7 @@ internal sealed class AccountStore : IAccountStore
             return false;
         }
 
-        throw Refused(result: result);
+        throw Refused(action: "make the account", result: result);
     }
 
     private void AddConsents(NewAccountDto account)

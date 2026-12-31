@@ -309,6 +309,43 @@ public sealed class AccountStoreTests
     }
 
     /// <summary>
+    /// A language change that Identity refuses throws, with the error code of Identity in the message and
+    /// nothing of the account, and stores nothing. The scope stays usable: the refused code is not left behind
+    /// in its context, so the same scope still reads the stored language and can change it.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SetLanguageAsync_ChangeIdentityRefuses_ThrowsAndKeepsTheLanguage()
+    {
+        await using ResumeApiFactory factory = CreateFactory(
+                testServices: services => services.AddScoped<IUserValidator<StoredAccount>, LanguageValidator>());
+        NewAccountDto account = await AddAccountAsync(factory: factory, email: Email);
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        IAccountStore store = scope.ServiceProvider.GetRequiredService<IAccountStore>();
+
+        InvalidOperationException exception = await Should.ThrowAsync<InvalidOperationException>(
+                actual: () => store.SetLanguageAsync(
+                        accountId: account.Id,
+                        language: RefusedLanguage,
+                        cancellationToken: Token));
+        StoredAccount stored = (await ReadAsync<StoredAccount>(factory: factory)).ShouldHaveSingleItem();
+        AccountDto? found = await store.FindByIdAsync(accountId: account.Id, cancellationToken: Token);
+        bool changed = await store.SetLanguageAsync(
+                accountId: account.Id,
+                language: OtherLanguage,
+                cancellationToken: Token);
+        StoredAccount after = (await ReadAsync<StoredAccount>(factory: factory)).ShouldHaveSingleItem();
+
+        exception.Message.ShouldBe(
+                expected: $"Identity did not store the language of the account: {LanguageValidator.Code}.");
+        stored.Language.ShouldBe(expected: Language);
+        found.ShouldNotBeNull();
+        found.Language.ShouldBe(expected: Language);
+        changed.ShouldBeTrue();
+        after.Language.ShouldBe(expected: OtherLanguage);
+    }
+
+    /// <summary>
     /// A verification e-mail asked for one millisecond before the minute after the sign-up is over, with an
     /// interval of one minute, is not queued: the port answers false, no table gains a row and the mail stamp
     /// stays at the time of the sign-up.
@@ -622,6 +659,7 @@ public sealed class AccountStoreTests
     private const string OtherEmail = "Alan.Turing@Example.test";
     private const string Language = "es";
     private const string OtherLanguage = "en";
+    private const string RefusedLanguage = "xx";
     private const string UrlSafePattern = "^[A-Za-z0-9_-]+$";
     private const string TermsVersion = "terms-of-the-test";
     private const string PrivacyVersion = "privacy-of-the-test";
@@ -912,5 +950,27 @@ public sealed class AccountStoreTests
 
         private readonly PasswordHasher<StoredAccount> _inner;
         private readonly Barrier _gate;
+    }
+
+    /// <summary>
+    /// A user validator beside the one of the product, which refuses one language code, so a change of the
+    /// language can be refused by Identity.
+    /// </summary>
+    private sealed class LanguageValidator : IUserValidator<StoredAccount>
+    {
+        /// <summary>The error code of the refusal.</summary>
+        public const string Code = "LanguageOfTheTestRefused";
+
+        /// <inheritdoc />
+        public Task<IdentityResult> ValidateAsync(UserManager<StoredAccount> manager, StoredAccount user)
+        {
+            if (user.Language is RefusedLanguage)
+            {
+                var error = new IdentityError { Code = Code, Description = Code };
+                return Task.FromResult(result: IdentityResult.Failed(errors: error));
+            }
+
+            return Task.FromResult(result: IdentityResult.Success);
+        }
     }
 }
