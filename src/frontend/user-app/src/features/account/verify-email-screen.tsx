@@ -130,6 +130,10 @@ const useStatusMessage = ({ state, isRunning, problem }: Verification): FormMess
  * again. While a request runs the status block is marked with `aria-busy` and the button with `aria-disabled`, so
  * keyboard focus stays on it. Verifying an address signs nobody in and changes nothing of a session.
  *
+ * The status block is the text column with a column of rows in it, which gives the spacing of the start screen: the
+ * status line 24 px under the title and "Try again" 16 px under the message, in a row of its own so that it keeps
+ * its width.
+ *
  * @returns The section with the title, the status block and what the state adds under it.
  */
 export const VerifyEmailScreen = () => {
@@ -143,18 +147,21 @@ export const VerifyEmailScreen = () => {
     <section>
       <PageTitle>{t("verify.title")}</PageTitle>
       <div className={styles["text"]} aria-busy={isRunning}>
-        <FormMessage {...message} />
-        {state === "failed" ? (
-          <PrimaryButton
-            className={styles["submit"]}
-            aria-disabled={isRunning}
-            onClick={() => {
-              void tryAgain();
-            }}
-          >
-            {commonText("request.tryAgain")}
-          </PrimaryButton>
-        ) : null}
+        <div className={styles["fields"]}>
+          <FormMessage {...message} />
+          {state === "failed" ? (
+            <div>
+              <PrimaryButton
+                aria-disabled={isRunning}
+                onClick={() => {
+                  void tryAgain();
+                }}
+              >
+                {commonText("request.tryAgain")}
+              </PrimaryButton>
+            </div>
+          ) : null}
+        </div>
       </div>
       {state === "link-invalid" ? <VerifyEmailResend /> : null}
       {state === "verified" || state === "link-invalid" ? (
