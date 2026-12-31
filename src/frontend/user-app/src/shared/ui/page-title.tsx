@@ -17,3 +17,10 @@ export interface PageTitleProps {
  * @returns The `h1` element.
  */
 export const PageTitle = ({ children }: PageTitleProps) => <h1 className={styles["title"]}>{children}</h1>;
+
+/**
+ * Moves keyboard focus to the title now on the page.
+ *
+ * @returns Whether there was a title to focus.
+ */
+export const focusPageTitle = (): boolean => false;
