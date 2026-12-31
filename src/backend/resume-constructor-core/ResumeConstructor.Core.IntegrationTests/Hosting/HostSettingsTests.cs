@@ -24,8 +24,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Hosting;
 public sealed class HostSettingsTests
 {
     /// <summary>
-    /// Outside Development the settings hold no public address of the app, no mail adapter name, no sender and no
-    /// catcher folder, and not even their sections where the whole section is local: an operator has to give them.
+    /// Outside Development the settings hold no public address of the app, no mail adapter name, no sender, no
+    /// catcher folder and no client id or client secret of Google, and not even their sections where the whole
+    /// section is local: an operator has to give them.
     /// </summary>
     [Fact]
     public void CreateBuilder_Production_HasNoDefaultForTheLocalOnlySettings()
@@ -51,9 +52,27 @@ public sealed class HostSettingsTests
     }
 
     /// <summary>
+    /// Outside Development the identity provider is Google itself, at its own address, and the two cookies of a
+    /// Google sign-in last ten and fifteen minutes.
+    /// </summary>
+    [Fact]
+    public void CreateBuilder_Production_NamesGoogleAsTheProvider()
+    {
+        using ConfigurationManager settings = SettingsOf(environment: Environments.Production);
+
+        settings[key: "Google:Provider"].ShouldBe(expected: "Google");
+        settings[key: "Google:Authority"].ShouldBe(expected: GoogleAuthority);
+        settings.GetValue<TimeSpan?>(key: "Google:FlowLifetime")
+                .ShouldBe(expected: TimeSpan.FromMinutes(minutes: 10));
+        settings.GetValue<TimeSpan?>(key: "Google:SignUpLifetime")
+                .ShouldBe(expected: TimeSpan.FromMinutes(minutes: 15));
+    }
+
+    /// <summary>
     /// In the Development environment the settings name the values of the local run: the address of the web app,
-    /// a cookie that follows the request, the local mail catcher with a sender, and the catcher folder, which from
-    /// the project folder of the host is the folder <c>.local/mail</c> under the repository root.
+    /// a cookie that follows the request, the local mail catcher with a sender, the catcher folder, which from
+    /// the project folder of the host is the folder <c>.local/mail</c> under the repository root, and the
+    /// stand-in of Google at the local address of the backend with its fixed client values, which are no secrets.
     /// </summary>
     [Fact]
     public void CreateBuilder_Development_NamesTheLocalValues()
@@ -70,6 +89,10 @@ public sealed class HostSettingsTests
         folder.ShouldEndWith(expected: LocalMailFolder, caseSensitivity: Case.Sensitive);
         Path.GetFullPath(path: folder, basePath: RepositoryRoot.PathOf(relativePath: HostProjectPath))
                 .ShouldBe(expected: RepositoryRoot.PathOf(relativePath: LocalMailFolder));
+        settings[key: "Google:Provider"].ShouldBe(expected: StandInProvider);
+        settings[key: "Google:Authority"].ShouldBe(expected: "http://localhost:5080/dev/google-stand-in");
+        settings[key: "Google:ClientId"].ShouldBe(expected: StandInClientId);
+        settings[key: "Google:ClientSecret"].ShouldBe(expected: StandInClientSecret);
     }
 
     /// <summary>
@@ -88,6 +111,23 @@ public sealed class HostSettingsTests
         ShouldHoldTheSessionAndTheDocuments(settings: settings);
         ShouldHoldTheRateLimits(settings: settings);
         ShouldHoldTheMailTimes(settings: settings);
+    }
+
+    /// <summary>
+    /// Every environment gets the same numbers of the three limits of the Google sign-in: twenty starts, twenty
+    /// callbacks and five sign-ups of one client address, each in ten minutes.
+    /// </summary>
+    /// <param name="environment">The environment whose settings are read.</param>
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public void CreateBuilder_AnyEnvironment_HoldsTheGoogleLimits(string environment)
+    {
+        using ConfigurationManager settings = SettingsOf(environment: environment);
+
+        ShouldHoldTheLimit(settings: settings, limit: "GoogleStart", permitLimit: 20);
+        ShouldHoldTheLimit(settings: settings, limit: "GoogleCallback", permitLimit: 20);
+        ShouldHoldTheLimit(settings: settings, limit: "GoogleSignUp", permitLimit: 5);
     }
 
     /// <summary>
@@ -147,7 +187,8 @@ public sealed class HostSettingsTests
     /// <summary>
     /// A host of the factory gets the test values in every environment: the public address, the local catcher
     /// with a sender, a low hash iteration count, no wait between e-mails, a mail poll time of one hour and rate
-    /// limits that no test reaches.
+    /// limits that no test reaches. It also gets the Google values of its environment: in Development the
+    /// stand-in at the address of the in-process server, elsewhere Google itself with test client values.
     /// </summary>
     /// <param name="environment">The environment of the host.</param>
     [Theory]
@@ -171,11 +212,17 @@ public sealed class HostSettingsTests
             settings.GetValue<int?>(key: $"RateLimits:{limit}:PermitLimit")
                     .ShouldBe(expected: 100000, customMessage: limit);
         }
+
+        ShouldUseTheGoogleValues(settings: settings, environment: environment);
     }
 
     private const string HostProjectPath = "src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot";
     private const string LocalMailFolder = ".local/mail";
     private const string DraftVersion = "2026-12-draft";
+    private const string GoogleAuthority = "https://accounts.google.com";
+    private const string StandInProvider = "StandIn";
+    private const string StandInClientId = "resume-constructor-local";
+    private const string StandInClientSecret = "local-stand-in-not-a-secret";
     private const double SpentPermitReturnShare = 0.9;
 
     private static readonly string[] _localOnlyKeys =
@@ -185,9 +232,19 @@ public sealed class HostSettingsTests
         "Mail:SenderName",
         "Mail:SenderAddress",
         "MailCatcher:Folder",
+        "Google:ClientId",
+        "Google:ClientSecret",
     ];
 
-    private static readonly string[] _rateLimits = ["SignUp", "SignIn", "ResendVerification", "ForgotPassword"];
+    private static readonly string[] _accountLimits = ["SignUp", "SignIn", "ResendVerification", "ForgotPassword"];
+
+    private static readonly string[] _rateLimits =
+    [
+        .. _accountLimits,
+        "GoogleStart",
+        "GoogleCallback",
+        "GoogleSignUp",
+    ];
 
     private static ConfigurationManager SettingsOf(string environment)
     {
@@ -207,6 +264,23 @@ public sealed class HostSettingsTests
         factory.MailFolder.ShouldBe(expected: Path.Combine(path1: tempFolder, path2: "mail"));
         factory.Services.GetRequiredService<IConfiguration>()[key: "MailCatcher:Folder"]
                 .ShouldBe(expected: factory.MailFolder);
+    }
+
+    private static void ShouldUseTheGoogleValues(IConfiguration settings, string environment)
+    {
+        if (string.Equals(a: environment, b: Environments.Development, comparisonType: StringComparison.Ordinal))
+        {
+            settings[key: "Google:Provider"].ShouldBe(expected: StandInProvider);
+            settings[key: "Google:Authority"].ShouldBe(expected: "http://localhost/dev/google-stand-in");
+            settings[key: "Google:ClientId"].ShouldBe(expected: StandInClientId);
+            settings[key: "Google:ClientSecret"].ShouldBe(expected: StandInClientSecret);
+            return;
+        }
+
+        settings[key: "Google:Provider"].ShouldBe(expected: "Google");
+        settings[key: "Google:Authority"].ShouldBe(expected: GoogleAuthority);
+        settings[key: "Google:ClientId"].ShouldBe(expected: "test-client-id");
+        settings[key: "Google:ClientSecret"].ShouldBe(expected: "test-client-secret");
     }
 
     private static void ShouldHoldTheAccountRules(ConfigurationManager settings)
@@ -236,13 +310,18 @@ public sealed class HostSettingsTests
 
     private static void ShouldHoldTheRateLimits(ConfigurationManager settings)
     {
-        foreach (string limit in _rateLimits)
+        foreach (string limit in _accountLimits)
         {
-            settings.GetValue<int?>(key: $"RateLimits:{limit}:PermitLimit")
-                    .ShouldBe(expected: 5, customMessage: limit);
-            settings.GetValue<TimeSpan?>(key: $"RateLimits:{limit}:Window")
-                    .ShouldBe(expected: TimeSpan.FromMinutes(minutes: 10), customMessage: limit);
+            ShouldHoldTheLimit(settings: settings, limit: limit, permitLimit: 5);
         }
+    }
+
+    private static void ShouldHoldTheLimit(ConfigurationManager settings, string limit, int permitLimit)
+    {
+        settings.GetValue<int?>(key: $"RateLimits:{limit}:PermitLimit")
+                .ShouldBe(expected: permitLimit, customMessage: limit);
+        settings.GetValue<TimeSpan?>(key: $"RateLimits:{limit}:Window")
+                .ShouldBe(expected: TimeSpan.FromMinutes(minutes: 10), customMessage: limit);
     }
 
     private static void ShouldHoldTheMailTimes(ConfigurationManager settings)

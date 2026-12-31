@@ -36,11 +36,12 @@ public static class ApiRegistration
     /// <c>code</c> yet gets one by its status: <see cref="ProblemCode.NotSignedIn"/> for 401 and
     /// <see cref="ProblemCode.RateLimited"/> for 429, and no other status gets a code. A request body that
     /// cannot be bound answers 400 in every environment: the route handlers do not throw for it, so the
-    /// Development environment answers as every other one does. The limits are six named policies, for
-    /// sign-up, sign-in, send-again, forgot-password and the two routes that use a link, with the numbers of the
-    /// four entries of the section <c>RateLimits</c>: the policy of a route that uses a link takes the numbers of
-    /// the route that sends that link and counts on its own. A route takes one by its name, and a request over
-    /// a limit answers 429 with a <c>Retry-After</c> header,
+    /// Development environment answers as every other one does. The limits are nine named policies, for
+    /// sign-up, sign-in, send-again, forgot-password, the two routes that use a link, and the start, the callback
+    /// and the sign-up of the Google sign-in, with the numbers of the seven entries of the section
+    /// <c>RateLimits</c>: the policy of a route that uses a link takes the numbers of the route that sends that
+    /// link and counts on its own. A route takes one by its name, and a request over a limit answers 429 with a
+    /// <c>Retry-After</c> header,
     /// which its policy writes through <see cref="RateLimitRejection"/>. The numbers are checked when the host
     /// starts: a host with a number that is not positive, or with a sign-in window that does not outlast the
     /// lockout of an account, does not start.
@@ -221,5 +222,8 @@ public static class ApiRegistration
         options.AddPolicy<string, ForgotPasswordLimitPolicy>(policyName: ForgotPasswordLimitPolicy.Name);
         options.AddPolicy<string, VerifyEmailLimitPolicy>(policyName: VerifyEmailLimitPolicy.Name);
         options.AddPolicy<string, ResetPasswordLimitPolicy>(policyName: ResetPasswordLimitPolicy.Name);
+        options.AddPolicy<string, GoogleStartLimitPolicy>(policyName: GoogleStartLimitPolicy.Name);
+        options.AddPolicy<string, GoogleCallbackLimitPolicy>(policyName: GoogleCallbackLimitPolicy.Name);
+        options.AddPolicy<string, GoogleSignUpLimitPolicy>(policyName: GoogleSignUpLimitPolicy.Name);
     }
 }
