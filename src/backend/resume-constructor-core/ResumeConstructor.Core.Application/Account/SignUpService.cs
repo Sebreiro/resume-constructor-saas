@@ -1,34 +1,68 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.Extensions.Options;
 using ResumeConstructor.Core.Application.Abstractions.Account;
 using ResumeConstructor.Core.DAL.Abstractions.Account;
+using ResumeConstructor.Core.DAL.Abstractions.Outbox;
 
 namespace ResumeConstructor.Core.Application.Account;
 
 /// <summary>
-/// Signs a visitor up: it makes the id and the creation time of the account from the injected clock and asks the
-/// account port of the data access layer to store the account with the two documents the visitor accepted, the
-/// terms of service and the privacy policy, each with the version name the request carried.
+/// Signs a visitor up. It checks the rules of the fields with <see cref="AccountRules"/> and the lengths of
+/// <see cref="AccountOptions"/>, then the version names of the two documents against <see cref="DocumentOptions"/>,
+/// and only then makes the id and the creation time of the account from the injected clock and asks the account
+/// port of the data access layer to store the account with the two documents the visitor accepted, the terms of
+/// service and the privacy policy. A refused sign-up never reaches the port. The password goes to the port and
+/// nowhere else: no result, no exception message and no log line holds it.
+/// <para>
+/// When the port answers that the address already has an account, the use case tells the owner of the address by
+/// e-mail and ends like a sign-up for a new address: it finds the account and queues "you already have an
+/// account" for a verified address and the verification e-mail for one that is not verified, each at most once in
+/// the mail interval of <see cref="AccountOptions"/>. The address is never looked up before the port is asked to
+/// make the account: the port hashes the password before it looks for the address, so a known address costs the
+/// hash a new one costs, and the time of the answer does not tell the two apart.
+/// </para>
 /// </summary>
 internal sealed class SignUpService : ISignUpService
 {
     /// <summary>Initializes a new instance of the <see cref="SignUpService"/> class.</summary>
     /// <param name="accountStore">The port that stores accounts.</param>
     /// <param name="timeProvider">The clock that gives the current time.</param>
-    public SignUpService(IAccountStore accountStore, TimeProvider timeProvider)
+    /// <param name="accountOptions">The numbers of the account rules.</param>
+    /// <param name="documentOptions">The current version names of the two legal documents.</param>
+    public SignUpService(
+            IAccountStore accountStore,
+            TimeProvider timeProvider,
+            IOptions<AccountOptions> accountOptions,
+            IOptions<DocumentOptions> documentOptions)
     {
         _accountStore = accountStore;
         _timeProvider = timeProvider;
+        _accountOptions = accountOptions.Value;
+        _documentOptions = documentOptions.Value;
     }
 
     /// <inheritdoc />
-    public async Task SignUpAsync(SignUpCommandDto command, CancellationToken cancellationToken)
+    public async Task<SignUpResultDto> SignUpAsync(SignUpCommandDto command, CancellationToken cancellationToken)
     {
+        string email = command.Email.Trim();
+        List<FieldErrorDto> errors = FindFieldErrors(command: command, email: email);
+        if (errors.Count > 0)
+        {
+            return new SignUpResultDto(outcome: SignUpOutcome.Invalid, errors: errors);
+        }
+
+        if (!NamesTheCurrentVersions(command: command))
+        {
+            return new SignUpResultDto(outcome: SignUpOutcome.DocumentsChanged, errors: []);
+        }
+
         DateTimeOffset now = _timeProvider.GetUtcNow();
         var account = new NewAccountDto(
                 id: Guid.CreateVersion7(timestamp: now),
-                email: command.Email.Trim(),
+                email: email,
                 password: command.Password,
                 language: command.Language,
                 createdAt: now,
@@ -38,9 +72,91 @@ internal sealed class SignUpService : ISignUpService
                     new AccountConsentDto(kind: DocumentKind.Privacy, version: command.PrivacyVersion),
                 ]);
 
-        _ = await _accountStore.CreateAsync(account: account, cancellationToken: cancellationToken);
+        bool isNew = await _accountStore.CreateAsync(account: account, cancellationToken: cancellationToken);
+        if (!isNew)
+        {
+            await TellTheOwnerAsync(email: email, cancellationToken: cancellationToken);
+        }
+
+        return new SignUpResultDto(outcome: SignUpOutcome.Accepted, errors: []);
     }
 
     private readonly IAccountStore _accountStore;
     private readonly TimeProvider _timeProvider;
+    private readonly AccountOptions _accountOptions;
+    private readonly DocumentOptions _documentOptions;
+
+    private static void AddIfBroken(List<FieldErrorDto> errors, AccountField field, FieldErrorKind? kind, int? limit)
+    {
+        if (kind is not null)
+        {
+            errors.Add(item: new FieldErrorDto(field: field, kind: kind.Value, limit: limit));
+        }
+    }
+
+    private static bool IsSame(string name, string current)
+    {
+        return string.Equals(a: name, b: current, comparisonType: StringComparison.Ordinal);
+    }
+
+    private List<FieldErrorDto> FindFieldErrors(SignUpCommandDto command, string email)
+    {
+        List<FieldErrorDto> errors = [];
+        AddIfBroken(
+                errors: errors,
+                field: AccountField.Email,
+                kind: AccountRules.CheckEmail(email: email),
+                limit: null);
+        FieldErrorKind? passwordKind = AccountRules.CheckPassword(
+                password: command.Password,
+                minLength: _accountOptions.PasswordMinLength,
+                maxLength: _accountOptions.PasswordMaxLength);
+        AddIfBroken(
+                errors: errors,
+                field: AccountField.Password,
+                kind: passwordKind,
+                limit: PasswordLimitOf(kind: passwordKind));
+        AddIfBroken(
+                errors: errors,
+                field: AccountField.AcceptsDocuments,
+                kind: command.AcceptsDocuments ? null : FieldErrorKind.Required,
+                limit: null);
+        AddIfBroken(
+                errors: errors,
+                field: AccountField.Language,
+                kind: AccountRules.CheckLanguage(language: command.Language),
+                limit: null);
+        return errors;
+    }
+
+    private int? PasswordLimitOf(FieldErrorKind? kind)
+    {
+        return kind switch
+        {
+            FieldErrorKind.TooShort => _accountOptions.PasswordMinLength,
+            FieldErrorKind.TooLong => _accountOptions.PasswordMaxLength,
+            _ => null,
+        };
+    }
+
+    private async Task TellTheOwnerAsync(string email, CancellationToken cancellationToken)
+    {
+        AccountDto? known = await _accountStore.FindByEmailAsync(email: email, cancellationToken: cancellationToken);
+        if (known is null)
+        {
+            return;
+        }
+
+        _ = await _accountStore.QueueMailAsync(
+                accountId: known.Id,
+                kind: known.EmailVerified ? MailKind.AccountExists : MailKind.VerifyEmail,
+                minimumInterval: _accountOptions.MailInterval,
+                cancellationToken: cancellationToken);
+    }
+
+    private bool NamesTheCurrentVersions(SignUpCommandDto command)
+    {
+        return IsSame(name: command.TermsVersion, current: _documentOptions.TermsVersion)
+                && IsSame(name: command.PrivacyVersion, current: _documentOptions.PrivacyVersion);
+    }
 }
