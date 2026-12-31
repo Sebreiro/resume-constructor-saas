@@ -4,16 +4,7 @@ import { createElement } from "react";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
-import {
-  useForgotPassword,
-  useResendVerification,
-  useResetPassword,
-  useSetLanguage,
-  useSignIn,
-  useSignOut,
-  useSignUp,
-  useVerifyEmail,
-} from "./account-calls";
+import * as calls from "./account-calls";
 import { ApiHttpError } from "./errors";
 import { sessionQueryOptions } from "./session-query";
 
@@ -26,6 +17,8 @@ const sessionRoute = "/api/account/session";
 const visitor = { state: "SignedOut" } as const;
 
 const grace = { language: "es", email: "grace@example.test", state: "SignedIn" } as const;
+
+const serverSignedOut = { state: "SignedOut", email: null, language: null } as const;
 
 const secret = "the secret words of grace";
 
@@ -42,6 +35,12 @@ const body =
     });
 
 const serverFault = body({ title: "The account service failed.", status: 500, traceId }, 500);
+
+/**
+ * A session answer outside the contract, for a session request that fails. The transport sends a `GET` again after a
+ * 500, and it does not repeat a request whose answer it could not read, so a test sees one session request.
+ */
+const brokenSession = body({ state: "Expired" });
 
 /**
  * Stands in for the backend. Every request of the page is written down as its method and its path and gets the
@@ -128,39 +127,44 @@ const signIn: CallCase = [
   "sign-in",
   "POST",
   "/api/account/sign-in",
-  (client) => call(useSignIn, client, { data: { email: grace.email, password: secret } }),
+  (client) => call(calls.useSignIn, client, { data: { email: grace.email, password: secret } }),
 ];
 
 const signOut: CallCase = [
   "sign-out",
   "POST",
   "/api/account/sign-out",
-  (client) => call(useSignOut, client, undefined),
+  (client) => call(calls.useSignOut, client, undefined),
 ];
 
 const reset: CallCase = [
   "reset",
   "POST",
   "/api/account/reset-password",
-  (client) => call(useResetPassword, client, { data: { ...link, newPassword: secret } }),
+  (client) => call(calls.useResetPassword, client, { data: { ...link, newPassword: secret } }),
 ];
 
 const quietCalls: readonly CallCase[] = [
-  ["sign-up", "POST", "/api/account/sign-up", (client) => call(useSignUp, client, { data: signUpData })],
-  ["verify", "POST", "/api/account/verify-email", (client) => call(useVerifyEmail, client, { data: link })],
+  ["sign-up", "POST", "/api/account/sign-up", (client) => call(calls.useSignUp, client, { data: signUpData })],
+  ["verify", "POST", "/api/account/verify-email", (client) => call(calls.useVerifyEmail, client, { data: link })],
   [
     "resend",
     "POST",
     "/api/account/resend-verification",
-    (client) => call(useResendVerification, client, { data: { email: grace.email } }),
+    (client) => call(calls.useResendVerification, client, { data: { email: grace.email } }),
   ],
   [
     "forgot",
     "POST",
     "/api/account/forgot-password",
-    (client) => call(useForgotPassword, client, { data: { email: grace.email } }),
+    (client) => call(calls.useForgotPassword, client, { data: { email: grace.email } }),
   ],
-  ["language", "PUT", "/api/account/language", (client) => call(useSetLanguage, client, { data: { language: "es" } })],
+  [
+    "language",
+    "PUT",
+    "/api/account/language",
+    (client) => call(calls.useSetLanguage, client, { data: { language: "es" } }),
+  ],
 ];
 
 afterEach(() => {
@@ -199,7 +203,7 @@ test("a call rejects with the api module's error, with its code and field errors
   ];
   serve({ "/api/account/sign-up": body({ status: 400, code: "ValidationFailed", errors, traceId }, 400) });
 
-  const failure = await failureOf(call(useSignUp, clientWith(), { data: signUpData }));
+  const failure = await failureOf(call(calls.useSignUp, clientWith(), { data: signUpData }));
 
   expect(failure).toBeInstanceOf(ApiHttpError);
   expect(failure).toMatchObject({ status: 400, code: "ValidationFailed", fieldErrors: errors });
@@ -236,7 +240,7 @@ test("a refused sign-in leaves the session as it was and asks nothing", async ()
 });
 
 test("a sign-in whose session request fails reports success and leaves the session to be asked again", async () => {
-  const sent = serve({ [signIn[2]]: noContent, [sessionRoute]: serverFault });
+  const sent = serve({ [signIn[2]]: noContent, [sessionRoute]: brokenSession });
   const client = clientWith(visitor);
 
   await signIn[3](client);
@@ -275,30 +279,23 @@ test("sign-out ends a session request that still runs, so a late answer does not
   expect(sessionOf(client)).toEqual(visitor);
 });
 
-test("reset asks the session again, which the server left signed out", async () => {
-  const sent = serve({ [reset[2]]: noContent, [sessionRoute]: body(visitor) });
+test.each([
+  ["asks the session again, which the server left signed out", body(serverSignedOut), serverSignedOut],
+  ["sets the session to signed out when the session request fails", brokenSession, visitor],
+])("reset %s", async (_name, sessionAnswer, session) => {
+  const sent = serve({ [reset[2]]: noContent, [sessionRoute]: sessionAnswer });
   const client = clientWith(grace);
 
   await reset[3](client);
 
-  expect(sessionOf(client)).toEqual(visitor);
-  expect(sent).toEqual(["POST /api/account/reset-password", `GET ${sessionRoute}`]);
-});
-
-test("reset sets the session to signed out when the session request fails", async () => {
-  const sent = serve({ [reset[2]]: noContent, [sessionRoute]: serverFault });
-  const client = clientWith(grace);
-
-  await reset[3](client);
-
-  expect(sessionOf(client)).toEqual(visitor);
+  expect(sessionOf(client)).toStrictEqual(session);
   expect(sent).toEqual(["POST /api/account/reset-password", `GET ${sessionRoute}`]);
 });
 
 test("a settled call leaves nothing of its request in a cache once no screen reads it", async () => {
   serve({ [signIn[2]]: noContent, [sessionRoute]: body(grace) });
   const client = clientWith(visitor);
-  const { result, unmount } = await rendered(useSignIn, client);
+  const { result, unmount } = await rendered(calls.useSignIn, client);
 
   await result.current.mutateAsync({ data: { email: grace.email, password: secret } });
   await unmount();
