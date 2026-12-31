@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
 import * as calls from "./account-calls";
-import { ApiHttpError } from "./errors";
+import { ApiHttpError, ApiValidationError } from "./errors";
 import { sessionQueryOptions } from "./session-query";
 
 type Answer = () => Response | Promise<Response>;
@@ -239,15 +239,29 @@ test("a refused sign-in leaves the session as it was and asks nothing", async ()
   expect(sessionOf(client)).toEqual(visitor);
 });
 
-test("a sign-in whose session request fails reports success and leaves the session to be asked again", async () => {
+test("a sign-in whose session request fails rejects with that failure and leaves the session stale", async () => {
   const sent = serve({ [signIn[2]]: noContent, [sessionRoute]: brokenSession });
   const client = clientWith(visitor);
 
-  await signIn[3](client);
+  const failure = await failureOf(signIn[3](client));
   const state = client.getQueryState(sessionQueryOptions().queryKey);
 
+  expect(failure).toBeInstanceOf(ApiValidationError);
+  expect(failure).toBe(state?.error);
   expect(sent).toEqual(["POST /api/account/sign-in", `GET ${sessionRoute}`]);
   expect(state).toMatchObject({ status: "error", data: visitor, isInvalidated: true });
+});
+
+test("a sign-in whose session request the server fails rejects with the server's trace id", async () => {
+  const sent = serve({ [signIn[2]]: noContent, [sessionRoute]: serverFault });
+  const client = clientWith(visitor);
+
+  const failure = await failureOf(signIn[3](client));
+
+  expect(failure).toBeInstanceOf(ApiHttpError);
+  expect(failure).toMatchObject({ status: 500, traceId });
+  expect(sent.filter((request) => request.startsWith("POST"))).toEqual(["POST /api/account/sign-in"]);
+  expect(sessionOf(client)).toEqual(visitor);
 });
 
 test("sign-out sets the session to signed out and sends no session request", async () => {

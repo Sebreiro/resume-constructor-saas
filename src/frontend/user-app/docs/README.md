@@ -86,7 +86,8 @@ imports only that file.
   - The account calls are eight hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword` and
     `useSetLanguage`): each is sent once, a sign-in and a password reset ask the session again before they report
-    success, and a sign-out sets the session to signed out.
+    success, and a sign-out sets the session to signed out. An accepted sign-in whose session request fails is
+    reported as that failure, so the sign-in form shows it; the cached session answer stays as it was and stale.
   - The account mocks are for the component tests only: `applyAccountMock` sets what the session route and each
     account call answer, `sentAccountRequests` lists the calls the app sent with their bodies, and with no mock
     applied the session is signed out and every call answers success. The session route follows the calls as the

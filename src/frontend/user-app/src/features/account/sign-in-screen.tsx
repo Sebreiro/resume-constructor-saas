@@ -235,7 +235,9 @@ const SignInLinks = () => {
  * the browser and sends nothing while one fails; the password has no length rule here, because it was chosen under
  * the rule of its own time. While the request runs the form is marked with `aria-busy` and the button with
  * `aria-disabled`, and a second submit sends nothing. A sign-in that went well shows no text: the call ends after
- * the session was asked again, so the header and the guards follow at once, and the page itself moves nowhere. A
+ * the session was asked again, so the header and the guards follow at once, and the page itself moves nowhere. When
+ * the server accepted the sign-in and the session request after it fails, the form message shows the shared text of
+ * that failure, with the trace id line when the server sent one, and the button "Sign in" is the way to try again. A
  * refused sign-in shows the text of its problem code in the form message: one text for a wrong address and a wrong
  * password alike, one for too many attempts, and one for an address that is not verified. After that last answer
  * the button "Send the e-mail again" is shown under the form message and above the links. The fields keep what was
