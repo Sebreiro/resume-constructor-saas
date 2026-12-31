@@ -223,9 +223,11 @@ records the decision.
   from the section `RateLimits` of the settings. A route takes a limit with `RequireRateLimiting` and that
   name. A limit counts every request that passed the header check, whether it succeeds or not, and has no
   queue.
-- The client address is the remote address of the connection. A host behind a reverse proxy sees the address of
-  the proxy, so every client shares one limit there until the host reads the forwarded address, which comes
-  with the proxy.
+- The client address is the remote address of the connection. An IPv4 address counts whole, also when it
+  arrives in its IPv6-mapped form. An IPv6 address counts by its network, the first 64 bits: one subscriber
+  holds a whole such network, so a client that changes the rest of its address stays one client. A host behind
+  a reverse proxy sees the address of the proxy, so every client shares one limit there until the host reads
+  the forwarded address, which comes with the proxy.
 - A request over a limit answers `429` as a problem body with the code `RateLimited` and a `Retry-After` header
   in whole seconds, which is never longer than the window of the limit.
 - Sign-up, send-again and forgot-password count in a fixed window. Sign-in counts in a sliding window of ten

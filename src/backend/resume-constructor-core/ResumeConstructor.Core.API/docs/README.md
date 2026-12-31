@@ -202,7 +202,9 @@ states the rules in full and names what enforces each.
 - `RateLimitOptions` holds the numbers of the four limits from the section `RateLimits`, each a
   `RateLimitEntryOptions` with `PermitLimit` and `Window`, and the lockout time from the setting
   `Account:LockoutDuration`. `RateLimitOptionsValidator` checks them when the host starts.
-- `ClientAddressLimitPolicy` is the base of a limit per client address, a fixed window with no queue.
+- `ClientAddressLimitPolicy` is the base of a limit per client address, a fixed window with no queue. It counts
+  an IPv4 client by its whole address, also in the IPv6-mapped form, and an IPv6 client by the first 64 bits of
+  its address, the network one subscriber holds.
   `SignUpLimitPolicy`, `ResendVerificationLimitPolicy` and `ForgotPasswordLimitPolicy` derive from it as it is,
   and `SignInLimitPolicy` counts in a sliding window of `SignInLimitPolicy.Segments` segments. A route takes a
   limit with `RequireRateLimiting(policyName: SignInLimitPolicy.Name)`.

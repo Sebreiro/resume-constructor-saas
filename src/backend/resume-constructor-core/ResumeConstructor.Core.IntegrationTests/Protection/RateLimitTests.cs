@@ -29,7 +29,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Protection;
 /// are not positive, or whose sign-in window does not outlast the lockout of an account, does not start. The
 /// limited routes of this class exist only in the tests, so these proofs depend on no account route; the test
 /// class of each account route proves the limit of that route. A test lowers a limit with a setting of its own
-/// host. A test host has no client address, so every call of one host counts as one client.
+/// host. A test host has no client address, so every call of one host counts as one client; the two tests of
+/// how a client address is counted, an IPv6 client by its network and an IPv4 client by its whole address,
+/// give their clients an address with <see cref="ClientAddress"/>.
 /// </summary>
 public sealed class RateLimitTests
 {
@@ -250,6 +252,65 @@ public sealed class RateLimitTests
     }
 
     /// <summary>
+    /// An IPv6 client is counted by its network, the first 64 bits of its address, because one subscriber holds
+    /// a whole such network and can send from any address in it. On a host whose limit is one request, the first
+    /// call from an address passes, a call from another address of the same network answers 429, and a call
+    /// from an address of the neighbouring network still passes.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task LimitedRoute_TwoAddressesOfOneIpv6Network_ShareOneLimit()
+    {
+        await using var shared = new ResumeApiFactory(testServices: AddLimitedRoutesAndClientAddresses);
+        await using WebApplicationFactory<Program> factory = WithSettings(
+                shared: shared,
+                Setting(key: SignUpPermitLimitKey, value: "1"));
+        using HttpClient first = ClientAddress.CreateClient(factory: factory, address: "2001:db8:1:2::1");
+        using HttpClient sameNetwork = ClientAddress.CreateClient(
+                factory: factory,
+                address: "2001:db8:1:2:ffff:ffff:ffff:ffff");
+        using HttpClient otherNetwork = ClientAddress.CreateClient(factory: factory, address: "2001:db8:1:3::1");
+
+        Answer firstCall = await GetAsync(client: first, path: LimitedRoutes.SignUpPath);
+        Answer fromTheSameNetwork = await GetAsync(client: sameNetwork, path: LimitedRoutes.SignUpPath);
+        Answer fromTheOtherNetwork = await GetAsync(client: otherNetwork, path: LimitedRoutes.SignUpPath);
+
+        firstCall.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+        fromTheSameNetwork.StatusCode.ShouldBe(expected: HttpStatusCode.TooManyRequests);
+        fromTheOtherNetwork.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+    }
+
+    /// <summary>
+    /// An IPv4 client is counted by its whole address, also when the address arrives in its IPv6-mapped form. On
+    /// a host whose limit is one request, the first call from an address passes, a call from the same address
+    /// in its mapped form answers 429, and a call from the next address passes, in the plain form and in the
+    /// mapped form alike: mapped addresses are not grouped into one network.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task LimitedRoute_Ipv4AndMappedAddresses_CountByTheWholeAddress()
+    {
+        await using var shared = new ResumeApiFactory(testServices: AddLimitedRoutesAndClientAddresses);
+        await using WebApplicationFactory<Program> factory = WithSettings(
+                shared: shared,
+                Setting(key: SignUpPermitLimitKey, value: "1"));
+        using HttpClient first = ClientAddress.CreateClient(factory: factory, address: "192.0.2.1");
+        using HttpClient firstMapped = ClientAddress.CreateClient(factory: factory, address: "::ffff:192.0.2.1");
+        using HttpClient second = ClientAddress.CreateClient(factory: factory, address: "192.0.2.2");
+        using HttpClient thirdMapped = ClientAddress.CreateClient(factory: factory, address: "::ffff:192.0.2.3");
+
+        Answer firstCall = await GetAsync(client: first, path: LimitedRoutes.SignUpPath);
+        Answer sameAddressMapped = await GetAsync(client: firstMapped, path: LimitedRoutes.SignUpPath);
+        Answer nextAddress = await GetAsync(client: second, path: LimitedRoutes.SignUpPath);
+        Answer anotherAddressMapped = await GetAsync(client: thirdMapped, path: LimitedRoutes.SignUpPath);
+
+        firstCall.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+        sameAddressMapped.StatusCode.ShouldBe(expected: HttpStatusCode.TooManyRequests);
+        nextAddress.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+        anotherAddressMapped.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+    }
+
+    /// <summary>
     /// A request over a limit still writes its request log line, with the path and the status code 429: the
     /// rate limiter stands after request logging, so a refused request leaves a trace.
     /// </summary>
@@ -312,6 +373,12 @@ public sealed class RateLimitTests
     private static KeyValuePair<string, string> Setting(string key, string value)
     {
         return KeyValuePair.Create(key: key, value: value);
+    }
+
+    private static void AddLimitedRoutesAndClientAddresses(IServiceCollection services)
+    {
+        LimitedRoutes.AddTo(services: services);
+        ClientAddress.AddTo(services: services);
     }
 
     private static WebApplicationFactory<Program> WithSettings(
