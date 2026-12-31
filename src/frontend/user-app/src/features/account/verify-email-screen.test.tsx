@@ -56,6 +56,16 @@ const spanish = {
  */
 const formGap = 24;
 
+/**
+ * The space between the title and the status line, in CSS pixels, as on the start screen.
+ */
+const statusGap = 24;
+
+/**
+ * The space between the last line of the message and "Try again", in CSS pixels, as on the start screen.
+ */
+const retryGap = 16;
+
 const gateLabel = "Open the page";
 
 /**
@@ -375,6 +385,19 @@ test.for(mockedRequestKindCases)(
     expect(document.activeElement).toBe(document.body);
   },
 );
+
+test("the status line is 24 px under the title, and 'Try again' 16 px under the message", async () => {
+  const { title, blockElement, blockAlert, retry } = await openWithAnswer("failed");
+
+  await expect.element(retry).toBeVisible();
+  const lines = [...blockElement.querySelectorAll("p")];
+  const lastLineBottom = lines.at(-1)?.getBoundingClientRect().bottom ?? Number.NaN;
+  const alertTop = blockAlert()?.getBoundingClientRect().top ?? Number.NaN;
+
+  expect(alertTop - title.element().getBoundingClientRect().bottom).toBe(statusGap);
+  expect(retry.element().getBoundingClientRect().top - lastLineBottom).toBe(retryGap);
+  expect(retry.element().getBoundingClientRect().width).toBeLessThan(blockElement.getBoundingClientRect().width);
+});
 
 test.for(["email", "accountId"] as const)(
   "a verification the server refuses for the value of %s shows the failed text and 'Try again'",
