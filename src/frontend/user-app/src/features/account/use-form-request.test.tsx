@@ -121,7 +121,7 @@ interface ProbeOptions {
  *
  * @param options - The call, the page and the success text, each when the test needs it.
  * @returns The page, the held call, the outcomes so far, the two clicks, and the readers of the status element, the
- * alerts and the state line.
+ * alerts, the state line and the whole text of the page.
  */
 const renderProbe = async ({ run, page = "signIn", successText: doneText }: ProbeOptions = {}) => {
   const outcomes: Outcome[] = [];
@@ -139,6 +139,7 @@ const renderProbe = async ({ run, page = "signIn", successText: doneText }: Prob
     clear: () => screen.getByRole("button", { name: "Clear" }).click(),
     statusText: () => screen.container.querySelector("[role='status']")?.textContent,
     alerts: () => [...screen.container.querySelectorAll("[role='alert']")],
+    shownText: () => screen.container.textContent,
     state: () => JSON.parse(screen.getByTestId("state").element().textContent) as ProbeState,
   };
 };
@@ -208,9 +209,9 @@ test("a problem the app knows shows its text with no trace id line and no text o
   await probe.send();
 
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(rateLimitedText);
-  await expect.element(probe.screen.getByText(traceId)).not.toBeInTheDocument();
-  await expect.element(probe.screen.getByText(serverTexts.title)).not.toBeInTheDocument();
-  await expect.element(probe.screen.getByText(serverTexts.detail)).not.toBeInTheDocument();
+  expect(probe.alerts()[0]?.textContent).toBe(rateLimitedText);
+  expect(probe.shownText()).not.toContain(traceId);
+  expect(probe.shownText()).not.toContain("Trace ID");
 });
 
 test("a problem code with no text of its own shows the failed text, and the outcome still names the code", async () => {
@@ -219,7 +220,7 @@ test("a problem code with no text of its own shows the failed text, and the outc
   await probe.send();
 
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
-  await expect.element(probe.screen.getByText(traceId)).not.toBeInTheDocument();
+  expect(probe.shownText()).not.toContain(traceId);
   expect(probe.outcomes).toEqual([{ kind: "problem", code: "NotSignedIn" }]);
 });
 
@@ -243,8 +244,9 @@ test("a failed request shows no text of the server", async () => {
   await probe.send();
 
   await expect.element(probe.screen.getByText(`Trace ID: ${traceId}`)).toBeVisible();
-  await expect.element(probe.screen.getByText(serverTexts.title)).not.toBeInTheDocument();
-  await expect.element(probe.screen.getByText(serverTexts.detail)).not.toBeInTheDocument();
+  expect(probe.shownText()).not.toContain(serverTexts.title);
+  expect(probe.shownText()).not.toContain(serverTexts.detail);
+  expect(probe.shownText()).not.toContain("AccountStore");
 });
 
 test.for([

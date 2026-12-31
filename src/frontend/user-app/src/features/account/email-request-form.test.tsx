@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { afterEach, expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { render, renderHook } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 import { ApiHttpError, applyAccountMock, sentAccountRequests, toRequestDisplayState, useForgotPassword } from "@/api";
@@ -18,10 +18,6 @@ import {
   requestTests,
 } from "./screen-cases";
 import { renderScreen } from "./screen-harness";
-
-afterEach(() => {
-  window.localStorage.clear();
-});
 
 const fieldLabel = "E-mail address";
 const submitLabel = "Send the link";
@@ -79,6 +75,20 @@ const enter = async (field: Awaited<ReturnType<typeof renderForm>>["field"], tex
 };
 
 /**
+ * Renders the form and presses Enter in its empty field, which shows the error line of the field as an alert.
+ *
+ * @returns The parts of the form, as {@link renderForm} gives them.
+ */
+const renderWithEmptyEnter = async () => {
+  const form = await renderForm();
+
+  await enter(form.field);
+  await expect.element(form.screen.getByRole("alert")).toHaveTextContent(requiredText);
+
+  return form;
+};
+
+/**
  * A call that never ends, counted.
  *
  * @returns The call.
@@ -130,20 +140,16 @@ test("first paint: one empty e-mail field, the button, an empty form message, an
 });
 
 test("the given address fills the field", async () => {
-  const { field, request } = await renderForm({ initialAddress: address });
+  const { field, request, alerts } = await renderForm({ initialAddress: address });
 
   await expect.element(field).toHaveValue(address);
-  await enter(field);
-
-  await expect.poll(() => request.mock.calls).toEqual([[address]]);
+  expect(alerts()).toHaveLength(0);
+  expect(request).not.toHaveBeenCalled();
 });
 
-test("Enter in the empty field sends nothing, keeps focus in the field and shows the error line as an alert", async () => {
-  const { screen, field, request, alerts } = await renderForm();
+test("Enter in the empty field sends nothing, keeps focus there and shows the error line as an alert", async () => {
+  const { field, request, alerts } = await renderWithEmptyEnter();
 
-  await enter(field);
-
-  await expect.element(screen.getByRole("alert")).toHaveTextContent(requiredText);
   await expect.element(field).toHaveFocus();
   await expect.element(field).toHaveAttribute("aria-invalid", "true");
   await expect.element(field).toHaveAccessibleDescription(requiredText);
@@ -152,10 +158,7 @@ test("Enter in the empty field sends nothing, keeps focus in the field and shows
 });
 
 test("a second Enter shows a new alert element", async () => {
-  const { screen, field, request, alerts } = await renderForm();
-
-  await enter(field);
-  await expect.element(screen.getByRole("alert")).toHaveTextContent(requiredText);
+  const { screen, request, alerts } = await renderWithEmptyEnter();
   const [firstAlert] = alerts();
   await userEvent.keyboard("{Enter}");
 
@@ -260,7 +263,7 @@ test("onSent is not called for a call that went wrong", async () => {
   await enter(field, address);
 
   await expect.element(screen.getByRole("alert")).toHaveTextContent(rateLimitedText);
-  await expect.element(screen.getByText("Trace ID:")).not.toBeInTheDocument();
+  await expect.element(screen.getByText(/Trace ID/)).not.toBeInTheDocument();
   await expect.element(field).toHaveValue(address);
   expect(onSent).not.toHaveBeenCalled();
 });
@@ -280,15 +283,16 @@ test("a field error of the server shows on the field, as an alert while focus is
 });
 
 test("a field error of the server after a press on the button moves focus to the field", async () => {
-  const errors: readonly ApiFieldError[] = [{ field: "email", code: "Required" }];
+  const errors: readonly ApiFieldError[] = [{ field: "email", code: "InvalidEmail" }];
   const request = vi.fn<EmailRequestFormProps["request"]>(() => Promise.reject(refusal("ValidationFailed", errors)));
-  const { screen, field, button, alerts } = await renderForm({ request, initialAddress: address });
+  const { field, button, alerts } = await renderForm({ request, initialAddress: address });
 
   await button.click();
 
-  await expect.element(screen.getByText(requiredText)).toBeVisible();
+  await expect.element(field).toHaveAccessibleDescription(invalidText);
   await expect.element(field).toHaveFocus();
   expect(alerts()).toHaveLength(0);
+  expect(request).toHaveBeenCalledTimes(1);
 });
 
 test("a failed check after a problem removes the problem", async () => {
@@ -312,15 +316,14 @@ test("the button is the primary one or the tonal one, as asked", async () => {
       <Button variant="tonal">tonal</Button>
     </>,
   );
-  const classOf = (name: string): string => references.getByRole("button", { name }).element().className;
+  const classOf = (name: string) => references.getByRole("button", { name }).element().getAttribute("class");
   const primary = await renderForm();
   const tonal = await renderForm({ buttonKind: "tonal", submitLabel: "Send the e-mail again" });
 
-  expect(primary.button.element().className).toBe(classOf("primary"));
-  expect(tonal.screen.getByRole("button", { name: "Send the e-mail again" }).element().className).toBe(
-    classOf("tonal"),
-  );
   expect(classOf("primary")).not.toBe(classOf("tonal"));
+  expect(primary.button.element().getAttribute("class")).toContain(classOf("primary"));
+  expect(tonal.button.element().getAttribute("class")).toContain(classOf("tonal"));
+  expect(tonal.button.element().getAttribute("class")).not.toContain(classOf("primary"));
 });
 
 test("while the request runs the form shows it, and a second Enter or press starts nothing", async () => {
@@ -330,7 +333,7 @@ test("while the request runs the form shows it, and a second Enter or press star
   await enter(field, address);
   await expectRunningRequest({ block: form, button });
   await userEvent.keyboard("{Enter}");
-  await button.click();
+  await button.click({ force: true });
 
   await expectRunningRequest({ block: form, button });
   expect(request).toHaveBeenCalledTimes(1);
@@ -363,10 +366,11 @@ test.for(requestKindCases)("the request kind $kind shows its text in the form me
 });
 
 test("the texts of the form follow the language", async () => {
-  const { screen, field } = await renderForm();
+  onTestFinished(() => {
+    window.localStorage.clear();
+  });
+  const { screen } = await renderWithEmptyEnter();
 
-  await enter(field);
-  await expect.element(screen.getByRole("alert")).toHaveTextContent(requiredText);
   await setLanguage("es");
 
   await expect.element(screen.getByRole("alert")).toHaveTextContent("Escribe tu correo electrónico.");

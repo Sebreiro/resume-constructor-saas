@@ -55,6 +55,12 @@ const sendingText = "Sending…";
 const traceIdLabel = "Trace ID:";
 
 /**
+ * Finds every text that holds the label of the trace id line. A text locator takes a string as the whole text of an
+ * element, so the label is looked up as a pattern.
+ */
+const traceIdPattern = /Trace ID:/u;
+
+/**
  * How long a test waits before it counts the requests that arrived, so a request that should not have been sent
  * would have reached the mock worker.
  */
@@ -120,7 +126,7 @@ export const expectRequestProblem = async (screen: LocatorSelectors, row: Reques
   await expect.element(screen.getByRole("alert").filter({ hasText: row.text })).toBeVisible();
   expect(
     screen
-      .getByText(traceIdLabel)
+      .getByText(traceIdPattern)
       .elements()
       .map((line) => line.textContent),
   ).toEqual(traceIdLines);
@@ -156,7 +162,7 @@ export const expectRunningRequest = async ({
   await expect.element(page.getByRole("status").filter({ hasText: text })).toBeVisible();
   await expect.element(block).toHaveAttribute("aria-busy", "true");
   await expect.element(button).toHaveAttribute("aria-disabled", "true");
-  await expect.element(button).toBeEnabled();
+  await expect.element(button).not.toHaveAttribute("disabled");
 };
 
 /**
