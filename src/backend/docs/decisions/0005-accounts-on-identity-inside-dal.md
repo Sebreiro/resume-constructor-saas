@@ -2,6 +2,11 @@
 
 Status: Accepted, 2026-12-30
 
+Amended by [0007 Google sign-in through an identity port](0007-google-sign-in-through-an-identity-port.md): the
+two sentences that say the table of external logins is not in the model, and that its methods of the user manager
+fail, hold only until Phase 3. From Phase 3 on the table is in the model as `account_login`, and those methods
+work.
+
 ## Context
 
 The product needs accounts: sign-up with an e-mail address and a password, sign-in, a session, a link that
@@ -76,12 +81,15 @@ for them yet, and a later migration can add the columns.
   that calls it is scoped too.
 - The methods of the user manager that read claims, external logins, roles or stored user tokens fail, because
   those tables are not in the model. A later feature that needs one of them adds the table with a migration.
+  Amended by [record 0007](0007-google-sign-in-through-an-identity-port.md): from Phase 3 on the table of
+  external logins is in the model, and its methods work.
 - Tests of a link lifetime or of a lockout cannot move a test clock. They wait in real time, with lengths of a
   second or two from settings.
 - A warning at the start of a host with a new database says that the keys are stored without encryption. It is
   expected on the local run.
 - Later phases build on this record. Phase 3 adds Google sign-in on Identity's external-login store, with its
-  table in the same chain. Phase 4 gives every stored item an owner column that holds the account id. Phase 33
+  table in the same chain; amended by [record 0007](0007-google-sign-in-through-an-identity-port.md), which
+  records that table and the rule that decides which account a Google sign-in opens. Phase 4 gives every stored item an owner column that holds the account id. Phase 33
   writes the migration chain again for PostgreSQL, as
   [0003 Database tests run on SQLite](0003-database-tests-run-on-sqlite.md) states, and decides how the keys are
   encrypted at rest on the production host.
