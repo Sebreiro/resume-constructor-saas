@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Microsoft.Extensions.Options;
 using ResumeConstructor.Core.Application.Abstractions.Account;
 using ResumeConstructor.Core.DAL.Abstractions.Account;
+using ResumeConstructor.Core.DAL.Abstractions.Outbox;
 
 namespace ResumeConstructor.Core.Application.Account;
 
@@ -15,6 +16,14 @@ namespace ResumeConstructor.Core.Application.Account;
 /// port of the data access layer to store the account with the two documents the visitor accepted, the terms of
 /// service and the privacy policy. A refused sign-up never reaches the port. The password goes to the port and
 /// nowhere else: no result, no exception message and no log line holds it.
+/// <para>
+/// When the port answers that the address already has an account, the use case tells the owner of the address by
+/// e-mail and ends like a sign-up for a new address: it finds the account and queues "you already have an
+/// account" for a verified address and the verification e-mail for one that is not verified, each at most once in
+/// the mail interval of <see cref="AccountOptions"/>. The address is never looked up before the port is asked to
+/// make the account: the port hashes the password before it looks for the address, so a known address costs the
+/// hash a new one costs, and the time of the answer does not tell the two apart.
+/// </para>
 /// </summary>
 internal sealed class SignUpService : ISignUpService
 {
@@ -63,7 +72,12 @@ internal sealed class SignUpService : ISignUpService
                     new AccountConsentDto(kind: DocumentKind.Privacy, version: command.PrivacyVersion),
                 ]);
 
-        _ = await _accountStore.CreateAsync(account: account, cancellationToken: cancellationToken);
+        bool isNew = await _accountStore.CreateAsync(account: account, cancellationToken: cancellationToken);
+        if (!isNew)
+        {
+            await TellTheOwnerAsync(email: email, cancellationToken: cancellationToken);
+        }
+
         return new SignUpResultDto(outcome: SignUpOutcome.Accepted, errors: []);
     }
 
@@ -123,6 +137,21 @@ internal sealed class SignUpService : ISignUpService
             FieldErrorKind.TooLong => _accountOptions.PasswordMaxLength,
             _ => null,
         };
+    }
+
+    private async Task TellTheOwnerAsync(string email, CancellationToken cancellationToken)
+    {
+        AccountDto? known = await _accountStore.FindByEmailAsync(email: email, cancellationToken: cancellationToken);
+        if (known is null)
+        {
+            return;
+        }
+
+        _ = await _accountStore.QueueMailAsync(
+                accountId: known.Id,
+                kind: known.EmailVerified ? MailKind.AccountExists : MailKind.VerifyEmail,
+                minimumInterval: _accountOptions.MailInterval,
+                cancellationToken: cancellationToken);
     }
 
     private bool NamesTheCurrentVersions(SignUpCommandDto command)

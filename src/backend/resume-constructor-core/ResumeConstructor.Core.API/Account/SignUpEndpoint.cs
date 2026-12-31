@@ -8,6 +8,7 @@ using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.API.Abstractions.Account;
 using ResumeConstructor.Core.API.Abstractions.Problems;
 using ResumeConstructor.Core.API.Problems;
+using ResumeConstructor.Core.API.Protection;
 using ResumeConstructor.Core.Application.Abstractions.Account;
 
 namespace ResumeConstructor.Core.API.Account;
@@ -26,7 +27,9 @@ internal static class SignUpEndpoint
 
     /// <summary>
     /// Maps the sign-up route at <see cref="ApiRoutes.AccountSignUp"/>, with its operation name, the tag of the
-    /// account routes, the answer 204 and a ProblemDetails answer for 400, 409 and 500.
+    /// account routes, the limit of sign-ups per client address, <see cref="SignUpLimitPolicy"/>, the answer 204
+    /// and a ProblemDetails answer for 400, 409, 429 and 500. A request over the limit is answered 429 by the
+    /// rate limiter and never reaches the handler.
     /// </summary>
     /// <param name="app">The route builder to map the route on.</param>
     internal static void Map(IEndpointRouteBuilder app)
@@ -34,8 +37,10 @@ internal static class SignUpEndpoint
         app.MapPost(pattern: ApiRoutes.AccountSignUp, handler: HandleAsync)
                 .WithName(endpointName: OperationName)
                 .WithTags(AccountEndpoints.Tag)
+                .RequireRateLimiting(policyName: SignUpLimitPolicy.Name)
                 .ProducesProblem(statusCode: StatusCodes.Status400BadRequest)
                 .ProducesProblem(statusCode: StatusCodes.Status409Conflict)
+                .ProducesProblem(statusCode: StatusCodes.Status429TooManyRequests)
                 .ProducesProblem(statusCode: StatusCodes.Status500InternalServerError);
     }
 
