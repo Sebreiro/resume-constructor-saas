@@ -8,7 +8,7 @@ namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 
 /// <summary>
 /// A test-only middleware that throws for one path. A test adds it to a host with <see cref="AddTo"/>; it runs
-/// after the host's own pipeline, so the production host still has exactly one route.
+/// after the host's own pipeline, so the production host maps no route of the tests.
 /// </summary>
 internal sealed class ThrowingRoute : IStartupFilter
 {

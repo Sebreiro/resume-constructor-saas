@@ -5,7 +5,8 @@ namespace ResumeConstructor.Core.API.Session;
 
 /// <summary>
 /// The settings of the session, bound from the section <c>Session</c>. The setters are private; the binder
-/// writes them. <see cref="SessionOptionsValidator"/> refuses a host whose two times are not positive.
+/// writes them. <see cref="SessionOptionsValidator"/> refuses a host whose two times are not positive, and a host
+/// outside the Development environment whose session cookie is not always Secure.
 /// </summary>
 internal sealed class SessionOptions
 {

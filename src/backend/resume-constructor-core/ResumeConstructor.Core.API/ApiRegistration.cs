@@ -44,8 +44,10 @@ public static class ApiRegistration
     /// lockout of an account, does not start.
     /// The session is plain cookie authentication with one scheme, <see cref="SessionAuthentication.Scheme"/>,
     /// which is the default scheme and the scheme of challenges. <see cref="SessionCookieSetup"/> sets its cookie
-    /// from the section <c>Session</c>, whose two times are checked when the host starts, and
-    /// <see cref="SessionCookieEvents"/> answers a request without a session with 401 and never with a redirect.
+    /// from the section <c>Session</c>, whose two times are checked when the host starts, as is the rule that the
+    /// cookie is always Secure outside the Development environment. <see cref="SessionCookieEvents"/> answers a
+    /// request without a session with 401 and never with a redirect, and compares the security stamp of a session
+    /// with the stored one once in <c>Session:StampCheckInterval</c>.
     /// The principal of a session holds the id and the security stamp of the account; this layer names no type
     /// of the library that stores the accounts.
     /// </summary>

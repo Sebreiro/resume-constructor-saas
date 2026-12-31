@@ -62,6 +62,13 @@ How to read an entry:
 | 44 | 2 | check | The product name in the header becomes a link to the start page, so the language select is no longer the first stop of the Tab key; focus moves to the page title after every move inside the app. Accept? | Yes | small |
 | 45 | 2 | decision | Sign-out asks no confirmation, and the start screen still has no call to action (the header links are the way in). Accept? | Yes | small |
 | 46 | 2 | input | The stand-in legal texts state facts: one cookie, no tracking, what is stored, minimum age 16. A later phase that stores more or sets another cookie must change them. Final texts from the owner | The drafts, marked as drafts on the pages | small |
+| 47 | 2 | decision | When an account is deleted, do its consent rows, its mail stamps and its queued e-mails go with it? | Yes: they are deleted with the account by the database. No screen deletes an account yet | medium |
+| 48 | 33 | decision | On PostgreSQL two sign-ups of one address at the same moment, or two first e-mails of one kind, can both pass the check; SQLite hides this with its one write lock. Should Phase 33 add a handler for the unique violation? | Yes, as a task of Phase 33. Nothing is done before | medium |
+| 49 | 2 | decision | Should a reset be refused when the new password equals the old one, and what should a wrong reset link opened by a signed-in user do? | The same password is accepted. A wrong link shows the page 'This link does not work' and the session stays; neither corner has a test | small |
+| 50 | 2 | decision | Should sign-up and reset refuse a password found in a list of leaked passwords? | No check in v1. The length rule of 12 to 128 is the only rule | medium |
+| 51 | 2 | decision | `Retry-After` is rounded in two places, and `Mail:PollInterval` has no upper bound. Should both be tightened? | Left as is; neither changes behaviour a user sees | small |
+| 52 | 2 | decision | Should the integration test project reference the Application projects, so tests stop loading those types by name? | No reference; tests reach the types by reflection, as the layer rules allow today | small |
+| 53 | 2 | decision | Safari with default settings does not stop on links with Tab (Option+Tab does). Is that acceptable for the keyboard rules of the app? | Yes: the links are native links and the browser's own rule applies. The WebKit run on Windows therefore skips link stops in keyboard tests | small |
 
 ## Answered
 

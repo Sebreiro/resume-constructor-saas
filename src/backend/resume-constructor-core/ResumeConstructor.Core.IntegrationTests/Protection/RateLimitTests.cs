@@ -26,10 +26,10 @@ namespace ResumeConstructor.Core.IntegrationTests.Protection;
 /// Proofs of the four limits per client address: a route under a limit policy answers 429 as a problem body
 /// with the code <c>RateLimited</c> and a <c>Retry-After</c> header once its limit is used up, each policy counts
 /// on its own, the sign-in limit holds a spent permit for most of its window, and a host whose limit numbers
-/// are not positive, or whose sign-in window does not outlast the lockout of an account, does not start. No
-/// product route has a limit policy yet, so the limited routes exist only in the tests; a test lowers a limit
-/// with a setting of its own host. A test host has no client address, so every call of one host counts as one
-/// client.
+/// are not positive, or whose sign-in window does not outlast the lockout of an account, does not start. The
+/// limited routes of this class exist only in the tests, so these proofs depend on no account route; the test
+/// class of each account route proves the limit of that route. A test lowers a limit with a setting of its own
+/// host. A test host has no client address, so every call of one host counts as one client.
 /// </summary>
 public sealed class RateLimitTests
 {

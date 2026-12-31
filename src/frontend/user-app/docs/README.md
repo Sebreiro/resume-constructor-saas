@@ -99,15 +99,17 @@ imports only that file.
   folder of that file and removes it when the run ends. A run also gives the backend its own mail folder, the folder
   `mail` beside the database file (`mail-folder.ts`), the app's address on port 5174 as the public address of the
   links, a poll time of 200 ms for the e-mail worker, a low password hash iteration count, no wait between two
-  e-mails to one account and high rate limits. These values are fit only for a test and are set only in
+  e-mails to one account, high rate limits and a stamp check interval of one second, so a password reset ends the
+  session of another browser within the test. These values are fit only for a test and are set only in
   `playwright.config.ts`, as environment variables of the backend the run starts, never in a settings file of the
   backend. `caught-mail.ts` reads the e-mails the backend caught: `waitForMail` waits for the newest e-mail for an
   address and `linkOf` gives the link in it.
   - `account.ts` holds the steps the account tests share: a new address under `example.test` (`newAddress`), the
     sign-up form (`fillSignUpForm`, `signUp`), the link of a caught e-mail opened in the page (`openMailLink`), the
-    sign-in form (`sendSignInForm`, `signIn`), a verified account with nobody signed in (`makeVerifiedAccount`),
-    the requests of a page to one path (`requestsTo`) and the helpers of the keyboard tests (`focusedStop`,
-    `tabReachesLinks`).
+    sign-in form (`submitSignInForm`, `sendSignInForm`, `signIn`), sign-out from the header (`signOut`), the
+    forgot-password form (`askForReset`), what the session route answers for the page (`sessionStateOf`), a
+    verified account with nobody signed in (`makeVerifiedAccount`), the requests of a page to one path
+    (`requestsTo`) and the helpers of the keyboard tests (`focusedStop`, `tabReachesLinks`).
   - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
     `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link,
     and what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the
@@ -120,6 +122,10 @@ imports only that file.
     setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the
     test leaves the link stops out of the tab order it expects, and its report carries the annotation "Tab stops
     on links" with the answer.
+  - The cookie test of `session.spec.ts` reads the attributes of the session cookie from the `Set-Cookie` header
+    of the sign-in answer in every browser. It also reads `SameSite` from the browser's cookie list where a probe
+    cookie shows that the list keeps the value, and its report carries the annotation "The cookie list keeps
+    SameSite" with the answer.
 - `tooling/`: the app's own check scripts, run by the package scripts, and their proofs.
 - `proofs/`: the known-bad and clean samples the tooling proofs run the checks against.
 - `docs/`: this page, the rules (`rules.md`), the rule matrix (`rule-matrix.md`) and the decision records.

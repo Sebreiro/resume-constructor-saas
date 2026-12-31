@@ -45,8 +45,8 @@ The one layer that is not created yet is Domain. It is part of the
   banned APIs and how to record an exemption.
 - [Code architecture](docs/code-architecture.md): the layer graph, the dependency rules, the type rules, the JSON
   contract, the published contract, enums, time and health checks.
-- [Testing](docs/testing.md): the three test projects, how an integration test is written, the database tests
-  and the coverage gate.
+- [Testing](docs/testing.md): the three test projects, how an integration test is written, the database tests,
+  the account tests and the coverage gate.
 - [Build policy files](resume-constructor-core/build/README.md): the banned-API lists and where each applies.
 
 ## Decision records
