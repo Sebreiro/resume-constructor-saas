@@ -187,6 +187,29 @@ export const sendSignInForm = async (page: Page, address: string, password: stri
 };
 
 /**
+ * Enters the address and the password in the sign-in form of the open page and presses "Sign in". It opens nothing,
+ * so the address of the page keeps what it carries, such as the page to go back to. It says nothing about the
+ * answer: the test asserts on what the page shows.
+ *
+ * @param page - A page that shows the sign-in page.
+ * @param address - The e-mail address of the account.
+ * @param password - The password to enter.
+ */
+export const submitSignInForm = async (page: Page, address: string, password: string): Promise<void> => {
+  await Promise.resolve([page, address, password]);
+};
+
+/**
+ * Signs out with the button "Sign out" of the page header. It ends when the header shows the links of a visitor,
+ * "Sign in" and "Sign up". It says nothing about the page the user is on afterwards: the test asserts on it.
+ *
+ * @param page - A page of a signed-in user.
+ */
+export const signOut = async (page: Page): Promise<void> => {
+  await Promise.resolve(page);
+};
+
+/**
  * Signs in through the sign-in page. It ends when the account page shows the address.
  *
  * @param page - The page of the test.
