@@ -153,6 +153,14 @@ rules below, unless a rule says that it is a review item.
 - Time is a `DateTimeOffset`, read from an injected `TimeProvider`. Reading the current time from `DateTime` or
   `DateTimeOffset` is banned (`RS0030`). Using the `DateTime` type or the static `TimeProvider.System` is a
   review item. `TimeProvider.System` is named once, in the registration of Application.
+- One exception, inside DAL: ASP.NET Core Identity counts three times on the system clock and not on the injected
+  `TimeProvider`. They are the lifetime of the token of a verification link, the lifetime of the token of a reset
+  link, and the time an account stays locked after too many wrong passwords.
+  [0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records why. Product
+  code still reads time only from the injected `TimeProvider`: the exception is what Identity does, and no line
+  of the product reads the system clock. A test clock therefore does not move these three times. A test of one
+  of them sets a short time by a setting of the section `Account`, on a host of its own, and waits in real time:
+  `AccountLinkStoreTests` for the two lifetimes and `AccountSignInStoreTests` for the lockout.
 
 ## Errors
 

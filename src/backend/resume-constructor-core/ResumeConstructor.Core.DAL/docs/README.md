@@ -8,14 +8,15 @@ of the context on that database file, the start-up step `DatabaseMigrator`, the 
 health check of the database, the accounts and the key ring. The accounts are the user manager of ASP.NET Core
 Identity with its EF Core stores and the token providers of the two links. The key ring is ASP.NET Core Data
 Protection with its keys in the database. `DatabaseStatusReader` implements the port `IDatabaseStatusReader`: it
-tells whether the file opens and every committed migration is applied in it. `AccountStore` implements the
-account port `IAccountStore` on Identity's user manager. The model is the five tables that [Tables](#tables)
-lists.
+tells whether the file opens and every committed migration is applied in it. Three classes implement the three
+account ports on Identity's user manager: `AccountStore` implements `IAccountStore`, `AccountSignInStore`
+implements the sign-in port `IAccountSignInStore`, and `AccountLinkStore` implements the link port
+`IAccountLinkStore`. The model is the five tables that [Tables](#tables) lists.
 
 | Folder | What it holds |
 |--------|---------------|
 | `Persistence/` | The context `ResumeDbContext`, the time convention `UtcTicksConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
-| `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the account port's implementation `AccountStore`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
+| `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the implementations of the three account ports, `AccountStore`, `AccountSignInStore` and `AccountLinkStore`; the form of a token in a link `LinkToken`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
 | `Outbox/` | The row of the e-mail queue `OutboxMessage`, its mapping `OutboxMessageMapping` and its state `OutboxState` |
 | `Migrations/` | The migration files that EF Core scaffolds, and nothing else |
 
@@ -76,6 +77,18 @@ hosted services and of health checks.
   setting gives, stops the start with an error that names the setting and never its value. Identity requires one
   account per address. It checks no rule of a password and no character of a user name, because the user name is
   the address. `IdentitySettingsTests` in the integration tests enforce the numbers.
+- The three account adapters are scoped, on the user manager and the context of the request, and none of them
+  writes a log entry, so no password and no token reaches a log through them. `AccountSignInStore` checks a
+  password with the password hasher and not with the user manager's own check, because that check renews the
+  security stamp when it stores a stronger hash and would end every session of the account; the adapter stores
+  the stronger hash itself and keeps the stamp. A check of an address that has no account still verifies one
+  hash. A locked account is answered before its password is hashed. `AccountLinkStore` judges a reset token
+  first, hashes the new password before any write, and stores the hash, a new security stamp, the verified flag
+  and the cleared lock in one write. When another request changed the account in between, both adapters read the
+  account again and try again, a fixed number of times. `AccountSignInStoreTests` and `AccountLinkStoreTests` in
+  the integration tests enforce this.
+- Identity counts the lifetimes of the two links and the time of a lock on the system clock, not on the injected
+  `TimeProvider`. It is the one exception of the [time rule](../../../docs/code-architecture.md#time).
 - The account entity `Account` derives from Identity's user type, whose setters are public. It is the one
   exemption of the entity rule of the
   [type rules](../../../docs/code-architecture.md#type-rules), and it is `internal`. Every other entity follows
