@@ -18,12 +18,20 @@ namespace ResumeConstructor.Core.Integration.GoogleStandIn;
 /// plain HTML form sent with <c>GET</c>, with no script and no style sheet: the e-mail address to sign in as, a
 /// box that says whether the provider calls the address verified, an optional subject, and the two actions
 /// continue and cancel. The parameters of the request travel through the form as hidden fields. The page is in
-/// English and is a developer page, not a screen of the product.
+/// English and is a developer page, not a screen of the product. The route redirects to one address only, the
+/// registered redirect address, and reads no value that changes how the provider signs or what it claims beyond
+/// the address, the verified flag and the subject.
 /// </summary>
 internal static class StandInAuthorizeEndpoint
 {
     /// <summary>The path of the authorize route, which is also the address the form is sent to.</summary>
     internal const string Path = GoogleStandInRegistration.BasePath + "/authorize";
+
+    /// <summary>The name of the request parameter that holds the PKCE challenge.</summary>
+    internal const string ChallengeParameter = "code_challenge";
+
+    /// <summary>The one challenge method the stand-in takes.</summary>
+    internal const string ChallengeMethod = "S256";
 
     /// <summary>Maps the authorize route, outside the published contract.</summary>
     /// <param name="app">The route builder to map the route on.</param>
@@ -33,16 +41,21 @@ internal static class StandInAuthorizeEndpoint
     }
 
     /// <summary>
-    /// Shows the form, or, for the action continue, keeps a code with what its token needs and redirects to the
-    /// registered redirect address with the code and the state of the request. The address is kept as it was
-    /// typed, without the blanks around it. The subject is the one the form names, or else one derived from the
-    /// address, so one address is always the same account.
+    /// Answers a request of the browser. A request the provider refuses is answered 400 with a short plain text
+    /// and is never redirected: one whose client id is not the configured one, whose redirect address is not the
+    /// registered one, whose response type is not <c>code</c>, or whose challenge or challenge method
+    /// <c>S256</c> is missing. The action cancel redirects to the registered redirect address with
+    /// <c>error=access_denied</c> and the state. The action continue keeps a code with what its token needs and
+    /// redirects there with the code and the state; without an address it shows the page again with the status
+    /// 400 and keeps no code. Any other request shows the page. The address is kept as it was typed, without the
+    /// blanks around it. The subject is the one the form names, or else one derived from the address in upper
+    /// case, so one address is always the same account.
     /// </summary>
     /// <param name="request">The request, whose query holds the parameters of the client and of the form.</param>
-    /// <param name="options">The settings of the stand-in, which hold the registered redirect address.</param>
+    /// <param name="options">The settings of the stand-in, which hold the client and the redirect address.</param>
     /// <param name="state">The state of the stand-in, which keeps the code.</param>
     /// <param name="timeProvider">The clock of the host, which gives the issue time of the code.</param>
-    /// <returns>The page, or the redirect to the registered redirect address.</returns>
+    /// <returns>The page, the refusal, or the redirect to the registered redirect address.</returns>
     internal static IResult Handle(
             HttpRequest request,
             IOptions<GoogleStandInOptions> options,
@@ -50,21 +63,41 @@ internal static class StandInAuthorizeEndpoint
             TimeProvider timeProvider)
     {
         IQueryCollection query = request.Query;
-        if (!string.Equals(a: Value(query: query, name: ActionField), b: Continue, comparisonType: Ordinal))
+        GoogleStandInOptions settings = options.Value;
+        string? refusal = RefusalOf(query: query, settings: settings);
+        if (refusal is not null)
         {
-            return Page(query: query);
+            return TypedResults.Text(
+                    content: refusal,
+                    contentType: PlainContentType,
+                    contentEncoding: Encoding.UTF8,
+                    statusCode: StatusCodes.Status400BadRequest);
         }
 
-        string redirectAddress = options.Value.RedirectAddress;
-        string code = state.Issue(
-                claims: Claims(query: query),
-                challenge: Value(query: query, name: ChallengeParameter),
-                redirectAddress: redirectAddress,
-                issuedAt: timeProvider.GetUtcNow());
-        return RedirectWith(redirectAddress: redirectAddress, name: CodeParameter, value: code, query: query);
-    }
+        string action = Value(query: query, name: ActionField);
+        if (Same(left: action, right: Cancel))
+        {
+            return RedirectWith(settings: settings, name: ErrorParameter, value: AccessDenied, query: query);
+        }
 
-    private const StringComparison Ordinal = StringComparison.Ordinal;
+        if (!Same(left: action, right: Continue))
+        {
+            return Page(query: query, statusCode: StatusCodes.Status200OK, message: null);
+        }
+
+        string email = Value(query: query, name: EmailField).Trim();
+        if (email.Length == 0)
+        {
+            return Page(query: query, statusCode: StatusCodes.Status400BadRequest, message: AddressMissing);
+        }
+
+        string code = state.Issue(
+                claims: Claims(query: query, email: email),
+                challenge: Value(query: query, name: ChallengeParameter),
+                redirectAddress: settings.RedirectAddress,
+                issuedAt: timeProvider.GetUtcNow());
+        return RedirectWith(settings: settings, name: CodeParameter, value: code, query: query);
+    }
 
     private const string EmailField = "email";
     private const string VerifiedField = "verified";
@@ -74,10 +107,16 @@ internal static class StandInAuthorizeEndpoint
     private const string Cancel = "cancel";
     private const string True = "true";
 
+    private const string ClientIdParameter = "client_id";
+    private const string RedirectAddressParameter = "redirect_uri";
+    private const string ResponseTypeParameter = "response_type";
+    private const string ChallengeMethodParameter = "code_challenge_method";
     private const string StateParameter = "state";
     private const string NonceParameter = "nonce";
-    private const string ChallengeParameter = "code_challenge";
     private const string CodeParameter = "code";
+    private const string ErrorParameter = "error";
+    private const string CodeResponseType = "code";
+    private const string AccessDenied = "access_denied";
 
     private const string SubjectClaim = "sub";
     private const string EmailClaim = "email";
@@ -86,6 +125,13 @@ internal static class StandInAuthorizeEndpoint
 
     private const int DefaultSubjectLength = 21;
 
+    private const string UnknownClient = "The client_id is not the client of the Google stand-in.";
+    private const string OtherRedirectAddress = "The redirect_uri is not the registered redirect address.";
+    private const string OtherResponseType = "The response_type must be code.";
+    private const string ChallengeMissing = "A code_challenge with the code_challenge_method S256 is required.";
+    private const string AddressMissing = "Type an e-mail address to continue.";
+
+    private const string PlainContentType = "text/plain";
     private const string HtmlContentType = "text/html";
     private const string Title = "Google stand-in (development only)";
 
@@ -97,8 +143,9 @@ internal static class StandInAuthorizeEndpoint
                     + $"<title>{Title}</title>\n"
                     + "</head>\n"
                     + "<body>\n"
-                    + $"<h1>{Title}</h1>\n"
-                    + $"<form method=\"get\" action=\"{Path}\">\n";
+                    + $"<h1>{Title}</h1>\n";
+
+    private const string FormStart = $"<form method=\"get\" action=\"{Path}\">\n";
 
     private const string PageEnd =
             $"<p><label for=\"{EmailField}\">E-mail address</label>\n"
@@ -117,18 +164,18 @@ internal static class StandInAuthorizeEndpoint
 
     /// <summary>
     /// The parameters of an authorization request that travel through the form as hidden fields, so the request
-    /// the form sends still holds what the client asked.
+    /// the form sends still holds what the client asked. No other value of a request is read or passed on.
     /// </summary>
     private static readonly string[] _requestParameters =
     [
-        "client_id",
-        "redirect_uri",
-        "response_type",
+        ClientIdParameter,
+        RedirectAddressParameter,
+        ResponseTypeParameter,
         "scope",
         StateParameter,
         NonceParameter,
         ChallengeParameter,
-        "code_challenge_method",
+        ChallengeMethodParameter,
         "prompt",
     ];
 
@@ -137,18 +184,41 @@ internal static class StandInAuthorizeEndpoint
         return query[name].ToString();
     }
 
-    private static JsonObject Claims(IQueryCollection query)
+    private static bool Same(string left, string right)
     {
-        string email = Value(query: query, name: EmailField).Trim();
+        return string.Equals(a: left, b: right, comparisonType: StringComparison.Ordinal);
+    }
+
+    private static string? RefusalOf(IQueryCollection query, GoogleStandInOptions settings)
+    {
+        if (!Same(left: Value(query: query, name: ClientIdParameter), right: settings.ClientId))
+        {
+            return UnknownClient;
+        }
+
+        if (!Same(left: Value(query: query, name: RedirectAddressParameter), right: settings.RedirectAddress))
+        {
+            return OtherRedirectAddress;
+        }
+
+        if (!Same(left: Value(query: query, name: ResponseTypeParameter), right: CodeResponseType))
+        {
+            return OtherResponseType;
+        }
+
+        bool hasChallenge = Value(query: query, name: ChallengeParameter).Length > 0
+                && Same(left: Value(query: query, name: ChallengeMethodParameter), right: ChallengeMethod);
+        return hasChallenge ? null : ChallengeMissing;
+    }
+
+    private static JsonObject Claims(IQueryCollection query, string email)
+    {
         string subject = Value(query: query, name: SubjectField).Trim();
         var claims = new JsonObject
         {
             [SubjectClaim] = subject.Length == 0 ? DefaultSubject(email: email) : subject,
             [EmailClaim] = email,
-            [EmailVerifiedClaim] = string.Equals(
-                    a: Value(query: query, name: VerifiedField),
-                    b: True,
-                    comparisonType: Ordinal),
+            [EmailVerifiedClaim] = Same(left: Value(query: query, name: VerifiedField), right: True),
         };
         string nonce = Value(query: query, name: NonceParameter);
         if (nonce.Length > 0)
@@ -166,7 +236,7 @@ internal static class StandInAuthorizeEndpoint
     }
 
     private static RedirectHttpResult RedirectWith(
-            string redirectAddress,
+            GoogleStandInOptions settings,
             string name,
             string value,
             IQueryCollection query)
@@ -177,13 +247,20 @@ internal static class StandInAuthorizeEndpoint
             new(key: name, value: value),
             new(key: StateParameter, value: state.Length == 0 ? null : state),
         ];
-        return TypedResults.Redirect(url: QueryHelpers.AddQueryString(uri: redirectAddress, queryString: values));
+        return TypedResults.Redirect(
+                url: QueryHelpers.AddQueryString(uri: settings.RedirectAddress, queryString: values));
     }
 
-    private static ContentHttpResult Page(IQueryCollection query)
+    private static ContentHttpResult Page(IQueryCollection query, int statusCode, string? message)
     {
         var html = new StringBuilder();
         html.Append(value: PageStart);
+        if (message is not null)
+        {
+            html.Append(value: $"<p role=\"alert\">{Encode(text: message)}</p>\n");
+        }
+
+        html.Append(value: FormStart);
         foreach (string name in _requestParameters)
         {
             string value = Value(query: query, name: name);
@@ -197,7 +274,8 @@ internal static class StandInAuthorizeEndpoint
         return TypedResults.Text(
                 content: html.ToString(),
                 contentType: HtmlContentType,
-                contentEncoding: Encoding.UTF8);
+                contentEncoding: Encoding.UTF8,
+                statusCode: statusCode);
     }
 
     private static string Encode(string text)
