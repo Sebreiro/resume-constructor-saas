@@ -41,16 +41,17 @@ const titleOf = (page: Page): Locator => page.getByRole("heading", { level: 1 })
 const addressOn = (page: Page, address: string): Locator => page.getByRole("main").getByText(address, { exact: true });
 
 /**
- * Sees that a page shows the account page of one account: the address of the page, the title and the e-mail address
- * of the account.
+ * Sees that a page shows the account page of one account: the title, the e-mail address of the account, and then
+ * the address of the page. The address of the page is read last, when the page has settled: a visitor who opens the
+ * account page is on its address for a moment before the app sends the visitor on.
  *
  * @param page - The page.
  * @param address - The e-mail address of the account.
  */
 const expectAccountPage = async (page: Page, address: string): Promise<void> => {
-  await expect(page).toHaveURL(accountPath);
   await expect(titleOf(page)).toHaveText(english.accountTitle);
   await expect(addressOn(page, address)).toBeVisible();
+  await expect(page).toHaveURL(accountPath);
 };
 
 /**
@@ -252,12 +253,13 @@ test("a user signs out on the account page and can no longer open it", async ({ 
 
   await page.goBack();
 
+  await expectVisitorHeader(page);
   await expectSentToSignIn(page);
   await expect(addressOn(page, address)).toHaveCount(0);
 });
 
 test("a user signs out from a public page and stays there", async ({ page }) => {
-  await signInAsNewUser(page);
+  const address = await signInAsNewUser(page);
   await page.getByRole("contentinfo").getByRole("link", { name: english.termsTitle, exact: true }).click();
   await expect(page).toHaveURL(termsPath);
   await expectSignedInHeader(page);
@@ -273,6 +275,8 @@ test("a user signs out from a public page and stays there", async ({ page }) => 
   await page.goBack();
 
   await expectSentToSignIn(page);
+  await expectVisitorHeader(page);
+  await expect(addressOn(page, address)).toHaveCount(0);
 });
 
 test("a signed-in user who opens the sign-in page is sent to the account page", async ({ page }) => {
