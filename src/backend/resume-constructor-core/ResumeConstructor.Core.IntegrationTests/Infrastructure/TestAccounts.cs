@@ -4,10 +4,12 @@ using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.API.Abstractions.Account;
+using ResumeConstructor.Core.DAL.Abstractions.Account;
 using ResumeConstructor.Core.DAL.Persistence;
 using Shouldly;
 using Xunit;
@@ -61,6 +63,62 @@ internal static class TestAccounts
         using HttpResponseMessage response = await client.PostAsJsonAsync(
                 requestUri: ApiRoutes.AccountSignUp,
                 value: ValidSignUp(email: email),
+                cancellationToken: TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+    }
+
+    /// <summary>
+    /// Makes an account whose address is verified, the way a user gets one: it signs the account up through the
+    /// sign-up route with <see cref="SignUpAsync"/>, and then, in one scope of the services of the host, finds
+    /// the account by its address, makes a verification token through the account port and uses the token
+    /// through the link port, as the verification link does. The password of the account is
+    /// <see cref="Password"/>. The helper signs nobody in.
+    /// </summary>
+    /// <param name="factory">
+    /// The host under test: the factory itself, or a host derived from it with settings of its own. The client
+    /// has to be a client of the same host.
+    /// </param>
+    /// <param name="client">A client of the host under test.</param>
+    /// <param name="email">The e-mail address of the new account.</param>
+    /// <returns>A task whose result is the id of the account.</returns>
+    internal static async Task<Guid> CreateVerifiedAsync(
+            WebApplicationFactory<Program> factory,
+            HttpClient client,
+            string email)
+    {
+        await SignUpAsync(client: client, email: email);
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        IAccountStore accounts = scope.ServiceProvider.GetRequiredService<IAccountStore>();
+        IAccountLinkStore links = scope.ServiceProvider.GetRequiredService<IAccountLinkStore>();
+        AccountDto? account = await accounts.FindByEmailAsync(
+                email: email,
+                cancellationToken: TestContext.Current.CancellationToken);
+        account.ShouldNotBeNull();
+        string? token = await accounts.CreateEmailVerificationTokenAsync(
+                accountId: account.Id,
+                cancellationToken: TestContext.Current.CancellationToken);
+        LinkOutcome outcome = await links.ConfirmEmailAsync(
+                accountId: account.Id,
+                token: token.ShouldNotBeNull(),
+                cancellationToken: TestContext.Current.CancellationToken);
+        outcome.ShouldBe(expected: LinkOutcome.Done);
+        return account.Id;
+    }
+
+    /// <summary>
+    /// Signs in through the sign-in route with the given address and <see cref="Password"/>, and expects the
+    /// answer 204. A client of the factory keeps cookies, so its later calls carry the session cookie of the
+    /// answer.
+    /// </summary>
+    /// <param name="client">A client of the host under test, which keeps cookies.</param>
+    /// <param name="email">The e-mail address of an account whose address is verified.</param>
+    /// <returns>A task that completes when the route has answered 204.</returns>
+    internal static async Task SignInAsync(HttpClient client, string email)
+    {
+        using HttpResponseMessage response = await client.PostAsJsonAsync(
+                requestUri: ApiRoutes.AccountSignIn,
+                value: new SignInRequestDto(email: email, password: Password),
                 cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);

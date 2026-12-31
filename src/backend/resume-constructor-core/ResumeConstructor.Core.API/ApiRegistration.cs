@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
@@ -19,6 +20,8 @@ using ResumeConstructor.Core.API.OpenApi;
 using ResumeConstructor.Core.API.Problems;
 using ResumeConstructor.Core.API.Protection;
 using ResumeConstructor.Core.API.ServiceStatus;
+using ResumeConstructor.Core.API.Session;
+using SessionOptions = ResumeConstructor.Core.API.Session.SessionOptions;
 
 namespace ResumeConstructor.Core.API;
 
@@ -28,16 +31,23 @@ public static class ApiRegistration
     /// <summary>
     /// Adds the services the HTTP layer needs: health checks, RFC 9457 ProblemDetails for errors, the shared
     /// JSON contract settings, request logging that writes one line per request with the method, path,
-    /// status code and duration, and no headers or bodies, the generator of the published OpenAPI document, and
-    /// the four limits per client address with their settings. A problem body that has no <c>code</c> yet gets
-    /// one by its status: <see cref="ProblemCode.NotSignedIn"/> for 401 and <see cref="ProblemCode.RateLimited"/>
-    /// for 429, and no other status gets a code. A request body that cannot be bound answers 400 in every
-    /// environment: the route handlers do not throw for it, so the Development environment answers as every
-    /// other one does. The limits are four named policies, for sign-up, sign-in, send-again and forgot-password,
-    /// with the numbers of the section <c>RateLimits</c>; a route takes one by its name, and a request over a
-    /// limit answers 429 with a <c>Retry-After</c> header, which its policy writes through
-    /// <see cref="RateLimitRejection"/>. The numbers are checked when the host starts: a host with a number that
-    /// is not positive, or with a sign-in window that does not outlast the lockout of an account, does not start.
+    /// status code and duration, and no headers or bodies, the generator of the published OpenAPI document,
+    /// the four limits per client address with their settings, and the session. A problem body that has no
+    /// <c>code</c> yet gets one by its status: <see cref="ProblemCode.NotSignedIn"/> for 401 and
+    /// <see cref="ProblemCode.RateLimited"/> for 429, and no other status gets a code. A request body that
+    /// cannot be bound answers 400 in every environment: the route handlers do not throw for it, so the
+    /// Development environment answers as every other one does. The limits are four named policies, for
+    /// sign-up, sign-in, send-again and forgot-password, with the numbers of the section <c>RateLimits</c>; a
+    /// route takes one by its name, and a request over a limit answers 429 with a <c>Retry-After</c> header,
+    /// which its policy writes through <see cref="RateLimitRejection"/>. The numbers are checked when the host
+    /// starts: a host with a number that is not positive, or with a sign-in window that does not outlast the
+    /// lockout of an account, does not start.
+    /// The session is plain cookie authentication with one scheme, <see cref="SessionAuthentication.Scheme"/>,
+    /// which is the default scheme and the scheme of challenges. <see cref="SessionCookieSetup"/> sets its cookie
+    /// from the section <c>Session</c>, whose two times are checked when the host starts, and
+    /// <see cref="SessionCookieEvents"/> answers a request without a session with 401 and never with a redirect.
+    /// The principal of a session holds the id and the security stamp of the account; this layer names no type
+    /// of the library that stores the accounts.
     /// </summary>
     /// <param name="services">The service collection to add the HTTP layer's services to.</param>
     /// <returns>The same service collection, so that calls can be chained.</returns>
@@ -50,13 +60,14 @@ public static class ApiRegistration
         services.AddHttpLogging(configureOptions: ConfigureRequestLogging);
         services.AddOpenApi(documentName: OpenApiContract.DocumentName, configureOptions: OpenApiContract.Configure);
         AddRequestLimits(services: services);
+        AddSession(services: services);
         return services;
     }
 
     /// <summary>
     /// Adds the HTTP layer's middleware and maps its endpoints. The order of the pipeline is: the exception
     /// handler, the status-code pages, routing, request logging, a second exception handler, the rate limiter,
-    /// the request header check, the endpoints. An unhandled exception becomes a 500
+    /// the request header check, authentication, authorization, the endpoints. An unhandled exception becomes a 500
     /// ProblemDetails, and an empty error response, such as a 404 for an unknown path, becomes a ProblemDetails
     /// body, never with exception text. The exception handler and the status-code pages come first and routing is
     /// added explicitly after them, so the handler also wraps the routing middleware. Request logging comes after
@@ -68,7 +79,10 @@ public static class ApiRegistration
     /// <see cref="RequestHeaderMiddleware"/>, comes after the rate limiter and inside the second exception
     /// handler, so a request it refuses writes its request log line like any other, and it comes before every
     /// endpoint, so no request that changes something reaches an endpoint without the header. The check needs no
-    /// endpoint: a path under <c>/api</c> without a route is refused too. The health endpoint at
+    /// endpoint: a path under <c>/api</c> without a route is refused too. Authentication, which reads the
+    /// session cookie, and authorization come after the header check and before the endpoints: a request the
+    /// limiter or the header check refuses never has its cookie read, and a request that a route refuses for a
+    /// missing session writes its request log line like any other. The health endpoint at
     /// <see cref="ApiRoutes.Health"/> writes the health body and no request log line. Its writer,
     /// <see cref="HealthResponseWriter"/>, decides the overall status and the status code from the status and the
     /// tags of each check: 200 for Healthy and Degraded and 503 for Unhealthy. The options here set no status
@@ -89,6 +103,8 @@ public static class ApiRegistration
         app.UseExceptionHandler();
         app.UseRateLimiter();
         app.UseMiddleware<RequestHeaderMiddleware>();
+        app.UseAuthentication();
+        app.UseAuthorization();
         app.MapHealthChecks(pattern: ApiRoutes.Health, options: CreateHealthCheckOptions())
                 .WithHttpLogging(loggingFields: HttpLoggingFields.None);
         app.MapGet(pattern: ApiRoutes.ServiceStatus, handler: ServiceStatusEndpoint.GetAsync)
@@ -165,6 +181,19 @@ public static class ApiRegistration
                 .ValidateOnStart();
         services.AddSingleton<IValidateOptions<RateLimitOptions>, RateLimitOptionsValidator>();
         services.AddRateLimiter(configureOptions: ConfigureRateLimiter);
+    }
+
+    private static void AddSession(IServiceCollection services)
+    {
+        services.AddOptions<SessionOptions>()
+                .BindConfiguration(configSectionPath: SessionOptions.SectionName, configureBinder: BindPrivateSetters)
+                .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<SessionOptions>, SessionOptionsValidator>();
+        services.AddSingleton<IConfigureOptions<CookieAuthenticationOptions>, SessionCookieSetup>();
+        services.AddScoped<SessionCookieEvents>();
+        services.AddAuthentication(defaultScheme: SessionAuthentication.Scheme)
+                .AddCookie(authenticationScheme: SessionAuthentication.Scheme);
+        services.AddAuthorization();
     }
 
     private static void BindPrivateSetters(BinderOptions options)

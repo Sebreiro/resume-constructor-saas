@@ -7,6 +7,8 @@
 import { HttpResponse, http } from "msw";
 import type { HttpResponseResolver, PathParams, RequestHandlerOptions } from "msw";
 
+import type { SignInRequestDto } from "../model/sign-in-request-dto";
+
 import type { SignUpRequestDto } from "../model/sign-up-request-dto";
 
 export const getSignUpMockHandler = (
@@ -26,4 +28,22 @@ export const getSignUpMockHandler = (
     options,
   );
 };
-export const getAccountMock = () => [getSignUpMockHandler()];
+
+export const getSignInMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<PathParams, SignInRequestDto>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, SignInRequestDto>(
+    "*/api/account/sign-in",
+    async (info: Parameters<HttpResponseResolver<PathParams, SignInRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+export const getAccountMock = () => [getSignUpMockHandler(), getSignInMockHandler()];
