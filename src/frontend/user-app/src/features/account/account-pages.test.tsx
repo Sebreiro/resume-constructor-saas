@@ -5,6 +5,10 @@ import { setLanguage } from "@/shared/i18n";
 import * as accountFeature from "./index";
 import { renderScreen } from "./screen-harness";
 
+afterEach(() => {
+  window.localStorage.clear();
+});
+
 /**
  * The fragment of a link of an e-mail: the account id and the token, as the reset page and the verification page
  * read them.
@@ -46,10 +50,6 @@ const pageCases = [
 ] as const;
 
 const moveText = "Move to the sign-in page";
-
-afterEach(() => {
-  window.localStorage.clear();
-});
 
 test("the feature exports its six screens and nothing else", () => {
   expect(Object.keys(accountFeature).sort()).toEqual([

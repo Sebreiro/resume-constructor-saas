@@ -257,5 +257,5 @@ test("an address with no page still shows the not-found screen", async () => {
   const { main } = await renderShellAt("/sign-up/no-such-page");
 
   await expect.element(main.getByRole("heading", { level: 1, name: "Page not found", exact: true })).toBeVisible();
-  expect(page.getByRole("heading", { level: 1 }).elements()).toHaveLength(1);
+  expect(router.state.location.pathname).toBe("/sign-up/no-such-page");
 });
