@@ -1,6 +1,19 @@
+import { useTranslation } from "@/shared/i18n";
+import { PageTitle } from "@/shared/ui";
+
 /**
- * Not built yet: the page shows nothing.
+ * The e-mail verification page at `/verify-email`.
+ * Its title is a text of the `account` translation files and the one `h1` of the page.
+ * The page holds nothing else so far: it makes no request and does not read the fragment of the link.
  *
- * @returns Nothing.
+ * @returns The section with the title.
  */
-export const VerifyEmailScreen = () => null;
+export const VerifyEmailScreen = () => {
+  const { t } = useTranslation("account");
+
+  return (
+    <section>
+      <PageTitle>{t("verify.title")}</PageTitle>
+    </section>
+  );
+};
