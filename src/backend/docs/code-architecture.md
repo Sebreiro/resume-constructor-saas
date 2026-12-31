@@ -6,8 +6,9 @@ what enforces it; the rules that no tool checks are listed once more under [Revi
 ## Layer graph
 
 A project is created by the first feature that needs it, with its `docs/README.md`. Today the solution holds the
-host, the HTTP layer, the application layer and the data access layer, each layer with its abstractions project.
-The domain project and the integration projects do not exist yet.
+host, the HTTP layer, the application layer, the data access layer and the integrations, each layer with its
+abstractions project. The first integration project is the local mail catcher, `Integration.MailCatcher`; the
+adapter of a later vendor is a project of its own with the same rule. The domain project does not exist yet.
 
 | Project | May reference |
 |---------|---------------|
@@ -20,7 +21,8 @@ The domain project and the integration projects do not exist yet.
 | `ResumeConstructor.Core.DAL` | `DAL.Abstractions`, `Domain` |
 | `ResumeConstructor.Core.DAL.Abstractions` | `Domain` |
 | `ResumeConstructor.Core.Integration.Abstractions` | Nothing |
-| `ResumeConstructor.Core.Integration.<Vendor>` | `Integration.Abstractions` |
+| `ResumeConstructor.Core.Integration.MailCatcher` | `Integration.Abstractions` |
+| `ResumeConstructor.Core.Integration.<Vendor>`, each later adapter | `Integration.Abstractions` |
 | `ResumeConstructor.Core.IntegrationTests` | CompositionRoot and any other product project |
 | `ResumeConstructor.Core.ArchitectureTests` | Any product project it inspects |
 | `packages/Sebreiro.*` | Other `Sebreiro.*` packages only |
@@ -245,10 +247,15 @@ The tests in `IntegrationTests/Health/` enforce the rules below, unless a rule s
 - An external dependency has a health check, registered by hand by the layer that owns the dependency, with no
   health check package. The database is the first one: DAL registers `DatabaseHealthCheck` under the name
   `database`. The check asks the reader that the service status route asks, so it is Healthy when the database
-  file opens and holds every committed migration, and Unhealthy otherwise. That a new external dependency comes
-  with its check is a review item.
-- A health check has exactly one of the tags `critical` and `non-critical`. The database check is `critical`.
-  A test reads the registrations of the product host and fails on a check with neither tag or with both.
+  file opens and holds every committed migration, and Unhealthy otherwise. The mail adapter is the second one:
+  its own project, `Integration.MailCatcher`, registers `MailCatcherHealthCheck` under the name `mail`. The
+  check is Healthy when the folder of the catcher is there or can be made, and Unhealthy when the file system
+  refuses. That a new external dependency comes with its check is a review item.
+- A health check has exactly one of the tags `critical` and `non-critical`. The database check is `critical`:
+  the service cannot work without its database. The mail check is `non-critical`: signed-in users can work
+  while e-mail is down, so a failing mail adapter degrades `/health` and never takes the product out of a load
+  balancer. A test reads the registrations of the product host and fails on a check with neither tag or with
+  both.
 - The HTTP layer reads the tags. `HealthResponseWriter` is the one place that decides the overall status and the
   status code, from the status and the tags of each check:
   - a check that is Unhealthy and tagged `critical` makes `/health` Unhealthy (`503`);
