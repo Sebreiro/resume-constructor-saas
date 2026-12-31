@@ -1,4 +1,6 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using ResumeConstructor.Core.Application.Abstractions.Account;
 
 namespace ResumeConstructor.Core.Application.Account;
@@ -8,13 +10,29 @@ internal static class AccountRegistration
 {
     /// <summary>
     /// Adds the use cases of the account, one per request, because the account port they ask is one per request:
-    /// the sign-up.
+    /// the sign-up. It also binds the settings they read: <see cref="AccountOptions"/> from the section
+    /// <c>Account</c> and <see cref="DocumentOptions"/> from the section <c>Documents</c>. Both are checked when
+    /// the host starts, so a host with a password length or a mail interval out of range, or with a blank version
+    /// name of a document, does not start.
     /// </summary>
     /// <param name="services">The service collection to add the use cases to.</param>
     /// <returns>The same service collection, so that calls can be chained.</returns>
     internal static IServiceCollection AddAccount(this IServiceCollection services)
     {
+        services.AddOptions<AccountOptions>()
+                .BindConfiguration(configSectionPath: AccountOptions.SectionName, configureBinder: BindPrivateSetters)
+                .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<AccountOptions>, AccountOptionsValidator>();
+        services.AddOptions<DocumentOptions>()
+                .BindConfiguration(configSectionPath: DocumentOptions.SectionName, configureBinder: BindPrivateSetters)
+                .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<DocumentOptions>, DocumentOptionsValidator>();
         services.AddScoped<ISignUpService, SignUpService>();
         return services;
+    }
+
+    private static void BindPrivateSetters(BinderOptions options)
+    {
+        options.BindNonPublicProperties = true;
     }
 }
