@@ -18,13 +18,15 @@ sit in `resume-constructor-core/`, reusable packages in `resume-constructor-core
 | [ResumeConstructor.Core.Application.Abstractions](resume-constructor-core/ResumeConstructor.Core.Application.Abstractions/docs/README.md) | The ports of the application layer: the interfaces of the use cases, with their DTOs and enums |
 | [ResumeConstructor.Core.DAL](resume-constructor-core/ResumeConstructor.Core.DAL/docs/README.md) | The data access layer: the EF Core context, the migrations and the implementations of its ports |
 | [ResumeConstructor.Core.DAL.Abstractions](resume-constructor-core/ResumeConstructor.Core.DAL.Abstractions/docs/README.md) | The ports of the data access layer: the interfaces through which stored data is read and written |
+| [ResumeConstructor.Core.Integration.Abstractions](resume-constructor-core/ResumeConstructor.Core.Integration.Abstractions/docs/README.md) | The ports of the integrations: the interfaces through which the application layer reaches a service outside the product; today the mail port |
+| [ResumeConstructor.Core.Integration.MailCatcher](resume-constructor-core/ResumeConstructor.Core.Integration.MailCatcher/docs/README.md) | The mail adapter of local runs and tests: it writes each e-mail as one file into a folder and sends nothing over a network |
 | [ResumeConstructor.Core.IntegrationTests](resume-constructor-core/ResumeConstructor.Core.IntegrationTests/docs/README.md) | Integration tests that run the real host in process |
 | [ResumeConstructor.Core.ArchitectureTests](resume-constructor-core/ResumeConstructor.Core.ArchitectureTests/docs/README.md) | Tests of the docs tree, the project references, the contract types, the source files and the CI workflows |
 | [Sebreiro.CodeRules.Analyzers](resume-constructor-core/packages/Sebreiro.CodeRules.Analyzers/docs/README.md) | The reusable Roslyn analyzers with the custom `SCR` code rules |
 | [Sebreiro.CodeRules.Analyzers.Tests](resume-constructor-core/packages/Sebreiro.CodeRules.Analyzers.Tests/docs/README.md) | In-memory tests of every analyzer rule |
 
-The other layers (Domain, and Integration with its abstractions) are part of the
-[layer graph](docs/code-architecture.md#layer-graph) and are created by the first feature that needs them.
+The one layer that is not created yet is Domain. It is part of the
+[layer graph](docs/code-architecture.md#layer-graph) and is created by the first feature that needs it.
 
 ## Dependency rules
 
@@ -58,6 +60,8 @@ The other layers (Domain, and Integration with its abstractions) are part of the
   generated code is allowed only in the migrations folder of DAL, as the files EF Core scaffolds.
 - [0005 Accounts on Identity inside DAL](docs/decisions/0005-accounts-on-identity-inside-dal.md): ASP.NET Core
   Identity stays inside DAL behind ports, and the account entity is the one exemption of the entity rule.
+- [0006 E-mail through a stored queue and a mail port](docs/decisions/0006-email-through-a-stored-queue-and-a-mail-port.md):
+  every e-mail is a row of a stored queue first and leaves through the mail port; a row holds no token and no link.
 
 ## Commands
 
