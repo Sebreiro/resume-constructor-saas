@@ -238,7 +238,7 @@ PostgreSQL in Phase 33.
   3. User signs in, closes the browser, opens it again and is still signed in.
   4. User signs out from any page, and the browser can no longer open the pages of the account.
   5. User who forgot the password gets a link by e-mail and sets a new password with it; the link works once.
-**Plans**: 15/35 plans executed
+**Plans**: 19/35 plans executed
 
 Plans:
 **Wave 1**
@@ -265,10 +265,10 @@ Plans:
 - [x] 02-15-PLAN.md — Record 0006, the two integration projects in the backend index, the queue tables in the DAL document (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 02-16-PLAN.md — Sign-up complete: rules, consent versions, the known-address answers (wave 5)
-- [ ] 02-17-PLAN.md — Password check with lockout, and the two link uses, in the account adapter (wave 5)
-- [ ] 02-18-PLAN.md — The mail worker sends a queued e-mail in the account's language (wave 5)
-- [ ] 02-19-PLAN.md — Browser test harness: caught e-mails, the run's settings, a guarded second context (wave 5)
+- [x] 02-16-PLAN.md — Sign-up complete: rules, consent versions, the known-address answers (wave 5)
+- [x] 02-17-PLAN.md — Password check with lockout, and the two link uses, in the account adapter (wave 5)
+- [x] 02-18-PLAN.md — The mail worker sends a queued e-mail in the account's language (wave 5)
+- [x] 02-19-PLAN.md — Browser test harness: caught e-mails, the run's settings, a guarded second context (wave 5)
 
 **Wave 6** *(blocked on Wave 5 completion)*
 - [ ] 02-20-PLAN.md — Sign-in and the session cookie (wave 6)
@@ -949,7 +949,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
-| 2. Accounts | 15/35 | In Progress | - |
+| 2. Accounts | 19/35 | In Progress | - |
 | 3. Google sign-in | 0/TBD | Not started | - |
 | 4. Library core | 0/TBD | Not started | - |
 | 5. Library sections | 0/TBD | Not started | - |
