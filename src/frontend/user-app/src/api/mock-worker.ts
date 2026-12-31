@@ -1,4 +1,12 @@
 import type { SetupWorker } from "msw/browser";
+import {
+  createAccountMockHandlers,
+  defaultAccountMock,
+  recordedAccountRequests,
+  releaseHeldAccountRequests,
+  resetAccountMockState,
+} from "./account-mock-scenarios";
+import type { AccountMock, SentAccountRequest } from "./account-mock-scenarios";
 import { createMockScenarioHandler, releaseHeldRequests } from "./mock-scenarios";
 import type { MockScenarioName } from "./mock-scenarios";
 
@@ -42,21 +50,23 @@ const workerOrThrow = (): SetupWorker => {
 };
 
 /**
- * For component tests only. Starts the MSW service worker with the `ready` scenario; it reads nothing from the
- * page's address, and a test picks another scenario with {@link applyMockScenario}. An API request or a request to
- * another origin that no handler answers fails, so no component test reaches a real backend. The app's entry never
- * calls this: the dev server and the production build load no mock code, and MSW and the generated mocks are loaded
- * with dynamic imports only. The worker script is `/mockServiceWorker.js`, which only the component test project
- * serves.
+ * For component tests only. Starts the MSW service worker with the `ready` scenario of the status route and the
+ * default account mock, in which the session is signed out and every account call answers success. It reads nothing
+ * from the page's address; a test picks another scenario with {@link applyMockScenario} and another state of the
+ * account API with {@link applyAccountMock}. An API request or a request to another origin that no handler answers
+ * fails, so no component test reaches a real backend. The app's entry never calls this: the dev server and the
+ * production build load no mock code, and MSW and the generated mocks are loaded with dynamic imports only. The
+ * worker script is `/mockServiceWorker.js`, which only the component test project serves.
  *
  * @returns A promise that settles when the worker is active.
  */
 export const startMockWorker = async (): Promise<void> => {
-  const [{ setupWorker }, readyHandler] = await Promise.all([
+  const [{ setupWorker }, readyHandler, accountHandlers] = await Promise.all([
     import("msw/browser"),
     createMockScenarioHandler("ready"),
+    createAccountMockHandlers(defaultAccountMock),
   ]);
-  const worker = setupWorker(readyHandler);
+  const worker = setupWorker(readyHandler, ...accountHandlers);
   await worker.start({
     quiet: true,
     onUnhandledFrame: ({ frame, defaults }) => {
@@ -82,19 +92,45 @@ export const applyMockScenario = async (name: MockScenarioName): Promise<void> =
 };
 
 /**
- * For component tests only. Drops every applied scenario, so the running mock worker answers with the `ready`
- * scenario again, and answers every request that the `loading` scenario still holds.
+ * For component tests only. Makes the running mock worker answer the account API as the mock says, until
+ * {@link resetMockScenarios} runs. The mock names the answer of the session route (`signed-in`, `signed-out`,
+ * `loading` or `failed`) and the answer of any of the eight account calls (`ok`, `loading`, `failed`, `offline`,
+ * `invalid-response`, a problem code with an optional retry time, or a list of field errors). A second mock
+ * replaces the first for the session and the calls it names and keeps the rest.
+ *
+ * @param mock - The state of the account API.
+ * @returns A promise that settles when the mock is in place.
+ */
+export const applyAccountMock = async (mock: AccountMock): Promise<void> => {
+  const worker = workerOrThrow();
+  worker.use(...(await createAccountMockHandlers(mock)));
+};
+
+/**
+ * For component tests only. Lists the account calls the app sent to the mock worker since the last
+ * {@link resetMockScenarios}, each with its operation name and its JSON body, in the order they arrived. A call is
+ * in the list as soon as the worker took it, before its answer. The session request is not in the list.
+ *
+ * @returns The sent calls.
+ */
+export const sentAccountRequests = (): readonly SentAccountRequest[] => recordedAccountRequests();
+
+/**
+ * For component tests only. Drops every applied scenario and account mock, so the running mock worker answers with
+ * the `ready` scenario and the default account mock again. It answers every request that a `loading` scenario or
+ * a `loading` account mock still holds, and empties the list of the sent account calls.
  */
 export const resetMockScenarios = (): void => {
   workerOrThrow().resetHandlers();
   releaseHeldRequests();
+  resetAccountMockState();
 };
 
 /**
  * For component tests only. Stops the running mock worker, so the page's requests go to the network again, and
- * forgets it, so {@link startMockWorker} can start a new one. It first answers every request that the `loading`
- * scenario holds: the stop of the MSW worker waits for every request the worker took, so a held request would keep
- * it waiting.
+ * forgets it, so {@link startMockWorker} can start a new one. It first answers every request that a `loading`
+ * scenario or a `loading` account mock holds: the stop of the MSW worker waits for every request the worker took,
+ * so a held request would keep it waiting.
  *
  * @returns A promise that settles when the worker has stopped.
  */
@@ -102,5 +138,6 @@ export const stopMockWorker = async (): Promise<void> => {
   const worker = workerOrThrow();
   runningWorker = undefined;
   releaseHeldRequests();
+  releaseHeldAccountRequests();
   await worker.stop();
 };

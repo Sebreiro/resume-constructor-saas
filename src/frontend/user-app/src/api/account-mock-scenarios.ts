@@ -1,0 +1,317 @@
+import type * as MswModule from "msw";
+import type { HttpHandler, RequestHandler } from "msw";
+import type { ApiFieldError } from "./errors";
+import type * as AccountMswModule from "./generated/mocks/account/account.msw";
+import type { ProblemCodeOutput } from "./generated/model/problem-code.zod";
+
+/**
+ * The names of the eight account calls a mock can answer, as the contract names the operations. The session route
+ * is not one of them: its answer is the `session` of an {@link AccountMock}.
+ */
+export const accountOperationNames = [
+  "signUp",
+  "verifyEmail",
+  "resendVerification",
+  "signIn",
+  "signOut",
+  "forgotPassword",
+  "resetPassword",
+  "setLanguage",
+] as const;
+
+/**
+ * For component tests only. The name of one account call.
+ */
+export type AccountOperationName = (typeof accountOperationNames)[number];
+
+/**
+ * For component tests only. What the session route answers: `signed-in` answers {@link signedInSession},
+ * `signed-out` answers {@link signedOutSession}, `loading` holds the request until the mocks are reset, and `failed`
+ * answers {@link failedAccountProblem} with the status 500.
+ */
+export type AccountSessionMock = "signed-in" | "signed-out" | "loading" | "failed";
+
+/**
+ * For component tests only. What one account call answers.
+ *
+ * - `ok` answers 204 with no body, as the server does for every account call.
+ * - `loading` holds the request until the mocks are reset, and then answers 204.
+ * - `failed` answers {@link failedAccountProblem} with the status 500: a problem with a trace id and no code.
+ * - `offline` ends the request with a network error, so the call rejects with `ApiNetworkError`.
+ * - `invalid-response` answers 200 with {@link invalidCallBody}, so the call rejects with `ApiValidationError`.
+ * - A problem code answers a problem with that code, the status the server gives it and the trace id
+ *   {@link refusedProblemTraceId}. The object form adds the retry time as the `Retry-After` header.
+ * - A list of field errors answers 400 with the code `ValidationFailed` and the list as the problem's `errors`.
+ *
+ * A call that times out is not in the list: the mock worker cannot produce one in the time of a test.
+ */
+export type AccountCallAnswer =
+  | "ok"
+  | "loading"
+  | "failed"
+  | "offline"
+  | "invalid-response"
+  | ProblemCodeOutput
+  | { readonly code: ProblemCodeOutput; readonly retryAfterSeconds?: number }
+  | readonly ApiFieldError[];
+
+/**
+ * For component tests only. The state of the account API for a test: what the session route answers and what each
+ * named call answers. A member that is left out keeps what was in place before.
+ */
+export interface AccountMock {
+  /** What the session route answers. */
+  readonly session?: AccountSessionMock;
+
+  /** What each named call answers. */
+  readonly calls?: Readonly<Partial<Record<AccountOperationName, AccountCallAnswer>>>;
+}
+
+/**
+ * For component tests only. One account call the app sent to the mock worker.
+ */
+export interface SentAccountRequest {
+  /** The operation that was called. */
+  readonly operation: AccountOperationName;
+
+  /** The JSON body of the request, or `undefined` for a call without one, as the sign-out is. */
+  readonly body: unknown;
+}
+
+/**
+ * The fixed body of the `signed-in` session mock, so the component tests see the same address and language on
+ * every run.
+ */
+export const signedInSession = { state: "SignedIn", email: "ada@example.test", language: "en" } as const;
+
+/**
+ * The fixed body of the `signed-out` session mock: the state alone, as the server answers a visitor.
+ */
+export const signedOutSession = { state: "SignedOut" } as const;
+
+/**
+ * The trace id of every problem a call mock answers for a problem code or for field errors. A screen shows no trace
+ * id for a problem whose code it knows, so a test can look for this value and expect not to find it.
+ */
+export const refusedProblemTraceId = "00-mock-trace-02";
+
+/**
+ * The problem-details body of the `failed` session mock and of the `failed` call answer. Its `title` and its
+ * `detail` stand for server text a screen must never show; its `traceId` is the one value of the body a screen may
+ * show. It has no code, so the app reads it as a failed request.
+ */
+export const failedAccountProblem = {
+  type: "https://tools.ietf.org/html/rfc9110#section-15.6.1",
+  title: "The account service failed.",
+  status: 500,
+  detail: "AccountStore.FindByEmailAsync threw SqliteException at line 87.",
+  traceId: "00-mock-trace-01",
+} as const;
+
+/**
+ * The fixed body of the `invalid-response` call answer. No account call has an answer body in the contract, so the
+ * api module refuses it.
+ */
+export const invalidCallBody = { answer: "outside the contract" } as const;
+
+/**
+ * The account mock the worker starts with and returns to at every reset: the session is signed out and every call
+ * answers success, so a test of a screen that does not care about the account needs no setup.
+ */
+export const defaultAccountMock: AccountMock = {
+  session: "signed-out",
+  calls: {
+    signUp: "ok",
+    verifyEmail: "ok",
+    resendVerification: "ok",
+    signIn: "ok",
+    signOut: "ok",
+    forgotPassword: "ok",
+    resetPassword: "ok",
+    setLanguage: "ok",
+  },
+};
+
+/**
+ * The status the server gives each problem code. It is the one place of the mocks that knows them.
+ */
+const statusOfProblemCode: Readonly<Record<ProblemCodeOutput, number>> = {
+  ValidationFailed: 400,
+  InvalidCredentials: 401,
+  NotSignedIn: 401,
+  EmailNotVerified: 403,
+  DocumentsChanged: 409,
+  LinkInvalid: 400,
+  RateLimited: 429,
+  RequestHeaderMissing: 400,
+};
+
+interface MockTools {
+  readonly http: typeof MswModule.http;
+  readonly HttpResponse: typeof MswModule.HttpResponse;
+  readonly generated: typeof AccountMswModule;
+}
+
+type CallHandlerFactory = (onRequest?: (info: { readonly request: Request }) => Promise<void>) => HttpHandler;
+
+type RefusingAnswer = Exclude<AccountCallAnswer, "ok" | "loading">;
+
+const sentRequests: SentAccountRequest[] = [];
+
+const openRequests = new Set<() => void>();
+
+const holdUntilReleased = (): Promise<void> =>
+  new Promise((release) => {
+    openRequests.add(release);
+  });
+
+/**
+ * For component tests only. Answers every request an account mock holds: a held session request answers signed
+ * out, and a held call answers success. The mock worker calls it when the mocks are reset and before it stops,
+ * because the stop of the MSW worker waits until every request the worker took has its answer.
+ */
+export const releaseHeldAccountRequests = (): void => {
+  const releases = [...openRequests];
+  openRequests.clear();
+  releases.forEach((release) => {
+    release();
+  });
+};
+
+/**
+ * For component tests only. Reads the account calls the mock handlers took since the last reset, in the order they
+ * arrived. A call is in the list before it gets its answer, so a held call is there too. The session request is
+ * not a call and is not in the list.
+ *
+ * @returns A copy of the list.
+ */
+export const recordedAccountRequests = (): readonly SentAccountRequest[] => [...sentRequests];
+
+/**
+ * For component tests only. Empties the list of the sent account calls and answers every held account request.
+ */
+export const resetAccountMockState = (): void => {
+  sentRequests.length = 0;
+  releaseHeldAccountRequests();
+};
+
+const record = async (operation: AccountOperationName, request: Request): Promise<void> => {
+  const text = await request.clone().text();
+  sentRequests.push({ operation, body: text === "" ? undefined : (JSON.parse(text) as unknown) });
+};
+
+const refusedProblem = (code: ProblemCodeOutput, errors?: readonly ApiFieldError[]) => ({
+  type: "https://tools.ietf.org/html/rfc9110#section-15.5",
+  title: "The account request was refused.",
+  status: statusOfProblemCode[code],
+  detail: "AccountEndpoints refused the request; the server log has the reason.",
+  code,
+  ...(errors === undefined ? {} : { errors }),
+  traceId: refusedProblemTraceId,
+});
+
+const problemResponse = (tools: MockTools, problem: { readonly status: number }, retryAfterSeconds?: number) =>
+  tools.HttpResponse.json(problem, {
+    status: problem.status,
+    headers: {
+      "Content-Type": "application/problem+json",
+      ...(retryAfterSeconds === undefined ? {} : { "Retry-After": String(retryAfterSeconds) }),
+    },
+  });
+
+const responseOf = (tools: MockTools, answer: RefusingAnswer): Response => {
+  if (answer === "failed") {
+    return problemResponse(tools, failedAccountProblem);
+  }
+  if (answer === "offline") {
+    return tools.HttpResponse.error();
+  }
+  if (answer === "invalid-response") {
+    return tools.HttpResponse.json(invalidCallBody, { status: 200 });
+  }
+  if (typeof answer === "string") {
+    return problemResponse(tools, refusedProblem(answer));
+  }
+  if ("code" in answer) {
+    return problemResponse(tools, refusedProblem(answer.code), answer.retryAfterSeconds);
+  }
+  return problemResponse(tools, refusedProblem("ValidationFailed", answer));
+};
+
+const callHandlerFactories = (
+  generated: typeof AccountMswModule,
+): Readonly<Record<AccountOperationName, CallHandlerFactory>> => ({
+  signUp: generated.getSignUpMockHandler,
+  verifyEmail: generated.getVerifyEmailMockHandler,
+  resendVerification: generated.getResendVerificationMockHandler,
+  signIn: generated.getSignInMockHandler,
+  signOut: generated.getSignOutMockHandler,
+  forgotPassword: generated.getForgotPasswordMockHandler,
+  resetPassword: generated.getResetPasswordMockHandler,
+  setLanguage: generated.getSetLanguageMockHandler,
+});
+
+/**
+ * Builds the handler of one call. The generated handler always answers 204, so `ok` and `loading` use it with a
+ * function that runs before its answer, and every other answer is a handler of its own on the generated handler's
+ * method and path. Either way the call is written down before it is answered.
+ *
+ * @param tools - MSW and the generated account mocks.
+ * @param operation - The call.
+ * @param answer - What the call answers.
+ * @returns The handler.
+ */
+const callHandler = (tools: MockTools, operation: AccountOperationName, answer: AccountCallAnswer): HttpHandler => {
+  const generatedHandler = callHandlerFactories(tools.generated)[operation];
+  if (answer === "ok" || answer === "loading") {
+    return generatedHandler(async ({ request }) => {
+      await record(operation, request);
+      if (answer === "loading") {
+        await holdUntilReleased();
+      }
+    });
+  }
+  const { method, path } = generatedHandler().info;
+  const route = method === "PUT" ? tools.http.put : tools.http.post;
+  return route(path, async ({ request }) => {
+    await record(operation, request);
+    return responseOf(tools, answer);
+  });
+};
+
+const sessionHandler = (tools: MockTools, session: AccountSessionMock): HttpHandler => {
+  const { getGetSessionMockHandler } = tools.generated;
+  if (session === "failed") {
+    return tools.http.get(getGetSessionMockHandler().info.path, () => problemResponse(tools, failedAccountProblem));
+  }
+  if (session === "loading") {
+    return getGetSessionMockHandler(async () => {
+      await holdUntilReleased();
+      return signedOutSession;
+    });
+  }
+  return getGetSessionMockHandler(session === "signed-in" ? signedInSession : signedOutSession);
+};
+
+/**
+ * For component tests only. Builds the MSW handlers of an account mock: one for the session route when the mock
+ * names a session, and one for each call it names. A call or a session the mock leaves out gets no handler, so the
+ * handler that was in place before keeps answering. MSW and the generated mocks are loaded with dynamic imports, so
+ * the production bundle carries no mock code.
+ *
+ * @param mock - The state of the account API.
+ * @returns The handlers, the session's first.
+ */
+export const createAccountMockHandlers = async (mock: AccountMock): Promise<readonly RequestHandler[]> => {
+  const [generated, { HttpResponse, http }] = await Promise.all([
+    import("./generated/mocks/account/account.msw"),
+    import("msw"),
+  ]);
+  const tools: MockTools = { HttpResponse, http, generated };
+  const sessionHandlers = mock.session === undefined ? [] : [sessionHandler(tools, mock.session)];
+  const callHandlers = accountOperationNames.flatMap((operation) => {
+    const answer = mock.calls?.[operation];
+    return answer === undefined ? [] : [callHandler(tools, operation, answer)];
+  });
+  return [...sessionHandlers, ...callHandlers];
+};
