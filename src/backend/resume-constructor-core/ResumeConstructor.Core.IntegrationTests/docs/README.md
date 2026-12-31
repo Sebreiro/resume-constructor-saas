@@ -8,11 +8,13 @@ request protection, the JSON contract, the published contract, the error respons
 also prove what the host does with its database: the start-up step, the migration chain, the ban on raw SQL, the
 stored key ring and the ports of the account and of the e-mail queue. They prove the e-mail too: the worker that
 sends the queue, its retries, and the local mail catcher with the file it writes and the start it refuses when a
-host does not name it. Their run also measures the coverage gate of the product assemblies.
+host does not name it. They prove the Google stand-in as well, over HTTP only: the provider a Development host
+serves when its settings name it. Their run also measures the coverage gate of the product assemblies.
 
 | Folder | What its tests prove |
 |--------|----------------------|
 | `Account/` | The account routes, each in the class of its route (`SignUpTests`, `SignUpRulesTests`, `SignUpKnownAddressTests`, `VerifyEmailTests`, `ResendVerificationTests`, `SignInTests`, `SignInLongValueTests`, `SessionTests`, `LanguageTests`, `LanguageConcurrentWriteTests`, `ForgotPasswordTests`, `ResetPasswordTests`); the three account ports of the data access layer (`AccountStoreTests`, `AccountSignInStoreTests`, `AccountLinkStoreTests`); that Identity takes its numbers from the settings (`IdentitySettingsTests`); that the whole account flow writes no secret to a log (`SecretLogTests`); and the stored account of the tests (`StoredAccountTests`) |
+| `Google/` | The Google stand-in, the identity provider of local runs and tests: its discovery document, its keys, its page with the two actions, what the page refuses and the hosts that do not serve it (`StandInProviderTests`); and its token endpoint with the client check, the codes it refuses, the lifetime of a code and the times of a token on a test clock (`StandInTokenTests`) |
 | `Health/` | The health endpoint and its two checks |
 | `Hosting/` | The host itself: the defaults of the settings files and the values of every test host (`HostSettingsTests`), a start on a new database without an error line (`FreshHostLogTests`), and the start that a host outside Development is refused when its session cookie is not always `Secure` (`SessionStartupTests`) |
 | `Http/` | The pipeline as a whole: the problem bodies, the codes of an error answer and the request log |
