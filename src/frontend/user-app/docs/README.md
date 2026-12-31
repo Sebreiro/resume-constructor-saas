@@ -42,14 +42,22 @@ imports only that file.
   production build have no public folder.
 - `e2e/`: Playwright browser tests and their fixtures, run on Chromium, Firefox and WebKit. A run starts the backend
   and the dev server itself, on ports 5081 and 5174, with a new SQLite file. `database-folder.ts` makes the temp
-  folder of that file and removes it when the run ends.
+  folder of that file and removes it when the run ends. A run also gives the backend its own mail folder, the folder
+  `mail` beside the database file (`mail-folder.ts`), the app's address on port 5174 as the public address of the
+  links, a poll time of 200 ms for the e-mail worker, a low password hash iteration count, no wait between two
+  e-mails to one account and high rate limits. These values are fit only for a test and are set only in
+  `playwright.config.ts`, as environment variables of the backend the run starts, never in a settings file of the
+  backend. `caught-mail.ts` reads the e-mails the backend caught: `waitForMail` waits for the newest e-mail for an
+  address and `linkOf` gives the link in it.
 - `tooling/`: the app's own check scripts, run by the package scripts, and their proofs.
 - `proofs/`: the known-bad and clean samples the tooling proofs run the checks against.
 - `docs/`: this page, the rules (`rules.md`), the rule matrix (`rule-matrix.md`) and the decision records.
 
 Tests live in two places. A component test sits beside the file it tests (`button.tsx` and
 `button.test.tsx`). A browser test that opens the whole app lives in `e2e/`, and every e2e test imports `test`
-and `expect` from `e2e/fixtures.ts`, which fails the test on any request to an origin other than the app's.
+and `expect` from `e2e/fixtures.ts`, which fails the test on any request to an origin other than the app's. A test
+that needs one more browser context, for a second browser or for the same browser opened again from a saved storage
+state, opens it only with `openGuardedContext` of the same file, so that context is guarded too.
 
 ## Commands
 
