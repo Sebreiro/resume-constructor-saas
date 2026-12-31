@@ -54,8 +54,12 @@ public sealed class AccountStoreTests
         consents.Length.ShouldBe(expected: 2);
         ShouldBeConsent(consents: consents, account: account, kind: DocumentKind.Terms, version: TermsVersion);
         ShouldBeConsent(consents: consents, account: account, kind: DocumentKind.Privacy, version: PrivacyVersion);
-        OutboxMessage message = (await ReadAsync<OutboxMessage>(factory: factory)).ShouldHaveSingleItem();
-        ShouldBeTheVerificationMessage(message: message, account: account);
+        ShouldBePending(
+                message: (await ReadAsync<OutboxMessage>(factory: factory)).ShouldHaveSingleItem(),
+                accountId: account.Id,
+                kind: MailKind.VerifyEmail,
+                queuedAt: _createdAt,
+                idTime: _clockTime);
         AccountMailStamp stamp = (await ReadAsync<AccountMailStamp>(factory: factory)).ShouldHaveSingleItem();
         stamp.AccountId.ShouldBe(expected: account.Id);
         stamp.Kind.ShouldBe(expected: MailKind.VerifyEmail);
@@ -198,10 +202,427 @@ public sealed class AccountStoreTests
         rows.ShouldBe(expected: [1, 2, 1, 1, 1]);
     }
 
+    /// <summary>
+    /// An account is found by its address in another letter case and with blanks around it, and the answer holds
+    /// the id, the address as it was stored, an address that is not verified yet, and the language.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task FindByEmailAsync_AnotherLetterCaseAndSpaces_FindsTheAccount()
+    {
+        await using ResumeApiFactory factory = CreateFactory();
+        NewAccountDto account = await AddAccountAsync(factory: factory, email: Email);
+
+        AccountDto? found = await AskAsync(
+                factory: factory,
+                question: store => store.FindByEmailAsync(email: $"  {EmailInAnotherCase} ", cancellationToken: Token));
+
+        found.ShouldNotBeNull();
+        found.Id.ShouldBe(expected: account.Id);
+        found.Email.ShouldBe(expected: Email);
+        found.EmailVerified.ShouldBeFalse();
+        found.Language.ShouldBe(expected: Language);
+    }
+
+    /// <summary>An address that has no account gives nothing, also on a host that has another account.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task FindByEmailAsync_UnknownAddress_ReturnsNull()
+    {
+        await using ResumeApiFactory factory = CreateFactory();
+        _ = await AddAccountAsync(factory: factory, email: Email);
+
+        AccountDto? found = await AskAsync(
+                factory: factory,
+                question: store => store.FindByEmailAsync(email: OtherEmail, cancellationToken: Token));
+
+        found.ShouldBeNull();
+    }
+
+    /// <summary>
+    /// An account is found by its id, and the answer holds its address, its language and whether the address is
+    /// verified: not verified for a new account, verified once the stored account is. The answer type has these
+    /// four members and no other, so it holds no password hash and no security stamp.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task FindByIdAsync_KnownId_ReturnsEmailVerifiedFlagAndLanguage()
+    {
+        await using ResumeApiFactory factory = CreateFactory();
+        NewAccountDto account = await AddAccountAsync(factory: factory, email: Email);
+
+        AccountDto? fresh = await AskAsync(
+                factory: factory,
+                question: store => store.FindByIdAsync(accountId: account.Id, cancellationToken: Token));
+        await MarkVerifiedAsync(factory: factory, accountId: account.Id);
+        AccountDto? verified = await AskAsync(
+                factory: factory,
+                question: store => store.FindByIdAsync(accountId: account.Id, cancellationToken: Token));
+
+        fresh.ShouldNotBeNull();
+        fresh.EmailVerified.ShouldBeFalse();
+        verified.ShouldNotBeNull();
+        verified.Id.ShouldBe(expected: account.Id);
+        verified.Email.ShouldBe(expected: Email);
+        verified.EmailVerified.ShouldBeTrue();
+        verified.Language.ShouldBe(expected: Language);
+        typeof(AccountDto).GetProperties().Select(selector: property => property.Name).ShouldBe(
+                expected: ["Id", "Email", "EmailVerified", "Language"],
+                ignoreOrder: true);
+    }
+
+    /// <summary>
+    /// The language of an account is changed through the port: the stored account has the new code and a new
+    /// concurrency stamp, because the user manager wrote it, and keeps its security stamp and its password hash.
+    /// An id that has no account answers false.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SetLanguageAsync_KnownAccount_ChangesTheStoredLanguage()
+    {
+        await using ResumeApiFactory factory = CreateFactory();
+        NewAccountDto account = await AddAccountAsync(factory: factory, email: Email);
+        StoredAccount before = (await ReadAsync<StoredAccount>(factory: factory)).ShouldHaveSingleItem();
+
+        bool changed = await AskAsync(
+                factory: factory,
+                question: store => store.SetLanguageAsync(
+                        accountId: account.Id,
+                        language: OtherLanguage,
+                        cancellationToken: Token));
+        bool changedUnknown = await AskAsync(
+                factory: factory,
+                question: store => store.SetLanguageAsync(
+                        accountId: Guid.NewGuid(),
+                        language: OtherLanguage,
+                        cancellationToken: Token));
+        StoredAccount after = (await ReadAsync<StoredAccount>(factory: factory)).ShouldHaveSingleItem();
+
+        changed.ShouldBeTrue();
+        changedUnknown.ShouldBeFalse();
+        before.Language.ShouldBe(expected: Language);
+        after.Language.ShouldBe(expected: OtherLanguage);
+        after.ConcurrencyStamp.ShouldNotBe(expected: before.ConcurrencyStamp, comparer: StringComparer.Ordinal);
+        after.SecurityStamp.ShouldBe(expected: before.SecurityStamp);
+        after.PasswordHash.ShouldBe(expected: before.PasswordHash);
+        after.Email.ShouldBe(expected: Email);
+    }
+
+    /// <summary>
+    /// A verification e-mail asked for one millisecond before the minute after the sign-up is over, with an
+    /// interval of one minute, is not queued: the port answers false, no table gains a row and the mail stamp
+    /// stays at the time of the sign-up.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task QueueMailAsync_WithinTheInterval_AnswersFalseAndWritesNoRow()
+    {
+        var clock = new TestClock(now: _clockTime);
+        await using ResumeApiFactory factory = CreateFactory(clock: clock);
+        NewAccountDto account = await AddAccountAsync(factory: factory, email: Email);
+        int[] before = await CountRowsAsync(factory: factory);
+        clock.Advance(by: _oneMinute - _clockLead - TimeSpan.FromMilliseconds(milliseconds: 1));
+
+        bool queued = await QueueAsync(
+                factory: factory,
+                accountId: account.Id,
+                kind: MailKind.VerifyEmail,
+                minimumInterval: _oneMinute);
+        int[] after = await CountRowsAsync(factory: factory);
+
+        queued.ShouldBeFalse();
+        after.ShouldBe(expected: before);
+        AccountMailStamp stamp = (await ReadAsync<AccountMailStamp>(factory: factory)).ShouldHaveSingleItem();
+        stamp.LastQueuedAt.ShouldBe(expected: _createdAt);
+    }
+
+    /// <summary>
+    /// A verification e-mail asked for exactly one minute after the sign-up, with an interval of one minute, is
+    /// queued: the port answers true, the queue has a second pending row of that kind at the time of the clock,
+    /// and the one mail stamp of the kind has moved to that time.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task QueueMailAsync_AfterTheInterval_WritesOneRowAndMovesTheStamp()
+    {
+        var clock = new TestClock(now: _clockTime);
+        await using ResumeApiFactory factory = CreateFactory(clock: clock);
+        NewAccountDto account = await AddAccountAsync(factory: factory, email: Email);
+        clock.Advance(by: _oneMinute - _clockLead);
+        DateTimeOffset now = clock.GetUtcNow();
+
+        bool queued = await QueueAsync(
+                factory: factory,
+                accountId: account.Id,
+                kind: MailKind.VerifyEmail,
+                minimumInterval: _oneMinute);
+        OutboxMessage[] messages = await ReadAsync<OutboxMessage>(factory: factory);
+
+        now.ShouldBe(expected: _createdAt + _oneMinute);
+        queued.ShouldBeTrue();
+        messages.Length.ShouldBe(expected: 2);
+        ShouldBePending(
+                message: messages.Single(predicate: message => message.CreatedAt == now),
+                accountId: account.Id,
+                kind: MailKind.VerifyEmail,
+                queuedAt: now,
+                idTime: now);
+        AccountMailStamp stamp = (await ReadAsync<AccountMailStamp>(factory: factory)).ShouldHaveSingleItem();
+        stamp.Kind.ShouldBe(expected: MailKind.VerifyEmail);
+        stamp.LastQueuedAt.ShouldBe(expected: now);
+    }
+
+    /// <summary>
+    /// The e-mail of another kind is not held back by the verification e-mail of the sign-up: a reset e-mail
+    /// asked for right after the sign-up, with an interval of one minute, is queued, and gets a mail stamp of
+    /// its own while the stamp of the verification e-mail stays.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task QueueMailAsync_AnotherKind_IsNotHeldBackByTheFirstKind()
+    {
+        await using ResumeApiFactory factory = CreateFactory();
+        NewAccountDto account = await AddAccountAsync(factory: factory, email: Email);
+
+        bool queued = await QueueAsync(
+                factory: factory,
+                accountId: account.Id,
+                kind: MailKind.ResetPassword,
+                minimumInterval: _oneMinute);
+        OutboxMessage[] messages = await ReadAsync<OutboxMessage>(factory: factory);
+        AccountMailStamp[] stamps = await ReadAsync<AccountMailStamp>(factory: factory);
+
+        queued.ShouldBeTrue();
+        messages.Length.ShouldBe(expected: 2);
+        ShouldBePending(
+                message: messages.Single(predicate: message => message.Kind == MailKind.ResetPassword),
+                accountId: account.Id,
+                kind: MailKind.ResetPassword,
+                queuedAt: _clockTime,
+                idTime: _clockTime);
+        stamps.Length.ShouldBe(expected: 2);
+        stamps.Single(predicate: stamp => stamp.Kind == MailKind.VerifyEmail).LastQueuedAt
+                .ShouldBe(expected: _createdAt);
+        stamps.Single(predicate: stamp => stamp.Kind == MailKind.ResetPassword).LastQueuedAt
+                .ShouldBe(expected: _clockTime);
+    }
+
+    /// <summary>
+    /// An interval of zero always queues: two verification e-mails asked for one after the other are both
+    /// queued, although the clock of the host stands before the mail stamp of the sign-up, and the stamp follows
+    /// the clock.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task QueueMailAsync_ZeroInterval_AlwaysWrites()
+    {
+        var clock = new TestClock(now: _clockTime);
+        await using ResumeApiFactory factory = CreateFactory(clock: clock);
+        NewAccountDto account = await AddAccountAsync(factory: factory, email: Email);
+        clock.Advance(by: -_oneMinute);
+        DateTimeOffset now = clock.GetUtcNow();
+
+        bool first = await QueueAsync(
+                factory: factory,
+                accountId: account.Id,
+                kind: MailKind.VerifyEmail,
+                minimumInterval: TimeSpan.Zero);
+        bool second = await QueueAsync(
+                factory: factory,
+                accountId: account.Id,
+                kind: MailKind.VerifyEmail,
+                minimumInterval: TimeSpan.Zero);
+        OutboxMessage[] messages = await ReadAsync<OutboxMessage>(factory: factory);
+
+        now.ShouldBeLessThan(expected: _createdAt);
+        first.ShouldBeTrue();
+        second.ShouldBeTrue();
+        messages.Length.ShouldBe(expected: 3);
+        messages.Count(predicate: message => message.CreatedAt == now).ShouldBe(expected: 2);
+        AccountMailStamp stamp = (await ReadAsync<AccountMailStamp>(factory: factory)).ShouldHaveSingleItem();
+        stamp.LastQueuedAt.ShouldBe(expected: now);
+    }
+
+    /// <summary>
+    /// An e-mail for an id that has no account is not queued: the port answers false and no table gains a row.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task QueueMailAsync_UnknownAccount_AnswersFalseAndWritesNoRow()
+    {
+        await using ResumeApiFactory factory = CreateFactory();
+        _ = await AddAccountAsync(factory: factory, email: Email);
+        int[] before = await CountRowsAsync(factory: factory);
+
+        bool queued = await QueueAsync(
+                factory: factory,
+                accountId: Guid.NewGuid(),
+                kind: MailKind.ResetPassword,
+                minimumInterval: TimeSpan.Zero);
+        int[] after = await CountRowsAsync(factory: factory);
+
+        queued.ShouldBeFalse();
+        after.ShouldBe(expected: before);
+    }
+
+    /// <summary>
+    /// The verification token of an account holds only letters, digits, hyphens and underscores, so it is safe
+    /// in the fragment of an address. It is the URL-safe form of a token of Identity: decoded, it is a token
+    /// that Identity's default provider accepts for the verification of that account, and encoded again it is
+    /// the same text.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task CreateEmailVerificationTokenAsync_KnownAccount_ReturnsAUrlSafeToken()
+    {
+        await using ResumeApiFactory factory = CreateFactory();
+        NewAccountDto account = await AddAccountAsync(factory: factory, email: Email);
+
+        string? token = await AskAsync(
+                factory: factory,
+                question: store => store.CreateEmailVerificationTokenAsync(
+                        accountId: account.Id,
+                        cancellationToken: Token));
+
+        token.ShouldNotBeNull();
+        token.ShouldMatch(regexPattern: UrlSafePattern);
+        LinkToken.TryDecode(text: token, token: out string identityToken).ShouldBeTrue();
+        LinkToken.Encode(token: identityToken).ShouldBe(expected: token);
+        bool accepted = await IdentityAcceptsAsync(
+                factory: factory,
+                accountId: account.Id,
+                provider: TokenOptions.DefaultProvider,
+                purpose: UserManager<StoredAccount>.ConfirmEmailTokenPurpose,
+                token: identityToken);
+        accepted.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// The reset token of an account is URL-safe too, and decoded it is a token that the provider of the reset
+    /// link accepts for a reset of that account, and that Identity's default provider does not accept.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task CreatePasswordResetTokenAsync_KnownAccount_ReturnsATokenOfTheResetProvider()
+    {
+        await using ResumeApiFactory factory = CreateFactory();
+        NewAccountDto account = await AddAccountAsync(factory: factory, email: Email);
+
+        string? token = await AskAsync(
+                factory: factory,
+                question: store => store.CreatePasswordResetTokenAsync(
+                        accountId: account.Id,
+                        cancellationToken: Token));
+
+        token.ShouldNotBeNull();
+        token.ShouldMatch(regexPattern: UrlSafePattern);
+        LinkToken.TryDecode(text: token, token: out string identityToken).ShouldBeTrue();
+        bool acceptedByResetProvider = await IdentityAcceptsAsync(
+                factory: factory,
+                accountId: account.Id,
+                provider: PasswordResetTokenProvider.ProviderName,
+                purpose: UserManager<StoredAccount>.ResetPasswordTokenPurpose,
+                token: identityToken);
+        bool acceptedByDefaultProvider = await IdentityAcceptsAsync(
+                factory: factory,
+                accountId: account.Id,
+                provider: TokenOptions.DefaultProvider,
+                purpose: UserManager<StoredAccount>.ResetPasswordTokenPurpose,
+                token: identityToken);
+        acceptedByResetProvider.ShouldBeTrue();
+        acceptedByDefaultProvider.ShouldBeFalse();
+    }
+
+    /// <summary>An id that has no account gets no token, neither for the reset nor for the verification.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task CreatePasswordResetTokenAsync_UnknownAccount_ReturnsNull()
+    {
+        await using ResumeApiFactory factory = CreateFactory();
+        _ = await AddAccountAsync(factory: factory, email: Email);
+        var unknownId = Guid.NewGuid();
+
+        string? reset = await AskAsync(
+                factory: factory,
+                question: store => store.CreatePasswordResetTokenAsync(
+                        accountId: unknownId,
+                        cancellationToken: Token));
+        string? verification = await AskAsync(
+                factory: factory,
+                question: store => store.CreateEmailVerificationTokenAsync(
+                        accountId: unknownId,
+                        cancellationToken: Token));
+
+        reset.ShouldBeNull();
+        verification.ShouldBeNull();
+    }
+
+    /// <summary>
+    /// Making tokens stores nothing: after a verification token and a reset token for an account, and a call for
+    /// an id that has no account, no table has gained a row, and the row of the account is as it was, so no
+    /// column holds a token.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task CreateTokens_AnyAccount_StoreNoToken()
+    {
+        await using ResumeApiFactory factory = CreateFactory();
+        NewAccountDto account = await AddAccountAsync(factory: factory, email: Email);
+        int[] before = await CountRowsAsync(factory: factory);
+        StoredAccount accountBefore = (await ReadAsync<StoredAccount>(factory: factory)).ShouldHaveSingleItem();
+
+        string? verification = await AskAsync(
+                factory: factory,
+                question: store => store.CreateEmailVerificationTokenAsync(
+                        accountId: account.Id,
+                        cancellationToken: Token));
+        string? reset = await AskAsync(
+                factory: factory,
+                question: store => store.CreatePasswordResetTokenAsync(
+                        accountId: account.Id,
+                        cancellationToken: Token));
+        _ = await AskAsync(
+                factory: factory,
+                question: store => store.CreatePasswordResetTokenAsync(
+                        accountId: Guid.NewGuid(),
+                        cancellationToken: Token));
+        int[] after = await CountRowsAsync(factory: factory);
+        StoredAccount accountAfter = (await ReadAsync<StoredAccount>(factory: factory)).ShouldHaveSingleItem();
+
+        verification.ShouldNotBeNull();
+        reset.ShouldNotBeNull();
+        reset.ShouldNotBe(expected: verification, comparer: StringComparer.Ordinal);
+        after.ShouldBe(expected: before);
+        accountAfter.ConcurrencyStamp.ShouldBe(expected: accountBefore.ConcurrencyStamp);
+        accountAfter.SecurityStamp.ShouldBe(expected: accountBefore.SecurityStamp);
+        accountAfter.PasswordHash.ShouldBe(expected: accountBefore.PasswordHash);
+    }
+
+    /// <summary>
+    /// A text that is not the URL-safe form of a token does not decode: an empty text, a text with a character
+    /// outside the alphabet, a text of a length no encoding has, and a text whose bytes are no UTF-8 text.
+    /// </summary>
+    /// <param name="text">The text to decode.</param>
+    [Theory]
+    [InlineData("")]
+    [InlineData("a+b/c=")]
+    [InlineData("with space")]
+    [InlineData("a")]
+    [InlineData("_w")]
+    public void TryDecode_TextThatIsNoToken_ReturnsFalse(string text)
+    {
+        bool decoded = LinkToken.TryDecode(text: text, token: out string token);
+
+        decoded.ShouldBeFalse();
+        token.ShouldBeEmpty();
+    }
+
     private const string Email = "Ada.Lovelace@Example.test";
     private const string EmailInAnotherCase = "aDA.lOVELACE@eXAMPLE.TEST";
     private const string OtherEmail = "Alan.Turing@Example.test";
     private const string Language = "es";
+    private const string OtherLanguage = "en";
+    private const string UrlSafePattern = "^[A-Za-z0-9_-]+$";
     private const string TermsVersion = "terms-of-the-test";
     private const string PrivacyVersion = "privacy-of-the-test";
     private const int CountedTables = 5;
@@ -216,7 +637,11 @@ public sealed class AccountStoreTests
             millisecond: 100,
             offset: TimeSpan.Zero);
 
-    private static readonly DateTimeOffset _clockTime = _createdAt + TimeSpan.FromMilliseconds(milliseconds: 900);
+    private static readonly TimeSpan _clockLead = TimeSpan.FromMilliseconds(milliseconds: 900);
+
+    private static readonly DateTimeOffset _clockTime = _createdAt + _clockLead;
+
+    private static readonly TimeSpan _oneMinute = TimeSpan.FromMinutes(minutes: 1);
 
     private static readonly TimeSpan _gateTimeout = TimeSpan.FromSeconds(seconds: 10);
 
@@ -225,12 +650,14 @@ public sealed class AccountStoreTests
         get { return TestContext.Current.CancellationToken; }
     }
 
-    private static ResumeApiFactory CreateFactory(Action<IServiceCollection>? testServices = null)
+    private static ResumeApiFactory CreateFactory(
+            TestClock? clock = null,
+            Action<IServiceCollection>? testServices = null)
     {
-        var clock = new TestClock(now: _clockTime);
+        TestClock hostClock = clock ?? new TestClock(now: _clockTime);
         return new ResumeApiFactory(testServices: services =>
         {
-            services.AddSingleton<TimeProvider>(implementationInstance: clock);
+            services.AddSingleton<TimeProvider>(implementationInstance: hostClock);
             testServices?.Invoke(obj: services);
         });
     }
@@ -279,6 +706,70 @@ public sealed class AccountStoreTests
         return await store.CreateAsync(account: account, cancellationToken: Token);
     }
 
+    private static async Task<NewAccountDto> AddAccountAsync(ResumeApiFactory factory, string email)
+    {
+        NewAccountDto account = NewAccount(email: email);
+        bool made = await CreateAsync(services: factory.Services, account: account);
+        made.ShouldBeTrue();
+        return account;
+    }
+
+    private static async Task<TAnswer> AskAsync<TAnswer>(
+            ResumeApiFactory factory,
+            Func<IAccountStore, Task<TAnswer>> question)
+    {
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        return await question(scope.ServiceProvider.GetRequiredService<IAccountStore>());
+    }
+
+    private static async Task<bool> QueueAsync(
+            ResumeApiFactory factory,
+            Guid accountId,
+            MailKind kind,
+            TimeSpan minimumInterval)
+    {
+        return await AskAsync(
+                factory: factory,
+                question: store => store.QueueMailAsync(
+                        accountId: accountId,
+                        kind: kind,
+                        minimumInterval: minimumInterval,
+                        cancellationToken: Token));
+    }
+
+    private static async Task MarkVerifiedAsync(ResumeApiFactory factory, Guid accountId)
+    {
+        IDbContextFactory<ResumeDbContext> contexts =
+                factory.Services.GetRequiredService<IDbContextFactory<ResumeDbContext>>();
+        await using ResumeDbContext context = await contexts.CreateDbContextAsync(cancellationToken: Token);
+        int changed = await context.Set<StoredAccount>()
+                .Where(predicate: account => account.Id == accountId)
+                .ExecuteUpdateAsync(
+                        setPropertyCalls: setters => setters.SetProperty(
+                                propertyExpression: account => account.EmailConfirmed,
+                                valueExpression: true),
+                        cancellationToken: Token);
+        changed.ShouldBe(expected: 1);
+    }
+
+    private static async Task<bool> IdentityAcceptsAsync(
+            ResumeApiFactory factory,
+            Guid accountId,
+            string provider,
+            string purpose,
+            string token)
+    {
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        UserManager<StoredAccount> users = scope.ServiceProvider.GetRequiredService<UserManager<StoredAccount>>();
+        StoredAccount? account = await users.FindByIdAsync(userId: accountId.ToString());
+        account.ShouldNotBeNull();
+        return await users.VerifyUserTokenAsync(
+                user: account,
+                tokenProvider: provider,
+                purpose: purpose,
+                token: token);
+    }
+
     private static async Task<TEntity[]> ReadAsync<TEntity>(ResumeApiFactory factory)
             where TEntity : class
     {
@@ -316,18 +807,23 @@ public sealed class AccountStoreTests
         consent.AcceptedAt.ShouldBe(expected: account.CreatedAt);
     }
 
-    private static void ShouldBeTheVerificationMessage(OutboxMessage message, NewAccountDto account)
+    private static void ShouldBePending(
+            OutboxMessage message,
+            Guid accountId,
+            MailKind kind,
+            DateTimeOffset queuedAt,
+            DateTimeOffset idTime)
     {
-        message.AccountId.ShouldBe(expected: account.Id);
-        message.Kind.ShouldBe(expected: MailKind.VerifyEmail);
+        message.AccountId.ShouldBe(expected: accountId);
+        message.Kind.ShouldBe(expected: kind);
         message.Language.ShouldBe(expected: Language);
         message.State.ShouldBe(expected: OutboxState.Pending);
-        message.CreatedAt.ShouldBe(expected: account.CreatedAt);
-        message.DueAt.ShouldBe(expected: account.CreatedAt);
+        message.CreatedAt.ShouldBe(expected: queuedAt);
+        message.DueAt.ShouldBe(expected: queuedAt);
         message.TakenAt.ShouldBeNull();
         message.Attempts.ShouldBe(expected: 0);
         message.Id.Version.ShouldBe(expected: 7);
-        UnixMilliseconds(id: message.Id).ShouldBe(expected: _clockTime.ToUnixTimeMilliseconds());
+        UnixMilliseconds(id: message.Id).ShouldBe(expected: idTime.ToUnixTimeMilliseconds());
     }
 
     private static long UnixMilliseconds(Guid id)

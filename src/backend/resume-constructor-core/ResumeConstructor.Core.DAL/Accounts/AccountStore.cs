@@ -82,6 +82,46 @@ internal sealed class AccountStore : IAccountStore
         }
     }
 
+    /// <inheritdoc />
+    public Task<AccountDto?> FindByEmailAsync(string email, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<AccountDto?>(result: null);
+    }
+
+    /// <inheritdoc />
+    public Task<AccountDto?> FindByIdAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<AccountDto?>(result: null);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> SetLanguageAsync(Guid accountId, string language, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(result: false);
+    }
+
+    /// <inheritdoc />
+    public Task<bool> QueueMailAsync(
+            Guid accountId,
+            MailKind kind,
+            TimeSpan minimumInterval,
+            CancellationToken cancellationToken)
+    {
+        return Task.FromResult(result: false);
+    }
+
+    /// <inheritdoc />
+    public Task<string?> CreateEmailVerificationTokenAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<string?>(result: null);
+    }
+
+    /// <inheritdoc />
+    public Task<string?> CreatePasswordResetTokenAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        return Task.FromResult<string?>(result: null);
+    }
+
     private readonly ResumeDbContext _context;
     private readonly UserManager<Account> _userManager;
     private readonly TimeProvider _timeProvider;
