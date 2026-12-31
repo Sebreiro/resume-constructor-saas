@@ -1,6 +1,10 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { createTransport } from "./transport";
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
 /**
  * What the network received for one request: the request itself, and its body as the network read it.
  */
@@ -35,10 +39,6 @@ const sentThroughTransport = async (request: Request): Promise<Sent> => {
   }
   return only;
 };
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
 
 test("a GET through the transport carries the request header", async () => {
   const { request } = await sentThroughTransport(new Request("/api/service-status"));
