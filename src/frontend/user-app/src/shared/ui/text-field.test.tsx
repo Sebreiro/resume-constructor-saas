@@ -147,7 +147,7 @@ test("a passed ref reaches the input", async () => {
   expect(ref.current).toBe(input.element());
 });
 
-test("a text field has the look of the form parts: a blue border under the pointer, a red one with an error", async () => {
+test("the border is blue under the pointer and stays red with an error, and long texts wrap", async () => {
   const screen = await render(
     <>
       <TextField label={label} hint={hintText} />
