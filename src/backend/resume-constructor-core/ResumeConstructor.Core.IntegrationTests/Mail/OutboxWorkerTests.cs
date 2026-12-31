@@ -319,11 +319,11 @@ public sealed class OutboxWorkerTests
     /// <summary>
     /// A send that fails is one warning with the event id 3001, with the id of the row, the kind of the e-mail
     /// and the type of the failure, and without the text of the failure, which here holds the recipient: no
-    /// entry of the host holds the recipient. The row stays taken after its one attempt, and no e-mail is caught.
+    /// entry of the host holds the recipient. The row is pending again after its one attempt, and no e-mail is caught.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task Worker_SendThatFails_LogsAWarningAndLeavesTheRowTaken()
+    public async Task Worker_SendThatFails_LogsAWarningAndMakesTheRowPending()
     {
         using var logs = new CapturedLogs();
         using var texts = new LogTexts();
@@ -343,7 +343,8 @@ public sealed class OutboxWorkerTests
         Guid accountId = await AccountIdAsync(services: factory.Services);
         OutboxMessage row = (await RowsAsync(services: factory.Services, accountId: accountId))
                 .ShouldHaveSingleItem();
-        row.State.ShouldBe(expected: OutboxState.Taken);
+        row.State.ShouldBe(expected: OutboxState.Pending);
+        row.TakenAt.ShouldBeNull();
         row.Attempts.ShouldBe(expected: 1);
         CapturedLogEntry entry = entries.ShouldHaveSingleItem();
         entry.Level.ShouldBe(expected: LogLevel.Warning);
