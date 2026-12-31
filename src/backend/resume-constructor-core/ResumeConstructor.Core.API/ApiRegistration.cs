@@ -32,13 +32,15 @@ public static class ApiRegistration
     /// Adds the services the HTTP layer needs: health checks, RFC 9457 ProblemDetails for errors, the shared
     /// JSON contract settings, request logging that writes one line per request with the method, path,
     /// status code and duration, and no headers or bodies, the generator of the published OpenAPI document,
-    /// the four limits per client address with their settings, and the session. A problem body that has no
+    /// the limits per client address with their settings, and the session. A problem body that has no
     /// <c>code</c> yet gets one by its status: <see cref="ProblemCode.NotSignedIn"/> for 401 and
     /// <see cref="ProblemCode.RateLimited"/> for 429, and no other status gets a code. A request body that
     /// cannot be bound answers 400 in every environment: the route handlers do not throw for it, so the
-    /// Development environment answers as every other one does. The limits are four named policies, for
-    /// sign-up, sign-in, send-again and forgot-password, with the numbers of the section <c>RateLimits</c>; a
-    /// route takes one by its name, and a request over a limit answers 429 with a <c>Retry-After</c> header,
+    /// Development environment answers as every other one does. The limits are six named policies, for
+    /// sign-up, sign-in, send-again, forgot-password and the two routes that use a link, with the numbers of the
+    /// four entries of the section <c>RateLimits</c>: the policy of a route that uses a link takes the numbers of
+    /// the route that sends that link and counts on its own. A route takes one by its name, and a request over
+    /// a limit answers 429 with a <c>Retry-After</c> header,
     /// which its policy writes through <see cref="RateLimitRejection"/>. The numbers are checked when the host
     /// starts: a host with a number that is not positive, or with a sign-in window that does not outlast the
     /// lockout of an account, does not start.
@@ -69,7 +71,8 @@ public static class ApiRegistration
     /// <summary>
     /// Adds the HTTP layer's middleware and maps its endpoints. The order of the pipeline is: the exception
     /// handler, the status-code pages, routing, request logging, a second exception handler, the request header
-    /// check, the rate limiter, authentication, authorization, the endpoints. An unhandled exception becomes a 500
+    /// check, the rate limiter, the request body limit, authentication, authorization, the endpoints. An
+    /// unhandled exception becomes a 500
     /// ProblemDetails, and an empty error response, such as a 404 for an unknown path, becomes a ProblemDetails
     /// body, never with exception text. The exception handler and the status-code pages come first and routing is
     /// added explicitly after them, so the handler also wraps the routing middleware. Request logging comes after
@@ -83,8 +86,11 @@ public static class ApiRegistration
     /// request it refuses takes no permit: a page of another site, which cannot send the header, cannot use up
     /// the permits of a visitor. The rate limiter comes after routing, which it needs to find the limit policy
     /// of the matched route, and after request logging, so a request over a limit writes its request log line
-    /// with the status 429. Authentication, which reads the session cookie, and authorization come after the
-    /// header check and the rate limiter and before the endpoints: a request the header check or the limiter
+    /// with the status 429. The request body limit, <see cref="RequestBodyLimitMiddleware"/>, comes after the
+    /// header check and the rate limiter, so no body of a request they refuse is read, and before the endpoints,
+    /// so no route reads a body over the limit: such a request is answered 413, and the status-code pages give
+    /// it a problem body. Authentication, which reads the session cookie, and authorization come after the
+    /// header check, the rate limiter and the body limit and before the endpoints: a request one of the three
     /// refuses never has its cookie read, and a request that a route refuses for a missing session writes its
     /// request log line like any other. The health endpoint at
     /// <see cref="ApiRoutes.Health"/> writes the health body and no request log line. Its writer,
@@ -107,6 +113,7 @@ public static class ApiRegistration
         app.UseExceptionHandler();
         app.UseMiddleware<RequestHeaderMiddleware>();
         app.UseRateLimiter();
+        app.UseMiddleware<RequestBodyLimitMiddleware>();
         app.UseAuthentication();
         app.UseAuthorization();
         app.MapHealthChecks(pattern: ApiRoutes.Health, options: CreateHealthCheckOptions())
@@ -212,5 +219,7 @@ public static class ApiRegistration
         options.AddPolicy<string, SignInLimitPolicy>(policyName: SignInLimitPolicy.Name);
         options.AddPolicy<string, ResendVerificationLimitPolicy>(policyName: ResendVerificationLimitPolicy.Name);
         options.AddPolicy<string, ForgotPasswordLimitPolicy>(policyName: ForgotPasswordLimitPolicy.Name);
+        options.AddPolicy<string, VerifyEmailLimitPolicy>(policyName: VerifyEmailLimitPolicy.Name);
+        options.AddPolicy<string, ResetPasswordLimitPolicy>(policyName: ResetPasswordLimitPolicy.Name);
     }
 }

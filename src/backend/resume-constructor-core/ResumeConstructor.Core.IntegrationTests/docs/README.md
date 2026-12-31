@@ -12,7 +12,7 @@ host does not name it. Their run also measures the coverage gate of the product 
 
 | Folder | What its tests prove |
 |--------|----------------------|
-| `Account/` | The account routes, each in the class of its route (`SignUpTests`, `SignUpRulesTests`, `SignUpKnownAddressTests`, `VerifyEmailTests`, `ResendVerificationTests`, `SignInTests`, `SessionTests`, `LanguageTests`, `ForgotPasswordTests`, `ResetPasswordTests`); the three account ports of the data access layer (`AccountStoreTests`, `AccountSignInStoreTests`, `AccountLinkStoreTests`); that Identity takes its numbers from the settings (`IdentitySettingsTests`); that the whole account flow writes no secret to a log (`SecretLogTests`); and the stored account of the tests (`StoredAccountTests`) |
+| `Account/` | The account routes, each in the class of its route (`SignUpTests`, `SignUpRulesTests`, `SignUpKnownAddressTests`, `VerifyEmailTests`, `ResendVerificationTests`, `SignInTests`, `SignInLongValueTests`, `SessionTests`, `LanguageTests`, `ForgotPasswordTests`, `ResetPasswordTests`); the three account ports of the data access layer (`AccountStoreTests`, `AccountSignInStoreTests`, `AccountLinkStoreTests`); that Identity takes its numbers from the settings (`IdentitySettingsTests`); that the whole account flow writes no secret to a log (`SecretLogTests`); and the stored account of the tests (`StoredAccountTests`) |
 | `Health/` | The health endpoint and its two checks |
 | `Hosting/` | The host itself: the defaults of the settings files and the values of every test host (`HostSettingsTests`), a start on a new database without an error line (`FreshHostLogTests`), and the start that a host outside Development is refused when its session cookie is not always `Secure` (`SessionStartupTests`) |
 | `Http/` | The pipeline as a whole: the problem bodies, the codes of an error answer and the request log |
@@ -21,7 +21,7 @@ host does not name it. Their run also measures the coverage gate of the product 
 | `OpenApi/` | The published contract, its copy in the web app, and how it describes error answers |
 | `Outbox/` | The queue port of the data access layer: which rows are due, one taker per row, and the end of a row (`OutboxStoreTests`) |
 | `Persistence/` | The database: the start-up step, the exit code of the real process, the migration chain, the ban on raw SQL, the key ring that is stored in the database (`KeyRingTests`) and the time convention of every stored moment (`TimeConventionTests`) |
-| `Protection/` | The request protection: the request header check (`RequestHeaderTests`) and the four limits per client address (`RateLimitTests`) |
+| `Protection/` | The request protection: the request header check (`RequestHeaderTests`), the limits per client address (`RateLimitTests`) and the greatest size of a request body (`RequestBodyLimitTests`) |
 | `ServiceStatus/` | The service status endpoint |
 | `Session/` | The life of a session on a test clock: the sliding lifetime of the cookie (`SessionLifetimeTests`) and the stamp check that ends a session after a password reset (`SessionStampTests`) |
 | `Infrastructure/` | Nothing: it holds what the tests share |

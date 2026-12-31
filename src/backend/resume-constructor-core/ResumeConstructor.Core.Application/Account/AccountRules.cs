@@ -10,6 +10,9 @@ namespace ResumeConstructor.Core.Application.Account;
 /// </summary>
 internal static class AccountRules
 {
+    /// <summary>The greatest length of an e-mail address, in characters.</summary>
+    internal const int MaxEmailLength = 254;
+
     /// <summary>
     /// Checks an e-mail address, which the caller has trimmed. An address is not empty, has at most 254
     /// characters and no white space, has exactly one <c>@</c> with text on both sides, and has a dot in the part
@@ -72,7 +75,6 @@ internal static class AccountRules
         return isValid ? null : FieldErrorKind.Invalid;
     }
 
-    private const int MaxEmailLength = 254;
     private const int MinPrimaryLength = 2;
     private const int MaxPrimaryLength = 3;
     private const int MinSecondLength = 2;

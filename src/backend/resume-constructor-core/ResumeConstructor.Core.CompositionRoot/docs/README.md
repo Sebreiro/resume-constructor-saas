@@ -89,8 +89,8 @@ the setting has no default there and the host does not start without it.
 | `Documents` | `PrivacyVersion` | `2026-12-draft` | base | Application | The version name of the privacy policy a sign-up has to carry | Default |
 | `RateLimits` | `SignUp` | `5` in `00:10:00` | base | API | The sign-ups of one client address | Default |
 | `RateLimits` | `SignIn` | `5` in `00:10:00` | base | API | The sign-ins of one client address | Default |
-| `RateLimits` | `ResendVerification` | `5` in `00:10:00` | base | API | The requests of one client address for the verification e-mail again | Default |
-| `RateLimits` | `ForgotPassword` | `5` in `00:10:00` | base | API | The requests of one client address for a reset link | Default |
+| `RateLimits` | `ResendVerification` | `5` in `00:10:00` | base | API | The requests of one client address for the verification e-mail again, and, counted on their own, its uses of a verification link | Default |
+| `RateLimits` | `ForgotPassword` | `5` in `00:10:00` | base | API | The requests of one client address for a reset link, and, counted on their own, its uses of a reset link | Default |
 | `Mail` | `Adapter` | `LocalCatcher` | Development | The mail catcher | Which mail adapter the host uses | Given |
 | `Mail` | `SenderName` | `Resume Constructor` | Development | Application | The name the e-mails are sent under | Given |
 | `Mail` | `SenderAddress` | `no-reply@resume-constructor.localhost` | Development | Application | The address the e-mails are sent from | Given |

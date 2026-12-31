@@ -196,9 +196,11 @@ rules below, unless a rule says that it is a review item.
 ## Request protection
 
 The browser sends the session cookie by itself, so a page of another site can make a signed-in browser call the
-service. The request header and the JSON-only rule stand against that, and four limits stand against guessing a
-password and flooding an inbox. `RequestHeaderTests` and `RateLimitTests` in `IntegrationTests/Protection/`
-enforce the rules below, unless a rule says that it is a review item.
+service. The request header and the JSON-only rule stand against that, the limits per client address stand
+against guessing a password and flooding an inbox, and the greatest size of a request body stands against a
+request that makes the service read and keep more than it needs. `RequestHeaderTests`, `RateLimitTests` and
+`RequestBodyLimitTests` in `IntegrationTests/Protection/` enforce the rules below, unless a rule says that it
+is a review item.
 [0004 Error codes and request protection](../../../docs/architecture/decisions/0004-error-codes-and-request-protection.md)
 records the decision.
 
@@ -218,11 +220,15 @@ records the decision.
   can make a browser send a request without the header, could use up the permits of a visitor's address. The
   [API project's document](../resume-constructor-core/ResumeConstructor.Core.API/docs/README.md#pipeline-order)
   lists the whole order of the pipeline.
-- Four limits count the requests of one client address: sign-up, sign-in, send-again and forgot-password, each
-  a policy class with a `Name` constant (`SignInLimitPolicy.Name`), and each with a permit limit and a window
-  from the section `RateLimits` of the settings. A route takes a limit with `RequireRateLimiting` and that
-  name. A limit counts every request that passed the header check, whether it succeeds or not, and has no
-  queue.
+- Six limits count the requests of one client address: sign-up, sign-in, send-again, forgot-password and the two
+  routes that use a link, verify-email and reset-password. Each is a policy class with a `Name` constant
+  (`SignInLimitPolicy.Name`), with a permit limit and a window from the section `RateLimits` of the settings.
+  The section has four entries: the limit of a route that uses a link takes the numbers of the route that
+  sends that link, `ResendVerification` for verify-email and `ForgotPassword` for reset-password, and counts on
+  its own, so the two routes do not share their permits. A route takes a limit with `RequireRateLimiting` and
+  the name of the policy. A limit counts every request that passed the header check, whether it succeeds or
+  not, and has no queue. `VerifyEmailTests` and `ResetPasswordTests` in `IntegrationTests/Account/` enforce the
+  limits of the two routes that use a link.
 - The client address is the remote address of the connection. An IPv4 address counts whole, also when it
   arrives in its IPv6-mapped form. An IPv6 address counts by its network, the first 64 bits: one subscriber
   holds a whole such network, so a client that changes the rest of its address stays one client. A host behind
@@ -230,7 +236,7 @@ records the decision.
   the forwarded address, which comes with the proxy.
 - A request over a limit answers `429` as a problem body with the code `RateLimited` and a `Retry-After` header
   in whole seconds, which is never longer than the window of the limit.
-- Sign-up, send-again and forgot-password count in a fixed window. Sign-in counts in a sliding window of ten
+- Every limit but that of sign-in counts in a fixed window. Sign-in counts in a sliding window of ten
   segments (`SignInLimitPolicy.Segments`): a spent permit comes back when its segment leaves the window, which
   is nine tenths of the window after the request at the earliest.
 - A locked account is answered exactly as an address without an account: `401` with the code
@@ -247,9 +253,18 @@ records the decision.
 - A host whose permit limit or window is not greater than zero does not start, and the error names the setting,
   so no limit is switched off by a setting. A test raises or lowers a limit with a setting of its own host.
 - A new route that sends an e-mail or checks a secret, such as a password or the token of a link, takes a limit
-  policy: one of the four, or a new class that derives from `ClientAddressLimitPolicy`. A review item.
-- A request that the header check or a limit refuses writes its request log line like any other. Neither the
-  header check nor a limit policy writes a log entry of its own, and the request log line holds no client
+  policy: one of the existing ones, or a new class that derives from `ClientAddressLimitPolicy`. A review item.
+- A request body has at most 16384 bytes (`RequestBodyLimitMiddleware.MaxBodyBytes`). A larger one answers
+  `413` as a problem body without a code and reaches no route, whether the request says its length or not. The
+  check stands after the header check and the rate limiter, so no body of a request they refuse is read. A new
+  route that needs a larger body gets a bound of its own, never a host without one. A review item.
+- Sign-in hashes no value that no account can have: an address of more than 254 characters and a password
+  longer than `Account:PasswordMaxLength` are answered `401` with the code `InvalidCredentials`, as a wrong
+  password is, without a hash. `SignInLongValueTests` in `IntegrationTests/Account/` enforce it. A host that
+  lowers `Account:PasswordMaxLength` refuses the longer passwords of the accounts it already has, so the
+  setting is raised and not lowered.
+- A request that the header check, a limit or the body limit refuses writes its request log line like any
+  other. None of the three writes a log entry of its own, and the request log line holds no client
   address, so no client address reaches a log.
 
 ## Sessions

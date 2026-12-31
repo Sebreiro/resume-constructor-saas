@@ -411,6 +411,41 @@ public sealed class ResetPasswordTests
         withTheOld.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
     }
 
+    /// <summary>
+    /// The route is under a limit per client address, with the numbers of the limit of the forgot-password
+    /// route and a count of its own. On a host where that number is one request, the first use of a link is
+    /// answered by the route, the second answers 429 as a problem body with the code <c>RateLimited</c> and a
+    /// <c>Retry-After</c> header, and the first request for a reset e-mail still passes: the two routes do not
+    /// share their permits.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostReset_OverTheClientLimit_Returns429WithRetryAfter()
+    {
+        await using var shared = new ResumeApiFactory();
+        await using WebApplicationFactory<Program> factory = shared.WithWebHostBuilder(
+                configuration: builder => builder.UseSetting(
+                        key: "RateLimits:ForgotPassword:PermitLimit",
+                        value: "1"));
+        using HttpClient client = factory.CreateClient();
+        JsonObject link = Body(
+                accountId: Guid.NewGuid().ToString(format: IdFormat),
+                token: "no-token",
+                newPassword: NewPassword);
+
+        Answer first = await PostAsync(client: client, route: ApiRoutes.AccountResetPassword, body: link);
+        Answer second = await PostAsync(client: client, route: ApiRoutes.AccountResetPassword, body: link);
+        Answer forgot = await PostAsync(
+                client: client,
+                route: ApiRoutes.AccountForgotPassword,
+                body: new JsonObject { ["email"] = Email });
+
+        ShouldBeProblem(answer: first, statusCode: HttpStatusCode.BadRequest, code: "LinkInvalid");
+        ShouldBeProblem(answer: second, statusCode: HttpStatusCode.TooManyRequests, code: "RateLimited");
+        second.HeaderNames.Contains(value: RetryAfterHeader, comparer: StringComparer.OrdinalIgnoreCase).ShouldBeTrue();
+        forgot.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+    }
+
     private const string Email = "ada.lovelace@example.test";
     private const string OtherEmail = "grace.hopper@example.test";
     private const string NewPassword = "Another-Password-No-002";
@@ -424,6 +459,7 @@ public sealed class ResetPasswordTests
     private const string CookieName = "rc_session";
     private const string CookieHeader = "Cookie";
     private const string SetCookieHeader = "Set-Cookie";
+    private const string RetryAfterHeader = "Retry-After";
     private const string ExpiresAttribute = "expires=";
     private const string ProblemMediaType = "application/problem+json";
     private const string TraceIdMember = "traceId";

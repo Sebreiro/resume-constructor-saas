@@ -4,7 +4,7 @@
 
 The HTTP layer: middleware, endpoints, the JSON contract and the published contract. `ApiRegistration.AddApi`
 registers health checks, ProblemDetails, the shared JSON settings, request logging, the generator of the OpenAPI
-document, the four limits per client address and the [session](#session), and `ApiRegistration.UseApi` adds the
+document, the limits per client address and the [session](#session), and `ApiRegistration.UseApi` adds the
 middleware in the [pipeline order](#pipeline-order) and maps the endpoints. Endpoints answer with
 the DTOs of `API.Abstractions`, and a product endpoint reaches its use case through a port of
 `Application.Abstractions`. Today the endpoints are the health endpoint, the service status endpoint, the nine
@@ -21,7 +21,7 @@ of the account) and, in the Development environment only, the OpenAPI document.
 | `Json/` | The shared JSON settings and the enum converter |
 | `OpenApi/` | The shape of the published OpenAPI document |
 | `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer with a code or with field errors |
-| `Protection/` | The request header check, the four limit policies per client address with their settings, and the answer of a request over a limit |
+| `Protection/` | The request header check, the limit policies per client address with their settings, the answer of a request over a limit, and the greatest size of a request body |
 | `ServiceStatus/` | The service status endpoint |
 | `Session/` | The session: the names of the scheme, the cookie and the claims with the maker of the principal (`SessionAuthentication`), the settings with their check (`SessionOptions`, `SessionOptionsValidator`), the attributes of the cookie (`SessionCookieSetup`) and the events that answer `401` and `403` in place of a redirect and check the security stamp at an interval (`SessionCookieEvents`) |
 
@@ -96,15 +96,18 @@ answers `400` as a problem body in the Development environment too.
    refuses takes no permit of a limit: a page of another site cannot send the header, so it cannot use up the
    permits of a visitor's address.
 7. `UseRateLimiter`: after routing, which it needs to find the limit policy of the matched route.
-8. `UseAuthentication`: reads the session cookie and sets the user of the request. It stands after the header
-   check and the rate limiter, so a request they refuse never has its cookie read.
-9. `UseAuthorization`: answers a request to a route that needs a session and has none; it needs the user that
-   authentication set.
-10. The endpoints.
+8. `UseMiddleware<RequestBodyLimitMiddleware>`: the greatest size of a request body, before every endpoint, so
+   no route reads a larger body. It stands after the header check and the rate limiter, so no body of a request
+   they refuse is read.
+9. `UseAuthentication`: reads the session cookie and sets the user of the request. It stands after the header
+   check, the rate limiter and the body limit, so a request they refuse never has its cookie read.
+10. `UseAuthorization`: answers a request to a route that needs a session and has none; it needs the user that
+    authentication set.
+11. The endpoints.
 
 Request logging follows routing and precedes every step that can refuse a request: the request header check,
-the rate limiter and authorization. So a request refused for the missing header, for a limit or for a missing
-session writes its request log line with the status the client gets.
+the rate limiter, the body limit and authorization. So a request refused for the missing header, for a limit,
+for the size of its body or for a missing session writes its request log line with the status the client gets.
 
 ## Session
 
@@ -163,6 +166,10 @@ no `Retry-After` header, after the same single hash, whichever client asks. So n
 an address has an account or that an account is locked. The `429` of the route comes only from the sign-in
 limit of the client address.
 
+An address of more than 254 characters and a password longer than `Account:PasswordMaxLength` get that same
+answer, and no password is hashed for them: sign-up and the reset of a password refuse such values, so no
+account has them.
+
 ## Account routes
 
 `AccountEndpoints.MapAccount` maps nine routes under `/api/account/`, all with the tag `account`. Each is one
@@ -172,20 +179,23 @@ class of `Account/` with its operation name, and each reaches its use case throu
 | Route | Operation | Answers |
 |-------|-----------|---------|
 | `POST /api/account/sign-up` | `signUp` | `204`; `400` `ValidationFailed` with field errors; `409` `DocumentsChanged`; `429` `RateLimited` |
-| `POST /api/account/verify-email` | `verifyEmail` | `204`; `400` `LinkInvalid` |
+| `POST /api/account/verify-email` | `verifyEmail` | `204`; `400` `LinkInvalid`; `429` `RateLimited` |
 | `POST /api/account/resend-verification` | `resendVerification` | `204`, the same for every address shaped like one; `400` `ValidationFailed` with a field error on `email`; `429` `RateLimited` |
 | `POST /api/account/sign-in` | `signIn` | `204` with the session cookie; `400` `ValidationFailed` with field errors; `401` `InvalidCredentials`; `403` `EmailNotVerified`; `429` `RateLimited` |
 | `POST /api/account/sign-out` | `signOut` | `204`, which deletes the session cookie of the browser that calls it, also for a caller who is not signed in |
 | `GET /api/account/session` | `getSession` | `200` with the state `SignedIn` or `SignedOut` |
 | `POST /api/account/forgot-password` | `forgotPassword` | `204`, the same for every address shaped like one; `400` `ValidationFailed` with a field error on `email`; `429` `RateLimited` |
-| `POST /api/account/reset-password` | `resetPassword` | `204`, which deletes the session cookie of the browser that did the reset, whether it was signed in or not; `400` `ValidationFailed` with a field error on `newPassword`, which leaves the link usable; `400` `LinkInvalid` for every link that cannot be used. No answer signs anybody in |
+| `POST /api/account/reset-password` | `resetPassword` | `204`, which deletes the session cookie of the browser that did the reset, whether it was signed in or not; `400` `ValidationFailed` with a field error on `newPassword`, which leaves the link usable; `400` `LinkInvalid` for every link that cannot be used; `429` `RateLimited`. No answer signs anybody in |
 | `PUT /api/account/language` | `setLanguage` | `204`; `400` `ValidationFailed` with a field error on `language`; `401` `NotSignedIn` |
 
 Every other session of an account whose password was reset ends at its first call after the stamp check
 interval, as the [session](#session) section says of the stamp check.
 
 Every route but `getSession` is also under the [request header check](#request-protection), so it can answer
-`400` with the code `RequestHeaderMissing`, and every route declares `500` as a problem body. `ResetPasswordTests`
+`400` with the code `RequestHeaderMissing`, and every route declares `500` as a problem body. The published
+document does not name the `429` of `verifyEmail` and `resetPassword` yet: the rate limiter gives that answer
+before the route, and the two routes get it into the document with the next change of the contract. A request
+whose body is over the [greatest size](#request-protection) answers `413` on every route. `ResetPasswordTests`
 in `IntegrationTests/Account/` prove the row of `resetPassword`, and the test class of each other route, in the
 same folder, proves its row.
 
@@ -205,23 +215,34 @@ states the rules in full and names what enforces each.
 - `ClientAddressLimitPolicy` is the base of a limit per client address, a fixed window with no queue. It counts
   an IPv4 client by its whole address, also in the IPv6-mapped form, and an IPv6 client by the first 64 bits of
   its address, the network one subscriber holds.
-  `SignUpLimitPolicy`, `ResendVerificationLimitPolicy` and `ForgotPasswordLimitPolicy` derive from it as it is,
-  and `SignInLimitPolicy` counts in a sliding window of `SignInLimitPolicy.Segments` segments. A route takes a
-  limit with `RequireRateLimiting(policyName: SignInLimitPolicy.Name)`.
+  `SignUpLimitPolicy`, `ResendVerificationLimitPolicy`, `ForgotPasswordLimitPolicy`, `VerifyEmailLimitPolicy`
+  and `ResetPasswordLimitPolicy` derive from it as it is, and `SignInLimitPolicy` counts in a sliding window of
+  `SignInLimitPolicy.Segments` segments. `VerifyEmailLimitPolicy` takes the numbers of
+  `RateLimits:ResendVerification` and `ResetPasswordLimitPolicy` those of `RateLimits:ForgotPassword`: the route
+  that uses a link has the numbers of the route that sends it, and a count of its own. A route takes a limit
+  with `RequireRateLimiting(policyName: SignInLimitPolicy.Name)`.
 - `RateLimitRejection` writes the answer of a request over a limit: `429` as a problem body, which gets the code
   `RateLimited` by its status, with a `Retry-After` header in whole seconds. The header holds the time the
   limiter names; the limiter of a sliding window names none, so the header then holds the window of the limit.
   Each policy passes its window, so the answer does not depend on the kind of limiter.
+- `RequestBodyLimitMiddleware` refuses a request whose body has more than
+  `RequestBodyLimitMiddleware.MaxBodyBytes` bytes, 16384, with `413`, which the status-code pages turn into a
+  problem body without a code. A request that says a greater length is refused before anything of its body is
+  read; the body of a request that says no length is read up to one byte over the limit. No request of the
+  product needs more; a route that does gets a bound of its own when it is added.
 
-Four of the [account routes](#account-routes) take a limit policy: the sign-up route, the sign-in route, the
-route that sends the verification e-mail again and the route that sends the e-mail with a reset link. The routes
-that use a link, `verifyEmail` and `resetPassword`, take none, because a token cannot be guessed.
+Six of the [account routes](#account-routes) take a limit policy: the sign-up route, the sign-in route, the
+route that sends the verification e-mail again, the route that sends the e-mail with a reset link, and the two
+routes that use a link, `verifyEmail` and `resetPassword`. A token cannot be guessed, so the limit of the last
+two does not stand against guessing: it bounds the work one client address can ask for, since each use of a
+link reads the account and checks the token, and a reset also hashes a password.
 
 ## Request logging
 
 Each request writes one log line with the method, the path, the status code and the duration, and no headers or
 bodies. The status code is the one the client gets: `500` for an unhandled exception in an endpoint and `404` for
-an unknown path, `400` for a request the request header check refuses and `429` for a request over a limit. The
+an unknown path, `400` for a request the request header check refuses, `429` for a request over a limit and
+`413` for a request whose body is too large. The
 health endpoint writes no request line, and neither does a request that fails inside routing.
 
 ## Health endpoint

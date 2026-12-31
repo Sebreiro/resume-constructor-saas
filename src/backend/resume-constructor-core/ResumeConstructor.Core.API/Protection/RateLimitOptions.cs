@@ -17,10 +17,16 @@ internal sealed class RateLimitOptions
     /// <summary>Gets the limit of the sign-in route.</summary>
     public RateLimitEntryOptions SignIn { get; private set; } = new();
 
-    /// <summary>Gets the limit of the route that sends the verification e-mail again.</summary>
+    /// <summary>
+    /// Gets the limit of the route that sends the verification e-mail again. The route that uses a verification
+    /// link takes the same numbers and counts on its own.
+    /// </summary>
     public RateLimitEntryOptions ResendVerification { get; private set; } = new();
 
-    /// <summary>Gets the limit of the forgot-password route.</summary>
+    /// <summary>
+    /// Gets the limit of the forgot-password route. The route that uses a reset link takes the same numbers and
+    /// counts on its own.
+    /// </summary>
     public RateLimitEntryOptions ForgotPassword { get; private set; } = new();
 
     /// <summary>

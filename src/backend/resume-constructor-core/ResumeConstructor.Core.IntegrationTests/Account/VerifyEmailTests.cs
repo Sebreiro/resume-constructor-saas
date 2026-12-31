@@ -7,6 +7,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using ResumeConstructor.Core.API.Abstractions;
@@ -25,7 +26,7 @@ namespace ResumeConstructor.Core.IntegrationTests.Account;
 /// account id and the token of its link, as the verification page of the app does. The right link answers 204,
 /// also when it is used again, and sign-in works from then on. A link that is wrong in any way gets one answer,
 /// 400 with the code <c>LinkInvalid</c>, which does not tell what was wrong. No answer of the route sets a
-/// cookie: verifying an address signs nobody in.
+/// cookie: verifying an address signs nobody in. The route is under a limit per client address.
 /// </summary>
 public sealed class VerifyEmailTests
 {
@@ -187,6 +188,38 @@ public sealed class VerifyEmailTests
     }
 
     /// <summary>
+    /// The route is under a limit per client address, with the numbers of the limit of the route that sends the
+    /// verification e-mail again and a count of its own. On a host where that number is one request, the first
+    /// use of a link is answered by the route, the second answers 429 as a problem body with the code
+    /// <c>RateLimited</c> and a <c>Retry-After</c> header, and the first request for the e-mail again still
+    /// passes: the two routes do not share their permits.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostVerifyEmail_OverTheClientLimit_Returns429WithRetryAfter()
+    {
+        await using var shared = new ResumeApiFactory();
+        await using WebApplicationFactory<Program> factory = shared.WithWebHostBuilder(
+                configuration: builder => builder.UseSetting(
+                        key: "RateLimits:ResendVerification:PermitLimit",
+                        value: "1"));
+        using HttpClient client = factory.CreateClient();
+        JsonObject link = Body(accountId: Guid.NewGuid().ToString(format: IdFormat), token: "no-token");
+
+        Answer first = await PostAsync(client: client, route: ApiRoutes.AccountVerifyEmail, body: link);
+        Answer second = await PostAsync(client: client, route: ApiRoutes.AccountVerifyEmail, body: link);
+        Answer sendAgain = await PostAsync(
+                client: client,
+                route: ApiRoutes.AccountResendVerification,
+                body: new JsonObject { ["email"] = Email });
+
+        ShouldBeProblem(answer: first, statusCode: HttpStatusCode.BadRequest, code: "LinkInvalid");
+        ShouldBeProblem(answer: second, statusCode: HttpStatusCode.TooManyRequests, code: "RateLimited");
+        second.HeaderNames.Contains(value: RetryAfterHeader, comparer: StringComparer.OrdinalIgnoreCase).ShouldBeTrue();
+        sendAgain.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+    }
+
+    /// <summary>
     /// The link helper of the tests reads the one link of a caught verification e-mail: the page
     /// <c>/verify-email</c>, the id of the account that signed up, and a token of letters, digits, hyphens and
     /// underscores only, so it stands in the fragment of an address as it is.
@@ -211,6 +244,7 @@ public sealed class VerifyEmailTests
     private const string OtherEmail = "grace.hopper@example.test";
     private const string ProblemMediaType = "application/problem+json";
     private const string SetCookieHeader = "Set-Cookie";
+    private const string RetryAfterHeader = "Retry-After";
     private const string TraceIdMember = "traceId";
     private const string IdFormat = "D";
     private const int MailWaitSeconds = 30;

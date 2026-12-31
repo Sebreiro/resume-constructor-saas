@@ -9,6 +9,7 @@ using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.API.Abstractions.Account;
 using ResumeConstructor.Core.API.Abstractions.Problems;
 using ResumeConstructor.Core.API.Problems;
+using ResumeConstructor.Core.API.Protection;
 using ResumeConstructor.Core.API.Session;
 using ResumeConstructor.Core.Application.Abstractions.Account;
 
@@ -32,8 +33,9 @@ internal static class ResetPasswordEndpoint
 
     /// <summary>
     /// Maps the route at <see cref="ApiRoutes.AccountResetPassword"/>, with its operation name, the tag of the
-    /// account routes, the answer 204 and a ProblemDetails answer for 400 and 500. The route has no limit per
-    /// client address: a token cannot be guessed.
+    /// account routes, the limit of such requests per client address, <see cref="ResetPasswordLimitPolicy"/>, the
+    /// answer 204 and a ProblemDetails answer for 400 and 500. A request over the limit is answered 429 by the
+    /// rate limiter and never reaches the handler; the published contract does not name that answer yet.
     /// </summary>
     /// <param name="app">The route builder to map the route on.</param>
     internal static void Map(IEndpointRouteBuilder app)
@@ -41,6 +43,7 @@ internal static class ResetPasswordEndpoint
         app.MapPost(pattern: ApiRoutes.AccountResetPassword, handler: HandleAsync)
                 .WithName(endpointName: OperationName)
                 .WithTags(AccountEndpoints.Tag)
+                .RequireRateLimiting(policyName: ResetPasswordLimitPolicy.Name)
                 .ProducesProblem(statusCode: StatusCodes.Status400BadRequest)
                 .ProducesProblem(statusCode: StatusCodes.Status500InternalServerError);
     }
