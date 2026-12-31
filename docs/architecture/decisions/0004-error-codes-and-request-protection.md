@@ -100,11 +100,13 @@ tell a call of the web app from such a request. These rules do that together.
   ([record 0003](0003-one-address-and-the-api-contract.md)), so the header, the JSON-only rule and the cookie
   setting are enough, and no token has to be fetched, stored and sent with every form.
 
-Four routes cost something for each call or let a caller guess: sign-up, send-again and forgot-password send an
-e-mail, and sign-in checks a password. Each of the four has a limit of its own.
+Six routes cost something for each call or let a caller guess: sign-up, send-again and forgot-password send an
+e-mail, sign-in checks a password, and the two routes that use a link from an e-mail check a token. Each of the
+six has a limit of its own; a route that uses a link takes the numbers of the route that sends that link.
 
 - A limit counts the requests of one client address, whether they succeed or not: a number of requests in a
-  window, both from the settings of the service. The client address is the address of the connection. A service
+  window, both from the settings of the service. The client address is the address of the connection; an IPv6
+  client counts by its /64 network, because one client holds a whole network of such addresses. A service
   behind a reverse proxy sees the address of the proxy, so there every client shares one limit until the service
   reads the forwarded address; that is accepted for the local run and comes with the proxy.
 - A request over a limit answers `429` with the code `RateLimited` and a `Retry-After` header in whole seconds,
@@ -112,11 +114,14 @@ e-mail, and sign-in checks a password. Each of the four has a limit of its own.
 - Sign-up, send-again and forgot-password count in a fixed window. Sign-in counts in a sliding window of ten
   segments, so a spent try comes back nine tenths of the window after it at the earliest, never all tries at
   once.
-- The sign-in limit holds a client address longer than an account stays locked. Only an account that exists can
-  be locked, so right after the tries that lock an account, a different answer for that address would tell that
-  it has an account. With the limit longer than the lockout, a client that used up its tries gets `429` for every
-  address until the lockout has ended. The service checks this when it starts: when the sign-in window, less one
-  segment, is not longer than the lockout time, it does not start and names both settings.
+- A locked account answers a sign-in exactly as a wrong password does: the same status, body and headers, after
+  the same hashing work. Only an account that exists can be locked, so a different answer would tell any client
+  that the address has an account. The user of a locked account is therefore not told to wait.
+- The sign-in limit holds a client address longer than an account stays locked: when the sign-in window, less one
+  segment, is not longer than the lockout time, the service does not start and names both settings.
+- The request header is checked before a limit counts, so a request of another site, which cannot carry the
+  header, uses up no try of the visitor's address.
+- A request body over 16384 bytes answers `413` as problem details without a code.
 - A limit cannot be switched off by a setting: a service whose number of requests or window is not greater than
   zero does not start and names the setting. A test gives its own service other numbers.
 
