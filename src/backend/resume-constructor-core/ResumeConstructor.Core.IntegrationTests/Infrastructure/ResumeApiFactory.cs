@@ -38,7 +38,14 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
         _testServices = testServices;
         _databasePath = databasePath;
         _databaseFolder = Directory.CreateTempSubdirectory(prefix: DatabaseFolderPrefix).FullName;
+        MailFolder = Path.Combine(path1: _databaseFolder, path2: MailFolderName);
     }
+
+    /// <summary>
+    /// Gets the folder into which the mail catcher of every host of the factory writes its e-mails: the folder
+    /// <c>mail</c> inside the temp folder of the factory. The factory does not make the folder; the catcher does.
+    /// </summary>
+    internal string MailFolder { get; }
 
     /// <summary>
     /// Closes every pooled connection of the database driver, so that no open connection locks a database file.
@@ -76,6 +83,7 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
 
     private const string DatabasePathKey = "Database:Path";
     private const string DatabaseFolderPrefix = "resume-constructor-tests-";
+    private const string MailFolderName = "mail";
 
     private readonly string _environment;
     private readonly Action<IServiceCollection>? _testServices;

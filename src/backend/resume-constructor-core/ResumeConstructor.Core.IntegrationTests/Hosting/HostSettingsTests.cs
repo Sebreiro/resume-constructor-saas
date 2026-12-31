@@ -1,8 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Net.Http;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using ResumeConstructor.Core.API.Abstractions;
+using ResumeConstructor.Core.DAL.Persistence;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
 using Xunit;
@@ -11,8 +16,10 @@ namespace ResumeConstructor.Core.IntegrationTests.Hosting;
 
 /// <summary>
 /// Proofs of the settings of the host: which defaults every environment gets from <c>appsettings.json</c>, and
-/// which exist in the Development environment only, because they are safe only on a local run. The settings are
-/// read from the files of the host project without building a host, so nothing starts and no file is made.
+/// which exist in the Development environment only, because they are safe only on a local run. Those settings are
+/// read from the files of the host project without building a host, so nothing starts and no file is made. The
+/// class also proves what every test host gets from the factory: a mail folder of its own, the test values of the
+/// settings and the request header on every client.
 /// </summary>
 public sealed class HostSettingsTests
 {
@@ -102,6 +109,70 @@ public sealed class HostSettingsTests
         (window * SpentPermitReturnShare).ShouldBeGreaterThan(expected: lockout);
     }
 
+    /// <summary>
+    /// Every client of a factory sends the request header that a changing request must carry, with the name and
+    /// the value of the contract, so no test has to add it.
+    /// </summary>
+    [Fact]
+    public void CreateClient_AnyFactory_SendsTheRequestHeader()
+    {
+        using var factory = new ResumeApiFactory();
+
+        using HttpClient client = factory.CreateClient();
+
+        bool isSent = client.DefaultRequestHeaders.TryGetValues(
+                name: ApiHeaders.Request,
+                values: out IEnumerable<string>? values);
+        isSent.ShouldBeTrue();
+        values.ShouldNotBeNull();
+        values.ShouldHaveSingleItem().ShouldBe(expected: ApiHeaders.RequestValue);
+    }
+
+    /// <summary>
+    /// Two factories have two mail folders. Each is the folder <c>mail</c> inside the temp folder of its factory,
+    /// beside the database file, and the host's setting of the catcher folder names it.
+    /// </summary>
+    [Fact]
+    public void Services_TwoFactories_HaveTheirOwnMailFolders()
+    {
+        using var first = new ResumeApiFactory();
+        using var second = new ResumeApiFactory();
+
+        ShouldUseItsMailFolder(factory: first);
+        ShouldUseItsMailFolder(factory: second);
+        string.Equals(a: first.MailFolder, b: second.MailFolder, comparisonType: StringComparison.Ordinal)
+                .ShouldBeFalse();
+    }
+
+    /// <summary>
+    /// A host of the factory gets the test values in every environment: the public address, the local catcher
+    /// with a sender, a low hash iteration count, no wait between e-mails, a mail poll time of one hour and rate
+    /// limits that no test reaches.
+    /// </summary>
+    /// <param name="environment">The environment of the host.</param>
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public void Services_AnyFactory_UseTheTestValues(string environment)
+    {
+        using var factory = new ResumeApiFactory(environment: environment);
+
+        IConfiguration settings = factory.Services.GetRequiredService<IConfiguration>();
+
+        settings[key: "App:PublicAddress"].ShouldBe(expected: "http://app.test");
+        settings[key: "Mail:Adapter"].ShouldBe(expected: "LocalCatcher");
+        settings[key: "Mail:SenderName"].ShouldNotBeNullOrWhiteSpace();
+        settings[key: "Mail:SenderAddress"].ShouldNotBeNullOrWhiteSpace();
+        settings.GetValue<int?>(key: "Account:PasswordHashIterations").ShouldBe(expected: 1000);
+        settings.GetValue<TimeSpan?>(key: "Account:MailInterval").ShouldBe(expected: TimeSpan.Zero);
+        settings.GetValue<TimeSpan?>(key: "Mail:PollInterval").ShouldBe(expected: TimeSpan.FromHours(hours: 1));
+        foreach (string limit in _rateLimits)
+        {
+            settings.GetValue<int?>(key: $"RateLimits:{limit}:PermitLimit")
+                    .ShouldBe(expected: 100000, customMessage: limit);
+        }
+    }
+
     private const string HostProjectPath = "src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot";
     private const string LocalMailFolder = ".local/mail";
     private const string DraftVersion = "2026-12-draft";
@@ -126,6 +197,16 @@ public sealed class HostSettingsTests
             ContentRootPath = RepositoryRoot.PathOf(relativePath: HostProjectPath),
         });
         return builder.Configuration;
+    }
+
+    private static void ShouldUseItsMailFolder(ResumeApiFactory factory)
+    {
+        string? tempFolder = Path.GetDirectoryName(
+                path: factory.Services.GetRequiredService<DatabaseFile>().FullPath);
+        tempFolder.ShouldNotBeNull();
+        factory.MailFolder.ShouldBe(expected: Path.Combine(path1: tempFolder, path2: "mail"));
+        factory.Services.GetRequiredService<IConfiguration>()[key: "MailCatcher:Folder"]
+                .ShouldBe(expected: factory.MailFolder);
     }
 
     private static void ShouldHoldTheAccountRules(ConfigurationManager settings)
