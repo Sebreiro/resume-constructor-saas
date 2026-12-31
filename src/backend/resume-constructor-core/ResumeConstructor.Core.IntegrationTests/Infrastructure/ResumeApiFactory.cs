@@ -22,9 +22,11 @@ namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 /// disposed. A test that proves where the file is made, or that it cannot be made, gives the database path itself
 /// and owns that place. Every host also gets the test values of the settings, in every environment: a public
 /// address, the local mail catcher with a sender and the mail folder of the factory, a low hash iteration count,
-/// no wait between e-mails, a mail poll time of one hour and rate limits that no test reaches. A derived host
-/// changes one of them with <c>UseSetting</c>. Every client of the factory sends the request header of
-/// <see cref="ApiHeaders"/>; a test that proves the header check removes it from its own request.
+/// no wait between e-mails, a mail poll time of one hour and rate limits that no test reaches. Every host also
+/// gets the Google settings its environment lacks: in Development the address of the stand-in on the in-process
+/// server, in every other environment test client values. A derived host changes one of them with
+/// <c>UseSetting</c>. Every client of the factory sends the request header of <see cref="ApiHeaders"/>; a test
+/// that proves the header check removes it from its own request.
 /// </summary>
 internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
 {
@@ -114,6 +116,19 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
     private const string NoMailInterval = "00:00:00";
     private const string PermitLimit = "100000";
 
+    /// <summary>
+    /// The address of the stand-in of Google on a test host in Development: the base address of the in-process
+    /// server, where the host reaches itself. The other values of the stand-in come from the Development file.
+    /// </summary>
+    private const string StandInAuthority = "http://localhost/dev/google-stand-in";
+
+    /// <summary>
+    /// The client values of a test host outside Development, where the settings files hold none. They are no
+    /// values of a real client and open nothing.
+    /// </summary>
+    private const string GoogleClientId = "test-client-id";
+    private const string GoogleClientSecret = "test-client-secret";
+
     private static readonly string[] _rateLimits = ["SignUp", "SignIn", "ResendVerification", "ForgotPassword"];
 
     private readonly string _environment;
@@ -135,5 +150,19 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
         {
             builder.UseSetting(key: $"RateLimits:{limit}:PermitLimit", value: PermitLimit);
         }
+
+        UseGoogleSettings(builder: builder);
+    }
+
+    private void UseGoogleSettings(IWebHostBuilder builder)
+    {
+        if (string.Equals(a: _environment, b: Environments.Development, comparisonType: StringComparison.Ordinal))
+        {
+            builder.UseSetting(key: "Google:Authority", value: StandInAuthority);
+            return;
+        }
+
+        builder.UseSetting(key: "Google:ClientId", value: GoogleClientId);
+        builder.UseSetting(key: "Google:ClientSecret", value: GoogleClientSecret);
     }
 }

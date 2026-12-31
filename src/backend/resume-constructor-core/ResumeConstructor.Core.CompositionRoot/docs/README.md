@@ -87,6 +87,14 @@ the setting has no default there and the host does not start without it.
 | `Account` | `MailInterval` | `00:01:00` | base | Application | The least time between two e-mails of one kind to one account | Default |
 | `Documents` | `TermsVersion` | `2026-12-draft` | base | Application | The version name of the terms a sign-up has to carry | Default |
 | `Documents` | `PrivacyVersion` | `2026-12-draft` | base | Application | The version name of the privacy policy a sign-up has to carry | Default |
+| `Google` | `Provider` | `Google` | base | The Google sign-in | Which identity provider a Google sign-in asks: Google itself | Stays `Google` |
+| `Google` | `Provider` | `StandIn` | Development | The Google sign-in | The same, for the local run: the stand-in that the backend serves itself | Never `StandIn` |
+| `Google` | `Authority` | `https://accounts.google.com` | base | The Google sign-in | The address of the identity provider, under which its discovery document is read | Default |
+| `Google` | `Authority` | `http://localhost:5080/dev/google-stand-in` | Development | The Google sign-in | The same, for the local run: the stand-in on the local address of the backend | Stays the `https` address |
+| `Google` | `ClientId` | `resume-constructor-local` | Development | The Google sign-in | The id under which the product is known to the identity provider | Given |
+| `Google` | `ClientSecret` | `local-stand-in-not-a-secret` | Development | The Google sign-in | The secret that belongs to the client id | Given |
+| `Google` | `FlowLifetime` | `00:10:00` | base | API | How long a started Google sign-in can be finished: the lifetime of its cookie | Default |
+| `Google` | `SignUpLifetime` | `00:15:00` | base | API | How long a sign-up with Google can be finished after Google answered: the lifetime of its cookie | Default |
 | `RateLimits` | `SignUp` | `5` in `00:10:00` | base | API | The sign-ups of one client address | Default |
 | `RateLimits` | `SignIn` | `5` in `00:10:00` | base | API | The sign-ins of one client address | Default |
 | `RateLimits` | `ResendVerification` | `5` in `00:10:00` | base | API | The requests of one client address for the verification e-mail again, and, counted on their own, its uses of a verification link | Default |
@@ -116,6 +124,22 @@ What a host outside the Development environment has to be given, and what it mus
   so no such host issues a session cookie that a browser would send over plain HTTP. Only the Development file
   lets the cookie follow the request, because the local run is on plain HTTP. `SessionStartupTests` in the
   integration tests prove it.
+- `Google:ClientId` and `Google:ClientSecret`, the two values of the product's client at Google. No settings
+  file holds them. They come from the environment variables `Google__ClientId` and `Google__ClientSecret`, or,
+  on a local run that asks Google itself, from the user secrets of the host project, which are kept outside the
+  repository and need a user secrets id in the project. They are never committed. `Google:Provider` stays
+  `Google` and `Google:Authority` stays the `https` address of the base file.
+
+The section `Google` holds the settings of the Google sign-in. The stand-in of the local run and the adapter
+that asks the identity provider read `Provider`, `Authority`, `ClientId` and `ClientSecret`; API reads the two
+lifetimes.
+
+- The client values of the Development file are the fixed values of the stand-in. They are not secrets: they
+  open nothing outside a host in the Development environment, where the backend serves the stand-in itself, so
+  they are committed.
+- The authority of the Development file names the address of the launch profile, `http://localhost:5080`. A
+  backend that listens on another address is given its own address in the environment variable
+  `Google__Authority`.
 
 Which class reads a section, and what it refuses when the host starts:
 
