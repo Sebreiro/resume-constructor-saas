@@ -307,13 +307,14 @@ test("the page shows its texts in Spanish too", async () => {
   onTestFinished(() => {
     window.localStorage.clear();
   });
+  const spanishFailedText = "El servidor no pudo responder. Vuelve a intentarlo.";
   const { screen, queryClient } = await renderFailed();
   await applyAccountMock({ session: "loading" });
 
   await setLanguage("es");
 
   await expect.element(screen.getByRole("heading", { level: 1, name: "Tu cuenta" })).toBeVisible();
-  await expect.element(screen.getByRole("alert")).toHaveTextContent("El servidor no pudo responder.");
+  await expect.element(screen.getByRole("alert")).toHaveTextContent(spanishFailedText);
   await screen.getByRole("button", { name: "Volver a intentar" }).click();
   await expect.element(screen.getByRole("status")).toHaveTextContent("Comprobando tu sesión…");
   queryClient.setQueryData(sessionKey, signedIn(mockAddress));
