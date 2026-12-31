@@ -63,8 +63,12 @@ Every e-mail leaves the product through one port, from a stored queue, by one ho
   was sent says it before the e-mail left.
 - Delivery is at least once. A worker that stops after a send and before the row is removed sends that e-mail
   again, so every e-mail of the product must be safe to receive twice.
-- The queue holds no secret and no address, so a copy of the database gives nobody a link. The rows of an
-  account are deleted with the account.
+- The queue holds no secret and no address, so a row of it gives nobody a link. A copy of the whole database
+  does not keep that promise today: the key ring that signs the tokens of the links is stored in the product
+  database, unencrypted, as [0005 Accounts on Identity inside DAL](0005-accounts-on-identity-inside-dal.md)
+  records, and the same copy holds the account ids and the security stamps, so whoever holds the copy can make a
+  link. How the key ring is protected at rest is decided with the deployment. The rows of an account are deleted
+  with the account.
 - On a host with the catcher no e-mail leaves the machine. The caught files hold links that work, so the folder
   is local data: its Development default lies under `.local/`, which git ignores.
 - Tests read e-mails as files of a folder of their own, and a developer opens the file. Nothing is installed.
