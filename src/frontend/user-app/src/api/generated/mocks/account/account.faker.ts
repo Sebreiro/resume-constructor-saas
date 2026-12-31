@@ -4,3 +4,17 @@
  * Resume Constructor API
  * OpenAPI spec version: 1.0.0
  */
+import { faker } from "@faker-js/faker";
+
+import type { SessionResponseDto } from "../model/session-response-dto";
+
+import { SessionState } from "../model/session-state";
+
+export const getGetSessionResponseMock = (
+  overrideResponse: Partial<Extract<SessionResponseDto, object>> = {},
+): SessionResponseDto => ({
+  state: faker.helpers.arrayElement(Object.values(SessionState)),
+  email: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  language: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  ...overrideResponse,
+});
