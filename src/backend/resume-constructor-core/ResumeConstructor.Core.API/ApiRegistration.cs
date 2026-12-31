@@ -14,6 +14,7 @@ using ResumeConstructor.Core.API.Health;
 using ResumeConstructor.Core.API.Json;
 using ResumeConstructor.Core.API.OpenApi;
 using ResumeConstructor.Core.API.Problems;
+using ResumeConstructor.Core.API.Protection;
 using ResumeConstructor.Core.API.ServiceStatus;
 
 namespace ResumeConstructor.Core.API;
@@ -44,13 +45,19 @@ public static class ApiRegistration
     }
 
     /// <summary>
-    /// Adds the HTTP layer's middleware and maps its endpoints. An unhandled exception becomes a 500
+    /// Adds the HTTP layer's middleware and maps its endpoints. The order of the pipeline is: the exception
+    /// handler, the status-code pages, routing, request logging, a second exception handler, the request header
+    /// check, the endpoints. An unhandled exception becomes a 500
     /// ProblemDetails, and an empty error response, such as a 404 for an unknown path, becomes a ProblemDetails
     /// body, never with exception text. The exception handler and the status-code pages come first and routing is
     /// added explicitly after them, so the handler also wraps the routing middleware. Request logging comes after
     /// routing, so it sees each endpoint's logging metadata, and a second exception handler comes after request
     /// logging, so the request log line of a failed endpoint says 500. A request that fails inside routing is
-    /// answered by the first handler and writes no request log line. The health endpoint at
+    /// answered by the first handler and writes no request log line. The request header check,
+    /// <see cref="RequestHeaderMiddleware"/>, comes after request logging and inside the second exception
+    /// handler, so a request it refuses writes its request log line like any other, and it comes before every
+    /// endpoint, so no request that changes something reaches an endpoint without the header. The check needs no
+    /// endpoint: a path under <c>/api</c> without a route is refused too. The health endpoint at
     /// <see cref="ApiRoutes.Health"/> writes the health body and no request log line. Its writer,
     /// <see cref="HealthResponseWriter"/>, decides the overall status and the status code from the status and the
     /// tags of each check: 200 for Healthy and Degraded and 503 for Unhealthy. The options here set no status
@@ -69,6 +76,7 @@ public static class ApiRegistration
         app.UseRouting();
         app.UseHttpLogging();
         app.UseExceptionHandler();
+        app.UseMiddleware<RequestHeaderMiddleware>();
         app.MapHealthChecks(pattern: ApiRoutes.Health, options: CreateHealthCheckOptions())
                 .WithHttpLogging(loggingFields: HttpLoggingFields.None);
         app.MapGet(pattern: ApiRoutes.ServiceStatus, handler: ServiceStatusEndpoint.GetAsync)
