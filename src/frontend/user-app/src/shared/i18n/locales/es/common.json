@@ -19,5 +19,11 @@
     "invalidResponse": "El servidor envió una respuesta que la aplicación no puede leer. Recarga la página y vuelve a intentarlo.",
     "tryAgain": "Volver a intentar",
     "traceId": "ID de seguimiento: {{traceId}}"
+  },
+  "header": {
+    "signIn": "Iniciar sesión",
+    "signUp": "Crear cuenta",
+    "account": "Cuenta",
+    "signOut": "Cerrar sesión"
   }
 }
