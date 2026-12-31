@@ -323,15 +323,15 @@ Plans:
   4. User removes one way in while the other stays, and cannot remove the last one.
   5. A Google sign-in that carries the e-mail address of an existing account opens that account only when the
      written linking rule allows it, and never when the address of that account is not verified.
-**Plans**: 25 plans
+**Plans**: 5/25 plans executed
 
 Plans:
 **Wave 1**
-- [ ] 03-01-PLAN.md — The stand-in provider as a new project inside the backend host (wave 1)
-- [ ] 03-02-PLAN.md — The identity port, the callback's result codes, four problem codes and record 0007 (wave 1)
-- [ ] 03-03-PLAN.md — The table `account_login`, its migration and the login store (wave 1)
-- [ ] 03-04-PLAN.md — The `Google` settings, three rate limits and the values of the test hosts (wave 1)
-- [ ] 03-05-PLAN.md — Web app ground: the texts, the shared parts, the move to the provider and the forwarded path (wave 1)
+- [x] 03-01-PLAN.md — The stand-in provider as a new project inside the backend host (wave 1)
+- [x] 03-02-PLAN.md — The identity port, the callback's result codes, four problem codes and record 0007 (wave 1)
+- [x] 03-03-PLAN.md — The table `account_login`, its migration and the login store (wave 1)
+- [x] 03-04-PLAN.md — The `Google` settings, three rate limits and the values of the test hosts (wave 1)
+- [x] 03-05-PLAN.md — Web app ground: the texts, the shared parts, the move to the provider and the forwarded path (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 03-06-PLAN.md — The OpenID Connect client as a new project, with its pinned package (wave 2)
@@ -997,7 +997,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 |-------|----------------|--------|-----------|
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
 | 2. Accounts | 35/35 | Complete    | 2026-12-31 |
-| 3. Google sign-in | 0/TBD | Not started | - |
+| 3. Google sign-in | 5/25 | In Progress | - |
 | 4. Library core | 0/TBD | Not started | - |
 | 5. Library sections | 0/TBD | Not started | - |
 | 6. Resume selection | 0/TBD | Not started | - |
