@@ -150,6 +150,10 @@ const statusOfProblemCode: Readonly<Record<ProblemCodeOutput, number>> = {
   LinkInvalid: 400,
   RateLimited: 429,
   RequestHeaderMissing: 400,
+  LastSignInMethod: 409,
+  PasswordAlreadySet: 409,
+  GoogleAlreadyConnected: 409,
+  GoogleSignUpExpired: 409,
 };
 
 interface MockTools {

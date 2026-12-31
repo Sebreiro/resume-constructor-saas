@@ -2,9 +2,9 @@
 
 ## Responsibility
 
-The HTTP contract of the service: the request and response DTOs, their enums, the route constants in `ApiRoutes`
-and the request header constants in `ApiHeaders`. It is what a client of the API depends on, and the source the
-frontend's generated client follows.
+The HTTP contract of the service: the request and response DTOs, their enums, the route constants in `ApiRoutes`,
+the request header constants in `ApiHeaders` and the result codes of the Google callback in `GoogleResultCodes`.
+It is what a client of the API depends on, and the source the frontend's generated client follows.
 
 | Route constant | Route | Contract types |
 |----------------|-------|----------------|
@@ -38,12 +38,27 @@ rules of an error answer.
 
 | Enum | Values after `Unknown` |
 |------|------------------------|
-| `ProblemCode` | `ValidationFailed`, `InvalidCredentials`, `NotSignedIn`, `EmailNotVerified`, `DocumentsChanged`, `LinkInvalid`, `RateLimited`, `RequestHeaderMissing` |
+| `ProblemCode` | `ValidationFailed`, `InvalidCredentials`, `NotSignedIn`, `EmailNotVerified`, `DocumentsChanged`, `LinkInvalid`, `RateLimited`, `RequestHeaderMissing`, `LastSignInMethod`, `PasswordAlreadySet`, `GoogleAlreadyConnected`, `GoogleSignUpExpired` |
 | `FieldErrorCode` | `Required`, `InvalidEmail`, `TooShort`, `TooLong`, `Invalid` |
 
 A `FieldErrorResponseDto` names the field as the request body names it, the code of the broken rule and, for a
 length rule, its limit. The web app knows both enums and shows a text of its own for each value, so no sentence
 of the service reaches a user.
+
+The last four problem codes belong to the ways to sign in, and each answers `409`: `LastSignInMethod` when the
+password or the Google link is the last way in and cannot be removed, `PasswordAlreadySet` when a password is
+added to an account that has one, `GoogleAlreadyConnected` when a Google account is connected to an account that
+has a Google link, and `GoogleSignUpExpired` when a Google sign-up is finished without a pending sign-up or with
+one that is too old. They are in the contract before the routes that answer them.
+
+`GoogleResultCodes` in `Account/` holds the result codes of the Google callback. The callback answers with a
+redirect to a page of the web app and adds one code to that address as the query value
+`GoogleResultCodes.QueryName` (`google`): `Cancelled` (`cancelled`), `Failed` (`failed`), `EmailNotVerified`
+(`email-not-verified`), `AccountExists` (`account-exists`), `GoogleInUse` (`google-in-use`) and `Connected`
+(`connected`). The web app holds the same names in one place of its own. `GoogleResultCodeTests` of the
+integration tests pins the list, so both sides change together.
+[0007 Google sign-in through an identity port](../../../docs/decisions/0007-google-sign-in-through-an-identity-port.md)
+records the callback.
 
 `ApiHeaders` holds the name and the value of the request header that every request under `/api` carries unless
 its method is `GET`, `HEAD` or `OPTIONS`: `ApiHeaders.Request` and `ApiHeaders.RequestValue`.
