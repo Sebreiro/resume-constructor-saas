@@ -8,6 +8,10 @@ import type { AccountPage } from "./form-texts";
 import { useFormRequest } from "./use-form-request";
 import type { FormRequest, FormRequestOutcome } from "./use-form-request";
 
+afterEach(() => {
+  window.localStorage.clear();
+});
+
 const sendingText = "Sending…";
 const successText = "The e-mail is on its way.";
 const failedText = "The server failed to answer. Try again.";
@@ -104,36 +108,6 @@ const Probe = ({ page, run, successText: doneText, onOutcome }: ProbeProps) => {
   );
 };
 
-interface ProbeOptions {
-  readonly run: () => Promise<unknown>;
-  readonly page?: AccountPage;
-  readonly successText?: string;
-}
-
-/**
- * Renders the probe and gives a test what it reads and clicks.
- *
- * @param options - The call, and the page and the success text when the test needs them.
- * @returns The page, the outcomes so far, the two clicks, and the readers of the status element and the state line.
- */
-const renderProbe = async ({ run, page = "signIn", successText: doneText }: ProbeOptions) => {
-  const outcomes: Outcome[] = [];
-  const screen = await render(
-    <Probe page={page} run={run} successText={doneText} onOutcome={(outcome) => outcomes.push(outcome)} />,
-    { wrapper: I18nProvider },
-  );
-
-  return {
-    screen,
-    outcomes,
-    send: () => screen.getByRole("button", { name: "Send" }).click(),
-    clear: () => screen.getByRole("button", { name: "Clear" }).click(),
-    statusText: () => screen.container.querySelector("[role='status']")?.textContent,
-    alerts: () => [...screen.container.querySelectorAll("[role='alert']")],
-    state: () => JSON.parse(screen.getByTestId("state").element().textContent) as ProbeState,
-  };
-};
-
 /**
  * A call a test ends when it chooses.
  *
@@ -155,6 +129,40 @@ const heldCall = () => {
   };
 };
 
+interface ProbeOptions {
+  readonly run?: () => Promise<unknown>;
+  readonly page?: AccountPage;
+  readonly successText?: string;
+}
+
+/**
+ * Renders the probe and gives a test what it reads and clicks. Without a call of its own the probe sends a held
+ * call, which the test ends through `call`.
+ *
+ * @param options - The call, the page and the success text, each when the test needs it.
+ * @returns The page, the held call, the outcomes so far, the two clicks, and the readers of the status element, the
+ * alerts and the state line.
+ */
+const renderProbe = async ({ run, page = "signIn", successText: doneText }: ProbeOptions = {}) => {
+  const outcomes: Outcome[] = [];
+  const call = heldCall();
+  const screen = await render(
+    <Probe page={page} run={run ?? call.run} successText={doneText} onOutcome={(outcome) => outcomes.push(outcome)} />,
+    { wrapper: I18nProvider },
+  );
+
+  return {
+    screen,
+    call,
+    outcomes,
+    send: () => screen.getByRole("button", { name: "Send" }).click(),
+    clear: () => screen.getByRole("button", { name: "Clear" }).click(),
+    statusText: () => screen.container.querySelector("[role='status']")?.textContent,
+    alerts: () => [...screen.container.querySelectorAll("[role='alert']")],
+    state: () => JSON.parse(screen.getByTestId("state").element().textContent) as ProbeState,
+  };
+};
+
 test("at rest the hook shows nothing", async () => {
   const probe = await renderProbe({ run: () => Promise.resolve() });
 
@@ -165,8 +173,7 @@ test("at rest the hook shows nothing", async () => {
 });
 
 test("the status element holds the sending text while the call runs and the success text after it", async () => {
-  const call = heldCall();
-  const probe = await renderProbe({ run: call.run, successText });
+  const probe = await renderProbe({ successText });
 
   await probe.send();
 
@@ -174,7 +181,7 @@ test("the status element holds the sending text while the call runs and the succ
   expect(probe.state().isSending).toBe(true);
   expect(probe.outcomes).toEqual([]);
 
-  call.resolve({ answer: 7 });
+  probe.call.resolve({ answer: 7 });
 
   await expect.element(probe.screen.getByRole("status")).toHaveTextContent(successText);
   expect(probe.state().isSending).toBe(false);
@@ -273,15 +280,14 @@ test.for([
 });
 
 test("a new send removes the old problem", async () => {
-  const call = heldCall();
-  const probe = await renderProbe({ run: call.run, page: "signUp" });
+  const probe = await renderProbe({ page: "signUp" });
 
   await probe.send();
-  call.reject(refusal("ValidationFailed", [{ field: "email", code: "InvalidEmail" }]));
+  probe.call.reject(refusal("ValidationFailed", [{ field: "email", code: "InvalidEmail" }]));
   await expect.poll(() => probe.state().fieldErrors).toEqual({ email: { code: "InvalidEmail" } });
 
   await probe.send();
-  call.reject(refusal("RateLimited"));
+  probe.call.reject(refusal("RateLimited"));
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(rateLimitedText);
   expect(probe.state().fieldErrors).toEqual({});
 
@@ -293,21 +299,20 @@ test("a new send removes the old problem", async () => {
 });
 
 test("a send while one runs starts nothing", async () => {
-  const call = heldCall();
-  const probe = await renderProbe({ run: call.run, successText });
+  const probe = await renderProbe({ successText });
 
   await probe.send();
   await probe.send();
 
   await expect.poll(() => probe.outcomes).toEqual([undefined]);
-  expect(call.run).toHaveBeenCalledTimes(1);
+  expect(probe.call.run).toHaveBeenCalledTimes(1);
   expect(probe.state().isSending).toBe(true);
 
-  call.resolve(undefined);
+  probe.call.resolve(undefined);
   await expect.element(probe.screen.getByRole("status")).toHaveTextContent(successText);
   await probe.send();
 
-  await expect.poll(() => call.run).toHaveBeenCalledTimes(2);
+  await expect.poll(() => probe.call.run).toHaveBeenCalledTimes(2);
 });
 
 test("field errors of the server are given by field, with no message when every field is on the page", async () => {
@@ -360,11 +365,10 @@ test("clear removes the message and the field errors", async () => {
     { field: "email", code: "InvalidEmail" },
     { field: "language", code: "Invalid" },
   ];
-  const call = heldCall();
-  const probe = await renderProbe({ run: call.run, page: "forgot", successText });
+  const probe = await renderProbe({ page: "forgot", successText });
 
   await probe.send();
-  call.reject(refusal("ValidationFailed", errors));
+  probe.call.reject(refusal("ValidationFailed", errors));
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
   await probe.clear();
 
@@ -372,7 +376,7 @@ test("clear removes the message and the field errors", async () => {
   expect(probe.state()).toEqual({ isSending: false, fieldErrors: {}, alertKey: null });
 
   await probe.send();
-  call.resolve(undefined);
+  probe.call.resolve(undefined);
   await expect.element(probe.screen.getByRole("status")).toHaveTextContent(successText);
   await probe.clear();
 
@@ -380,8 +384,7 @@ test("clear removes the message and the field errors", async () => {
 });
 
 test("clear while a call runs keeps the sending text", async () => {
-  const call = heldCall();
-  const probe = await renderProbe({ run: call.run });
+  const probe = await renderProbe();
 
   await probe.send();
   await expect.element(probe.screen.getByRole("status")).toHaveTextContent(sendingText);
@@ -391,19 +394,14 @@ test("clear while a call runs keeps the sending text", async () => {
   expect(probe.state().isSending).toBe(true);
 });
 
-afterEach(() => {
-  window.localStorage.clear();
-});
-
 test("the sending text and a problem follow the language", async () => {
-  const call = heldCall();
-  const probe = await renderProbe({ run: call.run });
+  const probe = await renderProbe();
 
   await probe.send();
   await setLanguage("es");
   await expect.element(probe.screen.getByRole("status")).toHaveTextContent("Enviando…");
 
-  call.reject(new ApiHttpError(500, { status: 500, traceId }));
+  probe.call.reject(new ApiHttpError(500, { status: 500, traceId }));
   await expect
     .element(probe.screen.getByRole("alert"))
     .toHaveTextContent("El servidor no pudo responder. Vuelve a intentarlo.");
