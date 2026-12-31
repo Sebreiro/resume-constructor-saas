@@ -15,6 +15,10 @@ export const ProblemCode = /*#__PURE__*/ zod.enum([
   "LinkInvalid",
   "RateLimited",
   "RequestHeaderMissing",
+  "LastSignInMethod",
+  "PasswordAlreadySet",
+  "GoogleAlreadyConnected",
+  "GoogleSignUpExpired",
 ]);
 
 export type ProblemCode = zod.input<typeof ProblemCode>;

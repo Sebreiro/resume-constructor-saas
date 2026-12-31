@@ -64,6 +64,19 @@ const linkKeys: Readonly<Partial<Record<AccountPage, string>>> = {
 
 const problemCases = pages.flatMap((page) => ProblemCode.options.map((code) => ({ page, code })));
 
+/**
+ * The problem codes of the ways to sign in. No form of the app calls a route that answers one of them yet, so none
+ * has a text of its own.
+ */
+const signInMethodCodes = [
+  "LastSignInMethod",
+  "PasswordAlreadySet",
+  "GoogleAlreadyConnected",
+  "GoogleSignUpExpired",
+] as const satisfies readonly ProblemCode[];
+
+const signInMethodCases = pages.flatMap((page) => signInMethodCodes.map((code) => ({ page, code })));
+
 const traceId = "00-form-texts-trace-03";
 
 /**
@@ -159,6 +172,14 @@ test.for(problemCases)(
     const expected = key === undefined ? { namespace: "common", key: "request.failed" } : { namespace: "account", key };
 
     expect(toFormProblem(problemOf(code), page)).toEqual({ text: expected });
+  },
+);
+
+test.for(signInMethodCases)(
+  "on the page $page a refused request with the code $code shows the failed text",
+  ({ page, code }) => {
+    expect(problemTextKey(code, page)).toBeUndefined();
+    expect(toFormProblem(problemOf(code), page)).toEqual({ text: { namespace: "common", key: "request.failed" } });
   },
 );
 

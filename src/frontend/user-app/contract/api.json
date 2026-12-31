@@ -500,7 +500,11 @@
           "DocumentsChanged",
           "LinkInvalid",
           "RateLimited",
-          "RequestHeaderMissing"
+          "RequestHeaderMissing",
+          "LastSignInMethod",
+          "PasswordAlreadySet",
+          "GoogleAlreadyConnected",
+          "GoogleSignUpExpired"
         ],
         "type": "string"
       },
@@ -535,7 +539,11 @@
               "DocumentsChanged",
               "LinkInvalid",
               "RateLimited",
-              "RequestHeaderMissing"
+              "RequestHeaderMissing",
+              "LastSignInMethod",
+              "PasswordAlreadySet",
+              "GoogleAlreadyConnected",
+              "GoogleSignUpExpired"
             ],
             "type": "string"
           },

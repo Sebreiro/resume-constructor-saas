@@ -16,4 +16,8 @@ export const ProblemCode = {
   LinkInvalid: "LinkInvalid",
   RateLimited: "RateLimited",
   RequestHeaderMissing: "RequestHeaderMissing",
+  LastSignInMethod: "LastSignInMethod",
+  PasswordAlreadySet: "PasswordAlreadySet",
+  GoogleAlreadyConnected: "GoogleAlreadyConnected",
+  GoogleSignUpExpired: "GoogleSignUpExpired",
 } as const;

@@ -111,8 +111,10 @@ const fieldErrorKeys: Readonly<Record<AccountField, Readonly<Record<FieldErrorCo
 
 /**
  * The text of each problem code but the link code, on every page. Every code of the contract has an entry, so a new
- * code fails the type check here until it is decided. A code with `undefined` has no text of its own: a refused
- * request shows its field errors, and a form never meets the other two.
+ * code fails the type check here until it is decided. A code with `undefined` has no text of its own. A refused
+ * request (`ValidationFailed`) shows its field errors, and a form never meets `NotSignedIn` or
+ * `RequestHeaderMissing`. The last four codes belong to the ways to sign in: no form of the app calls a route that
+ * answers one of them yet, so a form that met one would show the failed text.
  */
 const problemKeys: Readonly<Record<Exclude<ProblemCode, "LinkInvalid">, ProblemKey | undefined>> = {
   ValidationFailed: undefined,
@@ -122,6 +124,10 @@ const problemKeys: Readonly<Record<Exclude<ProblemCode, "LinkInvalid">, ProblemK
   DocumentsChanged: "problem.documentsChanged",
   RateLimited: "problem.rateLimited",
   RequestHeaderMissing: undefined,
+  LastSignInMethod: undefined,
+  PasswordAlreadySet: undefined,
+  GoogleAlreadyConnected: undefined,
+  GoogleSignUpExpired: undefined,
 };
 
 /**
