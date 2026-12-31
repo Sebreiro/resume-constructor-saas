@@ -1,20 +1,32 @@
 using System;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace ResumeConstructor.Core.DAL.Persistence;
 
 /// <summary>
-/// The EF Core context of the service. It names no entity itself: every entity of the data access layer has a
-/// mapping class in this assembly, and the context applies them all, so a new entity is added with its mapping
-/// class and a migration. Every <see cref="DateTimeOffset"/> of the model is stored as UTC ticks.
+/// The EF Core context of the service. Every entity of the data access layer has a mapping class in this
+/// assembly, and the context applies them all, so a new entity is added with its mapping class and a migration.
+/// The one entity set the context names is the key ring of ASP.NET Core Data Protection, because the key store of
+/// Data Protection asks its context for it; every other entity is reached through <c>Set</c>. Every
+/// <see cref="DateTimeOffset"/> of the model is stored as UTC ticks.
 /// </summary>
-internal sealed class ResumeDbContext : DbContext
+internal sealed class ResumeDbContext : DbContext, IDataProtectionKeyContext
 {
     /// <summary>Initializes a new instance of the <see cref="ResumeDbContext"/> class.</summary>
     /// <param name="options">The options of the context, which name the database to open.</param>
     public ResumeDbContext(DbContextOptions<ResumeDbContext> options)
             : base(options: options)
     {
+    }
+
+    /// <summary>
+    /// Gets the keys of ASP.NET Core Data Protection, stored in the table <c>data_protection_key</c>. The key
+    /// store of Data Protection reads and writes them here, so every host on the same database has the same keys.
+    /// </summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys
+    {
+        get { return Set<DataProtectionKey>(); }
     }
 
     /// <summary>
