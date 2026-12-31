@@ -286,7 +286,7 @@ const SignUpFields = ({ values, shown, emailRef, passwordRef, consentRef, onChan
           ref={consentRef}
           required
           checked={values.acceptsDocuments}
-          error={lineOf("acceptsDocuments").error}
+          {...lineOf("acceptsDocuments")}
           onChange={(event) => {
             onChange("acceptsDocuments", event.target.checked);
           }}

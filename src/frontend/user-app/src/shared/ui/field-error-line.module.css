@@ -1,0 +1,7 @@
+.line {
+  margin: 4px 0 0;
+  color: var(--red);
+  font-size: 13px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}

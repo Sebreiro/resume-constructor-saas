@@ -259,21 +259,40 @@ test("an error line leaves when its field changes, and the others stay", async (
   expect(invalidCount()).toBe(1);
 });
 
-test("a second failed submit with focus already on the first failed field shows a new alert", async () => {
-  const { email, alert } = await renderSignUp();
+test.for([
+  {
+    name: "the e-mail field of the empty form",
+    field: "email",
+    text: texts.emailRequired,
+    prepare: (): Promise<void> => Promise.resolve(),
+  },
+  {
+    name: "the consent box that is not ticked, under two good fields",
+    field: "consent",
+    text: texts.consentRequired,
+    prepare: (parts: Pick<Parts, "email" | "password" | "consent">) => fill(parts, { tick: false }),
+  },
+] as const)(
+  "a failed submit with focus already on the first failed field shows an alert, and a second one a new alert: $name",
+  async ({ field, text, prepare }) => {
+    const parts = await renderSignUp();
+    const { alert } = parts;
+    await prepare(parts);
 
-  await email.click();
-  await userEvent.keyboard("{Enter}");
-  await expect.element(alert).toHaveTextContent(texts.emailRequired);
-  const [firstAlert] = alert.elements();
-  await userEvent.keyboard("{Enter}");
+    parts[field].element().focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(alert).toHaveTextContent(text);
+    const [firstAlert] = alert.elements();
+    await userEvent.keyboard("{Enter}");
 
-  await expect.poll(() => firstAlert?.isConnected).toBe(false);
-  await expect.element(alert).toHaveTextContent(texts.emailRequired);
-  await expect.element(email).toHaveFocus();
-  expect(alert.elements()).toHaveLength(1);
-  await expectNothingSent();
-});
+    await expect.poll(() => firstAlert?.isConnected).toBe(false);
+    await expect.element(alert).toHaveTextContent(text);
+    await expect.element(parts[field]).toHaveFocus();
+    await expect.element(parts[field]).toHaveAccessibleDescription(text);
+    expect(alert.elements()).toHaveLength(1);
+    await expectNothingSent();
+  },
+);
 
 test("a good form sends one request: the trimmed address, the password as typed, the rest of the body", async () => {
   const onSent = vi.fn<(email: string) => void>();

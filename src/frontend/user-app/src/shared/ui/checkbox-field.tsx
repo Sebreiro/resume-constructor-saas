@@ -1,10 +1,11 @@
 import { useId } from "react";
 import type { ComponentProps, ReactNode } from "react";
 import styles from "./checkbox-field.module.css";
+import { FieldErrorLine } from "./field-error-line";
 
 /**
- * The props of {@link CheckboxField}: its own `children` and `error`, plus every native `<input>` attribute and the
- * `ref`, passed through to the checkbox. The part sets `type` itself.
+ * The props of {@link CheckboxField}: its own `children`, `error` and `errorAlertKey`, plus every native `<input>`
+ * attribute and the `ref`, passed through to the checkbox. The part sets `type` itself.
  */
 export type CheckboxFieldProps = Omit<ComponentProps<"input">, "type" | "children"> & {
   /** The label beside the box: a text that may hold links. */
@@ -12,19 +13,27 @@ export type CheckboxFieldProps = Omit<ComponentProps<"input">, "type" | "childre
 
   /** The text of the error line under the row; the checkbox has no error when absent. */
   readonly error?: string | undefined;
+
+  /**
+   * A number the screen raises on each failed submit. When set, the error line is an `alert` that is a new element
+   * for each number, so it is announced every time; when absent, the error line is no live region.
+   */
+  readonly errorAlertKey?: number | undefined;
 };
 
 /**
  * The shared checkbox field: a native checkbox and, beside it, a label bound to it by its id, which is the passed
  * `id` or a generated one. The label wraps and the box stays beside its first line. A click on the label text
  * ticks the box, and a link inside the label is followed without ticking it, as the browser does for a native label.
- * With an error the box is marked invalid and is described by the error line under the row. The part adds a passed
+ * With an error the box is marked invalid and is described by the error line under the row. The error line is the
+ * one of the shared text field, with the same alert rule: it is an alert only with an alert key, which a screen
+ * sets when keyboard focus is already on the box, where no focus move would read the line. The part adds a passed
  * `className` to the checkbox after its own.
  *
- * @param props - The label, the error and the native checkbox attributes.
+ * @param props - The label, the error, the alert key and the native checkbox attributes.
  * @returns The field: the row of the box and its label, and the error line under it.
  */
-export const CheckboxField = ({ children, error, id, className, ...native }: CheckboxFieldProps) => {
+export const CheckboxField = ({ children, error, errorAlertKey, id, className, ...native }: CheckboxFieldProps) => {
   const generatedId = useId();
   const boxId = id ?? generatedId;
   const errorId = error === undefined ? undefined : `${boxId}-error`;
@@ -45,11 +54,7 @@ export const CheckboxField = ({ children, error, id, className, ...native }: Che
           {children}
         </label>
       </div>
-      {error === undefined ? null : (
-        <p id={errorId} className={styles["error"]}>
-          {error}
-        </p>
-      )}
+      <FieldErrorLine id={errorId} text={error} alertKey={errorAlertKey} />
     </div>
   );
 };

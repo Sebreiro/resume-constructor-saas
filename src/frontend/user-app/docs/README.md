@@ -64,7 +64,9 @@ imports only that file.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.
 - `src/shared/ui/`: the shared controls: the buttons (`Button`, `PrimaryButton`), the form fields (`TextField`,
   `PasswordField` with "Show password", `CheckboxField`), the message of a form (`FormMessage`), the link
-  (`TextLink`) and the title of a page (`PageTitle`, which the focus rule of the shell moves focus to).
+  (`TextLink`) and the title of a page (`PageTitle`, which the focus rule of the shell moves focus to). The error
+  line of a field is one part inside the module (`field-error-line.tsx`), so the text field and the checkbox field
+  follow the same alert rule: the line is an alert only when the screen passes an alert key.
 - `src/shared/i18n/`: the interface texts. It holds the translation files
   (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
   module that imports the translation library.
