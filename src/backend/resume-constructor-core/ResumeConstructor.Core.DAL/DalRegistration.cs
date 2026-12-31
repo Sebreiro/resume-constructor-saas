@@ -24,14 +24,15 @@ public static class DalRegistration
     /// queue is the queue port on the factory of the context, one for the whole host. The accounts are
     /// Identity's user manager with its EF Core stores on that context, its default token providers and the
     /// token provider of the reset link, with the numbers of the section <c>Account</c> of the settings, which
-    /// are checked when the host starts, and the account port on that user manager, one per request. Of Identity
-    /// nothing else is added: no roles, no sign-in manager, no cookie scheme and no endpoint. The key ring is
-    /// ASP.NET Core Data Protection with the application name <c>resume-constructor</c> and its keys in the
-    /// database, so every host on the same database reads what another one protected. The accounts and the key
-    /// ring are added after the step that migrates the database, because hosted services start in the order
-    /// they were added and the key table has to exist before Data Protection reads it. The setting
-    /// <c>Database:Path</c> is read once, here. A relative path is resolved against the content root. A value
-    /// that is empty or only white space is a missing setting, not a path.
+    /// are checked when the host starts, and the three account ports on that user manager, each one per request:
+    /// the account port, the sign-in port, which checks a password, and the link port, which uses the token of a
+    /// verification link or of a reset link. Of Identity nothing else is added: no roles, no sign-in manager, no
+    /// cookie scheme and no endpoint. The key ring is ASP.NET Core Data Protection with the application name
+    /// <c>resume-constructor</c> and its keys in the database, so every host on the same database reads what
+    /// another one protected. The accounts and the key ring are added after the step that migrates the database,
+    /// because hosted services start in the order they were added and the key table has to exist before Data
+    /// Protection reads it. The setting <c>Database:Path</c> is read once, here. A relative path is resolved
+    /// against the content root. A value that is empty or only white space is a missing setting, not a path.
     /// </summary>
     /// <param name="services">The service collection to add the data access layer's services to.</param>
     /// <param name="configuration">The configuration of the host, which holds the path of the database file.</param>
