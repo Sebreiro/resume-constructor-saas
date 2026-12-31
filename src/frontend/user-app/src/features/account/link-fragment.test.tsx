@@ -18,12 +18,6 @@ const noLinkText = "no link";
 const rerenderLabel = "Render again";
 
 /**
- * How long a test waits before it says that nothing moved, so a move the hook should not have made would have
- * reached the router.
- */
-const settleMs = 100;
-
-/**
  * The props of {@link LinkProbe}.
  */
 interface LinkProbeProps {
@@ -92,10 +86,17 @@ const renderProbeWithLink = async () => {
   return probe;
 };
 
-const settle = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, settleMs);
-  });
+/**
+ * Renders the probe again by its button and waits for the new render. Every effect of the render before it has run
+ * by then, so a move the hook made is known to the listener of the history.
+ *
+ * @param screen - The page.
+ * @returns A promise that settles when the page was rendered again.
+ */
+const renderAgain = async ({ screen }: Awaited<ReturnType<typeof renderProbe>>): Promise<void> => {
+  await screen.getByRole("button", { name: rerenderLabel }).click();
+  await expect.element(screen.getByText("rendered again 1 times", { exact: true })).toBeVisible();
+};
 
 test("a fragment with an id and a token gives both", () => {
   expect(readLinkFragment(`id=${accountId}&token=${token}`)).toEqual({ accountId, token });
@@ -136,12 +137,11 @@ test("the hook gives the values and the address bar has no fragment afterwards",
 });
 
 test("the hook keeps the values after the fragment is gone", async () => {
-  const { screen } = await renderProbeWithLink();
+  const probe = await renderProbeWithLink();
 
-  await screen.getByRole("button", { name: rerenderLabel }).click();
+  await renderAgain(probe);
 
-  await expect.element(screen.getByText("rendered again 1 times", { exact: true })).toBeVisible();
-  await expect.element(screen.getByText(`id ${accountId} token ${token}`, { exact: true })).toBeVisible();
+  await expect.element(probe.screen.getByText(`id ${accountId} token ${token}`, { exact: true })).toBeVisible();
 });
 
 test("the removal replaces the history entry", async () => {
@@ -151,20 +151,22 @@ test("the removal replaces the history entry", async () => {
   expect(router.history.length).toBe(1);
 
   router.history.back();
-  await settle();
 
+  await expect.poll(() => onMove.mock.calls.at(-1)).toEqual(["BACK"]);
   expect(router.history.location.href).toBe(pagePath);
   expect(router.state.location.hash).toBe("");
 });
 
 test("with no fragment the hook gives nothing and moves nothing", async () => {
-  const { screen, router, onMove } = await renderProbe("");
+  const probe = await renderProbe("");
+  const { screen, router, onMove } = probe;
 
   await expect.element(screen.getByText(noLinkText, { exact: true })).toBeVisible();
-  await settle();
+  await renderAgain(probe);
 
   expect(onMove).not.toHaveBeenCalled();
   expect(router.state.location.href).toBe(pagePath);
+  expect(router.history.length).toBe(1);
 });
 
 test("a fragment that is no link is removed too, and gives nothing", async () => {

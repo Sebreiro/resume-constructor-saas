@@ -84,10 +84,10 @@ const openForm = async () => {
 
   return {
     ...rendered,
+    alerts: () => screen.getByRole("alert").elements(),
     field: screen.getByLabelText(texts.fieldLabel, { exact: true }),
     button: screen.getByRole("button", { name: texts.submit }),
     form: page.elementLocator(screen.container.querySelector("form") ?? screen.container),
-    alerts: () => [...screen.container.querySelectorAll("[role='alert']")],
   };
 };
 
@@ -348,7 +348,7 @@ test("success shows the done view when the session was asked again", async () =>
   await expect.element(screen.getByText(texts.doneText, { exact: true })).toBeVisible();
   expect(sessionOf(form)).toEqual({ state: "SignedOut" });
   expect(screen.container.querySelector("form")).toBeNull();
-  expect(screen.container.querySelectorAll("[role='alert']")).toHaveLength(0);
+  expect(form.alerts()).toHaveLength(0);
 
   await screen.getByRole("link", { name: texts.goToSignIn, exact: true }).click();
 
