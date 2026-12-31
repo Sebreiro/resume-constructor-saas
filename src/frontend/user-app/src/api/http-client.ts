@@ -1,4 +1,5 @@
 import { isNetworkError, isTimeoutError } from "ky";
+import { omit } from "zod/mini";
 import type { ZodMiniType, core } from "zod/mini";
 import { ApiHttpError, ApiNetworkError, ApiTimeoutError, ApiValidationError } from "./errors";
 import type { ApiProblemDetails } from "./errors";
@@ -13,8 +14,12 @@ import type { Transport } from "./transport";
  * @typeParam T - The type of the success body.
  */
 export type HttpClientOptions<T> = RequestInit & {
-  /** The generated schema of the 2xx body; an operation without one must answer with an empty body. */
-  schema?: ZodMiniType<T>;
+  /**
+   * The generated schema of the 2xx body; an operation without one must answer with an empty body. A schema of any
+   * body is accepted too, because a generated call with an empty answer passes on request options that are typed
+   * for any call.
+   */
+  schema?: ZodMiniType<T> | ZodMiniType;
 };
 
 const acceptedMediaTypes = "application/json, application/problem+json";
@@ -41,16 +46,22 @@ const parseJson = (text: string): { ok: true; value: unknown } | { ok: false } =
   }
 };
 
+const problemWithoutCodes = omit(ProblemDetails, { code: true, errors: true });
+
 const readProblem = (text: string): ApiProblemDetails | undefined => {
   const json = parseJson(text);
   if (!json.ok) {
     return undefined;
   }
-  const result = ProblemDetails.safeParse(json.value);
-  return result.success ? result.data : undefined;
+  const whole = ProblemDetails.safeParse(json.value);
+  if (whole.success) {
+    return whole.data;
+  }
+  const known = problemWithoutCodes.safeParse(json.value);
+  return known.success ? known.data : undefined;
 };
 
-const validateBody = <T>(text: string, schema: ZodMiniType<T> | undefined): T => {
+const validateBody = <T>(text: string, schema: ZodMiniType<T> | ZodMiniType | undefined): T => {
   if (schema === undefined) {
     if (text.length > 0) {
       throw new ApiValidationError([unexpectedBodyIssue(text)]);
@@ -65,7 +76,7 @@ const validateBody = <T>(text: string, schema: ZodMiniType<T> | undefined): T =>
   if (!result.success) {
     throw new ApiValidationError(result.error.issues);
   }
-  return result.data;
+  return result.data as T;
 };
 
 const toRequestError = (error: unknown, signal: AbortSignal): unknown => {
@@ -125,7 +136,9 @@ export const createHttpClient =
 
 /**
  * The orval mutator: every generated request goes through it. It sends the request through the transport seam and
- * throws one of the api module's errors: {@link ApiHttpError} on a status outside 2xx, {@link ApiValidationError} when
+ * throws one of the api module's errors: {@link ApiHttpError} on a status outside 2xx, with the problem body read
+ * through the generated schema, and read again without its code and its field errors when the app's copy of the
+ * contract does not know one of them, so the trace id is kept; {@link ApiValidationError} when
  * a 2xx body does not match the generated schema, {@link ApiNetworkError} when no response arrives and
  * {@link ApiTimeoutError} when the transport times out. An abort rejects with the abort reason unchanged, so a
  * cancelled query is never reported as a failure. It is written as a function with its own parameters, because orval
