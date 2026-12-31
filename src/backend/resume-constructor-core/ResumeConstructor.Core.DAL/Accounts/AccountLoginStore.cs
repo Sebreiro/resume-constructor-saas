@@ -118,18 +118,45 @@ internal sealed class AccountLoginStore : IAccountLoginStore
     }
 
     /// <inheritdoc />
-    public Task<LoginChangeResultDto> AddPasswordAsync(
+    /// <remarks>
+    /// The user manager refuses a second password itself, and stores the hash and a new security stamp in one
+    /// write. Identity checks no rule of a password here, because the caller does; it refuses only a password
+    /// that is empty or white space.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// Identity did not store the password for a reason other than a password the account already has, such as
+    /// an empty password, or five tries in a row were beaten by other requests. The message holds the error
+    /// codes of Identity and nothing of the account or the password.
+    /// </exception>
+    public async Task<LoginChangeResultDto> AddPasswordAsync(
             Guid accountId,
             string password,
             CancellationToken cancellationToken)
     {
-        return Task.FromResult(result: Answer(outcome: LoginChangeOutcome.Unknown));
+        return await ChangeAsync(
+                accountId: accountId,
+                attempt: account => SetPasswordAsync(account: account, password: password),
+                action: SetPasswordAction,
+                cancellationToken: cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task<LoginChangeResultDto> RemovePasswordAsync(Guid accountId, CancellationToken cancellationToken)
+    /// <remarks>
+    /// The other way in that is asked for is a link of <see cref="AccountLoginProviders.Google"/>, the one
+    /// provider a visitor can sign in with. The user manager removes the hash and renews the security stamp in
+    /// one write.
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// Identity did not store the removal, or five tries in a row were beaten by other requests. The message
+    /// holds the error codes of Identity and nothing of the account.
+    /// </exception>
+    public async Task<LoginChangeResultDto> RemovePasswordAsync(Guid accountId, CancellationToken cancellationToken)
     {
-        return Task.FromResult(result: Answer(outcome: LoginChangeOutcome.Unknown));
+        return await ChangeAsync(
+                accountId: accountId,
+                attempt: ClearPasswordAsync,
+                action: ClearPasswordAction,
+                cancellationToken: cancellationToken);
     }
 
     /// <summary>
@@ -139,6 +166,8 @@ internal sealed class AccountLoginStore : IAccountLoginStore
 
     private const string LinkAction = "store the link of the account";
     private const string UnlinkAction = "remove the link of the account";
+    private const string SetPasswordAction = "store the password of the account";
+    private const string ClearPasswordAction = "remove the password of the account";
 
     private readonly ResumeDbContext _context;
     private readonly UserManager<Account> _userManager;
@@ -153,9 +182,12 @@ internal sealed class AccountLoginStore : IAccountLoginStore
         return error.Code is nameof(IdentityErrorDescriber.ConcurrencyFailure);
     }
 
-    private static bool IsLoginOfAnotherAccount(IdentityError error)
+    private static bool HasError(IdentityResult result, string code)
     {
-        return error.Code is nameof(IdentityErrorDescriber.LoginAlreadyAssociated);
+        return result.Errors.Any(predicate: error => string.Equals(
+                a: error.Code,
+                b: code,
+                comparisonType: StringComparison.Ordinal));
     }
 
     private static InvalidOperationException Refused(string action, IdentityResult result)
@@ -181,9 +213,14 @@ internal sealed class AccountLoginStore : IAccountLoginStore
             return null;
         }
 
-        if (result.Errors.Any(predicate: IsLoginOfAnotherAccount))
+        if (HasError(result: result, code: nameof(IdentityErrorDescriber.LoginAlreadyAssociated)))
         {
             return LoginChangeOutcome.KeyInUse;
+        }
+
+        if (HasError(result: result, code: nameof(IdentityErrorDescriber.UserAlreadyHasPassword)))
+        {
+            return LoginChangeOutcome.PasswordAlreadySet;
         }
 
         throw Refused(action: action, result: result);
@@ -259,6 +296,36 @@ internal sealed class AccountLoginStore : IAccountLoginStore
                 loginProvider: provider,
                 providerKey: providerKey);
         return ToOutcome(result: result, action: UnlinkAction);
+    }
+
+    /// <summary>
+    /// One try to give an account a password. The user manager judges it: it refuses an account that has a
+    /// password, and a password that is empty or white space.
+    /// </summary>
+    private async Task<LoginChangeOutcome?> SetPasswordAsync(Account account, string password)
+    {
+        IdentityResult result = await _userManager.AddPasswordAsync(user: account, password: password);
+        return ToOutcome(result: result, action: SetPasswordAction);
+    }
+
+    /// <summary>
+    /// One try to remove the password of an account: refused when the account, as it was read, has no password
+    /// or no link of Google; otherwise the user manager removes the hash and renews the security stamp.
+    /// </summary>
+    private async Task<LoginChangeOutcome?> ClearPasswordAsync(Account account)
+    {
+        if (!await _userManager.HasPasswordAsync(user: account))
+        {
+            return LoginChangeOutcome.PasswordNotSet;
+        }
+
+        if (await FindProviderKeyAsync(account: account, provider: AccountLoginProviders.Google) is null)
+        {
+            return LoginChangeOutcome.WouldLeaveNoWayIn;
+        }
+
+        IdentityResult result = await _userManager.RemovePasswordAsync(user: account);
+        return ToOutcome(result: result, action: ClearPasswordAction);
     }
 
     /// <summary>
