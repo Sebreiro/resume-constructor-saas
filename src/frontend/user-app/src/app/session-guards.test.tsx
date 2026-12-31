@@ -2,7 +2,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { applyAccountMock, resetMockScenarios, sessionQueryOptions } from "@/api";
+import { ApiHttpError, applyAccountMock, resetMockScenarios, sessionQueryOptions } from "@/api";
 import type { AccountSessionMock } from "@/api";
 import { App } from "./app";
 import { queryClient } from "./query-client";
@@ -64,6 +64,21 @@ const pathAfterWait = async (): Promise<string> => {
     setTimeout(resolve, arrivalMs);
   });
   return pathNow();
+};
+
+/**
+ * Fails a query of the app's query client with a 401 that has no problem code, as a request does after the session
+ * ended on the server.
+ *
+ * @returns A promise that settles when the query has failed.
+ */
+const loseSession = async (): Promise<void> => {
+  const request = queryClient.query({
+    queryKey: ["a request of a lost session"],
+    queryFn: () => Promise.reject(new ApiHttpError(401, undefined)),
+  });
+
+  await expect(request).rejects.toMatchObject({ status: 401, code: undefined });
 };
 
 test("a visitor on /account sees the title and the checking line, then the sign-in page", async () => {
@@ -194,4 +209,32 @@ test.for(
   expect(await pathAfterWait()).toBe(address);
   await expect.element(main.getByRole("heading", { level: 1 })).toBeVisible();
   expect(answer.state).toBe(session === "signed-in" ? "SignedIn" : "SignedOut");
+});
+
+test("while a lost session is asked again, the account page keeps the address and shows no checking line", async () => {
+  const main = await openApp("signed-in", "/account");
+  await expect.element(main.getByText(mockAddress, { exact: true })).toBeVisible();
+  await applyAccountMock({ session: "loading" });
+
+  await loseSession();
+
+  await expect.poll(() => queryClient.getQueryState(sessionKey)?.fetchStatus).toBe("fetching");
+  await expect.element(main.getByText(mockAddress, { exact: true })).toBeVisible();
+  expect(main.getByText(/Checking/u).elements()).toHaveLength(0);
+  expect(main.getByRole("status").elements()).toHaveLength(0);
+  expect(pathNow()).toBe("/account");
+});
+
+test("when the new answer says signed out on /account, the sign-in page shows, and no message", async () => {
+  const main = await openApp("signed-in", "/account");
+  await expect.element(main.getByText(mockAddress, { exact: true })).toBeVisible();
+  await applyAccountMock({ session: "signed-out" });
+
+  await loseSession();
+
+  await expect.element(titleOf(signInTitle)).toBeVisible();
+  expect(pathNow()).toBe("/sign-in");
+  expect(router.state.location.search).toEqual({ returnTo: "/account" });
+  expect(main.getByRole("alert").elements()).toHaveLength(0);
+  expect(main.getByRole("status").element().textContent).toBe("");
 });
