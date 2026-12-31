@@ -251,7 +251,6 @@ test("a long password is sent whole and never shown on the page", async () => {
 requestTests({ operation: "signIn", start: signIn });
 
 test("after a successful sign-in the session data is signed in and the page shows no success text", async () => {
-  await applyAccountMock({ session: "signed-in" });
   const { queryClient, form, statusElement, alertTexts } = await signIn();
 
   await expect
@@ -263,7 +262,6 @@ test("after a successful sign-in the session data is signed in and the page show
 });
 
 test("after a successful sign-in and the leave of the page, no call of the page keeps the password", async () => {
-  await applyAccountMock({ session: "signed-in" });
   const { screen, queryClient } = await signIn();
   await expect.poll(() => sessionOf(queryClient)).toMatchObject({ state: "SignedIn" });
 

@@ -101,7 +101,6 @@ test("after signing in there, the user is on /account and sees the address", asy
   const main = await openApp("signed-out", "/account");
   await expect.element(titleOf(signInTitle)).toBeVisible();
   expect(router.state.location.search).toEqual({ returnTo: "/account" });
-  await applyAccountMock({ session: "signed-in" });
 
   await main.getByRole("textbox", { name: emailLabel }).fill(mockAddress);
   await main.getByLabelText(passwordLabel, { exact: true }).fill("the password of Ada");

@@ -215,7 +215,6 @@ test("after sign-in on the sign-in page the header shows 'Account' and 'Sign out
   await expect.element(nav.getByRole("link", { name: "Sign up", exact: true })).toBeVisible();
   const address = window.location.href;
   const form = page.getByRole("main");
-  await applyAccountMock({ session: "signed-in" });
 
   await form.getByRole("textbox", { name: "E-mail address" }).fill("ada@example.test");
   await form.getByLabelText("Password", { exact: true }).fill("the password of Ada");

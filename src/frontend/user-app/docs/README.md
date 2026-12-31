@@ -89,7 +89,9 @@ imports only that file.
     success, and a sign-out sets the session to signed out.
   - The account mocks are for the component tests only: `applyAccountMock` sets what the session route and each
     account call answer, `sentAccountRequests` lists the calls the app sent with their bodies, and with no mock
-    applied the session is signed out and every call answers success.
+    applied the session is signed out and every call answers success. The session route follows the calls as the
+    server does: an accepted sign-in makes it answer signed in, and an accepted sign-out or password reset makes it
+    answer signed out. So a test of a sign-in sets no session answer after the page is on the screen.
 - `contract/`: the OpenAPI contract the client and the mocks are generated from. It holds `api.json`, the committed
   copy of the contract the backend publishes, written by `pnpm run contract:write`.
 - `public-dev/`: the MSW service worker script, served only to the component tests. The dev server and the

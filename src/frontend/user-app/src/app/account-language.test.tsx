@@ -140,7 +140,6 @@ test("a sign-in through the form brings the account's language to a browser with
   await expectPageIn("es", "visitorLink");
   await router.navigate({ to: "/sign-in" });
   const form = page.getByRole("main");
-  await applyAccountMock({ session: "signed-in" });
 
   await form.getByRole("textbox", { name: "Correo electrónico" }).fill("ada@example.test");
   await form.getByLabelText("Contraseña", { exact: true }).fill("the password of Ada");

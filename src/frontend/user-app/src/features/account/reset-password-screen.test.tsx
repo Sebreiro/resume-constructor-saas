@@ -340,7 +340,6 @@ test("success shows the done view when the session was asked again", async () =>
   const { screen, queryClient, field } = form;
   await queryClient.query(sessionQueryOptions());
   expect(sessionOf(form)).toEqual({ state: "SignedIn", email: "ada@example.test", language: "en" });
-  await applyAccountMock({ session: "signed-out" });
 
   await submitPassword(field, goodPassword);
 

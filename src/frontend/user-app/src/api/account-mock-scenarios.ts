@@ -28,6 +28,11 @@ export type AccountOperationName = (typeof accountOperationNames)[number];
  * For component tests only. What the session route answers: `signed-in` answers {@link signedInSession},
  * `signed-out` answers {@link signedOutSession}, `loading` holds the request until the mocks are reset, and `failed`
  * answers {@link failedAccountProblem} with the status 500.
+ *
+ * The session follows the calls, as it does on the server: a sign-in that answers `ok` turns `signed-out` into
+ * `signed-in`, and a sign-out or a password reset that answers `ok` turns `signed-in` into `signed-out`. So a test
+ * of a sign-in sets no session answer after the page is on the screen. A call with any other answer changes
+ * nothing, and `loading` and `failed` stay as the test set them.
  */
 export type AccountSessionMock = "signed-in" | "signed-out" | "loading" | "failed";
 
@@ -56,8 +61,9 @@ export type AccountCallAnswer =
   | readonly ApiFieldError[];
 
 /**
- * For component tests only. The state of the account API for a test: what the session route answers and what each
- * named call answers. A member that is left out keeps what was in place before.
+ * For component tests only. The state of the account API for a test: what the session route answers from now on,
+ * until an accepted call or a later mock changes it, and what each named call answers. A member that is left out
+ * keeps what was in place before.
  */
 export interface AccountMock {
   /** What the session route answers. */
@@ -156,6 +162,26 @@ type CallHandlerFactory = (onRequest?: (info: { readonly request: Request }) => 
 
 type RefusingAnswer = Exclude<AccountCallAnswer, "ok" | "loading">;
 
+/**
+ * How an accepted call changes what the session route answers: from the one state to the other, and nothing from
+ * any other state. A call that is not in the list never changes the session.
+ */
+const sessionChanges: Readonly<
+  Partial<Record<AccountOperationName, { readonly from: AccountSessionMock; readonly to: AccountSessionMock }>>
+> = {
+  signIn: { from: "signed-out", to: "signed-in" },
+  signOut: { from: "signed-in", to: "signed-out" },
+  resetPassword: { from: "signed-in", to: "signed-out" },
+};
+
+const firstSession: AccountSessionMock = "signed-out";
+
+/**
+ * What the session route answers now. The one handler of the session route reads it when a request arrives, so a
+ * call the mock worker accepted changes the answer of the next session request with no new handler.
+ */
+let sessionNow: AccountSessionMock = firstSession;
+
 const sentRequests: SentAccountRequest[] = [];
 
 const openRequests = new Set<() => void>();
@@ -188,11 +214,25 @@ export const releaseHeldAccountRequests = (): void => {
 export const recordedAccountRequests = (): readonly SentAccountRequest[] => [...sentRequests];
 
 /**
- * For component tests only. Empties the list of the sent account calls and answers every held account request.
+ * For component tests only. Empties the list of the sent account calls, answers every held account request and
+ * makes the session route answer signed out again.
  */
 export const resetAccountMockState = (): void => {
   sentRequests.length = 0;
+  sessionNow = firstSession;
   releaseHeldAccountRequests();
+};
+
+/**
+ * Changes what the session route answers after a call the mock worker accepted, as {@link sessionChanges} says.
+ *
+ * @param operation - The accepted call.
+ */
+const followAcceptedCall = (operation: AccountOperationName): void => {
+  const change = sessionChanges[operation];
+  if (change?.from === sessionNow) {
+    sessionNow = change.to;
+  }
 };
 
 const record = async (operation: AccountOperationName, request: Request): Promise<void> => {
@@ -254,7 +294,9 @@ const callHandlerFactories = (
 /**
  * Builds the handler of one call. The generated handler always answers 204, so `ok` and `loading` use it with a
  * function that runs before its answer, and every other answer is a handler of its own on the generated handler's
- * method and path. Either way the call is written down before it is answered.
+ * method and path. Either way the call is written down before it is answered. A call that answers `ok` also changes
+ * what the session route answers, before its own answer leaves; a held call changes nothing, because it is answered
+ * only when the mocks are reset.
  *
  * @param tools - MSW and the generated account mocks.
  * @param operation - The call.
@@ -268,7 +310,9 @@ const callHandler = (tools: MockTools, operation: AccountOperationName, answer: 
       await record(operation, request);
       if (answer === "loading") {
         await holdUntilReleased();
+        return;
       }
+      followAcceptedCall(operation);
     });
   }
   const { method, path } = generatedHandler().info;
@@ -279,25 +323,31 @@ const callHandler = (tools: MockTools, operation: AccountOperationName, answer: 
   });
 };
 
-const sessionHandler = (tools: MockTools, session: AccountSessionMock): HttpHandler => {
-  const { getGetSessionMockHandler } = tools.generated;
-  if (session === "failed") {
-    return tools.http.get(getGetSessionMockHandler().info.path, () => problemResponse(tools, failedAccountProblem));
-  }
-  if (session === "loading") {
-    return getGetSessionMockHandler(async () => {
+/**
+ * Builds the handler of the session route. It answers what the session is when the request arrives, and not what
+ * it was when the handler was built, so one handler serves every session a test sets and every change an accepted
+ * call makes.
+ *
+ * @param tools - MSW and the generated account mocks.
+ * @returns The handler.
+ */
+const sessionHandler = (tools: MockTools): HttpHandler =>
+  tools.http.get(tools.generated.getGetSessionMockHandler().info.path, async () => {
+    const session = sessionNow;
+    if (session === "failed") {
+      return problemResponse(tools, failedAccountProblem);
+    }
+    if (session === "loading") {
       await holdUntilReleased();
-      return signedOutSession;
-    });
-  }
-  return getGetSessionMockHandler(session === "signed-in" ? signedInSession : signedOutSession);
-};
+    }
+    return tools.HttpResponse.json(session === "signed-in" ? signedInSession : signedOutSession, { status: 200 });
+  });
 
 /**
- * For component tests only. Builds the MSW handlers of an account mock: one for the session route when the mock
- * names a session, and one for each call it names. A call or a session the mock leaves out gets no handler, so the
- * handler that was in place before keeps answering. MSW and the generated mocks are loaded with dynamic imports, so
- * the production bundle carries no mock code.
+ * For component tests only. Puts an account mock in place and builds its MSW handlers: one for the session route
+ * when the mock names a session, and one for each call it names. A session the mock names is what the session route
+ * answers from then on; a call or a session the mock leaves out gets no handler and keeps what was in place before.
+ * MSW and the generated mocks are loaded with dynamic imports, so the production bundle carries no mock code.
  *
  * @param mock - The state of the account API.
  * @returns The handlers, the session's first.
@@ -308,7 +358,8 @@ export const createAccountMockHandlers = async (mock: AccountMock): Promise<read
     import("msw"),
   ]);
   const tools: MockTools = { HttpResponse, http, generated };
-  const sessionHandlers = mock.session === undefined ? [] : [sessionHandler(tools, mock.session)];
+  sessionNow = mock.session ?? sessionNow;
+  const sessionHandlers = mock.session === undefined ? [] : [sessionHandler(tools)];
   const callHandlers = accountOperationNames.flatMap((operation) => {
     const answer = mock.calls?.[operation];
     return answer === undefined ? [] : [callHandler(tools, operation, answer)];

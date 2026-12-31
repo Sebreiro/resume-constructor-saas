@@ -74,6 +74,16 @@ const send = (operation: AccountOperationName, body?: unknown): Promise<Response
     : fetch(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 };
 
+/**
+ * Sends one account call with the body a test does not care about: none for the sign-out, which has none, and the
+ * credentials for every other call.
+ *
+ * @param operation - The operation to call.
+ * @returns What the mock worker answered.
+ */
+const call = (operation: AccountOperationName): Promise<Answer> =>
+  answerOf(send(operation, operation === "signOut" ? undefined : credentials));
+
 const askSession = (): Promise<Answer> => answerOf(fetch("/api/account/session"));
 
 /**
@@ -112,7 +122,7 @@ test("with no mock applied the session is signed out", async () => {
 });
 
 test.each(accountOperationNames)("with no mock applied %s answers success with no body", async (operation) => {
-  const answer = await answerOf(send(operation, operation === "signOut" ? undefined : credentials));
+  const answer = await call(operation);
 
   expect(answer).toMatchObject({ status: 204, body: undefined });
 });
@@ -157,6 +167,68 @@ test("the failed session mock answers a 500 problem with a trace id", async () =
   });
   expect(failedAccountProblem.traceId.trim()).not.toBe("");
   expect(failedAccountProblem).not.toHaveProperty("code");
+});
+
+test("an accepted sign-in makes the session route answer signed in, as the server does", async () => {
+  const before = await askSession();
+  await send("signIn", credentials);
+
+  const after = await askSession();
+
+  expect(before.body).toStrictEqual(signedOutSession);
+  expect(after).toMatchObject({ status: 200, body: signedInSession });
+});
+
+test.each(["signOut", "resetPassword"] as const)(
+  "an accepted %s makes the session route answer signed out",
+  async (operation) => {
+    await applyAccountMock({ session: "signed-in" });
+    await call(operation);
+
+    await expect(askSession()).resolves.toMatchObject({ status: 200, body: signedOutSession });
+  },
+);
+
+test.each([
+  { session: "signed-out", operation: "signIn", answer: "InvalidCredentials", body: signedOutSession },
+  { session: "signed-out", operation: "signIn", answer: "failed", body: signedOutSession },
+  { session: "signed-out", operation: "signIn", answer: "offline", body: signedOutSession },
+  { session: "signed-out", operation: "signIn", answer: "invalid-response", body: signedOutSession },
+  { session: "signed-in", operation: "signOut", answer: "failed", body: signedInSession },
+  { session: "signed-in", operation: "resetPassword", answer: "LinkInvalid", body: signedInSession },
+  { session: "signed-in", operation: "signIn", answer: "ok", body: signedInSession },
+  { session: "signed-out", operation: "signOut", answer: "ok", body: signedOutSession },
+  { session: "signed-out", operation: "signUp", answer: "ok", body: signedOutSession },
+  { session: "signed-in", operation: "setLanguage", answer: "ok", body: signedInSession },
+] as const)(
+  "a $operation that answers $answer leaves the session route $session",
+  async ({ session, operation, answer, body }) => {
+    await applyAccountMock({ session, calls: { [operation]: answer } });
+    await call(operation);
+
+    await expect(askSession()).resolves.toMatchObject({ status: 200, body });
+  },
+);
+
+test("a session route that fails keeps failing after an accepted sign-in", async () => {
+  await applyAccountMock({ session: "failed" });
+  await send("signIn", credentials);
+
+  await expect(askSession()).resolves.toMatchObject({ status: 500, body: failedAccountProblem });
+});
+
+test.each<{ readonly name: string; readonly undo: () => unknown }>([
+  { name: "the reset", undo: resetMockScenarios },
+  { name: "a later session mock", undo: () => applyAccountMock({ session: "signed-out" }) },
+])("$name brings the session route back to signed out after an accepted sign-in", async ({ undo }) => {
+  await send("signIn", credentials);
+  const afterSignIn = await askSession();
+
+  await undo();
+  const afterUndo = await askSession();
+
+  expect(afterSignIn.body).toStrictEqual(signedInSession);
+  expect(afterUndo).toMatchObject({ status: 200, body: signedOutSession });
 });
 
 test.each([
