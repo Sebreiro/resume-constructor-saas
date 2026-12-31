@@ -76,6 +76,8 @@ How to read an entry:
 | 58 | 2 | decision | Should `429` on verify-email and reset-password, and `413` for a body over 16384 bytes, be named in the published contract, and should the link routes and the body cap get settings of their own? | Not in the contract; the pages show the general failed text. The link routes reuse the limits of the routes that send the links; the cap is a constant | small |
 | 59 | 2 | decision | The mail worker sends at most 20 e-mails per pass, nothing caps the e-mails to one account per hour or day, and a region language code such as `es-419` gets the English e-mail. Change before real sending? | Left as is until a real mail provider is chosen | medium |
 | 60 | 2 | decision | A reset or verification link stays in the browser's history list after use (the token is single use and short-lived). Is more wanted? | See the frontend review; nothing more unless its fix is contained | small |
+| 61 | 2 | decision | After 'Use another address' the sign-up form comes back with the consent box still ticked. Should it come back unticked? | It stays ticked: the visitor already agreed in this visit. A test pins it | small |
+| 62 | 2 | check | The UI review left nine minor findings and a list of what only a person or a screen reader can judge (`02-UI-REVIEW.md`): among them the trace id missing when a coded problem shows the general failed text, and whether the 'link does not work' alert is announced at first paint. Which should be fixed? | None fixed; the one major finding (the sent text of the inbox view ran across the page) is fixed | small |
 
 ## Answered
 

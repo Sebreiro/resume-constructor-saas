@@ -29,6 +29,10 @@
   overflow-wrap: anywhere;
 }
 
+.actions {
+  max-width: 560px;
+}
+
 .buttons {
   display: flex;
   flex-wrap: wrap;

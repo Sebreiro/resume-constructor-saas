@@ -131,19 +131,21 @@ export const InboxView = ({ address, kind, sendAgain, onOtherAddress }: InboxVie
       <PageTitle>{t("inbox.title")}</PageTitle>
       <p className={styles["text"]}>{t(text, { email: address })}</p>
       <p className={styles["help"]}>{t("inbox.help")}</p>
-      <div className={styles["buttons"]} aria-busy={isSending}>
-        <Button variant="tonal" aria-disabled={isSending} onClick={askAgain}>
-          {t("inbox.sendAgain")}
-        </Button>
-        <Button variant="tonal" onClick={onOtherAddress}>
-          {t("inbox.otherAddress")}
-        </Button>
-      </div>
-      <FormMessage {...message} />
-      <div className={styles["links"]}>
-        <Link to="/sign-in" className={textLinkClassName()}>
-          {t("link.goToSignIn")}
-        </Link>
+      <div className={styles["actions"]}>
+        <div className={styles["buttons"]} aria-busy={isSending}>
+          <Button variant="tonal" aria-disabled={isSending} onClick={askAgain}>
+            {t("inbox.sendAgain")}
+          </Button>
+          <Button variant="tonal" onClick={onOtherAddress}>
+            {t("inbox.otherAddress")}
+          </Button>
+        </div>
+        <FormMessage {...message} />
+        <div className={styles["links"]}>
+          <Link to="/sign-in" className={textLinkClassName()}>
+            {t("link.goToSignIn")}
+          </Link>
+        </div>
       </div>
     </section>
   );

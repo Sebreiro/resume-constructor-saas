@@ -134,6 +134,19 @@ test.for(kindCases)(
   },
 );
 
+test("in a wide window the sent text stays within 560 px, as the sentences above it", async () => {
+  onTestFinished(async () => {
+    await page.viewport(414, 896);
+  });
+  await page.viewport(1280, 800);
+  const { sendButton, status } = await renderView();
+
+  await sendButton.click();
+
+  await expect.element(status).toHaveTextContent(kindCases[0].sentText);
+  expect(boxOf(status.element()).width).toBeLessThanOrEqual(560);
+});
+
 test("an address with markup is shown as text", async () => {
   const markup = '<img src="x" alt="planted">ada@example.test';
   const { screen } = await renderView({ address: markup });
