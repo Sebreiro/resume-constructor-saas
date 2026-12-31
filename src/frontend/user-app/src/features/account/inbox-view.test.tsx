@@ -46,8 +46,8 @@ const kindCases = [
  * Renders the view at the sign-up page with a call and a handler of the test, and gives a test its parts.
  *
  * @param props - The props a test sets itself; the verification kind and a call that goes well when it sets none.
- * @returns The page, the router, the call, the handler, the two buttons, the busy block, and the readers of the
- * status element and the alerts.
+ * @returns The page, the router, the call, the handler, the two buttons, the busy block, the status element and
+ * the alerts.
  */
 const renderView = async (props: Partial<InboxViewProps> = {}) => {
   const sendAgain = vi.fn<InboxViewProps["sendAgain"]>(() => Promise.resolve());
@@ -66,8 +66,8 @@ const renderView = async (props: Partial<InboxViewProps> = {}) => {
     sendButton,
     otherButton: screen.getByRole("button", { name: otherAddressLabel, exact: true }),
     block: () => page.elementLocator(sendButton.element().parentElement ?? screen.container),
-    statusText: () => screen.container.querySelector("[role='status']")?.textContent,
-    alerts: () => [...screen.container.querySelectorAll("[role='alert']")],
+    status: screen.getByRole("status"),
+    alert: screen.getByRole("alert"),
   };
 };
 
@@ -114,7 +114,7 @@ const boxOf = (element: Element): DOMRect => element.getBoundingClientRect();
 test.for(kindCases)(
   "the $kind view shows its title, the text with the address, the help text, two buttons and the link to sign-in",
   async ({ kind, textOf }) => {
-    const { screen, sendAgain, sendButton, otherButton, block, statusText, alerts } = await renderView({ kind });
+    const { screen, sendAgain, sendButton, otherButton, block, status, alert } = await renderView({ kind });
     const otherTexts = kindCases.filter((row) => row.kind !== kind).map((row) => row.textOf(address));
 
     await expect.element(screen.getByRole("heading", { level: 1, name: titles.en, exact: true })).toBeVisible();
@@ -128,8 +128,8 @@ test.for(kindCases)(
       .toHaveAttribute("href", "/sign-in");
     expect(screen.getByRole("button").elements()).toHaveLength(2);
     expect(otherTexts.filter((text) => screen.container.textContent.includes(text))).toEqual([]);
-    expect(statusText()).toBe("");
-    expect(alerts()).toHaveLength(0);
+    expect(status.element().textContent).toBe("");
+    expect(alert.elements()).toHaveLength(0);
     expect(sendAgain).not.toHaveBeenCalled();
   },
 );
@@ -168,16 +168,16 @@ test.for(kindCases)(
   "'Send the e-mail again' of the $kind view shows 'Sending…' then its sent text in the one status element",
   async ({ kind, sentText }) => {
     const { call, release } = heldCall();
-    const { screen, sendButton, statusText, alerts } = await renderView({ kind, sendAgain: call });
+    const { screen, sendButton, status, alert } = await renderView({ kind, sendAgain: call });
 
     await sendButton.click();
-    await expect.poll(statusText).toBe(sendingText);
+    await expect.poll(() => status.element().textContent).toBe(sendingText);
     expect(call).toHaveBeenCalledTimes(1);
     release();
 
-    await expect.poll(statusText).toBe(sentText);
+    await expect.poll(() => status.element().textContent).toBe(sentText);
     expect(screen.getByRole("status").elements()).toHaveLength(1);
-    expect(alerts()).toHaveLength(0);
+    expect(alert.elements()).toHaveLength(0);
     expect(call).toHaveBeenCalledTimes(1);
   },
 );
@@ -201,15 +201,15 @@ test.for(kindCases)(
   "'too many attempts' in the $kind view shows its text as an alert with no trace id line",
   async ({ kind }) => {
     const sendAgain = failingCall(tooManyAttempts());
-    const { screen, sendButton, block, statusText, alerts } = await renderView({ kind, sendAgain });
+    const { screen, sendButton, block, status, alert } = await renderView({ kind, sendAgain });
 
     await sendButton.click();
 
-    await expect.element(screen.getByRole("alert")).toHaveTextContent(rateLimitedText);
+    await expect.element(alert).toHaveTextContent(rateLimitedText);
     await expect.element(block()).toHaveAttribute("aria-busy", "false");
     await expect.element(sendButton).toHaveAttribute("aria-disabled", "false");
-    expect(alerts()).toHaveLength(1);
-    expect(statusText()).toBe("");
+    expect(alert.elements()).toHaveLength(1);
+    expect(status.element().textContent).toBe("");
     expect(screen.container.textContent).not.toContain("Trace ID");
     expect(screen.container.textContent).not.toContain(rateLimitedTraceId);
   },
@@ -218,29 +218,29 @@ test.for(kindCases)(
 test.for(requestKindCases)(
   "the request kind $kind shows its text, with the trace id line when there is a trace id",
   async (row) => {
-    const { screen, sendButton, block, statusText } = await renderView({ sendAgain: failingCall(row.error) });
+    const { screen, sendButton, block, status } = await renderView({ sendAgain: failingCall(row.error) });
 
     await sendButton.click();
 
     await expectRequestProblem(screen, row);
     await expect.element(block()).toHaveAttribute("aria-busy", "false");
-    expect(statusText()).toBe("");
+    expect(status.element().textContent).toBe("");
   },
 );
 
 test("the same problem twice is two alert elements", async () => {
   const sendAgain = failingCall(tooManyAttempts());
-  const { screen, sendButton, alerts } = await renderView({ sendAgain });
+  const { sendButton, alert } = await renderView({ sendAgain });
 
   await sendButton.click();
-  await expect.element(screen.getByRole("alert")).toHaveTextContent(rateLimitedText);
-  const [firstAlert] = alerts();
+  await expect.element(alert).toHaveTextContent(rateLimitedText);
+  const [firstAlert] = alert.elements();
   await sendButton.click();
 
   await expect.poll(() => sendAgain.mock.calls).toHaveLength(2);
-  await expect.element(screen.getByRole("alert")).toHaveTextContent(rateLimitedText);
-  expect(alerts()).toHaveLength(1);
-  expect(alerts()[0]).not.toBe(firstAlert);
+  await expect.element(alert).toHaveTextContent(rateLimitedText);
+  expect(alert.elements()).toHaveLength(1);
+  expect(alert.elements()[0]).not.toBe(firstAlert);
   expect(firstAlert?.isConnected).toBe(false);
 });
 
