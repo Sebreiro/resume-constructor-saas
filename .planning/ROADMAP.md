@@ -238,7 +238,7 @@ PostgreSQL in Phase 33.
   3. User signs in, closes the browser, opens it again and is still signed in.
   4. User signs out from any page, and the browser can no longer open the pages of the account.
   5. User who forgot the password gets a link by e-mail and sets a new password with it; the link works once.
-**Plans**: 6/35 plans executed
+**Plans**: 10/35 plans executed
 
 Plans:
 **Wave 1**
@@ -252,10 +252,10 @@ Plans:
 - [x] 02-06-PLAN.md — `shared/ui`: form message, text link, the waiting button, focus on the page title (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 02-07-PLAN.md — Consent, mail stamps, the queue table and the key ring in the database; Identity's setup (wave 3)
-- [ ] 02-08-PLAN.md — The mail port and the local mail catcher, as two new projects (wave 3)
-- [ ] 02-09-PLAN.md — Problem codes and field errors in the contract, the document transformers, the client's fallback (wave 3)
-- [ ] 02-10-PLAN.md — The two document pages, the footer and the document versions (wave 3)
+- [x] 02-07-PLAN.md — Consent, mail stamps, the queue table and the key ring in the database; Identity's setup (wave 3)
+- [x] 02-08-PLAN.md — The mail port and the local mail catcher, as two new projects (wave 3)
+- [x] 02-09-PLAN.md — Problem codes and field errors in the contract, the document transformers, the client's fallback (wave 3)
+- [x] 02-10-PLAN.md — The two document pages, the footer and the document versions (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 02-11-PLAN.md — The account store: sign-up in one transaction, link tokens, queued e-mails (wave 4)
@@ -949,7 +949,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
-| 2. Accounts | 6/35 | In Progress | - |
+| 2. Accounts | 10/35 | In Progress | - |
 | 3. Google sign-in | 0/TBD | Not started | - |
 | 4. Library core | 0/TBD | Not started | - |
 | 5. Library sections | 0/TBD | Not started | - |
