@@ -4,6 +4,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Options;
 using ResumeConstructor.Core.Application.Abstractions.Account;
+using ResumeConstructor.Core.Application.Mail;
 using ResumeConstructor.Core.DAL.Abstractions.Account;
 using ResumeConstructor.Core.DAL.Abstractions.Outbox;
 
@@ -24,6 +25,11 @@ namespace ResumeConstructor.Core.Application.Account;
 /// make the account: the port hashes the password before it looks for the address, so a known address costs the
 /// hash a new one costs, and the time of the answer does not tell the two apart.
 /// </para>
+/// <para>
+/// After the port stored a queue row, for the new account or for the owner of a known address, the use case
+/// notifies <see cref="OutboxSignal"/>, so the mail worker sends the e-mail at once and not at its next poll. A
+/// sign-up that queued nothing notifies nobody.
+/// </para>
 /// </summary>
 internal sealed class SignUpService : ISignUpService
 {
@@ -32,16 +38,19 @@ internal sealed class SignUpService : ISignUpService
     /// <param name="timeProvider">The clock that gives the current time.</param>
     /// <param name="accountOptions">The numbers of the account rules.</param>
     /// <param name="documentOptions">The current version names of the two legal documents.</param>
+    /// <param name="outboxSignal">The signal that tells the mail worker of a queued e-mail.</param>
     public SignUpService(
             IAccountStore accountStore,
             TimeProvider timeProvider,
             IOptions<AccountOptions> accountOptions,
-            IOptions<DocumentOptions> documentOptions)
+            IOptions<DocumentOptions> documentOptions,
+            OutboxSignal outboxSignal)
     {
         _accountStore = accountStore;
         _timeProvider = timeProvider;
         _accountOptions = accountOptions.Value;
         _documentOptions = documentOptions.Value;
+        _outboxSignal = outboxSignal;
     }
 
     /// <inheritdoc />
@@ -73,9 +82,10 @@ internal sealed class SignUpService : ISignUpService
                 ]);
 
         bool isNew = await _accountStore.CreateAsync(account: account, cancellationToken: cancellationToken);
-        if (!isNew)
+        bool isQueued = isNew || await TellTheOwnerAsync(email: email, cancellationToken: cancellationToken);
+        if (isQueued)
         {
-            await TellTheOwnerAsync(email: email, cancellationToken: cancellationToken);
+            _outboxSignal.Notify();
         }
 
         return new SignUpResultDto(outcome: SignUpOutcome.Accepted, errors: []);
@@ -85,6 +95,7 @@ internal sealed class SignUpService : ISignUpService
     private readonly TimeProvider _timeProvider;
     private readonly AccountOptions _accountOptions;
     private readonly DocumentOptions _documentOptions;
+    private readonly OutboxSignal _outboxSignal;
 
     private static void AddIfBroken(List<FieldErrorDto> errors, AccountField field, FieldErrorKind? kind, int? limit)
     {
@@ -139,15 +150,15 @@ internal sealed class SignUpService : ISignUpService
         };
     }
 
-    private async Task TellTheOwnerAsync(string email, CancellationToken cancellationToken)
+    private async Task<bool> TellTheOwnerAsync(string email, CancellationToken cancellationToken)
     {
         AccountDto? known = await _accountStore.FindByEmailAsync(email: email, cancellationToken: cancellationToken);
         if (known is null)
         {
-            return;
+            return false;
         }
 
-        _ = await _accountStore.QueueMailAsync(
+        return await _accountStore.QueueMailAsync(
                 accountId: known.Id,
                 kind: known.EmailVerified ? MailKind.AccountExists : MailKind.VerifyEmail,
                 minimumInterval: _accountOptions.MailInterval,

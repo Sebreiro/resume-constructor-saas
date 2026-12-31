@@ -10,10 +10,16 @@ The application layer: the use cases of the product. A use case is a class that 
 |--------|---------------|
 | `ServiceStatus/` | `ServiceStatusService`, which tells whether the service can read its database |
 | `Account/` | The use cases of the account |
-| `Mail/` | What turns a row of the e-mail queue into a sent e-mail: the settings of the sender and of the public address of the app, the texts of the e-mails, the builder of their links, the composer of an e-mail, the sender that runs one pass over the queue and the hosted worker that runs a pass at every tick of its timer |
+| `Mail/` | What turns a row of the e-mail queue into a sent e-mail: the settings of the sender and of the public address of the app, the texts of the e-mails, the builder of their links, the composer of an e-mail, the sender that runs one pass over the queue, the delay between two tries of a failed e-mail, the signal by which a use case tells the worker of a queued e-mail, and the hosted worker that runs a pass after each wait on the signal |
 
-The worker is the one hosted service of the layer. It waits one poll time (`Mail:PollInterval`) before its first
-pass. A pass gives back the rows taken longer ago than `Mail:TakeTimeout`, takes up to twenty due rows one by one,
+The worker is the one hosted service of the layer. It waits on `OutboxSignal` before every pass, also the first,
+with the poll time (`Mail:PollInterval`) as the time-out, so it runs no pass when the host starts. A use case
+that queued an e-mail calls `Notify()` after the row is stored, and the worker runs a pass at once; today the
+sign-up does, for a new address and for a known one. Without a notification the worker runs a pass at every
+time-out, so the poll remains as the fallback. The signal is one object for the whole host and holds no row, no
+account and no address; a notification before a wait is kept, and several count as one.
+
+A pass gives back the rows taken longer ago than `Mail:TakeTimeout`, takes up to twenty due rows one by one,
 makes the token of each e-mail when it composes it, hands the e-mail to the mail port and deletes the row. A pass
 that fails is a warning, and the worker goes on.
 
