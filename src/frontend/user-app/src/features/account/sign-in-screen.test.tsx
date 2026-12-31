@@ -230,9 +230,9 @@ test("a good form sends one request with the trimmed address and the password as
   const typedPassword = "  a password between blanks  ";
   const { email, alertTexts } = await signIn({ email: `  ${address} `, password: typedPassword });
 
-  await expect.poll(() => sentAccountRequests()).toEqual([
-    { operation: "signIn", body: { email: address, password: typedPassword } },
-  ]);
+  await expect
+    .poll(() => sentAccountRequests())
+    .toEqual([{ operation: "signIn", body: { email: address, password: typedPassword } }]);
   await expect.element(email).not.toHaveAttribute("aria-invalid");
   expect(alertTexts()).toEqual([]);
 });
