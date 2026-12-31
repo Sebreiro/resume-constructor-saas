@@ -8,20 +8,21 @@ document, the four limits per client address and the [session](#session), and `A
 middleware in the [pipeline order](#pipeline-order) and maps the endpoints. Endpoints answer with
 the DTOs of `API.Abstractions`, and a product endpoint reaches its use case through a port of
 `Application.Abstractions`. Today the endpoints are the health endpoint, the service status endpoint, the
-account routes for sign-up and sign-in and, in the Development environment only, the OpenAPI document.
+account routes for sign-up, sign-in, the session, sign-out and the language of the account and, in the
+Development environment only, the OpenAPI document.
 
 ## Folders
 
 | Folder | What it holds |
 |--------|---------------|
-| `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each route is one class (`SignUpEndpoint`, `SignInEndpoint`), and `FieldErrorMapping` maps the field errors of a use case to the contract |
+| `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each route is one class (`SignUpEndpoint`, `SignInEndpoint`, `SessionEndpoint`, `SignOutEndpoint`, `LanguageEndpoint`), and `FieldErrorMapping` maps the field errors of a use case to the contract |
 | `Health/` | The writer of the health answer |
 | `Json/` | The shared JSON settings and the enum converter |
 | `OpenApi/` | The shape of the published OpenAPI document |
 | `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer with a code or with field errors |
 | `Protection/` | The request header check, the four limit policies per client address with their settings, and the answer of a request over a limit |
 | `ServiceStatus/` | The service status endpoint |
-| `Session/` | The session: the names of the scheme, the cookie and the claims with the maker of the principal (`SessionAuthentication`), the settings with their check (`SessionOptions`, `SessionOptionsValidator`), the attributes of the cookie (`SessionCookieSetup`) and the events that answer `401` and `403` in place of a redirect (`SessionCookieEvents`) |
+| `Session/` | The session: the names of the scheme, the cookie and the claims with the maker of the principal (`SessionAuthentication`), the settings with their check (`SessionOptions`, `SessionOptionsValidator`), the attributes of the cookie (`SessionCookieSetup`) and the events that answer `401` and `403` in place of a redirect and check the security stamp at an interval (`SessionCookieEvents`) |
 
 ## Allowed dependencies
 
@@ -126,11 +127,23 @@ records why the session is built this way.
 
   The cookie is always persistent: it has an expiry, so it outlives the browser session. Its value is protected
   by the Data Protection keys that DAL stores.
+- **The lifetime slides**: a request in the second half of `Session:Lifetime` gets the cookie again with a full
+  lifetime from then, and a session that is not used for the lifetime ends, which `SessionLifetimeTests` in
+  `IntegrationTests/Session/` prove on a test clock.
 - **The settings** are checked when the host starts: `SessionOptionsValidator` refuses a host whose
   `Session:Lifetime` or `Session:StampCheckInterval` is not greater than zero, and names the setting.
+- **The start refusal**: `SessionOptionsValidator` also refuses a host outside the Development environment whose
+  `Session:CookieSecure` is not `Always`, and names the setting, so no such host issues a cookie without
+  `Secure`, which `SessionStartupTests` in `IntegrationTests/Hosting/` prove.
 - **The events**, `SessionCookieEvents`, answer a request that needs a session and has none with `401`, and a
-  request that is not allowed with `403`, and set no `Location` header. No route needs a session yet, so no
-  test reaches the two events until the first such route is built.
+  request that is not allowed with `403`, and set no `Location` header. `LanguageTests` in
+  `IntegrationTests/Account/` reach the `401` through the language route, the first route that needs a session.
+  No route refuses a signed-in caller yet, so no test reaches the `403`.
+- **The stamp check**: once the cookie is as old as `Session:StampCheckInterval`, `SessionCookieEvents` compares
+  the stamp of the session with the stored one through `ISessionService.IsStampCurrentAsync`, issues the cookie
+  again for a current stamp, and ends the session and deletes the cookie for an outdated stamp or a missing
+  account, which leaves a window of at most one interval after a password reset and which `SessionStampTests` in
+  `IntegrationTests/Session/` prove.
 
 `SignInEndpoint` issues the cookie: `POST /api/account/sign-in` (`ApiRoutes.AccountSignIn`, the operation
 `signIn`) asks `ISignInService` of `Application.Abstractions` and, for a sign-in that is accepted, signs the

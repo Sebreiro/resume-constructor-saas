@@ -238,8 +238,9 @@ records the decision.
 ## Sessions
 
 A signed-in browser holds one cookie, and the service keeps no list of sessions. `SessionTests`, `LanguageTests`
-and `SignInTests` in `IntegrationTests/Account/` enforce the rules below, unless a rule says that it is a review
-item or that it is not built yet.
+and `SignInTests` in `IntegrationTests/Account/`, `SessionLifetimeTests` and `SessionStampTests` in
+`IntegrationTests/Session/` and `SessionStartupTests` in `IntegrationTests/Hosting/` enforce the rules below,
+unless a rule says that it is a review item.
 [0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records why the session
 is built this way.
 
@@ -268,10 +269,23 @@ is built this way.
   was broken or its account is gone, so the answer does not tell the two apart.
 - Sign-out, `POST /api/account/sign-out`, deletes the cookie of the one browser that calls it and answers `204`,
   also for a caller who is not signed in. It ends no other session of the account.
-- Not built yet: a password reset ends every session of the account through the security stamp. Setting a
-  password again changes the stamp of the account, and a session whose stamp is no longer the stamp of the
-  account ends. Today the principal holds the stamp and `ISessionService.IsStampCurrentAsync` tells whether a
-  stamp is the current one; no request compares the two yet.
+- The lifetime slides. A session that is not used for `Session:Lifetime` ends. A request in the second half of
+  the lifetime gets the cookie again, and the session lives a full lifetime from then; a request in the first
+  half gets no cookie. `SessionLifetimeTests` prove it on a test clock, and they prove that a second host on
+  the same database accepts the cookie and a host on another database does not.
+- A password reset ends every session of the account through the security stamp. Setting a password again
+  changes the stamp of the account. Once the cookie of a session is as old as `Session:StampCheckInterval`,
+  `SessionCookieEvents` compares the stamp in the principal with the stored one through
+  `ISessionService.IsStampCurrentAsync`. A session whose stamp is current gets the cookie again with a new issue
+  time, so the account is asked once in an interval and not on every request. A session whose stamp is
+  outdated, or whose account is gone, ends: it reads as signed out, a route that needs a session answers `401`
+  with the code `NotSignedIn`, and the answer deletes the cookie. `SessionStampTests` prove it.
+- The stamp check leaves a window: between a password reset and the next check, at most one interval, an older
+  session still works. A shorter interval narrows the window and reads the account more often.
+- A host outside the Development environment refuses to start when `Session:CookieSecure` is not `Always`, and
+  the error names the setting. So no such host issues a session cookie that a browser would send over plain
+  HTTP. Only the Development settings file lets the cookie follow the request, because the local run is on
+  plain HTTP. `SessionStartupTests` prove it.
 - A new route that reads or changes something of one account requires authorization. A review item.
 
 ## Request log
