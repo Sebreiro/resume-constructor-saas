@@ -238,7 +238,7 @@ PostgreSQL in Phase 33.
   3. User signs in, closes the browser, opens it again and is still signed in.
   4. User signs out from any page, and the browser can no longer open the pages of the account.
   5. User who forgot the password gets a link by e-mail and sets a new password with it; the link works once.
-**Plans**: 24/35 plans executed
+**Plans**: 25/35 plans executed
 
 Plans:
 **Wave 1**
@@ -282,7 +282,7 @@ Plans:
 - [x] 02-24-PLAN.md — Session lifetime, the stamp check and the start-up refusals (wave 8)
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 02-25-PLAN.md — Forgot password and password reset; no secret in the log (wave 9)
+- [x] 02-25-PLAN.md — Forgot password and password reset; no secret in the log (wave 9)
 
 **Wave 10** *(blocked on Wave 9 completion)*
 - [ ] 02-26-PLAN.md — The api module: the session query, the account calls and their mocks (wave 10)
@@ -949,7 +949,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
-| 2. Accounts | 24/35 | In Progress | - |
+| 2. Accounts | 25/35 | In Progress | - |
 | 3. Google sign-in | 0/TBD | Not started | - |
 | 4. Library core | 0/TBD | Not started | - |
 | 5. Library sections | 0/TBD | Not started | - |
