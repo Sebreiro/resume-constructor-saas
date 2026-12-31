@@ -26,6 +26,15 @@ imports only that file.
 - `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
   reads data only through the api module. `src/features/legal/` holds the document pages, the terms at `/terms`
   and the privacy policy at `/privacy`; they make no request.
+  - `src/features/account/` holds the six account pages, one screen per file: sign-up at `/sign-up`, sign-in at
+    `/sign-in`, forgot-password at `/forgot-password`, reset-password at `/reset-password`, e-mail verification at
+    `/verify-email` and the account page at `/account`.
+  - Every account form shares the feature's helpers: the browser's field checks (`field-checks.ts`), the maps from
+    the server's field codes and problem codes to texts (`form-texts.ts`), the hook of a running request and its
+    message (`use-form-request.ts`), the e-mail field (`email-field.tsx`) and the one-field form with an e-mail
+    address (`email-request-form.tsx`). `screen-harness.tsx` and `screen-cases.tsx` are for the component tests
+    only: the first renders a screen inside a router and a query client, the second holds the cases every screen
+    test shares, the four kinds of a failed request and the check of a running request.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.
 - `src/shared/i18n/`: the interface texts. It holds the translation files
   (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only

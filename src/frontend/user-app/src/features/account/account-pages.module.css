@@ -1,0 +1,39 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  max-width: 400px;
+  margin-top: 24px;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.submit {
+  align-self: flex-start;
+  margin-top: 24px;
+  white-space: nowrap;
+}
+
+.text {
+  max-width: 560px;
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 24px;
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 16px;
+  margin-top: 16px;
+}

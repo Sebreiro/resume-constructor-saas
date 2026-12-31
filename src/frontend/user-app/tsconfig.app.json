@@ -25,5 +25,10 @@
     "noUnusedParameters": true
   },
   "include": ["src/**/*"],
-  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx"]
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/features/account/screen-harness.tsx",
+    "src/features/account/screen-cases.tsx"
+  ]
 }

@@ -22,6 +22,10 @@ const [english, spanish] = bothLanguages;
  * here, after the test before this one is unmounted: emptied in a hook after that test, its screen is still mounted,
  * asks again and fills the cache with an answer this test would start with.
  *
+ * The router is the app's one router too. It reads the address by itself only the first time it is mounted in a test
+ * file; mounted again, it keeps the page it showed last. So a later render at another address tells the router to
+ * load the address it was given.
+ *
  * @param address - The address the router opens.
  * @returns The render result and the locator of the `main` landmark.
  */
@@ -30,6 +34,9 @@ const renderShellAt = async (address: string) => {
   router.update({ ...router.options, history: createMemoryHistory({ initialEntries: [address] }) });
 
   const screen = await render(<App />);
+  if (router.state.location.href !== address) {
+    await router.load();
+  }
   const main = screen.getByRole("main");
   await expect.element(main).toBeVisible();
 
@@ -224,4 +231,31 @@ test("a footer link opens the document", async () => {
   await expect.element(termsLink).toHaveAttribute("aria-current", "page");
   expect(router.state.location.pathname).toBe("/terms");
   expect(page.getByRole("heading", { level: 1 }).elements()).toHaveLength(1);
+});
+
+/**
+ * The fragment of a link of an e-mail, which the reset page and the verification page are opened with.
+ */
+const linkFragment = "#id=0d5b8a71-3c2e-4f90-b6a4-7e1f2c9d8a03&token=a-token-of-the-link";
+
+test.for([
+  { address: "/sign-up", path: "/sign-up", title: "Create your account" },
+  { address: "/sign-in", path: "/sign-in", title: "Sign in" },
+  { address: "/forgot-password", path: "/forgot-password", title: "Forgot your password?" },
+  { address: `/reset-password${linkFragment}`, path: "/reset-password", title: "Set a new password" },
+  { address: `/verify-email${linkFragment}`, path: "/verify-email", title: "E-mail verification" },
+  { address: "/account", path: "/account", title: "Your account" },
+] as const)("the address $path shows its account page", async ({ address, path, title }) => {
+  const { main } = await renderShellAt(address);
+
+  await expect.element(main.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+  expect(page.getByRole("heading", { level: 1 }).elements()).toHaveLength(1);
+  expect(router.state.location.pathname).toBe(path);
+});
+
+test("an address with no page still shows the not-found screen", async () => {
+  const { main } = await renderShellAt("/sign-up/no-such-page");
+
+  await expect.element(main.getByRole("heading", { level: 1, name: "Page not found", exact: true })).toBeVisible();
+  expect(router.state.location.pathname).toBe("/sign-up/no-such-page");
 });
