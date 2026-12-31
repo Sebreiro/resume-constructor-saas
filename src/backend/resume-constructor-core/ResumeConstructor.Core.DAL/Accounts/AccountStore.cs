@@ -19,7 +19,7 @@ namespace ResumeConstructor.Core.DAL.Accounts;
 /// or none; the transaction holds the one writer of the database for the inserts only, never for the hash. No
 /// claim, role or user-token method of the user manager is called: the model has no table for them. The login
 /// table <c>account_login</c> is in the model, and the login methods of the user manager are called by
-/// <c>AccountLoginStore</c> only.
+/// <see cref="AccountLoginStore"/> only.
 /// </summary>
 internal sealed class AccountStore : IAccountStore
 {
