@@ -9,12 +9,13 @@ also prove what the host does with its database: the start-up step, the migratio
 stored key ring and the ports of the account and of the e-mail queue. They prove the e-mail too: the worker that
 sends the queue, its retries, and the local mail catcher with the file it writes and the start it refuses when a
 host does not name it. They prove the Google stand-in as well, over HTTP only: the provider a Development host
-serves when its settings name it. Their run also measures the coverage gate of the product assemblies.
+serves when its settings name it. They prove the client of the identity provider against that stand-in, in
+process. Their run also measures the coverage gate of the product assemblies.
 
 | Folder | What its tests prove |
 |--------|----------------------|
 | `Account/` | The account routes, each in the class of its route (`SignUpTests`, `SignUpRulesTests`, `SignUpKnownAddressTests`, `VerifyEmailTests`, `ResendVerificationTests`, `SignInTests`, `SignInLongValueTests`, `SessionTests`, `LanguageTests`, `LanguageConcurrentWriteTests`, `ForgotPasswordTests`, `ResetPasswordTests`); the three account ports of the data access layer (`AccountStoreTests`, `AccountSignInStoreTests`, `AccountLinkStoreTests`); that Identity takes its numbers from the settings (`IdentitySettingsTests`); that the whole account flow writes no secret to a log (`SecretLogTests`); and the stored account of the tests (`StoredAccountTests`) |
-| `Google/` | The Google stand-in, the identity provider of local runs and tests: its discovery document, its keys, its page with the two actions, what the page refuses and the hosts that do not serve it (`StandInProviderTests`); and its token endpoint with the client check, the codes it refuses, the lifetime of a code and the times of a token on a test clock (`StandInTokenTests`) |
+| `Google/` | The Google stand-in, the identity provider of local runs and tests: its discovery document, its keys, its page with the two actions, what the page refuses and the hosts that do not serve it (`StandInProviderTests`); and its token endpoint with the client check, the codes it refuses, the lifetime of a code and the times of a token on a test clock (`StandInTokenTests`); and the identity port on the client of the identity provider, taken from the services of a host: the address to go to with its state value, nonce and PKCE challenge, a provider that cannot be reached, and the discovery document that is read once (`IdentityProviderTests`) |
 | `Health/` | The health endpoint and its two checks |
 | `Hosting/` | The host itself: the defaults of the settings files and the values of every test host (`HostSettingsTests`), a start on a new database without an error line (`FreshHostLogTests`), and the start that a host outside Development is refused when its session cookie is not always `Secure` (`SessionStartupTests`) |
 | `Http/` | The pipeline as a whole: the problem bodies, the codes of an error answer and the request log |
@@ -39,6 +40,10 @@ serves when its settings name it. Their run also measures the coverage gate of t
   `IDatabaseStatusReader`, in its test host
 - `ResumeConstructor.Core.Integration.Abstractions`: a test sends an e-mail through the mail port `IMailSender`
   of its test host
+- `ResumeConstructor.Core.Integration.Google`: the shared factory names the HTTP client of the identity adapter,
+  `GoogleRegistration.HttpClientName`, to give it the handler of the in-process server
+- `ResumeConstructor.Core.Integration.GoogleStandIn`: a test of the identity port names the base path of the
+  routes of the stand-in, `GoogleStandInRegistration.BasePath`
 - `ResumeConstructor.Core.Integration.MailCatcher`: a test names the type and the log category of the catcher
 
 As a test project it may reference implementation projects. Another product project joins this list in the change
@@ -52,6 +57,16 @@ The project file also copies the shared banned-API list, `build/BannedSymbols.tx
 - Every in-process host is a `ResumeApiFactory` from `Infrastructure/`. Constructing a plain
   `WebApplicationFactory` and using a `TestServer` directly are banned (`RS0030`), and an architecture test
   allows no other factory class.
+- The ban on the test server has one exemption: the method `InProcessHandler` of `ResumeApiFactory`, which
+  hands the handler of the in-process server to the HTTP client of the identity adapter. It is recorded as a
+  `[SuppressMessage]` with its reason at that method, as
+  [decision record 0007](../../../docs/decisions/0007-google-sign-in-through-an-identity-port.md) states. The
+  factory does so for every host, in every environment, so a call of the adapter to its provider reaches the
+  host itself: no test opens a port, and no test calls Google. In Development the call finds the stand-in;
+  elsewhere it finds an unknown path, which reads as a provider that cannot be reached.
+- A test of the Google sign-in uses the page of the stand-in through `StandInPage.SubmitAsync` from
+  `Infrastructure/`: it sends what the form of the page sends for the address the product built, and returns
+  the address the stand-in redirects to. The client of such a test follows no redirect by itself.
 - Tests sit in feature folders. A test folder has the name of the production folder it tests, in whichever
   product project that folder is; the table above lists them. `Http/` holds the tests of the pipeline as a
   whole, and `Infrastructure/` holds what the tests share: the factory `ResumeApiFactory`, the captured log
