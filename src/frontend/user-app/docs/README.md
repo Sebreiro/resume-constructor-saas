@@ -58,9 +58,10 @@ imports only that file.
     only: the first renders a screen inside a router and a query client, the second holds the cases every screen
     test shares, the kinds of a failed request and the check of a running request.
   - The parts of a page sit beside its screen: the sign-up form (`sign-up-form.tsx`), the view that tells a user to
-    open the e-mail, with "Send the e-mail again" (`inbox-view.tsx`), and the blocks that send the verification
+    open the e-mail, with "Send the e-mail again" (`inbox-view.tsx`), the blocks that send the verification
     e-mail again from the sign-in page and from the verification page (`sign-in-resend.tsx`,
-    `verify-email-resend.tsx`).
+    `verify-email-resend.tsx`), and the button "Try again" of the account page and the verification page
+    (`try-again-button.tsx`).
   - `link-fragment.ts` reads the account id and the token of an e-mail link from the fragment of the address,
     after `#`, and removes the fragment from the address at once, so the token stays in no address the browser
     keeps. A link that arrives while the page is open, as when a user pastes it into the tab, takes the place of

@@ -2,11 +2,12 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useVerifyEmail } from "@/api";
 import { useTranslation } from "@/shared/i18n";
-import { focusPageTitle, FormMessage, PageTitle, PrimaryButton, textLinkClassName } from "@/shared/ui";
+import { focusPageTitle, FormMessage, PageTitle, textLinkClassName } from "@/shared/ui";
 import type { FormMessageProps } from "@/shared/ui";
 import styles from "./account-pages.module.css";
 import type { FormProblem } from "./form-texts";
 import { useLinkFragment } from "./link-fragment";
+import { TryAgainButton } from "./try-again-button";
 import { useFormRequest, useProblemProps } from "./use-form-request";
 import type { FormRequestOutcome } from "./use-form-request";
 import { VerifyEmailResend } from "./verify-email-resend";
@@ -154,7 +155,6 @@ const useStatusMessage = ({ state, isRunning, problem }: Verification): FormMess
  */
 const VerificationView = ({ link }: VerificationViewProps) => {
   const { t } = useTranslation("account");
-  const { t: commonText } = useTranslation();
   const verification = useVerification(link);
   const message = useStatusMessage(verification);
   const { state, isRunning, tryAgain } = verification;
@@ -166,14 +166,12 @@ const VerificationView = ({ link }: VerificationViewProps) => {
           <FormMessage {...message} />
           {state === "failed" ? (
             <div>
-              <PrimaryButton
-                aria-disabled={isRunning}
-                onClick={() => {
+              <TryAgainButton
+                isWaiting={isRunning}
+                onPress={() => {
                   void tryAgain();
                 }}
-              >
-                {commonText("request.tryAgain")}
-              </PrimaryButton>
+              />
             </div>
           ) : null}
         </div>

@@ -3,10 +3,11 @@ import { useState } from "react";
 import { sessionQueryOptions, toRequestDisplayState } from "@/api";
 import type { SessionResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
-import { FormMessage, PageTitle, PrimaryButton, focusPageTitle } from "@/shared/ui";
+import { FormMessage, PageTitle, focusPageTitle } from "@/shared/ui";
 import type { FormMessageProps } from "@/shared/ui";
 import styles from "./account-screen.module.css";
 import { toFormProblem } from "./form-texts";
+import { TryAgainButton } from "./try-again-button";
 import { useProblemProps } from "./use-form-request";
 
 /**
@@ -32,17 +33,6 @@ interface SessionAsk {
 interface SessionStatusProps extends SessionAsk {
   /** Asks the session again. */
   readonly onTryAgain: () => void;
-}
-
-/**
- * The props of {@link TryAgainButton}.
- */
-interface TryAgainButtonProps {
-  /** Whether a session request runs, so a press starts nothing. */
-  readonly isWaiting: boolean;
-
-  /** Called for a press. */
-  readonly onPress: () => void;
 }
 
 /**
@@ -93,28 +83,12 @@ const useSessionMessage = ({ failure, failedTimes, isAsking }: SessionAsk): Form
 };
 
 /**
- * The button "Try again" of the status block, with the shared text. While a session request runs it is marked with
- * `aria-disabled` and not disabled, so keyboard focus stays on it.
- *
- * @param props - Whether a session request runs, and the action of a press.
- * @returns The primary button, 16 px under the form message.
- */
-const TryAgainButton = ({ isWaiting, onPress }: TryAgainButtonProps) => {
-  const { t } = useTranslation();
-
-  return (
-    <PrimaryButton className={styles["retry"]} aria-disabled={isWaiting} onClick={onPress}>
-      {t("request.tryAgain")}
-    </PrimaryButton>
-  );
-};
-
-/**
  * The status block of the account page, shown while the page has no session answer. While the session is not
  * known it holds one status line with the checking text. After a session request failed it holds the problem as an
  * alert, the trace id line when there is one, and the button "Try again". While the session is asked again the
  * block is marked with `aria-busy`, the status line holds the checking text and the old problem is gone; the button
- * stays and waits. A problem that comes back is a new alert element, so it is announced again.
+ * stays and waits, 16 px under the form message. A problem that comes back is a new alert element, so it is
+ * announced again.
  *
  * @param props - What the block knows of the session request, and the "Try again" action.
  * @returns The block with the form message and, after a failure, the button.
@@ -126,7 +100,7 @@ const SessionStatus = ({ onTryAgain, ...ask }: SessionStatusProps) => {
   return (
     <div className={styles["status"]} aria-busy={ask.isAsking}>
       <FormMessage {...message} />
-      {hasFailed ? <TryAgainButton isWaiting={ask.isAsking} onPress={onTryAgain} /> : null}
+      {hasFailed ? <TryAgainButton className={styles["retry"]} isWaiting={ask.isAsking} onPress={onTryAgain} /> : null}
     </div>
   );
 };
