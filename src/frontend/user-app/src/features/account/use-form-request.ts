@@ -4,19 +4,19 @@ import type { ProblemCode, RequestDisplayState } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import type { FormMessageProps } from "@/shared/ui";
 import { fieldErrorsOfPage, toFormProblem } from "./form-texts";
-import type { AccountPage, PageFieldErrors } from "./form-texts";
+import type { AccountPage, FormProblem, PageFieldErrors } from "./form-texts";
 
 /**
  * How a request of a form ended, for the screen to act on: `ok` with what the call answered; `fieldErrors` when the
- * server refused a value of a field of the page, which the hook gives as `fieldErrors`; `problem` with the code of
- * any other refusal; and `failed` for a request that got no answer the app can use. The hook has already put the
- * message of each outcome into the form message.
+ * server refused a value of a field of the page, with the server's errors by field, the first it named for each
+ * field of the page; `problem` with the code of any other refusal; and `failed` for a request that got no answer
+ * the app can use. The hook has already put the message of each outcome into the form message.
  *
  * @typeParam Data - What the call answers.
  */
 export type FormRequestOutcome<Data> =
   | { readonly kind: "ok"; readonly data: Data }
-  | { readonly kind: "fieldErrors" }
+  | { readonly kind: "fieldErrors"; readonly errors: PageFieldErrors["errors"] }
   | { readonly kind: "problem"; readonly code: ProblemCode }
   | { readonly kind: "failed" };
 
@@ -40,11 +40,15 @@ export interface FormRequest {
   /** The two props of the form message, with every text in the active language. */
   readonly message: FormMessageProps;
 
-  /** The server's field errors of the last call, by field: the first the server named for each field of the page. */
-  readonly fieldErrors: PageFieldErrors["errors"];
-
-  /** Removes the message and the field errors. A call that runs keeps running, with its sending text. */
+  /** Removes the message. A call that runs keeps running, with its sending text. */
   readonly clear: () => void;
+
+  /**
+   * Runs a submit of the form, the same way for every form. While a call runs it does nothing. Otherwise
+   * `showErrors` shows the error lines of the browser's checks and tells whether a field failed: a failed check
+   * removes the old message and starts nothing, and a passed check runs `start`, which sends the request.
+   */
+  readonly submit: (showErrors: () => boolean, start: () => void) => void;
 }
 
 /**
@@ -87,8 +91,30 @@ const outcomeOf = (display: RequestDisplayState, page: AccountPage): FormRequest
   if (display.code !== "ValidationFailed") {
     return { kind: "problem", code: display.code };
   }
-  const hasFieldError = Object.keys(fieldErrorsOfPage(display, page).errors).length > 0;
-  return { kind: hasFieldError ? "fieldErrors" : "failed" };
+  const { errors } = fieldErrorsOfPage(display, page);
+  return Object.keys(errors).length > 0 ? { kind: "fieldErrors", errors } : { kind: "failed" };
+};
+
+/**
+ * Gives the one way a problem becomes the `problem` prop of the form message, in the active language: the text of
+ * its key from the translation files the problem names, the alert key, and the trace id line through the shared
+ * text `request.traceId` when the problem has a trace id. Every part of the feature that shows a problem in a form
+ * message builds the prop with it.
+ *
+ * @returns A function from the keys of a problem and its alert key to the `problem` prop of the form message.
+ */
+export const useProblemProps = (): ((
+  problem: FormProblem,
+  alertKey: number,
+) => NonNullable<FormMessageProps["problem"]>) => {
+  const { t: accountText } = useTranslation("account");
+  const { t: commonText } = useTranslation();
+
+  return ({ text, traceIdLine }, alertKey) => ({
+    text: text.namespace === "account" ? accountText(text.key) : commonText(text.key),
+    alertKey,
+    traceIdLine: traceIdLine === undefined ? undefined : commonText("request.traceId", traceIdLine),
+  });
 };
 
 /**
@@ -100,22 +126,15 @@ const outcomeOf = (display: RequestDisplayState, page: AccountPage): FormRequest
  * @returns The props of the form message; empty at rest.
  */
 const useMessage = (state: RequestState, page: AccountPage): FormMessageProps => {
-  const { t: accountText } = useTranslation("account");
-  const { t: commonText } = useTranslation();
+  const { t } = useTranslation("account");
+  const problemProps = useProblemProps();
   const problem = toFormProblem(state.display, page);
 
   if (state.isSending) {
-    return { status: { tone: "progress", text: accountText("form.sending") } };
+    return { status: { tone: "progress", text: t("form.sending") } };
   }
   if (problem !== undefined) {
-    const { text, traceIdLine } = problem;
-    return {
-      problem: {
-        text: text.namespace === "account" ? accountText(text.key) : commonText(text.key),
-        alertKey: state.alertKey,
-        traceIdLine: traceIdLine === undefined ? undefined : commonText("request.traceId", traceIdLine),
-      },
-    };
+    return { problem: problemProps(problem, state.alertKey) };
   }
   return state.successText === undefined ? {} : { status: { tone: "success", text: state.successText } };
 };
@@ -124,15 +143,16 @@ const useMessage = (state: RequestState, page: AccountPage): FormMessageProps =>
  * The one way an account form runs a request and shows it. While the call runs the form message holds the sending
  * text; after it, the success text the screen passed, or the problem: the text of a problem code the page knows,
  * else the shared text of the request kind, with the trace id line when the server sent a trace id. Every failure
- * gets a new alert key, so the same problem twice in a row is announced twice. A new `send` removes the message and
- * the field errors of the last one. A field error for a field the page does not have is shown as the failed text.
+ * gets a new alert key, so the same problem twice in a row is announced twice. A new `send` removes the message of
+ * the last one. The server's field errors are in the outcome of `send` and in no state of the hook: the form shows
+ * them on its fields. A field error for a field the page does not have is shown as the failed text.
  *
  * The hook keeps codes only and reads every text at render, so a message follows a language change; the success
  * text is the screen's finished text and stays as it was passed. It takes a function that starts the call and never
  * a value of a field, so no password reaches its state or a message, and it shows no text of the server.
  *
  * @param page - The page of the form, which picks the texts and names the fields a field error may belong to.
- * @returns `send`, whether a call runs, the props of the form message, the server's field errors and `clear`.
+ * @returns `send`, whether a call runs, the props of the form message, `clear` and `submit`.
  */
 export const useFormRequest = (page: AccountPage): FormRequest => {
   const [state, setState] = useState(atRest);
@@ -162,11 +182,16 @@ export const useFormRequest = (page: AccountPage): FormRequest => {
     setState(({ alertKey, isSending }) => ({ ...atRest, isSending, alertKey }));
   };
 
-  return {
-    send,
-    isSending: state.isSending,
-    message,
-    fieldErrors: fieldErrorsOfPage(state.display, page).errors,
-    clear,
+  const submit: FormRequest["submit"] = (showErrors, start) => {
+    if (state.isSending) {
+      return;
+    }
+    if (showErrors()) {
+      clear();
+      return;
+    }
+    start();
   };
+
+  return { send, isSending: state.isSending, message, clear, submit };
 };

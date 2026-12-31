@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { afterEach, expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render, renderHook } from "vitest-browser-react";
 import { applyAccountMock, applyMockScenario } from "@/api";
@@ -77,10 +77,6 @@ const headerParts = (selectName: string = english.selectName) => {
 };
 
 const leftOf = (element: Element): number => element.getBoundingClientRect().left;
-
-afterEach(() => {
-  window.localStorage.clear();
-});
 
 test("the start screen renders at the root route inside the main landmark", async () => {
   const main = await renderShellAtRoot();

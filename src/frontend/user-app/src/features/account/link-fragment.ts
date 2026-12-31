@@ -12,6 +12,20 @@ export interface LinkFragment {
   readonly token: string;
 }
 
+/**
+ * What {@link useLinkFragment} gives a page.
+ */
+export interface PageLink {
+  /** The account id and the token of the last link the address had, or nothing when it never had one. */
+  readonly link: LinkFragment | undefined;
+
+  /**
+   * How many links arrived after the first render of the page. A page gives the part that works with the link this
+   * number as its `key`, so a later link starts that part anew, as a new open of the page does.
+   */
+  readonly laterLinks: number;
+}
+
 const idName = "id";
 
 const tokenName = "token";
@@ -47,21 +61,35 @@ export const readLinkFragment = (hash: string): LinkFragment | undefined => {
 };
 
 /**
- * Gives a page the account id and the token of the link that opened it, and takes the fragment out of the address.
+ * Gives a page the account id and the token of the link in its address, and takes the fragment out of the address.
  *
- * The fragment of the router's location is read once, at the first render, and the result is kept for the life of
- * the page, so the page still has it after the fragment is gone. Every fragment is then removed with a replacing
- * move to the same path: a link or not, at the first render or later, so no token stays in the address bar and
- * "Back" does not bring it back. A fragment that arrives later is removed and not read.
+ * The fragment of the router's location is read at the first render and each time it changes, and the last link is
+ * kept for the life of the page, so the page still has it after the fragment is gone. A link that arrives later,
+ * as when a user pastes the link of an e-mail into a tab that already shows the page, takes the place of the link
+ * before it and is counted, the same link again too. A later fragment that is no link changes nothing. Every
+ * fragment is removed with a replacing move to the same path: a link or not, at the first render or later, so no
+ * token stays in the address bar and "Back" does not bring it back. That is all a page can do: the history list of
+ * the browser has already recorded the address the tab first loaded, with its fragment, and no code of a page can
+ * take it out. So a reset link that was opened and not used stays a working link in that list until it expires,
+ * and the lifetime of the token on the server is what limits it.
  *
  * The values live in the state of the page only: the hook writes them nowhere else.
  *
- * @returns The account id and the token, or nothing when the address had no link in its fragment.
+ * @returns The link, or nothing when the address never had one, and how many links arrived after the first render.
  */
-export const useLinkFragment = (): LinkFragment | undefined => {
+export const useLinkFragment = (): PageLink => {
   const hash = useLocation({ select: (location) => location.hash });
   const navigate = useNavigate();
-  const [link] = useState(() => readLinkFragment(hash));
+  const [read, setRead] = useState(() => ({ hash, link: readLinkFragment(hash), laterLinks: 0 }));
+
+  if (hash !== read.hash) {
+    const later = readLinkFragment(hash);
+    setRead({
+      hash,
+      link: later ?? read.link,
+      laterLinks: later === undefined ? read.laterLinks : read.laterLinks + 1,
+    });
+  }
 
   useEffect(() => {
     if (hash !== "") {
@@ -69,5 +97,5 @@ export const useLinkFragment = (): LinkFragment | undefined => {
     }
   }, [hash, navigate]);
 
-  return link;
+  return { link: read.link, laterLinks: read.laterLinks };
 };

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { render, renderHook } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
 import { ApiHttpError, applyAccountMock, sentAccountRequests, toRequestDisplayState, useForgotPassword } from "@/api";
@@ -366,9 +366,6 @@ test.for(requestKindCases)("the request kind $kind shows its text in the form me
 });
 
 test("the texts of the form follow the language", async () => {
-  onTestFinished(() => {
-    window.localStorage.clear();
-  });
   const { screen } = await renderWithEmptyEnter();
 
   await setLanguage("es");

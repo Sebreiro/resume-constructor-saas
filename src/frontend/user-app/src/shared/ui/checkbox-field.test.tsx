@@ -68,6 +68,28 @@ test("a checkbox error marks the box invalid and describes it", async () => {
   await expect.element(screen.getByText(errorText)).not.toHaveAttribute("role");
 });
 
+test("with an errorAlertKey the error line is an alert, and a new key makes a new alert element", async () => {
+  const withKey = (errorAlertKey: number) => (
+    <CheckboxField error={errorText} errorAlertKey={errorAlertKey}>
+      {consentLabel}
+    </CheckboxField>
+  );
+  const screen = await render(withKey(1));
+  const alert = screen.getByRole("alert");
+  await expect.element(alert).toHaveTextContent(errorText);
+  const first = alert.element();
+
+  await screen.rerender(withKey(1));
+  const afterTheSameKey = alert.element();
+  await screen.rerender(withKey(2));
+
+  await expect.poll(() => first.isConnected).toBe(false);
+  await expect.element(alert).toHaveTextContent(errorText);
+  await expect.element(screen.getByRole("checkbox", { name: accessibleName })).toHaveAccessibleDescription(errorText);
+  expect(afterTheSameKey).toBe(first);
+  expect(screen.getByRole("alert").elements()).toHaveLength(1);
+});
+
 test("native attributes and a passed ref reach the checkbox", async () => {
   const ref = createRef<HTMLInputElement>();
   const onChange = vi.fn();

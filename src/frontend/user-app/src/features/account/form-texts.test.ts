@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { renderHook } from "vitest-browser-react";
 import {
   ApiHttpError,
@@ -129,10 +129,6 @@ test("a length text carries the server's limit when it has one and the app's con
   expect(textOf({ code: "TooShort" })).toBe("The password needs 12 characters or more.");
   expect(textOf({ code: "TooLong", limit: 64 })).toBe("The password can have 64 characters at most.");
   expect(textOf({ code: "TooLong" })).toBe("The password can have 128 characters at most.");
-});
-
-afterEach(() => {
-  window.localStorage.clear();
 });
 
 test("every field text is a text of the translation files, in both languages", async () => {

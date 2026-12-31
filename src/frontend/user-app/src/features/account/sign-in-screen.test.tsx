@@ -21,6 +21,7 @@ const emailInvalidText = "Enter a valid e-mail address, such as name@example.com
 const passwordRequiredText = "Enter a password.";
 const wrongText = "The e-mail address or the password is wrong. Check both and try again.";
 const rateLimitedText = "Too many attempts. Wait a few minutes and try again.";
+const failedText = "The server failed to answer. Try again.";
 const notVerifiedText =
   "This e-mail address is not verified yet. Open the link in the e-mail we sent you, or send the e-mail again.";
 const sentAgainText =
@@ -251,7 +252,6 @@ test("a long password is sent whole and never shown on the page", async () => {
 requestTests({ operation: "signIn", start: signIn });
 
 test("after a successful sign-in the session data is signed in and the page shows no success text", async () => {
-  await applyAccountMock({ session: "signed-in" });
   const { queryClient, form, statusElement, alertTexts } = await signIn();
 
   await expect
@@ -263,7 +263,6 @@ test("after a successful sign-in the session data is signed in and the page show
 });
 
 test("after a successful sign-in and the leave of the page, no call of the page keeps the password", async () => {
-  await applyAccountMock({ session: "signed-in" });
   const { screen, queryClient } = await signIn();
   await expect.poll(() => sessionOf(queryClient)).toMatchObject({ state: "SignedIn" });
 
@@ -278,6 +277,29 @@ test("after a successful sign-in and the leave of the page, no call of the page 
         .map((query) => query.state.data),
     ),
   ).not.toContain(adaPassword);
+});
+
+test("an accepted sign-in whose session request fails shows the failed text, and the next submit works", async () => {
+  await applyAccountMock({ session: "failed" });
+  const { screen, queryClient, email, password, form, submit, submitAgain, alertTexts } = await signIn();
+
+  await expect.element(screen.getByRole("alert")).toHaveTextContent(failedText);
+  await expect.element(screen.getByText("Trace ID: 00-mock-trace-01", { exact: true })).toBeVisible();
+  await expect.element(form).toHaveAttribute("aria-busy", "false");
+  await expect.element(submit).toHaveAttribute("aria-disabled", "false");
+  await expect.element(email).toHaveValue(address);
+  await expect.element(password).toHaveValue(adaPassword);
+  expect(alertTexts()).toEqual([failedText]);
+  expect(sessionOf(queryClient)).toBeUndefined();
+  expect(queryClient.getQueryState(sessionQueryOptions().queryKey)).toMatchObject({ status: "error" });
+
+  await applyAccountMock({ session: "signed-in" });
+  await submitAgain();
+
+  await expect.poll(() => sessionOf(queryClient)).toMatchObject({ state: "SignedIn" });
+  await expect.element(form).toHaveAttribute("aria-busy", "false");
+  expect(alertTexts()).toEqual([]);
+  expect(sentOf("signIn")).toHaveLength(2);
 });
 
 test("'wrong address or password' shows its one text, with no trace id line, and leaves the session", async () => {

@@ -1,14 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import type { ChangeEvent, RefObject } from "react";
+import type { ChangeEvent } from "react";
 import { useResetPassword } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { focusPageTitle, FormMessage, PageTitle, PasswordField, PrimaryButton, textLinkClassName } from "@/shared/ui";
 import styles from "./account-pages.module.css";
 import { checkNewPassword, passwordMinLength } from "./field-checks";
-import { fieldErrorText } from "./form-texts";
 import { useLinkFragment } from "./link-fragment";
 import type { LinkFragment } from "./link-fragment";
+import { useErrorLines } from "./use-error-lines";
 import { useFormRequest } from "./use-form-request";
 
 /**
@@ -18,23 +18,9 @@ import { useFormRequest } from "./use-form-request";
 type ResetView = "form" | "done" | "link";
 
 /**
- * Where the error under the password field comes from: the browser's check, or the server's field error.
+ * The one field of the form, by the name of its member in the request body.
  */
-type ErrorSource = "check" | "server";
-
-/**
- * The error line under the password field.
- */
-interface ErrorLine {
-  /** Where the shown error comes from; `hidden` when the field shows none. */
-  readonly source: ErrorSource | "hidden";
-
-  /** How many times an error was shown: the alert key of the line. */
-  readonly shows: number;
-
-  /** Whether the line is an alert, which it is when keyboard focus was already in the field. */
-  readonly isAlert: boolean;
-}
+const formFields = ["newPassword"] as const;
 
 /**
  * The props of {@link MessageView}.
@@ -71,6 +57,14 @@ interface ResetFormProps {
 }
 
 /**
+ * The props of {@link ResetViews}.
+ */
+interface ResetViewsProps {
+  /** The account id and the token of the link in the address; nothing for an address with no link. */
+  readonly link: LinkFragment | undefined;
+}
+
+/**
  * Keeps which view the page shows. After one view took the place of another, keyboard focus is on the title of the
  * view now shown; the first view of a page moves no focus.
  *
@@ -94,32 +88,8 @@ const useResetView = (first: ResetView) => {
 };
 
 /**
- * Keeps the error line of the password field. Showing an error moves keyboard focus to the field, so a screen
- * reader reads the line as the field's description. When focus is already there no move would read it, so the line
- * is then an alert, a new element for every time it is shown.
- *
- * @param fieldRef - The input of the password field.
- * @returns The line, `showLine` for an error of the given source, and `hideLine`.
- */
-const useErrorLine = (fieldRef: RefObject<HTMLInputElement | null>) => {
-  const [line, setLine] = useState<ErrorLine>({ source: "hidden", shows: 0, isAlert: false });
-
-  const showLine = (source: ErrorSource): void => {
-    const input = fieldRef.current;
-    const hasFocus = input !== null && input === document.activeElement;
-    setLine(({ shows }) => ({ source, shows: shows + 1, isAlert: hasFocus }));
-    input?.focus();
-  };
-
-  const hideLine = (): void => {
-    setLine((last) => ({ ...last, source: "hidden" }));
-  };
-
-  return { line, showLine, hideLine };
-};
-
-/**
- * The state of the reset form: the password as typed, the request, and the error line of the field.
+ * The state of the reset form: the password as typed, the request, and the error line of the field, which follows
+ * the shared rule of the error lines of the account forms.
  *
  * A submit checks the password in the browser. A failed check sends nothing, removes the old message and shows the
  * error line. A passed check sends the account id and the token of the link with the password as typed. The call
@@ -128,58 +98,45 @@ const useErrorLine = (fieldRef: RefObject<HTMLInputElement | null>) => {
  * form message. A submit while the request runs does nothing, and a change of the field removes its error line.
  *
  * @param props - The link, and what the page does after a reset that went well and after a refused link.
- * @returns What the form renders: the field's value, ref, error and alert key, the handlers, whether the request
- * runs, and the props of the form message.
+ * @returns What the form renders: the field's value, ref and error line, the handlers, whether the request runs,
+ * and the props of the form message.
  */
 const useResetForm = ({ link: { accountId, token }, onDone, onLinkInvalid }: ResetFormProps) => {
   const { mutateAsync } = useResetPassword();
-  const { send, isSending, message, fieldErrors, clear } = useFormRequest("reset");
+  const request = useFormRequest("reset");
   const [password, setPassword] = useState("");
   const fieldRef = useRef<HTMLInputElement>(null);
-  const { line, showLine, hideLine } = useErrorLine(fieldRef);
-  const errors = { hidden: undefined, check: checkNewPassword(password), server: fieldErrors.newPassword };
+  const { show, showRefused, hide, lineOf } = useErrorLines(formFields, { newPassword: fieldRef });
 
   const reset = async (): Promise<void> => {
-    const outcome = await send(() => mutateAsync({ data: { accountId, token, newPassword: password } }));
+    const outcome = await request.send(() => mutateAsync({ data: { accountId, token, newPassword: password } }));
+    showRefused(outcome);
     if (outcome?.kind === "ok") {
       onDone();
     }
     if (outcome?.kind === "problem" && outcome.code === "LinkInvalid") {
       onLinkInvalid();
     }
-    if (outcome?.kind === "fieldErrors") {
-      showLine("server");
-    }
   };
 
   const submit = (formEvent: { readonly preventDefault: () => void }): void => {
     formEvent.preventDefault();
-    const isRefused = checkNewPassword(password) !== undefined;
-    if (isRefused && !isSending) {
-      clear();
-      showLine("check");
-    }
-    if (!isRefused && !isSending) {
-      hideLine();
-      void reset();
-    }
+    request.submit(
+      () => show({ newPassword: checkNewPassword(password) }),
+      () => {
+        void reset();
+      },
+    );
   };
 
   const change = (inputEvent: ChangeEvent<HTMLInputElement>): void => {
     setPassword(inputEvent.target.value);
-    hideLine();
+    hide("newPassword");
   };
 
-  return {
-    password,
-    fieldRef,
-    error: errors[line.source],
-    errorAlertKey: line.isAlert ? line.shows : undefined,
-    isSending,
-    message,
-    submit,
-    change,
-  };
+  const { isSending, message } = request;
+
+  return { password, fieldRef, line: lineOf("newPassword"), isSending, message, submit, change };
 };
 
 /**
@@ -192,8 +149,7 @@ const useResetForm = ({ link: { accountId, token }, onDone, onLinkInvalid }: Res
  */
 const ResetForm = (props: ResetFormProps) => {
   const { t } = useTranslation("account");
-  const { password, fieldRef, error, errorAlertKey, isSending, message, submit, change } = useResetForm(props);
-  const errorText = error === undefined ? undefined : fieldErrorText("newPassword", error);
+  const { password, fieldRef, line, isSending, message, submit, change } = useResetForm(props);
 
   return (
     <form className={styles["form"]} noValidate aria-busy={isSending} onSubmit={submit}>
@@ -206,8 +162,7 @@ const ResetForm = (props: ResetFormProps) => {
           autoComplete="new-password"
           required
           value={password}
-          error={errorText === undefined ? undefined : t(errorText.key, errorText.values)}
-          errorAlertKey={errorAlertKey}
+          {...line}
           onChange={change}
         />
       </div>
@@ -279,26 +234,24 @@ const LinkView = () => {
 };
 
 /**
- * The reset-password page at `/reset-password`, which a link of an e-mail opens. It has three views, each with its
- * title as the one `h1`.
+ * The three views of the reset page for one link, each with its title as the one `h1`.
  *
- * The page takes the account id and the token from the fragment of the address, which leaves the address at once,
- * and keeps them in its state only. With a link it shows the form view; with none it shows the link view and sends
- * nothing. The reset request is sent only by a submit of the form. After a reset that went well the page shows the
- * done view; the call has asked the session again by then, and the server's answer ended the session of this
- * browser, so the link to the sign-in page is not sent on. The server's code for a used, expired or broken link
- * shows the link view. After one view took the place of another, keyboard focus is on the title.
+ * With a link the form view shows; with none the link view shows and nothing is sent. The reset request is sent
+ * only by a submit of the form. After a reset that went well the done view shows; the call has asked the session
+ * again by then, and the server's answer ended the session of this browser, so the link to the sign-in page is not
+ * sent on. The server's code for a used, expired or broken link shows the link view. After one view took the place
+ * of another, keyboard focus is on the title.
  *
- * @returns The section with the view.
+ * @param props - The link of the address.
+ * @returns The view.
  */
-export const ResetPasswordScreen = () => {
+const ResetViews = ({ link }: ResetViewsProps) => {
   const { t } = useTranslation("account");
-  const link = useLinkFragment();
   const { view, show } = useResetView(link === undefined ? "link" : "form");
   const formLink = view === "form" ? link : undefined;
 
   return (
-    <section>
+    <>
       {view === "done" ? <DoneView /> : null}
       {view === "link" ? <LinkView /> : null}
       {formLink === undefined ? null : (
@@ -315,6 +268,27 @@ export const ResetPasswordScreen = () => {
           />
         </>
       )}
+    </>
+  );
+};
+
+/**
+ * The reset-password page at `/reset-password`, which a link of an e-mail opens. It has three views: the form, the
+ * view after a reset that went well, and the view of a link that does not work.
+ *
+ * The page takes the account id and the token from the fragment of the address, which leaves the address at once,
+ * and keeps them in its state only. A link that arrives while the page is open, as when a user pastes it into the
+ * tab, starts the views anew: the page shows the empty form for the new link, whatever it showed before, as a new
+ * open of the page does, and moves no focus.
+ *
+ * @returns The section with the view.
+ */
+export const ResetPasswordScreen = () => {
+  const { link, laterLinks } = useLinkFragment();
+
+  return (
+    <section>
+      <ResetViews key={laterLinks} link={link} />
     </section>
   );
 };

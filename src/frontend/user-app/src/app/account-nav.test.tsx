@@ -215,7 +215,6 @@ test("after sign-in on the sign-in page the header shows 'Account' and 'Sign out
   await expect.element(nav.getByRole("link", { name: "Sign up", exact: true })).toBeVisible();
   const address = window.location.href;
   const form = page.getByRole("main");
-  await applyAccountMock({ session: "signed-in" });
 
   await form.getByRole("textbox", { name: "E-mail address" }).fill("ada@example.test");
   await form.getByLabelText("Password", { exact: true }).fill("the password of Ada");
@@ -241,7 +240,6 @@ test.for((["en", "es"] as const).flatMap((language) => bothSessions.map((session
   "at 320 px the header wraps and the page does not scroll sideways: $language, $session",
   async ({ language, session }) => {
     onTestFinished(async () => {
-      window.localStorage.clear();
       await page.viewport(414, 896);
     });
     await page.viewport(320, 700);
@@ -266,9 +264,6 @@ test.for((["en", "es"] as const).flatMap((language) => bothSessions.map((session
 );
 
 test.for(bothSessions)("the header texts are Spanish in the Spanish interface: %s", async (session) => {
-  onTestFinished(() => {
-    window.localStorage.clear();
-  });
   await setLanguage("es");
   await openHeader("/", session);
   await expect.element(nav).toBeVisible();

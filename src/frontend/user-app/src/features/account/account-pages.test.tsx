@@ -1,13 +1,9 @@
 import { Link } from "@tanstack/react-router";
-import { afterEach, expect, test } from "vitest";
+import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { setLanguage } from "@/shared/i18n";
 import * as accountFeature from "./index";
 import { renderScreen } from "./screen-harness";
-
-afterEach(() => {
-  window.localStorage.clear();
-});
 
 /**
  * The fragment of a link of an e-mail: the account id and the token, as the reset page and the verification page

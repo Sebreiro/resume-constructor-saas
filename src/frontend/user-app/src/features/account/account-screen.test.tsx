@@ -232,6 +232,20 @@ test("a session request that fails shows the failure with its trace id and none 
   expect(screen.getByRole("alert").elements()).toHaveLength(1);
 });
 
+test("two presses on 'Try again' in one tick, with no render between them, send one session request", async () => {
+  const { tryAgain, busyBlock } = await renderFailed();
+  await applyAccountMock({ session: "loading" });
+  const sessionRequests = countSessionRequests();
+  const button = tryAgain.element();
+
+  button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+
+  await expect.element(tryAgain).toHaveAttribute("aria-disabled", "true");
+  await expectRunningRequest({ block: busyBlock(), button: tryAgain, text: checkingText });
+  expect(sessionRequests()).toBe(1);
+});
+
 test("'Try again' asks the session again: the block is busy and a second press sends nothing", async () => {
   const { tryAgain, busyBlock, alertElement } = await renderFailed();
   await applyAccountMock({ session: "loading" });
@@ -304,9 +318,6 @@ test("signed out: the title only", async () => {
 });
 
 test("the page shows its texts in Spanish too", async () => {
-  onTestFinished(() => {
-    window.localStorage.clear();
-  });
   const spanishFailedText = "El servidor no pudo responder. Vuelve a intentarlo.";
   const { screen, queryClient } = await renderFailed();
   await applyAccountMock({ session: "loading" });

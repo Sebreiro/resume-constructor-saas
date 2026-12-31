@@ -68,7 +68,11 @@ export interface RichTextProps<
   readonly i18nKey: Key;
   /** The element each mark of the text becomes, by mark name. The words between the marks become its children. */
   readonly marks: Readonly<Record<string, ReactElement>>;
-  /** The values of the placeholders of the text. */
+  /**
+   * The values of the placeholders of the text. No screen passes values yet: the three texts with marks have no
+   * placeholder, and the one text with a placeholder has no mark. The prop is kept so that a text with both needs
+   * no change here, and the tests of the component prove that a value is shown as text and never as a mark.
+   */
   readonly values?: InterpolationMap<TFunctionReturn<Ns, Key, { context: undefined }>>;
 }
 

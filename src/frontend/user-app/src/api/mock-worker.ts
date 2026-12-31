@@ -96,7 +96,10 @@ export const applyMockScenario = async (name: MockScenarioName): Promise<void> =
  * {@link resetMockScenarios} runs. The mock names the answer of the session route (`signed-in`, `signed-out`,
  * `loading` or `failed`) and the answer of any of the eight account calls (`ok`, `loading`, `failed`, `offline`,
  * `invalid-response`, a problem code with an optional retry time, or a list of field errors). A second mock
- * replaces the first for the session and the calls it names and keeps the rest.
+ * replaces the first for the session and the calls it names and keeps the rest. The session follows the calls as
+ * it does on the server: an accepted sign-in makes a signed-out session route answer signed in, and an accepted
+ * sign-out or password reset makes a signed-in one answer signed out, so a test sets no session answer between the
+ * mount of a page and a press on it.
  *
  * @param mock - The state of the account API.
  * @returns A promise that settles when the mock is in place.
@@ -117,8 +120,8 @@ export const sentAccountRequests = (): readonly SentAccountRequest[] => recorded
 
 /**
  * For component tests only. Drops every applied scenario and account mock, so the running mock worker answers with
- * the `ready` scenario and the default account mock again. It answers every request that a `loading` scenario or
- * a `loading` account mock still holds, and empties the list of the sent account calls.
+ * the `ready` scenario and the default account mock again, with the session signed out. It answers every request
+ * that a `loading` scenario or a `loading` account mock still holds, and empties the list of the sent account calls.
  */
 export const resetMockScenarios = (): void => {
   workerOrThrow().resetHandlers();

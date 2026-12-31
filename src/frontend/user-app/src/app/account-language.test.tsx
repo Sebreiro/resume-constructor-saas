@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { beforeEach, expect, onTestFinished, test } from "vitest";
+import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { applyAccountMock, sentAccountRequests, sessionQueryOptions } from "@/api";
@@ -30,14 +30,6 @@ const sessionKey = sessionQueryOptions().queryKey;
 const savedLanguage = (): string | null => window.localStorage.getItem(savedLanguageKey);
 
 /**
- * Every test starts as a browser with no saved language choice, whatever a test before it left behind: a signed-in
- * session of any shell test saves the language of its account.
- */
-beforeEach(() => {
-  window.localStorage.removeItem(savedLanguageKey);
-});
-
-/**
  * The session answer of a signed-in user whose account holds a language. The session mock of the api module knows
  * one account, in English, so a test of another language puts the answer into the session cache itself.
  *
@@ -51,17 +43,15 @@ const accountIn = (language: string): SessionResponseDto => ({
 });
 
 /**
- * Opens the app on the terms page with an empty query cache and a history of its own, and removes the saved language
- * choice when the test has ended. With a session answer, the cache holds it before the app is mounted, as for a user
+ * Opens the app on the terms page with an empty query cache and a history of its own. Every test starts as a
+ * browser with no saved language choice, because the shared set-up of the component tests empties the browser's
+ * storage after each test. With a session answer, the cache holds it before the app is mounted, as for a user
  * who was signed in before the page was opened; without one, the app asks the mock worker.
  *
  * @param session - The session answer the cache starts with; none when absent.
  * @returns A promise that settles when the header's navigation is on the page.
  */
 const openApp = async (session?: SessionResponseDto): Promise<void> => {
-  onTestFinished(() => {
-    window.localStorage.clear();
-  });
   queryClient.clear();
   if (session !== undefined) {
     queryClient.setQueryData(sessionKey, session);
@@ -140,7 +130,6 @@ test("a sign-in through the form brings the account's language to a browser with
   await expectPageIn("es", "visitorLink");
   await router.navigate({ to: "/sign-in" });
   const form = page.getByRole("main");
-  await applyAccountMock({ session: "signed-in" });
 
   await form.getByRole("textbox", { name: "Correo electrónico" }).fill("ada@example.test");
   await form.getByLabelText("Contraseña", { exact: true }).fill("the password of Ada");

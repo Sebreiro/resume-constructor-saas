@@ -81,7 +81,6 @@ const renderBrokenScreen = async () => {
 
 afterEach(() => {
   brokenScreen.fails = true;
-  window.localStorage.clear();
 });
 
 test("the app's router uses the translated screens for an unknown address and for a render error", () => {

@@ -1,5 +1,6 @@
 import { useId } from "react";
 import type { ComponentProps } from "react";
+import { FieldErrorLine } from "./field-error-line";
 import styles from "./text-field.module.css";
 
 /**
@@ -53,16 +54,7 @@ export const TextField = ({ label, error, hint, errorAlertKey, id, className, ..
         aria-invalid={error === undefined ? undefined : true}
         aria-describedby={describedBy.length === 0 ? undefined : describedBy.join(" ")}
       />
-      {error === undefined ? null : (
-        <p
-          key={errorAlertKey}
-          id={errorId}
-          className={styles["error"]}
-          role={errorAlertKey === undefined ? undefined : "alert"}
-        >
-          {error}
-        </p>
-      )}
+      <FieldErrorLine id={errorId} text={error} alertKey={errorAlertKey} />
       {hint === undefined ? null : (
         <p id={hintId} className={styles["hint"]}>
           {hint}

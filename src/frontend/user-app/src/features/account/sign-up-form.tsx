@@ -1,17 +1,18 @@
 import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
-import { toRequestDisplayState, useSignUp } from "@/api";
+import { useSignUp } from "@/api";
 import { RichText, useTranslation } from "@/shared/i18n";
 import { documentVersions } from "@/shared/legal";
 import { CheckboxField, FormMessage, PasswordField, PrimaryButton, TextLink, textLinkClassName } from "@/shared/ui";
 import styles from "./account-pages.module.css";
 import { EmailField } from "./email-field";
 import { checkConsent, checkEmail, checkNewPassword, passwordMinLength } from "./field-checks";
-import type { FieldError } from "./field-checks";
-import { fieldErrorText, fieldErrorsOfPage } from "./form-texts";
 import ownStyles from "./sign-up-screen.module.css";
+import { useErrorLines } from "./use-error-lines";
+import type { ErrorLines, FieldErrorsOf } from "./use-error-lines";
 import { useFormRequest } from "./use-form-request";
+import type { FormRequestOutcome } from "./use-form-request";
 
 /**
  * The props of {@link SignUpForm}.
@@ -44,39 +45,14 @@ interface SignUpValues {
 type SignUpField = keyof SignUpValues;
 
 /**
- * The error of each field, or nothing for a field without one.
- */
-type FieldErrors = Readonly<Record<SignUpField, FieldError | undefined>>;
-
-/**
  * The ref of an input of the form, for the focus move after a failed submit.
  */
 type InputRef = RefObject<HTMLInputElement | null>;
 
 /**
- * The error lines the form shows.
- */
-interface ShownErrors {
-  /** The shown error of each field: of the browser's checks, or of the server. */
-  readonly errors: FieldErrors;
-
-  /** The field whose line is an alert, which it is when focus was already on the first field with an error. */
-  readonly alertField: SignUpField | undefined;
-
-  /** How many times errors were shown: the alert key of the line. */
-  readonly count: number;
-}
-
-/**
  * The fields in the order of the form, which is the order focus looks for the first error in.
  */
 const fieldOrder: readonly SignUpField[] = ["email", "password", "acceptsDocuments"];
-
-const noErrors: FieldErrors = { email: undefined, password: undefined, acceptsDocuments: undefined };
-
-const nothingShown: ShownErrors = { errors: noErrors, alertField: undefined, count: 0 };
-
-const hasError = (errors: FieldErrors): boolean => fieldOrder.some((field) => errors[field] !== undefined);
 
 /**
  * Runs the browser's checks of the three fields.
@@ -84,63 +60,36 @@ const hasError = (errors: FieldErrors): boolean => fieldOrder.some((field) => er
  * @param values - What the form holds.
  * @returns The broken rule of each field that fails its check.
  */
-const checkValues = ({ email, password, acceptsDocuments }: SignUpValues): FieldErrors => ({
+const checkValues = ({ email, password, acceptsDocuments }: SignUpValues): FieldErrorsOf<SignUpField> => ({
   email: checkEmail(email),
   password: checkNewPassword(password),
   acceptsDocuments: checkConsent(acceptsDocuments),
 });
 
 /**
- * Reads the field errors of a rejected sign-up call.
+ * Keeps the error lines of the three fields, by the shared rule of the error lines of the account forms, and the
+ * refs the three inputs take. A field's line leaves when the field changes, and the others stay.
  *
- * @param error - What the call rejected with.
- * @returns The server's first error of each field of the form; none for a rejection that is no refusal of a value.
+ * @returns What the shared hook of the error lines gives, and the refs the three inputs take.
  */
-const serverErrorsOf = (error: unknown): FieldErrors => ({
-  ...noErrors,
-  ...fieldErrorsOfPage(toRequestDisplayState(error, "failed"), "signUp").errors,
-});
-
-/**
- * Keeps the error lines of the form. Showing errors moves focus to the first field that has one, in the order of
- * the form, so a screen reader reads its line as the field's description. When focus is already on that field no
- * focus move would read the line, so the line is then an alert that is a new element each time. A field's line
- * leaves when the field changes, and the others stay.
- *
- * @returns The shown lines, `show` for the errors of a submit, `hide` for the line of one field, and the refs the
- * three inputs take.
- */
-const useShownErrors = () => {
-  const [shown, setShown] = useState(nothingShown);
+const useSignUpLines = () => {
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const consentRef = useRef<HTMLInputElement>(null);
+  const lines = useErrorLines(fieldOrder, { email: emailRef, password: passwordRef, acceptsDocuments: consentRef });
 
-  const show = (errors: FieldErrors): void => {
-    const inputs = { email: emailRef.current, password: passwordRef.current, acceptsDocuments: consentRef.current };
-    const first = fieldOrder.find((field) => errors[field] !== undefined);
-    const input = first === undefined ? null : inputs[first];
-    const alertField = input !== null && document.activeElement === input ? first : undefined;
-    setShown(({ count }) => ({ errors, alertField, count: count + 1 }));
-    input?.focus();
-  };
-
-  const hide = (field: SignUpField): void => {
-    setShown((last) => ({ ...last, errors: { ...last.errors, [field]: undefined } }));
-  };
-
-  return { shown, show, hide, inputRefs: { emailRef, passwordRef, consentRef } };
+  return { ...lines, inputRefs: { emailRef, passwordRef, consentRef } };
 };
 
 /**
- * How a sign-up request ended, as the form acts on it.
+ * A sign-up request the form sent.
  */
 interface SentValues {
-  /** The address that was sent, when the request went well. */
-  readonly sentTo: string | undefined;
+  /** How the request ended; `undefined` when a request ran already, so nothing was sent. */
+  readonly outcome: FormRequestOutcome<unknown> | undefined;
 
-  /** The server's field errors, when it refused a value of a field of the form. */
-  readonly fieldErrors: FieldErrors | undefined;
+  /** The address the request carried, which has no blanks around it. */
+  readonly email: string;
 }
 
 /**
@@ -148,12 +97,12 @@ interface SentValues {
  * and ends. The request carries the address without the blanks around it, the password as it was typed, the
  * acceptance, the two version names of the app's documents and the interface language.
  *
- * @returns `sendValues`, whether the request runs, the props of the form message, and `clear` for the message.
+ * @returns `sendValues`, whether the request runs, the props of the form message, and `submit` of the request hook.
  */
 const useSignUpRequest = () => {
   const { language } = useTranslation("account");
   const signUp = useSignUp();
-  const { send, isSending, message, clear } = useFormRequest("signUp");
+  const { send, isSending, message, submit } = useFormRequest("signUp");
 
   const sendValues = async ({ email, password, acceptsDocuments }: SignUpValues): Promise<SentValues> => {
     const data = {
@@ -164,20 +113,10 @@ const useSignUpRequest = () => {
       privacyVersion: documentVersions.privacy,
       language,
     };
-    const refused: FieldErrors[] = [];
-    const outcome = await send(() =>
-      signUp.mutateAsync({ data }).catch((error: unknown) => {
-        refused.push(serverErrorsOf(error));
-        throw error;
-      }),
-    );
-    return {
-      sentTo: outcome?.kind === "ok" ? data.email : undefined,
-      fieldErrors: outcome?.kind === "fieldErrors" ? refused[0] : undefined,
-    };
+    return { outcome: await send(() => signUp.mutateAsync({ data })), email: data.email };
   };
 
-  return { sendValues, isSending, message, clear };
+  return { sendValues, isSending, message, submit };
 };
 
 /**
@@ -217,8 +156,8 @@ interface SignUpFieldsProps {
   /** What the form holds. */
   readonly values: SignUpValues;
 
-  /** The error lines to show. */
-  readonly shown: ShownErrors;
+  /** Gives the error line of a field as the props of its shared field. */
+  readonly lineOf: ErrorLines<SignUpField>["lineOf"];
 
   /** The ref the e-mail input takes. */
   readonly emailRef: InputRef;
@@ -242,17 +181,8 @@ interface SignUpFieldsProps {
  * @param props - The values, the error lines, the refs of the three inputs and the change handler.
  * @returns The fields.
  */
-const SignUpFields = ({ values, shown, emailRef, passwordRef, consentRef, onChange }: SignUpFieldsProps) => {
+const SignUpFields = ({ values, lineOf, emailRef, passwordRef, consentRef, onChange }: SignUpFieldsProps) => {
   const { t } = useTranslation("account");
-
-  const lineOf = (field: SignUpField) => {
-    const error = shown.errors[field];
-    if (error === undefined) {
-      return {};
-    }
-    const { key, values: textValues } = fieldErrorText(field, error);
-    return { error: t(key, textValues), errorAlertKey: shown.alertField === field ? shown.count : undefined };
-  };
 
   return (
     <>
@@ -286,7 +216,7 @@ const SignUpFields = ({ values, shown, emailRef, passwordRef, consentRef, onChan
           ref={consentRef}
           required
           checked={values.acceptsDocuments}
-          error={lineOf("acceptsDocuments").error}
+          {...lineOf("acceptsDocuments")}
           onChange={(event) => {
             onChange("acceptsDocuments", event.target.checked);
           }}
@@ -317,35 +247,29 @@ const SignUpFields = ({ values, shown, emailRef, passwordRef, consentRef, onChan
  */
 export const SignUpForm = ({ initialAddress, initialConsent, onSent }: SignUpFormProps) => {
   const { t } = useTranslation("account");
-  const { sendValues, isSending, message, clear } = useSignUpRequest();
+  const { sendValues, isSending, message, submit } = useSignUpRequest();
   const [values, setValues] = useState<SignUpValues>({
     email: initialAddress,
     password: "",
     acceptsDocuments: initialConsent,
   });
-  const { shown, show, hide, inputRefs } = useShownErrors();
+  const { show, showRefused, hide, lineOf, inputRefs } = useSignUpLines();
 
   const sendForm = async (): Promise<void> => {
-    const { sentTo, fieldErrors } = await sendValues(values);
-    if (sentTo !== undefined) {
-      onSent(sentTo);
-    }
-    if (fieldErrors !== undefined) {
-      show(fieldErrors);
+    const { outcome, email } = await sendValues(values);
+    showRefused(outcome);
+    if (outcome?.kind === "ok") {
+      onSent(email);
     }
   };
 
-  const submit = (): void => {
-    if (isSending) {
-      return;
-    }
-    const errors = checkValues(values);
-    show(errors);
-    if (hasError(errors)) {
-      clear();
-      return;
-    }
-    void sendForm();
+  const submitForm = (): void => {
+    submit(
+      () => show(checkValues(values)),
+      () => {
+        void sendForm();
+      },
+    );
   };
 
   const change: SignUpFieldsProps["onChange"] = (field, value) => {
@@ -360,10 +284,10 @@ export const SignUpForm = ({ initialAddress, initialConsent, onSent }: SignUpFor
       aria-busy={isSending}
       onSubmit={(event) => {
         event.preventDefault();
-        submit();
+        submitForm();
       }}
     >
-      <SignUpFields values={values} shown={shown} {...inputRefs} onChange={change} />
+      <SignUpFields values={values} lineOf={lineOf} {...inputRefs} onChange={change} />
       <PrimaryButton type="submit" className={styles["submit"]} aria-disabled={isSending}>
         {t("signUp.submit")}
       </PrimaryButton>

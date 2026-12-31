@@ -36,16 +36,14 @@ const signedOutSession: SessionResponseDto = { state: "SignedOut" };
  * request, so it stays stale when the request fails and the next reader asks again.
  *
  * @param queryClient - The query client that holds the session answer.
- * @returns `true` when the new answer is in the cache, `false` when the request failed.
+ * @returns A promise that settles when the new answer is in the cache, and rejects with the error of the session
+ * request when that request failed.
  */
-const askSessionAgain = async (queryClient: QueryClient): Promise<boolean> => {
+const askSessionAgain = async (queryClient: QueryClient): Promise<void> => {
   const options = sessionQueryOptions();
   await queryClient.cancelQueries({ queryKey: options.queryKey, exact: true });
   await queryClient.invalidateQueries({ queryKey: options.queryKey, exact: true, refetchType: "none" });
-  return queryClient.query(options).then(
-    () => true,
-    () => false,
-  );
+  await queryClient.query(options);
 };
 
 /**
@@ -93,10 +91,12 @@ export const useResendVerification = () =>
 /**
  * The call of the `signIn` operation, as a mutation whose variables are `{ data }` with the address and the
  * password. After the server accepted the sign-in, the call asks the session again and waits for the answer before
- * it reports success, so the header and the guards follow at once. When that session request fails, the call still
- * reports success, because the server did sign the user in; the failure is the error of the session query, and the
- * session stays stale. A refused sign-in rejects with one of the api module's errors, asks nothing and leaves the
- * session as it was. The call is not retried.
+ * it reports success, so the header and the guards follow at once. When that session request fails, the call
+ * rejects with the error of the session request: the server did sign the user in, but the app does not know it, so
+ * the page of a visitor stays, and the form has to say that something went wrong and that the user may try again.
+ * The cached session answer is not changed: it keeps what it held, with the error of the request, and stays stale,
+ * so the next reader asks again. A second sign-in after that is harmless. A refused sign-in rejects with one of the
+ * api module's errors, asks nothing and leaves the session as it was. The call is not retried.
  *
  * @returns The mutation.
  */
@@ -148,11 +148,7 @@ export const useResetPassword = () => {
   return useMutation({
     ...getResetPasswordMutationOptions<Error>(),
     ...sentOnce,
-    onSuccess: async () => {
-      if (!(await askSessionAgain(queryClient))) {
-        await setSignedOut(queryClient);
-      }
-    },
+    onSuccess: () => askSessionAgain(queryClient).catch(() => setSignedOut(queryClient)),
   });
 };
 

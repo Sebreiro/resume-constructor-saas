@@ -12,6 +12,8 @@ const failedText = "The server failed to answer. Try again.";
 
 const termsTitle = "Terms of Service";
 
+const signOutRoute = "/api/account/sign-out";
+
 /**
  * The one request a sign-out sends, as the mock worker writes it down: the sign-out has no body.
  */
@@ -56,22 +58,34 @@ const openSignedIn = async (address: string): Promise<void> => {
 };
 
 /**
- * Opens a page as a signed-in user, sets what the sign-out call answers, and presses "Sign out". A sign-out that
- * works also makes the session route say signed out, as the server of a signed-out user does; after any other
- * answer the session route keeps saying signed in.
+ * Watches the sign-out requests the app hands to `fetch` from now on. A request is seen at the moment it is sent,
+ * so a test reads the answer with no wait. The list of the mock worker holds a request only after it went through
+ * the service worker, so it cannot show at once that nothing was sent.
+ *
+ * @returns A function that gives the addresses of the sign-out requests sent so far.
+ */
+const watchSignOutRequests = (): (() => readonly string[]) => {
+  const sent = vi.spyOn(globalThis, "fetch");
+  onTestFinished(() => {
+    sent.mockRestore();
+  });
+  const addressOf = (input: RequestInfo | URL): string => (input instanceof Request ? input.url : String(input));
+
+  return () => sent.mock.calls.map(([input]) => addressOf(input)).filter((address) => address.endsWith(signOutRoute));
+};
+
+/**
+ * Opens a page as a signed-in user, sets what the sign-out call answers, and presses "Sign out". After a sign-out
+ * that works the session route of the mocks says signed out by itself, as the server does; after any other answer
+ * it keeps saying signed in.
  *
  * @param address - The address the app opens.
  * @param signOut - The answer of the sign-out call.
- * @param session - What the session route answers after the press; signed in when absent.
  * @returns A promise that settles when the button was pressed.
  */
-const pressSignOut = async (
-  address: string,
-  signOut: AccountCallAnswer,
-  session: "signed-in" | "signed-out" = "signed-in",
-): Promise<void> => {
+const pressSignOut = async (address: string, signOut: AccountCallAnswer): Promise<void> => {
   await openSignedIn(address);
-  await applyAccountMock({ session, calls: { signOut } });
+  await applyAccountMock({ calls: { signOut } });
   await signOutButton.click();
 };
 
@@ -121,6 +135,7 @@ test("while it runs the button waits, the navigation is busy, and a second press
   await openSignedIn("/terms");
   const restingColor = getComputedStyle(signOutButton.element()).color;
   await applyAccountMock({ calls: { signOut: "loading" } });
+  const sentSignOuts = watchSignOutRequests();
 
   await signOutButton.click();
 
@@ -134,7 +149,8 @@ test("while it runs the button waits, the navigation is busy, and a second press
   signOutButton.element().focus();
   await userEvent.keyboard("{Enter}");
 
-  expect(sentAccountRequests()).toEqual(oneSignOut);
+  expect(sentSignOuts()).toHaveLength(1);
+  await expect.poll(sentAccountRequests).toEqual(oneSignOut);
   expect(navItems()).toEqual(items.signedIn);
 
   resetMockScenarios();
@@ -144,7 +160,7 @@ test("while it runs the button waits, the navigation is busy, and a second press
 });
 
 test("after it the header shows the visitor's links", async () => {
-  await pressSignOut("/privacy", "ok", "signed-out");
+  await pressSignOut("/privacy", "ok");
 
   await expect.element(signInLink).toBeVisible();
   expect(navItems()).toEqual(items.visitor);
@@ -153,7 +169,7 @@ test("after it the header shows the visitor's links", async () => {
 });
 
 test("on the account page the user is then on the sign-in page", async () => {
-  await pressSignOut("/account", "ok", "signed-out");
+  await pressSignOut("/account", "ok");
 
   await expect.element(pageTitle("Sign in")).toHaveFocus();
   expect(router.state.location.pathname).toBe("/sign-in");
@@ -162,7 +178,7 @@ test("on the account page the user is then on the sign-in page", async () => {
 });
 
 test("on a public page the user stays on that page and the title has focus", async () => {
-  await pressSignOut("/terms", "ok", "signed-out");
+  await pressSignOut("/terms", "ok");
 
   await expect.element(pageTitle(termsTitle)).toHaveFocus();
   expect(router.state.location.pathname).toBe("/terms");
@@ -170,7 +186,10 @@ test("on a public page the user stays on that page and the title has focus", asy
 });
 
 test("when the server answers that there is no session, the header shows the visitor's links and no line", async () => {
-  await pressSignOut("/terms", "NotSignedIn", "signed-out");
+  await openSignedIn("/terms");
+  await applyAccountMock({ session: "signed-out", calls: { signOut: "NotSignedIn" } });
+
+  await signOutButton.click();
 
   await expect.element(signInLink).toBeVisible();
   await expect.element(pageTitle(termsTitle)).toHaveFocus();
@@ -221,7 +240,7 @@ test("after a failure the button works again and the user is still signed in", a
   expect(accountItems.element().hasAttribute("aria-busy")).toBe(false);
   expect(getComputedStyle(signOutButton.element()).color).toBe(tokens.text);
 
-  await applyAccountMock({ session: "signed-out", calls: { signOut: "ok" } });
+  await applyAccountMock({ calls: { signOut: "ok" } });
   await signOutButton.click();
 
   await expect.element(signInLink).toBeVisible();

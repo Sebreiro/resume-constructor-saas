@@ -144,7 +144,6 @@ test("an address with markup is shown as text", async () => {
 
 test("at 320 px a long address breaks in the text column, with no scroll bar, and the buttons wrap", async () => {
   onTestFinished(async () => {
-    window.localStorage.clear();
     await page.viewport(414, 896);
   });
   const longAddress = `${"a-very-long-name-of-a-mailbox".repeat(6)}@example.test`;

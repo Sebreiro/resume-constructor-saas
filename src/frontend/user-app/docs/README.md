@@ -49,22 +49,33 @@ imports only that file.
     sign-in page only to a visitor and the account page only to a signed-in user; the other three are open to
     both.
   - Every account form shares the feature's helpers: the browser's field checks (`field-checks.ts`), the maps from
-    the server's field codes and problem codes to texts (`form-texts.ts`), the hook of a running request and its
-    message (`use-form-request.ts`), the e-mail field (`email-field.tsx`) and the one-field form with an e-mail
-    address (`email-request-form.tsx`). `screen-harness.tsx` and `screen-cases.tsx` are for the component tests
+    the server's field codes and problem codes to texts (`form-texts.ts`), the hook of a running request, its
+    message and the submit of a form (`use-form-request.ts`), the hook of the error lines of the fields
+    (`use-error-lines.ts`), the e-mail field (`email-field.tsx`) and the one-field form with an e-mail address
+    (`email-request-form.tsx`). A request the server refuses for a value of a field carries the server's field
+    errors in its outcome, and every form shows them through the hook of the error lines, which also holds the
+    one rule of when a line is an alert. `screen-harness.tsx` and `screen-cases.tsx` are for the component tests
     only: the first renders a screen inside a router and a query client, the second holds the cases every screen
     test shares, the kinds of a failed request and the check of a running request.
   - The parts of a page sit beside its screen: the sign-up form (`sign-up-form.tsx`), the view that tells a user to
-    open the e-mail, with "Send the e-mail again" (`inbox-view.tsx`), and the blocks that send the verification
+    open the e-mail, with "Send the e-mail again" (`inbox-view.tsx`), the blocks that send the verification
     e-mail again from the sign-in page and from the verification page (`sign-in-resend.tsx`,
-    `verify-email-resend.tsx`).
+    `verify-email-resend.tsx`), and the button "Try again" of the account page and the verification page
+    (`try-again-button.tsx`).
   - `link-fragment.ts` reads the account id and the token of an e-mail link from the fragment of the address,
-    after `#`, and removes the fragment from the address at once, so the token stays in no address the browser
-    keeps. The reset-password page and the verification page use it.
+    after `#`, and removes the fragment from the address at once, with a replacing move, so the token is in no
+    address the address bar or "Back" shows. The history list of the browser has by then recorded the address the
+    tab first loaded, with its fragment, and no code of a page can take it out: a reset link that was opened and
+    not used stays a working link there until it expires, so the lifetime of the token on the server is what
+    limits it. A link that arrives while the page is open, as when a user pastes it into the tab, takes the place of
+    the link before it, and the page starts anew with it. The reset-password page and the verification page use
+    it.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.
 - `src/shared/ui/`: the shared controls: the buttons (`Button`, `PrimaryButton`), the form fields (`TextField`,
   `PasswordField` with "Show password", `CheckboxField`), the message of a form (`FormMessage`), the link
-  (`TextLink`) and the title of a page (`PageTitle`, which the focus rule of the shell moves focus to).
+  (`TextLink`) and the title of a page (`PageTitle`, which the focus rule of the shell moves focus to). The error
+  line of a field is one part inside the module (`field-error-line.tsx`), so the text field and the checkbox field
+  follow the same alert rule: the line is an alert only when the screen passes an alert key.
 - `src/shared/i18n/`: the interface texts. It holds the translation files
   (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
   module that imports the translation library.
@@ -86,10 +97,13 @@ imports only that file.
   - The account calls are eight hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword` and
     `useSetLanguage`): each is sent once, a sign-in and a password reset ask the session again before they report
-    success, and a sign-out sets the session to signed out.
+    success, and a sign-out sets the session to signed out. An accepted sign-in whose session request fails is
+    reported as that failure, so the sign-in form shows it; the cached session answer stays as it was and stale.
   - The account mocks are for the component tests only: `applyAccountMock` sets what the session route and each
     account call answer, `sentAccountRequests` lists the calls the app sent with their bodies, and with no mock
-    applied the session is signed out and every call answers success.
+    applied the session is signed out and every call answers success. The session route follows the calls as the
+    server does: an accepted sign-in makes it answer signed in, and an accepted sign-out or password reset makes it
+    answer signed out. So a test of a sign-in sets no session answer after the page is on the screen.
 - `contract/`: the OpenAPI contract the client and the mocks are generated from. It holds `api.json`, the committed
   copy of the contract the backend publishes, written by `pnpm run contract:write`.
 - `public-dev/`: the MSW service worker script, served only to the component tests. The dev server and the

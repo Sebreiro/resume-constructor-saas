@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { ApiHttpError } from "@/api";
 import type { ApiFieldError, ProblemCode } from "@/api";
@@ -7,11 +7,7 @@ import { FormMessage } from "@/shared/ui";
 import type { AccountPage } from "./form-texts";
 import { expectRequestProblem, requestKindCases } from "./screen-cases";
 import { useFormRequest } from "./use-form-request";
-import type { FormRequest, FormRequestOutcome } from "./use-form-request";
-
-afterEach(() => {
-  window.localStorage.clear();
-});
+import type { FormRequestOutcome } from "./use-form-request";
 
 const sendingText = "Sending…";
 const successText = "The e-mail is on its way.";
@@ -47,7 +43,6 @@ type Outcome = FormRequestOutcome<unknown> | undefined;
  */
 interface ProbeState {
   readonly isSending: boolean;
-  readonly fieldErrors: FormRequest["fieldErrors"];
   readonly alertKey: number | null;
 }
 
@@ -56,18 +51,21 @@ interface ProbeProps {
   readonly run: () => Promise<unknown>;
   readonly successText: string | undefined;
   readonly onOutcome: (outcome: Outcome) => void;
+  readonly onCheck: () => boolean;
+  readonly onStart: () => void;
 }
 
 /**
- * A form reduced to the hook: one button sends, one clears, and the page shows the form message and the rest of
- * what the hook answers.
+ * A form reduced to the hook: one button sends, one clears, one submits, and the page shows the form message and
+ * the rest of what the hook answers.
  *
- * @param props - The page of the texts, the call, the success text and the receiver of each outcome.
- * @returns The two buttons, the form message and the state line.
+ * @param props - The page of the texts, the call, the success text, the receiver of each outcome, and the check
+ * and the start of a submit.
+ * @returns The three buttons, the form message and the state line.
  */
-const Probe = ({ page, run, successText: doneText, onOutcome }: ProbeProps) => {
-  const { send, clear, isSending, message, fieldErrors } = useFormRequest(page);
-  const state: ProbeState = { isSending, fieldErrors, alertKey: message.problem?.alertKey ?? null };
+const Probe = ({ page, run, successText: doneText, onOutcome, onCheck, onStart }: ProbeProps) => {
+  const { send, clear, submit, isSending, message } = useFormRequest(page);
+  const state: ProbeState = { isSending, alertKey: message.problem?.alertKey ?? null };
 
   return (
     <div>
@@ -81,6 +79,14 @@ const Probe = ({ page, run, successText: doneText, onOutcome }: ProbeProps) => {
       </button>
       <button type="button" onClick={clear}>
         Clear
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          submit(onCheck, onStart);
+        }}
+      >
+        Submit
       </button>
       <FormMessage {...message} />
       <p data-testid="state">{JSON.stringify(state)}</p>
@@ -126,8 +132,17 @@ interface ProbeOptions {
 const renderProbe = async ({ run, page = "signIn", successText: doneText }: ProbeOptions = {}) => {
   const outcomes: Outcome[] = [];
   const call = heldCall();
+  const check = vi.fn<() => boolean>(() => false);
+  const start = vi.fn<() => void>();
   const screen = await render(
-    <Probe page={page} run={run ?? call.run} successText={doneText} onOutcome={(outcome) => outcomes.push(outcome)} />,
+    <Probe
+      page={page}
+      run={run ?? call.run}
+      successText={doneText}
+      onOutcome={(outcome) => outcomes.push(outcome)}
+      onCheck={check}
+      onStart={start}
+    />,
     { wrapper: I18nProvider },
   );
 
@@ -135,6 +150,9 @@ const renderProbe = async ({ run, page = "signIn", successText: doneText }: Prob
     screen,
     call,
     outcomes,
+    check,
+    start,
+    submit: () => screen.getByRole("button", { name: "Submit" }).click(),
     send: () => screen.getByRole("button", { name: "Send" }).click(),
     clear: () => screen.getByRole("button", { name: "Clear" }).click(),
     statusText: () => screen.container.querySelector("[role='status']")?.textContent,
@@ -149,7 +167,7 @@ test("at rest the hook shows nothing", async () => {
 
   expect(probe.statusText()).toBe("");
   expect(probe.alerts()).toHaveLength(0);
-  expect(probe.state()).toEqual({ isSending: false, fieldErrors: {}, alertKey: null });
+  expect(probe.state()).toEqual({ isSending: false, alertKey: null });
   expect(probe.outcomes).toEqual([]);
 });
 
@@ -177,7 +195,7 @@ test("a call that went well with no success text leaves the status element empty
 
   await expect.poll(() => probe.outcomes).toEqual([{ kind: "ok", data: "done" }]);
   expect(probe.statusText()).toBe("");
-  expect(probe.state()).toEqual({ isSending: false, fieldErrors: {}, alertKey: null });
+  expect(probe.state()).toEqual({ isSending: false, alertKey: null });
 });
 
 test("a failure shows a problem with a new alert key each time", async () => {
@@ -273,18 +291,20 @@ test("a new send removes the old problem", async () => {
 
   await probe.send();
   probe.call.reject(refusal("ValidationFailed", [{ field: "email", code: "InvalidEmail" }]));
-  await expect.poll(() => probe.state().fieldErrors).toEqual({ email: { code: "InvalidEmail" } });
+  await expect
+    .poll(() => probe.outcomes)
+    .toEqual([{ kind: "fieldErrors", errors: { email: { code: "InvalidEmail" } } }]);
 
   await probe.send();
   probe.call.reject(refusal("RateLimited"));
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(rateLimitedText);
-  expect(probe.state().fieldErrors).toEqual({});
+  expect(probe.outcomes.at(-1)).toEqual({ kind: "problem", code: "RateLimited" });
 
   await probe.send();
 
   await expect.element(probe.screen.getByRole("status")).toHaveTextContent(sendingText);
   expect(probe.alerts()).toHaveLength(0);
-  expect(probe.state()).toEqual({ isSending: true, fieldErrors: {}, alertKey: null });
+  expect(probe.state()).toEqual({ isSending: true, alertKey: null });
 });
 
 test("a send while one runs starts nothing", async () => {
@@ -304,7 +324,7 @@ test("a send while one runs starts nothing", async () => {
   await expect.poll(() => probe.call.run).toHaveBeenCalledTimes(2);
 });
 
-test("field errors of the server are given by field, with no message when every field is on the page", async () => {
+test("field errors of the server are in the outcome, with no message when every field is on the page", async () => {
   const errors: readonly ApiFieldError[] = [
     { field: "password", code: "TooShort", limit: 14 },
     { field: "email", code: "Required" },
@@ -314,12 +334,15 @@ test("field errors of the server are given by field, with no message when every 
 
   await probe.send();
 
-  await expect.poll(() => probe.outcomes).toEqual([{ kind: "fieldErrors" }]);
-  expect(probe.state()).toEqual({
-    isSending: false,
-    fieldErrors: { password: { code: "TooShort", limit: 14 }, email: { code: "Required" } },
-    alertKey: null,
-  });
+  await expect
+    .poll(() => probe.outcomes)
+    .toEqual([
+      {
+        kind: "fieldErrors",
+        errors: { password: { code: "TooShort", limit: 14 }, email: { code: "Required" } },
+      },
+    ]);
+  expect(probe.state()).toEqual({ isSending: false, alertKey: null });
   expect(probe.alerts()).toHaveLength(0);
   expect(probe.statusText()).toBe("");
 });
@@ -334,8 +357,7 @@ test("an error for a field the page does not have becomes the failed text", asyn
   await probe.send();
 
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
-  expect(probe.state().fieldErrors).toEqual({ email: { code: "InvalidEmail" } });
-  expect(probe.outcomes).toEqual([{ kind: "fieldErrors" }]);
+  expect(probe.outcomes).toEqual([{ kind: "fieldErrors", errors: { email: { code: "InvalidEmail" } } }]);
 });
 
 test("a refused request with no field of the page is a failed request", async () => {
@@ -345,11 +367,10 @@ test("a refused request with no field of the page is a failed request", async ()
   await probe.send();
 
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
-  expect(probe.state().fieldErrors).toEqual({});
   expect(probe.outcomes).toEqual([{ kind: "failed" }]);
 });
 
-test("clear removes the message and the field errors", async () => {
+test("clear removes the message", async () => {
   const errors: readonly ApiFieldError[] = [
     { field: "email", code: "InvalidEmail" },
     { field: "language", code: "Invalid" },
@@ -362,7 +383,7 @@ test("clear removes the message and the field errors", async () => {
   await probe.clear();
 
   await expect.poll(() => probe.alerts()).toHaveLength(0);
-  expect(probe.state()).toEqual({ isSending: false, fieldErrors: {}, alertKey: null });
+  expect(probe.state()).toEqual({ isSending: false, alertKey: null });
 
   await probe.send();
   probe.call.resolve(undefined);
@@ -370,6 +391,44 @@ test("clear removes the message and the field errors", async () => {
   await probe.clear();
 
   await expect.poll(() => probe.statusText()).toBe("");
+});
+
+test("a submit with a passed check starts the request and leaves the message", async () => {
+  const probe = await renderProbe({ run: () => Promise.reject(refusal("RateLimited")) });
+  await probe.send();
+  await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(rateLimitedText);
+
+  await probe.submit();
+
+  expect(probe.check).toHaveBeenCalledTimes(1);
+  expect(probe.start).toHaveBeenCalledTimes(1);
+  expect(probe.alerts()).toHaveLength(1);
+});
+
+test("a submit with a failed check removes the message and starts nothing", async () => {
+  const probe = await renderProbe({ run: () => Promise.reject(refusal("RateLimited")) });
+  probe.check.mockReturnValue(true);
+  await probe.send();
+  await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(rateLimitedText);
+
+  await probe.submit();
+
+  await expect.poll(() => probe.alerts()).toHaveLength(0);
+  expect(probe.check).toHaveBeenCalledTimes(1);
+  expect(probe.start).not.toHaveBeenCalled();
+});
+
+test("a submit while a call runs checks nothing and starts nothing", async () => {
+  const probe = await renderProbe();
+  probe.check.mockReturnValue(true);
+  await probe.send();
+  await expect.element(probe.screen.getByRole("status")).toHaveTextContent(sendingText);
+
+  await probe.submit();
+
+  expect(probe.check).not.toHaveBeenCalled();
+  expect(probe.start).not.toHaveBeenCalled();
+  expect(probe.statusText()).toBe(sendingText);
 });
 
 test("clear while a call runs keeps the sending text", async () => {

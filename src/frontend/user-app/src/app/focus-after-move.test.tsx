@@ -2,7 +2,6 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, render } from "vitest-browser-react";
-import { applyAccountMock } from "@/api";
 import { App } from "./app";
 import { queryClient } from "./query-client";
 import { router } from "./router";
@@ -63,7 +62,6 @@ test("after a press on a link to another page, the title of the new page has foc
 
 test("after sign-in the title of the account page has focus", async () => {
   const main = await openApp("/sign-in");
-  await applyAccountMock({ session: "signed-in" });
 
   await main.getByRole("textbox", { name: "E-mail address" }).fill("ada@example.test");
   await main.getByLabelText("Password", { exact: true }).fill("the password of Ada");
