@@ -1,10 +1,11 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-react";
-import { ApiHttpError, ApiNetworkError, ApiTimeoutError, ApiValidationError } from "@/api";
+import { ApiHttpError } from "@/api";
 import type { ApiFieldError, ProblemCode } from "@/api";
 import { I18nProvider, setLanguage } from "@/shared/i18n";
 import { FormMessage } from "@/shared/ui";
 import type { AccountPage } from "./form-texts";
+import { expectRequestProblem, requestKindCases } from "./screen-cases";
 import { useFormRequest } from "./use-form-request";
 import type { FormRequest, FormRequestOutcome } from "./use-form-request";
 
@@ -23,27 +24,6 @@ const rateLimitedText = "Too many attempts. Wait a few minutes and try again.";
 const serverTexts = { title: "The account service failed.", detail: "AccountStore threw at line 87." };
 
 const traceId = "00-form-request-trace-04";
-
-/**
- * The four request kinds: the kind, the error of the api module that stands for it, its English text, and the trace
- * id the line under it shows, when it shows one.
- */
-const requestKinds = [
-  ["failed", new ApiHttpError(500, { ...serverTexts, status: 500, traceId }), failedText, traceId],
-  [
-    "offline",
-    new ApiNetworkError(),
-    "The app cannot reach the server. Check your connection and try again.",
-    undefined,
-  ],
-  ["timed-out", new ApiTimeoutError(), "The server did not answer in time. Try again.", undefined],
-  [
-    "invalid-response",
-    new ApiValidationError([]),
-    "The server sent an answer the app cannot read. Reload the page and try again.",
-    undefined,
-  ],
-] as const;
 
 /**
  * Makes the error of a refused request: a problem with a code, the server's own texts and a trace id.
@@ -243,22 +223,29 @@ test("a problem code with no text of its own shows the failed text, and the outc
   expect(probe.outcomes).toEqual([{ kind: "problem", code: "NotSignedIn" }]);
 });
 
-test.for(requestKinds)(
-  "the request kind %s shows its text, with the trace id line only when there is a trace id",
-  async ([, error, text, shownTraceId]) => {
-    const probe = await renderProbe({ run: () => Promise.reject(error) });
+test.for(requestKindCases)(
+  "the request kind $kind shows its text, with the trace id line only when there is a trace id",
+  async (row) => {
+    const probe = await renderProbe({ run: () => Promise.reject(row.error) });
 
     await probe.send();
 
-    await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(text);
-    expect(probe.screen.container.textContent.includes("Trace ID:")).toBe(shownTraceId !== undefined);
-    expect(probe.screen.container.textContent.includes(`Trace ID: ${String(shownTraceId)}`)).toBe(
-      shownTraceId !== undefined,
-    );
-    await expect.element(probe.screen.getByText(serverTexts.detail)).not.toBeInTheDocument();
+    await expectRequestProblem(probe.screen, row);
+    expect(probe.alerts()[0]?.textContent).toBe(row.text);
     expect(probe.outcomes).toEqual([{ kind: "failed" }]);
   },
 );
+
+test("a failed request shows no text of the server", async () => {
+  const error = new ApiHttpError(500, { ...serverTexts, status: 500, traceId });
+  const probe = await renderProbe({ run: () => Promise.reject(error) });
+
+  await probe.send();
+
+  await expect.element(probe.screen.getByText(`Trace ID: ${traceId}`)).toBeVisible();
+  await expect.element(probe.screen.getByText(serverTexts.title)).not.toBeInTheDocument();
+  await expect.element(probe.screen.getByText(serverTexts.detail)).not.toBeInTheDocument();
+});
 
 test.for([
   ["an error that is not of the api module", () => Promise.reject(new Error("A password: correct horse"))],
