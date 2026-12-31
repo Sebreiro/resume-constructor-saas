@@ -238,7 +238,7 @@ PostgreSQL in Phase 33.
   3. User signs in, closes the browser, opens it again and is still signed in.
   4. User signs out from any page, and the browser can no longer open the pages of the account.
   5. User who forgot the password gets a link by e-mail and sets a new password with it; the link works once.
-**Plans**: 4/35 plans executed
+**Plans**: 6/35 plans executed
 
 Plans:
 **Wave 1**
@@ -248,8 +248,8 @@ Plans:
 - [x] 02-04-PLAN.md — The 79 texts in two languages, rich text, and the saved-language exports of `shared/i18n` (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 02-05-PLAN.md — Sign-up stores an account through every backend layer; the account helpers of the tests (wave 2)
-- [ ] 02-06-PLAN.md — `shared/ui`: form message, text link, the waiting button, focus on the page title (wave 2)
+- [x] 02-05-PLAN.md — Sign-up stores an account through every backend layer; the account helpers of the tests (wave 2)
+- [x] 02-06-PLAN.md — `shared/ui`: form message, text link, the waiting button, focus on the page title (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 02-07-PLAN.md — Consent, mail stamps, the queue table and the key ring in the database; Identity's setup (wave 3)
@@ -949,7 +949,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
-| 2. Accounts | 4/35 | In Progress | - |
+| 2. Accounts | 6/35 | In Progress | - |
 | 3. Google sign-in | 0/TBD | Not started | - |
 | 4. Library core | 0/TBD | Not started | - |
 | 5. Library sections | 0/TBD | Not started | - |
