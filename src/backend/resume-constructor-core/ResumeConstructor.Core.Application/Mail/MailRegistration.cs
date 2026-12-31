@@ -11,8 +11,11 @@ internal static class MailRegistration
     /// Adds the services of the e-mails: the settings of the sender and of the mail worker from the section
     /// <c>Mail</c> and the public address of the app from the setting <c>App:PublicAddress</c>, both checked when
     /// the host starts, so a host without a sender or without a usable public address does not start; the texts
-    /// of the e-mails and the builder of their links, one of each for the whole host; and the composer of an
-    /// e-mail, one per unit of work, because the account port it asks is one per unit of work.
+    /// of the e-mails and the builder of their links, one of each for the whole host; the composer of an e-mail
+    /// and the sender that runs one pass over the queue, one of each per unit of work, because the account port
+    /// they ask is one per unit of work; and the hosted worker that runs a pass at every tick of its timer. The
+    /// worker starts in the order the hosted services were added, so the layer is added after the data access
+    /// layer, whose step migrates the database first.
     /// </summary>
     /// <param name="services">The service collection to add the services to.</param>
     /// <returns>The same service collection, so that calls can be chained.</returns>
@@ -31,6 +34,8 @@ internal static class MailRegistration
         services.AddSingleton<MailTexts>();
         services.AddSingleton<MailLinkBuilder>();
         services.AddScoped<MailComposer>();
+        services.AddScoped<OutboxSender>();
+        services.AddHostedService<OutboxWorker>();
         return services;
     }
 

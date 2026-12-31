@@ -1,4 +1,7 @@
+using System;
 using System.Net.Http;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -14,7 +17,7 @@ namespace ResumeConstructor.Core.IntegrationTests.Mail;
 /// Proofs of the settings the e-mails need, on the real host: the public address of the app, from which every
 /// link of an e-mail is built, the sender, and the poll time of the mail worker. A host whose setting is missing
 /// or has a wrong form does not start, and the error names the setting and never its value. A host of this class
-/// that starts sets the poll time of the mail worker to 100 ms.
+/// that starts sets the poll time of the mail worker to 100 ms, because it reads the e-mail its sign-up causes.
 /// </summary>
 public sealed class MailSettingsTests
 {
@@ -61,22 +64,39 @@ public sealed class MailSettingsTests
         exception.Message.ShouldNotContain(expected: address, caseSensitivity: Case.Insensitive);
     }
 
-    /// <summary>A host whose public address ends with a slash starts: the slash is not a path.</summary>
+    /// <summary>
+    /// A host whose public address ends with a slash starts: the slash is not a path. The slash is dropped when
+    /// a link is built, so the link of the e-mail a sign-up causes has one slash between the address and the
+    /// page.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public void CreateClient_PublicAddressWithATrailingSlash_Starts()
+    public async Task CreateClient_PublicAddressWithATrailingSlash_Starts()
     {
-        using var sharedFactory = new ResumeApiFactory();
-        using WebApplicationFactory<Program> factory = sharedFactory.WithWebHostBuilder(configuration: builder =>
-        {
-            builder.UseSetting(key: PublicAddressKey, value: AddressWithSlash);
-            builder.UseSetting(key: PollIntervalKey, value: ShortPollInterval);
-        });
+        await using var sharedFactory = new ResumeApiFactory();
+        await using WebApplicationFactory<Program> factory = sharedFactory.WithWebHostBuilder(
+                configuration: builder =>
+                {
+                    builder.UseSetting(key: PublicAddressKey, value: AddressWithSlash);
+                    builder.UseSetting(key: PollIntervalKey, value: ShortPollInterval);
+                    builder.UseSetting(key: "Documents:TermsVersion", value: TestAccounts.DocumentVersion);
+                    builder.UseSetting(key: "Documents:PrivacyVersion", value: TestAccounts.DocumentVersion);
+                });
 
         using HttpClient client = factory.CreateClient();
+        await TestAccounts.SignUpAsync(client: client, email: Email);
 
         IConfiguration settings = factory.Services.GetRequiredService<IConfiguration>();
         settings[key: PublicAddressKey].ShouldBe(expected: AddressWithSlash);
-        settings[key: PollIntervalKey].ShouldBe(expected: ShortPollInterval);
+        using var bound = CancellationTokenSource.CreateLinkedTokenSource(
+                token: TestContext.Current.CancellationToken);
+        bound.CancelAfter(delay: TimeSpan.FromSeconds(seconds: MailWaitSeconds));
+        CaughtMail.Message mail = await CaughtMail.WaitForAsync(
+                folder: sharedFactory.MailFolder,
+                recipient: Email,
+                cancellationToken: bound.Token);
+        mail.Body.ShouldContain(expected: LinkStart, caseSensitivity: Case.Sensitive);
+        mail.Body.ShouldNotContain(expected: AddressWithSlash + "/", caseSensitivity: Case.Sensitive);
     }
 
     /// <summary>
@@ -122,6 +142,9 @@ public sealed class MailSettingsTests
     private const string PollIntervalKey = "Mail:PollInterval";
 
     private const string AddressWithSlash = "http://app.test/";
+    private const string LinkStart = "\nhttp://app.test/verify-email#id=";
     private const string ShortPollInterval = "00:00:00.100";
     private const string NoPollInterval = "00:00:00";
+    private const string Email = "ada.lovelace@example.test";
+    private const int MailWaitSeconds = 10;
 }
