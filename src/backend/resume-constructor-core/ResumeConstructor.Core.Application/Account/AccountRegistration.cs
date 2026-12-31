@@ -9,8 +9,8 @@ namespace ResumeConstructor.Core.Application.Account;
 internal static class AccountRegistration
 {
     /// <summary>
-    /// Adds the use cases of the account, one per request, because the account port they ask is one per request:
-    /// the sign-up. It also binds the settings they read: <see cref="AccountOptions"/> from the section
+    /// Adds the use cases of the account, one per request, because the account ports they ask are one per request:
+    /// the sign-up and the sign-in. It also binds the settings they read: <see cref="AccountOptions"/> from the section
     /// <c>Account</c> and <see cref="DocumentOptions"/> from the section <c>Documents</c>. Both are checked when
     /// the host starts, so a host with a password length or a mail interval out of range, or with a blank version
     /// name of a document, does not start.
@@ -28,6 +28,7 @@ internal static class AccountRegistration
                 .ValidateOnStart();
         services.AddSingleton<IValidateOptions<DocumentOptions>, DocumentOptionsValidator>();
         services.AddScoped<ISignUpService, SignUpService>();
+        services.AddScoped<ISignInService, SignInService>();
         return services;
     }
 
