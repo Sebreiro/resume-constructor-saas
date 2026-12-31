@@ -16,6 +16,7 @@ starts the API on `http://localhost:5080` in the Development environment.
 - `ResumeConstructor.Core.DAL`
 - `ResumeConstructor.Core.DAL.Abstractions`
 - `ResumeConstructor.Core.Integration.Abstractions`
+- `ResumeConstructor.Core.Integration.GoogleStandIn`
 - `ResumeConstructor.Core.Integration.MailCatcher`
 
 It is the one project that references every layer. A new product project joins this list in the change that
