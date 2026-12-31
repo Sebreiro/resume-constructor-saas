@@ -10,3 +10,7 @@ export { PasswordField } from "./password-field";
 export type { PasswordFieldProps } from "./password-field";
 export { CheckboxField } from "./checkbox-field";
 export type { CheckboxFieldProps } from "./checkbox-field";
+export { FormMessage } from "./form-message";
+export type { FormMessageProps } from "./form-message";
+export { TextLink, textLinkClassName } from "./text-link";
+export type { TextLinkProps } from "./text-link";

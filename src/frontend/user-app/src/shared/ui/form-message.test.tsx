@@ -42,15 +42,9 @@ const dotColorOf = (element: Element): string => {
   return dot.content === "none" ? "none" : dot.backgroundColor;
 };
 
-/**
- * Measures the room between two elements, one above the other.
- *
- * @param upper - The element above.
- * @param lower - The element below.
- * @returns The distance in pixels from the bottom edge of the upper one to the top edge of the lower one.
- */
-const gapBetween = (upper: Element, lower: Element): number =>
-  lower.getBoundingClientRect().top - upper.getBoundingClientRect().bottom;
+const topOf = (element: Element): number => element.getBoundingClientRect().top;
+
+const bottomOf = (element: Element): number => element.getBoundingClientRect().bottom;
 
 test("the form message always has one status element", async () => {
   const screen = await render(<FormMessage />);
@@ -132,7 +126,7 @@ test("the trace id line shows only when it is passed", async () => {
   expect(alert.contains(line.element())).toBe(false);
   expect(alert.textContent).toBe(problemText);
   expect([style.fontSize, style.color]).toEqual(["13px", muted]);
-  expect(gapBetween(alert, line.element())).toBeCloseTo(4, 1);
+  expect(topOf(line.element()) - bottomOf(alert)).toBeCloseTo(4, 1);
 });
 
 test("at rest the form message takes no room", async () => {
@@ -147,7 +141,7 @@ test("at rest the form message takes no room", async () => {
   const [above, below] = [screen.getByText("Above").element(), screen.getByText("Below").element()];
 
   expect(block.getBoundingClientRect().height).toBe(0);
-  expect(gapBetween(above, below)).toBe(0);
+  expect(topOf(below) - bottomOf(above)).toBe(0);
 });
 
 test("with a message the form message sits 16 px under what is above it", async () => {
@@ -160,7 +154,7 @@ test("with a message the form message sits 16 px under what is above it", async 
   const above = screen.getByText("Above").element();
 
   await expect.element(screen.getByRole("status")).toHaveTextContent(waitingText);
-  expect(gapBetween(above, statusOf(screen))).toBeCloseTo(16, 1);
+  expect(topOf(statusOf(screen)) - bottomOf(above)).toBeCloseTo(16, 1);
 
   await screen.rerender(
     <>
@@ -170,5 +164,5 @@ test("with a message the form message sits 16 px under what is above it", async 
   );
 
   await expect.element(screen.getByRole("alert")).toBeVisible();
-  expect(gapBetween(above, screen.getByRole("alert").element())).toBeCloseTo(16, 1);
+  expect(topOf(screen.getByRole("alert").element()) - bottomOf(above)).toBeCloseTo(16, 1);
 });

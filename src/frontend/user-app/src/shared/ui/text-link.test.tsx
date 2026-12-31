@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { TextLink, textLinkClassName } from "./text-link";
+import type { TextLinkProps } from "./text-link";
 
 const linkText = "Terms of Service";
 const linkTarget = "#terms-of-service";
@@ -9,28 +10,33 @@ const linkTarget = "#terms-of-service";
 const blue = "rgb(11, 98, 196)";
 const blueHover = "rgb(9, 84, 168)";
 
-test("a text link opens in the same tab by default", async () => {
+/**
+ * Renders a text link to the document with the given props and finds it.
+ *
+ * @param props - The props of the link, beside its target and its text.
+ * @returns The locator of the link.
+ */
+const renderLink = async (props: TextLinkProps) => {
   const screen = await render(
-    <TextLink href={linkTarget} className="extra" data-kind="document">
+    <TextLink href={linkTarget} {...props}>
       {linkText}
     </TextLink>,
   );
-  const link = screen.getByRole("link", { name: linkText });
+  return screen.getByRole("link", { name: linkText });
+};
+
+test("a text link opens in the same tab by default", async () => {
+  const link = await renderLink({ className: "extra", title: "Opens here" });
 
   await expect.element(link).toHaveAttribute("href", linkTarget);
-  await expect.element(link).toHaveAttribute("data-kind", "document");
+  await expect.element(link).toHaveAttribute("title", "Opens here");
   await expect.element(link).toHaveClass("extra");
   await expect.element(link).not.toHaveAttribute("target");
   await expect.element(link).not.toHaveAttribute("rel");
 });
 
 test("newTab sets target and rel", async () => {
-  const screen = await render(
-    <TextLink href={linkTarget} newTab rel="author" target="_self">
-      {linkText}
-    </TextLink>,
-  );
-  const link = screen.getByRole("link", { name: linkText });
+  const link = await renderLink({ newTab: true, rel: "author", target: "_self" });
 
   await expect.element(link).toHaveAttribute("target", "_blank");
   await expect.element(link).toHaveAttribute("rel", "noopener noreferrer");
