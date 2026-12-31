@@ -38,6 +38,32 @@ namespace ResumeConstructor.Core.DAL.Migrations
                     b.ToTable("data_protection_key", (string)null);
                 });
 
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+                {
+                    b.Property<string>("LoginProvider")
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("login_provider");
+
+                    b.Property<string>("ProviderKey")
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("provider_key");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("account_id");
+
+                    b.HasKey("LoginProvider", "ProviderKey")
+                        .HasName("pk_account_login");
+
+                    b.HasIndex("UserId", "LoginProvider")
+                        .IsUnique()
+                        .HasDatabaseName("ux_account_login_account_id_login_provider");
+
+                    b.ToTable("account_login", (string)null);
+                });
+
             modelBuilder.Entity("ResumeConstructor.Core.DAL.Accounts.Account", b =>
                 {
                     b.Property<Guid>("Id")
@@ -218,6 +244,16 @@ namespace ResumeConstructor.Core.DAL.Migrations
                         .HasDatabaseName("ix_outbox_message_state_due_at");
 
                     b.ToTable("outbox_message", (string)null);
+                });
+
+            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
+                {
+                    b.HasOne("ResumeConstructor.Core.DAL.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_account_login_account_account_id");
                 });
 
             modelBuilder.Entity("ResumeConstructor.Core.DAL.Accounts.AccountConsent", b =>

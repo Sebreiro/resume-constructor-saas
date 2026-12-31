@@ -17,7 +17,9 @@ namespace ResumeConstructor.Core.DAL.Accounts;
 /// user manager's store writes through. A sign-up hashes the password first and then writes the account, its
 /// consents, the queue row of the verification e-mail and the mail stamp in one transaction, so all of them exist
 /// or none; the transaction holds the one writer of the database for the inserts only, never for the hash. No
-/// claim, login, role or user-token method of the user manager is called: the model has no table for them.
+/// claim, role or user-token method of the user manager is called: the model has no table for them. The login
+/// table <c>account_login</c> is in the model, and the login methods of the user manager are called by
+/// <see cref="AccountLoginStore"/> only.
 /// </summary>
 internal sealed class AccountStore : IAccountStore
 {

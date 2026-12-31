@@ -8,7 +8,7 @@ data, with the DTOs and the enums they speak. A port sits in the folder of its f
 | Folder | What it holds |
 |--------|---------------|
 | `Persistence/` | The port `IDatabaseStatusReader`, which tells whether the database opens and every migration is applied in it |
-| `Account/` | The three account ports: `IAccountStore` with the values it takes and the enum `DocumentKind` of the documents an account accepts; the sign-in port `IAccountSignInStore` with its answer `PasswordCheckResultDto` and the enum `PasswordCheckOutcome`; and the link port `IAccountLinkStore` with the enum `LinkOutcome` |
+| `Account/` | The four account ports: `IAccountStore` with the values it takes and the enum `DocumentKind` of the documents an account accepts; the sign-in port `IAccountSignInStore` with its answer `PasswordCheckResultDto` and the enum `PasswordCheckOutcome`; the link port `IAccountLinkStore` with the enum `LinkOutcome`; and the login port `IAccountLoginStore` with its answers `SignInMethodsDto` and `LoginChangeResultDto`, the enum `LoginChangeOutcome` and the provider names `AccountLoginProviders` |
 | `Outbox/` | The queue port `IOutboxStore` of the e-mail queue with its row `OutboxMessageDto`, and the enum `MailKind` of the e-mails that are queued |
 
 The queue port `IOutboxStore` is what the sender of the e-mails works through. It lists the pending rows that are
@@ -23,7 +23,7 @@ due, takes one row, gives back the rows whose taker did not finish, and ends a r
 
 The caller gives every moment of the queue, so the port reads no clock.
 
-The account has three ports, and each promises its own thing:
+The account has four ports, and each promises its own thing:
 
 - `IAccountStore` stores an account with the documents it accepted, reads an account, and makes the tokens of
   the verification link and of the reset link.
@@ -39,6 +39,28 @@ The account has three ports, and each promises its own thing:
   verified flag. A reset token works once: it sets the new password and a new security stamp, marks the address
   verified and clears a lock and the count of wrong passwords, all together or not at all. Neither use signs
   anybody in.
+- `IAccountLoginStore` stores the link of an account to an identity provider and changes the ways into an
+  account. A link is a provider name of `AccountLoginProviders` with the subject, which is the identifier the
+  provider gives the person. The port promises four things:
+  - An account is found by the provider name and the subject only, both compared exactly. An e-mail address is
+    never a key: no member finds an account by an address.
+  - An account has at most one link of a provider, and a subject belongs to at most one account.
+  - No change leaves an account without a way in. A way in is a password or a link of Google. The link is removed
+    only from an account that has a password, and the password only from an account that has a link of Google,
+    also when two requests change one account at the same moment.
+  - Every change that is made gives the account a new security stamp and answers with it, so the caller can end
+    the other sessions and keep its own. A change that is not made stores nothing and answers with no stamp.
+
+What each member of `IAccountLoginStore` answers:
+
+| Member | Answer |
+|--------|--------|
+| `FindByLoginAsync` | The account that holds the link, or nothing |
+| `GetSignInMethodsAsync` | Whether the account has a password and whether it has a link of the provider, or nothing for an id that has no account |
+| `AddLoginAsync` | `Done`; `AlreadyLinked` when the account has a link of the provider, whatever its subject is; `KeyInUse` when another account holds the subject; `AccountMissing` |
+| `RemoveLoginAsync` | `Done`; `NotLinked` when the account has no link of the provider; `WouldLeaveNoWayIn` when the account has no password; `AccountMissing` |
+| `AddPasswordAsync` | `Done`; `PasswordAlreadySet` when the account has a password; `AccountMissing`. The port checks no rule of a password: the caller checks the password before the call. A password that cannot be stored at all, such as an empty one, is an error and not an answer |
+| `RemovePasswordAsync` | `Done`; `PasswordNotSet` when the account has no password; `WouldLeaveNoWayIn` when the account has no link of Google; `AccountMissing` |
 
 The lifetimes of the two tokens and the time of a lock are counted on the system clock, as the
 [time rule](../../../docs/code-architecture.md#time) of the code architecture states.
