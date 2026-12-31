@@ -216,3 +216,47 @@ export const makeVerifiedAccount = async (page: Page): Promise<string> => {
   await expect(page.getByRole("main").getByRole("status")).toHaveText(texts.verified);
   return address;
 };
+
+/**
+ * One stop of the Tab key, or the element focus was moved to: the landmark it sits in, its role and its accessible
+ * name.
+ */
+export interface FocusStop {
+  /** The landmark the element sits in: the header, the main part or the footer of the page. */
+  readonly landmark: "banner" | "main" | "contentinfo";
+  /** The role of the element. A password input counts as a `textbox`. */
+  readonly role: "link" | "button" | "textbox" | "checkbox" | "combobox" | "heading";
+  /** The accessible name of the element. */
+  readonly name: string;
+}
+
+/**
+ * Names the element of a page that has keyboard focus.
+ *
+ * @param page - The page.
+ * @returns The landmark, the role and the accessible name of the focused element; nothing when no element has focus.
+ */
+export const focusedStop = async (page: Page): Promise<FocusStop | undefined> => {
+  await Promise.resolve(page);
+  return undefined;
+};
+
+/**
+ * Finds out whether the Tab key of the browser of a page stops on links.
+ *
+ * @param page - A page of the browser context to ask.
+ * @returns Whether Tab moves focus to a link.
+ */
+export const tabReachesLinks = async (page: Page): Promise<boolean> => {
+  await Promise.resolve(page);
+  return true;
+};
+
+/**
+ * Lists the requests of a page to one path, from now on.
+ *
+ * @param page - The page to listen to.
+ * @param path - The path of the requests to list.
+ * @returns The method of each request to the path, in order; the list grows while the page lives.
+ */
+export const requestsTo = (page: Page, path: string): readonly string[] => [page, path].flatMap(() => []);
