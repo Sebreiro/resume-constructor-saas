@@ -1,11 +1,33 @@
 import { CancelledError } from "@tanstack/react-query";
 import type { core } from "zod/mini";
+import type { FieldErrorCodeOutput } from "./generated/model/field-error-code.zod";
+import type { ProblemCodeOutput } from "./generated/model/problem-code.zod";
 import type { ProblemDetailsOutput } from "./generated/model/problem-details.zod";
 
 /**
  * The body of an error response in the RFC 9457 problem-details shape, as the backend sends it.
  */
 export type ApiProblemDetails = ProblemDetailsOutput;
+
+/**
+ * One field error of an error response, as codes: which field of the request body broke a rule, and which rule. It
+ * holds no text; a screen shows its own translated text for the code.
+ */
+export interface ApiFieldError {
+  /** The name of the member of the request body, as it is written in JSON. */
+  readonly field: string;
+
+  /** The rule the field broke, one value of the contract enum `FieldErrorCode`. */
+  readonly code: FieldErrorCodeOutput;
+
+  /** The least or the greatest length the rule allows; left out when the server sent none. */
+  readonly limit?: number;
+}
+
+type ProblemFieldError = NonNullable<ApiProblemDetails["errors"]>[number];
+
+const toFieldError = ({ field, code, limit }: ProblemFieldError): ApiFieldError =>
+  limit === null || limit === undefined ? { field, code } : { field, code, limit };
 
 /**
  * Thrown by the api module when the server answers with a status outside 2xx.
@@ -21,6 +43,16 @@ export class ApiHttpError extends Error {
   public readonly traceId: string | undefined;
 
   /**
+   * Why the server refused the request, one value of the contract enum `ProblemCode`, or `undefined` when the
+   * problem has no code. A code the app's copy of the contract does not know never gets here: the mutator reads
+   * such a problem without it.
+   */
+  public readonly code: ProblemCodeOutput | undefined;
+
+  /** The field errors of the problem, as codes; empty when the problem has none. */
+  public readonly fieldErrors: readonly ApiFieldError[];
+
+  /**
    * Creates the error for one failed response.
    *
    * @param status - The HTTP status code of the response.
@@ -33,6 +65,8 @@ export class ApiHttpError extends Error {
     this.status = status;
     this.problem = problem;
     this.traceId = problem?.traceId ?? undefined;
+    this.code = problem?.code;
+    this.fieldErrors = problem?.errors?.map(toFieldError) ?? [];
   }
 }
 

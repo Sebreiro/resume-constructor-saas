@@ -31,6 +31,18 @@ export const defaultTransportOptions: TransportOptions = {
 };
 
 /**
+ * The name of the request header every call of the app carries. The backend refuses a request that changes
+ * something and comes without it, and a form of another site cannot set it. The published contract does not carry
+ * the header, so the app holds its own constants for it.
+ */
+const requestHeaderName = "X-RC-Request";
+
+/**
+ * The value of the request header {@link requestHeaderName}.
+ */
+const requestHeaderValue = "1";
+
+/**
  * Calls the fetch function that is current at call time, so a fetch replaced after start-up, such as the spy a
  * component test puts on `fetch`, handles the request. The mock worker runs in the component tests only.
  */
@@ -116,7 +128,8 @@ const sendWith =
   };
 
 /**
- * Creates a transport: one ky instance over the current fetch. GET requests are retried on 408, 429 and 5xx with
+ * Creates a transport: one ky instance over the current fetch. Every request, a GET included, carries the request
+ * header `X-RC-Request: 1` and keeps its own headers and credentials. GET requests are retried on 408, 429 and 5xx with
  * backoff, honouring a `Retry-After` of at most 5 seconds, and on network errors; after the last attempt, or at once
  * when the server asks for a longer wait, the transport resolves with its response, whatever its status, with the
  * body already read. A run past a timeout, the body read included, rejects with ky's `TimeoutError`, a request with
@@ -130,6 +143,7 @@ export const createTransport = (options: Partial<TransportOptions> = {}): Transp
   const { attemptTimeoutMs, totalTimeoutMs, retryLimit } = { ...defaultTransportOptions, ...options };
   const client = ky.create({
     fetch: currentFetch,
+    headers: { [requestHeaderName]: requestHeaderValue },
     throwHttpErrors: (status) => retryableStatuses.includes(status),
     timeout: attemptTimeoutMs,
     totalTimeout: totalTimeoutMs,

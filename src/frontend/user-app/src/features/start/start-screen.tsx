@@ -57,7 +57,8 @@ const useLastAnswer = (answer: StatusAnswer | undefined): StatusAnswer | undefin
 
 /**
  * Picks the text of a state of the status line by its key: the screen's own texts for checking, ready and not
- * ready, and the shared request texts for the four kinds of a failed request.
+ * ready, and the shared request texts for the four kinds of a failed request. The kind `problem` shows the text of
+ * `failed`, because the status request has no problem code of its own.
  *
  * @param kind - The state of the status line.
  * @returns The text in the active language.
@@ -73,6 +74,7 @@ const useStatusMessage = (kind: StatusKind): string => {
     offline: commonText("request.offline"),
     "timed-out": commonText("request.timedOut"),
     "invalid-response": commonText("request.invalidResponse"),
+    problem: commonText("request.failed"),
   };
   return messages[kind];
 };

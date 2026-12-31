@@ -62,6 +62,65 @@ test("an HTTP error without a trace id maps to failed alone", () => {
   expect(withoutTraceId).toStrictEqual({ kind: "failed" });
 });
 
+test("an HTTP error without a code maps to failed with its trace id", () => {
+  const error = new ApiHttpError(409, { title: problemTitle, detail: problemDetail, traceId: "00-trace-02" });
+
+  expect(toRequestDisplayState(error)).toStrictEqual({ kind: "failed", traceId: "00-trace-02" });
+});
+
+test("an HTTP error with a known code maps to problem with the code and the field errors", () => {
+  const refused = new ApiHttpError(401, { code: "InvalidCredentials" });
+  const invalid = new ApiHttpError(400, {
+    code: "ValidationFailed",
+    errors: [
+      { field: "email", code: "InvalidEmail" },
+      { field: "password", code: "TooShort", limit: 12 },
+    ],
+  });
+
+  expect(toRequestDisplayState(refused)).toStrictEqual({
+    kind: "problem",
+    code: "InvalidCredentials",
+    fieldErrors: [],
+  });
+  expect(toRequestDisplayState(invalid)).toStrictEqual({
+    kind: "problem",
+    code: "ValidationFailed",
+    fieldErrors: [
+      { field: "email", code: "InvalidEmail" },
+      { field: "password", code: "TooShort", limit: 12 },
+    ],
+  });
+});
+
+test("a problem kind holds no trace id", () => {
+  const error = new ApiHttpError(429, { code: "RateLimited", traceId: "00-trace-03" });
+
+  const state = toRequestDisplayState(error);
+
+  expect(Object.keys(state)).toEqual(["kind", "code", "fieldErrors"]);
+  expect(JSON.stringify(state)).not.toContain("00-trace-03");
+});
+
+test("the mapper output never holds the title or the detail of a problem", () => {
+  const withCode = new ApiHttpError(400, {
+    title: problemTitle,
+    detail: problemDetail,
+    traceId: "00-trace-04",
+    code: "ValidationFailed",
+    errors: [{ field: "email", code: "Required" }],
+  });
+  const withoutCode = new ApiHttpError(500, { title: problemTitle, detail: problemDetail, traceId: "00-trace-05" });
+
+  const states = [toRequestDisplayState(withCode), toRequestDisplayState(withoutCode)];
+
+  expect(states.map((state) => state.kind)).toEqual(["problem", "failed"]);
+  for (const state of states) {
+    expect(JSON.stringify(state)).not.toContain(problemTitle);
+    expect(JSON.stringify(state)).not.toContain(problemDetail);
+  }
+});
+
 test("a network error maps to offline", () => {
   expect(toRequestDisplayState(new ApiNetworkError())).toStrictEqual({ kind: "offline" });
 });
