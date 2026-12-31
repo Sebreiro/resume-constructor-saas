@@ -13,7 +13,8 @@ internal static class AccountEndpoints
 
     /// <summary>
     /// Maps the routes of the account: the sign-up route, the route that verifies an address, the route that
-    /// sends the verification e-mail again, the sign-in route, the session route, the sign-out route and the
+    /// sends the verification e-mail again, the sign-in route, the session route, the sign-out route, the route
+    /// that sends the e-mail with a reset link, the route that sets a new password with the link and the
     /// language route.
     /// </summary>
     /// <param name="app">The route builder to map the routes on.</param>
@@ -26,6 +27,8 @@ internal static class AccountEndpoints
         SignInEndpoint.Map(app: app);
         SessionEndpoint.Map(app: app);
         SignOutEndpoint.Map(app: app);
+        ForgotPasswordEndpoint.Map(app: app);
+        ResetPasswordEndpoint.Map(app: app);
         LanguageEndpoint.Map(app: app);
         return app;
     }

@@ -237,10 +237,10 @@ records the decision.
 
 ## Sessions
 
-A signed-in browser holds one cookie, and the service keeps no list of sessions. `SessionTests`, `LanguageTests`
-and `SignInTests` in `IntegrationTests/Account/`, `SessionLifetimeTests` and `SessionStampTests` in
-`IntegrationTests/Session/` and `SessionStartupTests` in `IntegrationTests/Hosting/` enforce the rules below,
-unless a rule says that it is a review item.
+A signed-in browser holds one cookie, and the service keeps no list of sessions. `SessionTests`, `LanguageTests`,
+`SignInTests` and `ResetPasswordTests` in `IntegrationTests/Account/`, `SessionLifetimeTests` and
+`SessionStampTests` in `IntegrationTests/Session/` and `SessionStartupTests` in `IntegrationTests/Hosting/`
+enforce the rules below, unless a rule says that it is a review item.
 [0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records why the session
 is built this way.
 
@@ -273,15 +273,26 @@ is built this way.
   the lifetime gets the cookie again, and the session lives a full lifetime from then; a request in the first
   half gets no cookie. `SessionLifetimeTests` prove it on a test clock, and they prove that a second host on
   the same database accepts the cookie and a host on another database does not.
-- A password reset ends every session of the account through the security stamp. Setting a password again
+- A session ends in three ways: by sign-out, by a password reset and by the lifetime. Sign-out ends the session
+  of one browser. A successful password reset, `POST /api/account/reset-password` with the answer `204`, ends
+  every session of the account: the session of the browser that did the reset at once, by the answer, and
+  every other session through the security stamp, at its stamp check.
+- The answer of a successful password reset deletes the cookie of the browser that did it, as the answer of
+  sign-out does, whether that browser was signed in or not. So the browser that did the reset reads as signed
+  out with its next call and does not wait for a stamp check. An answer that sets no password, `400` for a new
+  password that breaks a rule or for a link that cannot be used, leaves the session as it was. No answer of the
+  route signs anybody in. `ResetPasswordTests` prove it, with one test on a host whose stamp check is not due
+  for forty days, so the sign-out can only come from the answer.
+- A password reset ends every other session of the account through the security stamp. Setting a password again
   changes the stamp of the account. Once the cookie of a session is as old as `Session:StampCheckInterval`,
   `SessionCookieEvents` compares the stamp in the principal with the stored one through
   `ISessionService.IsStampCurrentAsync`. A session whose stamp is current gets the cookie again with a new issue
   time, so the account is asked once in an interval and not on every request. A session whose stamp is
   outdated, or whose account is gone, ends: it reads as signed out, a route that needs a session answers `401`
-  with the code `NotSignedIn`, and the answer deletes the cookie. `SessionStampTests` prove it.
-- The stamp check leaves a window: between a password reset and the next check, at most one interval, an older
-  session still works. A shorter interval narrows the window and reads the account more often.
+  with the code `NotSignedIn`, and the answer deletes the cookie. `SessionStampTests` prove the check, and
+  `ResetPasswordTests` prove it after a reset through the route, on a test clock.
+- The stamp check leaves a window: between a password reset and the next check, at most one interval, a session
+  of another browser still works. A shorter interval narrows the window and reads the account more often.
 - A host outside the Development environment refuses to start when `Session:CookieSecure` is not `Always`, and
   the error names the setting. So no such host issues a session cookie that a browser would send over plain
   HTTP. Only the Development settings file lets the cookie follow the request, because the local run is on

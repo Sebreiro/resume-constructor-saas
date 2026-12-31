@@ -7,7 +7,11 @@
 import { HttpResponse, http } from "msw";
 import type { HttpResponseResolver, PathParams, RequestHandlerOptions } from "msw";
 
+import type { ForgotPasswordRequestDto } from "../model/forgot-password-request-dto";
+
 import type { ResendVerificationRequestDto } from "../model/resend-verification-request-dto";
+
+import type { ResetPasswordRequestDto } from "../model/reset-password-request-dto";
 
 import type { SessionResponseDto } from "../model/session-response-dto";
 
@@ -135,6 +139,42 @@ export const getSignOutMockHandler = (
   );
 };
 
+export const getForgotPasswordMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<PathParams, ForgotPasswordRequestDto>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, ForgotPasswordRequestDto>(
+    "*/api/account/forgot-password",
+    async (info: Parameters<HttpResponseResolver<PathParams, ForgotPasswordRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getResetPasswordMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<PathParams, ResetPasswordRequestDto>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, ResetPasswordRequestDto>(
+    "*/api/account/reset-password",
+    async (info: Parameters<HttpResponseResolver<PathParams, ResetPasswordRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
 export const getSetLanguageMockHandler = (
   overrideResponse?:
     void | ((info: Parameters<HttpResponseResolver<PathParams, SetLanguageRequestDto>>[0]) => Promise<void> | void),
@@ -159,5 +199,7 @@ export const getAccountMock = () => [
   getSignInMockHandler(),
   getGetSessionMockHandler(),
   getSignOutMockHandler(),
+  getForgotPasswordMockHandler(),
+  getResetPasswordMockHandler(),
   getSetLanguageMockHandler(),
 ];

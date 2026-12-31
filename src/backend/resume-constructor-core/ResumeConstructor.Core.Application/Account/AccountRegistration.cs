@@ -10,8 +10,9 @@ internal static class AccountRegistration
 {
     /// <summary>
     /// Adds the use cases of the account, one per request, because the account ports they ask are one per request:
-    /// the sign-up, the sign-in, the session and the verification of an address. It also binds the settings they
-    /// read:
+    /// the sign-up, the sign-in, the session, the verification of an address and the password reset, with
+    /// <see cref="AccountMailRequest"/>, through which a use case queues an e-mail a user asks for. It also binds
+    /// the settings they read:
     /// <see cref="AccountOptions"/> from the section <c>Account</c> and <see cref="DocumentOptions"/> from the
     /// section <c>Documents</c>. Both are checked when the host starts, so a host with a password length or a mail
     /// interval out of range, or with a blank version name of a document, does not start.
@@ -32,6 +33,8 @@ internal static class AccountRegistration
         services.AddScoped<ISignInService, SignInService>();
         services.AddScoped<ISessionService, SessionService>();
         services.AddScoped<IEmailVerificationService, EmailVerificationService>();
+        services.AddScoped<IPasswordResetService, PasswordResetService>();
+        services.AddScoped<AccountMailRequest>();
         return services;
     }
 

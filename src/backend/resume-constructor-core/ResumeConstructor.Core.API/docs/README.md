@@ -7,15 +7,16 @@ registers health checks, ProblemDetails, the shared JSON settings, request loggi
 document, the four limits per client address and the [session](#session), and `ApiRegistration.UseApi` adds the
 middleware in the [pipeline order](#pipeline-order) and maps the endpoints. Endpoints answer with
 the DTOs of `API.Abstractions`, and a product endpoint reaches its use case through a port of
-`Application.Abstractions`. Today the endpoints are the health endpoint, the service status endpoint, the
-account routes for sign-up, sign-in, the session, sign-out and the language of the account and, in the
-Development environment only, the OpenAPI document.
+`Application.Abstractions`. Today the endpoints are the health endpoint, the service status endpoint, the nine
+[account routes](#account-routes) (sign-up, the verification of an address, the request for a new verification
+e-mail, sign-in, sign-out, the session, the request for a reset e-mail, the reset of a password and the language
+of the account) and, in the Development environment only, the OpenAPI document.
 
 ## Folders
 
 | Folder | What it holds |
 |--------|---------------|
-| `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each route is one class (`SignUpEndpoint`, `SignInEndpoint`, `SessionEndpoint`, `SignOutEndpoint`, `LanguageEndpoint`), and `FieldErrorMapping` maps the field errors of a use case to the contract |
+| `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each of the nine routes is one class (`SignUpEndpoint`, `VerifyEmailEndpoint`, `ResendVerificationEndpoint`, `SignInEndpoint`, `SignOutEndpoint`, `SessionEndpoint`, `ForgotPasswordEndpoint`, `ResetPasswordEndpoint`, `LanguageEndpoint`), and `FieldErrorMapping` maps the field errors of a use case to the contract |
 | `Health/` | The writer of the health answer |
 | `Json/` | The shared JSON settings and the enum converter |
 | `OpenApi/` | The shape of the published OpenAPI document |
@@ -142,8 +143,8 @@ records why the session is built this way.
 - **The stamp check**: once the cookie is as old as `Session:StampCheckInterval`, `SessionCookieEvents` compares
   the stamp of the session with the stored one through `ISessionService.IsStampCurrentAsync`, issues the cookie
   again for a current stamp, and ends the session and deletes the cookie for an outdated stamp or a missing
-  account, which leaves a window of at most one interval after a password reset and which `SessionStampTests` in
-  `IntegrationTests/Session/` prove.
+  account, which leaves the sessions of other browsers a window of at most one interval after a password reset
+  and which `SessionStampTests` in `IntegrationTests/Session/` prove.
 
 `SignInEndpoint` issues the cookie: `POST /api/account/sign-in` (`ApiRoutes.AccountSignIn`, the operation
 `signIn`) asks `ISignInService` of `Application.Abstractions` and, for a sign-in that is accepted, signs the
@@ -158,6 +159,32 @@ principal in with the session scheme and answers `204`. Every other outcome is a
 
 A locked account is answered like a request over the limit of the client, so the answer does not tell the two
 apart.
+
+## Account routes
+
+`AccountEndpoints.MapAccount` maps nine routes under `/api/account/`, all with the tag `account`. Each is one
+class of `Account/` with its operation name, and each reaches its use case through a port of
+`Application.Abstractions`. An answer that is not `200` or `204` is a problem body with the code of the table.
+
+| Route | Operation | Answers |
+|-------|-----------|---------|
+| `POST /api/account/sign-up` | `signUp` | `204`; `400` `ValidationFailed` with field errors; `409` `DocumentsChanged`; `429` `RateLimited` |
+| `POST /api/account/verify-email` | `verifyEmail` | `204`; `400` `LinkInvalid` |
+| `POST /api/account/resend-verification` | `resendVerification` | `204`, the same for every address shaped like one; `400` `ValidationFailed` with a field error on `email`; `429` `RateLimited` |
+| `POST /api/account/sign-in` | `signIn` | `204` with the session cookie; `400` `ValidationFailed` with field errors; `401` `InvalidCredentials`; `403` `EmailNotVerified`; `429` `RateLimited` |
+| `POST /api/account/sign-out` | `signOut` | `204`, which deletes the session cookie of the browser that calls it, also for a caller who is not signed in |
+| `GET /api/account/session` | `getSession` | `200` with the state `SignedIn` or `SignedOut` |
+| `POST /api/account/forgot-password` | `forgotPassword` | `204`, the same for every address shaped like one; `400` `ValidationFailed` with a field error on `email`; `429` `RateLimited` |
+| `POST /api/account/reset-password` | `resetPassword` | `204`, which deletes the session cookie of the browser that did the reset, whether it was signed in or not; `400` `ValidationFailed` with a field error on `newPassword`, which leaves the link usable; `400` `LinkInvalid` for every link that cannot be used. No answer signs anybody in |
+| `PUT /api/account/language` | `setLanguage` | `204`; `400` `ValidationFailed` with a field error on `language`; `401` `NotSignedIn` |
+
+Every other session of an account whose password was reset ends at its first call after the stamp check
+interval, as the [session](#session) section says of the stamp check.
+
+Every route but `getSession` is also under the [request header check](#request-protection), so it can answer
+`400` with the code `RequestHeaderMissing`, and every route declares `500` as a problem body. `ResetPasswordTests`
+in `IntegrationTests/Account/` prove the row of `resetPassword`, and the test class of each other route, in the
+same folder, proves its row.
 
 ## Request protection
 
@@ -181,9 +208,9 @@ states the rules in full and names what enforces each.
   limiter names; the limiter of a sliding window names none, so the header then holds the window of the limit.
   Each policy passes its window, so the answer does not depend on the kind of limiter.
 
-The sign-up route and the sign-in route take their limit policies. The routes that send the verification e-mail
-again and that start a password reset take theirs in the change that builds each route; until then the tests
-prove those two limits on routes of their own.
+Four of the [account routes](#account-routes) take a limit policy: the sign-up route, the sign-in route, the
+route that sends the verification e-mail again and the route that sends the e-mail with a reset link. The routes
+that use a link, `verifyEmail` and `resetPassword`, take none, because a token cannot be guessed.
 
 ## Request logging
 
