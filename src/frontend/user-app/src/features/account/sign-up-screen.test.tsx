@@ -4,7 +4,7 @@ import { applyAccountMock, sentAccountRequests } from "@/api";
 import type { AccountCallAnswer } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { documentVersions } from "@/shared/legal";
-import { expectRunningRequest, requestTests } from "./screen-cases";
+import { expectRunningRequest, mockedRequestKindCases, requestTests } from "./screen-cases";
 import { renderScreen } from "./screen-harness";
 import { SignUpForm } from "./sign-up-form";
 import { SignUpScreen } from "./sign-up-screen";
@@ -427,9 +427,9 @@ test.for([
   expect(screen.container.textContent).not.toContain("00-mock-trace-02");
 });
 
-test.for(["failed", "offline", "invalid-response"] as const)(
-  "after a request of the kind %s the fields keep what was typed",
-  async (answer) => {
+test.for(mockedRequestKindCases)(
+  "after a request of the kind $kind the fields keep what was typed",
+  async ({ answer }) => {
     const parts = await startSignUpWith(answer);
 
     await expect.element(parts.alert).toBeVisible();
