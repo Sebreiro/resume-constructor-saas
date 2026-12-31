@@ -7,9 +7,17 @@
 import { HttpResponse, http } from "msw";
 import type { HttpResponseResolver, PathParams, RequestHandlerOptions } from "msw";
 
+import type { SessionResponseDto } from "../model/session-response-dto";
+
+import type { SetLanguageRequestDto } from "../model/set-language-request-dto";
+
 import type { SignInRequestDto } from "../model/sign-in-request-dto";
 
 import type { SignUpRequestDto } from "../model/sign-up-request-dto";
+
+import { getGetSessionResponseMock } from "./account.faker";
+
+export { getGetSessionResponseMock } from "./account.faker";
 
 export const getSignUpMockHandler = (
   overrideResponse?:
@@ -46,4 +54,67 @@ export const getSignInMockHandler = (
     options,
   );
 };
-export const getAccountMock = () => [getSignUpMockHandler(), getSignInMockHandler()];
+
+export const getGetSessionMockHandler = (
+  overrideResponse?:
+    | SessionResponseDto
+    | ((info: Parameters<HttpResponseResolver>[0]) => Promise<SessionResponseDto> | SessionResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/account/session",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetSessionResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getSignOutMockHandler = (
+  overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post(
+    "*/api/account/sign-out",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getSetLanguageMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<PathParams, SetLanguageRequestDto>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<PathParams, SetLanguageRequestDto>(
+    "*/api/account/language",
+    async (info: Parameters<HttpResponseResolver<PathParams, SetLanguageRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+export const getAccountMock = () => [
+  getSignUpMockHandler(),
+  getSignInMockHandler(),
+  getGetSessionMockHandler(),
+  getSignOutMockHandler(),
+  getSetLanguageMockHandler(),
+];

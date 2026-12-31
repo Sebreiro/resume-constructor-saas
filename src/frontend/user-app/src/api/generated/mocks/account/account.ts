@@ -6,6 +6,10 @@
  */
 import type { ProblemDetails } from "../model/problem-details";
 
+import type { SessionResponseDto } from "../model/session-response-dto";
+
+import type { SetLanguageRequestDto } from "../model/set-language-request-dto";
+
 import type { SignInRequestDto } from "../model/sign-in-request-dto";
 
 import type { SignUpRequestDto } from "../model/sign-up-request-dto";
@@ -147,4 +151,143 @@ export const signIn = async (signInRequestDto: SignInRequestDto, options?: Reque
 
   const data: signInResponse["data"] = body ? JSON.parse(body) : undefined;
   return { data, status: res.status, headers: res.headers } as signInResponse;
+};
+
+export type getSessionResponse200 = {
+  data: SessionResponseDto;
+  status: 200;
+};
+
+export type getSessionResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type getSessionResponseSuccess = getSessionResponse200 & {
+  headers: Headers;
+};
+export type getSessionResponseError = getSessionResponse500 & {
+  headers: Headers;
+};
+
+export type getSessionResponse = getSessionResponseSuccess | getSessionResponseError;
+
+export const getGetSessionUrl = () => {
+  return `/api/account/session`;
+};
+
+export const getSession = async (options?: RequestInit): Promise<getSessionResponse> => {
+  const res = await fetch(getGetSessionUrl(), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getSessionResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as getSessionResponse;
+};
+
+export type signOutResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type signOutResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type signOutResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type signOutResponseSuccess = signOutResponse204 & {
+  headers: Headers;
+};
+export type signOutResponseError = (signOutResponse400 | signOutResponse500) & {
+  headers: Headers;
+};
+
+export type signOutResponse = signOutResponseSuccess | signOutResponseError;
+
+export const getSignOutUrl = () => {
+  return `/api/account/sign-out`;
+};
+
+export const signOut = async (options?: RequestInit): Promise<signOutResponse> => {
+  const res = await fetch(getSignOutUrl(), {
+    ...options,
+    method: "POST",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: signOutResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as signOutResponse;
+};
+
+export type setLanguageResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type setLanguageResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type setLanguageResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type setLanguageResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type setLanguageResponseSuccess = setLanguageResponse204 & {
+  headers: Headers;
+};
+export type setLanguageResponseError = (setLanguageResponse400 | setLanguageResponse401 | setLanguageResponse500) & {
+  headers: Headers;
+};
+
+export type setLanguageResponse = setLanguageResponseSuccess | setLanguageResponseError;
+
+export const getSetLanguageUrl = () => {
+  return `/api/account/language`;
+};
+
+export const setLanguage = async (
+  setLanguageRequestDto: SetLanguageRequestDto,
+  options?: RequestInit,
+): Promise<setLanguageResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getSetLanguageUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(setLanguageRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setLanguageResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as setLanguageResponse;
 };

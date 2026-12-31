@@ -183,6 +183,9 @@ rules below, unless a rule says that it is a review item.
 - `ProblemCodeTests` in `IntegrationTests/Http/` enforce the four rules above that are not a review item.
   [0004 Error codes and request protection](../../../docs/architecture/decisions/0004-error-codes-and-request-protection.md)
   records the decision and what each code means.
+- A missing session is the code `NotSignedIn` with the status `401`, on every route that needs a session.
+  `LanguageTests` in `IntegrationTests/Account/` enforce it, and the rules of a session are under
+  [Sessions](#sessions).
 
 ## Request protection
 
@@ -231,6 +234,45 @@ records the decision.
 - A request that the header check or a limit refuses writes its request log line like any other. Neither the
   header check nor a limit policy writes a log entry of its own, and the request log line holds no client
   address, so no client address reaches a log.
+
+## Sessions
+
+A signed-in browser holds one cookie, and the service keeps no list of sessions. `SessionTests`, `LanguageTests`
+and `SignInTests` in `IntegrationTests/Account/` enforce the rules below, unless a rule says that it is a review
+item or that it is not built yet.
+[0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records why the session
+is built this way.
+
+- The session is one cookie, `rc_session`: `HttpOnly`, `SameSite=Lax`, the path `/`, and an expiry, so it
+  outlives the browser session. The section `Session` of the settings gives its lifetime
+  (`Session:Lifetime`), whether it is `Secure` on every answer (`Session:CookieSecure`) and how often the
+  security stamp is to be compared (`Session:StampCheckInterval`). The
+  [API project's document](../resume-constructor-core/ResumeConstructor.Core.API/docs/README.md#session) lists
+  every attribute and where it comes from.
+- Authentication is one plain cookie scheme, `SessionAuthentication.Scheme`, registered in API. Its principal
+  holds two claims, the id of the account and the security stamp the account had when it signed in, and nothing
+  else: no address, no name and no role.
+- No type of ASP.NET Core Identity is named above DAL. API signs in, signs out and reads the principal with the
+  authentication services of ASP.NET Core, and asks the ports of `Application.Abstractions` about the account.
+  A review item: no test stops such a type from being named there.
+- A route that needs a session requires authorization (`RequireAuthorization`) and reads the id of the account
+  with `SessionAuthentication.TryGetAccountId`. A request without a session, or with a cookie that cannot be
+  read, answers `401` as a problem body with the code `NotSignedIn`. It is never a redirect: the answer has no
+  `Location` header and no status of the 300 range, and the service has no sign-in page to send anyone to.
+- A session whose account is gone answers the same `401` with the code `NotSignedIn`, and that answer deletes
+  the cookie.
+- `GET /api/account/session` always answers `200`, with the state `SignedIn` and the address and the language
+  of the account, or with the state `SignedOut` and nothing else. It is the one source of who is signed in: the
+  app reads no cookie and keeps no copy of the state. The answer is never stored (`Cache-Control: no-store`).
+  A request that reads as signed out and still carries the cookie gets the cookie deleted, whether the cookie
+  was broken or its account is gone, so the answer does not tell the two apart.
+- Sign-out, `POST /api/account/sign-out`, deletes the cookie of the one browser that calls it and answers `204`,
+  also for a caller who is not signed in. It ends no other session of the account.
+- Not built yet: a password reset ends every session of the account through the security stamp. Setting a
+  password again changes the stamp of the account, and a session whose stamp is no longer the stamp of the
+  account ends. Today the principal holds the stamp and `ISessionService.IsStampCurrentAsync` tells whether a
+  stamp is the current one; no request compares the two yet.
+- A new route that reads or changes something of one account requires authorization. A review item.
 
 ## Request log
 
@@ -286,6 +328,8 @@ No tool checks these rules yet, so a reviewer does:
   copy of the document is written again in the same pull request;
 - a route with the method `GET`, `HEAD` or `OPTIONS` changes nothing;
 - a new route that sends an e-mail or checks a secret takes a limit policy;
+- no type of ASP.NET Core Identity is named above DAL;
+- a new route that reads or changes something of one account requires authorization;
 - no code uses the `DateTime` type or the static `TimeProvider.System`;
 - mapping is written by hand;
 - a domain enum does not appear in the HTTP contract;
