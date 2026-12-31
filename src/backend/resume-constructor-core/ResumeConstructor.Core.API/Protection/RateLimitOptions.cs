@@ -1,0 +1,41 @@
+using System;
+
+namespace ResumeConstructor.Core.API.Protection;
+
+/// <summary>
+/// The numbers of the four limits per client address, bound from the section <c>RateLimits</c> of the settings,
+/// and the time an account stays locked, bound from the setting <c>Account:LockoutDuration</c>: the sign-in
+/// window is checked against it when the host starts. The setters are private; the binder writes them.
+/// <see cref="RateLimitOptionsValidator"/> refuses a host whose numbers are not positive, or whose sign-in window
+/// does not outlast the lockout.
+/// </summary>
+internal sealed class RateLimitOptions
+{
+    /// <summary>Gets the limit of the sign-up route.</summary>
+    public RateLimitEntryOptions SignUp { get; private set; } = new();
+
+    /// <summary>Gets the limit of the sign-in route.</summary>
+    public RateLimitEntryOptions SignIn { get; private set; } = new();
+
+    /// <summary>Gets the limit of the route that sends the verification e-mail again.</summary>
+    public RateLimitEntryOptions ResendVerification { get; private set; } = new();
+
+    /// <summary>Gets the limit of the forgot-password route.</summary>
+    public RateLimitEntryOptions ForgotPassword { get; private set; } = new();
+
+    /// <summary>
+    /// Gets how long an account stays locked after too many wrong passwords, from the setting
+    /// <c>Account:LockoutDuration</c>. The data access layer owns the lockout; this layer reads the time only to
+    /// check the sign-in window against it.
+    /// </summary>
+    public TimeSpan LockoutDuration { get; private set; }
+
+    /// <summary>The name of the section of the settings that holds the four limits.</summary>
+    internal const string SectionName = "RateLimits";
+
+    /// <summary>The name of the section of the settings that holds the lockout time.</summary>
+    internal const string AccountSectionName = "Account";
+
+    /// <summary>The full key of the setting that holds the lockout time.</summary>
+    internal const string LockoutDurationKey = AccountSectionName + ":" + nameof(LockoutDuration);
+}

@@ -3,8 +3,9 @@
 ## Responsibility
 
 The HTTP layer: middleware, endpoints, the JSON contract and the published contract. `ApiRegistration.AddApi`
-registers health checks, ProblemDetails, the shared JSON settings, request logging and the generator of the
-OpenAPI document, and `ApiRegistration.UseApi` adds the middleware and maps the endpoints. Endpoints answer with
+registers health checks, ProblemDetails, the shared JSON settings, request logging, the generator of the OpenAPI
+document and the four limits per client address, and `ApiRegistration.UseApi` adds the middleware in the
+[pipeline order](#pipeline-order) and maps the endpoints. Endpoints answer with
 the DTOs of `API.Abstractions`, and a product endpoint reaches its use case through a port of
 `Application.Abstractions`. Today the endpoints are the health endpoint, the service status endpoint and, in the
 Development environment only, the OpenAPI document.
@@ -17,6 +18,7 @@ Development environment only, the OpenAPI document.
 | `Json/` | The shared JSON settings and the enum converter |
 | `OpenApi/` | The shape of the published OpenAPI document |
 | `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer with a code or with field errors |
+| `Protection/` | The request header check, the four limit policies per client address with their settings, and the answer of a request over a limit |
 | `ServiceStatus/` | The service status endpoint |
 
 ## Allowed dependencies
@@ -66,11 +68,58 @@ answers `400` as a problem body in the Development environment too.
 {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400,"code":"ValidationFailed","errors":[{"field":"password","code":"TooShort","limit":12},{"field":"email","code":"Required"}],"traceId":"00-…"}
 ```
 
+## Pipeline order
+
+`UseApi` adds the middleware in this order, and a change of the order changes what the tests in
+`IntegrationTests/Http/` and `IntegrationTests/Protection/` prove:
+
+1. `UseExceptionHandler`: the outermost step, so it also answers an exception from routing with a `500` problem
+   body.
+2. `UseStatusCodePages`: gives an empty error answer, such as a `404` for an unknown path, a problem body.
+3. `UseRouting`: called explicitly, so the two steps above wrap it; every later step knows the matched route.
+4. `UseHttpLogging`: after routing, so it sees the logging metadata of the route, and before every step that can
+   refuse a request, so a refused request writes its request log line.
+5. `UseExceptionHandler`: a second handler inside request logging, so the request log line of a failed endpoint
+   says `500`.
+6. `UseRateLimiter`: after routing, which it needs to find the limit policy of the matched route.
+7. `UseMiddleware<RequestHeaderMiddleware>`: the request header check, before every endpoint; it needs no
+   endpoint, so it also refuses a path without a route.
+8. The endpoints.
+
+`UseAuthentication` and `UseAuthorization` will stand between the request header check and the endpoints, when
+the session is built.
+
+## Request protection
+
+`Protection/` holds what stands between a request and an endpoint. The
+[request protection](../../../docs/code-architecture.md#request-protection) section of the code architecture
+states the rules in full and names what enforces each.
+
+- `RequestHeaderMiddleware` refuses a request under `/api` whose method is not `GET`, `HEAD` or `OPTIONS`
+  unless it carries the header `ApiHeaders.Request` with the value `ApiHeaders.RequestValue`. The answer is
+  `400` with the code `RequestHeaderMissing`. The check reads the path and the method only, and compares the
+  path without regard to letter case, as routing does.
+- `RateLimitOptions` holds the numbers of the four limits from the section `RateLimits`, each a
+  `RateLimitEntryOptions` with `PermitLimit` and `Window`, and the lockout time from the setting
+  `Account:LockoutDuration`. `RateLimitOptionsValidator` checks them when the host starts.
+- `ClientAddressLimitPolicy` is the base of a limit per client address, a fixed window with no queue.
+  `SignUpLimitPolicy`, `ResendVerificationLimitPolicy` and `ForgotPasswordLimitPolicy` derive from it as it is,
+  and `SignInLimitPolicy` counts in a sliding window of `SignInLimitPolicy.Segments` segments. A route takes a
+  limit with `RequireRateLimiting(policyName: SignInLimitPolicy.Name)`.
+- `RateLimitRejection` writes the answer of a request over a limit: `429` as a problem body, which gets the code
+  `RateLimited` by its status, with a `Retry-After` header in whole seconds. The header holds the time the
+  limiter names; the limiter of a sliding window names none, so the header then holds the window of the limit.
+  Each policy passes its window, so the answer does not depend on the kind of limiter.
+
+No product route takes a limit policy yet: each of the four routes takes its policy in the change that completes
+the route, and until then the tests prove the limits on routes of their own.
+
 ## Request logging
 
 Each request writes one log line with the method, the path, the status code and the duration, and no headers or
 bodies. The status code is the one the client gets: `500` for an unhandled exception in an endpoint and `404` for
-an unknown path. The health endpoint writes no request line, and neither does a request that fails inside routing.
+an unknown path, `400` for a request the request header check refuses and `429` for a request over a limit. The
+health endpoint writes no request line, and neither does a request that fails inside routing.
 
 ## Health endpoint
 
