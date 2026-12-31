@@ -102,3 +102,18 @@ export const setLanguage = async (language: Language): Promise<void> => {
   await i18n.changeLanguage(language);
   saveLanguage(language);
 };
+
+/**
+ * Tells whether this browser has a saved language choice. Not built yet: it always answers `false`.
+ *
+ * @returns `false`.
+ */
+export const hasSavedLanguage = (): boolean => false;
+
+/**
+ * Takes a language over as this browser's choice. Not built yet: it does nothing and answers `false`.
+ *
+ * @param code - The code of the language to take over.
+ * @returns A promise of `false`.
+ */
+export const adoptLanguage = (code: string): Promise<boolean> => Promise.resolve(code.length < 0);

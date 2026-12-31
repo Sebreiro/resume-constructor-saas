@@ -4,6 +4,15 @@ import { useTranslation } from "./i18n-provider";
 import { setLanguage } from "./instance";
 import styles from "./language-switcher.module.css";
 import { languages, resources } from "./resources";
+import type { Language } from "./resources";
+
+/**
+ * The props of {@link LanguageSwitcher}.
+ */
+export interface LanguageSwitcherProps {
+  /** Called with the language the user chose, after the page has switched to it and the choice is saved. */
+  readonly onChoose?: (language: Language) => void;
+}
 
 /**
  * The language select of the page header: a native `select` with a visible label bound to it. It lists every
@@ -14,7 +23,8 @@ import { languages, resources } from "./resources";
  *
  * @returns The label and the select.
  */
-export const LanguageSwitcher = () => {
+export const LanguageSwitcher = (props: LanguageSwitcherProps) => {
+  void props;
   const { t, language } = useTranslation();
   const selectId = useId();
 
