@@ -36,6 +36,9 @@ const texts = {
   createAccount: "Create account",
   inboxTitle: "Check your inbox",
   signIn: "Sign in",
+  signUp: "Sign up",
+  signOut: "Sign out",
+  sendLink: "Send the link",
   accountTitle: "Your account",
   verified: "Your e-mail address is verified. You can sign in now.",
 } as const;
@@ -43,6 +46,8 @@ const texts = {
 const signUpPath = "/sign-up";
 const signInPath = "/sign-in";
 const accountPath = "/account";
+const forgotPasswordPath = "/forgot-password";
+const sessionRoute = "/api/account/session";
 const mailTimeoutMs = 15_000;
 
 /**
@@ -181,9 +186,36 @@ export const openMailLink = async (
  */
 export const sendSignInForm = async (page: Page, address: string, password: string): Promise<void> => {
   await page.goto(signInPath);
+  await submitSignInForm(page, address, password);
+};
+
+/**
+ * Enters the address and the password in the sign-in form of the open page and presses "Sign in". It opens nothing,
+ * so the address of the page keeps what it carries, such as the page to go back to. It says nothing about the
+ * answer: the test asserts on what the page shows.
+ *
+ * @param page - A page that shows the sign-in page.
+ * @param address - The e-mail address of the account.
+ * @param password - The password to enter.
+ */
+export const submitSignInForm = async (page: Page, address: string, password: string): Promise<void> => {
   await page.getByLabel(texts.email, { exact: true }).fill(address);
   await page.getByLabel(texts.password, { exact: true }).fill(password);
   await page.getByRole("main").getByRole("button", { name: texts.signIn, exact: true }).click();
+};
+
+/**
+ * Signs out with the button "Sign out" of the page header. It ends when the header shows the links of a visitor,
+ * "Sign in" and "Sign up". It says nothing about the page the user is on afterwards: the test asserts on it.
+ *
+ * @param page - A page of a signed-in user.
+ */
+export const signOut = async (page: Page): Promise<void> => {
+  const header = page.getByRole("banner");
+  await header.getByRole("button", { name: texts.signOut, exact: true }).click();
+
+  await expect(header.getByRole("link", { name: texts.signIn, exact: true })).toBeVisible();
+  await expect(header.getByRole("link", { name: texts.signUp, exact: true })).toBeVisible();
 };
 
 /**
@@ -216,6 +248,40 @@ export const makeVerifiedAccount = async (page: Page): Promise<string> => {
   await expect(page.getByRole("main").getByRole("status")).toHaveText(texts.verified);
   return address;
 };
+
+/**
+ * Asks for a link to set a new password, through the forgot-password page: the address and the button "Send the
+ * link". It ends when the page shows the inbox view with the address. The page shows that view for every address,
+ * with an account or without one.
+ *
+ * @param page - The page of the test.
+ * @param address - The e-mail address to ask for.
+ */
+export const askForReset = async (page: Page, address: string): Promise<void> => {
+  await page.goto(forgotPasswordPath);
+  await page.getByLabel(texts.email, { exact: true }).fill(address);
+  await page.getByRole("button", { name: texts.sendLink, exact: true }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(texts.inboxTitle);
+  await expect(page.getByRole("main")).toContainText(address);
+};
+
+/**
+ * Asks the backend for the session of the browser context of a page, with one `GET /api/account/session` sent by
+ * `fetch` from the page. So the request carries the cookies of the context and passes the guard of the context, and
+ * the app on the page learns nothing of the answer.
+ *
+ * @param page - A page of the context, which shows a page of the app.
+ * @returns The `state` of the answer, `SignedIn` or `SignedOut`; for an answer with no state, the text `HTTP` and
+ *   the status of the answer.
+ */
+export const sessionStateOf = (page: Page): Promise<string> =>
+  page.evaluate(async (route) => {
+    const response = await fetch(route, { cache: "no-store" });
+    const answer: unknown = await response.json().catch(() => undefined);
+    const hasState = typeof answer === "object" && answer !== null && "state" in answer;
+    return hasState && typeof answer.state === "string" ? answer.state : `HTTP ${String(response.status)}`;
+  }, sessionRoute);
 
 /**
  * One stop of the Tab key, or the element focus was moved to: the landmark it sits in, its role and its accessible
