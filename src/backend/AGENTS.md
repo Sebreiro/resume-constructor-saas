@@ -56,6 +56,8 @@ The other layers (Domain, and Integration with its abstractions) are part of the
   its own SQLite file, with no container; the gaps are accepted until the tests move to PostgreSQL in Phase 33.
 - [0004 Scaffolded migrations are generated code](docs/decisions/0004-scaffolded-migrations-are-generated-code.md):
   generated code is allowed only in the migrations folder of DAL, as the files EF Core scaffolds.
+- [0005 Accounts on Identity inside DAL](docs/decisions/0005-accounts-on-identity-inside-dal.md): ASP.NET Core
+  Identity stays inside DAL behind ports, and the account entity is the one exemption of the entity rule.
 
 ## Commands
 
