@@ -4,9 +4,13 @@
  * Resume Constructor API
  * OpenAPI spec version: 1.0.0
  */
+import type { ForgotPasswordRequestDto } from "../model/forgot-password-request-dto";
+
 import type { ProblemDetails } from "../model/problem-details";
 
 import type { ResendVerificationRequestDto } from "../model/resend-verification-request-dto";
+
+import type { ResetPasswordRequestDto } from "../model/reset-password-request-dto";
 
 import type { SessionResponseDto } from "../model/session-response-dto";
 
@@ -355,6 +359,131 @@ export const signOut = async (options?: RequestInit): Promise<signOutResponse> =
 
   const data: signOutResponse["data"] = body ? JSON.parse(body) : undefined;
   return { data, status: res.status, headers: res.headers } as signOutResponse;
+};
+
+export type forgotPasswordResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type forgotPasswordResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type forgotPasswordResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type forgotPasswordResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type forgotPasswordResponseSuccess = forgotPasswordResponse204 & {
+  headers: Headers;
+};
+export type forgotPasswordResponseError = (
+  forgotPasswordResponse400 | forgotPasswordResponse429 | forgotPasswordResponse500
+) & {
+  headers: Headers;
+};
+
+export type forgotPasswordResponse = forgotPasswordResponseSuccess | forgotPasswordResponseError;
+
+export const getForgotPasswordUrl = () => {
+  return `/api/account/forgot-password`;
+};
+
+export const forgotPassword = async (
+  forgotPasswordRequestDto: ForgotPasswordRequestDto,
+  options?: RequestInit,
+): Promise<forgotPasswordResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getForgotPasswordUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(forgotPasswordRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: forgotPasswordResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as forgotPasswordResponse;
+};
+
+export type resetPasswordResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type resetPasswordResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type resetPasswordResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type resetPasswordResponseSuccess = resetPasswordResponse204 & {
+  headers: Headers;
+};
+export type resetPasswordResponseError = (resetPasswordResponse400 | resetPasswordResponse500) & {
+  headers: Headers;
+};
+
+export type resetPasswordResponse = resetPasswordResponseSuccess | resetPasswordResponseError;
+
+export const getResetPasswordUrl = () => {
+  return `/api/account/reset-password`;
+};
+
+export const resetPassword = async (
+  resetPasswordRequestDto: ResetPasswordRequestDto,
+  options?: RequestInit,
+): Promise<resetPasswordResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getResetPasswordUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(resetPasswordRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: resetPasswordResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as resetPasswordResponse;
 };
 
 export type setLanguageResponse204 = {
