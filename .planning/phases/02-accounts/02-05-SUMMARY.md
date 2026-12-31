@@ -167,7 +167,7 @@ Each task was committed atomically:
 
 **Task 2 (RED, GREEN).**
 
-- RED: `StoredAccountTests` (three tests) with `AddStoredAsync` as a signature that stored nothing and returned the empty Guid, so the test assembly compiled. Command: `dotnet test --project ResumeConstructor.Core.IntegrationTests -c Release --filter-class "*StoredAccountTests" --report-xunit-junit --report-xunit-junit-filename red-task2.junit.xml --results-directory <worktree>/.gsd/tdd-evidence/02-05`, exit code 2, 3 failed and 0 passed. The evidence check on the JUnit report answered `RED_EVIDENCE_OK` (`target_test_failed`).
+- RED: `StoredAccountTests` (three tests) with `AddStoredAsync` as a signature that stored nothing and returned the empty Guid, so the test assembly compiled. Command: `dotnet test --project ResumeConstructor.Core.IntegrationTests -c Release --filter-class "*StoredAccountTests" --report-xunit-junit --report-xunit-junit-filename red-task2.junit.xml --results-directory <the ignored evidence folder of the worktree>`, exit code 2, 3 failed and 0 passed. The evidence check on the JUnit report answered `RED_EVIDENCE_OK` (`target_test_failed`).
 - Semantic assessment: valid RED. All three tests ran and failed with `ShouldAssertException` on the planned assertions: "should have single item but had 0 items", the two returned ids were equal, and the one row after the sign-up did not have the returned id. No build, load or fixture fault.
 - GREEN: the helper was written; `StoredAccountTests` (3) and `SignUpTests` (2) passed.
 - REFACTOR: none. The two test classes each keep a small private reader of the table; the plan fixes the members of `TestAccounts`, so the reader was not moved there.
