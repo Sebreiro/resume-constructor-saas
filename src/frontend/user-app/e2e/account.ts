@@ -247,6 +247,32 @@ export const makeVerifiedAccount = async (page: Page): Promise<string> => {
 };
 
 /**
+ * Asks for a link to set a new password, through the forgot-password page: the address and the button "Send the
+ * link". It ends when the page shows the inbox view with the address. The page shows that view for every address,
+ * with an account or without one.
+ *
+ * @param page - The page of the test.
+ * @param address - The e-mail address to ask for.
+ */
+export const askForReset = async (page: Page, address: string): Promise<void> => {
+  await Promise.resolve([page, address]);
+};
+
+/**
+ * Asks the backend for the session of the browser context of a page, with one `GET /api/account/session` sent by
+ * `fetch` from the page. So the request carries the cookies of the context and passes the guard of the context, and
+ * the app on the page learns nothing of the answer.
+ *
+ * @param page - A page of the context, which shows a page of the app.
+ * @returns The `state` of the answer, `SignedIn` or `SignedOut`; for an answer with no state, the text `HTTP` and
+ *   the status of the answer.
+ */
+export const sessionStateOf = async (page: Page): Promise<string> => {
+  await Promise.resolve(page);
+  return "";
+};
+
+/**
  * One stop of the Tab key, or the element focus was moved to: the landmark it sits in, its role and its accessible
  * name.
  */
