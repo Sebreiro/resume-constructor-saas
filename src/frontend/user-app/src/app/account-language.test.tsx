@@ -1,5 +1,5 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { expect, onTestFinished, test } from "vitest";
+import { beforeEach, expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { applyAccountMock, sentAccountRequests, sessionQueryOptions } from "@/api";
@@ -28,6 +28,14 @@ const savedLanguageKey = "resume-constructor.language";
 const sessionKey = sessionQueryOptions().queryKey;
 
 const savedLanguage = (): string | null => window.localStorage.getItem(savedLanguageKey);
+
+/**
+ * Every test starts as a browser with no saved language choice, whatever a test before it left behind: a signed-in
+ * session of any shell test saves the language of its account.
+ */
+beforeEach(() => {
+  window.localStorage.removeItem(savedLanguageKey);
+});
 
 /**
  * The session answer of a signed-in user whose account holds a language. The session mock of the api module knows

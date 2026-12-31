@@ -58,11 +58,23 @@ test("choosing Español changes the texts at once, a reload keeps Spanish and En
   expect(page.url()).toBe(address);
 });
 
-test("the keyboard reaches the language select first and an arrow key changes the language", async ({ page }) => {
+test("the keyboard reaches the language select after the header's links and an arrow key changes the language", async ({
+  page,
+}) => {
   await page.goto("/");
   await expectLanguage(page, english);
+  const header = page.getByRole("banner");
+  const headerLinks = ["Resume Constructor", "Sign in", "Sign up"].map((name) =>
+    header.getByRole("link", { name, exact: true }),
+  );
+  await expect(header.getByRole("navigation").getByRole("link")).toHaveCount(2);
   const pageLoad = await page.evaluate(() => performance.timeOrigin);
 
+  for (const link of headerLinks) {
+    await page.keyboard.press("Tab");
+
+    await expect(link).toBeFocused();
+  }
   await page.keyboard.press("Tab");
 
   await expect(page.getByRole("combobox", { name: english.selectName, exact: true })).toBeFocused();
