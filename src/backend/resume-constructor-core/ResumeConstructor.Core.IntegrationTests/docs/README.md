@@ -3,11 +3,28 @@
 ## Responsibility
 
 The integration tests of the backend, an xUnit v3 test executable. They run the real host in process and prove the
-HTTP behaviour: the health endpoint, the service status endpoint, the JSON contract, the published contract, the
-error responses and the request log. They also prove what the host does with its database: the start-up step, the
-migration chain and the ban on raw SQL. They prove the local mail catcher too: the file it writes for an e-mail,
-and the start it refuses when a host does not name it. Their run also measures the coverage gate of the product
-assemblies.
+HTTP behaviour: the health endpoint, the service status endpoint, the nine account routes, the session, the
+request protection, the JSON contract, the published contract, the error responses and the request log. They
+also prove what the host does with its database: the start-up step, the migration chain, the ban on raw SQL, the
+stored key ring and the ports of the account and of the e-mail queue. They prove the e-mail too: the worker that
+sends the queue, its retries, and the local mail catcher with the file it writes and the start it refuses when a
+host does not name it. Their run also measures the coverage gate of the product assemblies.
+
+| Folder | What its tests prove |
+|--------|----------------------|
+| `Account/` | The account routes, each in the class of its route (`SignUpTests`, `SignUpRulesTests`, `SignUpKnownAddressTests`, `VerifyEmailTests`, `ResendVerificationTests`, `SignInTests`, `SessionTests`, `LanguageTests`, `ForgotPasswordTests`, `ResetPasswordTests`); the three account ports of the data access layer (`AccountStoreTests`, `AccountSignInStoreTests`, `AccountLinkStoreTests`); that Identity takes its numbers from the settings (`IdentitySettingsTests`); that the whole account flow writes no secret to a log (`SecretLogTests`); and the stored account of the tests (`StoredAccountTests`) |
+| `Health/` | The health endpoint and its two checks |
+| `Hosting/` | The host itself: the defaults of the settings files and the values of every test host (`HostSettingsTests`), a start on a new database without an error line (`FreshHostLogTests`), and the start that a host outside Development is refused when its session cookie is not always `Secure` (`SessionStartupTests`) |
+| `Http/` | The pipeline as a whole: the problem bodies, the codes of an error answer and the request log |
+| `Json/` | The JSON contract and the enum converter |
+| `Mail/` | The e-mail: the mail worker that sends a queued e-mail (`OutboxWorkerTests`), the retries and the parking of a failed one (`OutboxRetryTests`), the signal between a use case and the worker (`OutboxSignalTests`), the settings an e-mail needs (`MailSettingsTests`) and the local mail catcher (`LocalMailCatcherTests`) |
+| `OpenApi/` | The published contract, its copy in the web app, and how it describes error answers |
+| `Outbox/` | The queue port of the data access layer: which rows are due, one taker per row, and the end of a row (`OutboxStoreTests`) |
+| `Persistence/` | The database: the start-up step, the exit code of the real process, the migration chain, the ban on raw SQL, the key ring that is stored in the database (`KeyRingTests`) and the time convention of every stored moment (`TimeConventionTests`) |
+| `Protection/` | The request protection: the request header check (`RequestHeaderTests`) and the four limits per client address (`RateLimitTests`) |
+| `ServiceStatus/` | The service status endpoint |
+| `Session/` | The life of a session on a test clock: the sliding lifetime of the cookie (`SessionLifetimeTests`) and the stamp check that ends a session after a password reset (`SessionStampTests`) |
+| `Infrastructure/` | Nothing: it holds what the tests share |
 
 ## Allowed dependencies
 
@@ -34,9 +51,19 @@ The project file also copies the shared banned-API list, `build/BannedSymbols.tx
   `WebApplicationFactory` and using a `TestServer` directly are banned (`RS0030`), and an architecture test
   allows no other factory class.
 - Tests sit in feature folders. A test folder has the name of the production folder it tests, in whichever
-  product project that folder is: `Health/`, `Json/`, `OpenApi/`, `Persistence/` and `ServiceStatus/` exist
-  today. `Http/` holds the tests of the pipeline as a whole, and `Infrastructure/` holds what the tests share:
-  the factory, the captured log and the test-only route that throws.
+  product project that folder is; the table above lists them. `Http/` holds the tests of the pipeline as a
+  whole, and `Infrastructure/` holds what the tests share: the factory `ResumeApiFactory`, the captured log
+  (`CapturedLogs`), the test-only route that throws (`ThrowingRoute`), the repository root (`RepositoryRoot`)
+  and the helpers of the account tests, `TestAccounts`, `CaughtMail`, `MailLink`, `TestClock` and
+  `ScriptedMailSender`. [Account tests](../../../docs/testing.md#account-tests) says how each is used.
+- Every host of a `ResumeApiFactory` gets the test values of the settings, in every environment: a public
+  address, the local mail catcher with a sender and the mail folder of the factory, a low password hash iteration
+  count, no wait between two e-mails to one account, a mail poll time of one hour and rate limits that no test
+  reaches. So the mail worker of a test host runs a pass only when a use case announces an e-mail, and a test
+  that needs it to send by time sets `Mail:PollInterval` on a host of its own. Every client of the factory sends
+  the request header of `ApiHeaders`. `HostSettingsTests` prove these values.
+- The project references neither `Application` nor `Application.Abstractions`. A test that runs a type of the
+  application layer by hand loads it by its name from the assembly of that layer, which arrives with the host.
 - The tests that need a database run on SQLite files through EF Core, with no container and no database server.
   Every host that a `ResumeApiFactory` builds gets a new database file in the temp folder of that factory, and
   the host makes and migrates it at its start. Disposing the factory closes the pooled connections and deletes
@@ -46,8 +73,10 @@ The project file also copies the shared banned-API list, `build/BannedSymbols.tx
   e-mails of a folder in the order of their file names, and `WaitForAsync` waits for the newest e-mail of one
   recipient. The caller bounds the wait with a token that ends after a time-out, so a missing e-mail fails the
   test and never hangs it. `Mail/` holds the tests of the catcher itself.
-- A test never shares a database file with another host and never uses an in-memory database. A test that
-  removes or replaces the file of its host calls `ResumeApiFactory.ClearConnectionPools()` first.
+- A test never uses the database file of another test and never uses an in-memory database. A test that proves
+  what a second host reads from the database of the first, as after a restart or with other settings, builds
+  both hosts itself. A test that removes or replaces the file of its host calls
+  `ResumeApiFactory.ClearConnectionPools()` first.
   [Database tests](../../../docs/testing.md#database-tests) describes the harness, and
   [decision record 0003](../../../docs/decisions/0003-database-tests-run-on-sqlite.md) states what these tests
   cannot show until they move to PostgreSQL in Phase 33.
