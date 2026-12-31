@@ -3,10 +3,15 @@ using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.API.Abstractions.Account;
+using ResumeConstructor.Core.DAL.Persistence;
 using Shouldly;
 using Xunit;
+using StoredAccount = ResumeConstructor.Core.DAL.Accounts.Account;
 
 namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 
@@ -61,12 +66,42 @@ internal static class TestAccounts
         response.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
     }
 
-    /// <summary>Puts one account into the database of the host of the factory, without a request.</summary>
+    /// <summary>
+    /// Puts one account into the database of the host of the factory, without a request: one row of the table
+    /// <c>account</c>, added through an EF Core context of the host. The row is what the product stores for a new
+    /// account, without a password: an id that is a version 7 Guid of the host's clock, the address as user name
+    /// and e-mail address with the normalized forms of Identity's normalizer, <see cref="Language"/>, the time of
+    /// the clock, a new security stamp, an address that is not verified and no password hash. The helper calls no
+    /// route, no port and no use case, and it writes no other row, so a test that asserts on stored rows decides
+    /// alone what its host stores. A test that needs more for such an account, such as a verified address or a
+    /// password, uses a helper of its own.
+    /// </summary>
     /// <param name="factory">The factory of the host under test.</param>
     /// <param name="email">The e-mail address of the account.</param>
     /// <returns>A task whose result is the id of the stored account.</returns>
-    internal static Task<Guid> AddStoredAsync(ResumeApiFactory factory, string email)
+    internal static async Task<Guid> AddStoredAsync(ResumeApiFactory factory, string email)
     {
-        return Task.FromResult(result: Guid.Empty);
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        ILookupNormalizer normalizer = scope.ServiceProvider.GetRequiredService<ILookupNormalizer>();
+        DateTimeOffset now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
+        var account = new StoredAccount(
+                id: Guid.CreateVersion7(timestamp: now),
+                email: email,
+                language: Language,
+                createdAt: now)
+        {
+            NormalizedUserName = normalizer.NormalizeName(name: email),
+            NormalizedEmail = normalizer.NormalizeEmail(email: email),
+            SecurityStamp = Guid.NewGuid().ToString(),
+            LockoutEnabled = true,
+        };
+
+        IDbContextFactory<ResumeDbContext> contexts =
+                scope.ServiceProvider.GetRequiredService<IDbContextFactory<ResumeDbContext>>();
+        await using ResumeDbContext context = await contexts.CreateDbContextAsync(
+                cancellationToken: TestContext.Current.CancellationToken);
+        context.Add(entity: account);
+        await context.SaveChangesAsync(cancellationToken: TestContext.Current.CancellationToken);
+        return account.Id;
     }
 }
