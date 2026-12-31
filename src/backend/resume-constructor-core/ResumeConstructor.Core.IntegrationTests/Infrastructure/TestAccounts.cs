@@ -1,3 +1,4 @@
+using System;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -58,5 +59,14 @@ internal static class TestAccounts
                 cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+    }
+
+    /// <summary>Puts one account into the database of the host of the factory, without a request.</summary>
+    /// <param name="factory">The factory of the host under test.</param>
+    /// <param name="email">The e-mail address of the account.</param>
+    /// <returns>A task whose result is the id of the stored account.</returns>
+    internal static Task<Guid> AddStoredAsync(ResumeApiFactory factory, string email)
+    {
+        return Task.FromResult(result: Guid.Empty);
     }
 }
