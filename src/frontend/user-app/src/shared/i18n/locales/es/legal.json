@@ -1,0 +1,30 @@
+{
+  "terms": {
+    "title": "Términos del servicio",
+    "s1Heading": "El servicio",
+    "s1Text": "Resume Constructor es una aplicación web. Guardas tu experiencia laboral en una sola biblioteca y creas currículums a partir de ella.",
+    "s2Heading": "Tu cuenta",
+    "s2Text": "Necesitas una cuenta para usar el servicio. Debes tener al menos 16 años. Mantén tu contraseña en secreto: eres responsable de lo que se haga con tu cuenta.",
+    "s3Heading": "Tu contenido",
+    "s3Text": "Lo que escribes sigue siendo tuyo. Eres responsable de ello: debe ser verdadero y debes tener derecho a usarlo.",
+    "s4Heading": "Uso aceptable",
+    "s4Text": "No uses el servicio para infringir la ley, para perjudicar a otras personas ni para entorpecer el servicio a los demás.",
+    "s5Heading": "Cambios",
+    "s5Text": "El servicio se ofrece tal como es, y puede cambiar o dejar de funcionar. Estos términos también pueden cambiar; cada versión nueva recibe un nombre de versión nuevo, que se muestra al principio de esta página."
+  },
+  "privacy": {
+    "title": "Política de privacidad",
+    "s1Heading": "Qué guardamos",
+    "s1Text": "Tu correo electrónico, una forma protegida de tu contraseña (nunca la contraseña misma), el idioma de la interfaz que elegiste, qué versión de cada documento aceptaste y cuándo, y un recuento de los inicios de sesión fallidos recientes.",
+    "s2Heading": "Para qué lo guardamos",
+    "s2Text": "Para que puedas iniciar sesión, para enviarte los correos de tu cuenta y para dejar constancia de que aceptaste estos documentos.",
+    "s3Heading": "Cookies y almacenamiento del navegador",
+    "s3Text": "La aplicación usa una sola cookie, que mantiene tu sesión iniciada. Tu elección de idioma se guarda en el almacenamiento de tu navegador. No hay cookies de publicidad ni de seguimiento.",
+    "s4Heading": "Quién recibe tus datos",
+    "s4Text": "Este borrador no nombra ningún servicio externo. El texto definitivo nombrará cada servicio que trate tus datos, como el que entrega el correo.",
+    "s5Heading": "Tus derechos",
+    "s5Text": "Puedes preguntar qué se guarda sobre ti y pedir que se elimine. El texto definitivo dirá cómo."
+  },
+  "draftNote": "Este texto es un borrador. No es el texto legal definitivo y se reemplazará antes del lanzamiento público.",
+  "version": "Versión {{version}}"
+}

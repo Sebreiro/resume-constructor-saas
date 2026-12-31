@@ -1,0 +1,77 @@
+{
+  "form": {
+    "sending": "Sending…"
+  },
+  "field": {
+    "email": "E-mail address",
+    "password": "Password",
+    "newPassword": "New password",
+    "passwordHint": "At least {{min}} characters.",
+    "showPassword": "Show password"
+  },
+  "link": {
+    "goToSignIn": "Go to sign in"
+  },
+  "fieldError": {
+    "emailRequired": "Enter your e-mail address.",
+    "emailInvalid": "Enter a valid e-mail address, such as name@example.com.",
+    "passwordRequired": "Enter a password.",
+    "passwordTooShort": "The password needs {{min}} characters or more.",
+    "passwordTooLong": "The password can have {{max}} characters at most.",
+    "consentRequired": "Accept the terms and the privacy policy to create an account.",
+    "unknown": "This value is not accepted."
+  },
+  "problem": {
+    "rateLimited": "Too many attempts. Wait a few minutes and try again.",
+    "documentsChanged": "The terms or the privacy policy changed while this page was open. Reload the page, read them again and create your account.",
+    "invalidCredentials": "The e-mail address or the password is wrong. Check both and try again.",
+    "emailNotVerified": "This e-mail address is not verified yet. Open the link in the e-mail we sent you, or send the e-mail again.",
+    "resetLinkInvalid": "The link was already used, is too old, or is incomplete. Ask for a new one.",
+    "verifyLinkInvalid": "This link does not work: it was already used, is too old, or is incomplete. If your address is already verified, sign in. If not, ask for a new e-mail below."
+  },
+  "signUp": {
+    "title": "Create your account",
+    "consent": "I accept the <terms>Terms of Service</terms> and the <privacy>Privacy Policy</privacy>. Both open in a new tab.",
+    "submit": "Create account",
+    "haveAccount": "Already have an account? <link>Sign in</link>"
+  },
+  "inbox": {
+    "title": "Check your inbox",
+    "verifyText": "We sent an e-mail to {{email}}. Open the link in it to continue.",
+    "help": "Nothing arrived? Wait a minute, check the spam folder, or send the e-mail again.",
+    "sendAgain": "Send the e-mail again",
+    "otherAddress": "Use another address",
+    "verifySent": "Done. If the address still needs verifying, a new e-mail is on its way. E-mails are sent at most once a minute.",
+    "resetText": "If {{email}} has an account, we sent it a link to set a new password. The link works once and for a limited time.",
+    "resetSent": "Done. If the address has an account, a new e-mail is on its way. E-mails are sent at most once a minute."
+  },
+  "signIn": {
+    "title": "Sign in",
+    "submit": "Sign in",
+    "forgot": "Forgot your password?",
+    "noAccount": "No account yet? <link>Sign up</link>"
+  },
+  "forgot": {
+    "title": "Forgot your password?",
+    "sentence": "Enter the e-mail address of your account, and we will send you a link to set a new password.",
+    "submit": "Send the link",
+    "back": "Back to sign in"
+  },
+  "reset": {
+    "title": "Set a new password",
+    "submit": "Save the password",
+    "doneTitle": "Password changed",
+    "doneText": "Your new password is saved, and every device is signed out. Sign in with the new password.",
+    "linkTitle": "This link does not work",
+    "askNewLink": "Ask for a new link"
+  },
+  "verify": {
+    "title": "E-mail verification",
+    "checking": "Verifying your e-mail address…",
+    "verified": "Your e-mail address is verified. You can sign in now."
+  },
+  "account": {
+    "title": "Your account",
+    "checking": "Checking your session…"
+  }
+}

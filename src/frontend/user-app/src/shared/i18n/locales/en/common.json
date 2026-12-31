@@ -19,5 +19,11 @@
     "invalidResponse": "The server sent an answer the app cannot read. Reload the page and try again.",
     "tryAgain": "Try again",
     "traceId": "Trace ID: {{traceId}}"
+  },
+  "header": {
+    "signIn": "Sign in",
+    "signUp": "Sign up",
+    "account": "Account",
+    "signOut": "Sign out"
   }
 }

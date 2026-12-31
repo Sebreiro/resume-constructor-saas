@@ -1,6 +1,10 @@
+import enAccount from "./locales/en/account.json";
 import enCommon from "./locales/en/common.json";
+import enLegal from "./locales/en/legal.json";
 import enStart from "./locales/en/start.json";
+import esAccount from "./locales/es/account.json";
 import esCommon from "./locales/es/common.json";
+import esLegal from "./locales/es/legal.json";
 import esStart from "./locales/es/start.json";
 
 /**
@@ -29,6 +33,9 @@ export const defaultNamespace = "common";
  * missing in another language fails the type check here.
  */
 export const resources = {
-  en: { common: enCommon, start: enStart },
-  es: { common: esCommon, start: esStart },
-} as const satisfies Record<Language, { common: typeof enCommon; start: typeof enStart }>;
+  en: { account: enAccount, common: enCommon, legal: enLegal, start: enStart },
+  es: { account: esAccount, common: esCommon, legal: esLegal, start: esStart },
+} as const satisfies Record<
+  Language,
+  { account: typeof enAccount; common: typeof enCommon; legal: typeof enLegal; start: typeof enStart }
+>;
