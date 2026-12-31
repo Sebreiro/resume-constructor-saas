@@ -104,16 +104,31 @@ export const setLanguage = async (language: Language): Promise<void> => {
 };
 
 /**
- * Tells whether this browser has a saved language choice. Not built yet: it always answers `false`.
+ * Tells whether this browser has a saved language choice: the code of an interface language, saved by
+ * {@link setLanguage}. A saved value that is not such a code counts as no choice, and so does storage that cannot
+ * be read.
  *
- * @returns `false`.
+ * @returns `true` when an interface language is saved.
  */
-export const hasSavedLanguage = (): boolean => false;
+export const hasSavedLanguage = (): boolean => {
+  const saved = readSavedLanguage();
+  return languages.some((language) => language === saved);
+};
 
 /**
- * Takes a language over as this browser's choice. Not built yet: it does nothing and answers `false`.
+ * Takes a language over as this browser's choice when the browser has none: it switches and saves it, as a choice
+ * in the language select does. The app shell calls it with the language of the account after sign-in. It does
+ * nothing when a choice is saved, or when the code is not the code of an interface language, so a code that came
+ * from the server is applied only when the app has that language.
  *
  * @param code - The code of the language to take over.
- * @returns A promise of `false`.
+ * @returns A promise of `true` when the language was switched to, and of `false` when nothing was done.
  */
-export const adoptLanguage = (code: string): Promise<boolean> => Promise.resolve(code.length < 0);
+export const adoptLanguage = async (code: string): Promise<boolean> => {
+  const language = languages.find((candidate) => candidate === code);
+  if (language === undefined || hasSavedLanguage()) {
+    return false;
+  }
+  await setLanguage(language);
+  return true;
+};

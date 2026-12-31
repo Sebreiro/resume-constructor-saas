@@ -19,19 +19,25 @@ export interface LanguageSwitcherProps {
  * interface language in the fixed order of the languages list. Each option shows the name that the language's
  * own texts give it and carries that language's code in its `lang` attribute, whatever the interface language
  * is, so the names are data and not translated texts. The select shows the active language, and a choice
- * switches the page at once, with no reload and no message.
+ * switches the page at once, with no reload and no message. After the switch it tells the caller which language
+ * was chosen.
  *
+ * @param props - The callback for a choice.
  * @returns The label and the select.
  */
-export const LanguageSwitcher = (props: LanguageSwitcherProps) => {
-  void props;
+export const LanguageSwitcher = ({ onChoose }: LanguageSwitcherProps) => {
   const { t, language } = useTranslation();
   const selectId = useId();
+
+  const choose = async (chosen: Language): Promise<void> => {
+    await setLanguage(chosen);
+    onChoose?.(chosen);
+  };
 
   const switchLanguage = (event: ChangeEvent<HTMLSelectElement>) => {
     const chosen = languages.find((code) => code === event.target.value);
     if (chosen !== undefined) {
-      void setLanguage(chosen);
+      void choose(chosen);
     }
   };
 
