@@ -93,13 +93,36 @@ test("an HTTP error with a known code maps to problem with the code and the fiel
   });
 });
 
-test("a problem kind holds no trace id", () => {
-  const error = new ApiHttpError(429, { code: "RateLimited", traceId: "00-trace-03" });
+test("an HTTP error with a code and a trace id maps to problem with the code, the field errors and the trace id", () => {
+  const refused = new ApiHttpError(429, { code: "RateLimited", traceId: "00-trace-03" });
+  const invalid = new ApiHttpError(400, {
+    code: "ValidationFailed",
+    errors: [{ field: "email", code: "Required" }],
+    traceId: "00-trace-06",
+  });
 
-  const state = toRequestDisplayState(error);
+  expect(toRequestDisplayState(refused)).toStrictEqual({
+    kind: "problem",
+    code: "RateLimited",
+    fieldErrors: [],
+    traceId: "00-trace-03",
+  });
+  expect(toRequestDisplayState(invalid)).toStrictEqual({
+    kind: "problem",
+    code: "ValidationFailed",
+    fieldErrors: [{ field: "email", code: "Required" }],
+    traceId: "00-trace-06",
+  });
+});
 
-  expect(Object.keys(state)).toEqual(["kind", "code", "fieldErrors"]);
-  expect(JSON.stringify(state)).not.toContain("00-trace-03");
+test("an HTTP error with a code and no trace id maps to problem without the member", () => {
+  const withoutTraceId = toRequestDisplayState(new ApiHttpError(429, { code: "RateLimited" }));
+  const withNoValue = toRequestDisplayState(new ApiHttpError(429, { code: "RateLimited", traceId: null }));
+
+  expect(Object.keys(withoutTraceId)).toEqual(["kind", "code", "fieldErrors"]);
+  expect(withoutTraceId).toStrictEqual({ kind: "problem", code: "RateLimited", fieldErrors: [] });
+  expect(Object.keys(withNoValue)).toEqual(["kind", "code", "fieldErrors"]);
+  expect(withNoValue).toStrictEqual({ kind: "problem", code: "RateLimited", fieldErrors: [] });
 });
 
 test("the mapper output never holds the title or the detail of a problem", () => {
