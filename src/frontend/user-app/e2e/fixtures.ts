@@ -1,4 +1,5 @@
 import { expect, test as base } from "@playwright/test";
+import type { Browser, BrowserContext, BrowserContextOptions } from "@playwright/test";
 
 const originOf = (baseUrl: string | undefined): string => {
   if (baseUrl === undefined) {
@@ -43,6 +44,17 @@ export const test = base.extend<GuardFixtures>({
     expect(foreignRequests, "requests to an origin other than the app's").toEqual([]);
   },
 });
+
+/**
+ * Opens a second browser context for a test.
+ *
+ * @param browser - The browser of the test.
+ * @param options - The options of the new context, such as a saved storage state.
+ * @returns The new context; the caller closes it.
+ */
+export const openGuardedContext: (browser: Browser, options?: BrowserContextOptions) => Promise<BrowserContext> = (
+  browser,
+) => browser.newContext({ baseURL: originOf(base.info().project.use.baseURL) });
 
 /**
  * Playwright's `expect`, exported here so a spec imports `test` and `expect` from one place.
