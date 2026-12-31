@@ -114,6 +114,23 @@ public sealed class HostSettingsTests
     }
 
     /// <summary>
+    /// Every environment gets the same numbers of the three limits of the Google sign-in: twenty starts, twenty
+    /// callbacks and five sign-ups of one client address, each in ten minutes.
+    /// </summary>
+    /// <param name="environment">The environment whose settings are read.</param>
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public void CreateBuilder_AnyEnvironment_HoldsTheGoogleLimits(string environment)
+    {
+        using ConfigurationManager settings = SettingsOf(environment: environment);
+
+        ShouldHoldTheLimit(settings: settings, limit: "GoogleStart", permitLimit: 20);
+        ShouldHoldTheLimit(settings: settings, limit: "GoogleCallback", permitLimit: 20);
+        ShouldHoldTheLimit(settings: settings, limit: "GoogleSignUp", permitLimit: 5);
+    }
+
+    /// <summary>
     /// In every environment nine tenths of the sign-in window are longer than the lockout of an account, so the
     /// sign-in limit holds a client address longer than an account stays locked.
     /// </summary>
@@ -219,7 +236,15 @@ public sealed class HostSettingsTests
         "Google:ClientSecret",
     ];
 
-    private static readonly string[] _rateLimits = ["SignUp", "SignIn", "ResendVerification", "ForgotPassword"];
+    private static readonly string[] _accountLimits = ["SignUp", "SignIn", "ResendVerification", "ForgotPassword"];
+
+    private static readonly string[] _rateLimits =
+    [
+        .. _accountLimits,
+        "GoogleStart",
+        "GoogleCallback",
+        "GoogleSignUp",
+    ];
 
     private static ConfigurationManager SettingsOf(string environment)
     {
@@ -285,13 +310,18 @@ public sealed class HostSettingsTests
 
     private static void ShouldHoldTheRateLimits(ConfigurationManager settings)
     {
-        foreach (string limit in _rateLimits)
+        foreach (string limit in _accountLimits)
         {
-            settings.GetValue<int?>(key: $"RateLimits:{limit}:PermitLimit")
-                    .ShouldBe(expected: 5, customMessage: limit);
-            settings.GetValue<TimeSpan?>(key: $"RateLimits:{limit}:Window")
-                    .ShouldBe(expected: TimeSpan.FromMinutes(minutes: 10), customMessage: limit);
+            ShouldHoldTheLimit(settings: settings, limit: limit, permitLimit: 5);
         }
+    }
+
+    private static void ShouldHoldTheLimit(ConfigurationManager settings, string limit, int permitLimit)
+    {
+        settings.GetValue<int?>(key: $"RateLimits:{limit}:PermitLimit")
+                .ShouldBe(expected: permitLimit, customMessage: limit);
+        settings.GetValue<TimeSpan?>(key: $"RateLimits:{limit}:Window")
+                .ShouldBe(expected: TimeSpan.FromMinutes(minutes: 10), customMessage: limit);
     }
 
     private static void ShouldHoldTheMailTimes(ConfigurationManager settings)
