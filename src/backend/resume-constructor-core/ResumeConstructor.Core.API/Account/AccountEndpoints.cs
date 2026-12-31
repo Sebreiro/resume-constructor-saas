@@ -12,8 +12,8 @@ internal static class AccountEndpoints
     internal const string Tag = "account";
 
     /// <summary>
-    /// Maps the routes of the account: the sign-up route, the sign-in route, the session route and the sign-out
-    /// route.
+    /// Maps the routes of the account: the sign-up route, the sign-in route, the session route, the sign-out
+    /// route and the language route.
     /// </summary>
     /// <param name="app">The route builder to map the routes on.</param>
     /// <returns>The same route builder, so that calls can be chained.</returns>
@@ -23,6 +23,7 @@ internal static class AccountEndpoints
         SignInEndpoint.Map(app: app);
         SessionEndpoint.Map(app: app);
         SignOutEndpoint.Map(app: app);
+        LanguageEndpoint.Map(app: app);
         return app;
     }
 }

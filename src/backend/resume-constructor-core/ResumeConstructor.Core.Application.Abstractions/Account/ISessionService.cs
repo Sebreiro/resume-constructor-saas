@@ -24,12 +24,15 @@ public interface ISessionService
     /// Changes the language of an account. The text has to be shaped like a language code: two or three
     /// lower-case letters, and after them nothing or one hyphen with two to eight letters or digits. A code of a
     /// language the product has no texts for is stored as given. A text of another shape ends as
-    /// <see cref="SetLanguageOutcome.Invalid"/> with one field error on the language, and nothing is stored.
+    /// <see cref="SetLanguageOutcome.Invalid"/> with one field error on the language, and nothing is stored. An
+    /// id without an account ends as <see cref="SetLanguageOutcome.AccountMissing"/>. A write that loses to
+    /// another write of the same account is not tried again: the call throws, and nothing is stored.
     /// </summary>
     /// <param name="accountId">The id of the account.</param>
     /// <param name="language">The code of the new language.</param>
     /// <param name="cancellationToken">A token that cancels the call before the language is stored.</param>
     /// <returns>A task whose result says how the change ended.</returns>
+    /// <exception cref="InvalidOperationException">The store refused the write of the language.</exception>
     Task<SetLanguageResultDto> SetLanguageAsync(Guid accountId, string language, CancellationToken cancellationToken);
 
     /// <summary>

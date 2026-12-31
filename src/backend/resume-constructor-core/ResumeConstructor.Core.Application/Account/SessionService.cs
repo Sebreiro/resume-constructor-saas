@@ -8,8 +8,11 @@ namespace ResumeConstructor.Core.Application.Account;
 
 /// <summary>
 /// The use cases of a session. It reads the account of a session through the account port, changes the language
-/// of an account through the same port, and compares a security stamp with the stored one through the sign-in
-/// port. It writes no log line, so no address reaches a log.
+/// of an account through the same port after it checked the shape of the code with <see cref="AccountRules"/>,
+/// and compares a security stamp with the stored one through the sign-in port. The account port throws for a
+/// write that loses to another write of the same account and does not try again; the use case does not catch
+/// that and does not try again either, so such a change fails as a whole and stores nothing. It writes no log
+/// line, so no address reaches a log.
 /// </summary>
 internal sealed class SessionService : ISessionService
 {
@@ -37,6 +40,13 @@ internal sealed class SessionService : ISessionService
             string language,
             CancellationToken cancellationToken)
     {
+        if (AccountRules.CheckLanguage(language: language) is FieldErrorKind broken)
+        {
+            return new SetLanguageResultDto(
+                    outcome: SetLanguageOutcome.Invalid,
+                    errors: [new FieldErrorDto(field: AccountField.Language, kind: broken, limit: null)]);
+        }
+
         bool isStored = await _accountStore.SetLanguageAsync(
                 accountId: accountId,
                 language: language,
