@@ -238,7 +238,7 @@ PostgreSQL in Phase 33.
   3. User signs in, closes the browser, opens it again and is still signed in.
   4. User signs out from any page, and the browser can no longer open the pages of the account.
   5. User who forgot the password gets a link by e-mail and sets a new password with it; the link works once.
-**Plans**: 10/35 plans executed
+**Plans**: 15/35 plans executed
 
 Plans:
 **Wave 1**
@@ -258,11 +258,11 @@ Plans:
 - [x] 02-10-PLAN.md — The two document pages, the footer and the document versions (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 02-11-PLAN.md — The account store: sign-up in one transaction, link tokens, queued e-mails (wave 4)
-- [ ] 02-12-PLAN.md — The queue store: take one row, take back, retry and park (wave 4)
-- [ ] 02-13-PLAN.md — Request protection: the header check and the rate limits (wave 4)
-- [ ] 02-14-PLAN.md — Rule F-14 changes: the client keeps the problem code and the field errors (wave 4)
-- [ ] 02-15-PLAN.md — Record 0006, the two integration projects in the backend index, the queue tables in the DAL document (wave 4)
+- [x] 02-11-PLAN.md — The account store: sign-up in one transaction, link tokens, queued e-mails (wave 4)
+- [x] 02-12-PLAN.md — The queue store: take one row, take back, retry and park (wave 4)
+- [x] 02-13-PLAN.md — Request protection: the header check and the rate limits (wave 4)
+- [x] 02-14-PLAN.md — Rule F-14 changes: the client keeps the problem code and the field errors (wave 4)
+- [x] 02-15-PLAN.md — Record 0006, the two integration projects in the backend index, the queue tables in the DAL document (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 02-16-PLAN.md — Sign-up complete: rules, consent versions, the known-address answers (wave 5)
@@ -949,7 +949,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
-| 2. Accounts | 10/35 | In Progress | - |
+| 2. Accounts | 15/35 | In Progress | - |
 | 3. Google sign-in | 0/TBD | Not started | - |
 | 4. Library core | 0/TBD | Not started | - |
 | 5. Library sections | 0/TBD | Not started | - |
