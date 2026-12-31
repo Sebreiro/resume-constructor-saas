@@ -6,6 +6,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
@@ -21,9 +22,9 @@ using Xunit;
 namespace ResumeConstructor.Core.IntegrationTests.Health;
 
 /// <summary>
-/// Proofs of the health endpoint on the real host: the database is one of the checks, the status code and the
-/// overall status follow the status and the tags of the registered health checks, and the body holds only
-/// statuses and durations.
+/// Proofs of the health endpoint on the real host: the database and the mail adapter are its checks, the status
+/// code and the overall status follow the status and the tags of the registered health checks, a failing mail
+/// adapter degrades the answer and never fails it, and the body holds only statuses and durations.
 /// </summary>
 public sealed class HealthEndpointTests
 {
@@ -77,6 +78,54 @@ public sealed class HealthEndpointTests
 
         result.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
         ReadCheckStatus(body: result.Body, name: DatabaseCheckName).ShouldBe(expected: "Healthy");
+    }
+
+    /// <summary>
+    /// The host as the product builds it, with no test service, reports a check named <c>mail</c> beside the
+    /// check of the database, and on a host whose mail folder can be made both are <c>Healthy</c>.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetHealth_RealHost_ReportsTheMailCheckAsHealthy()
+    {
+        HealthResult result = await GetHealthAsync(testServices: null);
+
+        result.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+        ReadCheckStatus(body: result.Body, name: MailCheckName).ShouldBe(expected: "Healthy");
+        ReadCheckStatus(body: result.Body, name: DatabaseCheckName).ShouldBe(expected: "Healthy");
+    }
+
+    /// <summary>
+    /// A host whose mail folder cannot be made, here because the setting names a folder below an existing file,
+    /// still answers 200: the overall status is <c>Degraded</c>, the entry of the mail check says
+    /// <c>Unhealthy</c> and the entry of the database check says <c>Healthy</c>, because the mail check is not
+    /// critical. The body does not name the folder.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetHealth_MailFolderCannotBeMade_Returns200Degraded()
+    {
+        await using var shared = new ResumeApiFactory();
+        string blockingFile = Path.Combine(
+                path1: Path.GetDirectoryName(path: shared.MailFolder).ShouldNotBeNull(),
+                path2: BlockingFileName);
+        await File.WriteAllTextAsync(
+                path: blockingFile,
+                contents: string.Empty,
+                cancellationToken: TestContext.Current.CancellationToken);
+        await using WebApplicationFactory<Program> factory = shared.WithWebHostBuilder(
+                configuration: builder => builder.UseSetting(
+                        key: MailFolderKey,
+                        value: Path.Combine(path1: blockingFile, path2: "mail")));
+        using HttpClient client = factory.CreateClient();
+
+        HealthResult result = await ReadHealthAsync(client: client);
+
+        result.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: result.Body);
+        result.Status.ShouldBe(expected: "Degraded");
+        ReadCheckStatus(body: result.Body, name: MailCheckName).ShouldBe(expected: "Unhealthy");
+        ReadCheckStatus(body: result.Body, name: DatabaseCheckName).ShouldBe(expected: "Healthy");
+        result.Body.ShouldNotContain(expected: BlockingFileName, caseSensitivity: Case.Insensitive);
     }
 
     /// <summary>
@@ -165,7 +214,7 @@ public sealed class HealthEndpointTests
                 ignoreOrder: true,
                 customMessage: result.Body);
         MemberNames(element: checks).ShouldBe(
-                expected: [DatabaseCheckName, SampleCheckName],
+                expected: [DatabaseCheckName, MailCheckName, SampleCheckName],
                 comparer: StringComparer.Ordinal,
                 ignoreOrder: true,
                 customMessage: result.Body);
@@ -188,7 +237,7 @@ public sealed class HealthEndpointTests
 
     /// <summary>
     /// Every health check that the product host registers has exactly one of the tags <c>critical</c> and
-    /// <c>non-critical</c>, and the check named <c>database</c> is among them.
+    /// <c>non-critical</c>. The host registers exactly two checks, <c>database</c> and <c>mail</c>.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -199,8 +248,10 @@ public sealed class HealthEndpointTests
         ICollection<HealthCheckRegistration> registrations = factory.Services
                 .GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations;
 
-        registrations.Select(selector: registration => registration.Name)
-                .ShouldContain(expected: DatabaseCheckName, comparer: StringComparer.Ordinal);
+        registrations.Select(selector: registration => registration.Name).ShouldBe(
+                expected: [DatabaseCheckName, MailCheckName],
+                comparer: StringComparer.Ordinal,
+                ignoreOrder: true);
         foreach (HealthCheckRegistration registration in registrations)
         {
             registration.Tags.Count(predicate: tag => tag is CriticalTag or NonCriticalTag)
@@ -209,6 +260,9 @@ public sealed class HealthEndpointTests
     }
 
     private const string DatabaseCheckName = "database";
+    private const string MailCheckName = "mail";
+    private const string MailFolderKey = "MailCatcher:Folder";
+    private const string BlockingFileName = "a-file-where-the-mail-folder-should-be";
     private const string SampleCheckName = "sample";
     private const string CriticalTag = "critical";
     private const string NonCriticalTag = "non-critical";

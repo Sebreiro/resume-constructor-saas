@@ -6,8 +6,9 @@ what enforces it; the rules that no tool checks are listed once more under [Revi
 ## Layer graph
 
 A project is created by the first feature that needs it, with its `docs/README.md`. Today the solution holds the
-host, the HTTP layer, the application layer and the data access layer, each layer with its abstractions project.
-The domain project and the integration projects do not exist yet.
+host, the HTTP layer, the application layer, the data access layer and the integrations, each layer with its
+abstractions project. The first integration project is the local mail catcher, `Integration.MailCatcher`; the
+adapter of a later vendor is a project of its own with the same rule. The domain project does not exist yet.
 
 | Project | May reference |
 |---------|---------------|
@@ -20,7 +21,8 @@ The domain project and the integration projects do not exist yet.
 | `ResumeConstructor.Core.DAL` | `DAL.Abstractions`, `Domain` |
 | `ResumeConstructor.Core.DAL.Abstractions` | `Domain` |
 | `ResumeConstructor.Core.Integration.Abstractions` | Nothing |
-| `ResumeConstructor.Core.Integration.<Vendor>` | `Integration.Abstractions` |
+| `ResumeConstructor.Core.Integration.MailCatcher` | `Integration.Abstractions` |
+| `ResumeConstructor.Core.Integration.<Vendor>`, each later adapter | `Integration.Abstractions` |
 | `ResumeConstructor.Core.IntegrationTests` | CompositionRoot and any other product project |
 | `ResumeConstructor.Core.ArchitectureTests` | Any product project it inspects |
 | `packages/Sebreiro.*` | Other `Sebreiro.*` packages only |
@@ -73,9 +75,17 @@ into the compiler and adds no assembly reference, so no project lists it.
 - A DTO is a class named `*Dto`; a DTO of the HTTP contract is named `*RequestDto` or `*ResponseDto`. It has no
   public setter and no public field, and its one public constructor takes every property. Enforced for the HTTP
   contract by `ContractTypeTests`.
-- No entity and no options class exists yet. An entity will have private setters and a constructor that takes
-  every required value; the parameterless constructor an ORM needs is private and marked `[Obsolete]`. An options
-  class will have private setters and be bound with `BindNonPublicProperties`.
+- An entity has private setters and a constructor that takes every required value; the parameterless constructor
+  an ORM needs is private and marked `[Obsolete]`. The one exemption is the account entity `Account` in DAL, which
+  derives from the user type of ASP.NET Core Identity and so has public setters; it is `internal`, and
+  [0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records why. An
+  options class has private setters and is bound with `BindNonPublicProperties`, and its validator runs when the
+  host starts, so a host with a missing or wrong setting does not start. `SessionOptions` and `RateLimitOptions`
+  in API, `AccountOptions`, `DocumentOptions`, `MailOptions` and `PublicAddressOptions` in Application,
+  `AccountStoreOptions` in DAL and `MailCatcherOptions` in the mail catcher are the classes that are bound
+  from the settings; the
+  [host's document](../resume-constructor-core/ResumeConstructor.Core.CompositionRoot/docs/README.md#settings)
+  lists their settings.
 - Mapping between entities, application DTOs and HTTP DTOs is written by hand, with constructors. There is no
   mapping library.
 - A domain enum never leaves the backend: the HTTP contract has its own enums.
@@ -122,13 +132,20 @@ rules below, unless a rule says that it is a review item.
   in code either.
 - An enum is the list of its pinned names and never offers `Unknown`. A number is typed as a number, with no
   string form.
-- An error answer is described as `ProblemDetails` with the member `traceId`.
+- An error answer is described as `ProblemDetails` with the members `traceId`, `code` and `errors`. `code` is a
+  value of the contract enum `ProblemCode`. `errors` is a list of `FieldErrorResponseDto`, each with `field`,
+  `code`, a value of the contract enum `FieldErrorCode`, and `limit`. Every answer with a status from `400` on is
+  described so. Enforced by `ProblemDocumentTests`.
+- Every operation declares its success answer, an answer whose status starts with `2`, so a generated call has
+  the type of its answer. Enforced by `ProblemDocumentTests`.
+- A nullable member of a response DTO is not required in the document, because the JSON contract leaves a null
+  member out of an answer. A request DTO keeps its required list. Enforced by `ProblemDocumentTests`.
 - A product route is mapped with an operation name in camelCase (`getServiceStatus`) and one tag in kebab-case
   (`service-status`), because a client generator names its calls after the first and its files after the second.
   The tests check this for the status route; for a new route it is a review item.
 - A response carries codes and values, never a sentence for a person to read: an enum of the contract, or
-  `ProblemDetails` with a `traceId`. The client turns them into text. That no DTO holds such a sentence is a
-  review item.
+  `ProblemDetails` with a `traceId`, a `code` and `errors`. The client turns them into text. That no DTO holds
+  such a sentence is a review item.
 
 ## Enums
 
@@ -143,13 +160,176 @@ rules below, unless a rule says that it is a review item.
 
 - Time is a `DateTimeOffset`, read from an injected `TimeProvider`. Reading the current time from `DateTime` or
   `DateTimeOffset` is banned (`RS0030`). Using the `DateTime` type or the static `TimeProvider.System` is a
-  review item.
+  review item. `TimeProvider.System` is named once, in the registration of Application.
+- One exception, inside DAL: ASP.NET Core Identity counts three times on the system clock and not on the injected
+  `TimeProvider`. They are the lifetime of the token of a verification link, the lifetime of the token of a reset
+  link, and the time an account stays locked after too many wrong passwords.
+  [0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records why. Product
+  code still reads time only from the injected `TimeProvider`: the exception is what Identity does, and no line
+  of the product reads the system clock. A test clock therefore does not move these three times. A test of one
+  of them sets a short time by a setting of the section `Account`, on a host of its own, and waits in real time:
+  `AccountLinkStoreTests` for the two lifetimes and `AccountSignInStoreTests` for the lockout.
 
 ## Errors
 
 - An unhandled exception becomes a `500` ProblemDetails body (RFC 9457), and an empty error response gets a
   ProblemDetails body too. No exception text reaches a client, in any environment. Enforced by the tests in
   `IntegrationTests/Http/`.
+- A client decides by the member `code` of an error answer, a value of the contract enum `ProblemCode`, and
+  never by its `title` or its `detail`. The server sends no sentence for a user: an answer that an endpoint
+  writes has no `detail`, and the client shows its own text for a code.
+- What is wrong with a field of a request travels in the member `errors`: one item for a field, with `field`,
+  the JSON name of the member of the request, `code`, a value of the contract enum `FieldErrorCode`, and an
+  optional `limit`, the least or the greatest length.
+- An endpoint writes an error answer only through `ProblemResults`: `Problem` for a status with a code, and
+  `Validation` for `400` with the code `ValidationFailed` and the field errors. A review item.
+- An answer the framework writes gets a code by its status only for `401` (`NotSignedIn`) and for `429`
+  (`RateLimited`), and only when it has no code yet. No other status gets a code.
+- A JSON body that cannot be bound answers `400` as a problem body in every environment, never `500`.
+- `ProblemCodeTests` in `IntegrationTests/Http/` enforce the four rules above that are not a review item.
+  [0004 Error codes and request protection](../../../docs/architecture/decisions/0004-error-codes-and-request-protection.md)
+  records the decision and what each code means.
+- A missing session is the code `NotSignedIn` with the status `401`, on every route that needs a session.
+  `LanguageTests` in `IntegrationTests/Account/` enforce it, and the rules of a session are under
+  [Sessions](#sessions).
+
+## Request protection
+
+The browser sends the session cookie by itself, so a page of another site can make a signed-in browser call the
+service. The request header and the JSON-only rule stand against that, the limits per client address stand
+against guessing a password and flooding an inbox, and the greatest size of a request body stands against a
+request that makes the service read and keep more than it needs. `RequestHeaderTests`, `RateLimitTests` and
+`RequestBodyLimitTests` in `IntegrationTests/Protection/` enforce the rules below, unless a rule says that it
+is a review item.
+[0004 Error codes and request protection](../../../docs/architecture/decisions/0004-error-codes-and-request-protection.md)
+records the decision.
+
+- Every request under `/api` whose method is not `GET`, `HEAD` or `OPTIONS` carries the request header of the
+  contract, `ApiHeaders.Request`, with exactly the value `ApiHeaders.RequestValue`. A request without it, or with
+  another value, answers `400` as a problem body with the code `RequestHeaderMissing` and reaches no endpoint. A
+  plain HTML form cannot set a custom header, and a script of another origin cannot send one without the consent
+  of the service, which it never gives.
+- `RequestHeaderMiddleware` makes the check from the path and the method only. It needs no endpoint, so a new
+  route that changes something is covered without any code, and a path under `/api` without a route is refused
+  too. `RequestHeaderTests` reads the mapped routes of the host, so a new route is tested without a change of
+  the test.
+- A route with the method `GET`, `HEAD` or `OPTIONS` needs no header, so it changes nothing. A review item.
+- A request body is JSON only. A body that a plain HTML form can send, such as a form body, answers `415`.
+- The check stands after request logging, so a request it refuses writes its request log line, and before the
+  rate limiter, so a request it refuses takes no permit of a limit. Otherwise a page of another site, which
+  can make a browser send a request without the header, could use up the permits of a visitor's address. The
+  [API project's document](../resume-constructor-core/ResumeConstructor.Core.API/docs/README.md#pipeline-order)
+  lists the whole order of the pipeline.
+- Six limits count the requests of one client address: sign-up, sign-in, send-again, forgot-password and the two
+  routes that use a link, verify-email and reset-password. Each is a policy class with a `Name` constant
+  (`SignInLimitPolicy.Name`), with a permit limit and a window from the section `RateLimits` of the settings.
+  The section has four entries: the limit of a route that uses a link takes the numbers of the route that
+  sends that link, `ResendVerification` for verify-email and `ForgotPassword` for reset-password, and counts on
+  its own, so the two routes do not share their permits. A route takes a limit with `RequireRateLimiting` and
+  the name of the policy. A limit counts every request that passed the header check, whether it succeeds or
+  not, and has no queue. `VerifyEmailTests` and `ResetPasswordTests` in `IntegrationTests/Account/` enforce the
+  limits of the two routes that use a link.
+- The client address is the remote address of the connection. An IPv4 address counts whole, also when it
+  arrives in its IPv6-mapped form. An IPv6 address counts by its network, the first 64 bits: one subscriber
+  holds a whole such network, so a client that changes the rest of its address stays one client. A host behind
+  a reverse proxy sees the address of the proxy, so every client shares one limit there until the host reads
+  the forwarded address, which comes with the proxy.
+- A request over a limit answers `429` as a problem body with the code `RateLimited` and a `Retry-After` header
+  in whole seconds, which is never longer than the window of the limit.
+- Every limit but that of sign-in counts in a fixed window. Sign-in counts in a sliding window of ten
+  segments (`SignInLimitPolicy.Segments`): a spent permit comes back when its segment leaves the window, which
+  is nine tenths of the window after the request at the earliest.
+- A locked account is answered exactly as an address without an account: `401` with the code
+  `InvalidCredentials`, the same body and headers, no `Retry-After` header, and the work of one password hash,
+  whatever the password is and whichever client address asks. Only an account that exists can be locked, so any
+  other answer would tell that an address has an account. The account stays locked for
+  `Account:LockoutDuration`, and the right password is refused until then. `SignInTests` and
+  `AccountSignInStoreTests` in `IntegrationTests/Account/` enforce it, with a second client address and with
+  tries that are split over two windows.
+- The sign-in window, less one segment, is longer than the time an account stays locked
+  (`Account:LockoutDuration`), so a client that used up its tries is refused for every address until the
+  lockout has ended. The rule is a second line: the answer of a locked account does not depend on it. A host
+  whose settings break the rule does not start, and the error names both settings.
+- A host whose permit limit or window is not greater than zero does not start, and the error names the setting,
+  so no limit is switched off by a setting. A test raises or lowers a limit with a setting of its own host.
+- A new route that sends an e-mail or checks a secret, such as a password or the token of a link, takes a limit
+  policy: one of the existing ones, or a new class that derives from `ClientAddressLimitPolicy`. A review item.
+- A request body has at most 16384 bytes (`RequestBodyLimitMiddleware.MaxBodyBytes`). A larger one answers
+  `413` as a problem body without a code and reaches no route, whether the request says its length or not. The
+  check stands after the header check and the rate limiter, so no body of a request they refuse is read. A new
+  route that needs a larger body gets a bound of its own, never a host without one. A review item.
+- Sign-in hashes no value that no account can have: an address of more than 254 characters and a password
+  longer than `Account:PasswordMaxLength` are answered `401` with the code `InvalidCredentials`, as a wrong
+  password is, without a hash. `SignInLongValueTests` in `IntegrationTests/Account/` enforce it. A host that
+  lowers `Account:PasswordMaxLength` refuses the longer passwords of the accounts it already has, so the
+  setting is raised and not lowered.
+- A request that the header check, a limit or the body limit refuses writes its request log line like any
+  other. None of the three writes a log entry of its own, and the request log line holds no client
+  address, so no client address reaches a log.
+
+## Sessions
+
+A signed-in browser holds one cookie, and the service keeps no list of sessions. `SessionTests`, `LanguageTests`,
+`SignInTests` and `ResetPasswordTests` in `IntegrationTests/Account/`, `SessionLifetimeTests` and
+`SessionStampTests` in `IntegrationTests/Session/` and `SessionStartupTests` in `IntegrationTests/Hosting/`
+enforce the rules below, unless a rule says that it is a review item.
+[0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records why the session
+is built this way.
+
+- The session is one cookie, `rc_session`: `HttpOnly`, `SameSite=Lax`, the path `/`, and an expiry, so it
+  outlives the browser session. The section `Session` of the settings gives its lifetime
+  (`Session:Lifetime`), whether it is `Secure` on every answer (`Session:CookieSecure`) and how often the
+  security stamp is to be compared (`Session:StampCheckInterval`). The
+  [API project's document](../resume-constructor-core/ResumeConstructor.Core.API/docs/README.md#session) lists
+  every attribute and where it comes from.
+- Authentication is one plain cookie scheme, `SessionAuthentication.Scheme`, registered in API. Its principal
+  holds two claims, the id of the account and the security stamp the account had when it signed in, and nothing
+  else: no address, no name and no role.
+- No type of ASP.NET Core Identity is named above DAL. API signs in, signs out and reads the principal with the
+  authentication services of ASP.NET Core, and asks the ports of `Application.Abstractions` about the account.
+  A review item: no test stops such a type from being named there.
+- A route that needs a session requires authorization (`RequireAuthorization`) and reads the id of the account
+  with `SessionAuthentication.TryGetAccountId`. A request without a session, or with a cookie that cannot be
+  read, answers `401` as a problem body with the code `NotSignedIn`. It is never a redirect: the answer has no
+  `Location` header and no status of the 300 range, and the service has no sign-in page to send anyone to.
+- A session whose account is gone answers the same `401` with the code `NotSignedIn`, and that answer deletes
+  the cookie.
+- `GET /api/account/session` always answers `200`, with the state `SignedIn` and the address and the language
+  of the account, or with the state `SignedOut` and nothing else. It is the one source of who is signed in: the
+  app reads no cookie and keeps no copy of the state. The answer is never stored (`Cache-Control: no-store`).
+  A request that reads as signed out and still carries the cookie gets the cookie deleted, whether the cookie
+  was broken or its account is gone, so the answer does not tell the two apart.
+- Sign-out, `POST /api/account/sign-out`, deletes the cookie of the one browser that calls it and answers `204`,
+  also for a caller who is not signed in. It ends no other session of the account.
+- The lifetime slides. A session that is not used for `Session:Lifetime` ends. A request in the second half of
+  the lifetime gets the cookie again, and the session lives a full lifetime from then; a request in the first
+  half gets no cookie. `SessionLifetimeTests` prove it on a test clock, and they prove that a second host on
+  the same database accepts the cookie and a host on another database does not.
+- A session ends in three ways: by sign-out, by a password reset and by the lifetime. Sign-out ends the session
+  of one browser. A successful password reset, `POST /api/account/reset-password` with the answer `204`, ends
+  every session of the account: the session of the browser that did the reset at once, by the answer, and
+  every other session through the security stamp, at its stamp check.
+- The answer of a successful password reset deletes the cookie of the browser that did it, as the answer of
+  sign-out does, whether that browser was signed in or not. So the browser that did the reset reads as signed
+  out with its next call and does not wait for a stamp check. An answer that sets no password, `400` for a new
+  password that breaks a rule or for a link that cannot be used, leaves the session as it was. No answer of the
+  route signs anybody in. `ResetPasswordTests` prove it, with one test on a host whose stamp check is not due
+  for forty days, so the sign-out can only come from the answer.
+- A password reset ends every other session of the account through the security stamp. Setting a password again
+  changes the stamp of the account. Once the cookie of a session is as old as `Session:StampCheckInterval`,
+  `SessionCookieEvents` compares the stamp in the principal with the stored one through
+  `ISessionService.IsStampCurrentAsync`. A session whose stamp is current gets the cookie again with a new issue
+  time, so the account is asked once in an interval and not on every request. A session whose stamp is
+  outdated, or whose account is gone, ends: it reads as signed out, a route that needs a session answers `401`
+  with the code `NotSignedIn`, and the answer deletes the cookie. `SessionStampTests` prove the check, and
+  `ResetPasswordTests` prove it after a reset through the route, on a test clock.
+- The stamp check leaves a window: between a password reset and the next check, at most one interval, a session
+  of another browser still works. A shorter interval narrows the window and reads the account more often.
+- A host outside the Development environment refuses to start when `Session:CookieSecure` is not `Always`, and
+  the error names the setting. So no such host issues a session cookie that a browser would send over plain
+  HTTP. Only the Development settings file lets the cookie follow the request, because the local run is on
+  plain HTTP. `SessionStartupTests` prove it.
+- A new route that reads or changes something of one account requires authorization. A review item.
 
 ## Request log
 
@@ -166,10 +346,15 @@ The tests in `IntegrationTests/Health/` enforce the rules below, unless a rule s
 - An external dependency has a health check, registered by hand by the layer that owns the dependency, with no
   health check package. The database is the first one: DAL registers `DatabaseHealthCheck` under the name
   `database`. The check asks the reader that the service status route asks, so it is Healthy when the database
-  file opens and holds every committed migration, and Unhealthy otherwise. That a new external dependency comes
-  with its check is a review item.
-- A health check has exactly one of the tags `critical` and `non-critical`. The database check is `critical`.
-  A test reads the registrations of the product host and fails on a check with neither tag or with both.
+  file opens and holds every committed migration, and Unhealthy otherwise. The mail adapter is the second one:
+  its own project, `Integration.MailCatcher`, registers `MailCatcherHealthCheck` under the name `mail`. The
+  check is Healthy when the folder of the catcher is there or can be made, and Unhealthy when the file system
+  refuses. That a new external dependency comes with its check is a review item.
+- A health check has exactly one of the tags `critical` and `non-critical`. The database check is `critical`:
+  the service cannot work without its database. The mail check is `non-critical`: signed-in users can work
+  while e-mail is down, so a failing mail adapter degrades `/health` and never takes the product out of a load
+  balancer. A test reads the registrations of the product host and fails on a check with neither tag or with
+  both.
 - The HTTP layer reads the tags. `HealthResponseWriter` is the one place that decides the overall status and the
   status code, from the status and the tags of each check:
   - a check that is Unhealthy and tagged `critical` makes `/health` Unhealthy (`503`);
@@ -195,6 +380,13 @@ No tool checks these rules yet, so a reviewer does:
 - no code other than `JsonContract.Configure` changes the JSON options;
 - every product route has an operation name and one tag;
 - no response DTO holds a sentence for a person to read;
+- an endpoint writes an error answer only through `ProblemResults`;
+- a new code of an error answer is a new value of a contract enum, `ProblemCode` or `FieldErrorCode`, so the
+  copy of the document is written again in the same pull request;
+- a route with the method `GET`, `HEAD` or `OPTIONS` changes nothing;
+- a new route that sends an e-mail or checks a secret takes a limit policy;
+- no type of ASP.NET Core Identity is named above DAL;
+- a new route that reads or changes something of one account requires authorization;
 - no code uses the `DateTime` type or the static `TimeProvider.System`;
 - mapping is written by hand;
 - a domain enum does not appear in the HTTP contract;

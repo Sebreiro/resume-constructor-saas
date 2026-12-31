@@ -14,6 +14,10 @@
   <ItemGroup>
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="[10.0.16]" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="[10.0.16]" />
+    <!-- Accounts: the EF Core stores of ASP.NET Core Identity, which keep an account in the one context. -->
+    <PackageVersion Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="[10.0.16]" />
+    <!-- Session keys: the key store of Data Protection that keeps the key ring in a table of the one context. -->
+    <PackageVersion Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="[10.0.16]" />
   </ItemGroup>
 
   <!-- Published contract: the built-in generator of the OpenAPI document that the HTTP layer serves. -->

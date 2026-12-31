@@ -300,13 +300,20 @@ every API call there goes to the real backend through the app's own origin.
 Enforcement: [F-14](rule-matrix.md#f-14)
 
 Every request goes through the api module's mutator, which throws one of four errors: `ApiHttpError` for a status
-outside 2xx (with the problem details and the trace id), `ApiNetworkError` when no response arrives,
-`ApiTimeoutError` when the transport times out, and `ApiValidationError` when a 2xx body breaks the generated schema.
-An abort rejects with the abort reason unchanged. A screen passes `query.error` to `toRequestDisplayState`, which
-returns a kind (`failed`, `offline`, `timed-out` or `invalid-response`) and the trace id when the server sent one, and
-no text. The screen shows its own translated text for the kind, and it may show the trace id. So no screen handles
-request errors itself, and the title and the detail of a problem, a raw body, a stack or a validation detail never
-reach the page.
+outside 2xx (with the problem details, the trace id, and the problem code and the field errors when the server sent
+them), `ApiNetworkError` when no response arrives, `ApiTimeoutError` when the transport times out, and
+`ApiValidationError` when a 2xx body breaks the generated schema. An abort rejects with the abort reason unchanged.
+
+A screen passes `query.error` to `toRequestDisplayState`, which returns one of five kinds and no text. Four kinds
+(`failed`, `offline`, `timed-out` and `invalid-response`) carry the trace id when the server sent one. The fifth,
+`problem`, carries the server's problem code and its field errors as codes, and no trace id. A code the app does not
+know is `failed`, with the trace id when the server sent one. The screen shows its own translated text for the kind,
+for a problem code and for a field code, and it may show the trace id. So no screen handles request errors itself,
+and the title and the detail of a problem, a raw body, a stack or a validation detail never reach the page.
+
+The decision behind the codes is the repository-wide record
+[0004 Error codes and request protection](../../../../docs/architecture/decisions/0004-error-codes-and-request-protection.md):
+the app holds the texts and keeps the codes.
 
 ## Interface texts
 

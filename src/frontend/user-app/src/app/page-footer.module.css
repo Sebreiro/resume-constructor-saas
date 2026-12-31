@@ -1,0 +1,13 @@
+.footer {
+  padding: 16px var(--gutter);
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  max-width: var(--box-w);
+  margin: 0 auto;
+  white-space: nowrap;
+}

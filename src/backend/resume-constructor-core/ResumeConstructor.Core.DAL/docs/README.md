@@ -4,15 +4,37 @@
 
 The data access layer: the EF Core context, the mapping, the migrations and the classes that implement the ports
 of `DAL.Abstractions`. `DalRegistration.AddDal` reads the setting `Database:Path` once and registers the factory
-of the context on that database file, the start-up step `DatabaseMigrator`, the implementations of the ports and
-the health check of the database. Today the context has no entity, and the one port, `IDatabaseStatusReader`, is
-implemented by `DatabaseStatusReader`, which tells whether the file opens and every committed migration is applied
-in it.
+of the context on that database file, the start-up step `DatabaseMigrator`, the implementations of the ports, the
+health check of the database, the accounts and the key ring. The accounts are the user manager of ASP.NET Core
+Identity with its EF Core stores and the token providers of the two links. The key ring is ASP.NET Core Data
+Protection with its keys in the database. `DatabaseStatusReader` implements the port `IDatabaseStatusReader`: it
+tells whether the file opens and every committed migration is applied in it. Three classes implement the three
+account ports on Identity's user manager: `AccountStore` implements `IAccountStore`, `AccountSignInStore`
+implements the sign-in port `IAccountSignInStore`, and `AccountLinkStore` implements the link port
+`IAccountLinkStore`. The model is the five tables that [Tables](#tables) lists.
 
 | Folder | What it holds |
 |--------|---------------|
-| `Persistence/` | The context `ResumeDbContext`, the database file, the provider class, the start-up step, the context factory for the `dotnet ef` commands, the implementations of the ports, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
+| `Persistence/` | The context `ResumeDbContext`, the time convention `UtcTicksConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
+| `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the implementations of the three account ports, `AccountStore`, `AccountSignInStore` and `AccountLinkStore`; the form of a token in a link `LinkToken`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
+| `Outbox/` | The row of the e-mail queue `OutboxMessage`, its mapping `OutboxMessageMapping` and its state `OutboxState` |
 | `Migrations/` | The migration files that EF Core scaffolds, and nothing else |
+
+## Tables
+
+The migration `Accounts` makes the table `account`. The migration `AccountMailAndKeys` makes the four other
+tables. Each table is named by its mapping class.
+
+| Table | Mapping class | What it stores |
+|-------|---------------|----------------|
+| `account` | `AccountMapping` | The accounts, as Identity's user manager and its stores write them |
+| `account_consent` | `AccountConsentMapping` | The proof that an account accepted one version of the terms of service or of the privacy policy: one row per account, document kind and version, with the moment of the acceptance |
+| `account_mail_stamp` | `AccountMailStampMapping` | The moment an e-mail of one kind was last queued for an account: one row per account and e-mail kind |
+| `outbox_message` | `OutboxMessageMapping` | The e-mail queue: one row per e-mail that waits to be sent, with its kind, its account, its language, its state, the moments it was queued, is due and was last taken, and its number of attempts |
+| `data_protection_key` | `DataProtectionKeyMapping` | The key ring of ASP.NET Core Data Protection: one row per key, as the XML text that Data Protection writes |
+
+`account_consent`, `account_mail_stamp` and `outbox_message` name their account by a foreign key, and their rows
+are deleted with the account.
 
 ## Allowed dependencies
 
@@ -21,9 +43,14 @@ in it.
 DAL never references API, Application or CompositionRoot. The layer graph also allows the domain project; it joins
 this list in the change that creates the project.
 
-DAL is the only project that references an EF Core package: the SQLite provider, and the design-time package as a
-private asset. It uses the framework reference `Microsoft.AspNetCore.App` and adds no package for the types of the
-service collection, of hosted services and of health checks.
+DAL is the only project that references an EF Core package, which is any package whose name contains
+`EntityFrameworkCore`. It references four: the SQLite provider `Microsoft.EntityFrameworkCore.Sqlite`; the
+design-time package `Microsoft.EntityFrameworkCore.Design`, as a private asset;
+`Microsoft.AspNetCore.Identity.EntityFrameworkCore`, the EF Core stores of Identity; and
+`Microsoft.AspNetCore.DataProtection.EntityFrameworkCore`, the key store of Data Protection that keeps the key
+ring in the database. DAL uses the framework reference `Microsoft.AspNetCore.App`, which also brings Identity's
+core types and Data Protection, and adds no package for the types of the service collection, of the options, of
+hosted services and of health checks.
 
 ## Rules
 
@@ -35,6 +62,66 @@ service collection, of hosted services and of health checks.
   [decision record 0004](../../../docs/decisions/0004-scaffolded-migrations-are-generated-code.md) states.
 - EF Core types stay inside DAL. No port of `DAL.Abstractions` names one, and no other product project
   references an EF Core package.
+- Identity stays inside DAL too, as
+  [decision record 0005](../../../docs/decisions/0005-accounts-on-identity-inside-dal.md) states. `AddDal`
+  registers Identity's user manager for `Account` with the EF Core stores on `ResumeDbContext`, Identity's
+  default token providers, which make the verification link, and `PasswordResetTokenProvider`, which makes the
+  reset link under the provider name `PasswordReset`. Nothing else of Identity is added: no roles, no sign-in
+  manager, no cookie scheme and no endpoint. Identity's stores take the scoped context, which the registration of
+  the context factory also adds. No type of Identity is named outside DAL; that is a review item.
+- The numbers of Identity come from the section `Account` of the settings, through `AccountStoreOptions`: the
+  iteration count of the password hash (`PasswordHashIterations`), the lockout (`LockoutMaxFailedAttempts`,
+  `LockoutDuration`) and the lifetimes of the two links (`VerificationLinkLifetime`, `ResetLinkLifetime`).
+  `AccountIdentitySetup` sets them on Identity's options, in one place. `AccountStoreOptionsValidator` checks them
+  when the host starts: a count or a time span that is not greater than zero, which is also what a missing
+  setting gives, stops the start with an error that names the setting and never its value. Identity requires one
+  account per address. It checks no rule of a password and no character of a user name, because the user name is
+  the address. `IdentitySettingsTests` in the integration tests enforce the numbers.
+- The three account adapters are scoped, on the user manager and the context of the request, and none of them
+  writes a log entry, so no password and no token reaches a log through them. `AccountSignInStore` checks a
+  password with the password hasher and not with the user manager's own check, because that check renews the
+  security stamp when it stores a stronger hash and would end every session of the account; the adapter stores
+  the stronger hash itself and keeps the stamp. A check of an address that has no account still verifies one
+  hash. A locked account is rejected like an address that has no account, whatever the password is: the given
+  password is verified against the hash of the account once, the result is not looked at, and nothing is stored.
+  `AccountLinkStore` judges a reset token
+  first, hashes the new password before any write, and stores the hash, a new security stamp, the verified flag
+  and the cleared lock in one write. When another request changed the account in between, both adapters read the
+  account again and try again, a fixed number of times, and so does the change of the language in
+  `AccountStore`. `AccountSignInStoreTests`, `AccountLinkStoreTests` and `LanguageConcurrentWriteTests` in the
+  integration tests enforce this.
+- Identity counts the lifetimes of the two links and the time of a lock on the system clock, not on the injected
+  `TimeProvider`. It is the one exception of the [time rule](../../../docs/code-architecture.md#time).
+- The account entity `Account` derives from Identity's user type, whose setters are public. It is the one
+  exemption of the entity rule of the
+  [type rules](../../../docs/code-architecture.md#type-rules), and it is `internal`. Every other entity follows
+  the rule. The key entity `DataProtectionKey` is a type of the Data Protection package and no entity of the
+  product.
+- A row of the e-mail queue holds the kind of the e-mail, the account and the language, and no token, no link and
+  no address, as
+  [decision record 0006](../../../docs/decisions/0006-email-through-a-stored-queue-and-a-mail-port.md) states. A
+  new row is pending, was never taken and has no attempt, and `OutboxMessage` has no method that changes it.
+  `TimeConventionTests` fails when the table `outbox_message` gets a column beside the nine it has.
+- The keys of ASP.NET Core Data Protection live in the table `data_protection_key`, under the fixed application
+  name `resume-constructor`. Every host on the same database therefore reads what another one protected, and a
+  host on another database does not. The name is part of the purpose of every key, so it never changes: with
+  another name nothing that was protected before can be read. On the local run the keys are not encrypted at
+  rest, and a host that starts on a new database logs one warning that says so.
+  [Decision record 0005](../../../docs/decisions/0005-accounts-on-identity-inside-dal.md) states why the keys are
+  in the database. `KeyRingTests` in the integration tests enforce the table and the sharing.
+- `AddDal` adds the key ring after the start-up step that migrates the database: hosted services start in the
+  order they were added, and the key table has to exist before Data Protection reads it. `ResumeDbContext` names
+  one entity set, `DataProtectionKeys`, because the key store asks its context for it. Every other entity is
+  reached through `Set<T>()`.
+- An entity is mapped by a mapping class of its own, beside it, and `ResumeDbContext` applies every mapping class
+  of the assembly, so a new entity does not change the context. The mapping names the table, every column, the
+  key, every index and every foreign key in snake_case; no naming package is used, and no name is left to a
+  default of the provider.
+- Time has one convention: every `DateTimeOffset` of the model is stored as its UTC ticks, in a whole-number
+  column, by `UtcTicksConverter`. The convention is set once, in `ResumeDbContext`, for every property of that
+  type, so the database compares and orders moments, and no mapping sets a conversion of its own for a time.
+  `TimeConventionTests` proves the convention for every time property of the model, and `MigrationChainTests`
+  fails when the committed migrations differ from the model.
 - The provider is named once, in `DatabaseProvider`. No other production class names the namespace of the
   database engine, so a change of the engine changes that class and the migrations.
 - The schema changes only through committed migrations. `EnsureCreated` is never used. The files in `Migrations/`

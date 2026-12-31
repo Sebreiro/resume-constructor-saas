@@ -15,13 +15,19 @@ There is no project of isolated unit tests for product code. A behaviour is test
 through the real host, its middleware, its JSON settings and its registrations. The
 [decision record](decisions/0002-tests-are-integration-tests.md) states why. A piece of pure logic that is hard
 to reach through HTTP may be tested directly in the same project; `InternalsVisibleTo` already gives the
-integration tests access to the internals of every product project.
+integration tests access to the internals of every product project. The test project does not reference the
+application layer or its abstractions, so the few tests that run a type of that layer by hand, such as the
+sender of the e-mail queue, the signal of the mail worker and the retry delay, load it by its name from the
+assembly of the application layer, which arrives with the host.
 
 ## Writing an integration test
 
-- Tests are grouped by feature in folders. `Health/`, `Json/`, `OpenApi/`, `Persistence/` and `ServiceStatus/`
-  match the production folders of the same names, `Http/` holds the tests of the pipeline as a whole, and
-  `Infrastructure/` holds what the tests share.
+- Tests are grouped by feature in folders. `Account/`, `Health/`, `Hosting/`, `Json/`, `Mail/`, `OpenApi/`,
+  `Outbox/`, `Persistence/`, `Protection/`, `ServiceStatus/` and `Session/` match the production folders of the
+  same names, `Http/` holds the tests of the pipeline as a whole, and `Infrastructure/` holds what the tests
+  share. The
+  [test project's document](../resume-constructor-core/ResumeConstructor.Core.IntegrationTests/docs/README.md)
+  says what each folder proves.
 - A test method is named `Method_State_Expected`, in exactly three parts. Enforced by `TestNameTests`.
 - A public test class and a public test method have an XML doc comment that says what the test proves
   (`CS1591`).
@@ -31,12 +37,60 @@ integration tests access to the internals of every product project.
 - A test changes the host through the factory: test-only services through its constructor or
   `ConfigureTestServices`, settings through `UseSetting`. A test never changes the environment variables of the
   test process.
-- A test that needs a database uses the database file of its own host. It never shares a database file with
-  another host and never uses an in-memory database; [Database tests](#database-tests) describes the harness.
+- A test that needs a database uses the database file of its own host. It never uses the database file of
+  another test, the database of a local run or an in-memory database; [Database tests](#database-tests)
+  describes the harness.
 - Assertions use Shouldly. `Xunit.Assert` is banned (`RS0030`).
 - Tests of one class run in order and classes run in parallel, the xUnit default. Do not enable
   `ParallelMode.All`.
 - A test awaits with the test's cancellation token, `TestContext.Current.CancellationToken` (`xUnit1051`).
+
+## Account tests
+
+The helpers of an account test are in `Infrastructure/`. A test uses them and not a port of the product, so it
+does not depend on the shape of a port.
+
+- **The settings of a test host.** Every host of a `ResumeApiFactory` gets the values a test needs, in every
+  environment: the public address `https://app.test`, the local mail catcher with the sender
+  `no-reply@app.test` and a mail folder of its own, a low password hash iteration count, no wait between two
+  e-mails to one account, a mail poll time of one hour and rate limits that no test reaches. A test that needs
+  another value sets it with `UseSetting` on a host of its own. Every client of the factory sends the request
+  header that a changing request must carry.
+- **An account.** `TestAccounts.SignUpAsync` signs an address up through the route, with the body of
+  `TestAccounts.ValidSignUp` and the password `TestAccounts.Password`. `TestAccounts.CreateVerifiedAsync` does
+  the same and verifies the address, and `TestAccounts.SignInAsync` then signs in; a client of the factory keeps
+  the session cookie. `TestAccounts.AddStoredAsync` puts one account row into the database with no request, so
+  the test decides alone which rows its host stores.
+- **An e-mail.** An e-mail of a test host is a file in `ResumeApiFactory.MailFolder`.
+  `CaughtMail.WaitForAsync` waits for the newest e-mail of one recipient and `CaughtMail.ReadAll` reads every
+  e-mail of the folder. The caller bounds the wait with a token that ends after a time-out, so a missing e-mail
+  fails the test and never hangs it. `MailLink.Parse` reads the one link of a caught e-mail the way the page of
+  the app reads it: the path of the page, the account id and the token. It refuses an e-mail with no link or
+  with more than one, such as the "you already have an account" e-mail.
+- **When an e-mail leaves.** A use case tells the mail worker of every e-mail it queued, so on every test host
+  the e-mail of a sign-up, of a resent verification and of a forgotten password is sent at once and its queue row
+  is deleted. A test therefore proves that an e-mail was queued by the mail stamp of the account and the kind,
+  which stays, and never by the queue row. A test that asserts on a stored queue row makes the account with
+  `AddStoredAsync` and queues through the account port, and through no route. A test that needs the worker to
+  send by time alone sets `Mail:PollInterval` to 100 ms on its own host.
+- **Time.** `TestClock` takes the place of the `TimeProvider` of a host through the test services of the
+  factory, and `Advance` moves it. It moves what the product counts itself: the lifetime of the session cookie,
+  the stamp check of a session and the due times of the e-mail queue. No such test waits in real time. The
+  catcher names a file by the time of the host's clock, so a test that reads two e-mails to one recipient in
+  order moves the clock between them. A test of the session lifetime or of the stamp check sends the cookie
+  itself, because a client that keeps cookies drops them by the real clock.
+- **The three times Identity counts.** The lifetime of the verification link, the lifetime of the reset link and
+  the time of a lockout are counted by ASP.NET Core Identity on the system clock, and no test clock moves them.
+  A test of one sets a length of a second or two (`Account:VerificationLinkLifetime`,
+  `Account:ResetLinkLifetime`, `Account:LockoutDuration`) on a host of its own and waits in real time.
+  [0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records the
+  exception. A host with a short lockout keeps `RateLimits:SignIn:Window` long enough, because a host whose
+  sign-in window does not outlast the lockout does not start.
+- **Limits.** A test host has no client address, so every call of one host counts as one client. A test of a
+  limit lowers the number with `UseSetting` on a host of its own. A test that needs more than one client adds
+  the test-only middleware `ClientAddress` to its host and makes a client per address with
+  `ClientAddress.CreateClient`: the middleware sets the address the client names as the remote address of the
+  connection, where the product reads it.
 
 ## Coverage gate
 
@@ -60,7 +114,7 @@ No tool checks these rules, so a reviewer does:
 
 - a test folder matches the production folder of the feature it tests;
 - a test changes a host only through the factory and never changes the environment variables of the process;
-- no test uses an in-memory database, the database file of another host or the database of a local run;
+- no test uses an in-memory database, the database file of another test or the database of a local run;
 - `ParallelMode.All` is not enabled.
 
 ## Database tests
@@ -75,7 +129,7 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
   with the committed migrations, as the product does. No test makes the schema another way.
 - Disposing the factory closes the pooled connections of the database driver and deletes the folder, so a test
   always disposes its factory (`await using`).
-- Test classes stay parallel, because no two hosts share a file.
+- Test classes stay parallel, because no two tests share a file.
 - A test that removes or replaces the database file of its host calls `ResumeApiFactory.ClearConnectionPools()`
   first. On Windows a file stays locked while a pooled connection is open.
 - A test that proves where the file is made, or that it cannot be made, gives the factory the `databasePath`
@@ -87,12 +141,30 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
   down and up again, and the banned-API entries for raw SQL. They also prove that the database path has a default
   in the Development environment only: one test reads the settings of the host for Development without building
   a host, so the database of a local run is never opened, and one starts the real process in Production with no
-  path and expects it to end.
+  path and expects it to end. `KeyRingTests` prove that the keys of the session cookie and of the link tokens
+  are stored in the database, so a second host on the same file reads what the first protected, and
+  `TimeConventionTests` prove that every moment is stored as UTC ticks in a whole-number column.
+- A test that proves what a second host reads from the database of the first, as after a restart or with other
+  settings, builds both hosts itself. It derives the second from the factory with `WithWebHostBuilder` and
+  gives it the `Database:Path` of the first, or it gives two factories one `databasePath` in a folder it owns.
+  `KeyRingTests`, `SessionLifetimeTests` and the tests of a link lifetime do so.
 
 ## Answers of external providers
 
-This section describes a harness that is not built yet, because nothing calls an external provider yet. The
-first feature that calls one adds it to the integration tests, in the same change:
+The one service outside the product that the backend reaches today is e-mail, through the mail port
+`IMailSender`:
+
+- The mail adapter of every test host is the local mail catcher, which is the adapter of the local run too. It
+  sends nothing over a network and writes each e-mail as a file into the mail folder of the factory, where
+  `CaughtMail` reads it. So a test meets the e-mail a user would get, and no test needs a mail service.
+- `ScriptedMailSender` stands in for a provider that fails. A test puts it in place of the catcher through the
+  test services of the factory: its first sends fail, as many as the test said, or all of them with
+  `ScriptedMailSender.Always`, and it records every later e-mail in `Sent`. Its failure text holds the
+  recipient, as the failure of a real mail service can, so a test can prove that the address reaches no log.
+  `OutboxRetryTests` use it to prove the retries and the parking of an e-mail.
+
+The harness for a provider that is called over HTTP is not built yet, because nothing calls one yet. The first
+feature that calls one adds it to the integration tests, in the same change:
 
 - Calls to an external provider are answered from recorded responses in `Fixtures/<provider>/`, and a handler
   filter fails any request to a host other than loopback.

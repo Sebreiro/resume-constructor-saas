@@ -1,11 +1,13 @@
 using System;
 using System.IO;
+using System.Net.Http;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using ResumeConstructor.Core.API.Abstractions;
 
 namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 
@@ -18,7 +20,11 @@ namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 /// folder of its own, and every host it builds gets a new database file in that folder, which the host makes and
 /// migrates at its start. The folder is deleted when the factory is disposed, once, however the factory is
 /// disposed. A test that proves where the file is made, or that it cannot be made, gives the database path itself
-/// and owns that place.
+/// and owns that place. Every host also gets the test values of the settings, in every environment: a public
+/// address, the local mail catcher with a sender and the mail folder of the factory, a low hash iteration count,
+/// no wait between e-mails, a mail poll time of one hour and rate limits that no test reaches. A derived host
+/// changes one of them with <c>UseSetting</c>. Every client of the factory sends the request header of
+/// <see cref="ApiHeaders"/>; a test that proves the header check removes it from its own request.
 /// </summary>
 internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
 {
@@ -38,7 +44,14 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
         _testServices = testServices;
         _databasePath = databasePath;
         _databaseFolder = Directory.CreateTempSubdirectory(prefix: DatabaseFolderPrefix).FullName;
+        MailFolder = Path.Combine(path1: _databaseFolder, path2: MailFolderName);
     }
+
+    /// <summary>
+    /// Gets the folder into which the mail catcher of every host of the factory writes its e-mails: the folder
+    /// <c>mail</c> inside the temp folder of the factory. The factory does not make the folder; the catcher does.
+    /// </summary>
+    internal string MailFolder { get; }
 
     /// <summary>
     /// Closes every pooled connection of the database driver, so that no open connection locks a database file.
@@ -57,10 +70,18 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
         builder.UseSetting(
                 key: DatabasePathKey,
                 value: _databasePath ?? Path.Combine(path1: _databaseFolder, path2: $"{Guid.NewGuid():N}.db"));
+        UseTestSettings(builder: builder);
         if (_testServices is not null)
         {
             builder.ConfigureTestServices(servicesConfiguration: _testServices);
         }
+    }
+
+    /// <inheritdoc />
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client: client);
+        client.DefaultRequestHeaders.Add(name: ApiHeaders.Request, value: ApiHeaders.RequestValue);
     }
 
     /// <inheritdoc />
@@ -76,9 +97,43 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
 
     private const string DatabasePathKey = "Database:Path";
     private const string DatabaseFolderPrefix = "resume-constructor-tests-";
+    private const string MailFolderName = "mail";
+
+    private const string PublicAddress = "https://app.test";
+    private const string MailAdapter = "LocalCatcher";
+    private const string SenderName = "Resume Constructor";
+    private const string SenderAddress = "no-reply@app.test";
+
+    /// <summary>
+    /// The mail poll time of a test host, one hour: the mail worker of a test host runs no pass by time. A test
+    /// class that needs delivery by time sets 100 ms on its own host with <c>UseSetting</c>.
+    /// </summary>
+    private const string MailPollInterval = "01:00:00";
+
+    private const string PasswordHashIterations = "1000";
+    private const string NoMailInterval = "00:00:00";
+    private const string PermitLimit = "100000";
+
+    private static readonly string[] _rateLimits = ["SignUp", "SignIn", "ResendVerification", "ForgotPassword"];
 
     private readonly string _environment;
     private readonly Action<IServiceCollection>? _testServices;
     private readonly string? _databasePath;
     private readonly string _databaseFolder;
+
+    private void UseTestSettings(IWebHostBuilder builder)
+    {
+        builder.UseSetting(key: "App:PublicAddress", value: PublicAddress);
+        builder.UseSetting(key: "Mail:Adapter", value: MailAdapter);
+        builder.UseSetting(key: "Mail:SenderName", value: SenderName);
+        builder.UseSetting(key: "Mail:SenderAddress", value: SenderAddress);
+        builder.UseSetting(key: "MailCatcher:Folder", value: MailFolder);
+        builder.UseSetting(key: "Mail:PollInterval", value: MailPollInterval);
+        builder.UseSetting(key: "Account:PasswordHashIterations", value: PasswordHashIterations);
+        builder.UseSetting(key: "Account:MailInterval", value: NoMailInterval);
+        foreach (string limit in _rateLimits)
+        {
+            builder.UseSetting(key: $"RateLimits:{limit}:PermitLimit", value: PermitLimit);
+        }
+    }
 }

@@ -5,10 +5,12 @@
 `src/frontend/user-app/` is the browser app of Resume Constructor: a static single-page app, built by Vite, written
 in TypeScript and React. It calls the backend only through the generated API client in its api module.
 
-The app's first screen is the start screen at `/`. The page header holds the product name and the language select.
-The screen holds its title, one sentence that says what the product is, and one status line that reads the
-backend's service status. In development and in the browser tests the real backend answers the API calls, through
-the app's own origin. In the component tests mocks answer them.
+The app's first screen is the start screen at `/`. The page header holds the product name, which is a link to the
+start screen, the account items and the language select. The screen holds its title, one sentence that says what
+the product is, and one status line that reads the backend's service status. The app also has the six account
+pages (sign-up, e-mail verification, sign-in, forgot-password, reset-password and the account page) and the two
+document pages, the terms and the privacy policy. In development and in the browser tests the real backend answers
+the API calls, through the app's own origin. In the component tests mocks answer them.
 
 ## Structure
 
@@ -17,34 +19,136 @@ imports only that file.
 
 - `src/app/`: the app shell. `main.tsx` starts the translations and then renders; it loads no mock code.
   `app.tsx` holds the providers and `router.tsx` the code-based route tree. `page-header.tsx` is the banner
-  with the product name and the language select. `root-layout.tsx` puts the header above the `main` landmark, which
-  sets the page padding and centres the 1120 px page box (`--box-w`) once for every screen. `fallback-screens.tsx`
-  holds the two screens the router shows by itself, for an address with no route and for a screen that fails to
-  render, with texts of the translation files. `query-client.ts` holds the TanStack Query client. Nothing imports
-  the shell, so it has no `index.ts`.
+  with the product name, the account items and the language select. `page-footer.tsx` is the footer with the links
+  to the terms page and the privacy policy page. `root-layout.tsx` puts the header above the `main` landmark, which
+  sets the page padding and centres the 1120 px page box (`--box-w`) once for every screen, and the footer under it,
+  so every route has both. `fallback-screens.tsx` holds the two screens the router shows by itself, for an address
+  with no route and for a screen that fails to render, with texts of the translation files. Nothing imports the
+  shell, so it has no `index.ts`.
+  - `query-client.ts` holds the TanStack Query client with the 401 rule: a query or a call that fails with a lost
+    session marks the session stale, and nothing is repeated.
+  - `session-guards.tsx` holds the two guards of the routes: `RequireSession` shows a page only to a signed-in user
+    and sends a visitor to the sign-in page, and `VisitorOnly` shows a page only to a visitor and sends a signed-in
+    user to the return address.
+  - `return-path.ts` holds the return address rule: the list of the app's own paths a return address may be, and
+    every other value gives `/account`.
+  - `account-nav.tsx` is the account navigation of the header: the links to sign-in and sign-up for a visitor, the
+    link to the account page and "Sign out" for a signed-in user, and nothing while the first session answer is
+    awaited. `sign-out-button.tsx` is its sign-out button: a press signs out at once, and a failure shows one line
+    under the header's row and leaves the button to be pressed again.
+  - `account-language.ts` holds the language join: the app takes the language of the account when the browser has no
+    saved choice, and a language a signed-in user chooses is also saved to the account.
+  - `focus-after-move.ts` holds the focus rule: after a move the user started, focus goes to the title of the
+    screen, and a first load moves no focus.
 - `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
-  reads data only through the api module.
+  reads data only through the api module. `src/features/legal/` holds the document pages, the terms at `/terms`
+  and the privacy policy at `/privacy`; they make no request.
+  - `src/features/account/` holds the six account pages, one screen per file: sign-up at `/sign-up`, sign-in at
+    `/sign-in`, forgot-password at `/forgot-password`, reset-password at `/reset-password`, e-mail verification at
+    `/verify-email` and the account page at `/account`. The router of the shell shows the sign-up page and the
+    sign-in page only to a visitor and the account page only to a signed-in user; the other three are open to
+    both.
+  - Every account form shares the feature's helpers: the browser's field checks (`field-checks.ts`), the maps from
+    the server's field codes and problem codes to texts (`form-texts.ts`), the hook of a running request, its
+    message and the submit of a form (`use-form-request.ts`), the hook of the error lines of the fields
+    (`use-error-lines.ts`), the e-mail field (`email-field.tsx`) and the one-field form with an e-mail address
+    (`email-request-form.tsx`). A request the server refuses for a value of a field carries the server's field
+    errors in its outcome, and every form shows them through the hook of the error lines, which also holds the
+    one rule of when a line is an alert. `screen-harness.tsx` and `screen-cases.tsx` are for the component tests
+    only: the first renders a screen inside a router and a query client, the second holds the cases every screen
+    test shares, the kinds of a failed request and the check of a running request.
+  - The parts of a page sit beside its screen: the sign-up form (`sign-up-form.tsx`), the view that tells a user to
+    open the e-mail, with "Send the e-mail again" (`inbox-view.tsx`), the blocks that send the verification
+    e-mail again from the sign-in page and from the verification page (`sign-in-resend.tsx`,
+    `verify-email-resend.tsx`), and the button "Try again" of the account page and the verification page
+    (`try-again-button.tsx`).
+  - `link-fragment.ts` reads the account id and the token of an e-mail link from the fragment of the address,
+    after `#`, and removes the fragment from the address at once, with a replacing move, so the token is in no
+    address the address bar or "Back" shows. The history list of the browser has by then recorded the address the
+    tab first loaded, with its fragment, and no code of a page can take it out: a reset link that was opened and
+    not used stays a working link there until it expires, so the lifetime of the token on the server is what
+    limits it. A link that arrives while the page is open, as when a user pastes it into the tab, takes the place of
+    the link before it, and the page starts anew with it. The reset-password page and the verification page use
+    it.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.
+- `src/shared/ui/`: the shared controls: the buttons (`Button`, `PrimaryButton`), the form fields (`TextField`,
+  `PasswordField` with "Show password", `CheckboxField`), the message of a form (`FormMessage`), the link
+  (`TextLink`) and the title of a page (`PageTitle`, which the focus rule of the shell moves focus to). The error
+  line of a field is one part inside the module (`field-error-line.tsx`), so the text field and the checkbox field
+  follow the same alert rule: the line is an alert only when the screen passes an alert key.
 - `src/shared/i18n/`: the interface texts. It holds the translation files
   (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
   module that imports the translation library.
+- `src/shared/legal/`: the version names of the two documents, the terms and the privacy policy. The document pages
+  show them and the sign-up request carries them. They equal the version names in the settings file of the backend
+  host, which `tooling/document-versions.test.ts` checks.
 - `src/api/`: the api module, with the transport, the mutator, the typed errors, the query options and the mock
   worker bootstrap of the component tests. The generated client lives inside it, in `src/api/generated/`, and only
   the api module imports it.
+  - The transport (`transport.ts`) sends the request header `X-RC-Request` on every call, which the backend
+    requires of every request that changes something.
+  - `request-display-state.ts` turns an error of a call into what a screen shows: the kind of the failure, or the
+    problem code and the field errors of the backend's answer, each a value of the contract's enums `ProblemCode`
+    and `FieldErrorCode`.
+  - The session query (`sessionQueryOptions`) is the app's one query for who is signed in: it is asked once, never
+    again on window focus or on reconnect, and again only after `markSessionStale` or after an account call that
+    changes the session. The query client of the shell runs `markSessionStale` for an error that
+    `isSessionLostError` accepts.
+  - The account calls are eight hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
+    `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword` and
+    `useSetLanguage`): each is sent once, a sign-in and a password reset ask the session again before they report
+    success, and a sign-out sets the session to signed out. An accepted sign-in whose session request fails is
+    reported as that failure, so the sign-in form shows it; the cached session answer stays as it was and stale.
+  - The account mocks are for the component tests only: `applyAccountMock` sets what the session route and each
+    account call answer, `sentAccountRequests` lists the calls the app sent with their bodies, and with no mock
+    applied the session is signed out and every call answers success. The session route follows the calls as the
+    server does: an accepted sign-in makes it answer signed in, and an accepted sign-out or password reset makes it
+    answer signed out. So a test of a sign-in sets no session answer after the page is on the screen.
 - `contract/`: the OpenAPI contract the client and the mocks are generated from. It holds `api.json`, the committed
   copy of the contract the backend publishes, written by `pnpm run contract:write`.
 - `public-dev/`: the MSW service worker script, served only to the component tests. The dev server and the
   production build have no public folder.
 - `e2e/`: Playwright browser tests and their fixtures, run on Chromium, Firefox and WebKit. A run starts the backend
   and the dev server itself, on ports 5081 and 5174, with a new SQLite file. `database-folder.ts` makes the temp
-  folder of that file and removes it when the run ends.
+  folder of that file and removes it when the run ends. A run also gives the backend its own mail folder, the folder
+  `mail` beside the database file (`mail-folder.ts`), the app's address on port 5174 as the public address of the
+  links, a poll time of 200 ms for the e-mail worker, a low password hash iteration count, no wait between two
+  e-mails to one account, high rate limits and a stamp check interval of one second, so a password reset ends the
+  session of another browser within the test. These values are fit only for a test and are set only in
+  `playwright.config.ts`, as environment variables of the backend the run starts, never in a settings file of the
+  backend. `caught-mail.ts` reads the e-mails the backend caught: `waitForMail` waits for the newest e-mail for an
+  address and `linkOf` gives the link in it.
+  - `account.ts` holds the steps the account tests share: a new address under `example.test` (`newAddress`), the
+    sign-up form (`fillSignUpForm`, `signUp`), the link of a caught e-mail opened in the page (`openMailLink`), the
+    sign-in form (`submitSignInForm`, `sendSignInForm`, `signIn`), sign-out from the header (`signOut`), the
+    forgot-password form (`askForReset`), what the session route answers for the page (`sessionStateOf`), a
+    verified account with nobody signed in (`makeVerifiedAccount`), the requests of a page to one path
+    (`requestsTo`) and the helpers of the keyboard tests (`focusedStop`, `tabReachesLinks`).
+  - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
+    `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link,
+    and what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the
+    browser was closed and opened again, the session cookie, and sign-out from the account page and from a public
+    page), `password-reset.spec.ts` (the reset link of the caught e-mail, the new password, a link that works
+    once, and the reset that ends the sessions of the account), `keyboard.spec.ts` (the pages with the keyboard
+    alone: the tab order and where focus goes) and `foreign-origin-guard.spec.ts` (the guard of
+    `fixtures.ts` itself).
+  - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a
+    setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the
+    test leaves the link stops out of the tab order it expects, and its report carries the annotation "Tab stops
+    on links" with the answer.
+  - The cookie test of `session.spec.ts` reads the attributes of the session cookie from the `Set-Cookie` header
+    of the sign-in answer in every browser. It also reads `SameSite` from the browser's cookie list where a probe
+    cookie shows that the list keeps the value, and its report carries the annotation "The cookie list keeps
+    SameSite" with the answer.
 - `tooling/`: the app's own check scripts, run by the package scripts, and their proofs.
 - `proofs/`: the known-bad and clean samples the tooling proofs run the checks against.
 - `docs/`: this page, the rules (`rules.md`), the rule matrix (`rule-matrix.md`) and the decision records.
 
 Tests live in two places. A component test sits beside the file it tests (`button.tsx` and
 `button.test.tsx`). A browser test that opens the whole app lives in `e2e/`, and every e2e test imports `test`
-and `expect` from `e2e/fixtures.ts`, which fails the test on any request to an origin other than the app's.
+and `expect` from `e2e/fixtures.ts`, which fails the test on any request to an origin other than the app's. A test
+that needs one more browser context, for a second browser or for the same browser opened again from a saved storage
+state, opens it only with `openGuardedContext` of the same file, so that context is guarded too.
 
 ## Commands
 

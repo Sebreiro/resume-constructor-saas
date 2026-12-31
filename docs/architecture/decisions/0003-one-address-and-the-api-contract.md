@@ -2,6 +2,9 @@
 
 Status: Accepted, 2026-12-30
 
+Amended by [0004 Error codes and request protection](0004-error-codes-and-request-protection.md): the sentence
+"An error is a problem body (`ProblemDetails`) with a trace id" now reads with the members `code` and `errors`.
+
 ## Context
 
 The product is two programs, the backend and the web app, and they met for the first time when the first screen

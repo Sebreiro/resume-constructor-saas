@@ -3,6 +3,7 @@ import { initReactI18next } from "react-i18next";
 import { detectLanguage } from "./detect-language";
 import { defaultNamespace, fallbackLanguage, languages, resources } from "./resources";
 import type { Language } from "./resources";
+import { richTextMarks } from "./rich-text";
 
 const storageKey = "resume-constructor.language";
 
@@ -44,15 +45,19 @@ const applyLanguageToDocument = (language: string): void => {
 
 const start = async (language: Language): Promise<void> => {
   i18n.on("languageChanged", applyLanguageToDocument);
-  await i18n.use(initReactI18next).init({
-    resources,
-    lng: language,
-    fallbackLng: fallbackLanguage,
-    supportedLngs: languages,
-    ns: Object.keys(resources[fallbackLanguage]),
-    defaultNS: defaultNamespace,
-    interpolation: { escapeValue: false },
-  });
+  await i18n
+    .use(initReactI18next)
+    .use(richTextMarks)
+    .init({
+      resources,
+      lng: language,
+      fallbackLng: fallbackLanguage,
+      supportedLngs: languages,
+      ns: Object.keys(resources[fallbackLanguage]),
+      defaultNS: defaultNamespace,
+      interpolation: { escapeValue: false },
+      react: { transSupportBasicHtmlNodes: false, transKeepBasicHtmlNodesFor: [] },
+    });
   applyLanguageToDocument(i18n.language);
 };
 
@@ -96,4 +101,34 @@ export const initI18n = async (language?: Language): Promise<void> => {
 export const setLanguage = async (language: Language): Promise<void> => {
   await i18n.changeLanguage(language);
   saveLanguage(language);
+};
+
+/**
+ * Tells whether this browser has a saved language choice: the code of an interface language, saved by
+ * {@link setLanguage}. A saved value that is not such a code counts as no choice, and so does storage that cannot
+ * be read.
+ *
+ * @returns `true` when an interface language is saved.
+ */
+export const hasSavedLanguage = (): boolean => {
+  const saved = readSavedLanguage();
+  return languages.some((language) => language === saved);
+};
+
+/**
+ * Takes a language over as this browser's choice when the browser has none: it switches and saves it, as a choice
+ * in the language select does. The app shell calls it with the language of the account after sign-in. It does
+ * nothing when a choice is saved, or when the code is not the code of an interface language, so a code that came
+ * from the server is applied only when the app has that language.
+ *
+ * @param code - The code of the language to take over.
+ * @returns A promise of `true` when the language was switched to, and of `false` when nothing was done.
+ */
+export const adoptLanguage = async (code: string): Promise<boolean> => {
+  const language = languages.find((candidate) => candidate === code);
+  if (language === undefined || hasSavedLanguage()) {
+    return false;
+  }
+  await setLanguage(language);
+  return true;
 };

@@ -32,3 +32,7 @@ that part's own `decisions/` folder: [backend](../../src/backend/AGENTS.md#decis
 - [0003 One address and the API contract](decisions/0003-one-address-and-the-api-contract.md): the product opens
   at one address, every product route is under `/api/`, the frontend's client is generated from the contract the
   backend publishes, and every text a user reads lives in the frontend's translation files.
+- [0004 Error codes and request protection](decisions/0004-error-codes-and-request-protection.md): an error
+  answer carries a code and a list of field errors beside its trace id, the frontend holds the text of every
+  code, and a code it does not know is shown as a failed request. The part on request protection is written with
+  the code that enforces it.

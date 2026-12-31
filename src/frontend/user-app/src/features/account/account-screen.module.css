@@ -1,0 +1,29 @@
+.status {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 560px;
+  margin-top: 8px;
+}
+
+.retry {
+  flex: none;
+  margin-top: 16px;
+  white-space: nowrap;
+}
+
+.pair {
+  max-width: 560px;
+  margin: 24px 0 0;
+}
+
+.term {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.value {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}

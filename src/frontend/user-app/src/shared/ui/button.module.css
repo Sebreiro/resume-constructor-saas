@@ -51,7 +51,9 @@
 }
 
 .button:disabled,
-.button:disabled:hover {
+.button:disabled:hover,
+.button[aria-disabled="true"],
+.button[aria-disabled="true"]:hover {
   border-color: var(--line-strong);
   background: var(--line-strong);
   color: var(--text);

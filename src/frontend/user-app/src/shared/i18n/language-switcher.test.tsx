@@ -4,6 +4,7 @@ import { render } from "vitest-browser-react";
 import { I18nProvider } from "./i18n-provider";
 import { initI18n } from "./instance";
 import { LanguageSwitcher } from "./language-switcher";
+import type { Language } from "./resources";
 
 const storageKey = "resume-constructor.language";
 
@@ -120,4 +121,26 @@ test("with storage that throws on write, choosing an option still switches and s
   expect(window.localStorage.getItem(storageKey)).toBeNull();
   expect(screen.container.textContent).toBe("IdiomaEnglishEspañol");
   expect(screen.container.querySelector('[role="alert"], [role="status"]')).toBeNull();
+});
+
+test("the select calls onChoose with the chosen language after applying it", async () => {
+  const calls: { readonly chosen: Language; readonly pageLanguage: string; readonly saved: string | null }[] = [];
+  const screen = await render(
+    <I18nProvider>
+      <LanguageSwitcher
+        onChoose={(chosen) => {
+          calls.push({
+            chosen,
+            pageLanguage: document.documentElement.lang,
+            saved: window.localStorage.getItem(storageKey),
+          });
+        }}
+      />
+    </I18nProvider>,
+  );
+
+  await userEvent.selectOptions(screen.getByRole("combobox"), "es");
+
+  await expect.poll(() => calls).toEqual([{ chosen: "es", pageLanguage: "es", saved: "es" }]);
+  await expect.element(screen.getByRole("combobox", { name: "Idioma" })).toHaveValue("es");
 });

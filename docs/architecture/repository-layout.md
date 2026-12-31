@@ -26,11 +26,15 @@ fits, add the line in the same change.
 │   │       ├── Directory.*.props, Directory.Build.targets, .editorconfig
 │   │       ├── build/          banned-API lists
 │   │       ├── ResumeConstructor.Core.<Layer>/     product projects, each with docs/README.md
+│   │       ├── ResumeConstructor.Core.Integration.<Name>/  the ports of the integrations and one
+│   │       │                                               project per adapter, such as the local mail catcher
 │   │       └── packages/Sebreiro.<Name>/           reusable, product-agnostic projects
 │   └── frontend/
 │       ├── AGENTS.md           frontend index
 │       └── user-app/           the browser app: src, e2e, tooling, proofs, docs
-└── tools/                      helper scripts that are not part of the product
+├── tools/                      helper scripts that are not part of the product
+└── .local/                     data of this machine's local run, skipped by git:
+                                data/ holds the database file, mail/ the caught e-mails
 ```
 
 ## Rules
@@ -41,6 +45,10 @@ fits, add the line in the same change.
   that name.
 - Inside a .NET project, folders are PascalCase and group code by feature. A folder name is a namespace segment;
   [code architecture](../../src/backend/docs/code-architecture.md#folders-and-namespaces) names the checks.
+- A backend project that reaches a service outside the product is an integration project, named
+  `<Product>.<Service>.Integration.<Name>`: `Integration.Abstractions` holds the ports, and each adapter is a
+  project of its own. The [layer graph](../../src/backend/docs/code-architecture.md#layer-graph) says what each
+  may reference.
 - A reusable .NET project that knows nothing about the product goes under the solution's `packages/` folder and is
   named `Sebreiro.<Name>`.
 - A frontend app is one folder under `src/frontend/` in kebab-case. Inside it every file and folder is kebab-case,
@@ -51,5 +59,8 @@ fits, add the line in the same change.
   and the docs of one project or app in its own `docs/` folder. [Documentation](../workflow/documentation.md) has
   the rules.
 - Build output and tool state are never committed. `.gitignore` lists them.
+- What a local run of the product writes goes under `.local/` at the repository root, which git skips: the
+  database file in `.local/data/` and the caught e-mails in `.local/mail/`. The backend makes both folders
+  itself. The [README](../../README.md#local-data) describes them.
 - A deployment folder (`deploy/`) and a second backend service are added when they are needed, each with its line
   in the tree above.

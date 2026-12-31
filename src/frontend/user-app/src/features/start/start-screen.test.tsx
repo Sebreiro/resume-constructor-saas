@@ -205,7 +205,6 @@ const pageScrollsSideways = (): boolean => document.documentElement.scrollWidth 
 
 afterEach(() => {
   vi.restoreAllMocks();
-  window.localStorage.clear();
 });
 
 test.for([

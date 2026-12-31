@@ -15,7 +15,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Persistence;
 /// <summary>
 /// Proofs on the real process of the host, which the in-process host cannot give: the exit code. The host is
 /// started as a child process in the Production environment, from the copy that the build puts beside the tests,
-/// and its settings go into the environment of the child only.
+/// and its settings go into the environment of the child only. The child always gets the settings that have a
+/// default in the Development environment only, except the database path, which each test gives or leaves out:
+/// the public address, the mail adapter, the sender and a catcher folder inside a temp folder of the run.
 /// </summary>
 public sealed class HostProcessTests
 {
@@ -68,10 +70,17 @@ public sealed class HostProcessTests
     private const string DatabasePathVariable = "Database__Path";
     private const int DatabaseUnavailableEventId = 2000;
 
+    private const string PublicAddressVariable = "App__PublicAddress";
+    private const string MailAdapterVariable = "Mail__Adapter";
+    private const string SenderNameVariable = "Mail__SenderName";
+    private const string SenderAddressVariable = "Mail__SenderAddress";
+    private const string MailFolderVariable = "MailCatcher__Folder";
+
     private const int ExitBoundSeconds = 60;
 
     private static async Task<HostRun> RunHostAsync(string? databasePath)
     {
+        using var mail = new TempFolder();
         ProcessStartInfo startInfo = HostStartInfo();
         startInfo.Environment["ASPNETCORE_ENVIRONMENT"] = Environments.Production;
         startInfo.Environment.Remove(key: DatabasePathVariable);
@@ -80,6 +89,7 @@ public sealed class HostProcessTests
             startInfo.Environment[DatabasePathVariable] = databasePath;
         }
 
+        AddLocalOnlySettings(startInfo: startInfo, mailFolder: Path.Combine(path1: mail.FullPath, path2: "mail"));
         startInfo.Environment["ASPNETCORE_URLS"] = "http://127.0.0.1:0";
         startInfo.Environment["Logging__Console__FormatterName"] = "json";
         using var process = new Process { StartInfo = startInfo };
@@ -94,6 +104,15 @@ public sealed class HostProcessTests
         string output = await standardOutput + await standardError;
         exitedByItself.ShouldBeTrue(customMessage: $"The host did not end by itself. {output}");
         return new HostRun(exitCode: process.ExitCode, output: output);
+    }
+
+    private static void AddLocalOnlySettings(ProcessStartInfo startInfo, string mailFolder)
+    {
+        startInfo.Environment[PublicAddressVariable] = "https://app.test";
+        startInfo.Environment[MailAdapterVariable] = "LocalCatcher";
+        startInfo.Environment[SenderNameVariable] = "Resume Constructor";
+        startInfo.Environment[SenderAddressVariable] = "no-reply@app.test";
+        startInfo.Environment[MailFolderVariable] = mailFolder;
     }
 
     private static ProcessStartInfo HostStartInfo()

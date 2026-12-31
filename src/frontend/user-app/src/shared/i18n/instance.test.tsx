@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { I18nProvider, useTranslation } from "./i18n-provider";
-import { initI18n, setLanguage } from "./instance";
+import { adoptLanguage, hasSavedLanguage, initI18n, setLanguage } from "./instance";
 
 const storageKey = "resume-constructor.language";
 
@@ -151,4 +151,55 @@ test("a value put into a text is shown as text, never as markup", async () => {
 
   await expect.element(screen.getByText("Trace ID: <b>bold</b>")).toBeVisible();
   expect(screen.container.querySelector("b")).toBeNull();
+});
+
+test("hasSavedLanguage is false in a browser with no choice and true after a choice", async () => {
+  const before = hasSavedLanguage();
+
+  await setLanguage("es");
+
+  expect([before, hasSavedLanguage()]).toEqual([false, true]);
+});
+
+test("hasSavedLanguage is false for a saved value that is not an interface language", () => {
+  window.localStorage.setItem(storageKey, "fr");
+
+  expect(hasSavedLanguage()).toBe(false);
+});
+
+test("hasSavedLanguage is false when the storage cannot be read", async () => {
+  await setLanguage("es");
+  failStorage("getItem");
+
+  expect(hasSavedLanguage()).toBe(false);
+});
+
+test("adoptLanguage applies and saves a language when nothing is saved", async () => {
+  const screen = await renderTraceLine("00-trace-04");
+
+  const adopted = await adoptLanguage("es");
+
+  await expect.element(screen.getByText("ID de seguimiento: 00-trace-04")).toBeVisible();
+  expect(adopted).toBe(true);
+  expect(document.documentElement.lang).toBe("es");
+  expect(window.localStorage.getItem(storageKey)).toBe("es");
+  expect(hasSavedLanguage()).toBe(true);
+});
+
+test("adoptLanguage keeps a saved choice", async () => {
+  await setLanguage("en");
+
+  const adopted = await adoptLanguage("es");
+
+  expect(adopted).toBe(false);
+  expect(document.documentElement.lang).toBe("en");
+  expect(window.localStorage.getItem(storageKey)).toBe("en");
+});
+
+test("adoptLanguage ignores a code that is not a language of the app", async () => {
+  const answers = [await adoptLanguage("de"), await adoptLanguage("")];
+
+  expect(answers).toEqual([false, false]);
+  expect(document.documentElement.lang).toBe("en");
+  expect(hasSavedLanguage()).toBe(false);
 });

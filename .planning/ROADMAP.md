@@ -111,7 +111,7 @@ Decimal phases appear between their surrounding integers in numeric order.
 Part 1, the main features:
 
 - [x] **Phase 1: Local run and interface languages** - First screen on the real backend, in English and Spanish (completed 2026-12-30)
-- [ ] **Phase 2: Accounts** - Sign-up, e-mail verification, sign-in, sign-out and password reset
+- [x] **Phase 2: Accounts** - Sign-up, e-mail verification, sign-in, sign-out and password reset (completed 2026-12-31)
 - [ ] **Phase 3: Google sign-in** - Sign-up and sign-in with Google; a password, a Google link or both
 - [ ] **Phase 4: Library core** - Profile, jobs, roles and bullets, private to the user, every change recorded
 - [ ] **Phase 5: Library sections** - The other library kinds, from summaries to a custom section
@@ -238,7 +238,76 @@ PostgreSQL in Phase 33.
   3. User signs in, closes the browser, opens it again and is still signed in.
   4. User signs out from any page, and the browser can no longer open the pages of the account.
   5. User who forgot the password gets a link by e-mail and sets a new password with it; the link works once.
-**Plans**: TBD
+**Plans**: 35/35 plans complete
+
+Plans:
+**Wave 1**
+- [x] 02-01-PLAN.md — The account in the model: two pinned packages, the time convention, the table `account`, Identity inside DAL; record 0005 (wave 1)
+- [x] 02-02-PLAN.md — Settings of the phase and the test values of the test host (wave 1)
+- [x] 02-03-PLAN.md — `shared/ui`: text field, password field and checkbox field (wave 1)
+- [x] 02-04-PLAN.md — The 79 texts in two languages, rich text, and the saved-language exports of `shared/i18n` (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 02-05-PLAN.md — Sign-up stores an account through every backend layer; the account helpers of the tests (wave 2)
+- [x] 02-06-PLAN.md — `shared/ui`: form message, text link, the waiting button, focus on the page title (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 02-07-PLAN.md — Consent, mail stamps, the queue table and the key ring in the database; Identity's setup (wave 3)
+- [x] 02-08-PLAN.md — The mail port and the local mail catcher, as two new projects (wave 3)
+- [x] 02-09-PLAN.md — Problem codes and field errors in the contract, the document transformers, the client's fallback (wave 3)
+- [x] 02-10-PLAN.md — The two document pages, the footer and the document versions (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 02-11-PLAN.md — The account store: sign-up in one transaction, link tokens, queued e-mails (wave 4)
+- [x] 02-12-PLAN.md — The queue store: take one row, take back, retry and park (wave 4)
+- [x] 02-13-PLAN.md — Request protection: the header check and the rate limits (wave 4)
+- [x] 02-14-PLAN.md — Rule F-14 changes: the client keeps the problem code and the field errors (wave 4)
+- [x] 02-15-PLAN.md — Record 0006, the two integration projects in the backend index, the queue tables in the DAL document (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 02-16-PLAN.md — Sign-up complete: rules, consent versions, the known-address answers (wave 5)
+- [x] 02-17-PLAN.md — Password check with lockout, and the two link uses, in the account adapter (wave 5)
+- [x] 02-18-PLAN.md — The mail worker sends a queued e-mail in the account's language (wave 5)
+- [x] 02-19-PLAN.md — Browser test harness: caught e-mails, the run's settings, a guarded second context (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 02-20-PLAN.md — Sign-in and the session cookie (wave 6)
+- [x] 02-21-PLAN.md — Mail retries, the send signal and the mail health check (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [x] 02-22-PLAN.md — The session route, sign-out and the account's language (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [x] 02-23-PLAN.md — E-mail verification and sending the e-mail again (wave 8)
+- [x] 02-24-PLAN.md — Session lifetime, the stamp check and the start-up refusals (wave 8)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [x] 02-25-PLAN.md — Forgot password and password reset; no secret in the log (wave 9)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [x] 02-26-PLAN.md — The api module: the session query, the account calls and their mocks (wave 10)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [x] 02-27-PLAN.md — The account feature: six routes with their titles, the form helpers, the shared e-mail form and the shared test cases (wave 11)
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [x] 02-28-PLAN.md — The sign-up and forgot-password screens with the inbox view (wave 12)
+- [x] 02-29-PLAN.md — The sign-in and account screens (wave 12)
+- [x] 02-30-PLAN.md — The reset-password and verify-email screens (wave 12)
+
+**Wave 13** *(blocked on Wave 12 completion)*
+- [x] 02-31-PLAN.md — The duplication check on the merged screens; guards, the safe return address, the 401 rule and focus after a move (wave 13)
+
+**Wave 14** *(blocked on Wave 13 completion)*
+- [x] 02-32-PLAN.md — The header's account items, sign-out and the language of the account (wave 14)
+
+**Wave 15** *(blocked on Wave 14 completion)*
+- [x] 02-33-PLAN.md — Browser proofs of success criteria 1 and 2, and the keyboard rules (wave 15)
+
+**Wave 16** *(blocked on Wave 15 completion)*
+- [x] 02-34-PLAN.md — The descriptive documents follow the phase (wave 16)
+- [x] 02-35-PLAN.md — Browser proofs of success criteria 3, 4 and 5 (wave 16)
+
 **UI hint**: yes
 
 ### Phase 3: Google sign-in
@@ -880,7 +949,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
-| 2. Accounts | 0/TBD | Not started | - |
+| 2. Accounts | 35/35 | Complete    | 2026-12-31 |
 | 3. Google sign-in | 0/TBD | Not started | - |
 | 4. Library core | 0/TBD | Not started | - |
 | 5. Library sections | 0/TBD | Not started | - |

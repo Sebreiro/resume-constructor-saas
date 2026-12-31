@@ -35,16 +35,16 @@ Requirements for the first public version. Each maps to roadmap phases.
 
 ### Accounts
 
-- [ ] **ACCT-01**: User can sign up with an e-mail address and a password
-- [ ] **ACCT-02**: User receives a verification e-mail after sign-up and can verify the address through its link
-- [ ] **ACCT-03**: User can sign in and stays signed in when the browser is closed and opened again
-- [ ] **ACCT-04**: User can sign out from any page
-- [ ] **ACCT-05**: User can reset a forgotten password through a link sent by e-mail
+- [x] **ACCT-01**: User can sign up with an e-mail address and a password
+- [x] **ACCT-02**: User receives a verification e-mail after sign-up and can verify the address through its link
+- [x] **ACCT-03**: User can sign in and stays signed in when the browser is closed and opened again
+- [x] **ACCT-04**: User can sign out from any page
+- [x] **ACCT-05**: User can reset a forgotten password through a link sent by e-mail
 - [ ] **ACCT-06**: User can sign up and sign in with Google, and one account can have a password, a Google link or
       both
 - [ ] **ACCT-07**: User can see and change only their own data; a request for another user's item answers "not
       found"
-- [ ] **ACCT-08**: User can read the terms of service and the privacy policy, and accepts them at sign-up
+- [x] **ACCT-08**: User can read the terms of service and the privacy policy, and accepts them at sign-up
 - [ ] **ACCT-09**: User can download an export of all the data of their account
 - [ ] **ACCT-10**: User can delete their account together with its data
 
@@ -251,14 +251,14 @@ Which phases cover which requirements. Filled during roadmap creation.
 
 | Requirement | Phase | Status |
 |-------------|-------|--------|
-| ACCT-01 | Phase 2 | Pending |
-| ACCT-02 | Phase 2 | Pending |
-| ACCT-03 | Phase 2 | Pending |
-| ACCT-04 | Phase 2 | Pending |
-| ACCT-05 | Phase 2 | Pending |
+| ACCT-01 | Phase 2 | Complete |
+| ACCT-02 | Phase 2 | Complete |
+| ACCT-03 | Phase 2 | Complete |
+| ACCT-04 | Phase 2 | Complete |
+| ACCT-05 | Phase 2 | Complete |
 | ACCT-06 | Phase 3 | Pending |
 | ACCT-07 | Phase 4 | Pending |
-| ACCT-08 | Phase 2 | Pending |
+| ACCT-08 | Phase 2 | Complete |
 | ACCT-09 | Phase 20 | Pending |
 | ACCT-10 | Phase 20 | Pending |
 | LIB-01 | Phase 4 | Pending |

@@ -40,19 +40,35 @@ The e2e tests start the backend and the dev server themselves, on ports 5081 and
 the temp folder. So `pnpm run test:e2e` and `pnpm check:full` need the .NET SDK and both ports free, and they
 never use a backend, a dev server or a database that a developer has running.
 
+The backend of a run also gets a mail folder of its own, the folder `mail` beside that database file. The
+tests read the e-mails the backend catches from that folder and open their links, so a test verifies an address
+and sets a new password the way a user does, and never reads `.local/mail/` of a local run. The run removes
+the folder with the database file when it ends.
+
+A run gives its backend a low password hash iteration count, no wait between two e-mails to one account, a short
+poll time of the mail worker and rate limits that no test reaches. `playwright.config.ts` sets them as
+environment variables of the one backend process the run starts. They are fit only for a test: no settings file
+of the backend holds them, and no other backend gets them.
+
 ## A changed HTTP contract
 
 A change to a route, a DTO or an enum of the HTTP contract changes the document the backend publishes. The web app
 keeps a committed copy of that document and generates its client from the copy, so the same pull request updates
 both:
 
-1. Start the backend, as the [README](../../README.md#start-the-product) says.
-2. In `src/frontend/user-app/`, run `pnpm run contract:write`. It writes the published document into
+1. The served document. Start the backend with the change, as the [README](../../README.md#start-the-product)
+   says. It serves the document in the Development environment only.
+2. The copy. In `src/frontend/user-app/`, run `pnpm run contract:write`. It writes the served document into
    `contract/api.json`.
-3. Run `pnpm run generate` there, and commit the copy with the generated client and mocks.
+3. The generated client and the worker script. Run `pnpm run generate` there: `generate:api` writes the client
+   and the mocks from the copy, and `generate:worker` writes the mock worker script.
+4. The compare tests. The backend test `OpenApiDocument_CommittedCopy_EqualsTheServedDocument` in
+   `IntegrationTests/OpenApi/` fails when the copy differs from the document the backend serves, and the app's
+   `pnpm run generate:check` fails when the committed generated files differ from what the copy gives.
+5. Commit the copy with the generated files, in the pull request that changes the contract.
 
-The backend's integration tests fail when the copy differs from the document the backend serves, and the app's
-`generate:check` fails when the committed generated files differ from what the copy gives. The app's rule
+A new route, a newly declared answer of a route and a new value of `ProblemCode` or `FieldErrorCode` change
+the document too, so they take the same steps. The app's rule
 [F-11](../../src/frontend/user-app/docs/rules.md#the-generated-client-and-worker-are-committed-and-current) states
 the flow.
 
@@ -83,3 +99,14 @@ The frontend tooling proofs were written for Linux, where CI runs them. On Windo
 that are not defects of the code under test: they create symbolic links, which need Developer Mode, and they
 start `pnpm` as a child process without a shell, which Windows cannot do. `pnpm run check:static` then stops at
 `test:tooling` or at `generate:check`. Run the remaining package scripts one by one, or rely on CI for those proofs.
+In place of `generate:check`, run `pnpm run generate` and see that git shows no changed file.
+
+The browser tests run on the engines the machine can start. Name them with
+`pnpm run test:e2e --project=chromium --project=webkit`; CI runs every test on Chromium, Firefox and WebKit, so
+an engine that is left out locally is still proved there.
+
+The WebKit build that the browser tests use on Windows does not move focus to a link with the Tab key, as Safari
+does not unless its user turns that on. This is a setting of the browser and not a defect of the app. A keyboard
+test asks the browser first, with `tabReachesLinks` of `e2e/account.ts`, and leaves the link stops out of the
+tab order it expects where the answer is no. The report of each such test carries the annotation "Tab stops on
+links" with the answer, so a run shows which engines walked the links.

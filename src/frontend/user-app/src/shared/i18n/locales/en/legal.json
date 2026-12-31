@@ -1,0 +1,30 @@
+{
+  "terms": {
+    "title": "Terms of Service",
+    "s1Heading": "The service",
+    "s1Text": "Resume Constructor is a web app. You keep your work experience in one library and build resumes from it.",
+    "s2Heading": "Your account",
+    "s2Text": "You need an account to use the service. You must be at least 16 years old. Keep your password secret: you are responsible for what is done through your account.",
+    "s3Heading": "Your content",
+    "s3Text": "What you enter stays yours. You are responsible for it: it must be true, and you must have the right to use it.",
+    "s4Heading": "Acceptable use",
+    "s4Text": "Do not use the service to break the law, to harm other people, or to disturb the service for others.",
+    "s5Heading": "Changes",
+    "s5Text": "The service is provided as it is, and it can change or stop. These terms can change too; each new version gets a new version name, shown at the top of this page."
+  },
+  "privacy": {
+    "title": "Privacy Policy",
+    "s1Heading": "What we store",
+    "s1Text": "Your e-mail address, a protected form of your password (never the password itself), the interface language you chose, which version of each document you accepted and when, and a count of recent failed sign-ins.",
+    "s2Heading": "Why we store it",
+    "s2Text": "To let you sign in, to send you the e-mails of your account, and to keep a record that you accepted these documents.",
+    "s3Heading": "Cookies and browser storage",
+    "s3Text": "The app sets one cookie, which keeps you signed in. Your language choice is kept in the storage of your browser. There is no advertising cookie and no tracking cookie.",
+    "s4Heading": "Who receives your data",
+    "s4Text": "This draft names no outside service. The final text will name each service that handles your data, such as the one that delivers e-mail.",
+    "s5Heading": "Your rights",
+    "s5Text": "You can ask what is stored about you, and you can ask to have it deleted. The final text will say how."
+  },
+  "draftNote": "This text is a draft. It is not the final legal text, and it will be replaced before the public launch.",
+  "version": "Version {{version}}"
+}

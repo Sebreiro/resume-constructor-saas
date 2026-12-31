@@ -1,0 +1,13 @@
+.link,
+.link:visited {
+  color: var(--blue);
+  text-decoration: underline;
+}
+
+.link:hover {
+  color: var(--blue-hover);
+}
+
+.small {
+  font-size: 13px;
+}

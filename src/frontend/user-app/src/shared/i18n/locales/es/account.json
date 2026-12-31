@@ -1,0 +1,77 @@
+{
+  "form": {
+    "sending": "Enviando…"
+  },
+  "field": {
+    "email": "Correo electrónico",
+    "password": "Contraseña",
+    "newPassword": "Nueva contraseña",
+    "passwordHint": "Al menos {{min}} caracteres.",
+    "showPassword": "Mostrar contraseña"
+  },
+  "link": {
+    "goToSignIn": "Ir a iniciar sesión"
+  },
+  "fieldError": {
+    "emailRequired": "Escribe tu correo electrónico.",
+    "emailInvalid": "Escribe un correo electrónico válido, como nombre@ejemplo.com.",
+    "passwordRequired": "Escribe una contraseña.",
+    "passwordTooShort": "La contraseña necesita {{min}} caracteres o más.",
+    "passwordTooLong": "La contraseña puede tener {{max}} caracteres como máximo.",
+    "consentRequired": "Acepta los términos y la política de privacidad para crear una cuenta.",
+    "unknown": "Este valor no se acepta."
+  },
+  "problem": {
+    "rateLimited": "Demasiados intentos. Espera unos minutos y vuelve a intentarlo.",
+    "documentsChanged": "Los términos o la política de privacidad cambiaron mientras esta página estaba abierta. Recarga la página, vuelve a leerlos y crea tu cuenta.",
+    "invalidCredentials": "El correo electrónico o la contraseña no son correctos. Revisa ambos y vuelve a intentarlo.",
+    "emailNotVerified": "Este correo electrónico aún no está verificado. Abre el enlace del correo que te enviamos o vuelve a enviar el correo.",
+    "resetLinkInvalid": "El enlace ya se usó, es demasiado antiguo o está incompleto. Pide uno nuevo.",
+    "verifyLinkInvalid": "Este enlace no funciona: ya se usó, es demasiado antiguo o está incompleto. Si tu correo ya está verificado, inicia sesión. Si no, pide un nuevo correo aquí abajo."
+  },
+  "signUp": {
+    "title": "Crea tu cuenta",
+    "consent": "Acepto los <terms>Términos del servicio</terms> y la <privacy>Política de privacidad</privacy>. Ambos se abren en una pestaña nueva.",
+    "submit": "Crear cuenta",
+    "haveAccount": "¿Ya tienes una cuenta? <link>Inicia sesión</link>"
+  },
+  "inbox": {
+    "title": "Revisa tu bandeja de entrada",
+    "verifyText": "Enviamos un correo a {{email}}. Abre el enlace que contiene para continuar.",
+    "help": "¿No llegó nada? Espera un minuto, revisa la carpeta de correo no deseado o vuelve a enviar el correo.",
+    "sendAgain": "Volver a enviar el correo",
+    "otherAddress": "Usar otro correo",
+    "verifySent": "Listo. Si el correo aún no está verificado, un nuevo mensaje va en camino. Se envía como máximo un mensaje por minuto.",
+    "resetText": "Si {{email}} tiene una cuenta, le enviamos un enlace para crear una nueva contraseña. El enlace funciona una sola vez y por tiempo limitado.",
+    "resetSent": "Listo. Si el correo tiene una cuenta, un nuevo mensaje va en camino. Se envía como máximo un mensaje por minuto."
+  },
+  "signIn": {
+    "title": "Iniciar sesión",
+    "submit": "Iniciar sesión",
+    "forgot": "¿Olvidaste tu contraseña?",
+    "noAccount": "¿Aún no tienes una cuenta? <link>Crea una</link>"
+  },
+  "forgot": {
+    "title": "¿Olvidaste tu contraseña?",
+    "sentence": "Escribe el correo electrónico de tu cuenta y te enviaremos un enlace para crear una nueva contraseña.",
+    "submit": "Enviar el enlace",
+    "back": "Volver a iniciar sesión"
+  },
+  "reset": {
+    "title": "Crea una nueva contraseña",
+    "submit": "Guardar la contraseña",
+    "doneTitle": "Contraseña cambiada",
+    "doneText": "Tu nueva contraseña está guardada y se cerró la sesión en todos los dispositivos. Inicia sesión con la nueva contraseña.",
+    "linkTitle": "Este enlace no funciona",
+    "askNewLink": "Pedir un enlace nuevo"
+  },
+  "verify": {
+    "title": "Verificación del correo electrónico",
+    "checking": "Verificando tu correo electrónico…",
+    "verified": "Tu correo electrónico está verificado. Ya puedes iniciar sesión."
+  },
+  "account": {
+    "title": "Tu cuenta",
+    "checking": "Comprobando tu sesión…"
+  }
+}

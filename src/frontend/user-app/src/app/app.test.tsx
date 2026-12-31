@@ -1,9 +1,9 @@
 import { createMemoryHistory } from "@tanstack/react-router";
-import { afterEach, expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
-import { applyMockScenario } from "@/api";
-import { setLanguage } from "@/shared/i18n";
+import { render, renderHook } from "vitest-browser-react";
+import { applyAccountMock, applyMockScenario } from "@/api";
+import { I18nProvider, setLanguage, useTranslation } from "@/shared/i18n";
 import { App } from "./app";
 import { queryClient } from "./query-client";
 import { router } from "./router";
@@ -18,22 +18,37 @@ const bothLanguages = [
 const [english, spanish] = bothLanguages;
 
 /**
- * Renders the app at `/` with an empty query cache. The cache is the app's one query client, so it is emptied here,
- * after the test before this one is unmounted: emptied in a hook after that test, its screen is still mounted, asks
- * again and fills the cache with an answer this test would start with.
+ * Renders the app at an address with an empty query cache. The cache is the app's one query client, so it is emptied
+ * here, after the test before this one is unmounted: emptied in a hook after that test, its screen is still mounted,
+ * asks again and fills the cache with an answer this test would start with.
  *
- * @returns The locator of the `main` landmark.
+ * The router is the app's one router too. It reads the address by itself only the first time it is mounted in a test
+ * file; mounted again, it keeps the page it showed last. So a later render at another address tells the router to
+ * load the address it was given.
+ *
+ * @param address - The address the router opens.
+ * @returns The render result and the locator of the `main` landmark.
  */
-const renderShellAtRoot = async () => {
+const renderShellAt = async (address: string) => {
   queryClient.clear();
-  router.update({ ...router.options, history: createMemoryHistory({ initialEntries: ["/"] }) });
+  router.update({ ...router.options, history: createMemoryHistory({ initialEntries: [address] }) });
 
   const screen = await render(<App />);
+  if (router.state.location.href !== address) {
+    await router.load();
+  }
   const main = screen.getByRole("main");
   await expect.element(main).toBeVisible();
 
-  return main;
+  return { screen, main };
 };
+
+/**
+ * Renders the app at `/`, as {@link renderShellAt} does.
+ *
+ * @returns The locator of the `main` landmark.
+ */
+const renderShellAtRoot = async () => (await renderShellAt("/")).main;
 
 const measureChildrenOf = (main: Element) => {
   const mainBox = main.getBoundingClientRect();
@@ -62,10 +77,6 @@ const headerParts = (selectName: string = english.selectName) => {
 };
 
 const leftOf = (element: Element): number => element.getBoundingClientRect().left;
-
-afterEach(() => {
-  window.localStorage.clear();
-});
 
 test("the start screen renders at the root route inside the main landmark", async () => {
   const main = await renderShellAtRoot();
@@ -110,7 +121,8 @@ test("a banner above main holds the product name and the language select while t
   expect(banner.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
     main.element().getBoundingClientRect().top,
   );
-  expect(banner.element().querySelector("h1, h2, h3, h4, h5, h6, a")).toBeNull();
+  expect(banner.element().querySelector("h1, h2, h3, h4, h5, h6")).toBeNull();
+  expect([name.element().tagName, name.element().getAttribute("href")]).toEqual(["A", "/"]);
 });
 
 test("the header is a quiet bar: full width, not sticky, with the product name in 15 px bold on one line", async () => {
@@ -141,9 +153,10 @@ test("choosing Español in the header changes the screen title and the select la
   expect([window.location.href, router.state.location.href]).toEqual([address, "/"]);
 });
 
-test("at 320 px the header wraps in both languages, with the product name on one line and no scroll", async () => {
+test("at 320 px the header with no account items wraps in both languages, with no scroll", async () => {
   onTestFinished(() => page.viewport(414, 896));
   await page.viewport(320, 700);
+  await applyAccountMock({ session: "loading" });
   await renderShellAtRoot();
   const selectWidths: number[] = [];
 
@@ -179,4 +192,71 @@ test("at 1280 px the product name lines up with the screen title and the select 
   expect(selectBox.right).toBe(1200);
   expect(selectBox.top).toBeLessThan(nameBox.bottom);
   expect(selectBox.bottom).toBeGreaterThan(nameBox.top);
+});
+
+test("the footer is on the start screen, on a document page and on the not-found screen", async () => {
+  for (const address of ["/", "/terms", "/no-such-page"]) {
+    const { screen, main } = await renderShellAt(address);
+    const footer = screen.getByRole("contentinfo");
+    await expect.element(footer).toBeVisible();
+    const footerBox = footer.element().getBoundingClientRect();
+    const mainBox = main.element().getBoundingClientRect();
+    const contentBox = (main.element().firstElementChild ?? main.element()).getBoundingClientRect();
+
+    expect(main.element().nextElementSibling).toBe(footer.element());
+    expect(footer.element().nextElementSibling).toBeNull();
+    expect([...footer.element().querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual([
+      "/terms",
+      "/privacy",
+    ]);
+    expect(footerBox.top - mainBox.bottom).toBeCloseTo(32, 1);
+    expect(footerBox.top - contentBox.bottom).toBeCloseTo(48, 1);
+    expect([footerBox.left, footerBox.width]).toEqual([0, innerWidth]);
+    expect(getComputedStyle(footer.element()).position).toBe("static");
+    await screen.unmount();
+  }
+});
+
+test("a footer link opens the document", async () => {
+  const { screen, main } = await renderShellAt("/");
+  const { result } = await renderHook(() => useTranslation("legal"), { wrapper: I18nProvider });
+  const termsTitle = result.current.t("terms.title");
+  const termsLink = screen.getByRole("contentinfo").getByRole("link", { name: termsTitle, exact: true });
+
+  await userEvent.click(termsLink);
+
+  await expect.element(main.getByRole("heading", { level: 1, name: termsTitle, exact: true })).toBeVisible();
+  await expect.element(termsLink).toHaveAttribute("aria-current", "page");
+  expect(router.state.location.pathname).toBe("/terms");
+  expect(page.getByRole("heading", { level: 1 }).elements()).toHaveLength(1);
+});
+
+/**
+ * The fragment of a link of an e-mail, which the reset page and the verification page are opened with.
+ */
+const linkFragment = "#id=0d5b8a71-3c2e-4f90-b6a4-7e1f2c9d8a03&token=a-token-of-the-link";
+
+test.for([
+  { address: "/sign-up", path: "/sign-up", title: "Create your account" },
+  { address: "/sign-in", path: "/sign-in", title: "Sign in" },
+  { address: "/forgot-password", path: "/forgot-password", title: "Forgot your password?" },
+  { address: `/reset-password${linkFragment}`, path: "/reset-password", title: "Set a new password" },
+  { address: `/verify-email${linkFragment}`, path: "/verify-email", title: "E-mail verification" },
+  { address: "/account", path: "/account", title: "Your account" },
+] as const)("the address $path shows its account page", async ({ address, path, title }) => {
+  if (path === "/account") {
+    await applyAccountMock({ session: "signed-in" });
+  }
+  const { main } = await renderShellAt(address);
+
+  await expect.element(main.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+  expect(page.getByRole("heading", { level: 1 }).elements()).toHaveLength(1);
+  expect(router.state.location.pathname).toBe(path);
+});
+
+test("an address with no page still shows the not-found screen", async () => {
+  const { main } = await renderShellAt("/sign-up/no-such-page");
+
+  await expect.element(main.getByRole("heading", { level: 1, name: "Page not found", exact: true })).toBeVisible();
+  expect(router.state.location.pathname).toBe("/sign-up/no-such-page");
 });

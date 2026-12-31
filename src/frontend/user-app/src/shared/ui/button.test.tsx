@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { Button } from "./button";
+import type { ButtonVariant } from "./button";
 import { PrimaryButton } from "./primary-button";
 
 /**
@@ -92,4 +93,54 @@ test("a button reached with the keyboard shows the global focus ring: 2 px --blu
       "2px",
     ]);
   }
+});
+
+test("a button with aria-disabled has the disabled look", async () => {
+  const variants: ButtonVariant[] = ["filled", "tonal", "outlined"];
+  const screen = await render(
+    <>
+      {variants.map((variant) => (
+        <Button key={variant} variant={variant} aria-disabled="true">
+          {`Waiting ${variant}`}
+        </Button>
+      ))}
+      {variants.map((variant) => (
+        <Button key={variant} variant={variant} disabled>
+          {`Disabled ${variant}`}
+        </Button>
+      ))}
+    </>,
+  );
+
+  for (const variant of variants) {
+    const waiting = screen.getByRole("button", { name: `Waiting ${variant}` });
+    const disabled = screen.getByRole("button", { name: `Disabled ${variant}` }).element();
+
+    await expect.element(waiting).toBeVisible();
+    expect(getComputedStyle(waiting.element()).cursor).toBe("not-allowed");
+    expect(backgroundOf(waiting.element())).toBe("rgb(200, 205, 213)");
+    expect(backgroundOf(waiting.element())).toBe(backgroundOf(disabled));
+    expect(getComputedStyle(waiting.element()).color).toBe(getComputedStyle(disabled).color);
+    await userEvent.hover(waiting);
+    expect(backgroundOf(waiting.element())).toBe("rgb(200, 205, 213)");
+  }
+});
+
+test("a button with aria-disabled keeps focus", async () => {
+  const screen = await render(<PrimaryButton type="submit">Create account</PrimaryButton>);
+  const button = screen.getByRole("button", { name: "Create account" });
+
+  await userEvent.tab();
+  await expect.element(button).toHaveFocus();
+
+  await screen.rerender(
+    <PrimaryButton type="submit" aria-disabled="true">
+      Create account
+    </PrimaryButton>,
+  );
+
+  await expect.element(button).toHaveAttribute("aria-disabled", "true");
+  await expect.element(button).not.toHaveAttribute("disabled");
+  await expect.element(button).toHaveFocus();
+  expect(document.activeElement).toBe(button.element());
 });
