@@ -10,15 +10,21 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.OpenApi;
 using Microsoft.OpenApi;
+using ResumeConstructor.Core.API.Abstractions.Problems;
+using ResumeConstructor.Core.API.Problems;
 
 namespace ResumeConstructor.Core.API.OpenApi;
 
 /// <summary>
 /// The shape of the published OpenAPI document, configured once: a fixed title and no server address, so the
 /// document is the same on every machine; every enum as the string names its members pin, without the zero
-/// member, so the document never offers <c>Unknown</c>; the <c>traceId</c> that every error body carries; and no
-/// description on a schema. The source generator of the package that copies XML comments into the document is
-/// removed from the build in <c>Directory.Build.targets</c>, so no code comment reaches an operation either.
+/// member, so the document never offers <c>Unknown</c>; the members that an error body carries beside the
+/// standard ones, which are its <c>traceId</c>, its <c>code</c>, a <see cref="ProblemCode"/>, and its
+/// <c>errors</c>, a list of <see cref="FieldErrorResponseDto"/>; a nullable member of a response DTO left out
+/// of the required members, because the JSON contract leaves a null member out of an answer, while a request DTO
+/// keeps its required list; and no description on a schema. The source generator of the package that copies XML
+/// comments into the document is removed from the build in <c>Directory.Build.targets</c>, so no code comment
+/// reaches an operation either.
 /// </summary>
 internal static class OpenApiContract
 {
@@ -34,10 +40,12 @@ internal static class OpenApiContract
     {
         options.AddDocumentTransformer(transformer: ShapeDocument);
         options.AddSchemaTransformer(transformer: WriteEnumAsPinnedNames);
-        options.AddSchemaTransformer(transformer: ClearDescriptionAndAddTraceId);
+        options.AddSchemaTransformer(transformer: ClearDescriptionAndDescribeProblem);
+        options.AddSchemaTransformer(transformer: LeaveNullableMembersOfAnswersOptional);
     }
 
     private const string TraceIdProperty = "traceId";
+    private const string ResponseDtoSuffix = "ResponseDto";
 
     private static Task ShapeDocument(
             OpenApiDocument document,
@@ -64,19 +72,61 @@ internal static class OpenApiContract
         return Task.CompletedTask;
     }
 
-    private static Task ClearDescriptionAndAddTraceId(
+    private static async Task ClearDescriptionAndDescribeProblem(
             OpenApiSchema schema,
             OpenApiSchemaTransformerContext context,
             CancellationToken cancellationToken)
     {
         schema.Description = null;
-        if (context.JsonTypeInfo.Type == typeof(ProblemDetails))
+        if (context.JsonTypeInfo.Type != typeof(ProblemDetails))
         {
-            schema.Properties ??= new Dictionary<string, IOpenApiSchema>(comparer: StringComparer.Ordinal);
-            schema.Properties[TraceIdProperty] = new OpenApiSchema
+            return;
+        }
+
+        OpenApiSchema code = await context.GetOrCreateSchemaAsync(
+                type: typeof(ProblemCode),
+                parameterDescription: null,
+                cancellationToken: cancellationToken);
+        OpenApiSchema error = await context.GetOrCreateSchemaAsync(
+                type: typeof(FieldErrorResponseDto),
+                parameterDescription: null,
+                cancellationToken: cancellationToken);
+        context.Document?.AddComponent(id: nameof(ProblemCode), componentToRegister: code);
+        context.Document?.AddComponent(id: nameof(FieldErrorResponseDto), componentToRegister: error);
+
+        schema.Properties ??= new Dictionary<string, IOpenApiSchema>(comparer: StringComparer.Ordinal);
+        schema.Properties[TraceIdProperty] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.String | JsonSchemaType.Null,
+        };
+        schema.Properties[ProblemResults.CodeMember] = new OpenApiSchemaReference(
+                referenceId: nameof(ProblemCode),
+                hostDocument: context.Document);
+        schema.Properties[ProblemResults.ErrorsMember] = new OpenApiSchema
+        {
+            Type = JsonSchemaType.Array,
+            Items = new OpenApiSchemaReference(
+                    referenceId: nameof(FieldErrorResponseDto),
+                    hostDocument: context.Document),
+        };
+    }
+
+    private static Task LeaveNullableMembersOfAnswersOptional(
+            OpenApiSchema schema,
+            OpenApiSchemaTransformerContext context,
+            CancellationToken cancellationToken)
+    {
+        bool isAnswer = context.JsonTypeInfo.Type.Name.EndsWith(
+                value: ResponseDtoSuffix,
+                comparisonType: StringComparison.Ordinal);
+        if (schema.Required is not null && isAnswer)
+        {
+            foreach (string name in context.JsonTypeInfo.Properties
+                    .Where(predicate: property => property.IsGetNullable)
+                    .Select(selector: property => property.Name))
             {
-                Type = JsonSchemaType.String | JsonSchemaType.Null,
-            };
+                schema.Required.Remove(item: name);
+            }
         }
 
         return Task.CompletedTask;

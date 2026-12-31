@@ -1,15 +1,19 @@
+using System.Collections.Generic;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.HttpLogging;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ResumeConstructor.Core.API.Abstractions;
+using ResumeConstructor.Core.API.Abstractions.Problems;
 using ResumeConstructor.Core.API.Account;
 using ResumeConstructor.Core.API.Health;
 using ResumeConstructor.Core.API.Json;
 using ResumeConstructor.Core.API.OpenApi;
+using ResumeConstructor.Core.API.Problems;
 using ResumeConstructor.Core.API.ServiceStatus;
 
 namespace ResumeConstructor.Core.API;
@@ -21,13 +25,18 @@ public static class ApiRegistration
     /// Adds the services the HTTP layer needs: health checks, RFC 9457 ProblemDetails for errors, the shared
     /// JSON contract settings, request logging that writes one line per request with the method, path,
     /// status code and duration, and no headers or bodies, and the generator of the published OpenAPI document.
+    /// A problem body that has no <c>code</c> yet gets one by its status: <see cref="ProblemCode.NotSignedIn"/>
+    /// for 401 and <see cref="ProblemCode.RateLimited"/> for 429, and no other status gets a code. A request
+    /// body that cannot be bound answers 400 in every environment: the route handlers do not throw for it, so
+    /// the Development environment answers as every other one does.
     /// </summary>
     /// <param name="services">The service collection to add the HTTP layer's services to.</param>
     /// <returns>The same service collection, so that calls can be chained.</returns>
     public static IServiceCollection AddApi(this IServiceCollection services)
     {
         services.AddHealthChecks();
-        services.AddProblemDetails();
+        services.AddProblemDetails(configure: ConfigureProblemDetails);
+        services.Configure<RouteHandlerOptions>(configureOptions: AnswerABodyThatCannotBeBoundWith400);
         services.ConfigureHttpJsonOptions(configureOptions: ApplyJsonContract);
         services.AddHttpLogging(configureOptions: ConfigureRequestLogging);
         services.AddOpenApi(documentName: OpenApiContract.DocumentName, configureOptions: OpenApiContract.Configure);
@@ -96,5 +105,31 @@ public static class ApiRegistration
     private static void ApplyJsonContract(JsonOptions options)
     {
         JsonContract.Configure(options: options.SerializerOptions);
+    }
+
+    private static void ConfigureProblemDetails(ProblemDetailsOptions options)
+    {
+        options.CustomizeProblemDetails = AddCodeByStatus;
+    }
+
+    private static void AddCodeByStatus(ProblemDetailsContext context)
+    {
+        int statusCode = context.ProblemDetails.Status ?? context.HttpContext.Response.StatusCode;
+        ProblemCode? code = statusCode switch
+        {
+            StatusCodes.Status401Unauthorized => ProblemCode.NotSignedIn,
+            StatusCodes.Status429TooManyRequests => ProblemCode.RateLimited,
+            _ => null,
+        };
+
+        if (code is not null)
+        {
+            context.ProblemDetails.Extensions.TryAdd(key: ProblemResults.CodeMember, value: code);
+        }
+    }
+
+    private static void AnswerABodyThatCannotBeBoundWith400(RouteHandlerOptions options)
+    {
+        options.ThrowOnBadRequest = false;
     }
 }
