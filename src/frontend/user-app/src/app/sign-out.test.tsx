@@ -12,6 +12,8 @@ const failedText = "The server failed to answer. Try again.";
 
 const termsTitle = "Terms of Service";
 
+const signOutRoute = "/api/account/sign-out";
+
 /**
  * The one request a sign-out sends, as the mock worker writes it down: the sign-out has no body.
  */
@@ -53,6 +55,23 @@ const openSignedIn = async (address: string): Promise<void> => {
   await render(<App />);
   await router.load();
   await expect.element(signOutButton).toBeVisible();
+};
+
+/**
+ * Watches the sign-out requests the app hands to `fetch` from now on. A request is seen at the moment it is sent,
+ * so a test reads the answer with no wait. The list of the mock worker holds a request only after it went through
+ * the service worker, so it cannot show at once that nothing was sent.
+ *
+ * @returns A function that gives the addresses of the sign-out requests sent so far.
+ */
+const watchSignOutRequests = (): (() => readonly string[]) => {
+  const sent = vi.spyOn(globalThis, "fetch");
+  onTestFinished(() => {
+    sent.mockRestore();
+  });
+  const addressOf = (input: RequestInfo | URL): string => (input instanceof Request ? input.url : String(input));
+
+  return () => sent.mock.calls.map(([input]) => addressOf(input)).filter((address) => address.endsWith(signOutRoute));
 };
 
 /**
@@ -116,6 +135,7 @@ test("while it runs the button waits, the navigation is busy, and a second press
   await openSignedIn("/terms");
   const restingColor = getComputedStyle(signOutButton.element()).color;
   await applyAccountMock({ calls: { signOut: "loading" } });
+  const sentSignOuts = watchSignOutRequests();
 
   await signOutButton.click();
 
@@ -129,7 +149,8 @@ test("while it runs the button waits, the navigation is busy, and a second press
   signOutButton.element().focus();
   await userEvent.keyboard("{Enter}");
 
-  expect(sentAccountRequests()).toEqual(oneSignOut);
+  expect(sentSignOuts()).toHaveLength(1);
+  await expect.poll(sentAccountRequests).toEqual(oneSignOut);
   expect(navItems()).toEqual(items.signedIn);
 
   resetMockScenarios();
