@@ -4,6 +4,8 @@
  * Resume Constructor API
  * OpenAPI spec version: 1.0.0
  */
+import type { ProblemDetailsCode } from "./problem-details-code";
+import type { ProblemDetailsErrorsItem } from "./problem-details-errors-item";
 
 export interface ProblemDetails {
   /** @nullable */
@@ -18,4 +20,6 @@ export interface ProblemDetails {
   instance?: string | null;
   /** @nullable */
   traceId?: string | null;
+  code?: ProblemDetailsCode;
+  errors?: ProblemDetailsErrorsItem[];
 }

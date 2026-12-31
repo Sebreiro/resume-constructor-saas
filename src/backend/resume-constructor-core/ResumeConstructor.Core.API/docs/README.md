@@ -16,6 +16,7 @@ Development environment only, the OpenAPI document.
 | `Health/` | The writer of the health answer |
 | `Json/` | The shared JSON settings and the enum converter |
 | `OpenApi/` | The shape of the published OpenAPI document |
+| `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer with a code or with field errors |
 | `ServiceStatus/` | The service status endpoint |
 
 ## Allowed dependencies
@@ -37,6 +38,10 @@ generator of the OpenAPI document, pinned exactly.
   Development environment only. It describes only the product routes under `/api/`, never the health endpoint.
   It names no server address, holds no text taken from the code and never offers `Unknown`.
 - A product route is mapped with an operation name and one tag, and an error answer with `ProblemDetails`.
+- An endpoint writes an error answer only through `ProblemResults` in `Problems/`: `Problem` for a status with a
+  code of `ProblemCode`, and `Validation` for `400` with the code `ValidationFailed` and the field errors. The
+  answer has no detail. A review item of the [errors](../../../docs/code-architecture.md#errors) section of the
+  code architecture.
 - A response carries codes and values, never a sentence for a person to read.
 - The [published contract](../../../docs/code-architecture.md#published-contract) section of the code
   architecture states these rules in full and names what enforces each.
@@ -50,6 +55,16 @@ for an unknown path, gets a ProblemDetails body too. No exception text reaches a
 handler and the status-code pages first and then calls `UseRouting()` itself, so the handler also catches an
 exception from routing. Request logging comes after routing, and a second exception handler comes after request
 logging, so the handler that answers a failed endpoint runs before the request line is written.
+
+A problem body may carry the member `code`, a value of `ProblemCode`, and the member `errors`, a list of
+`FieldErrorResponseDto`. An endpoint puts them there through `ProblemResults`. `AddApi` gives a problem body
+that has no code one by its status, for two statuses only: `NotSignedIn` for `401` and `RateLimited` for `429`.
+`AddApi` also sets the route handlers not to throw for a request body that cannot be bound, so such a request
+answers `400` as a problem body in the Development environment too.
+
+```json
+{"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400,"code":"ValidationFailed","errors":[{"field":"password","code":"TooShort","limit":12},{"field":"email","code":"Required"}],"traceId":"00-…"}
+```
 
 ## Request logging
 
@@ -103,7 +118,10 @@ shapes the document with transformers:
 
 - the title is `Resume Constructor API`, and the list of servers is removed;
 - an enum is the string names its members pin, without the zero member;
-- `ProblemDetails` gets the member `traceId`, a string or null;
+- `ProblemDetails` gets the member `traceId`, a string or null, the member `code`, a `ProblemCode`, and the
+  member `errors`, a list of `FieldErrorResponseDto`; the two types are registered as components;
+- a nullable member of a type named `*ResponseDto` is taken out of the required members of its schema, and a
+  request DTO keeps its required list;
 - the description of every schema is cleared.
 
 The package also brings a source generator that copies XML comments into the document. The shared build file

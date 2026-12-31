@@ -13,6 +13,27 @@ export const ProblemDetails = /*#__PURE__*/ zod.object({
   detail: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
   instance: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
   traceId: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
+  code: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.enum([
+      "ValidationFailed",
+      "InvalidCredentials",
+      "NotSignedIn",
+      "EmailNotVerified",
+      "DocumentsChanged",
+      "LinkInvalid",
+      "RateLimited",
+      "RequestHeaderMissing",
+    ]),
+  ),
+  errors: /*#__PURE__*/ zod.optional(
+    /*#__PURE__*/ zod.array(
+      /*#__PURE__*/ zod.object({
+        field: /*#__PURE__*/ zod.string(),
+        code: /*#__PURE__*/ zod.enum(["Required", "InvalidEmail", "TooShort", "TooLong", "Invalid"]),
+        limit: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.int()),
+      }),
+    ),
+  ),
 });
 
 export type ProblemDetails = zod.input<typeof ProblemDetails>;
