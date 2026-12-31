@@ -101,11 +101,13 @@ internal sealed class AccountStore : IAccountStore
     /// <inheritdoc />
     /// <remarks>
     /// The language is written by the user manager's update, which honours the concurrency stamp of the account
-    /// and gives it a new one.
+    /// and gives it a new one. When another request changed the account between the read and the write, such as
+    /// a wrong sign-in that counts a failed try, the account is read again and the change is made again, at most
+    /// <see cref="StoreAttempts"/> times, so the other change is kept and the language is stored.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
-    /// Identity did not store the change, for example because the account was changed by another request in the
-    /// same moment. The message holds the error codes of Identity and nothing of the account.
+    /// Identity did not store the change: it refused it, or another request changed the account before every
+    /// try. The message holds the error codes of Identity and nothing of the account.
     /// </exception>
     public async Task<bool> SetLanguageAsync(Guid accountId, string language, CancellationToken cancellationToken)
     {
@@ -116,8 +118,13 @@ internal sealed class AccountStore : IAccountStore
             return false;
         }
 
-        _context.Entry(entity: account).Property(propertyExpression: stored => stored.Language).CurrentValue = language;
-        IdentityResult result = await _userManager.UpdateAsync(user: account);
+        IdentityResult result = await StoreLanguageAsync(account: account, language: language);
+        for (int attempt = 1; attempt < StoreAttempts && WasBeaten(result: result); attempt++)
+        {
+            await _context.Entry(entity: account).ReloadAsync(cancellationToken: cancellationToken);
+            result = await StoreLanguageAsync(account: account, language: language);
+        }
+
         if (!result.Succeeded)
         {
             _context.ChangeTracker.Clear();
@@ -194,6 +201,8 @@ internal sealed class AccountStore : IAccountStore
         return LinkToken.Encode(token: await _userManager.GeneratePasswordResetTokenAsync(user: account));
     }
 
+    private const int StoreAttempts = 5;
+
     private readonly ResumeDbContext _context;
     private readonly UserManager<Account> _userManager;
     private readonly TimeProvider _timeProvider;
@@ -202,6 +211,16 @@ internal sealed class AccountStore : IAccountStore
     {
         return error.Code is nameof(IdentityErrorDescriber.DuplicateEmail)
                 or nameof(IdentityErrorDescriber.DuplicateUserName);
+    }
+
+    private static bool IsConcurrencyFailure(IdentityError error)
+    {
+        return error.Code is nameof(IdentityErrorDescriber.ConcurrencyFailure);
+    }
+
+    private static bool WasBeaten(IdentityResult result)
+    {
+        return !result.Succeeded && result.Errors.All(predicate: IsConcurrencyFailure);
     }
 
     private static InvalidOperationException Refused(string action, IdentityResult result)
@@ -222,6 +241,12 @@ internal sealed class AccountStore : IAccountStore
                 email: account.Email ?? string.Empty,
                 emailVerified: account.EmailConfirmed,
                 language: account.Language);
+    }
+
+    private Task<IdentityResult> StoreLanguageAsync(Account account, string language)
+    {
+        _context.Entry(entity: account).Property(propertyExpression: stored => stored.Language).CurrentValue = language;
+        return _userManager.UpdateAsync(user: account);
     }
 
     private async Task<Account?> FindAsync(Guid accountId)

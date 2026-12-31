@@ -87,8 +87,9 @@ hosted services and of health checks.
   `AccountLinkStore` judges a reset token
   first, hashes the new password before any write, and stores the hash, a new security stamp, the verified flag
   and the cleared lock in one write. When another request changed the account in between, both adapters read the
-  account again and try again, a fixed number of times. `AccountSignInStoreTests` and `AccountLinkStoreTests` in
-  the integration tests enforce this.
+  account again and try again, a fixed number of times, and so does the change of the language in
+  `AccountStore`. `AccountSignInStoreTests`, `AccountLinkStoreTests` and `LanguageConcurrentWriteTests` in the
+  integration tests enforce this.
 - Identity counts the lifetimes of the two links and the time of a lock on the system clock, not on the injected
   `TimeProvider`. It is the one exception of the [time rule](../../../docs/code-architecture.md#time).
 - The account entity `Account` derives from Identity's user type, whose setters are public. It is the one
