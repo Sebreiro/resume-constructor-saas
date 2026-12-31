@@ -68,7 +68,10 @@ export const readLinkFragment = (hash: string): LinkFragment | undefined => {
  * as when a user pastes the link of an e-mail into a tab that already shows the page, takes the place of the link
  * before it and is counted, the same link again too. A later fragment that is no link changes nothing. Every
  * fragment is removed with a replacing move to the same path: a link or not, at the first render or later, so no
- * token stays in the address bar and "Back" does not bring it back.
+ * token stays in the address bar and "Back" does not bring it back. That is all a page can do: the history list of
+ * the browser has already recorded the address the tab first loaded, with its fragment, and no code of a page can
+ * take it out. So a reset link that was opened and not used stays a working link in that list until it expires,
+ * and the lifetime of the token on the server is what limits it.
  *
  * The values live in the state of the page only: the hook writes them nowhere else.
  *
