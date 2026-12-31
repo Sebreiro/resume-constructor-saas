@@ -49,8 +49,8 @@ Then:
    ```
 
    Where `corepack enable pnpm` was not run, write `corepack pnpm` in place of `pnpm`.
-4. Open `http://localhost:5173`. The page shows the product name, "Resume Constructor", the language select and
-   the line "The service is ready."
+4. Open `http://localhost:5173`. The page shows the product name, "Resume Constructor", the links "Sign in" and
+   "Sign up", the language select and the line "The service is ready."
 
 `http://localhost:5173` is the one address of the product. The page calls only that address: the dev server
 forwards every request under `/api/` to the backend on `http://localhost:5080`. Nobody opens the backend's own
@@ -63,12 +63,56 @@ server served before it used the real backend: unregister it once in the browser
 
 Stop each program with Ctrl+C in its terminal.
 
+### Walk the account flow
+
+A local run sends no e-mail over a network. The backend writes each e-mail as one text file into `.local/mail/`
+under the repository root (see [Local data](#local-data)), and a developer reads the file in place of an inbox:
+
+1. Start the product, as above.
+2. Open `http://localhost:5173/sign-up`. Enter an address, such as `ada@example.test`, and a password of 12
+   characters or more, accept the two documents and press "Create account". The page shows "Check your inbox".
+3. Read the newest file in `.local/mail/`. A file name starts with the UTC time of the e-mail, so the newest file
+   is the last one by name. Its subject line reads "Verify your e-mail address", and its body holds one link.
+4. Open that link in the browser. The page says that the address is verified.
+5. Open `http://localhost:5173/sign-in` and sign in with the address and the password. The account page shows
+   the address.
+
+A forgotten password takes the same road: `/forgot-password` sends an e-mail with the subject "Set a new
+password", and its link opens the page that sets the new one.
+
+The account pages of the local run, each under `http://localhost:5173`:
+
+| Page | What it is for |
+|------|----------------|
+| `/sign-up` | Makes an account from an e-mail address and a password |
+| `/verify-email` | Opened by the link of the verification e-mail; verifies the address |
+| `/sign-in` | Signs in; an address that is not verified yet can ask for the e-mail again here |
+| `/forgot-password` | Asks for the e-mail with the link that sets a new password |
+| `/reset-password` | Opened by the link of that e-mail; sets the new password |
+| `/account` | The page of the signed-in user; a visitor is sent to `/sign-in` |
+| `/terms`, `/privacy` | The two documents a sign-up accepts |
+
+Three numbers show on a local run, each a setting of the backend:
+
+- One account gets an e-mail of one kind at most once a minute (`Account:MailInterval`). "Send the e-mail again"
+  within that minute writes no new file.
+- Five wrong passwords in a row lock an account for five minutes (`Account:LockoutMaxFailedAttempts`,
+  `Account:LockoutDuration`).
+- One client address may send five sign-ins in ten minutes, and as many sign-ups, resent verification e-mails and
+  forgotten-password requests (`RateLimits`).
+
+A setting is changed for one run by an environment variable with the name of the setting and two underscores in
+place of each colon, set before `dotnet run`: `Account__MailInterval`, `Mail__PollInterval`. The
+[host's docs](src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot/docs/README.md#settings)
+list every setting with its default, and say which ones a host outside the Development environment has to be
+given.
+
 ## Local data
 
 - The backend keeps its data in one SQLite file, `.local/data/resume-constructor.db` under the repository root.
   It makes the folder and the file at its first start, and it applies the migrations itself at every start. No
   command sets the database up.
-- Git skips the folder `.local/`, so the file is never committed.
+- Git skips the folder `.local/`, so neither the file nor a caught e-mail is ever committed.
 - That file is the default of the Development environment only, which is the environment the `dotnet run` step
   above starts the backend in. In any other environment the backend has no default: it does not start until the
   setting names a file, and its error names the setting.
@@ -80,6 +124,18 @@ Stop each program with Ctrl+C in its terminal.
 - When a start was killed during a migration, the next start can wait on the migration lock that the killed one
   left in the file, and never begins to listen. Stop the backend and delete the file, with the `-shm` and `-wal`
   files beside it. The next start makes a new one. The file holds only the data of this machine's local run.
+- The backend writes every e-mail of the local run into the folder `.local/mail/` under the repository root, and
+  makes the folder when it is missing. One e-mail is one UTF-8 text file with the extension `.txt` that a person
+  can read: the lines `To`, `From`, `Subject` and `Language`, an empty line and the body, which holds the link of
+  a verification e-mail or of a reset e-mail. Nothing is sent over a network, so any address can be signed up,
+  and no real mailbox is reached.
+- The backend never deletes a caught e-mail. Empty the folder whenever you like.
+- That folder is the default of the Development environment only, like the database file. The setting
+  `MailCatcher:Folder`, or the environment variable `MailCatcher__Folder`, names another folder; a relative path
+  is resolved as the database path is.
+- The links of the e-mails start with the setting `App:PublicAddress`, `http://localhost:5173` on a local run.
+  When the web app is opened at another address, set the environment variable `App__PublicAddress` to it before
+  the backend starts.
 
 ## Build and check
 
