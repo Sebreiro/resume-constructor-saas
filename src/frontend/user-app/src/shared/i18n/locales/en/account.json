@@ -27,7 +27,10 @@
     "invalidCredentials": "The e-mail address or the password is wrong. Check both and try again.",
     "emailNotVerified": "This e-mail address is not verified yet. Open the link in the e-mail we sent you, or send the e-mail again.",
     "resetLinkInvalid": "The link was already used, is too old, or is incomplete. Ask for a new one.",
-    "verifyLinkInvalid": "This link does not work: it was already used, is too old, or is incomplete. If your address is already verified, sign in. If not, ask for a new e-mail below."
+    "verifyLinkInvalid": "This link does not work: it was already used, is too old, or is incomplete. If your address is already verified, sign in. If not, ask for a new e-mail below.",
+    "lastSignInMethod": "This is your only way to sign in, so it cannot be removed. Add another way first.",
+    "passwordAlreadySet": "This account already has a password, so no new one was saved. To change it, sign out and ask for a new one on the sign-in page.",
+    "googleAlreadyConnected": "A Google account is already connected to this account. Disconnect it first to connect another one."
   },
   "signUp": {
     "title": "Create your account",
@@ -68,10 +71,48 @@
   "verify": {
     "title": "E-mail verification",
     "checking": "Verifying your e-mail address…",
-    "verified": "Your e-mail address is verified. You can sign in now."
+    "verified": "Your e-mail address is verified. You can sign in now. If a second e-mail from us has arrived, open its link first to set your password."
   },
   "account": {
     "title": "Your account",
     "checking": "Checking your session…"
+  },
+  "google": {
+    "or": "or",
+    "continue": "Continue with Google",
+    "opening": "Opening Google…"
+  },
+  "googleResult": {
+    "cancelled": "The Google sign-in was cancelled. Nothing was changed.",
+    "failed": "The sign-in with Google did not work. Try again.",
+    "emailNotVerified": "Google does not confirm the e-mail address of this Google account, so it cannot be used here. Verify the address at Google, or use an e-mail address and a password.",
+    "accountExists": "An account with the e-mail address of this Google account already exists, and this Google account is not connected to it. Sign in with your password, or reset it, and then connect Google on the account page.",
+    "googleInUse": "This Google account is already connected to another Resume Constructor account. Disconnect it there first, or choose another Google account.",
+    "connected": "Google is connected. You can now sign in with Google. Your other devices are signed out."
+  },
+  "googleSignUp": {
+    "title": "Sign up with Google",
+    "sentence": "Google confirmed your e-mail address. Read and accept the two documents to create your account.",
+    "checking": "Checking your Google sign-up…",
+    "ended": "There is no Google sign-up to finish here: it was already finished, or it waited too long. Start again from the sign-up page.",
+    "back": "Back to sign up"
+  },
+  "waysIn": {
+    "title": "Ways to sign in",
+    "google": "Google",
+    "passwordSet": "Set",
+    "passwordNotSet": "Not set",
+    "googleConnected": "Connected",
+    "googleNotConnected": "Not connected",
+    "removePassword": "Remove password",
+    "addPassword": "Add a password",
+    "connectGoogle": "Connect Google",
+    "disconnectGoogle": "Disconnect Google",
+    "passwordOnly": "The password is your only way to sign in. Connect Google first, and then you can remove it.",
+    "googleOnly": "Google is your only way to sign in. Add a password first, and then you can disconnect it.",
+    "checking": "Checking your ways to sign in…",
+    "passwordAdded": "Your password is saved. You can now sign in with it. Your other devices are signed out.",
+    "passwordRemoved": "Your password is removed. From now on, sign in with Google. Your other devices are signed out.",
+    "googleDisconnected": "Google is disconnected. From now on, sign in with your password. Your other devices are signed out."
   }
 }

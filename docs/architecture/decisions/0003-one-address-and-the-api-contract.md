@@ -5,6 +5,11 @@ Status: Accepted, 2026-12-30
 Amended by [0004 Error codes and request protection](0004-error-codes-and-request-protection.md): the sentence
 "An error is a problem body (`ProblemDetails`) with a trace id" now reads with the members `code` and `errors`.
 
+Amended by the backend's record 0007, Google sign-in through an identity port: the sentence "It forwards every
+request under `/api/` to the backend" now reads with a second path. The dev server also forwards every request under
+`/dev/google-stand-in/`, in development only, for the local stand-in of Google sign-in, whose page has to open on
+the app's own origin. Every route of the product stays under `/api/`.
+
 ## Context
 
 The product is two programs, the backend and the web app, and they met for the first time when the first screen

@@ -71,6 +71,21 @@ test("Button keeps the look of its own variant", async () => {
   expect(backgroundOf(screen.getByRole("button", { name: "Outlined" }).element())).toBe("rgb(234, 237, 241)");
 });
 
+test("the label of a button stays on one line, in every variant", async () => {
+  const screen = await render(
+    <>
+      <Button>Filled label</Button>
+      <Button variant="tonal">Tonal label</Button>
+      <Button variant="outlined">Outlined label</Button>
+      <PrimaryButton>Primary label</PrimaryButton>
+    </>,
+  );
+
+  for (const name of ["Filled label", "Tonal label", "Outlined label", "Primary label"]) {
+    expect(getComputedStyle(screen.getByRole("button", { name }).element()).whiteSpace).toBe("nowrap");
+  }
+});
+
 test("a button reached with the keyboard shows the global focus ring: 2 px --blue with a 2 px offset", async () => {
   const screen = await render(
     <>

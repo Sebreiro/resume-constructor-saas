@@ -2,6 +2,11 @@
 
 Status: Accepted, 2026-12-30
 
+Amended by the backend's record 0007, Google sign-in through an identity port: the dev server forwards a second
+path, `/dev/google-stand-in/`, to the same backend, in development only. The backend serves the local stand-in of
+Google sign-in there, so its page opens on the app's own origin and passes the guard of the browser tests.
+`tooling/dev-server-forward.test.ts` pins the two forwarded paths.
+
 ## Context
 
 Until now the app had no backend to call. [Record 0001](0001-frontend-stack.md) therefore let the mock worker (MSW)

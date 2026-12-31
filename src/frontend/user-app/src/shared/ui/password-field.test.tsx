@@ -1,6 +1,7 @@
 import { createRef } from "react";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
+import type { Locator } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { PasswordField } from "./password-field";
 
@@ -10,6 +11,28 @@ const errorText = "Use at least 12 characters.";
 const hintText = "At least 12 characters.";
 const typedPassword = "correct horse battery staple";
 const longPassword = "a long pasted password ".repeat(20);
+
+/**
+ * What a password shown as text carries, so that the keyboard of a phone neither changes nor learns it: the name of
+ * each attribute as the page holds it, and its value.
+ */
+const shownGuards = [
+  ["autocapitalize", "none"],
+  ["autocorrect", "off"],
+  ["spellcheck", "false"],
+] as const;
+
+/**
+ * Expects a hidden password: an input of type `password` that carries none of the guards of a shown one.
+ *
+ * @param input - The password input.
+ */
+const expectHiddenWithNoGuard = async (input: Locator): Promise<void> => {
+  await expect.element(input).toHaveAttribute("type", "password");
+  for (const [name] of shownGuards) {
+    await expect.element(input).not.toHaveAttribute(name);
+  }
+};
 
 test("a password field starts hidden", async () => {
   const screen = await render(<PasswordField label={label} showLabel={showLabel} />);
@@ -35,6 +58,25 @@ test("ticking Show password makes the password readable", async () => {
   await expect.element(show).not.toBeChecked();
   await expect.element(input).toHaveAttribute("type", "password");
   await expect.element(input).toHaveValue(typedPassword);
+});
+
+test("a shown password carries the three guards against the keyboard, and a hidden one carries none", async () => {
+  const screen = await render(<PasswordField label={label} showLabel={showLabel} />);
+  const input = screen.getByLabelText(label, { exact: true });
+  const show = screen.getByRole("checkbox", { name: showLabel });
+
+  await expectHiddenWithNoGuard(input);
+
+  await userEvent.click(show);
+
+  await expect.element(input).toHaveAttribute("type", "text");
+  for (const [name, value] of shownGuards) {
+    await expect.element(input).toHaveAttribute(name, value);
+  }
+
+  await userEvent.click(show);
+
+  await expectHiddenWithNoGuard(input);
 });
 
 test("a password field has no maxLength", async () => {

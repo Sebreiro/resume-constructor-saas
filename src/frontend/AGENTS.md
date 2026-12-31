@@ -20,5 +20,6 @@ Run the app's checks from `user-app/`: `pnpm check` runs every check except the 
 adds the e2e tests on Chromium, Firefox and WebKit. The [app docs](user-app/docs/README.md) list every command.
 
 The app runs against the real backend: `pnpm dev` serves it on `http://localhost:5173` and forwards `/api/` to the
-backend, so the backend has to run too. The [README](../../README.md#start-the-product) has the steps that start
-both.
+backend, so the backend has to run too. It also forwards `/dev/google-stand-in/`, the page of the local stand-in
+for Google sign-in, which the backend serves in development only. The
+[README](../../README.md#start-the-product) has the steps that start both.

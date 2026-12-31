@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState } from "react";
 import type { ReactElement } from "react";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyAccountMock, sentAccountRequests } from "@/api";
 import type { AccountCallAnswer } from "@/api";
@@ -31,7 +31,10 @@ const laterRequest = { operation: "verifyEmail", body: laterLink } as const;
 const english = {
   title: "E-mail verification",
   checking: "Verifying your e-mail address…",
-  verified: "Your e-mail address is verified. You can sign in now.",
+  verified: [
+    "Your e-mail address is verified. You can sign in now.",
+    "If a second e-mail from us has arrived, open its link first to set your password.",
+  ].join(" "),
   linkInvalid: [
     "This link does not work: it was already used, is too old, or is incomplete.",
     "If your address is already verified, sign in. If not, ask for a new e-mail below.",
@@ -50,6 +53,10 @@ const english = {
 } as const;
 
 const spanish = {
+  verified: [
+    "Tu correo electrónico está verificado. Ya puedes iniciar sesión.",
+    "Si te llegó un segundo correo nuestro, abre primero su enlace para crear tu contraseña.",
+  ].join(" "),
   linkInvalid: [
     "Este enlace no funciona: ya se usó, es demasiado antiguo o está incompleto.",
     "Si tu correo ya está verificado, inicia sesión. Si no, pide un nuevo correo aquí abajo.",
@@ -57,6 +64,11 @@ const spanish = {
   goToSignIn: "Ir a iniciar sesión",
   sendAgain: "Volver a enviar el correo",
 } as const;
+
+/**
+ * The width of the text column of the page, in CSS pixels: the verified text is at most this wide.
+ */
+const columnPx = 560;
 
 /**
  * The space between the status block and the small form under it, in CSS pixels.
@@ -575,6 +587,32 @@ test.for([
   await expect.poll(() => opened.status.element().textContent).not.toBe(english.checking);
 
   expectLinkValuesGone(opened);
+});
+
+test("the verified text follows the language", async () => {
+  const { status } = await openPage();
+
+  await expect.element(status).toHaveTextContent(english.verified);
+
+  await setLanguage("es");
+
+  await expect.element(status).toHaveTextContent(spanish.verified);
+});
+
+test("in a wide window the verified text is at most 560 px wide and wraps", async () => {
+  onTestFinished(async () => {
+    await page.viewport(414, 896);
+  });
+  await page.viewport(1280, 800);
+  const { status } = await openPage();
+
+  await expect.element(status).toHaveTextContent(english.verified);
+  const text = status.element().getBoundingClientRect();
+  const oneLine = Number.parseFloat(getComputedStyle(status.element()).lineHeight);
+
+  expect(text.width).toBeLessThanOrEqual(columnPx);
+  expect(text.height).toBeGreaterThan(oneLine * 1.5);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
 });
 
 test("the texts of the link view follow the language", async () => {

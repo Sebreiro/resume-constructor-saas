@@ -57,8 +57,10 @@ const installGuard = async (context: BrowserContext, guard: Guard): Promise<void
  * `foreignRequests` and aborted through `context.route`, and a test that uses `page` fails after its body when any
  * such request was made, by its own context or by a context it opened with {@link openGuardedContext}. An API call
  * goes to the real backend through the app's own origin: the dev server forwards the path prefix `/api/` to the
- * backend that the browser tests start, so the call passes the guard. No mock worker runs in the page and no API
- * call is answered by a mock. Nothing may reach a third party, and the page never calls the backend at the backend's
+ * backend that the browser tests start, so the call passes the guard. It forwards the prefix
+ * `/dev/google-stand-in/` too, so the page of the local stand-in for Google sign-in opens on the app's own origin;
+ * the guard still allows that one origin only. No mock worker runs in the page and no API call is answered by a
+ * mock. Nothing may reach a third party, and the page never calls the backend at the backend's
  * own address.
  */
 export const test = base.extend<GuardFixtures>({

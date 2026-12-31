@@ -21,6 +21,12 @@ export type FormRequestOutcome<Data> =
   | { readonly kind: "failed" };
 
 /**
+ * The key of a text a form shows while its request runs, in the `account` translation files: the sending text of
+ * every form, or a text of the form's own. A form that needs another progress text adds its key here.
+ */
+export type ProgressKey = "form.sending" | "google.opening";
+
+/**
  * What {@link useFormRequest} gives a form.
  */
 export interface FormRequest {
@@ -40,7 +46,7 @@ export interface FormRequest {
   /** The two props of the form message, with every text in the active language. */
   readonly message: FormMessageProps;
 
-  /** Removes the message. A call that runs keeps running, with its sending text. */
+  /** Removes the message. A call that runs keeps running, with its progress text. */
   readonly clear: () => void;
 
   /**
@@ -118,20 +124,21 @@ export const useProblemProps = (): ((
 };
 
 /**
- * Builds the two props of the form message from the hook's state, in the active language: the sending text while a
- * call runs, the problem of a call that went wrong, or the success text of a call that went well.
+ * Builds the two props of the form message from the hook's state, in the active language: the progress text while
+ * a call runs, the problem of a call that went wrong, or the success text of a call that went well.
  *
  * @param state - The hook's state.
  * @param page - The page of the texts.
+ * @param progressKey - The key of the text shown while a call runs.
  * @returns The props of the form message; empty at rest.
  */
-const useMessage = (state: RequestState, page: AccountPage): FormMessageProps => {
+const useMessage = (state: RequestState, page: AccountPage, progressKey: ProgressKey): FormMessageProps => {
   const { t } = useTranslation("account");
   const problemProps = useProblemProps();
   const problem = toFormProblem(state.display, page);
 
   if (state.isSending) {
-    return { status: { tone: "progress", text: t("form.sending") } };
+    return { status: { tone: "progress", text: t(progressKey) } };
   }
   if (problem !== undefined) {
     return { problem: problemProps(problem, state.alertKey) };
@@ -140,24 +147,26 @@ const useMessage = (state: RequestState, page: AccountPage): FormMessageProps =>
 };
 
 /**
- * The one way an account form runs a request and shows it. While the call runs the form message holds the sending
- * text; after it, the success text the screen passed, or the problem: the text of a problem code the page knows,
- * else the shared text of the request kind, with the trace id line when the server sent a trace id. Every failure
- * gets a new alert key, so the same problem twice in a row is announced twice. A new `send` removes the message of
- * the last one. The server's field errors are in the outcome of `send` and in no state of the hook: the form shows
- * them on its fields. A field error for a field the page does not have is shown as the failed text.
+ * The one way an account form runs a request and shows it. While the call runs the form message holds the progress
+ * text, which is the sending text unless the form names one of its own; after it, the success text the screen
+ * passed, or the problem: the text of a problem code the page knows, else the shared text of the request kind, with
+ * the trace id line when the server sent a trace id. Every failure gets a new alert key, so the same problem twice
+ * in a row is announced twice. A new `send` removes the message of the last one. The server's field errors are in
+ * the outcome of `send` and in no state of the hook: the form shows them on its fields. A field error for a field
+ * the page does not have is shown as the failed text.
  *
- * The hook keeps codes only and reads every text at render, so a message follows a language change; the success
- * text is the screen's finished text and stays as it was passed. It takes a function that starts the call and never
- * a value of a field, so no password reaches its state or a message, and it shows no text of the server.
+ * The hook keeps codes and keys only and reads every text at render, so a message follows a language change; the
+ * success text is the screen's finished text and stays as it was passed. It takes a function that starts the call
+ * and never a value of a field, so no password reaches its state or a message, and it shows no text of the server.
  *
  * @param page - The page of the form, which picks the texts and names the fields a field error may belong to.
+ * @param progressKey - The key of the text shown while a call runs; the sending text when absent.
  * @returns `send`, whether a call runs, the props of the form message, `clear` and `submit`.
  */
-export const useFormRequest = (page: AccountPage): FormRequest => {
+export const useFormRequest = (page: AccountPage, progressKey: ProgressKey = "form.sending"): FormRequest => {
   const [state, setState] = useState(atRest);
   const isRunningRef = useRef(false);
-  const message = useMessage(state, page);
+  const message = useMessage(state, page, progressKey);
 
   const send: FormRequest["send"] = async (run, successText) => {
     if (isRunningRef.current) {

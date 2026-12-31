@@ -40,7 +40,10 @@ const texts = {
   signOut: "Sign out",
   sendLink: "Send the link",
   accountTitle: "Your account",
-  verified: "Your e-mail address is verified. You can sign in now.",
+  verified: [
+    "Your e-mail address is verified. You can sign in now.",
+    "If a second e-mail from us has arrived, open its link first to set your password.",
+  ].join(" "),
 } as const;
 
 const signUpPath = "/sign-up";
