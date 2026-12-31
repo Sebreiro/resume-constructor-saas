@@ -4,7 +4,6 @@ import { useTranslation } from "@/shared/i18n";
 import { Button, FormMessage, PageTitle, focusPageTitle, textLinkClassName } from "@/shared/ui";
 import styles from "./account-pages.module.css";
 import type { AccountPage } from "./form-texts";
-import ownStyles from "./sign-up-screen.module.css";
 import { useFormRequest } from "./use-form-request";
 
 /**
@@ -131,7 +130,7 @@ export const InboxView = ({ address, kind, sendAgain, onOtherAddress }: InboxVie
     <section>
       <PageTitle>{t("inbox.title")}</PageTitle>
       <p className={styles["text"]}>{t(text, { email: address })}</p>
-      <p className={ownStyles["help"]}>{t("inbox.help")}</p>
+      <p className={styles["help"]}>{t("inbox.help")}</p>
       <div className={styles["buttons"]} aria-busy={isSending}>
         <Button variant="tonal" aria-disabled={isSending} onClick={askAgain}>
           {t("inbox.sendAgain")}
