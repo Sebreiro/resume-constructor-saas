@@ -238,7 +238,7 @@ PostgreSQL in Phase 33.
   3. User signs in, closes the browser, opens it again and is still signed in.
   4. User signs out from any page, and the browser can no longer open the pages of the account.
   5. User who forgot the password gets a link by e-mail and sets a new password with it; the link works once.
-**Plans**: 27/35 plans executed
+**Plans**: 30/35 plans executed
 
 Plans:
 **Wave 1**
@@ -291,9 +291,9 @@ Plans:
 - [x] 02-27-PLAN.md — The account feature: six routes with their titles, the form helpers, the shared e-mail form and the shared test cases (wave 11)
 
 **Wave 12** *(blocked on Wave 11 completion)*
-- [ ] 02-28-PLAN.md — The sign-up and forgot-password screens with the inbox view (wave 12)
-- [ ] 02-29-PLAN.md — The sign-in and account screens (wave 12)
-- [ ] 02-30-PLAN.md — The reset-password and verify-email screens (wave 12)
+- [x] 02-28-PLAN.md — The sign-up and forgot-password screens with the inbox view (wave 12)
+- [x] 02-29-PLAN.md — The sign-in and account screens (wave 12)
+- [x] 02-30-PLAN.md — The reset-password and verify-email screens (wave 12)
 
 **Wave 13** *(blocked on Wave 12 completion)*
 - [ ] 02-31-PLAN.md — The duplication check on the merged screens; guards, the safe return address, the 401 rule and focus after a move (wave 13)
@@ -949,7 +949,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
-| 2. Accounts | 27/35 | In Progress | - |
+| 2. Accounts | 30/35 | In Progress | - |
 | 3. Google sign-in | 0/TBD | Not started | - |
 | 4. Library core | 0/TBD | Not started | - |
 | 5. Library sections | 0/TBD | Not started | - |
