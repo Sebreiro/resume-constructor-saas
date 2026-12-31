@@ -159,7 +159,7 @@ public sealed class HostSettingsTests
 
         IConfiguration settings = factory.Services.GetRequiredService<IConfiguration>();
 
-        settings[key: "App:PublicAddress"].ShouldBe(expected: "http://app.test");
+        settings[key: "App:PublicAddress"].ShouldBe(expected: "https://app.test");
         settings[key: "Mail:Adapter"].ShouldBe(expected: "LocalCatcher");
         settings[key: "Mail:SenderName"].ShouldNotBeNullOrWhiteSpace();
         settings[key: "Mail:SenderAddress"].ShouldNotBeNullOrWhiteSpace();

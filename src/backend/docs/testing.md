@@ -51,7 +51,7 @@ The helpers of an account test are in `Infrastructure/`. A test uses them and no
 does not depend on the shape of a port.
 
 - **The settings of a test host.** Every host of a `ResumeApiFactory` gets the values a test needs, in every
-  environment: the public address `http://app.test`, the local mail catcher with the sender
+  environment: the public address `https://app.test`, the local mail catcher with the sender
   `no-reply@app.test` and a mail folder of its own, a low password hash iteration count, no wait between two
   e-mails to one account, a mail poll time of one hour and rate limits that no test reaches. A test that needs
   another value sets it with `UseSetting` on a host of its own. Every client of the factory sends the request

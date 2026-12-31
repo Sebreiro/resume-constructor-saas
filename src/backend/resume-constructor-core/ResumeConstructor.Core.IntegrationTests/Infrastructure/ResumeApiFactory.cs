@@ -99,7 +99,7 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
     private const string DatabaseFolderPrefix = "resume-constructor-tests-";
     private const string MailFolderName = "mail";
 
-    private const string PublicAddress = "http://app.test";
+    private const string PublicAddress = "https://app.test";
     private const string MailAdapter = "LocalCatcher";
     private const string SenderName = "Resume Constructor";
     private const string SenderAddress = "no-reply@app.test";

@@ -91,7 +91,9 @@ service collection, of options, of hosted services and of health checks.
 - Every link of an e-mail is built by `MailLinkBuilder` from the setting `App:PublicAddress` and from nothing of
   a request: no header and no address of a request shapes a link. The account id and the token of a link stand in
   the fragment of the address, after `#`, never in the path or the query. A host whose setting is missing, or is
-  not an absolute `http` or `https` address without a path, a query and a fragment, does not start.
+  not an absolute `http` or `https` address without a path, a query and a fragment, does not start, and neither
+  does a host outside the Development environment whose address is an `http` address. `MailSettingsTests` in
+  the integration tests enforce it.
 - A host without `Mail:SenderName` or `Mail:SenderAddress`, or with a time or a count of the section `Mail` that
   is not greater than zero, does not start. Every such failure names the setting and never its value.
 - A host whose `Account:PasswordMinLength` is below one, whose `Account:PasswordMaxLength` is below the least

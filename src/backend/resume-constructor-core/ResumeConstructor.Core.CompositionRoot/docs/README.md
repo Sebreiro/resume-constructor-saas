@@ -105,8 +105,10 @@ The base file also holds two sections of the framework, `Logging` and `AllowedHo
 What a host outside the Development environment has to be given, and what it must not weaken:
 
 - `Database:Path`, the database file. The rules above say how a path is resolved.
-- `App:PublicAddress`, the address the web app is opened at: an absolute `http` or `https` address with no path,
-  no query and no fragment. The links of the e-mails are built from it and from nothing of a request.
+- `App:PublicAddress`, the address the web app is opened at: an absolute `https` address with no path, no query
+  and no fragment. The links of the e-mails are built from it and from nothing of a request. An `http` address
+  is taken in the Development environment only: the link of an e-mail opens the page that reads the token of
+  the link, and a page that comes over `http` can be changed on the way.
 - `Mail:Adapter` with `Mail:SenderName` and `Mail:SenderAddress`. The local mail catcher is the only adapter
   today, so the only name a host accepts is `LocalCatcher`, and such a host also needs `MailCatcher:Folder`. The
   catcher sends nothing over a network: it is the adapter of local runs and tests.
@@ -124,7 +126,7 @@ Which class reads a section, and what it refuses when the host starts:
 | `Account` | `AccountOptions` in Application | `PasswordMinLength` is below one, `PasswordMaxLength` is below `PasswordMinLength`, or `MailInterval` is negative |
 | `Account` | `AccountStoreOptions` in DAL | The hash iteration count, the lockout count, the lockout time or the lifetime of a link is not greater than zero |
 | `Documents` | `DocumentOptions` in Application | A version name is missing or blank |
-| `App` | `PublicAddressOptions` in Application | `PublicAddress` is missing or has another form than the one above |
+| `App` | `PublicAddressOptions` in Application | `PublicAddress` is missing, has another form than the one above, or is an `http` address outside the Development environment |
 | `Mail` | `MailOptions` in Application | A sender value is missing or blank, or a time or the count is not greater than zero |
 | `Mail:Adapter`, `MailCatcher` | `MailCatcherOptions` in the mail catcher | `Adapter` is not `LocalCatcher`, or `Folder` is missing or blank |
 

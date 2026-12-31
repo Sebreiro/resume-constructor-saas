@@ -65,6 +65,52 @@ public sealed class MailSettingsTests
     }
 
     /// <summary>
+    /// A host outside the Development environment whose public address is an <c>http</c> address does not start:
+    /// the links of its e-mails would open the app over a connection that anybody on the way can change. The
+    /// error names the setting and does not repeat the value.
+    /// </summary>
+    /// <param name="environment">The environment of the host.</param>
+    [Theory]
+    [InlineData("Production")]
+    [InlineData("Staging")]
+    public void CreateClient_HttpPublicAddressOutsideDevelopment_FailsAndNamesTheSetting(string environment)
+    {
+        using var sharedFactory = new ResumeApiFactory(environment: environment);
+        using WebApplicationFactory<Program> factory = sharedFactory.WithWebHostBuilder(
+                configuration: builder => builder.UseSetting(key: PublicAddressKey, value: HttpAddress));
+
+        OptionsValidationException exception = Should.Throw<OptionsValidationException>(
+                actual: () => factory.CreateClient());
+
+        exception.Message.ShouldContain(expected: PublicAddressKey, caseSensitivity: Case.Sensitive);
+        exception.Message.ShouldContain(expected: "https", caseSensitivity: Case.Sensitive);
+        exception.Message.ShouldNotContain(expected: HttpAddress, caseSensitivity: Case.Insensitive);
+    }
+
+    /// <summary>
+    /// A host whose public address is an <c>https</c> address starts in every environment, and a host in the
+    /// Development environment also starts with an <c>http</c> address, as the local run has.
+    /// </summary>
+    /// <param name="environment">The environment of the host.</param>
+    /// <param name="address">The value of the setting.</param>
+    [Theory]
+    [InlineData("Production", HttpsAddress)]
+    [InlineData("Staging", HttpsAddress)]
+    [InlineData("Development", HttpsAddress)]
+    [InlineData("Development", HttpAddress)]
+    public void CreateClient_PublicAddressFitForTheEnvironment_Starts(string environment, string address)
+    {
+        using var sharedFactory = new ResumeApiFactory(environment: environment);
+        using WebApplicationFactory<Program> factory = sharedFactory.WithWebHostBuilder(
+                configuration: builder => builder.UseSetting(key: PublicAddressKey, value: address));
+
+        using HttpClient client = factory.CreateClient();
+
+        IConfiguration settings = factory.Services.GetRequiredService<IConfiguration>();
+        settings[key: PublicAddressKey].ShouldBe(expected: address);
+    }
+
+    /// <summary>
     /// A host whose public address ends with a slash starts: the slash is not a path. The slash is dropped when
     /// a link is built, so the link of the e-mail a sign-up causes has one slash between the address and the
     /// page.
@@ -141,6 +187,8 @@ public sealed class MailSettingsTests
     private const string SenderAddressKey = "Mail:SenderAddress";
     private const string PollIntervalKey = "Mail:PollInterval";
 
+    private const string HttpAddress = "http://mail-links.test";
+    private const string HttpsAddress = "https://mail-links.test";
     private const string AddressWithSlash = "http://app.test/";
     private const string LinkStart = "\nhttp://app.test/verify-email#id=";
     private const string ShortPollInterval = "00:00:00.100";

@@ -87,7 +87,7 @@ public sealed class SecretLogTests
     private const string NewPassword = "Another-Password-No-002";
     private const string WrongPassword = "Not-The-Password-No-004";
     private const string Spanish = "es";
-    private const string PublicAddress = "http://app.test";
+    private const string PublicAddress = "https://app.test";
     private const string TokenOfALink = "token=";
     private const string VerifyEmailPage = "/verify-email";
     private const string ResetPasswordPage = "/reset-password";
