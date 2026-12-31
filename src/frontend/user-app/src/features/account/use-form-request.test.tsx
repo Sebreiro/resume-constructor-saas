@@ -7,7 +7,7 @@ import { FormMessage } from "@/shared/ui";
 import type { AccountPage } from "./form-texts";
 import { expectRequestProblem, requestKindCases } from "./screen-cases";
 import { useFormRequest } from "./use-form-request";
-import type { FormRequestOutcome } from "./use-form-request";
+import type { FormRequestOutcome, ProgressKey } from "./use-form-request";
 
 const sendingText = "Sending…";
 const successText = "The e-mail is on its way.";
@@ -48,6 +48,7 @@ interface ProbeState {
 
 interface ProbeProps {
   readonly page: AccountPage;
+  readonly progressKey: ProgressKey | undefined;
   readonly run: () => Promise<unknown>;
   readonly successText: string | undefined;
   readonly onOutcome: (outcome: Outcome) => void;
@@ -59,12 +60,12 @@ interface ProbeProps {
  * A form reduced to the hook: one button sends, one clears, one submits, and the page shows the form message and
  * the rest of what the hook answers.
  *
- * @param props - The page of the texts, the call, the success text, the receiver of each outcome, and the check
- * and the start of a submit.
+ * @param props - The page of the texts, the key of the progress text when the form names one, the call, the
+ * success text, the receiver of each outcome, and the check and the start of a submit.
  * @returns The three buttons, the form message and the state line.
  */
-const Probe = ({ page, run, successText: doneText, onOutcome, onCheck, onStart }: ProbeProps) => {
-  const { send, clear, submit, isSending, message } = useFormRequest(page);
+const Probe = ({ page, progressKey, run, successText: doneText, onOutcome, onCheck, onStart }: ProbeProps) => {
+  const { send, clear, submit, isSending, message } = useFormRequest(page, progressKey);
   const state: ProbeState = { isSending, alertKey: message.problem?.alertKey ?? null };
 
   return (
@@ -118,6 +119,7 @@ const heldCall = () => {
 interface ProbeOptions {
   readonly run?: () => Promise<unknown>;
   readonly page?: AccountPage;
+  readonly progressKey?: ProgressKey;
   readonly successText?: string;
 }
 
@@ -125,11 +127,12 @@ interface ProbeOptions {
  * Renders the probe and gives a test what it reads and clicks. Without a call of its own the probe sends a held
  * call, which the test ends through `call`.
  *
- * @param options - The call, the page and the success text, each when the test needs it.
+ * @param options - The call, the page, the key of the progress text and the success text, each when the test needs
+ * it.
  * @returns The page, the held call, the outcomes so far, the two clicks, and the readers of the status element, the
  * alerts, the state line and the whole text of the page.
  */
-const renderProbe = async ({ run, page = "signIn", successText: doneText }: ProbeOptions = {}) => {
+const renderProbe = async ({ run, page = "signIn", progressKey, successText: doneText }: ProbeOptions = {}) => {
   const outcomes: Outcome[] = [];
   const call = heldCall();
   const check = vi.fn<() => boolean>(() => false);
@@ -137,6 +140,7 @@ const renderProbe = async ({ run, page = "signIn", successText: doneText }: Prob
   const screen = await render(
     <Probe
       page={page}
+      progressKey={progressKey}
       run={run ?? call.run}
       successText={doneText}
       onOutcome={(outcome) => outcomes.push(outcome)}
@@ -460,4 +464,35 @@ test("the sending text and a problem follow the language", async () => {
 
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
   expect(probe.alerts()[0]).toBe(alert);
+});
+
+test("a form that names a progress text of its own shows it while its call runs", async () => {
+  const probe = await renderProbe({ progressKey: "google.opening", successText });
+
+  await probe.send();
+
+  await expect.element(probe.screen.getByRole("status")).toHaveTextContent("Opening Google…");
+  expect(probe.statusText()).toBe("Opening Google…");
+  expect(probe.state().isSending).toBe(true);
+
+  await probe.clear();
+
+  expect(probe.statusText()).toBe("Opening Google…");
+
+  probe.call.resolve(undefined);
+
+  await expect.element(probe.screen.getByRole("status")).toHaveTextContent(successText);
+});
+
+test("a progress text of the form's own follows the language", async () => {
+  const probe = await renderProbe({ progressKey: "google.opening" });
+
+  await probe.send();
+  await setLanguage("es");
+
+  await expect.element(probe.screen.getByRole("status")).toHaveTextContent("Abriendo Google…");
+
+  await setLanguage("en");
+
+  await expect.element(probe.screen.getByRole("status")).toHaveTextContent("Opening Google…");
 });
