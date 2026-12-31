@@ -143,6 +143,37 @@ public sealed class AccountStoreTests
     }
 
     /// <summary>
+    /// Values that Identity refuses make the call throw and write nothing: a password that a password validator
+    /// of the user manager refuses, which is found before the transaction opens, and an address that is no
+    /// address, which is found inside it. The message of the failure is the error codes of Identity in a fixed
+    /// sentence, so it holds neither the address nor the password.
+    /// </summary>
+    /// <param name="email">The address of the call.</param>
+    /// <param name="password">The password of the call.</param>
+    /// <param name="codes">The error codes of Identity that the failure names.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData(Email, "", "PasswordTooShort, PasswordRequiresUniqueChars")]
+    [InlineData("no-address-at-all", TestAccounts.Password, "InvalidEmail")]
+    public async Task CreateAsync_ValuesIdentityRefuses_ThrowsAndWritesNothing(
+            string email,
+            string password,
+            string codes)
+    {
+        await using ResumeApiFactory factory = CreateFactory();
+        int[] before = await CountRowsAsync(factory: factory);
+        NewAccountDto refused = NewAccount(email: email, password: password);
+
+        InvalidOperationException exception = await Should.ThrowAsync<InvalidOperationException>(
+                actual: () => CreateAsync(services: factory.Services, account: refused));
+        int[] after = await CountRowsAsync(factory: factory);
+
+        exception.Message.ShouldBe(expected: $"Identity did not make the account: {codes}.");
+        after.ShouldBe(expected: before);
+        before.ShouldBe(expected: [0, 0, 0, 0, 1]);
+    }
+
+    /// <summary>
     /// Two calls for one new address at the same moment make one account: one call answers true, the other
     /// false, none throws, and the tables hold the rows of one sign-up. A stand-in around the registered hasher
     /// holds each call until both hash, so both reach the transaction together.
@@ -218,26 +249,27 @@ public sealed class AccountStoreTests
         services.AddScoped<IPasswordHasher<StoredAccount>, GatedPasswordHasher>();
     }
 
-    private static NewAccountDto NewAccount(string email)
-    {
-        return NewAccount(
-                email: email,
-                consents:
-                [
-                    new AccountConsentDto(kind: DocumentKind.Terms, version: TermsVersion),
-                    new AccountConsentDto(kind: DocumentKind.Privacy, version: PrivacyVersion),
-                ]);
-    }
-
-    private static NewAccountDto NewAccount(string email, IReadOnlyList<AccountConsentDto> consents)
+    private static NewAccountDto NewAccount(
+            string email,
+            string password = TestAccounts.Password,
+            IReadOnlyList<AccountConsentDto>? consents = null)
     {
         return new NewAccountDto(
                 id: Guid.CreateVersion7(timestamp: _createdAt),
                 email: email,
-                password: TestAccounts.Password,
+                password: password,
                 language: Language,
                 createdAt: _createdAt,
-                consents: consents);
+                consents: consents ?? BothDocuments());
+    }
+
+    private static AccountConsentDto[] BothDocuments()
+    {
+        return
+        [
+            new AccountConsentDto(kind: DocumentKind.Terms, version: TermsVersion),
+            new AccountConsentDto(kind: DocumentKind.Privacy, version: PrivacyVersion),
+        ];
     }
 
     private static async Task<bool> CreateAsync(IServiceProvider services, NewAccountDto account)
