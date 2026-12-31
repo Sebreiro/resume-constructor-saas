@@ -323,7 +323,52 @@ Plans:
   4. User removes one way in while the other stays, and cannot remove the last one.
   5. A Google sign-in that carries the e-mail address of an existing account opens that account only when the
      written linking rule allows it, and never when the address of that account is not verified.
-**Plans**: TBD
+**Plans**: 25 plans
+
+Plans:
+**Wave 1**
+- [ ] 03-01-PLAN.md — The stand-in provider as a new project inside the backend host (wave 1)
+- [ ] 03-02-PLAN.md — The identity port, the callback's result codes, four problem codes and record 0007 (wave 1)
+- [ ] 03-03-PLAN.md — The table `account_login`, its migration and the login store (wave 1)
+- [ ] 03-04-PLAN.md — The `Google` settings, three rate limits and the values of the test hosts (wave 1)
+- [ ] 03-05-PLAN.md — Web app ground: the texts, the shared parts, the move to the provider and the forwarded path (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 03-06-PLAN.md — The OpenID Connect client as a new project, with its pinned package (wave 2)
+- [ ] 03-07-PLAN.md — An unverified account is never kept: the second password sign-up and the restart store (wave 2)
+- [ ] 03-22-PLAN.md — The trace id line everywhere the failed text shows (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 03-08-PLAN.md — The start rules, the warm-up and the health check of the client (wave 3)
+- [ ] 03-09-PLAN.md — The start route and the flow cookie (wave 3)
+- [ ] 03-10-PLAN.md — The privacy policy texts and their new version name (wave 3)
+- [ ] 03-21-PLAN.md — The stand-in's switches, the client's refusals and key rollover (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 03-11-PLAN.md — The callback and the linking rule (wave 4)
+- [ ] 03-12-PLAN.md — "Continue with Google" on the sign-in and sign-up pages (wave 4)
+- [ ] 03-25-PLAN.md — The owner's real Google values: user secrets, the root README, tests that read no machine setting (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 03-13-PLAN.md — The Google sign-up routes and the replacement of an unverified account (wave 5)
+- [ ] 03-14-PLAN.md — The result of a trip on the sign-in page; browser proof of success criterion 5 (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 03-15-PLAN.md — The ways in of an account: reading them, adding and removing the password (wave 6)
+- [ ] 03-16-PLAN.md — The consent page `/sign-up/google`; browser proofs of success criteria 1 and 2 (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 03-17-PLAN.md — Connecting and disconnecting Google on the server (wave 7)
+- [ ] 03-18-PLAN.md — The section "Ways to sign in" with the Password row; browser proof of the password half of criterion 3 (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 03-19-PLAN.md — The Google row and the result of a connect; browser proofs of success criteria 3 and 4 (wave 8)
+- [ ] 03-23-PLAN.md — No secret in the log of the Google flows; the password routes for a Google-only account (wave 8)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 03-20-PLAN.md — Every document read against the code of the phase (wave 9)
+- [ ] 03-24-PLAN.md — Browser proofs of the keyboard rules of the phase (wave 9)
+
 **UI hint**: yes
 
 ### Phase 4: Library core
