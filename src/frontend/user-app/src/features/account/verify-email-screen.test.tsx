@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState } from "react";
 import type { ReactElement } from "react";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyAccountMock, sentAccountRequests } from "@/api";
 import type { AccountCallAnswer } from "@/api";
@@ -578,9 +578,6 @@ test.for([
 });
 
 test("the texts of the link view follow the language", async () => {
-  onTestFinished(() => {
-    window.localStorage.clear();
-  });
   const { screen, blockAlert } = await openSmallForm();
 
   await setLanguage("es");

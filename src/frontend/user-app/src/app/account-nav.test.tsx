@@ -240,7 +240,6 @@ test.for((["en", "es"] as const).flatMap((language) => bothSessions.map((session
   "at 320 px the header wraps and the page does not scroll sideways: $language, $session",
   async ({ language, session }) => {
     onTestFinished(async () => {
-      window.localStorage.clear();
       await page.viewport(414, 896);
     });
     await page.viewport(320, 700);
@@ -265,9 +264,6 @@ test.for((["en", "es"] as const).flatMap((language) => bothSessions.map((session
 );
 
 test.for(bothSessions)("the header texts are Spanish in the Spanish interface: %s", async (session) => {
-  onTestFinished(() => {
-    window.localStorage.clear();
-  });
   await setLanguage("es");
   await openHeader("/", session);
   await expect.element(nav).toBeVisible();

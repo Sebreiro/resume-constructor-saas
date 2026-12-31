@@ -1,4 +1,4 @@
-import { afterEach, expect, onTestFinished, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render, renderHook } from "vitest-browser-react";
 import { I18nProvider, languages, setLanguage, useTranslation } from "@/shared/i18n";
@@ -34,10 +34,6 @@ const white = "rgb(255, 255, 255)";
 const line = "rgb(225, 228, 233)";
 const muted = "rgb(85, 93, 104)";
 const bright = "rgb(15, 20, 25)";
-
-afterEach(() => {
-  window.localStorage.clear();
-});
 
 /**
  * Reads the texts of the documents through the hook the screens read them with, so a test copies no sentence of

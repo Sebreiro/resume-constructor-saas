@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { I18nProvider, setLanguage } from "@/shared/i18n";
@@ -226,9 +226,6 @@ test.for(["Failed request", "No outcome"] as const)("showRefused changes nothing
 });
 
 test("a line follows the language", async () => {
-  onTestFinished(() => {
-    window.localStorage.clear();
-  });
   const { email, button } = await renderProbe();
   await button("Show both").click();
 

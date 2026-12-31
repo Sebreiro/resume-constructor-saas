@@ -304,9 +304,6 @@ test("signed out: the title only", async () => {
 });
 
 test("the page shows its texts in Spanish too", async () => {
-  onTestFinished(() => {
-    window.localStorage.clear();
-  });
   const spanishFailedText = "El servidor no pudo responder. Vuelve a intentarlo.";
   const { screen, queryClient } = await renderFailed();
   await applyAccountMock({ session: "loading" });

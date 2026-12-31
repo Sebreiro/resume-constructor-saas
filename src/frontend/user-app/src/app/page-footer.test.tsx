@@ -135,7 +135,6 @@ test("the footer marks the open document", async () => {
 
 test("the footer has no horizontal scroll bar at 320 px in Spanish", async () => {
   onTestFinished(async () => {
-    window.localStorage.clear();
     await page.viewport(414, 896);
   });
   await page.viewport(narrowWidth, 700);

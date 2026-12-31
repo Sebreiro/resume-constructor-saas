@@ -1,4 +1,4 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { expect, test, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { ApiHttpError } from "@/api";
 import type { ApiFieldError, ProblemCode } from "@/api";
@@ -8,10 +8,6 @@ import type { AccountPage } from "./form-texts";
 import { expectRequestProblem, requestKindCases } from "./screen-cases";
 import { useFormRequest } from "./use-form-request";
 import type { FormRequestOutcome } from "./use-form-request";
-
-afterEach(() => {
-  window.localStorage.clear();
-});
 
 const sendingText = "Sending…";
 const successText = "The e-mail is on its way.";

@@ -324,9 +324,6 @@ test("a good form sends one request: the trimmed address, the password as typed,
 });
 
 test("the Spanish interface sends the language es", async () => {
-  onTestFinished(() => {
-    window.localStorage.clear();
-  });
   const parts = await renderSignUp();
   const { screen } = parts;
 
@@ -535,7 +532,6 @@ test("at a width of 320 px, in both languages, the page has no horizontal scroll
   await page.viewport(narrowWidth, 700);
   onTestFinished(async () => {
     await page.viewport(414, 896);
-    window.localStorage.clear();
   });
   const { screen, button, form } = await renderSignUp();
 
