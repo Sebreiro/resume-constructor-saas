@@ -61,6 +61,30 @@ internal sealed class OutboxStore : IOutboxStore
         return taken == 1;
     }
 
+    /// <inheritdoc />
+    public Task<int> ReleaseExpiredAsync(DateTimeOffset takenAtOrBefore, CancellationToken cancellationToken)
+    {
+        return Task.FromResult(result: 0);
+    }
+
+    /// <inheritdoc />
+    public Task DeleteAsync(Guid id, CancellationToken cancellationToken)
+    {
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task RescheduleAsync(Guid id, DateTimeOffset dueAt, CancellationToken cancellationToken)
+    {
+        return Task.CompletedTask;
+    }
+
+    /// <inheritdoc />
+    public Task ParkAsync(Guid id, CancellationToken cancellationToken)
+    {
+        return Task.CompletedTask;
+    }
+
     private readonly IDbContextFactory<ResumeDbContext> _contexts;
 
     private static OutboxMessageDto ToDto(OutboxMessage message)

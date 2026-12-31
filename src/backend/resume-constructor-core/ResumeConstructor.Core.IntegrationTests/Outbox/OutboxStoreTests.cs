@@ -16,9 +16,10 @@ namespace ResumeConstructor.Core.IntegrationTests.Outbox;
 
 /// <summary>
 /// Proofs of the queue port <see cref="IOutboxStore"/> on the database of a test host: which rows are due and in
-/// which order, and that a row is taken by exactly one caller. A test makes its account as a stored row and its
-/// queue rows through a context of the host, calls no route, and asserts only on the rows it added, by id. Every
-/// moment of the tests lies far in the future, so nothing that reads the real clock finds a row of a test due.
+/// which order, that a row is taken by exactly one caller, that a row taken too long ago is given back, and that a
+/// taken row is rescheduled, parked or deleted. A test makes its account as a stored row and its queue rows
+/// through a context of the host, calls no route, and asserts only on the rows it added, by id. Every moment of
+/// the tests lies far in the future, so nothing that reads the real clock finds a row of a test due.
 /// </summary>
 public sealed class OutboxStoreTests
 {
@@ -206,6 +207,198 @@ public sealed class OutboxStoreTests
         stored.Attempts.ShouldBe(expected: 1);
     }
 
+    /// <summary>
+    /// A row that was taken before the given moment is given back: the answer is one, and the row is pending, has
+    /// no taken time, is due at the moment and keeps its one attempt, so a search at the moment finds it.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task ReleaseExpiredAsync_RowTakenAtOrBeforeTheMoment_IsPendingAgain()
+    {
+        await using var factory = new ResumeApiFactory();
+        Guid accountId = await TestAccounts.AddStoredAsync(factory: factory, email: Email);
+        OutboxMessage message = NewMessage(accountId: accountId, dueAt: _now.AddHours(hours: -1));
+        await AddAsync(factory: factory, message);
+        IOutboxStore store = StoreOf(factory: factory);
+        await TakeAsync(store: store, id: message.Id, now: _now);
+        DateTimeOffset moment = _now.AddMinutes(minutes: 10);
+
+        int released = await store.ReleaseExpiredAsync(
+                takenAtOrBefore: moment,
+                cancellationToken: TestContext.Current.CancellationToken);
+
+        released.ShouldBe(expected: 1);
+        OutboxMessage stored = await ReadAsync(factory: factory, id: message.Id);
+        stored.State.ShouldBe(expected: OutboxState.Pending);
+        stored.TakenAt.ShouldBeNull();
+        stored.DueAt.ShouldBe(expected: moment);
+        stored.Attempts.ShouldBe(expected: 1);
+        IReadOnlyList<OutboxMessageDto> due = await store.FindDueAsync(
+                now: moment,
+                count: 10,
+                cancellationToken: TestContext.Current.CancellationToken);
+        OutboxMessageDto found = due.ShouldHaveSingleItem();
+        found.Id.ShouldBe(expected: message.Id);
+        found.Attempts.ShouldBe(expected: 1);
+    }
+
+    /// <summary>
+    /// Of two taken rows, one taken exactly at the given moment and one taken a second later, only the first is
+    /// given back: the answer is one, and the later row stays taken with its taken time, its due time and its
+    /// one attempt.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task ReleaseExpiredAsync_RowTakenLater_StaysTaken()
+    {
+        await using var factory = new ResumeApiFactory();
+        Guid accountId = await TestAccounts.AddStoredAsync(factory: factory, email: Email);
+        DateTimeOffset dueAt = _now.AddHours(hours: -1);
+        OutboxMessage atTheMoment = NewMessage(accountId: accountId, dueAt: dueAt);
+        OutboxMessage later = NewMessage(accountId: accountId, dueAt: dueAt);
+        await AddAsync(factory: factory, atTheMoment, later);
+        IOutboxStore store = StoreOf(factory: factory);
+        DateTimeOffset laterTakenAt = _now.AddSeconds(seconds: 1);
+        await TakeAsync(store: store, id: atTheMoment.Id, now: _now);
+        await TakeAsync(store: store, id: later.Id, now: laterTakenAt);
+
+        int released = await store.ReleaseExpiredAsync(
+                takenAtOrBefore: _now,
+                cancellationToken: TestContext.Current.CancellationToken);
+
+        released.ShouldBe(expected: 1);
+        OutboxMessage givenBack = await ReadAsync(factory: factory, id: atTheMoment.Id);
+        givenBack.State.ShouldBe(expected: OutboxState.Pending);
+        OutboxMessage stored = await ReadAsync(factory: factory, id: later.Id);
+        stored.State.ShouldBe(expected: OutboxState.Taken);
+        stored.TakenAt.ShouldBe(expected: laterTakenAt);
+        stored.DueAt.ShouldBe(expected: dueAt);
+        stored.Attempts.ShouldBe(expected: 1);
+    }
+
+    /// <summary>
+    /// A taken row that is rescheduled is pending with the new due time, has no taken time and keeps its one
+    /// attempt. A search one tick before the new due time does not find it, and a search at that time does.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task RescheduleAsync_TakenRow_IsPendingWithTheNewDueTime()
+    {
+        await using var factory = new ResumeApiFactory();
+        Guid accountId = await TestAccounts.AddStoredAsync(factory: factory, email: Email);
+        OutboxMessage message = NewMessage(accountId: accountId, dueAt: _now.AddHours(hours: -1));
+        await AddAsync(factory: factory, message);
+        IOutboxStore store = StoreOf(factory: factory);
+        await TakeAsync(store: store, id: message.Id, now: _now);
+        DateTimeOffset dueAt = _now.AddMinutes(minutes: 10);
+
+        await store.RescheduleAsync(
+                id: message.Id,
+                dueAt: dueAt,
+                cancellationToken: TestContext.Current.CancellationToken);
+
+        OutboxMessage stored = await ReadAsync(factory: factory, id: message.Id);
+        stored.State.ShouldBe(expected: OutboxState.Pending);
+        stored.DueAt.ShouldBe(expected: dueAt);
+        stored.TakenAt.ShouldBeNull();
+        stored.Attempts.ShouldBe(expected: 1);
+        Guid[] dueBefore = await FindDueIdsAsync(store: store, now: dueAt.AddTicks(ticks: -1));
+        Guid[] dueAtTheTime = await FindDueIdsAsync(store: store, now: dueAt);
+        Guid[] expected = [message.Id];
+        dueBefore.ShouldBeEmpty();
+        dueAtTheTime.ShouldBe(expected: expected);
+    }
+
+    /// <summary>
+    /// A taken row that is parked is never due again: a hundred years later a search leaves it out, taking it
+    /// answers false, giving back the expired rows does not count it and rescheduling it changes nothing. It
+    /// keeps its taken time and its one attempt. Parking changes only a taken row: a pending row that is parked
+    /// stays pending and is found by the search.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task ParkAsync_TakenRow_IsNeverDueAgain()
+    {
+        await using var factory = new ResumeApiFactory();
+        Guid accountId = await TestAccounts.AddStoredAsync(factory: factory, email: Email);
+        OutboxMessage message = NewMessage(accountId: accountId, dueAt: _now.AddHours(hours: -1));
+        OutboxMessage pending = NewMessage(accountId: accountId, dueAt: _now.AddHours(hours: -1));
+        await AddAsync(factory: factory, message, pending);
+        IOutboxStore store = StoreOf(factory: factory);
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        await TakeAsync(store: store, id: message.Id, now: _now);
+        DateTimeOffset farLater = _now.AddYears(years: 100);
+
+        await store.ParkAsync(id: message.Id, cancellationToken: cancellationToken);
+        await store.ParkAsync(id: pending.Id, cancellationToken: cancellationToken);
+
+        Guid[] due = await FindDueIdsAsync(store: store, now: farLater);
+        bool took = await store.TryTakeAsync(id: message.Id, now: farLater, cancellationToken: cancellationToken);
+        int released = await store.ReleaseExpiredAsync(
+                takenAtOrBefore: farLater,
+                cancellationToken: cancellationToken);
+        await store.RescheduleAsync(id: message.Id, dueAt: _now, cancellationToken: cancellationToken);
+        Guid[] expected = [pending.Id];
+        due.ShouldBe(expected: expected);
+        took.ShouldBeFalse();
+        released.ShouldBe(expected: 0);
+        OutboxMessage stored = await ReadAsync(factory: factory, id: message.Id);
+        stored.State.ShouldBe(expected: OutboxState.Parked);
+        stored.TakenAt.ShouldBe(expected: _now);
+        stored.Attempts.ShouldBe(expected: 1);
+    }
+
+    /// <summary>
+    /// Deleting a taken row removes it from the table, and the other row of the table stays.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task DeleteAsync_TakenRow_RemovesIt()
+    {
+        await using var factory = new ResumeApiFactory();
+        Guid accountId = await TestAccounts.AddStoredAsync(factory: factory, email: Email);
+        OutboxMessage sent = NewMessage(accountId: accountId, dueAt: _now.AddHours(hours: -1));
+        OutboxMessage other = NewMessage(accountId: accountId, dueAt: _now.AddHours(hours: -1));
+        await AddAsync(factory: factory, sent, other);
+        IOutboxStore store = StoreOf(factory: factory);
+        await TakeAsync(store: store, id: sent.Id, now: _now);
+
+        await store.DeleteAsync(id: sent.Id, cancellationToken: TestContext.Current.CancellationToken);
+
+        Guid[] expected = [other.Id];
+        Guid[] stored = await ReadIdsAsync(factory: factory);
+        stored.ShouldBe(expected: expected);
+    }
+
+    /// <summary>
+    /// Deleting a row that is not there completes without an error and changes nothing. The test deletes a row
+    /// that was deleted a moment before, as a second sender of the same e-mail does, and a row that never was:
+    /// the other row of the table stays as it was, pending, with no attempt.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task DeleteAsync_MissingRow_DoesNothing()
+    {
+        await using var factory = new ResumeApiFactory();
+        Guid accountId = await TestAccounts.AddStoredAsync(factory: factory, email: Email);
+        OutboxMessage sent = NewMessage(accountId: accountId, dueAt: _now.AddHours(hours: -1));
+        OutboxMessage other = NewMessage(accountId: accountId, dueAt: _now.AddHours(hours: -1));
+        await AddAsync(factory: factory, sent, other);
+        IOutboxStore store = StoreOf(factory: factory);
+        CancellationToken cancellationToken = TestContext.Current.CancellationToken;
+        await store.DeleteAsync(id: sent.Id, cancellationToken: cancellationToken);
+
+        await store.DeleteAsync(id: sent.Id, cancellationToken: cancellationToken);
+        await store.DeleteAsync(id: IdAt(moment: _now.AddDays(days: 1)), cancellationToken: cancellationToken);
+
+        Guid[] expected = [other.Id];
+        Guid[] ids = await ReadIdsAsync(factory: factory);
+        ids.ShouldBe(expected: expected);
+        OutboxMessage stored = await ReadAsync(factory: factory, id: other.Id);
+        stored.State.ShouldBe(expected: OutboxState.Pending);
+        stored.Attempts.ShouldBe(expected: 0);
+    }
+
     private const string Email = "queue.owner@example.test";
 
     private const int Callers = 8;
@@ -270,6 +463,24 @@ public sealed class OutboxStoreTests
         return [.. messages.Select(selector: message => message.Id)];
     }
 
+    private static async Task TakeAsync(IOutboxStore store, Guid id, DateTimeOffset now)
+    {
+        bool took = await store.TryTakeAsync(
+                id: id,
+                now: now,
+                cancellationToken: TestContext.Current.CancellationToken);
+        took.ShouldBeTrue();
+    }
+
+    private static async Task<Guid[]> FindDueIdsAsync(IOutboxStore store, DateTimeOffset now)
+    {
+        IReadOnlyList<OutboxMessageDto> due = await store.FindDueAsync(
+                now: now,
+                count: 10,
+                cancellationToken: TestContext.Current.CancellationToken);
+        return IdsOf(messages: due);
+    }
+
     private static async Task<bool> TakeAfterAsync(
             IOutboxStore store,
             Task start,
@@ -300,6 +511,14 @@ public sealed class OutboxStoreTests
         return await context.Set<OutboxMessage>().AsNoTracking().SingleAsync(
                 predicate: message => message.Id == id,
                 cancellationToken: TestContext.Current.CancellationToken);
+    }
+
+    private static async Task<Guid[]> ReadIdsAsync(ResumeApiFactory factory)
+    {
+        await using ResumeDbContext context = await CreateContextAsync(factory: factory);
+        return await context.Set<OutboxMessage>()
+                .Select(selector: message => message.Id)
+                .ToArrayAsync(cancellationToken: TestContext.Current.CancellationToken);
     }
 
     private static async Task SetStateAsync(ResumeApiFactory factory, Guid id, OutboxState state)
