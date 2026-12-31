@@ -1,4 +1,5 @@
 import type { SetupWorker } from "msw/browser";
+import type { AccountMock, SentAccountRequest } from "./account-mock-scenarios";
 import { createMockScenarioHandler, releaseHeldRequests } from "./mock-scenarios";
 import type { MockScenarioName } from "./mock-scenarios";
 
@@ -80,6 +81,20 @@ export const applyMockScenario = async (name: MockScenarioName): Promise<void> =
   const worker = workerOrThrow();
   worker.use(await createMockScenarioHandler(name));
 };
+
+/**
+ * For component tests only. Puts an account mock in place. Not built yet: it does nothing.
+ *
+ * @returns A settled promise.
+ */
+export const applyAccountMock: (mock: AccountMock) => Promise<void> = () => Promise.resolve();
+
+/**
+ * For component tests only. Lists the account calls the app sent. Not built yet: the list is empty.
+ *
+ * @returns An empty list.
+ */
+export const sentAccountRequests = (): readonly SentAccountRequest[] => [];
 
 /**
  * For component tests only. Drops every applied scenario, so the running mock worker answers with the `ready`
