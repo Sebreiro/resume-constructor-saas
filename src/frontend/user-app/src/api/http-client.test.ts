@@ -1,5 +1,6 @@
 import { afterEach, expect, test, vi } from "vitest";
 import { ApiHttpError, ApiNetworkError, ApiTimeoutError, ApiValidationError } from "./errors";
+import { signUp } from "./generated/endpoints/account/account";
 import { ServiceStatusResponseDto } from "./generated/model/service-status-response-dto.zod";
 import { createHttpClient, httpClient } from "./http-client";
 import { applyMockScenario } from "./mock-worker";
@@ -11,6 +12,29 @@ import type { Transport } from "./transport";
 const statusUrl = "/api/service-status";
 
 const statusOptions = { method: "GET", schema: ServiceStatusResponseDto };
+
+const signUpRequest = {
+  email: "ada@example.test",
+  password: "a password of the test",
+  acceptsDocuments: true,
+  termsVersion: "2026-12-draft",
+  privacyVersion: "2026-12-draft",
+  language: "en",
+};
+
+const problemTraceId = "00-mock-trace-01";
+
+const validationProblem = {
+  type: "https://tools.ietf.org/html/rfc9110#section-15.5.1",
+  title: "Bad Request",
+  status: 400,
+  code: "ValidationFailed",
+  errors: [
+    { field: "password", code: "TooShort", limit: 12 },
+    { field: "email", code: "Required" },
+  ],
+  traceId: problemTraceId,
+} as const;
 
 /**
  * Builds a transport that answers every request with one fixed response and records the requests it received.
@@ -41,6 +65,20 @@ const rejectionOf = async (promise: Promise<unknown>): Promise<unknown> => {
     return error;
   }
   throw new Error("The promise resolved, but the test expected it to reject.");
+};
+
+/**
+ * Sends the status request to a server that answers 400 with one JSON body, and returns the rejection reason.
+ *
+ * @param body - The value the server answers with, written as JSON.
+ * @returns The rejection reason.
+ */
+const rejectionOfAnswer = (body: unknown): Promise<unknown> => {
+  const { send } = answering(JSON.stringify(body), {
+    status: 400,
+    headers: { "Content-Type": "application/problem+json" },
+  });
+  return rejectionOf(createHttpClient(send)(statusUrl, statusOptions));
 };
 
 /**
@@ -202,6 +240,54 @@ test("an error status without a problem-details body throws ApiHttpError without
 
   expect(first).toMatchObject({ status: 502, problem: undefined, traceId: undefined });
   expect(second).toMatchObject({ status: 400, problem: undefined, traceId: undefined });
+});
+
+test("a call with an empty answer type-checks and resolves to undefined", async () => {
+  const server = fetchInTurn([() => new Response(null, { status: 204 })]);
+  vi.stubGlobal("fetch", server.fetch);
+
+  await expect(signUp(signUpRequest)).resolves.toBeUndefined();
+  expect(server.requests).toHaveLength(1);
+  expect(server.requests[0]?.method).toBe("POST");
+});
+
+test("a problem with a code the app does not know keeps its trace id", async () => {
+  const error = await rejectionOfAnswer({
+    ...validationProblem,
+    code: "CodeOfALaterVersion",
+    errors: [{ field: "email", code: "RuleOfALaterVersion" }],
+  });
+
+  expect(error).toBeInstanceOf(ApiHttpError);
+  expect(error).toMatchObject({ status: 400, traceId: problemTraceId, problem: { traceId: problemTraceId } });
+  expect(error).not.toHaveProperty("problem.code");
+  expect(error).not.toHaveProperty("problem.errors");
+  expect(toRequestDisplayState(error)).toStrictEqual({ kind: "failed", traceId: problemTraceId });
+});
+
+test("a problem with a known code and field errors is read", async () => {
+  const error = await rejectionOfAnswer(validationProblem);
+
+  expect(error).toBeInstanceOf(ApiHttpError);
+  expect(error).toMatchObject({
+    status: 400,
+    traceId: problemTraceId,
+    problem: { code: validationProblem.code, errors: validationProblem.errors },
+  });
+});
+
+test("a body that is no problem at all gives no problem", async () => {
+  const wrongMember = await rejectionOfAnswer({ ...validationProblem, title: 5 });
+  const wrongMemberAndCode = await rejectionOfAnswer({
+    title: 5,
+    code: "CodeOfALaterVersion",
+    traceId: problemTraceId,
+  });
+  const notAnObject = await rejectionOfAnswer([validationProblem]);
+
+  expect(wrongMember).toMatchObject({ status: 400, problem: undefined, traceId: undefined });
+  expect(wrongMemberAndCode).toMatchObject({ status: 400, problem: undefined, traceId: undefined });
+  expect(notAnObject).toMatchObject({ status: 400, problem: undefined, traceId: undefined });
 });
 
 test("a network error throws ApiNetworkError", async () => {
