@@ -922,27 +922,29 @@ Locally the browser tests run on Chromium and WebKit; Firefox runs in CI (M10: F
 | A7 | The dates given for the library's API changes | State of the Art | None for the plan |
 | A8 | A minimal API route handler outside `/api` enters the served OpenAPI document unless excluded (the health route is mapped another way and has no API description) | Pattern 3, Pitfall 10 | The contract tests fail at once if it is wrong the other way; `.ExcludeFromDescription()` is harmless when not needed |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
-1. **The transitive pin is 23 days old.**
+Each question is settled by the run default below, recorded in `.planning/QUESTIONS.md` and built by a plan.
+
+1. **The transitive pin is 23 days old.** RESOLVED: row 74 of `.planning/QUESTIONS.md`.
    - What we know: `Microsoft.Bcl.Cryptography 10.0.16` (2026-12-08) is the only version of the 10.0 line without the advisory; it is a servicing release of the same line as the repository's other `[10.0.16]` pins.
    - What's unclear: whether the age rule is meant to hold for a security fix of a framework package.
    - Recommendation (the run's default): take the pin, because an open high advisory is the worse of the two, and list it in `.planning/QUESTIONS.md`. The same version number is already trusted for EF Core, Identity and Data Protection.
 
-2. **The callback outside the published document.**
+2. **The callback outside the published document.** RESOLVED: row 75 of `.planning/QUESTIONS.md`.
    - What we know: the decision lists the callback among the new routes and says the contract builds on them; the test of the published document requires a success answer for every operation; the app never calls the callback.
    - What's unclear: whether the owner wants the route visible in `contract/api.json`.
    - Recommendation (the run's default): exclude it, keep its route and its result codes as constants of `API.Abstractions`, state it in record 0007. The other way would need a declared `302` and a changed test rule, which the repository's "never weaken a check" speaks against.
 
-3. **A second sign-up inside the mail interval (Pitfall 8).**
+3. **A second sign-up inside the mail interval (Pitfall 8).** RESOLVED: row 76 of `.planning/QUESTIONS.md`.
    - What we know: as written, the stamp is renewed and no e-mail goes out, so the first link is dead until a resend.
    - What's unclear: whether the owner prefers the earlier link to stay alive inside the interval (safe as well, because the password is removed and a verification then queues the reset e-mail).
    - Recommendation (the run's default): build the decision as written, pin the consequence with a test, list it in `.planning/QUESTIONS.md`.
 
-4. **The form of `iss` and PKCE at the real Google (A3).**
+4. **The form of `iss` and PKCE at the real Google (A3).** RESOLVED: row 77 of `.planning/QUESTIONS.md`.
    - Recommendation: accept both documented issuer forms now; Phase 34 proves the rest.
 
-5. **The start route when the provider cannot be reached.**
+5. **The start route when the provider cannot be reached.** RESOLVED: row 78 of `.planning/QUESTIONS.md`.
    - What we know: no decision names its answer; the callback's failures are covered by the code "failed".
    - Recommendation (the run's default): `503` without a code, the app's general failure text, one warning in the log; a `non-critical` check already shows the state.
 

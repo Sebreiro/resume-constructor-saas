@@ -366,8 +366,10 @@ Plans:
 - [ ] 03-23-PLAN.md — No secret in the log of the Google flows; the password routes for a Google-only account (wave 8)
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 03-20-PLAN.md — Every document read against the code of the phase (wave 9)
 - [ ] 03-24-PLAN.md — Browser proofs of the keyboard rules of the phase (wave 9)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 03-20-PLAN.md — Every document read against the code of the phase (wave 10)
 
 **UI hint**: yes
 
