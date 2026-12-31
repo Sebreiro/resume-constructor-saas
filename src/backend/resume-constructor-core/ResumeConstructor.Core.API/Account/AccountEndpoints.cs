@@ -1,0 +1,22 @@
+using Microsoft.AspNetCore.Routing;
+
+namespace ResumeConstructor.Core.API.Account;
+
+/// <summary>Maps the routes of the account, which sit under <c>/api/account/</c>.</summary>
+internal static class AccountEndpoints
+{
+    /// <summary>
+    /// The tag of every account operation in the published contract. A client generator names its files after
+    /// it, so the account routes share one tag.
+    /// </summary>
+    internal const string Tag = "account";
+
+    /// <summary>Maps the routes of the account: the sign-up route.</summary>
+    /// <param name="app">The route builder to map the routes on.</param>
+    /// <returns>The same route builder, so that calls can be chained.</returns>
+    internal static IEndpointRouteBuilder MapAccount(this IEndpointRouteBuilder app)
+    {
+        SignUpEndpoint.Map(app: app);
+        return app;
+    }
+}

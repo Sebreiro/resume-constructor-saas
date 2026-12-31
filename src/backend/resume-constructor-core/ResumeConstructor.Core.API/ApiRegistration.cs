@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.HttpLogging;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ResumeConstructor.Core.API.Abstractions;
+using ResumeConstructor.Core.API.Account;
 using ResumeConstructor.Core.API.Health;
 using ResumeConstructor.Core.API.Json;
 using ResumeConstructor.Core.API.OpenApi;
@@ -45,7 +46,8 @@ public static class ApiRegistration
     /// <see cref="HealthResponseWriter"/>, decides the overall status and the status code from the status and the
     /// tags of each check: 200 for Healthy and Degraded and 503 for Unhealthy. The options here set no status
     /// code of their own. The service status endpoint at
-    /// <see cref="ApiRoutes.ServiceStatus"/> answers 200 with the readiness of the service. The OpenAPI document
+    /// <see cref="ApiRoutes.ServiceStatus"/> answers 200 with the readiness of the service. The account routes
+    /// under <c>/api/account/</c> are mapped by <see cref="AccountEndpoints.MapAccount"/>. The OpenAPI document
     /// of the product routes is served at <c>/openapi/v1.json</c> in the Development environment only; in any
     /// other environment that address is an unknown path.
     /// </summary>
@@ -64,6 +66,7 @@ public static class ApiRegistration
                 .WithName(endpointName: ServiceStatusEndpoint.OperationName)
                 .WithTags(ServiceStatusEndpoint.Tag)
                 .ProducesProblem(statusCode: StatusCodes.Status500InternalServerError);
+        app.MapAccount();
         if (app.Environment.IsDevelopment())
         {
             app.MapOpenApi();

@@ -13,4 +13,45 @@ public static class ApiRoutes
     /// database: the database opens and every migration is applied.
     /// </summary>
     public const string ServiceStatus = "/api/service-status";
+
+    /// <summary>
+    /// The route of the sign-up endpoint, which makes an account from an e-mail address and a password.
+    /// </summary>
+    public const string AccountSignUp = "/api/account/sign-up";
+
+    /// <summary>
+    /// The route of the endpoint that verifies the e-mail address of an account with the token of a verification
+    /// link.
+    /// </summary>
+    public const string AccountVerifyEmail = "/api/account/verify-email";
+
+    /// <summary>The route of the endpoint that sends the verification e-mail of an account again.</summary>
+    public const string AccountResendVerification = "/api/account/resend-verification";
+
+    /// <summary>
+    /// The route of the sign-in endpoint, which starts a session from an e-mail address and a password.
+    /// </summary>
+    public const string AccountSignIn = "/api/account/sign-in";
+
+    /// <summary>The route of the sign-out endpoint, which ends the session of the browser that calls it.</summary>
+    public const string AccountSignOut = "/api/account/sign-out";
+
+    /// <summary>
+    /// The route of the session endpoint, which tells whether the caller is signed in and, when signed in, the
+    /// e-mail address and the language of the account.
+    /// </summary>
+    public const string AccountSession = "/api/account/session";
+
+    /// <summary>
+    /// The route of the endpoint that sends the e-mail with a reset link to a user who forgot the password.
+    /// </summary>
+    public const string AccountForgotPassword = "/api/account/forgot-password";
+
+    /// <summary>
+    /// The route of the endpoint that sets a new password of an account with the token of a reset link.
+    /// </summary>
+    public const string AccountResetPassword = "/api/account/reset-password";
+
+    /// <summary>The route of the endpoint that changes the interface language of the signed-in account.</summary>
+    public const string AccountLanguage = "/api/account/language";
 }
