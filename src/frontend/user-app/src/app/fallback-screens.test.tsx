@@ -1,9 +1,10 @@
+import { QueryClientProvider } from "@tanstack/react-query";
 import {
-  RouterProvider,
   createMemoryHistory,
   createRootRoute,
   createRoute,
   createRouter,
+  RouterProvider,
 } from "@tanstack/react-router";
 import { afterEach, expect, test } from "vitest";
 import { page } from "vitest/browser";
@@ -11,6 +12,7 @@ import { render } from "vitest-browser-react";
 import { I18nProvider, setLanguage } from "@/shared/i18n";
 import { App } from "./app";
 import { ErrorScreen, NotFoundScreen } from "./fallback-screens";
+import { queryClient } from "./query-client";
 import { RootLayout } from "./root-layout";
 import { router } from "./router";
 
@@ -54,7 +56,8 @@ const BrokenScreen = () => {
 
 /**
  * Renders a router with the app's root layout whose one screen, at `/`, fails to render, and with the error screen
- * the app's router uses.
+ * the app's router uses. The header of the root layout reads the session, so the router is inside the app's query
+ * client.
  *
  * @returns The locator of the `main` landmark.
  */
@@ -67,9 +70,11 @@ const renderBrokenScreen = async () => {
     defaultErrorComponent: ErrorScreen,
   });
   const screen = await render(
-    <I18nProvider>
-      <RouterProvider router={brokenRouter} />
-    </I18nProvider>,
+    <QueryClientProvider client={queryClient}>
+      <I18nProvider>
+        <RouterProvider router={brokenRouter} />
+      </I18nProvider>
+    </QueryClientProvider>,
   );
   return screen.getByRole("main");
 };

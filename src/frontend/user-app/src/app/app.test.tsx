@@ -125,7 +125,8 @@ test("a banner above main holds the product name and the language select while t
   expect(banner.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(
     main.element().getBoundingClientRect().top,
   );
-  expect(banner.element().querySelector("h1, h2, h3, h4, h5, h6, a")).toBeNull();
+  expect(banner.element().querySelector("h1, h2, h3, h4, h5, h6")).toBeNull();
+  expect([name.element().tagName, name.element().getAttribute("href")]).toEqual(["A", "/"]);
 });
 
 test("the header is a quiet bar: full width, not sticky, with the product name in 15 px bold on one line", async () => {
@@ -156,9 +157,10 @@ test("choosing Español in the header changes the screen title and the select la
   expect([window.location.href, router.state.location.href]).toEqual([address, "/"]);
 });
 
-test("at 320 px the header wraps in both languages, with the product name on one line and no scroll", async () => {
+test("at 320 px the header with no account items wraps in both languages, with no scroll", async () => {
   onTestFinished(() => page.viewport(414, 896));
   await page.viewport(320, 700);
+  await applyAccountMock({ session: "loading" });
   await renderShellAtRoot();
   const selectWidths: number[] = [];
 

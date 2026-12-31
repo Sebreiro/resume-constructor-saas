@@ -5,8 +5,8 @@
 `src/frontend/user-app/` is the browser app of Resume Constructor: a static single-page app, built by Vite, written
 in TypeScript and React. It calls the backend only through the generated API client in its api module.
 
-The app's first screen is the start screen at `/`. The page header holds the product name and the language select.
-The screen holds its title, one sentence that says what the product is, and one status line that reads the
+The app's first screen is the start screen at `/`. The page header holds the product name, which is a link to the
+start screen, the account items and the language select. The screen holds its title, one sentence that says what the product is, and one status line that reads the
 backend's service status. In development and in the browser tests the real backend answers the API calls, through
 the app's own origin. In the component tests mocks answer them.
 
@@ -17,12 +17,27 @@ imports only that file.
 
 - `src/app/`: the app shell. `main.tsx` starts the translations and then renders; it loads no mock code.
   `app.tsx` holds the providers and `router.tsx` the code-based route tree. `page-header.tsx` is the banner
-  with the product name and the language select. `page-footer.tsx` is the footer with the links to the terms page
-  and the privacy policy page. `root-layout.tsx` puts the header above the `main` landmark, which sets the page
-  padding and centres the 1120 px page box (`--box-w`) once for every screen, and the footer under it, so every
-  route has both. `fallback-screens.tsx` holds the two screens the router shows by itself, for an address with no
-  route and for a screen that fails to render, with texts of the translation files. `query-client.ts` holds the
-  TanStack Query client. Nothing imports the shell, so it has no `index.ts`.
+  with the product name, the account items and the language select. `page-footer.tsx` is the footer with the links
+  to the terms page and the privacy policy page. `root-layout.tsx` puts the header above the `main` landmark, which
+  sets the page padding and centres the 1120 px page box (`--box-w`) once for every screen, and the footer under it,
+  so every route has both. `fallback-screens.tsx` holds the two screens the router shows by itself, for an address
+  with no route and for a screen that fails to render, with texts of the translation files. Nothing imports the
+  shell, so it has no `index.ts`.
+  - `query-client.ts` holds the TanStack Query client with the 401 rule: a query or a call that fails with a lost
+    session marks the session stale, and nothing is repeated.
+  - `session-guards.tsx` holds the two guards of the routes: `RequireSession` shows a page only to a signed-in user
+    and sends a visitor to the sign-in page, and `VisitorOnly` shows a page only to a visitor and sends a signed-in
+    user to the return address.
+  - `return-path.ts` holds the return address rule: the list of the app's own paths a return address may be, and
+    every other value gives `/account`.
+  - `account-nav.tsx` is the account navigation of the header: the links to sign-in and sign-up for a visitor, the
+    link to the account page and "Sign out" for a signed-in user, and nothing while the first session answer is
+    awaited. `sign-out-button.tsx` is its sign-out button: a press signs out at once, and a failure shows one line
+    under the header's row and leaves the button to be pressed again.
+  - `account-language.ts` holds the language join: the app takes the language of the account when the browser has no
+    saved choice, and a language a signed-in user chooses is also saved to the account.
+  - `focus-after-move.ts` holds the focus rule: after a move the user started, focus goes to the title of the
+    screen, and a first load moves no focus.
 - `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
   reads data only through the api module. `src/features/legal/` holds the document pages, the terms at `/terms`
   and the privacy policy at `/privacy`; they make no request.
@@ -46,8 +61,9 @@ imports only that file.
   worker bootstrap of the component tests. The generated client lives inside it, in `src/api/generated/`, and only
   the api module imports it.
   - The session query (`sessionQueryOptions`) is the app's one query for who is signed in: it is asked once, never
-    again on window focus or on reconnect, and again only after `markSessionStale`, which a caller runs for an error
-    that `isSessionLostError` accepts, or after an account call that changes the session.
+    again on window focus or on reconnect, and again only after `markSessionStale` or after an account call that
+    changes the session. The query client of the shell runs `markSessionStale` for an error that
+    `isSessionLostError` accepts.
   - The account calls are eight hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword` and
     `useSetLanguage`): each is sent once, a sign-in and a password reset ask the session again before they report
