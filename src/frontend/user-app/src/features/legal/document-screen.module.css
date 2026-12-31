@@ -1,0 +1,33 @@
+.document {
+  max-width: 560px;
+  overflow-wrap: anywhere;
+}
+
+.note {
+  margin: 16px 0 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.version {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.section {
+  margin-top: 24px;
+}
+
+.heading {
+  margin: 0;
+  color: var(--bright);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.text {
+  margin: 8px 0 0;
+}

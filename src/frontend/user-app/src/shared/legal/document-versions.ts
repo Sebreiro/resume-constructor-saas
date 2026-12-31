@@ -5,6 +5,6 @@
  * a tooling test checks. A changed document gets a new name here and there, in one pull request.
  */
 export const documentVersions = {
-  terms: "",
-  privacy: "",
+  terms: "2026-12-draft",
+  privacy: "2026-12-draft",
 } as const;

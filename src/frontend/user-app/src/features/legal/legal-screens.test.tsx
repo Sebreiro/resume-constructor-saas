@@ -35,6 +35,10 @@ const line = "rgb(225, 228, 233)";
 const muted = "rgb(85, 93, 104)";
 const bright = "rgb(15, 20, 25)";
 
+afterEach(() => {
+  window.localStorage.clear();
+});
+
 /**
  * Reads the texts of the documents through the hook the screens read them with, so a test copies no sentence of
  * the translation files.
@@ -100,10 +104,6 @@ const expectTitleNoteAndVersion = async (documentCase: DocumentCase): Promise<vo
   expect(versionLine).toContain(documentCase.version);
   await expect.element(screen.getByText(versionLine, { exact: true })).toBeVisible();
 };
-
-afterEach(() => {
-  window.localStorage.clear();
-});
 
 test("the terms page shows its title, the draft note and its version", async () => {
   await expectTitleNoteAndVersion(termsCase);
