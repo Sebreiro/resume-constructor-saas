@@ -10,10 +10,10 @@ internal static class AccountRegistration
 {
     /// <summary>
     /// Adds the use cases of the account, one per request, because the account ports they ask are one per request:
-    /// the sign-up and the sign-in. It also binds the settings they read: <see cref="AccountOptions"/> from the section
-    /// <c>Account</c> and <see cref="DocumentOptions"/> from the section <c>Documents</c>. Both are checked when
-    /// the host starts, so a host with a password length or a mail interval out of range, or with a blank version
-    /// name of a document, does not start.
+    /// the sign-up, the sign-in and the session. It also binds the settings they read:
+    /// <see cref="AccountOptions"/> from the section <c>Account</c> and <see cref="DocumentOptions"/> from the
+    /// section <c>Documents</c>. Both are checked when the host starts, so a host with a password length or a mail
+    /// interval out of range, or with a blank version name of a document, does not start.
     /// </summary>
     /// <param name="services">The service collection to add the use cases to.</param>
     /// <returns>The same service collection, so that calls can be chained.</returns>
@@ -29,6 +29,7 @@ internal static class AccountRegistration
         services.AddSingleton<IValidateOptions<DocumentOptions>, DocumentOptionsValidator>();
         services.AddScoped<ISignUpService, SignUpService>();
         services.AddScoped<ISignInService, SignInService>();
+        services.AddScoped<ISessionService, SessionService>();
         return services;
     }
 

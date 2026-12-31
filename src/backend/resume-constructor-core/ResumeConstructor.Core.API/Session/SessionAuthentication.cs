@@ -44,5 +44,25 @@ internal static class SessionAuthentication
         return new ClaimsPrincipal(identity: identity);
     }
 
+    /// <summary>
+    /// Reads the id of the account from the principal of a request. It is the one place that reads it: every
+    /// handler that needs the account of a request asks here.
+    /// </summary>
+    /// <param name="principal">The principal of the request.</param>
+    /// <param name="accountId">The id of the account when the method answers true.</param>
+    /// <returns>
+    /// True when the principal is authenticated and holds the claim <see cref="AccountIdClaim"/> with an id in
+    /// the format <c>D</c>; false for a request without a session and for a claim of another shape.
+    /// </returns>
+    internal static bool TryGetAccountId(ClaimsPrincipal principal, out Guid accountId)
+    {
+        accountId = Guid.Empty;
+        return principal.Identity is { IsAuthenticated: true }
+                && Guid.TryParseExact(
+                        input: principal.FindFirst(type: AccountIdClaim)?.Value,
+                        format: AccountIdFormat,
+                        result: out accountId);
+    }
+
     private const string AccountIdFormat = "D";
 }
