@@ -50,4 +50,22 @@ public enum ProblemCode
     /// </summary>
     [JsonStringEnumMemberName("RequestHeaderMissing")]
     RequestHeaderMissing = 8,
+
+    /// <summary>
+    /// The password or the Google link cannot be removed, because it is the last way to sign in to the account.
+    /// </summary>
+    [JsonStringEnumMemberName("LastSignInMethod")]
+    LastSignInMethod = 9,
+
+    /// <summary>A password cannot be added, because the account already has one.</summary>
+    [JsonStringEnumMemberName("PasswordAlreadySet")]
+    PasswordAlreadySet = 10,
+
+    /// <summary>A Google account cannot be connected, because the account already has a Google link.</summary>
+    [JsonStringEnumMemberName("GoogleAlreadyConnected")]
+    GoogleAlreadyConnected = 11,
+
+    /// <summary>The Google sign-up cannot be finished, because the pending sign-up is missing or too old.</summary>
+    [JsonStringEnumMemberName("GoogleSignUpExpired")]
+    GoogleSignUpExpired = 12,
 }

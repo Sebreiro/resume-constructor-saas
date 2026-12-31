@@ -45,6 +45,14 @@ code `ValidationFailed`.
 | `LinkInvalid` | The link of an e-mail is used up, too old or broken; the answer does not say which |
 | `RateLimited` | The caller sent too many requests, or tried too often, and has to wait |
 | `RequestHeaderMissing` | A request that changes something came without the request header that every call of the web app carries |
+| `LastSignInMethod` | The password or the Google link cannot be removed, because it is the last way to sign in to the account |
+| `PasswordAlreadySet` | A password cannot be added, because the account already has one |
+| `GoogleAlreadyConnected` | A Google account cannot be connected, because the account already has a Google link |
+| `GoogleSignUpExpired` | A Google sign-up cannot be finished, because the pending sign-up is missing or too old |
+
+The last four codes were added with Google sign-in, as values are only added. The backend record
+[0007 Google sign-in through an identity port](../../../src/backend/docs/decisions/0007-google-sign-in-through-an-identity-port.md)
+records that decision.
 
 | Field error code | What it means |
 |------------------|---------------|
