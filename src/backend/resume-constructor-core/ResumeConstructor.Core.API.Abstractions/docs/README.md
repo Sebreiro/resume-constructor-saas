@@ -10,6 +10,11 @@ The HTTP contract of the service: the request and response DTOs, their enums and
 | `ApiRoutes.Health` | `GET /health` | `HealthResponseDto`, `HealthCheckEntryResponseDto` and the enum `HealthCheckStatus`, in `Health/` |
 | `ApiRoutes.ServiceStatus` | `GET /api/service-status` | `ServiceStatusResponseDto` and the enum `ServiceReadiness`, in `ServiceStatus/` |
 
+The folder `Problems/` holds the types that the error answer of every route shares: the enum `ProblemCode`, the
+value of the member `code` of a problem body; and `FieldErrorResponseDto` with the enum `FieldErrorCode`, an item
+of its member `errors`. [Errors](../../../docs/code-architecture.md#errors) in the code architecture states the
+rules of an error answer.
+
 ## Allowed dependencies
 
 None. The project references no other project and no package.

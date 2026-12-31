@@ -124,13 +124,20 @@ rules below, unless a rule says that it is a review item.
   in code either.
 - An enum is the list of its pinned names and never offers `Unknown`. A number is typed as a number, with no
   string form.
-- An error answer is described as `ProblemDetails` with the member `traceId`.
+- An error answer is described as `ProblemDetails` with the members `traceId`, `code` and `errors`. `code` is a
+  value of the contract enum `ProblemCode`. `errors` is a list of `FieldErrorResponseDto`, each with `field`,
+  `code`, a value of the contract enum `FieldErrorCode`, and `limit`. Every answer with a status from `400` on is
+  described so. Enforced by `ProblemDocumentTests`.
+- Every operation declares its success answer, an answer whose status starts with `2`, so a generated call has
+  the type of its answer. Enforced by `ProblemDocumentTests`.
+- A nullable member of a response DTO is not required in the document, because the JSON contract leaves a null
+  member out of an answer. A request DTO keeps its required list. Enforced by `ProblemDocumentTests`.
 - A product route is mapped with an operation name in camelCase (`getServiceStatus`) and one tag in kebab-case
   (`service-status`), because a client generator names its calls after the first and its files after the second.
   The tests check this for the status route; for a new route it is a review item.
 - A response carries codes and values, never a sentence for a person to read: an enum of the contract, or
-  `ProblemDetails` with a `traceId`. The client turns them into text. That no DTO holds such a sentence is a
-  review item.
+  `ProblemDetails` with a `traceId`, a `code` and `errors`. The client turns them into text. That no DTO holds
+  such a sentence is a review item.
 
 ## Enums
 
@@ -152,6 +159,20 @@ rules below, unless a rule says that it is a review item.
 - An unhandled exception becomes a `500` ProblemDetails body (RFC 9457), and an empty error response gets a
   ProblemDetails body too. No exception text reaches a client, in any environment. Enforced by the tests in
   `IntegrationTests/Http/`.
+- A client decides by the member `code` of an error answer, a value of the contract enum `ProblemCode`, and
+  never by its `title` or its `detail`. The server sends no sentence for a user: an answer that an endpoint
+  writes has no `detail`, and the client shows its own text for a code.
+- What is wrong with a field of a request travels in the member `errors`: one item for a field, with `field`,
+  the JSON name of the member of the request, `code`, a value of the contract enum `FieldErrorCode`, and an
+  optional `limit`, the least or the greatest length.
+- An endpoint writes an error answer only through `ProblemResults`: `Problem` for a status with a code, and
+  `Validation` for `400` with the code `ValidationFailed` and the field errors. A review item.
+- An answer the framework writes gets a code by its status only for `401` (`NotSignedIn`) and for `429`
+  (`RateLimited`), and only when it has no code yet. No other status gets a code.
+- A JSON body that cannot be bound answers `400` as a problem body in every environment, never `500`.
+- `ProblemCodeTests` in `IntegrationTests/Http/` enforce the four rules above that are not a review item.
+  [0004 Error codes and request protection](../../../docs/architecture/decisions/0004-error-codes-and-request-protection.md)
+  records the decision and what each code means.
 
 ## Request log
 
@@ -197,6 +218,9 @@ No tool checks these rules yet, so a reviewer does:
 - no code other than `JsonContract.Configure` changes the JSON options;
 - every product route has an operation name and one tag;
 - no response DTO holds a sentence for a person to read;
+- an endpoint writes an error answer only through `ProblemResults`;
+- a new code of an error answer is a new value of a contract enum, `ProblemCode` or `FieldErrorCode`, so the
+  copy of the document is written again in the same pull request;
 - no code uses the `DateTime` type or the static `TimeProvider.System`;
 - mapping is written by hand;
 - a domain enum does not appear in the HTTP contract;
