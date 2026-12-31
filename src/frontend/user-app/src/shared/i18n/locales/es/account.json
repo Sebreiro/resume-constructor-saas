@@ -27,7 +27,10 @@
     "invalidCredentials": "El correo electrónico o la contraseña no son correctos. Revisa ambos y vuelve a intentarlo.",
     "emailNotVerified": "Este correo electrónico aún no está verificado. Abre el enlace del correo que te enviamos o vuelve a enviar el correo.",
     "resetLinkInvalid": "El enlace ya se usó, es demasiado antiguo o está incompleto. Pide uno nuevo.",
-    "verifyLinkInvalid": "Este enlace no funciona: ya se usó, es demasiado antiguo o está incompleto. Si tu correo ya está verificado, inicia sesión. Si no, pide un nuevo correo aquí abajo."
+    "verifyLinkInvalid": "Este enlace no funciona: ya se usó, es demasiado antiguo o está incompleto. Si tu correo ya está verificado, inicia sesión. Si no, pide un nuevo correo aquí abajo.",
+    "lastSignInMethod": "Esta es tu única forma de iniciar sesión, así que no se puede quitar. Añade otra forma primero.",
+    "passwordAlreadySet": "Esta cuenta ya tiene una contraseña, así que no se guardó ninguna nueva. Para cambiarla, cierra sesión y pide una nueva en la página de inicio de sesión.",
+    "googleAlreadyConnected": "Ya hay una cuenta de Google conectada a esta cuenta. Desconéctala primero para conectar otra."
   },
   "signUp": {
     "title": "Crea tu cuenta",
@@ -68,10 +71,48 @@
   "verify": {
     "title": "Verificación del correo electrónico",
     "checking": "Verificando tu correo electrónico…",
-    "verified": "Tu correo electrónico está verificado. Ya puedes iniciar sesión."
+    "verified": "Tu correo electrónico está verificado. Ya puedes iniciar sesión. Si te llegó un segundo correo nuestro, abre primero su enlace para crear tu contraseña."
   },
   "account": {
     "title": "Tu cuenta",
     "checking": "Comprobando tu sesión…"
+  },
+  "google": {
+    "or": "o",
+    "continue": "Continuar con Google",
+    "opening": "Abriendo Google…"
+  },
+  "googleResult": {
+    "cancelled": "Se canceló el inicio de sesión con Google. No se cambió nada.",
+    "failed": "El inicio de sesión con Google no funcionó. Vuelve a intentarlo.",
+    "emailNotVerified": "Google no confirma el correo electrónico de esta cuenta de Google, así que no se puede usar aquí. Verifica el correo en Google o usa un correo electrónico y una contraseña.",
+    "accountExists": "Ya existe una cuenta con el correo electrónico de esta cuenta de Google, y esta cuenta de Google no está conectada a ella. Inicia sesión con tu contraseña, o restablécela, y después conecta Google en la página de tu cuenta.",
+    "googleInUse": "Esta cuenta de Google ya está conectada a otra cuenta de Resume Constructor. Desconéctala allí primero o elige otra cuenta de Google.",
+    "connected": "Google está conectado. Ya puedes iniciar sesión con Google. Se cerró la sesión en tus otros dispositivos."
+  },
+  "googleSignUp": {
+    "title": "Crear cuenta con Google",
+    "sentence": "Google confirmó tu correo electrónico. Lee y acepta los dos documentos para crear tu cuenta.",
+    "checking": "Comprobando tu registro con Google…",
+    "ended": "Aquí no hay ningún registro con Google por terminar: ya se terminó o esperó demasiado tiempo. Empieza de nuevo desde la página de registro.",
+    "back": "Volver al registro"
+  },
+  "waysIn": {
+    "title": "Formas de iniciar sesión",
+    "google": "Google",
+    "passwordSet": "Configurada",
+    "passwordNotSet": "No configurada",
+    "googleConnected": "Conectado",
+    "googleNotConnected": "No conectado",
+    "removePassword": "Quitar la contraseña",
+    "addPassword": "Añadir una contraseña",
+    "connectGoogle": "Conectar Google",
+    "disconnectGoogle": "Desconectar Google",
+    "passwordOnly": "La contraseña es tu única forma de iniciar sesión. Conecta Google primero y después podrás quitarla.",
+    "googleOnly": "Google es tu única forma de iniciar sesión. Añade una contraseña primero y después podrás desconectarlo.",
+    "checking": "Comprobando tus formas de iniciar sesión…",
+    "passwordAdded": "Tu contraseña está guardada. Ya puedes iniciar sesión con ella. Se cerró la sesión en tus otros dispositivos.",
+    "passwordRemoved": "Tu contraseña se quitó. A partir de ahora, inicia sesión con Google. Se cerró la sesión en tus otros dispositivos.",
+    "googleDisconnected": "Google está desconectado. A partir de ahora, inicia sesión con tu contraseña. Se cerró la sesión en tus otros dispositivos."
   }
 }

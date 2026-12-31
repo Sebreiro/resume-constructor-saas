@@ -27,7 +27,10 @@ const english = {
   submit: "Create account",
   signUpTitle: "Create your account",
   inboxTitle: "Check your inbox",
-  verified: "Your e-mail address is verified. You can sign in now.",
+  verified: [
+    "Your e-mail address is verified. You can sign in now.",
+    "If a second e-mail from us has arrived, open its link first to set your password.",
+  ].join(" "),
   notVerified:
     "This e-mail address is not verified yet. Open the link in the e-mail we sent you, or send the e-mail again.",
   sendAgain: "Send the e-mail again",
