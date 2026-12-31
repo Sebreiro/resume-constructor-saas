@@ -6,9 +6,11 @@
 in TypeScript and React. It calls the backend only through the generated API client in its api module.
 
 The app's first screen is the start screen at `/`. The page header holds the product name, which is a link to the
-start screen, the account items and the language select. The screen holds its title, one sentence that says what the product is, and one status line that reads the
-backend's service status. In development and in the browser tests the real backend answers the API calls, through
-the app's own origin. In the component tests mocks answer them.
+start screen, the account items and the language select. The screen holds its title, one sentence that says what
+the product is, and one status line that reads the backend's service status. The app also has the six account
+pages (sign-up, e-mail verification, sign-in, forgot-password, reset-password and the account page) and the two
+document pages, the terms and the privacy policy. In development and in the browser tests the real backend answers
+the API calls, through the app's own origin. In the component tests mocks answer them.
 
 ## Structure
 
@@ -43,14 +45,26 @@ imports only that file.
   and the privacy policy at `/privacy`; they make no request.
   - `src/features/account/` holds the six account pages, one screen per file: sign-up at `/sign-up`, sign-in at
     `/sign-in`, forgot-password at `/forgot-password`, reset-password at `/reset-password`, e-mail verification at
-    `/verify-email` and the account page at `/account`.
+    `/verify-email` and the account page at `/account`. The router of the shell shows the sign-up page and the
+    sign-in page only to a visitor and the account page only to a signed-in user; the other three are open to
+    both.
   - Every account form shares the feature's helpers: the browser's field checks (`field-checks.ts`), the maps from
     the server's field codes and problem codes to texts (`form-texts.ts`), the hook of a running request and its
     message (`use-form-request.ts`), the e-mail field (`email-field.tsx`) and the one-field form with an e-mail
     address (`email-request-form.tsx`). `screen-harness.tsx` and `screen-cases.tsx` are for the component tests
     only: the first renders a screen inside a router and a query client, the second holds the cases every screen
-    test shares, the four kinds of a failed request and the check of a running request.
+    test shares, the kinds of a failed request and the check of a running request.
+  - The parts of a page sit beside its screen: the sign-up form (`sign-up-form.tsx`), the view that tells a user to
+    open the e-mail, with "Send the e-mail again" (`inbox-view.tsx`), and the blocks that send the verification
+    e-mail again from the sign-in page and from the verification page (`sign-in-resend.tsx`,
+    `verify-email-resend.tsx`).
+  - `link-fragment.ts` reads the account id and the token of an e-mail link from the fragment of the address,
+    after `#`, and removes the fragment from the address at once, so the token stays in no address the browser
+    keeps. The reset-password page and the verification page use it.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.
+- `src/shared/ui/`: the shared controls: the buttons (`Button`, `PrimaryButton`), the form fields (`TextField`,
+  `PasswordField` with "Show password", `CheckboxField`), the message of a form (`FormMessage`), the link
+  (`TextLink`) and the title of a page (`PageTitle`, which the focus rule of the shell moves focus to).
 - `src/shared/i18n/`: the interface texts. It holds the translation files
   (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
   module that imports the translation library.
@@ -60,6 +74,11 @@ imports only that file.
 - `src/api/`: the api module, with the transport, the mutator, the typed errors, the query options and the mock
   worker bootstrap of the component tests. The generated client lives inside it, in `src/api/generated/`, and only
   the api module imports it.
+  - The transport (`transport.ts`) sends the request header `X-RC-Request` on every call, which the backend
+    requires of every request that changes something.
+  - `request-display-state.ts` turns an error of a call into what a screen shows: the kind of the failure, or the
+    problem code and the field errors of the backend's answer, each a value of the contract's enums `ProblemCode`
+    and `FieldErrorCode`.
   - The session query (`sessionQueryOptions`) is the app's one query for who is signed in: it is asked once, never
     again on window focus or on reconnect, and again only after `markSessionStale` or after an account call that
     changes the session. The query client of the shell runs `markSessionStale` for an error that
@@ -84,6 +103,23 @@ imports only that file.
   `playwright.config.ts`, as environment variables of the backend the run starts, never in a settings file of the
   backend. `caught-mail.ts` reads the e-mails the backend caught: `waitForMail` waits for the newest e-mail for an
   address and `linkOf` gives the link in it.
+  - `account.ts` holds the steps the account tests share: a new address under `example.test` (`newAddress`), the
+    sign-up form (`fillSignUpForm`, `signUp`), the link of a caught e-mail opened in the page (`openMailLink`), the
+    sign-in form (`sendSignInForm`, `signIn`), a verified account with nobody signed in (`makeVerifiedAccount`),
+    the requests of a page to one path (`requestsTo`) and the helpers of the keyboard tests (`focusedStop`,
+    `tabReachesLinks`).
+  - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
+    `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link,
+    and what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the
+    browser was closed and opened again, the session cookie, and sign-out from the account page and from a public
+    page), `password-reset.spec.ts` (the reset link of the caught e-mail, the new password, a link that works
+    once, and the reset that ends the sessions of the account), `keyboard.spec.ts` (the pages with the keyboard
+    alone: the tab order and where focus goes) and `foreign-origin-guard.spec.ts` (the guard of
+    `fixtures.ts` itself).
+  - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a
+    setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the
+    test leaves the link stops out of the tab order it expects, and its report carries the annotation "Tab stops
+    on links" with the answer.
 - `tooling/`: the app's own check scripts, run by the package scripts, and their proofs.
 - `proofs/`: the known-bad and clean samples the tooling proofs run the checks against.
 - `docs/`: this page, the rules (`rules.md`), the rule matrix (`rule-matrix.md`) and the decision records.
