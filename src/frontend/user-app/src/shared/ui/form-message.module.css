@@ -1,0 +1,39 @@
+.message[data-filled="true"] {
+  margin-top: 16px;
+}
+
+.line {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.line[data-tone]::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: 8px;
+  margin-top: calc((1lh - 8px) / 2);
+  border-radius: 50%;
+  background: var(--muted);
+  content: "";
+}
+
+.line[data-tone="success"]::before {
+  background: var(--green);
+}
+
+.line[data-tone="problem"]::before {
+  background: var(--red);
+}
+
+.trace {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
