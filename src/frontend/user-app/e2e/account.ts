@@ -36,6 +36,8 @@ const texts = {
   createAccount: "Create account",
   inboxTitle: "Check your inbox",
   signIn: "Sign in",
+  signUp: "Sign up",
+  signOut: "Sign out",
   accountTitle: "Your account",
   verified: "Your e-mail address is verified. You can sign in now.",
 } as const;
@@ -181,9 +183,7 @@ export const openMailLink = async (
  */
 export const sendSignInForm = async (page: Page, address: string, password: string): Promise<void> => {
   await page.goto(signInPath);
-  await page.getByLabel(texts.email, { exact: true }).fill(address);
-  await page.getByLabel(texts.password, { exact: true }).fill(password);
-  await page.getByRole("main").getByRole("button", { name: texts.signIn, exact: true }).click();
+  await submitSignInForm(page, address, password);
 };
 
 /**
@@ -196,7 +196,9 @@ export const sendSignInForm = async (page: Page, address: string, password: stri
  * @param password - The password to enter.
  */
 export const submitSignInForm = async (page: Page, address: string, password: string): Promise<void> => {
-  await Promise.resolve([page, address, password]);
+  await page.getByLabel(texts.email, { exact: true }).fill(address);
+  await page.getByLabel(texts.password, { exact: true }).fill(password);
+  await page.getByRole("main").getByRole("button", { name: texts.signIn, exact: true }).click();
 };
 
 /**
@@ -206,7 +208,11 @@ export const submitSignInForm = async (page: Page, address: string, password: st
  * @param page - A page of a signed-in user.
  */
 export const signOut = async (page: Page): Promise<void> => {
-  await Promise.resolve(page);
+  const header = page.getByRole("banner");
+  await header.getByRole("button", { name: texts.signOut, exact: true }).click();
+
+  await expect(header.getByRole("link", { name: texts.signIn, exact: true })).toBeVisible();
+  await expect(header.getByRole("link", { name: texts.signUp, exact: true })).toBeVisible();
 };
 
 /**
