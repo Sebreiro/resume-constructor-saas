@@ -25,6 +25,9 @@
       },
       "resumeconstructor.core.dal.abstractions": {
         "type": "Project"
+      },
+      "resumeconstructor.core.integration.abstractions": {
+        "type": "Project"
       }
     }
   }

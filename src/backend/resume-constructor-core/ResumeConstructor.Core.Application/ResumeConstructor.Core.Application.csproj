@@ -6,5 +6,11 @@
   <ItemGroup>
     <ProjectReference Include="..\ResumeConstructor.Core.Application.Abstractions\ResumeConstructor.Core.Application.Abstractions.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.DAL.Abstractions\ResumeConstructor.Core.DAL.Abstractions.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.Integration.Abstractions\ResumeConstructor.Core.Integration.Abstractions.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The texts of the e-mails, one file per language, are read from the assembly by MailTexts. -->
+    <EmbeddedResource Include="Mail\Texts\*.json" WithCulture="false" />
   </ItemGroup>
 </Project>
