@@ -1,3 +1,8 @@
+import { useState } from "react";
+import type { ChangeEvent } from "react";
+import { CheckboxField } from "./checkbox-field";
+import styles from "./password-field.module.css";
+import { TextField } from "./text-field";
 import type { TextFieldProps } from "./text-field";
 
 /**
@@ -10,9 +15,27 @@ export type PasswordFieldProps = Omit<TextFieldProps, "type"> & {
 };
 
 /**
- * The shared password field. It renders nothing yet: the tests beside it describe what it has to do.
+ * The shared password field: a variant of {@link TextField} with a checkbox under the field's last line. The
+ * password is hidden at first; while the box is ticked the input is of type `text` and the password is readable.
+ * Every other prop, the `ref` included, goes to the text field unchanged. The part sets no `maxLength` and does not
+ * block paste, so a pasted password is never cut.
  *
- * @param _props - The props of the text field and the label of the checkbox.
- * @returns Nothing.
+ * @param props - The props of the text field and the label of the checkbox.
+ * @returns The text field and the checkbox under it.
  */
-export const PasswordField = (_props: PasswordFieldProps) => null;
+export const PasswordField = ({ showLabel, ...field }: PasswordFieldProps) => {
+  const [isShown, setIsShown] = useState(false);
+
+  const switchShown = (event: ChangeEvent<HTMLInputElement>) => {
+    setIsShown(event.target.checked);
+  };
+
+  return (
+    <div className={styles["field"]}>
+      <TextField {...field} type={isShown ? "text" : "password"} />
+      <CheckboxField checked={isShown} onChange={switchShown}>
+        {showLabel}
+      </CheckboxField>
+    </div>
+  );
+};

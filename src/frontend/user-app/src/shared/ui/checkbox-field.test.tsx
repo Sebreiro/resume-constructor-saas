@@ -25,7 +25,7 @@ test("a click on the label text ticks the checkbox", async () => {
   const box = screen.getByRole("checkbox", { name: accessibleName });
 
   await expect.element(box).not.toBeChecked();
-  await userEvent.click(screen.getByText(labelStart), { position: { x: 4, y: 8 } });
+  await userEvent.click(screen.getByText(accessibleName), { position: { x: 4, y: 8 } });
 
   await expect.element(box).toBeChecked();
 });
@@ -98,5 +98,5 @@ test("the box is 16 px, filled with --blue when ticked, and the error line is re
 
   expect([boxStyle.width, boxStyle.height, boxStyle.accentColor]).toEqual(["16px", "16px", "rgb(11, 98, 196)"]);
   expect(getComputedStyle(screen.getByText(errorText).element()).color).toBe("rgb(192, 48, 61)");
-  expect(getComputedStyle(screen.getByText(labelStart).element()).overflowWrap).toBe("anywhere");
+  expect(getComputedStyle(screen.getByText(accessibleName).element()).overflowWrap).toBe("anywhere");
 });

@@ -1,0 +1,32 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.box {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 4px 0 0;
+  accent-color: var(--blue);
+}
+
+.label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.error {
+  margin: 4px 0 0;
+  color: var(--red);
+  font-size: 13px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}

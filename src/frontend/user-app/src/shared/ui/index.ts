@@ -6,3 +6,7 @@ export { PageTitle } from "./page-title";
 export type { PageTitleProps } from "./page-title";
 export { TextField } from "./text-field";
 export type { TextFieldProps } from "./text-field";
+export { PasswordField } from "./password-field";
+export type { PasswordFieldProps } from "./password-field";
+export { CheckboxField } from "./checkbox-field";
+export type { CheckboxFieldProps } from "./checkbox-field";
