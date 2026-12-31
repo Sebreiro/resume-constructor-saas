@@ -351,6 +351,7 @@
           "ResumeConstructor.Core.DAL": "[0.1.0, )",
           "ResumeConstructor.Core.DAL.Abstractions": "[0.1.0, )",
           "ResumeConstructor.Core.Integration.Abstractions": "[0.1.0, )",
+          "ResumeConstructor.Core.Integration.GoogleStandIn": "[0.1.0, )",
           "ResumeConstructor.Core.Integration.MailCatcher": "[0.1.0, )"
         }
       },
@@ -368,6 +369,12 @@
       },
       "resumeconstructor.core.integration.abstractions": {
         "type": "Project"
+      },
+      "resumeconstructor.core.integration.googlestandin": {
+        "type": "Project",
+        "dependencies": {
+          "ResumeConstructor.Core.Integration.Abstractions": "[0.1.0, )"
+        }
       },
       "resumeconstructor.core.integration.mailcatcher": {
         "type": "Project",
