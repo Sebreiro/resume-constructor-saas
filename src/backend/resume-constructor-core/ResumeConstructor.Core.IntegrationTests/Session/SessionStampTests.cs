@@ -181,8 +181,10 @@ public sealed class SessionStampTests
 
     /// <summary>
     /// A sign-in after the stamp changed is not refused by the check: the password of the account is set again,
-    /// the account signs in with the new password, and one interval later the new session still reads as signed
-    /// in, while the session from before the change reads as signed out and its cookie is deleted.
+    /// and one interval later the browser signs in with the new password while it still sends the cookie from
+    /// before the change, as a browser does. The check ends the old session on that call, and the last cookie
+    /// the answer sets is the new session: one more interval later it still reads as signed in, while the cookie
+    /// from before the change reads as signed out and is deleted.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -194,8 +196,9 @@ public sealed class SessionStampTests
         Guid accountId = await TestAccounts.CreateVerifiedAsync(factory: factory, client: client, email: Email);
         string cookieFromBefore = await SignInAsync(client: client, password: TestAccounts.Password);
         await ChangeTheStampAsync(factory: factory, accountId: accountId);
+        clock.Advance(by: _interval);
 
-        string cookie = await SignInAsync(client: client, password: NewPassword);
+        string cookie = await SignInAsync(client: client, password: NewPassword, cookie: cookieFromBefore);
         clock.Advance(by: _interval);
         Answer answer = await GetSessionAsync(client: client, cookie: cookie);
         Answer fromBefore = await GetSessionAsync(client: client, cookie: cookieFromBefore);
@@ -281,24 +284,30 @@ public sealed class SessionStampTests
 
     private static string CookieOf(Answer answer)
     {
-        string pair = answer.SetCookies.ShouldHaveSingleItem().Split(separator: ';')[0];
+        return ValueOf(setCookie: answer.SetCookies.ShouldHaveSingleItem());
+    }
+
+    private static string ValueOf(string setCookie)
+    {
+        string pair = setCookie.Split(separator: ';')[0];
         pair.ShouldStartWith(expected: $"{CookieName}=");
         string value = pair[(CookieName.Length + 1)..];
         value.ShouldNotBeNullOrWhiteSpace();
         return value;
     }
 
-    private static async Task<string> SignInAsync(HttpClient client, string password)
+    private static async Task<string> SignInAsync(HttpClient client, string password, string? cookie = null)
     {
         using var request = new HttpRequestMessage(method: HttpMethod.Post, requestUri: ApiRoutes.AccountSignIn)
         {
             Content = JsonContent.Create(inputValue: new SignInRequestDto(email: Email, password: password)),
         };
 
-        Answer answer = await SendAsync(client: client, request: request, cookie: null);
+        Answer answer = await SendAsync(client: client, request: request, cookie: cookie);
 
         answer.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
-        return CookieOf(answer: answer);
+        answer.SetCookies.ShouldNotBeEmpty();
+        return ValueOf(setCookie: answer.SetCookies[^1]);
     }
 
     private static async Task<Answer> GetSessionAsync(HttpClient client, string cookie)
