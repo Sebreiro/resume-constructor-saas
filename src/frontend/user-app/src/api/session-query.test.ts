@@ -15,8 +15,8 @@ const jsonAnswer = (body: unknown): Response =>
 
 /**
  * Makes the page's `fetch` answer the next requests with the given bodies, one 200 JSON answer per request and in
- * this order. A request after the last body goes to the mock worker, which knows no session answer of its own here
- * and fails it, so a test that sends one request too many does not pass.
+ * this order. A request after the last body goes on to the mock worker, which answers the session as signed out;
+ * the spy still counts it, and every test here checks the requests it sent, so one request too many does not pass.
  *
  * @param bodies - The bodies of the answers, in the order of the requests.
  * @returns The spy on `fetch`, whose calls are the requests the app sent.
