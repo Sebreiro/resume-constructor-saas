@@ -7,6 +7,7 @@ import { FormMessage, PageTitle, PrimaryButton, focusPageTitle } from "@/shared/
 import type { FormMessageProps } from "@/shared/ui";
 import styles from "./account-screen.module.css";
 import { toFormProblem } from "./form-texts";
+import { useProblemProps } from "./use-form-request";
 
 /**
  * What the status block knows of the session request.
@@ -81,18 +82,14 @@ const useKeptFailure = (error: Error | null, isAsking: boolean): Error | undefin
  * @returns The props of the form message.
  */
 const useSessionMessage = ({ failure, failedTimes, isAsking }: SessionAsk): FormMessageProps => {
-  const { t: accountText } = useTranslation("account");
-  const { t: commonText } = useTranslation();
+  const { t } = useTranslation("account");
+  const problemProps = useProblemProps();
   const shown = failure === undefined || isAsking ? undefined : toRequestDisplayState(failure, "failed");
   const problem = shown === undefined ? undefined : toFormProblem(shown, "account");
 
-  if (problem === undefined) {
-    return { status: { tone: "progress", text: accountText("account.checking") } };
-  }
-  const text = problem.text.namespace === "account" ? accountText(problem.text.key) : commonText(problem.text.key);
-  const traceIdLine = problem.traceIdLine && commonText("request.traceId", problem.traceIdLine);
-
-  return { problem: { text, alertKey: failedTimes, traceIdLine } };
+  return problem === undefined
+    ? { status: { tone: "progress", text: t("account.checking") } }
+    : { problem: problemProps(problem, failedTimes) };
 };
 
 /**

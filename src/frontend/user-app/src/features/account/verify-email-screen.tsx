@@ -5,8 +5,9 @@ import { useTranslation } from "@/shared/i18n";
 import { focusPageTitle, FormMessage, PageTitle, PrimaryButton, textLinkClassName } from "@/shared/ui";
 import type { FormMessageProps } from "@/shared/ui";
 import styles from "./account-pages.module.css";
+import type { FormProblem } from "./form-texts";
 import { useLinkFragment } from "./link-fragment";
-import { useFormRequest } from "./use-form-request";
+import { useFormRequest, useProblemProps } from "./use-form-request";
 import type { FormRequestOutcome } from "./use-form-request";
 import { VerifyEmailResend } from "./verify-email-resend";
 
@@ -47,6 +48,10 @@ interface VerificationViewProps {
   /** The link in the address. */
   readonly link: AddressLink;
 }
+
+const linkInvalidProblem: FormProblem = { text: { namespace: "account", key: "problem.verifyLinkInvalid" } };
+
+const failedProblem: FormProblem = { text: { namespace: "common", key: "request.failed" } };
 
 const stateOf = (outcome: FormRequestOutcome<unknown>): VerifyState => {
   if (outcome.kind === "ok") {
@@ -115,7 +120,7 @@ const useVerification = (link: AddressLink): Verification => {
  */
 const useStatusMessage = ({ state, isRunning, problem }: Verification): FormMessageProps => {
   const { t } = useTranslation("account");
-  const { t: commonText } = useTranslation();
+  const problemProps = useProblemProps();
   const alertKey = problem?.alertKey ?? 0;
 
   if (isRunning) {
@@ -125,9 +130,9 @@ const useStatusMessage = ({ state, isRunning, problem }: Verification): FormMess
     return { status: { tone: "success", text: t("verify.verified") } };
   }
   if (state === "link-invalid") {
-    return { problem: { text: t("problem.verifyLinkInvalid"), alertKey } };
+    return { problem: problemProps(linkInvalidProblem, alertKey) };
   }
-  return { problem: problem ?? { text: commonText("request.failed"), alertKey } };
+  return { problem: problem ?? problemProps(failedProblem, alertKey) };
 };
 
 /**

@@ -4,7 +4,7 @@ import type { ProblemCode, RequestDisplayState } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import type { FormMessageProps } from "@/shared/ui";
 import { fieldErrorsOfPage, toFormProblem } from "./form-texts";
-import type { AccountPage, PageFieldErrors } from "./form-texts";
+import type { AccountPage, FormProblem, PageFieldErrors } from "./form-texts";
 
 /**
  * How a request of a form ended, for the screen to act on: `ok` with what the call answered; `fieldErrors` when the
@@ -96,6 +96,28 @@ const outcomeOf = (display: RequestDisplayState, page: AccountPage): FormRequest
 };
 
 /**
+ * Gives the one way a problem becomes the `problem` prop of the form message, in the active language: the text of
+ * its key from the translation files the problem names, the alert key, and the trace id line through the shared
+ * text `request.traceId` when the problem has a trace id. Every part of the feature that shows a problem in a form
+ * message builds the prop with it.
+ *
+ * @returns A function from the keys of a problem and its alert key to the `problem` prop of the form message.
+ */
+export const useProblemProps = (): ((
+  problem: FormProblem,
+  alertKey: number,
+) => NonNullable<FormMessageProps["problem"]>) => {
+  const { t: accountText } = useTranslation("account");
+  const { t: commonText } = useTranslation();
+
+  return ({ text, traceIdLine }, alertKey) => ({
+    text: text.namespace === "account" ? accountText(text.key) : commonText(text.key),
+    alertKey,
+    traceIdLine: traceIdLine === undefined ? undefined : commonText("request.traceId", traceIdLine),
+  });
+};
+
+/**
  * Builds the two props of the form message from the hook's state, in the active language: the sending text while a
  * call runs, the problem of a call that went wrong, or the success text of a call that went well.
  *
@@ -104,22 +126,15 @@ const outcomeOf = (display: RequestDisplayState, page: AccountPage): FormRequest
  * @returns The props of the form message; empty at rest.
  */
 const useMessage = (state: RequestState, page: AccountPage): FormMessageProps => {
-  const { t: accountText } = useTranslation("account");
-  const { t: commonText } = useTranslation();
+  const { t } = useTranslation("account");
+  const problemProps = useProblemProps();
   const problem = toFormProblem(state.display, page);
 
   if (state.isSending) {
-    return { status: { tone: "progress", text: accountText("form.sending") } };
+    return { status: { tone: "progress", text: t("form.sending") } };
   }
   if (problem !== undefined) {
-    const { text, traceIdLine } = problem;
-    return {
-      problem: {
-        text: text.namespace === "account" ? accountText(text.key) : commonText(text.key),
-        alertKey: state.alertKey,
-        traceIdLine: traceIdLine === undefined ? undefined : commonText("request.traceId", traceIdLine),
-      },
-    };
+    return { problem: problemProps(problem, state.alertKey) };
   }
   return state.successText === undefined ? {} : { status: { tone: "success", text: state.successText } };
 };
