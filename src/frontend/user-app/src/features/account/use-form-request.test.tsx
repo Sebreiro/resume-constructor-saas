@@ -166,6 +166,15 @@ const renderProbe = async ({ run, page = "signIn", progressKey, successText: don
   };
 };
 
+/**
+ * Finds the trace id line of a refused request: the shared text with the trace id of {@link refusal}.
+ *
+ * @param probe - The rendered probe.
+ * @returns The locator of the line.
+ */
+const traceIdLineOf = ({ screen }: Awaited<ReturnType<typeof renderProbe>>) =>
+  screen.getByText(`Trace ID: ${traceId}`, { exact: true });
+
 test("at rest the hook shows nothing", async () => {
   const probe = await renderProbe({ run: () => Promise.resolve() });
 
@@ -236,13 +245,27 @@ test("a problem the app knows shows its text with no trace id line and no text o
   expect(probe.shownText()).not.toContain("Trace ID");
 });
 
-test("a problem code with no text of its own shows the failed text, and the outcome still names the code", async () => {
+test("a problem code with no text of its own shows the failed text and the trace id line", async () => {
   const probe = await renderProbe({ run: () => Promise.reject(refusal("NotSignedIn")) });
 
   await probe.send();
 
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
-  expect(probe.shownText()).not.toContain(traceId);
+  await expect.element(traceIdLineOf(probe)).toBeVisible();
+  expect(probe.alerts()[0]?.textContent).toBe(failedText);
+  expect(probe.shownText()).not.toContain(serverTexts.title);
+  expect(probe.shownText()).not.toContain(serverTexts.detail);
+  expect(probe.outcomes).toEqual([{ kind: "problem", code: "NotSignedIn" }]);
+});
+
+test("a problem code with no text of its own and no trace id shows the failed text alone", async () => {
+  const error = new ApiHttpError(401, { ...serverTexts, code: "NotSignedIn" });
+  const probe = await renderProbe({ run: () => Promise.reject(error) });
+
+  await probe.send();
+
+  await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
+  expect(probe.shownText()).not.toContain("Trace ID");
   expect(probe.outcomes).toEqual([{ kind: "problem", code: "NotSignedIn" }]);
 });
 
@@ -351,7 +374,7 @@ test("field errors of the server are in the outcome, with no message when every 
   expect(probe.statusText()).toBe("");
 });
 
-test("an error for a field the page does not have becomes the failed text", async () => {
+test("an error for a field the page does not have becomes the failed text with the trace id line", async () => {
   const errors: readonly ApiFieldError[] = [
     { field: "email", code: "InvalidEmail" },
     { field: "language", code: "Invalid" },
@@ -361,16 +384,20 @@ test("an error for a field the page does not have becomes the failed text", asyn
   await probe.send();
 
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
+  await expect.element(traceIdLineOf(probe)).toBeVisible();
   expect(probe.outcomes).toEqual([{ kind: "fieldErrors", errors: { email: { code: "InvalidEmail" } } }]);
 });
 
-test("a refused request with no field of the page is a failed request", async () => {
-  const errors: readonly ApiFieldError[] = [{ field: "password", code: "Required" }];
+test.for([
+  ["no field of the page", [{ field: "password", code: "Required" }]],
+  ["no field error at all", []],
+] as const)("a refused request with %s is a failed request, with the trace id line", async ([, errors]) => {
   const probe = await renderProbe({ run: () => Promise.reject(refusal("ValidationFailed", errors)), page: "forgot" });
 
   await probe.send();
 
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
+  await expect.element(traceIdLineOf(probe)).toBeVisible();
   expect(probe.outcomes).toEqual([{ kind: "failed" }]);
 });
 
@@ -384,9 +411,11 @@ test("clear removes the message", async () => {
   await probe.send();
   probe.call.reject(refusal("ValidationFailed", errors));
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
+  await expect.element(traceIdLineOf(probe)).toBeVisible();
   await probe.clear();
 
   await expect.poll(() => probe.alerts()).toHaveLength(0);
+  expect(probe.shownText()).not.toContain(traceId);
   expect(probe.state()).toEqual({ isSending: false, alertKey: null });
 
   await probe.send();

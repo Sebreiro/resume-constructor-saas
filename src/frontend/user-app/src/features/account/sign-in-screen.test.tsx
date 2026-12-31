@@ -345,6 +345,24 @@ test.for([
   expect(screen.getByText(/Trace ID/u).elements()).toHaveLength(0);
 });
 
+test("a refusal the page has no text for shows the failed text, and the trace id line under the alert", async () => {
+  await applyAccountMock({ calls: { signIn: "RequestHeaderMissing" } });
+  const { screen, form, email, password, sendAgain, alertTexts } = await signIn();
+  const line = form.getByText("Trace ID: 00-mock-trace-02", { exact: true });
+
+  await expect.element(form.getByRole("alert")).toHaveTextContent(failedText);
+  await expect.element(line).toBeVisible();
+  await expect.element(sendAgain).not.toBeInTheDocument();
+  await expect.element(email).not.toHaveAttribute("aria-invalid");
+  await expect.element(password).not.toHaveAttribute("aria-invalid");
+  const alert = form.getByRole("alert").element();
+
+  expect(alertTexts()).toEqual([failedText]);
+  expect(alert.compareDocumentPosition(line.element())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(line.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(alert.getBoundingClientRect().bottom);
+  expect(screen.getByText(/Trace ID/u).elements()).toHaveLength(1);
+});
+
 test("'address not verified' shows its text and the button, under the form message and above the links", async () => {
   const { screen, sendAgain, alertTexts } = await signInUnverified();
   const messageBlock = screen.getByRole("alert").element().parentElement;
