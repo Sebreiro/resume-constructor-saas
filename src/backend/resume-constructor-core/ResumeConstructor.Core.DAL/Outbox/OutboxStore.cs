@@ -62,27 +62,68 @@ internal sealed class OutboxStore : IOutboxStore
     }
 
     /// <inheritdoc />
-    public Task<int> ReleaseExpiredAsync(DateTimeOffset takenAtOrBefore, CancellationToken cancellationToken)
+    public async Task<int> ReleaseExpiredAsync(DateTimeOffset takenAtOrBefore, CancellationToken cancellationToken)
     {
-        return Task.FromResult(result: 0);
+        await using ResumeDbContext context = await _contexts.CreateDbContextAsync(
+                cancellationToken: cancellationToken);
+        return await context.Set<OutboxMessage>()
+                .Where(predicate: message =>
+                        message.State == OutboxState.Taken && message.TakenAt <= takenAtOrBefore)
+                .ExecuteUpdateAsync(
+                        setPropertyCalls: setters => setters
+                                .SetProperty(
+                                        propertyExpression: message => message.State,
+                                        valueExpression: OutboxState.Pending)
+                                .SetProperty(
+                                        propertyExpression: message => message.DueAt,
+                                        valueExpression: takenAtOrBefore)
+                                .SetProperty(
+                                        propertyExpression: message => message.TakenAt,
+                                        valueExpression: (DateTimeOffset?)null),
+                        cancellationToken: cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task DeleteAsync(Guid id, CancellationToken cancellationToken)
+    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
-        return Task.CompletedTask;
+        await using ResumeDbContext context = await _contexts.CreateDbContextAsync(
+                cancellationToken: cancellationToken);
+        await context.Set<OutboxMessage>()
+                .Where(predicate: message => message.Id == id)
+                .ExecuteDeleteAsync(cancellationToken: cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task RescheduleAsync(Guid id, DateTimeOffset dueAt, CancellationToken cancellationToken)
+    public async Task RescheduleAsync(Guid id, DateTimeOffset dueAt, CancellationToken cancellationToken)
     {
-        return Task.CompletedTask;
+        await using ResumeDbContext context = await _contexts.CreateDbContextAsync(
+                cancellationToken: cancellationToken);
+        await context.Set<OutboxMessage>()
+                .Where(predicate: message => message.Id == id && message.State == OutboxState.Taken)
+                .ExecuteUpdateAsync(
+                        setPropertyCalls: setters => setters
+                                .SetProperty(
+                                        propertyExpression: message => message.State,
+                                        valueExpression: OutboxState.Pending)
+                                .SetProperty(propertyExpression: message => message.DueAt, valueExpression: dueAt)
+                                .SetProperty(
+                                        propertyExpression: message => message.TakenAt,
+                                        valueExpression: (DateTimeOffset?)null),
+                        cancellationToken: cancellationToken);
     }
 
     /// <inheritdoc />
-    public Task ParkAsync(Guid id, CancellationToken cancellationToken)
+    public async Task ParkAsync(Guid id, CancellationToken cancellationToken)
     {
-        return Task.CompletedTask;
+        await using ResumeDbContext context = await _contexts.CreateDbContextAsync(
+                cancellationToken: cancellationToken);
+        await context.Set<OutboxMessage>()
+                .Where(predicate: message => message.Id == id && message.State == OutboxState.Taken)
+                .ExecuteUpdateAsync(
+                        setPropertyCalls: setters => setters.SetProperty(
+                                propertyExpression: message => message.State,
+                                valueExpression: OutboxState.Parked),
+                        cancellationToken: cancellationToken);
     }
 
     private readonly IDbContextFactory<ResumeDbContext> _contexts;
