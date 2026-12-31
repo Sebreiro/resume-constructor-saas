@@ -136,6 +136,15 @@
       "resumeconstructor.core.dal.abstractions": {
         "type": "Project"
       },
+      "resumeconstructor.core.integration.abstractions": {
+        "type": "Project"
+      },
+      "resumeconstructor.core.integration.mailcatcher": {
+        "type": "Project",
+        "dependencies": {
+          "ResumeConstructor.Core.Integration.Abstractions": "[0.1.0, )"
+        }
+      },
       "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": {
         "type": "CentralTransitive",
         "requested": "[10.0.16, 10.0.16]",

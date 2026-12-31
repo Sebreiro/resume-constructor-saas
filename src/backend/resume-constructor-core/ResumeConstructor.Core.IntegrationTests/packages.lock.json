@@ -348,7 +348,9 @@
           "ResumeConstructor.Core.Application": "[0.1.0, )",
           "ResumeConstructor.Core.Application.Abstractions": "[0.1.0, )",
           "ResumeConstructor.Core.DAL": "[0.1.0, )",
-          "ResumeConstructor.Core.DAL.Abstractions": "[0.1.0, )"
+          "ResumeConstructor.Core.DAL.Abstractions": "[0.1.0, )",
+          "ResumeConstructor.Core.Integration.Abstractions": "[0.1.0, )",
+          "ResumeConstructor.Core.Integration.MailCatcher": "[0.1.0, )"
         }
       },
       "resumeconstructor.core.dal": {
@@ -362,6 +364,15 @@
       },
       "resumeconstructor.core.dal.abstractions": {
         "type": "Project"
+      },
+      "resumeconstructor.core.integration.abstractions": {
+        "type": "Project"
+      },
+      "resumeconstructor.core.integration.mailcatcher": {
+        "type": "Project",
+        "dependencies": {
+          "ResumeConstructor.Core.Integration.Abstractions": "[0.1.0, )"
+        }
       },
       "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": {
         "type": "CentralTransitive",

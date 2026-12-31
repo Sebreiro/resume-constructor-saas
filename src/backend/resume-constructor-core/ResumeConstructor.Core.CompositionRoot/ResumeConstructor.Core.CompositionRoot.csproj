@@ -6,5 +6,7 @@
     <ProjectReference Include="..\ResumeConstructor.Core.Application.Abstractions\ResumeConstructor.Core.Application.Abstractions.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.DAL\ResumeConstructor.Core.DAL.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.DAL.Abstractions\ResumeConstructor.Core.DAL.Abstractions.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.Integration.Abstractions\ResumeConstructor.Core.Integration.Abstractions.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.Integration.MailCatcher\ResumeConstructor.Core.Integration.MailCatcher.csproj" />
   </ItemGroup>
 </Project>
