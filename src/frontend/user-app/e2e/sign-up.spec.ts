@@ -5,6 +5,7 @@ import {
   makeVerifiedAccount,
   newAddress,
   openMailLink,
+  requestsTo,
   sendSignInForm,
   signIn,
   signUp,
@@ -61,25 +62,9 @@ const consentOf = (page: Page): Locator => page.getByRole("checkbox", { name: en
 
 const statusOf = (page: Page): Locator => page.getByRole("main").getByRole("status");
 
-/**
- * Lists the requests of a page to the sign-up route, from now on.
- *
- * @param page - The page to listen to.
- * @returns The method of each request to the sign-up route, in order; the list grows while the page lives.
- */
-const signUpRequestsOf = (page: Page): readonly string[] => {
-  const methods: string[] = [];
-  page.on("request", (request) => {
-    if (new URL(request.url()).pathname === signUpPath) {
-      methods.push(request.method());
-    }
-  });
-  return methods;
-};
-
 test("a visitor cannot sign up without accepting the documents", async ({ page }) => {
   const address = newAddress();
-  const sent = signUpRequestsOf(page);
+  const sent = requestsTo(page, signUpPath);
   await fillSignUpForm(page, address);
   const submit = page.getByRole("button", { name: english.submit, exact: true });
 

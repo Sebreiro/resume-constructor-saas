@@ -231,25 +231,77 @@ export interface FocusStop {
 }
 
 /**
- * Names the element of a page that has keyboard focus.
- *
- * @param page - The page.
- * @returns The landmark, the role and the accessible name of the focused element; nothing when no element has focus.
+ * What {@link focusedStop} reads from the focused element: the members of a {@link FocusStop}, as the page has them.
+ * The landmark is `none` for an element that sits in none of the three.
  */
-export const focusedStop = async (page: Page): Promise<FocusStop | undefined> => {
-  await Promise.resolve(page);
-  return undefined;
+export type FocusedElement = { readonly [Member in keyof FocusStop]: string };
+
+const landmarks = ["banner", "main", "contentinfo"] as const;
+const snapshotTimeoutMs = 1000;
+
+/**
+ * The first line of the accessibility snapshot of one element: a dash, the role, and the name in double quotes when
+ * the element has one.
+ */
+const snapshotLine = /^- (?<role>[a-z]+)(?: (?<name>"(?:[^"\\]|\\.)*"))?/u;
+
+/**
+ * Reads the text between the double quotes of a name of an accessibility snapshot.
+ *
+ * @param quoted - The name with its quotes; nothing for an element without a name.
+ * @returns The name, or an empty text.
+ */
+const unquoted = (quoted: string | undefined): string => {
+  const name: unknown = quoted === undefined ? "" : JSON.parse(quoted);
+  return typeof name === "string" ? name : "";
 };
 
 /**
- * Finds out whether the Tab key of the browser of a page stops on links.
+ * Names the element of a page that has keyboard focus, as a user of a screen reader meets it: the role and the
+ * accessible name come from the accessibility snapshot of the element, and the landmark is the one of the header,
+ * the main part and the footer that holds it. A test compares the answer with the stop it expects, so a wrong
+ * element shows with its own role and name in the failure.
+ *
+ * @param page - The page.
+ * @returns The landmark, the role and the accessible name of the focused element; nothing when no element has
+ *   focus. When the snapshot does not start with a role, the role is the whole first line of the snapshot.
+ */
+export const focusedStop = async (page: Page): Promise<FocusedElement | undefined> => {
+  const focused = page.locator(":focus");
+  const snapshot = await focused.ariaSnapshot({ timeout: snapshotTimeoutMs }).catch(() => undefined);
+  if (snapshot === undefined) {
+    return undefined;
+  }
+  const [line = ""] = snapshot.split("\n");
+  const parts = snapshotLine.exec(line)?.groups;
+  const holdsFocus = await Promise.all(
+    landmarks.map(async (landmark) => (await page.getByRole(landmark).locator(":focus").count()) > 0),
+  );
+  return {
+    landmark: landmarks.find((_, index) => holdsFocus[index] === true) ?? "none",
+    role: parts?.["role"] ?? line,
+    name: unquoted(parts?.["name"]),
+  };
+};
+
+/**
+ * Finds out whether the Tab key of the browser of a page stops on links. Most browsers do; Safari does not unless
+ * its user turns that on, and a WebKit build may follow Safari. The answer is a setting of the browser and not of
+ * the app, so it is read on an empty page with one link, which asks no server for anything. A keyboard test leaves
+ * the links out of the stops it expects in a browser that answers no. The answer is added to the report of the
+ * running test as the annotation "Tab stops on links", so a run shows which tests walked without the links.
  *
  * @param page - A page of the browser context to ask.
  * @returns Whether Tab moves focus to a link.
  */
 export const tabReachesLinks = async (page: Page): Promise<boolean> => {
-  await Promise.resolve(page);
-  return true;
+  const probe = await page.context().newPage();
+  await probe.setContent('<a href="#link">A link</a>');
+  await probe.keyboard.press("Tab");
+  const reachesLink = await probe.evaluate(() => document.activeElement instanceof HTMLAnchorElement);
+  await probe.close();
+  test.info().annotations.push({ type: "Tab stops on links", description: reachesLink ? "yes" : "no" });
+  return reachesLink;
 };
 
 /**
@@ -259,4 +311,12 @@ export const tabReachesLinks = async (page: Page): Promise<boolean> => {
  * @param path - The path of the requests to list.
  * @returns The method of each request to the path, in order; the list grows while the page lives.
  */
-export const requestsTo = (page: Page, path: string): readonly string[] => [page, path].flatMap(() => []);
+export const requestsTo = (page: Page, path: string): readonly string[] => {
+  const methods: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === path) {
+      methods.push(request.method());
+    }
+  });
+  return methods;
+};
