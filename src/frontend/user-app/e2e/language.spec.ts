@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { tabReachesLinks } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
 
 const english = {
@@ -61,6 +62,7 @@ test("choosing Español changes the texts at once, a reload keeps Spanish and En
 test("the keyboard reaches the language select after the header's links and an arrow key changes the language", async ({
   page,
 }) => {
+  const reachesLinks = await tabReachesLinks(page);
   await page.goto("/");
   await expectLanguage(page, english);
   const header = page.getByRole("banner");
@@ -70,7 +72,7 @@ test("the keyboard reaches the language select after the header's links and an a
   await expect(header.getByRole("navigation").getByRole("link")).toHaveCount(2);
   const pageLoad = await page.evaluate(() => performance.timeOrigin);
 
-  for (const link of headerLinks) {
+  for (const link of reachesLinks ? headerLinks : []) {
     await page.keyboard.press("Tab");
 
     await expect(link).toBeFocused();
