@@ -84,6 +84,14 @@ const headerLinks = () =>
     getComputedStyle(link).textDecorationLine,
   ]);
 
+/**
+ * Puts the pointer on the page content. The pointer of the test browser stays where the last test left it, which
+ * may be on a link of the header, and a link under the pointer is underlined.
+ *
+ * @returns A promise that settles when the pointer is on the `main` landmark.
+ */
+const movePointerOffHeader = (): Promise<void> => userEvent.hover(page.getByRole("main"));
+
 const isFetchingSession = (): boolean => queryClient.getQueryState(sessionKey)?.fetchStatus === "fetching";
 
 test("the product name is a link to the start page: a press on another page shows the start screen", async () => {
@@ -180,6 +188,7 @@ test.for([
   async ({ address, session, links }) => {
     await openHeader(address, session);
     await expect.element(nav).toBeVisible();
+    await movePointerOffHeader();
 
     expect(headerLinks()).toEqual(links);
   },
@@ -194,10 +203,11 @@ test("a link of the header is underlined under the pointer", async () => {
   const underSignUp = headerLinks();
   await userEvent.hover(name);
   const underName = headerLinks();
-  await userEvent.unhover(name);
+  await movePointerOffHeader();
 
   expect(underSignUp.map(([, , decoration]) => decoration)).toEqual(["none", "none", "underline"]);
   expect(underName.map(([, , decoration]) => decoration)).toEqual(["underline", "none", "none"]);
+  expect(headerLinks().map(([, , decoration]) => decoration)).toEqual(["none", "none", "none"]);
 });
 
 test("after sign-in on the sign-in page the header shows 'Account' and 'Sign out' without a reload", async () => {
