@@ -31,11 +31,6 @@ const sessionKey = sessionQueryOptions().queryKey;
  */
 const arrivalMs = 100;
 
-const waitForArrival = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, arrivalMs);
-  });
-
 /**
  * Opens the app with a session answer, an empty query cache and a history of its own. The app's router and query
  * client are the only ones, so the cache is emptied and the router gets the new history before the app is mounted,
@@ -59,6 +54,18 @@ const titleOf = (name: string) => page.getByRole("main").getByRole("heading", { 
 
 const pathNow = (): string => router.state.location.pathname;
 
+/**
+ * Reads the path of the page the app shows after a short wait, for a test that expects the app to stay.
+ *
+ * @returns The path.
+ */
+const pathAfterWait = async (): Promise<string> => {
+  await new Promise((resolve) => {
+    setTimeout(resolve, arrivalMs);
+  });
+  return pathNow();
+};
+
 test("a visitor on /account sees the title and the checking line, then the sign-in page", async () => {
   const main = await openApp("loading", "/account");
 
@@ -78,6 +85,7 @@ test("a visitor on /account sees the title and the checking line, then the sign-
 test("after signing in there, the user is on /account and sees the address", async () => {
   const main = await openApp("signed-out", "/account");
   await expect.element(titleOf(signInTitle)).toBeVisible();
+  expect(router.state.location.search).toEqual({ returnTo: "/account" });
   await applyAccountMock({ session: "signed-in" });
 
   await main.getByRole("textbox", { name: emailLabel }).fill(mockAddress);
@@ -97,8 +105,7 @@ test("'Back' after that redirect does not land on /account again as a visitor", 
   router.history.back();
 
   await expect.element(titleOf(startTitle)).toBeVisible();
-  await waitForArrival();
-  expect(pathNow()).toBe("/");
+  expect(await pathAfterWait()).toBe("/");
   expect(router.history.canGoBack()).toBe(false);
 });
 
@@ -156,22 +163,20 @@ test("with a failed session request the sign-in page shows", async () => {
   const main = await openApp("failed", "/sign-in");
 
   await expect.poll(() => queryClient.getQueryState(sessionKey)?.status, { timeout: 5000 }).toBe("error");
-  await waitForArrival();
 
+  expect(await pathAfterWait()).toBe("/sign-in");
   await expect.element(main.getByRole("textbox", { name: emailLabel })).toBeVisible();
   expect(main.getByRole("alert").elements()).toHaveLength(0);
-  expect(pathNow()).toBe("/sign-in");
 });
 
 test("with a failed session request /account shows its failure block and stays", async () => {
   const main = await openApp("failed", "/account");
 
   await expect.element(main.getByRole("alert")).toHaveTextContent(failedText);
-  await waitForArrival();
 
+  expect(await pathAfterWait()).toBe("/account");
   await expect.element(main.getByRole("button", { name: "Try again" })).toBeVisible();
   await expect.element(titleOf(accountTitle)).toBeVisible();
-  expect(pathNow()).toBe("/account");
 });
 
 test.for(
@@ -185,9 +190,8 @@ test.for(
   const main = await openApp(session, address);
 
   const answer = await queryClient.query(sessionQueryOptions());
-  await waitForArrival();
 
+  expect(await pathAfterWait()).toBe(address);
   await expect.element(main.getByRole("heading", { level: 1 })).toBeVisible();
   expect(answer.state).toBe(session === "signed-in" ? "SignedIn" : "SignedOut");
-  expect(pathNow()).toBe(address);
 });
