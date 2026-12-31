@@ -4,22 +4,24 @@
 
 The HTTP layer: middleware, endpoints, the JSON contract and the published contract. `ApiRegistration.AddApi`
 registers health checks, ProblemDetails, the shared JSON settings, request logging, the generator of the OpenAPI
-document and the four limits per client address, and `ApiRegistration.UseApi` adds the middleware in the
-[pipeline order](#pipeline-order) and maps the endpoints. Endpoints answer with
+document, the four limits per client address and the [session](#session), and `ApiRegistration.UseApi` adds the
+middleware in the [pipeline order](#pipeline-order) and maps the endpoints. Endpoints answer with
 the DTOs of `API.Abstractions`, and a product endpoint reaches its use case through a port of
-`Application.Abstractions`. Today the endpoints are the health endpoint, the service status endpoint and, in the
-Development environment only, the OpenAPI document.
+`Application.Abstractions`. Today the endpoints are the health endpoint, the service status endpoint, the
+account routes for sign-up and sign-in and, in the Development environment only, the OpenAPI document.
 
 ## Folders
 
 | Folder | What it holds |
 |--------|---------------|
+| `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each route is one class (`SignUpEndpoint`, `SignInEndpoint`), and `FieldErrorMapping` maps the field errors of a use case to the contract |
 | `Health/` | The writer of the health answer |
 | `Json/` | The shared JSON settings and the enum converter |
 | `OpenApi/` | The shape of the published OpenAPI document |
 | `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer with a code or with field errors |
 | `Protection/` | The request header check, the four limit policies per client address with their settings, and the answer of a request over a limit |
 | `ServiceStatus/` | The service status endpoint |
+| `Session/` | The session: the names of the scheme, the cookie and the claims with the maker of the principal (`SessionAuthentication`), the settings with their check (`SessionOptions`, `SessionOptionsValidator`), the attributes of the cookie (`SessionCookieSetup`) and the events that answer `401` and `403` in place of a redirect (`SessionCookieEvents`) |
 
 ## Allowed dependencies
 
@@ -45,6 +47,12 @@ generator of the OpenAPI document, pinned exactly.
   answer has no detail. A review item of the [errors](../../../docs/code-architecture.md#errors) section of the
   code architecture.
 - A response carries codes and values, never a sentence for a person to read.
+- Authentication is one plain cookie scheme, registered here. API names no type of ASP.NET Core Identity, uses
+  no sign-in manager and no cookie scheme of Identity: a use case of `Application.Abstractions` confirms the
+  password, and API makes the principal itself.
+  [0005 Accounts on Identity inside DAL](../../../docs/decisions/0005-accounts-on-identity-inside-dal.md) records
+  the decision.
+- No answer is a redirect: a request that needs a session and has none answers `401`.
 - The [published contract](../../../docs/code-architecture.md#published-contract) section of the code
   architecture states these rules in full and names what enforces each.
 - Every rule in [code style](../../../docs/code-style.md) and
@@ -84,10 +92,59 @@ answers `400` as a problem body in the Development environment too.
 6. `UseRateLimiter`: after routing, which it needs to find the limit policy of the matched route.
 7. `UseMiddleware<RequestHeaderMiddleware>`: the request header check, before every endpoint; it needs no
    endpoint, so it also refuses a path without a route.
-8. The endpoints.
+8. `UseAuthentication`: reads the session cookie and sets the user of the request. It stands after the rate
+   limiter and the header check, so a request they refuse never has its cookie read.
+9. `UseAuthorization`: answers a request to a route that needs a session and has none; it needs the user that
+   authentication set.
+10. The endpoints.
 
-`UseAuthentication` and `UseAuthorization` will stand between the request header check and the endpoints, when
-the session is built.
+Request logging follows routing and precedes every step that can refuse a request: the rate limiter, the request
+header check and authorization. So a request refused for a limit, for the missing header or for a missing session
+writes its request log line with the status the client gets.
+
+## Session
+
+A session is one cookie of plain ASP.NET Core cookie authentication. `AddApi` registers one scheme,
+`SessionAuthentication.Scheme`, as the default scheme and the scheme of challenges, and `Session/` holds
+everything else. [0005 Accounts on Identity inside DAL](../../../docs/decisions/0005-accounts-on-identity-inside-dal.md)
+records why the session is built this way.
+
+- **The principal** holds two claims and nothing else: the id of the account
+  (`SessionAuthentication.AccountIdClaim`) and the security stamp the account had when it signed in
+  (`SessionAuthentication.StampClaim`). It holds no address, no name and no role.
+  `SessionAuthentication.CreatePrincipal` makes it.
+- **The cookie** is set by `SessionCookieSetup` from `SessionOptions`, the section `Session` of the settings:
+
+  | Attribute | Value | From |
+  |-----------|-------|------|
+  | Name | `rc_session` | `SessionAuthentication.CookieName` |
+  | `HttpOnly` | always, so no script reads the cookie | fixed |
+  | `SameSite` | `Lax`, so no cross-site form post carries the cookie | fixed |
+  | Path | `/` | fixed |
+  | `Secure` | always, or only on an answer to a request over HTTPS | `Session:CookieSecure` (`Always` or `SameAsRequest`) |
+  | Expiry | the lifetime after the last renewal; a request in the second half of the lifetime renews the cookie | `Session:Lifetime` |
+
+  The cookie is always persistent: it has an expiry, so it outlives the browser session. Its value is protected
+  by the Data Protection keys that DAL stores.
+- **The settings** are checked when the host starts: `SessionOptionsValidator` refuses a host whose
+  `Session:Lifetime` or `Session:StampCheckInterval` is not greater than zero, and names the setting.
+- **The events**, `SessionCookieEvents`, answer a request that needs a session and has none with `401`, and a
+  request that is not allowed with `403`, and set no `Location` header. No route needs a session yet, so no
+  test reaches the two events until the first such route is built.
+
+`SignInEndpoint` issues the cookie: `POST /api/account/sign-in` (`ApiRoutes.AccountSignIn`, the operation
+`signIn`) asks `ISignInService` of `Application.Abstractions` and, for a sign-in that is accepted, signs the
+principal in with the session scheme and answers `204`. Every other outcome is a problem body and sets no cookie:
+
+| Outcome | Status | Code |
+|---------|--------|------|
+| An empty address or password | `400` | `ValidationFailed`, with a field error `Required` per empty field |
+| An address without an account, or a wrong password | `401` | `InvalidCredentials` |
+| The right password of an account whose address is not verified | `403` | `EmailNotVerified` |
+| A locked account | `429` with `Retry-After` in whole seconds, rounded up | `RateLimited` |
+
+A locked account is answered like a request over the limit of the client, so the answer does not tell the two
+apart.
 
 ## Request protection
 
@@ -111,8 +168,9 @@ states the rules in full and names what enforces each.
   limiter names; the limiter of a sliding window names none, so the header then holds the window of the limit.
   Each policy passes its window, so the answer does not depend on the kind of limiter.
 
-No product route takes a limit policy yet: each of the four routes takes its policy in the change that completes
-the route, and until then the tests prove the limits on routes of their own.
+The sign-up route and the sign-in route take their limit policies. The routes that send the verification e-mail
+again and that start a password reset take theirs in the change that builds each route; until then the tests
+prove those two limits on routes of their own.
 
 ## Request logging
 
