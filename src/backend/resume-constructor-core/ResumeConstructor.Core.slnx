@@ -7,6 +7,8 @@
   <Project Path="ResumeConstructor.Core.CompositionRoot/ResumeConstructor.Core.CompositionRoot.csproj" />
   <Project Path="ResumeConstructor.Core.DAL/ResumeConstructor.Core.DAL.csproj" />
   <Project Path="ResumeConstructor.Core.DAL.Abstractions/ResumeConstructor.Core.DAL.Abstractions.csproj" />
+  <Project Path="ResumeConstructor.Core.Integration.Abstractions/ResumeConstructor.Core.Integration.Abstractions.csproj" />
+  <Project Path="ResumeConstructor.Core.Integration.MailCatcher/ResumeConstructor.Core.Integration.MailCatcher.csproj" />
   <Project Path="ResumeConstructor.Core.IntegrationTests/ResumeConstructor.Core.IntegrationTests.csproj" />
   <Project Path="packages/Sebreiro.CodeRules.Analyzers/Sebreiro.CodeRules.Analyzers.csproj" />
   <Project Path="packages/Sebreiro.CodeRules.Analyzers.Tests/Sebreiro.CodeRules.Analyzers.Tests.csproj" />
