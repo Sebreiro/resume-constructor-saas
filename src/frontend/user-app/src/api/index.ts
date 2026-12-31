@@ -28,6 +28,8 @@ export { ApiHttpError, ApiNetworkError, ApiTimeoutError, ApiValidationError } fr
 export type { ApiFieldError, ApiProblemDetails } from "./errors";
 export { FieldErrorCode } from "./generated/model/field-error-code.zod";
 export { ProblemCode } from "./generated/model/problem-code.zod";
+export { leaveForProvider, LeaveForProviderContext, useLeaveForProvider } from "./leave-for-provider";
+export type { LeaveForProvider } from "./leave-for-provider";
 export {
   applyAccountMock,
   applyMockScenario,
