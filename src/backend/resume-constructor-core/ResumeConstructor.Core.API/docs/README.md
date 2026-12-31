@@ -209,7 +209,7 @@ states the rules in full and names what enforces each.
   unless it carries the header `ApiHeaders.Request` with the value `ApiHeaders.RequestValue`. The answer is
   `400` with the code `RequestHeaderMissing`. The check reads the path and the method only, and compares the
   path without regard to letter case, as routing does.
-- `RateLimitOptions` holds the numbers of the four limits from the section `RateLimits`, each a
+- `RateLimitOptions` holds the numbers of the seven limits from the section `RateLimits`, each a
   `RateLimitEntryOptions` with `PermitLimit` and `Window`, and the lockout time from the setting
   `Account:LockoutDuration`. `RateLimitOptionsValidator` checks them when the host starts.
 - `ClientAddressLimitPolicy` is the base of a limit per client address, a fixed window with no queue. It counts
@@ -221,6 +221,13 @@ states the rules in full and names what enforces each.
   `RateLimits:ResendVerification` and `ResetPasswordLimitPolicy` those of `RateLimits:ForgotPassword`: the route
   that uses a link has the numbers of the route that sends it, and a count of its own. A route takes a limit
   with `RequireRateLimiting(policyName: SignInLimitPolicy.Name)`.
+- `GoogleStartLimitPolicy`, `GoogleCallbackLimitPolicy` and `GoogleSignUpLimitPolicy` are the three limits of
+  the Google sign-in, each a fixed window per client address: the route that starts a sign-in with the numbers
+  of `RateLimits:GoogleStart`, the callback the identity provider sends the browser back to with those of
+  `RateLimits:GoogleCallback`, and the sign-up with Google with those of `RateLimits:GoogleSignUp`. Each call of
+  the first two can reach the identity provider, so one client address gets a bound. The three policies are
+  registered with their settings and checked when the host starts. No route takes one yet: the start route, the
+  callback and the sign-up with Google take them in the changes that add those routes.
 - `RateLimitRejection` writes the answer of a request over a limit: `429` as a problem body, which gets the code
   `RateLimited` by its status, with a `Retry-After` header in whole seconds. The header holds the time the
   limiter names; the limiter of a sliding window names none, so the header then holds the window of the limit.

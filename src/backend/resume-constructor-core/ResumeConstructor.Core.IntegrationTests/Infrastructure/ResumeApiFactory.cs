@@ -129,7 +129,16 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
     private const string GoogleClientId = "test-client-id";
     private const string GoogleClientSecret = "test-client-secret";
 
-    private static readonly string[] _rateLimits = ["SignUp", "SignIn", "ResendVerification", "ForgotPassword"];
+    private static readonly string[] _rateLimits =
+    [
+        "SignUp",
+        "SignIn",
+        "ResendVerification",
+        "ForgotPassword",
+        "GoogleStart",
+        "GoogleCallback",
+        "GoogleSignUp",
+    ];
 
     private readonly string _environment;
     private readonly Action<IServiceCollection>? _testServices;
