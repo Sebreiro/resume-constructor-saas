@@ -53,7 +53,8 @@ The project file also copies the shared banned-API list, `build/BannedSymbols.tx
 - Tests sit in feature folders. A test folder has the name of the production folder it tests, in whichever
   product project that folder is; the table above lists them. `Http/` holds the tests of the pipeline as a
   whole, and `Infrastructure/` holds what the tests share: the factory `ResumeApiFactory`, the captured log
-  (`CapturedLogs`), the test-only route that throws (`ThrowingRoute`), the repository root (`RepositoryRoot`)
+  (`CapturedLogs`), the test-only route that throws (`ThrowingRoute`), the test-only middleware that gives a
+  request a client address (`ClientAddress`), the repository root (`RepositoryRoot`)
   and the helpers of the account tests, `TestAccounts`, `CaughtMail`, `MailLink`, `TestClock` and
   `ScriptedMailSender`. [Account tests](../../../docs/testing.md#account-tests) says how each is used.
 - Every host of a `ResumeApiFactory` gets the test values of the settings, in every environment: a public

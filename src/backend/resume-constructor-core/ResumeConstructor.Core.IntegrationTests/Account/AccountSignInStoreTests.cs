@@ -30,7 +30,7 @@ public sealed class AccountSignInStoreTests
 {
     /// <summary>
     /// The right password of an account with a verified address is accepted, and the answer holds the id and the
-    /// stored security stamp of the account and no time of a lock.
+    /// stored security stamp of the account.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -48,7 +48,6 @@ public sealed class AccountSignInStoreTests
         result.AccountId.ShouldBe(expected: account.Id);
         account.SecurityStamp.ShouldNotBeNullOrWhiteSpace();
         result.SecurityStamp.ShouldBe(expected: account.SecurityStamp);
-        result.LockedFor.ShouldBeNull();
     }
 
     /// <summary>
@@ -72,8 +71,8 @@ public sealed class AccountSignInStoreTests
     }
 
     /// <summary>
-    /// A wrong password for an account with a verified address is rejected, and the answer holds no id, no
-    /// security stamp and no time of a lock.
+    /// A wrong password for an account with a verified address is rejected, and the answer holds no id and no
+    /// security stamp.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -89,7 +88,7 @@ public sealed class AccountSignInStoreTests
 
     /// <summary>
     /// An address that has no account is answered like a wrong password: the two answers are equal in every
-    /// member, and the answer type has no member beside the four that are compared. Each of the two calls costs
+    /// member, and the answer type has no member beside the three that are compared. Each of the two calls costs
     /// exactly one check of a password by the hasher of the host, so the time of an answer does not tell the two
     /// apart either.
     /// </summary>
@@ -114,9 +113,8 @@ public sealed class AccountSignInStoreTests
         unknown.Outcome.ShouldBe(expected: wrong.Outcome);
         unknown.AccountId.ShouldBe(expected: wrong.AccountId);
         unknown.SecurityStamp.ShouldBe(expected: wrong.SecurityStamp);
-        unknown.LockedFor.ShouldBe(expected: wrong.LockedFor);
         typeof(PasswordCheckResultDto).GetProperties().Select(selector: property => property.Name).ShouldBe(
-                expected: ["Outcome", "AccountId", "SecurityStamp", "LockedFor"],
+                expected: ["Outcome", "AccountId", "SecurityStamp"],
                 ignoreOrder: true);
         (checksAfterWrong - checksAtStart).ShouldBe(expected: 1);
         (checksAfterUnknown - checksAfterWrong).ShouldBe(expected: 1);
@@ -158,18 +156,16 @@ public sealed class AccountSignInStoreTests
     }
 
     /// <summary>
-    /// Five wrong passwords in a row, each of them rejected, lock the account: the sixth call, with the right
-    /// password, is answered "locked" with no id and no security stamp and with a time that is above zero and
-    /// not above the lockout time of the host. The password of a locked account is not checked: the hasher of
-    /// the host is not asked by the sixth call.
+    /// Five wrong passwords in a row, each of them rejected, lock the account: the stored end of the lock is
+    /// then later than the system clock and not later than the lockout time of the host from now, and the sixth
+    /// call, with the right password, is rejected with no id and no security stamp.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task CheckPasswordAsync_FiveWrongPasswords_LockTheAccount()
     {
-        var probe = new HasherProbe();
-        await using ResumeApiFactory factory = CreateFactory(probe: probe);
-        _ = await AddAccountAsync(factory: factory, email: Email);
+        await using ResumeApiFactory factory = CreateFactory();
+        StoredAccount account = await AddAccountAsync(factory: factory, email: Email);
         TimeSpan lockoutTime = factory.Services.GetRequiredService<IOptions<IdentityOptions>>()
                 .Value.Lockout.DefaultLockoutTimeSpan;
 
@@ -177,20 +173,64 @@ public sealed class AccountSignInStoreTests
                 factory: factory,
                 password: WrongPassword,
                 times: FailuresThatLock);
-        int checksBeforeTheSixth = probe.Verifications;
         PasswordCheckResultDto locked = await CheckAsync(
                 factory: factory,
                 email: Email,
                 password: TestAccounts.Password);
+        DateTimeOffset now = TimeProvider.System.GetUtcNow();
+        StoredAccount stored = await ReadAccountAsync(factory: factory, accountId: account.Id);
 
         wrong.ShouldBe(expected: Rejections(count: FailuresThatLock));
-        locked.Outcome.ShouldBe(expected: PasswordCheckOutcome.LockedOut);
-        locked.AccountId.ShouldBeNull();
-        locked.SecurityStamp.ShouldBeNull();
-        locked.LockedFor.ShouldNotBeNull();
-        locked.LockedFor.GetValueOrDefault().ShouldBeGreaterThan(expected: TimeSpan.Zero);
-        locked.LockedFor.GetValueOrDefault().ShouldBeLessThanOrEqualTo(expected: lockoutTime);
-        probe.Verifications.ShouldBe(expected: checksBeforeTheSixth);
+        ShouldHoldNoAccount(result: locked, outcome: PasswordCheckOutcome.Rejected);
+        DateTimeOffset lockoutEnd = stored.LockoutEnd.ShouldNotBeNull();
+        lockoutEnd.ShouldBeGreaterThan(expected: now);
+        lockoutEnd.ShouldBeLessThanOrEqualTo(expected: now + lockoutTime);
+    }
+
+    /// <summary>
+    /// A locked account is answered like an address without an account, whatever the password is. The right
+    /// password and a wrong one are both rejected, with no id and no security stamp. Each of the two calls costs
+    /// exactly one check of a password by the hasher of the host, as a call for an address without an account
+    /// does, and neither call changes the stored count of wrong passwords or the stored end of the lock.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task CheckPasswordAsync_LockedAccount_IsRejectedLikeAnUnknownAddress()
+    {
+        var probe = new HasherProbe();
+        await using ResumeApiFactory factory = CreateFactory(probe: probe);
+        StoredAccount account = await AddAccountAsync(factory: factory, email: Email);
+        _ = await CheckTimesAsync(factory: factory, password: WrongPassword, times: FailuresThatLock);
+        StoredAccount locked = await ReadAccountAsync(factory: factory, accountId: account.Id);
+        int checksAtStart = probe.Verifications;
+
+        PasswordCheckResultDto right = await CheckAsync(
+                factory: factory,
+                email: Email,
+                password: TestAccounts.Password);
+        int checksAfterRight = probe.Verifications;
+        PasswordCheckResultDto wrong = await CheckAsync(factory: factory, email: Email, password: WrongPassword);
+        int checksAfterWrong = probe.Verifications;
+        PasswordCheckResultDto unknown = await CheckAsync(
+                factory: factory,
+                email: OtherEmail,
+                password: TestAccounts.Password);
+        StoredAccount after = await ReadAccountAsync(factory: factory, accountId: account.Id);
+
+        locked.LockoutEnd.ShouldNotBeNull();
+        foreach (PasswordCheckResultDto result in new[] { right, wrong })
+        {
+            result.Outcome.ShouldBe(expected: unknown.Outcome);
+            result.AccountId.ShouldBeNull();
+            result.SecurityStamp.ShouldBeNull();
+        }
+
+        unknown.Outcome.ShouldBe(expected: PasswordCheckOutcome.Rejected);
+        (checksAfterRight - checksAtStart).ShouldBe(expected: 1);
+        (checksAfterWrong - checksAfterRight).ShouldBe(expected: 1);
+        (probe.Verifications - checksAfterWrong).ShouldBe(expected: 1);
+        after.LockoutEnd.ShouldBe(expected: locked.LockoutEnd);
+        after.AccessFailedCount.ShouldBe(expected: locked.AccessFailedCount);
     }
 
     /// <summary>
@@ -370,8 +410,8 @@ public sealed class AccountSignInStoreTests
                 password: TestAccounts.Password);
 
         wrong.Select(selector: result => result.Outcome).ShouldBe(expected: Rejections(count: FailuresThatLock));
-        stored.LockoutEnd.ShouldNotBeNull();
-        locked.Outcome.ShouldBe(expected: PasswordCheckOutcome.LockedOut);
+        stored.LockoutEnd.ShouldNotBeNull().ShouldBeGreaterThan(expected: TimeProvider.System.GetUtcNow());
+        locked.Outcome.ShouldBe(expected: PasswordCheckOutcome.Rejected);
     }
 
     private const string Email = "Ada.Lovelace@Example.test";
@@ -439,7 +479,6 @@ public sealed class AccountSignInStoreTests
         result.Outcome.ShouldBe(expected: outcome);
         result.AccountId.ShouldBeNull();
         result.SecurityStamp.ShouldBeNull();
-        result.LockedFor.ShouldBeNull();
     }
 
     private static async Task<StoredAccount> AddAccountAsync(

@@ -335,8 +335,8 @@ public sealed class ResetPasswordTests
 
     /// <summary>
     /// A reset unlocks a locked account. Five sign-ins with a wrong password lock the account, so the right
-    /// password answers 429. After the reset the new password signs in at once, with no wait for the lock to
-    /// end.
+    /// password answers 401, as a wrong one does. After the reset the new password signs in at once, with no
+    /// wait for the lock to end.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -356,7 +356,7 @@ public sealed class ResetPasswordTests
 
         Answer answer = await PostResetAsync(client: client, link: link, newPassword: NewPassword);
 
-        locked.StatusCode.ShouldBe(expected: HttpStatusCode.TooManyRequests);
+        locked.StatusCode.ShouldBe(expected: HttpStatusCode.Unauthorized);
         answer.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
         Answer withTheNew = await PostSignInAsync(client: client, email: Email, password: NewPassword);
         withTheNew.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);

@@ -12,30 +12,31 @@ namespace ResumeConstructor.Core.DAL.Accounts;
 /// <summary>
 /// The sign-in port on Identity's user manager, its password hasher and the EF Core context of the request. The
 /// lockout is Identity's: its members count the wrong passwords, lock the account and tell whether it is locked,
-/// and they count the time of a lock on the system clock. The class writes no log entry, so no address and no
-/// password can reach a log through it.
+/// and they count the time of a lock on the system clock. A locked account is answered as an address without an
+/// account is, so no answer of the port tells that an account is locked. The class writes no log entry, so no
+/// address and no password can reach a log through it.
 /// </summary>
 internal sealed class AccountSignInStore : IAccountSignInStore
 {
     /// <summary>Initializes a new instance of the <see cref="AccountSignInStore"/> class.</summary>
     /// <param name="context">The EF Core context of the request, shared with the user manager's store.</param>
     /// <param name="userManager">Identity's user manager for an account.</param>
-    /// <param name="timeProvider">The clock that gives the current time.</param>
-    public AccountSignInStore(ResumeDbContext context, UserManager<Account> userManager, TimeProvider timeProvider)
+    public AccountSignInStore(ResumeDbContext context, UserManager<Account> userManager)
     {
         _context = context;
         _userManager = userManager;
-        _timeProvider = timeProvider;
     }
 
     /// <inheritdoc />
     /// <remarks>
     /// The order is fixed. An address without an account costs one check of the given password against a hash
-    /// that belongs to nobody. An account that is locked is answered without a check of its password. Otherwise
-    /// the password is checked once: a wrong one counts against the account, a right one clears the count. An
-    /// account without a password is answered like a wrong password, after a check against the hash of nobody.
-    /// The id, the security stamp and the verified flag of an answer are the ones that were read together with
-    /// the hash the password was checked against.
+    /// that belongs to nobody. An account that is locked costs one check of the given password against its own
+    /// hash; the result of that check is not looked at and nothing is stored, so the call is rejected whatever
+    /// the password is and costs what a call for an address without an account costs. Otherwise the password is
+    /// checked once: a wrong one counts against the account, a right one clears the count. An account without a
+    /// password is answered like a wrong password, after a check against the hash of nobody. The id, the
+    /// security stamp and the verified flag of an answer are the ones that were read together with the hash the
+    /// password was checked against.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
     /// Identity refused to store the count, the lock or the hash for a reason other than a change of the account
@@ -56,7 +57,8 @@ internal sealed class AccountSignInStore : IAccountSignInStore
 
         if (await _userManager.IsLockedOutAsync(user: account))
         {
-            return await LockedOutAsync(account: account);
+            _ = Verify(account: account, storedHash: account.PasswordHash, password: password);
+            return Answer(outcome: PasswordCheckOutcome.Rejected);
         }
 
         PasswordVerificationResult verification = Verify(
@@ -120,11 +122,10 @@ internal sealed class AccountSignInStore : IAccountSignInStore
 
     private readonly ResumeDbContext _context;
     private readonly UserManager<Account> _userManager;
-    private readonly TimeProvider _timeProvider;
 
     private static PasswordCheckResultDto Answer(PasswordCheckOutcome outcome)
     {
-        return new PasswordCheckResultDto(outcome: outcome, accountId: null, securityStamp: null, lockedFor: null);
+        return new PasswordCheckResultDto(outcome: outcome, accountId: null, securityStamp: null);
     }
 
     private static bool IsConcurrencyFailure(IdentityError error)
@@ -156,17 +157,6 @@ internal sealed class AccountSignInStore : IAccountSignInStore
                         password: RandomNumberGenerator.GetHexString(stringLength: NobodysPasswordLength)));
     }
 
-    private async Task<PasswordCheckResultDto> LockedOutAsync(Account account)
-    {
-        DateTimeOffset? lockoutEnd = await _userManager.GetLockoutEndDateAsync(user: account);
-        TimeSpan left = (lockoutEnd ?? DateTimeOffset.MinValue) - _timeProvider.GetUtcNow();
-        return new PasswordCheckResultDto(
-                outcome: PasswordCheckOutcome.LockedOut,
-                accountId: null,
-                securityStamp: null,
-                lockedFor: left > TimeSpan.Zero ? left : TimeSpan.Zero);
-    }
-
     private async Task<PasswordCheckResultDto> AcceptAsync(
             Account account,
             string password,
@@ -194,8 +184,7 @@ internal sealed class AccountSignInStore : IAccountSignInStore
         return new PasswordCheckResultDto(
                 outcome: PasswordCheckOutcome.Accepted,
                 accountId: accountId,
-                securityStamp: securityStamp,
-                lockedFor: null);
+                securityStamp: securityStamp);
     }
 
     /// <summary>

@@ -228,11 +228,17 @@ records the decision.
 - Sign-up, send-again and forgot-password count in a fixed window. Sign-in counts in a sliding window of ten
   segments (`SignInLimitPolicy.Segments`): a spent permit comes back when its segment leaves the window, which
   is nine tenths of the window after the request at the earliest.
+- A locked account is answered exactly as an address without an account: `401` with the code
+  `InvalidCredentials`, the same body and headers, no `Retry-After` header, and the work of one password hash,
+  whatever the password is and whichever client address asks. Only an account that exists can be locked, so any
+  other answer would tell that an address has an account. The account stays locked for
+  `Account:LockoutDuration`, and the right password is refused until then. `SignInTests` and
+  `AccountSignInStoreTests` in `IntegrationTests/Account/` enforce it, with a second client address and with
+  tries that are split over two windows.
 - The sign-in window, less one segment, is longer than the time an account stays locked
-  (`Account:LockoutDuration`). Only an account that exists can be locked, so a client that used up its tries
-  must be refused for every address until the lockout has ended; otherwise the answers would tell a locked
-  account from an unknown address. A host whose settings break the rule does not start, and the error names both
-  settings.
+  (`Account:LockoutDuration`), so a client that used up its tries is refused for every address until the
+  lockout has ended. The rule is a second line: the answer of a locked account does not depend on it. A host
+  whose settings break the rule does not start, and the error names both settings.
 - A host whose permit limit or window is not greater than zero does not start, and the error names the setting,
   so no limit is switched off by a setting. A test raises or lowers a limit with a setting of its own host.
 - A new route that sends an e-mail or checks a secret, such as a password or the token of a link, takes a limit

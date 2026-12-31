@@ -258,8 +258,9 @@ public sealed class AccountLinkStoreTests
     }
 
     /// <summary>
-    /// A reset clears the lock of an account: an account that five wrong passwords locked is not locked after
-    /// the reset, its stored end of the lock is gone, and the sign-in port accepts the new password at once.
+    /// A reset clears the lock of an account: an account that five wrong passwords locked, which has a stored
+    /// end of the lock and whose right password the sign-in port rejects, is not locked after the reset: its
+    /// stored end of the lock is gone, and the sign-in port accepts the new password at once.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -269,13 +270,15 @@ public sealed class AccountLinkStoreTests
         StoredAccount account = await AddAccountAsync(factory: factory, email: Email);
         await CheckWrongAsync(factory: factory, times: FailuresThatLock);
         PasswordCheckResultDto locked = await CheckAsync(factory: factory, password: TestAccounts.Password);
+        StoredAccount before = await ReadAccountAsync(factory: factory, accountId: account.Id);
         string token = await TokenAsync(factory: factory, accountId: account.Id, reset: true);
 
         LinkOutcome outcome = await ResetAsync(factory: factory, accountId: account.Id, token: token);
         StoredAccount after = await ReadAccountAsync(factory: factory, accountId: account.Id);
         PasswordCheckResultDto fresh = await CheckAsync(factory: factory, password: NewPassword);
 
-        locked.Outcome.ShouldBe(expected: PasswordCheckOutcome.LockedOut);
+        locked.Outcome.ShouldBe(expected: PasswordCheckOutcome.Rejected);
+        before.LockoutEnd.ShouldNotBeNull();
         outcome.ShouldBe(expected: LinkOutcome.Done);
         after.LockoutEnd.ShouldBeNull();
         after.AccessFailedCount.ShouldBe(expected: 0);

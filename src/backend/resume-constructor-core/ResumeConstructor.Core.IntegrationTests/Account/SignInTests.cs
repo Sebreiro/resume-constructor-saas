@@ -30,7 +30,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Account;
 /// verified answer 204 and set the one session cookie, <c>rc_session</c>, with its fixed attributes. Every other
 /// request gets a problem body with its code and no cookie: 400 for an empty field, 401 for a wrong password and
 /// for an unknown address alike, 403 for an address that is not verified, given only after the right password,
-/// and 429 with a <c>Retry-After</c> header for a locked account and for a client over its limit alike. No
+/// and 429 with a <c>Retry-After</c> header for a client over its limit. A locked account is answered exactly as
+/// an address without an account, 401 with the code <c>InvalidCredentials</c> and no <c>Retry-After</c> header,
+/// whatever the password is and whichever client asks, so no answer tells that an address has an account. No
 /// answer names another address to go to. The lockout of an account runs on the system clock, so the tests of
 /// it wait in real time and move no test clock.
 /// </summary>
@@ -236,25 +238,101 @@ public sealed class SignInTests
     }
 
     /// <summary>
-    /// After five wrong passwords in a row an account is locked: the right password then answers 429 as a
-    /// problem body with the code <c>RateLimited</c> and a <c>Retry-After</c> header of whole seconds, at least
-    /// one and at most the five minutes an account stays locked, and sets no cookie.
+    /// After five wrong passwords in a row an account is locked, and the right password is then answered exactly
+    /// as a try for an address without an account: 401 as a problem body with the code
+    /// <c>InvalidCredentials</c>, no <c>Retry-After</c> header and no cookie, with the same members of the body
+    /// and the same answer headers, names and values. The stored end of the lock is later than the system clock
+    /// after both answers, so the account was locked when it was answered.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task PostSignIn_LockedAccount_Returns429RateLimitedWithRetryAfter()
+    public async Task PostSignIn_LockedAccountRightPassword_AnswersExactlyAsAnUnknownAddress()
     {
         await using var factory = new ResumeApiFactory();
         using HttpClient client = factory.CreateClient();
-        _ = await TestAccounts.CreateVerifiedAsync(factory: factory, client: client, email: Email);
+        Guid accountId = await TestAccounts.CreateVerifiedAsync(factory: factory, client: client, email: Email);
 
         HttpStatusCode[] wrong = await PostWrongAsync(client: client, times: FailuresThatLock);
-        Answer answer = await PostAsync(client: client, email: Email, password: TestAccounts.Password);
+        Answer locked = await PostAsync(client: client, email: Email, password: TestAccounts.Password);
+        Answer unknown = await PostAsync(client: client, email: OtherEmail, password: TestAccounts.Password);
+        DateTimeOffset now = TimeProvider.System.GetUtcNow();
+        StoredAccount account = await ReadAccountAsync(factory: factory, accountId: accountId);
 
         wrong.ShouldAllBe(elementPredicate: status => status == HttpStatusCode.Unauthorized);
-        ShouldBeProblem(answer: answer, statusCode: HttpStatusCode.TooManyRequests, code: "RateLimited");
-        answer.RetryAfterSeconds().ShouldBeInRange(from: 1, to: DefaultLockoutSeconds);
-        answer.SetCookies.ShouldBeEmpty();
+        ShouldBeProblem(answer: locked, statusCode: HttpStatusCode.Unauthorized, code: "InvalidCredentials");
+        ShouldAnswerAlike(answer: locked, other: unknown);
+        account.LockoutEnd.ShouldNotBeNull().ShouldBeGreaterThan(expected: now);
+    }
+
+    /// <summary>
+    /// A client that sent none of the wrong passwords cannot tell the locked account from an unknown address
+    /// either. On a host with the sign-in limit of the product, five tries per client address, one client locks
+    /// an account with five wrong passwords. A second client, at another address and with all its permits, then
+    /// sends the right password of that account and a try for an address without an account: both answer 401
+    /// with the code <c>InvalidCredentials</c>, no <c>Retry-After</c> header, and the same body members and
+    /// answer headers, names and values.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostSignIn_AccountLockedByAnotherClient_AnswersExactlyAsAnUnknownAddress()
+    {
+        await using var shared = new ResumeApiFactory(testServices: ClientAddress.AddTo);
+        await using WebApplicationFactory<Program> factory = WithSettings(
+                shared: shared,
+                Setting(key: SignInPermitLimitKey, value: "5"));
+        using HttpClient setup = factory.CreateClient();
+        using HttpClient first = ClientAddress.CreateClient(factory: factory, address: FirstClientAddress);
+        using HttpClient second = ClientAddress.CreateClient(factory: factory, address: SecondClientAddress);
+        Guid accountId = await TestAccounts.CreateVerifiedAsync(factory: factory, client: setup, email: Email);
+
+        HttpStatusCode[] wrong = await PostWrongAsync(client: first, times: FailuresThatLock);
+        Answer locked = await PostAsync(client: second, email: Email, password: TestAccounts.Password);
+        Answer unknown = await PostAsync(client: second, email: OtherEmail, password: TestAccounts.Password);
+        DateTimeOffset now = TimeProvider.System.GetUtcNow();
+        StoredAccount account = await ReadAccountAsync(factory: factory, accountId: accountId);
+
+        wrong.ShouldAllBe(elementPredicate: status => status == HttpStatusCode.Unauthorized);
+        ShouldBeProblem(answer: locked, statusCode: HttpStatusCode.Unauthorized, code: "InvalidCredentials");
+        ShouldAnswerAlike(answer: locked, other: unknown);
+        account.LockoutEnd.ShouldNotBeNull().ShouldBeGreaterThan(expected: now);
+    }
+
+    /// <summary>
+    /// A client that splits its tries cannot tell the locked account from an unknown address either. The host
+    /// lets one client try five times in three seconds and locks an account for two seconds. Four wrong
+    /// passwords use four permits; the test waits in real time for one and a half windows, so that every permit
+    /// is back also when the limiter moves a segment of its window late, and the fifth wrong password then
+    /// locks the account while the client still has permits. The right
+    /// password of the locked account and a try for an address without an account both answer 401 with the code
+    /// <c>InvalidCredentials</c>, no <c>Retry-After</c> header, and the same body members and answer headers,
+    /// names and values. The stored end of the lock is later than the system clock after both answers.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostSignIn_FifthWrongPasswordAfterThePermitsReturned_AnswersExactlyAsAnUnknownAddress()
+    {
+        await using var shared = new ResumeApiFactory();
+        await using WebApplicationFactory<Program> factory = WithSettings(
+                shared: shared,
+                Setting(key: LockoutDurationKey, value: "00:00:02"),
+                Setting(key: SignInPermitLimitKey, value: "5"),
+                Setting(key: SignInWindowKey, value: "00:00:03"));
+        using HttpClient client = factory.CreateClient();
+        Guid accountId = await TestAccounts.CreateVerifiedAsync(factory: factory, client: client, email: Email);
+
+        HttpStatusCode[] firstTries = await PostWrongAsync(client: client, times: FailuresThatLock - 1);
+        await Task.Delay(delay: _longerThanTheSplitWindow, cancellationToken: Token);
+        HttpStatusCode[] lastTry = await PostWrongAsync(client: client, times: 1);
+        Answer locked = await PostAsync(client: client, email: Email, password: TestAccounts.Password);
+        Answer unknown = await PostAsync(client: client, email: OtherEmail, password: TestAccounts.Password);
+        DateTimeOffset now = TimeProvider.System.GetUtcNow();
+        StoredAccount account = await ReadAccountAsync(factory: factory, accountId: accountId);
+
+        firstTries.ShouldAllBe(elementPredicate: status => status == HttpStatusCode.Unauthorized);
+        lastTry.ShouldBe(expected: [HttpStatusCode.Unauthorized]);
+        ShouldBeProblem(answer: locked, statusCode: HttpStatusCode.Unauthorized, code: "InvalidCredentials");
+        ShouldAnswerAlike(answer: locked, other: unknown);
+        account.LockoutEnd.ShouldNotBeNull().ShouldBeGreaterThan(expected: now);
     }
 
     /// <summary>
@@ -283,14 +361,15 @@ public sealed class SignInTests
     }
 
     /// <summary>
-    /// The limit per client address outlasts the lockout of an account, so one client cannot tell a locked
-    /// account from an unknown address. The host locks an account for two seconds and lets one client try five
-    /// times in six seconds. Five wrong passwords for a verified account answer 401 each. Then the right
+    /// The limit per client address holds a client that used up its tries for every address alike, and for
+    /// longer than an account stays locked. The host locks an account for two seconds and lets one client try
+    /// five times in six seconds. Five wrong passwords for a verified account answer 401 each. Then the right
     /// password for that account and a try for an unknown address both answer 429 with the code
-    /// <c>RateLimited</c>, a <c>Retry-After</c> header and equal sets of answer header names. The try for the
-    /// unknown address is repeated every 100 ms until it answers 401 again: by then the limit has held the
-    /// client for at least the shortest time it holds a spent permit, and the stored end of the lockout of the
-    /// account is not later than the system clock. The test waits in real time and moves no clock.
+    /// <c>RateLimited</c> and equal answer headers, names and values, the <c>Retry-After</c> header among them:
+    /// the limit of the client answers, not the account. The try for the unknown address is repeated every
+    /// 100 ms until it answers 401 again: by then the limit has held the client for at least the shortest time
+    /// it holds a spent permit, and the stored end of the lockout of the account is not later than the system
+    /// clock. The test waits in real time and moves no clock.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -319,7 +398,7 @@ public sealed class SignInTests
         ShouldBeProblem(answer: unknown, statusCode: HttpStatusCode.TooManyRequests, code: "RateLimited");
         locked.RetryAfterSeconds().ShouldBeGreaterThan(expected: 0);
         unknown.RetryAfterSeconds().ShouldBeGreaterThan(expected: 0);
-        unknown.HeaderNames.ShouldBe(expected: locked.HeaderNames);
+        unknown.Headers.ShouldBe(expected: locked.Headers);
         ShouldBeProblem(answer: afterTheLimit, statusCode: HttpStatusCode.Unauthorized, code: "InvalidCredentials");
         held.ShouldBeGreaterThanOrEqualTo(
                 expected: SignInLimitPolicy.EarliestReturnOfAPermit(window: _shortSignInWindow));
@@ -339,7 +418,7 @@ public sealed class SignInTests
     [InlineData(UnknownAddress, HttpStatusCode.Unauthorized)]
     [InlineData(NotVerified, HttpStatusCode.Forbidden)]
     [InlineData(EmptyFields, HttpStatusCode.BadRequest)]
-    [InlineData(LockedAccount, HttpStatusCode.TooManyRequests)]
+    [InlineData(LockedAccount, HttpStatusCode.Unauthorized)]
     [InlineData(OverTheLimit, HttpStatusCode.TooManyRequests)]
     public async Task PostSignIn_AnyAnswer_HasNoLocationHeader(string answerKind, HttpStatusCode statusCode)
     {
@@ -396,8 +475,10 @@ public sealed class SignInTests
     private const string SignInWindowKey = "RateLimits:SignIn:Window";
     private const string LockoutDurationKey = "Account:LockoutDuration";
     private const string SessionLifetimeKey = "Session:Lifetime";
+    private const string FirstClientAddress = "192.0.2.1";
+    private const string SecondClientAddress = "192.0.2.2";
+    private const string TraceIdMember = "traceId";
     private const int FailuresThatLock = 5;
-    private const int DefaultLockoutSeconds = 300;
 
     private const string SignedIn = "the right password of a verified account";
     private const string WrongPasswordGiven = "a wrong password";
@@ -410,6 +491,7 @@ public sealed class SignInTests
     private static readonly TimeSpan _leastLifetime = TimeSpan.FromDays(days: 29);
     private static readonly TimeSpan _greatestLifetime = TimeSpan.FromDays(days: 31);
     private static readonly TimeSpan _shortSignInWindow = TimeSpan.FromSeconds(seconds: 6);
+    private static readonly TimeSpan _longerThanTheSplitWindow = TimeSpan.FromMilliseconds(milliseconds: 4500);
     private static readonly TimeSpan _betweenTries = TimeSpan.FromMilliseconds(milliseconds: 100);
     private static readonly TimeSpan _longestWait = TimeSpan.FromSeconds(seconds: 10);
 
@@ -445,9 +527,33 @@ public sealed class SignInTests
         answer.Body().ContainsKey(propertyName: "detail").ShouldBeFalse();
     }
 
+    private static void ShouldAnswerAlike(Answer answer, Answer other)
+    {
+        other.StatusCode.ShouldBe(expected: answer.StatusCode);
+        other.MediaType.ShouldBe(expected: answer.MediaType);
+        other.BodyWithoutTheTraceId().ShouldBe(expected: answer.BodyWithoutTheTraceId());
+        other.Headers.ShouldBe(expected: answer.Headers);
+        answer.HeaderNames.Contains(value: RetryAfterHeader, comparer: StringComparer.OrdinalIgnoreCase)
+                .ShouldBeFalse();
+        answer.SetCookies.ShouldBeEmpty();
+        other.SetCookies.ShouldBeEmpty();
+    }
+
     private static string? TextOf(JsonNode? node)
     {
         return node?.GetValue<string>();
+    }
+
+    private static string[] HeadersOf(HttpResponseMessage response)
+    {
+        IEnumerable<KeyValuePair<string, IEnumerable<string>>> headers = response.Headers
+                .Concat(second: response.Content.Headers);
+        return
+        [
+            .. headers
+                    .Select(selector: header => $"{header.Key}: {string.Join(separator: ", ", values: header.Value)}")
+                    .Order(comparer: StringComparer.OrdinalIgnoreCase),
+        ];
     }
 
     private static string[] ValuesOf(HttpResponseMessage response, string header)
@@ -472,6 +578,7 @@ public sealed class SignInTests
                 mediaType: response.Content.Headers.ContentType?.MediaType,
                 text: text,
                 headerNames: [.. headerNames.Order(comparer: StringComparer.OrdinalIgnoreCase)],
+                headers: HeadersOf(response: response),
                 setCookies: ValuesOf(response: response, header: SetCookieHeader),
                 retryAfter: ValuesOf(response: response, header: RetryAfterHeader));
     }
@@ -545,6 +652,7 @@ public sealed class SignInTests
                 string? mediaType,
                 string text,
                 IReadOnlyList<string> headerNames,
+                IReadOnlyList<string> headers,
                 IReadOnlyList<string> setCookies,
                 IReadOnlyList<string> retryAfter)
         {
@@ -552,6 +660,7 @@ public sealed class SignInTests
             MediaType = mediaType;
             Text = text;
             HeaderNames = headerNames;
+            Headers = headers;
             SetCookies = setCookies;
             _retryAfter = retryAfter;
         }
@@ -563,6 +672,8 @@ public sealed class SignInTests
         internal string Text { get; }
 
         internal IReadOnlyList<string> HeaderNames { get; }
+
+        internal IReadOnlyList<string> Headers { get; }
 
         internal IReadOnlyList<string> SetCookies { get; }
 
@@ -576,6 +687,13 @@ public sealed class SignInTests
         internal string? Code()
         {
             return TextOf(node: Body()["code"]);
+        }
+
+        internal string BodyWithoutTheTraceId()
+        {
+            JsonObject body = Body();
+            body.Remove(propertyName: TraceIdMember).ShouldBeTrue();
+            return body.ToJsonString();
         }
 
         internal string[] MemberNames()

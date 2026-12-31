@@ -1,5 +1,4 @@
 using System;
-using System.Globalization;
 using System.Security.Claims;
 using System.Threading;
 using System.Threading.Tasks;
@@ -57,17 +56,16 @@ internal static class SignInEndpoint
     /// with no body and set the session cookie, which is persistent: it outlives the browser session. An empty
     /// address or password answers 400 with the code <see cref="ProblemCode.ValidationFailed"/> and one field
     /// error per empty field. The right password of an account whose address is not verified answers 403 with
-    /// the code <see cref="ProblemCode.EmailNotVerified"/>. A locked account answers 429 with the code
-    /// <see cref="ProblemCode.RateLimited"/> and a <c>Retry-After</c> header, as a request over the limit of the
-    /// client does, so the answer does not tell the two apart. Every other sign-in, for an address without an
-    /// account and for a wrong password alike, answers 401 with the code
-    /// <see cref="ProblemCode.InvalidCredentials"/>. Only an accepted sign-in that names its account issues a
-    /// cookie.
+    /// the code <see cref="ProblemCode.EmailNotVerified"/>. Every other sign-in answers 401 with the code
+    /// <see cref="ProblemCode.InvalidCredentials"/>: for an address without an account, for a wrong password
+    /// and for a locked account alike, whatever the password of the locked account is, so no answer tells that
+    /// an address has an account or that an account is locked. Only an accepted sign-in that names its account
+    /// issues a cookie.
     /// </summary>
     /// <param name="request">The body of the request.</param>
     /// <param name="signInService">The application service that checks a sign-in.</param>
     /// <param name="authenticationService">The service that signs a principal in with a scheme.</param>
-    /// <param name="httpContext">The request, whose answer gets the cookie or the header.</param>
+    /// <param name="httpContext">The request, whose answer gets the cookie.</param>
     /// <param name="cancellationToken">The token of the request, cancelled when the client goes away.</param>
     /// <returns>A task whose result is the 204 answer or the problem answer.</returns>
     internal static async Task<Results<NoContent, ProblemHttpResult>> HandleAsync(
@@ -101,24 +99,9 @@ internal static class SignInEndpoint
             SignInOutcome.EmailNotVerified => ProblemResults.Problem(
                     statusCode: StatusCodes.Status403Forbidden,
                     code: ProblemCode.EmailNotVerified),
-            SignInOutcome.LockedOut => LockedOut(httpContext: httpContext, lockedFor: result.LockedFor),
             _ => ProblemResults.Problem(
                     statusCode: StatusCodes.Status401Unauthorized,
                     code: ProblemCode.InvalidCredentials),
         };
-    }
-
-    private static ProblemHttpResult LockedOut(HttpContext httpContext, TimeSpan? lockedFor)
-    {
-        httpContext.Response.Headers.RetryAfter = WholeSeconds(time: lockedFor ?? TimeSpan.Zero);
-        return ProblemResults.Problem(
-                statusCode: StatusCodes.Status429TooManyRequests,
-                code: ProblemCode.RateLimited);
-    }
-
-    private static string WholeSeconds(TimeSpan time)
-    {
-        long seconds = Math.Max(val1: 1, val2: (long)Math.Ceiling(a: time.TotalSeconds));
-        return seconds.ToString(provider: CultureInfo.InvariantCulture);
     }
 }

@@ -23,7 +23,7 @@ password and no token reaches a log through them.
 - `EmailVerificationService` uses the token of a verification link through the link port, and takes the request
   for the verification e-mail again: only an account whose address is not verified gets one.
 - `SignInService` asks the sign-in port to check the password, which also counts the wrong ones and locks an
-  account. An address without an account and a wrong password are one outcome.
+  account. An address without an account, a wrong password and a locked account are one outcome.
 - `SessionService` reads what a session shows of its account, changes the language of the account, and compares
   the security stamp of a session with the stored one.
 - `PasswordResetService` takes the request for the reset e-mail, which every account gets, verified or not, and

@@ -9,9 +9,10 @@ namespace ResumeConstructor.Core.API.Protection;
 /// greater than zero, so a missing setting stops the start too and no limit is switched off by a wrong number.
 /// The sign-in window, less one of its <see cref="SignInLimitPolicy.Segments"/> segments, has to be longer than
 /// the time an account stays locked: the sign-in limit gives a spent permit back when its segment leaves the
-/// window, and it has to hold a client address until the lockout of an account has ended, so that a client that
-/// used up its tries gets the same answer for a locked account and for an unknown address. A failure names the
-/// full setting, such as <c>RateLimits:SignIn:PermitLimit</c>, and never its value.
+/// window, and it has to hold a client address that used up its tries until the lockout of an account has
+/// ended. The rule is a second line and hides nothing by itself: a locked account is answered as an address
+/// without an account, whichever client asks. A failure names the full setting, such as
+/// <c>RateLimits:SignIn:PermitLimit</c>, and never its value.
 /// </summary>
 internal sealed class RateLimitOptionsValidator : IValidateOptions<RateLimitOptions>
 {

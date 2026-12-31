@@ -87,7 +87,10 @@ does not depend on the shape of a port.
   exception. A host with a short lockout keeps `RateLimits:SignIn:Window` long enough, because a host whose
   sign-in window does not outlast the lockout does not start.
 - **Limits.** A test host has no client address, so every call of one host counts as one client. A test of a
-  limit lowers the number with `UseSetting` on a host of its own.
+  limit lowers the number with `UseSetting` on a host of its own. A test that needs more than one client adds
+  the test-only middleware `ClientAddress` to its host and makes a client per address with
+  `ClientAddress.CreateClient`: the middleware sets the address the client names as the remote address of the
+  connection, where the product reads it.
 
 ## Coverage gate
 

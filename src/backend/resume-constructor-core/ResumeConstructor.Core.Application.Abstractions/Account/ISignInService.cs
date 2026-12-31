@@ -14,12 +14,11 @@ public interface ISignInService
     /// letter case does not matter. An empty address or an empty password ends as
     /// <see cref="SignInOutcome.Invalid"/> with one error per empty field, and no account is looked at. An
     /// address that has no account and a wrong password end alike, as
-    /// <see cref="SignInOutcome.InvalidCredentials"/>. A locked account ends as
-    /// <see cref="SignInOutcome.LockedOut"/> with the time it stays locked, whatever the password is. The right
-    /// password of an account whose address is not verified ends as
-    /// <see cref="SignInOutcome.EmailNotVerified"/>, and the right password of a verified account as
-    /// <see cref="SignInOutcome.SignedIn"/> with the id and the security stamp of the account. A wrong password
-    /// counts against the account, and enough of them in a row lock it.
+    /// <see cref="SignInOutcome.InvalidCredentials"/>, and so does a locked account, whatever the password is:
+    /// no outcome tells that an account is locked. The right password of an account whose address is not
+    /// verified ends as <see cref="SignInOutcome.EmailNotVerified"/>, and the right password of a verified
+    /// account as <see cref="SignInOutcome.SignedIn"/> with the id and the security stamp of the account. A
+    /// wrong password counts against the account, and enough of them in a row lock it for a time.
     /// </summary>
     /// <param name="email">The e-mail address the caller gave.</param>
     /// <param name="password">The password the caller gave.</param>

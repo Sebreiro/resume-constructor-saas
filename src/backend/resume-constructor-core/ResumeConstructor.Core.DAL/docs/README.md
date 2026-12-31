@@ -82,7 +82,9 @@ hosted services and of health checks.
   password with the password hasher and not with the user manager's own check, because that check renews the
   security stamp when it stores a stronger hash and would end every session of the account; the adapter stores
   the stronger hash itself and keeps the stamp. A check of an address that has no account still verifies one
-  hash. A locked account is answered before its password is hashed. `AccountLinkStore` judges a reset token
+  hash. A locked account is rejected like an address that has no account, whatever the password is: the given
+  password is verified against the hash of the account once, the result is not looked at, and nothing is stored.
+  `AccountLinkStore` judges a reset token
   first, hashes the new password before any write, and stores the hash, a new security stamp, the verified flag
   and the cleared lock in one write. When another request changed the account in between, both adapters read the
   account again and try again, a fixed number of times. `AccountSignInStoreTests` and `AccountLinkStoreTests` in

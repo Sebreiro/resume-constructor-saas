@@ -1,8 +1,8 @@
 namespace ResumeConstructor.Core.Application.Abstractions.Account;
 
 /// <summary>
-/// How a sign-in ended. No value tells an address that has no account from a wrong password: both are
-/// <see cref="InvalidCredentials"/>.
+/// How a sign-in ended. No value tells an address that has no account from a wrong password or from a locked
+/// account: all three are <see cref="InvalidCredentials"/>.
 /// </summary>
 public enum SignInOutcome
 {
@@ -19,7 +19,8 @@ public enum SignInOutcome
     Invalid = 2,
 
     /// <summary>
-    /// The address has no account, or the password is wrong. The two cases are one outcome on purpose.
+    /// The address has no account, or the password is wrong, or the account is locked after too many wrong
+    /// passwords in a row, whatever the password is. The three cases are one outcome on purpose.
     /// </summary>
     InvalidCredentials = 3,
 
@@ -28,10 +29,4 @@ public enum SignInOutcome
     /// after the right password, so it tells nothing to a caller who does not know the password.
     /// </summary>
     EmailNotVerified = 4,
-
-    /// <summary>
-    /// The account is locked after too many wrong passwords in a row. The password of the sign-in was not
-    /// checked. The result holds the time the account stays locked.
-    /// </summary>
-    LockedOut = 5,
 }

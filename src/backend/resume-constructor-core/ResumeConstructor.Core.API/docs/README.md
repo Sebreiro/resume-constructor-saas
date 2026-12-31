@@ -153,12 +153,13 @@ principal in with the session scheme and answers `204`. Every other outcome is a
 | Outcome | Status | Code |
 |---------|--------|------|
 | An empty address or password | `400` | `ValidationFailed`, with a field error `Required` per empty field |
-| An address without an account, or a wrong password | `401` | `InvalidCredentials` |
+| An address without an account, a wrong password, or a locked account with any password | `401` | `InvalidCredentials` |
 | The right password of an account whose address is not verified | `403` | `EmailNotVerified` |
-| A locked account | `429` with `Retry-After` in whole seconds, rounded up | `RateLimited` |
 
-A locked account is answered like a request over the limit of the client, so the answer does not tell the two
-apart.
+A locked account is answered exactly as an address without an account: the same status, body and headers, with
+no `Retry-After` header, after the same single hash, whichever client asks. So no answer of the route tells that
+an address has an account or that an account is locked. The `429` of the route comes only from the sign-in
+limit of the client address.
 
 ## Account routes
 

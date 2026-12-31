@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -10,10 +9,10 @@ namespace ResumeConstructor.Core.Application.Account;
 /// <summary>
 /// Checks a sign-in. It trims the address, refuses an empty address or password without asking anything, and
 /// otherwise asks the sign-in port of the data access layer to check the password, which also counts the wrong
-/// ones and locks an account. It maps the four answers of the port to the outcomes of a sign-in and adds
-/// nothing of its own: an address without an account and a wrong password stay one outcome. The password goes
-/// to the port and nowhere else, and the use case writes no log line, so no address and no password reach a
-/// log.
+/// ones and locks an account. It maps the three answers of the port to the outcomes of a sign-in and adds
+/// nothing of its own: an address without an account, a wrong password and a locked account stay one outcome.
+/// The password goes to the port and nowhere else, and the use case writes no log line, so no address and no
+/// password reach a log.
 /// </summary>
 internal sealed class SignInService : ISignInService
 {
@@ -44,15 +43,8 @@ internal sealed class SignInService : ISignInService
                     outcome: SignInOutcome.SignedIn,
                     errors: [],
                     accountId: check.AccountId,
-                    securityStamp: check.SecurityStamp,
-                    lockedFor: null),
+                    securityStamp: check.SecurityStamp),
             PasswordCheckOutcome.NotVerified => Refused(outcome: SignInOutcome.EmailNotVerified, errors: []),
-            PasswordCheckOutcome.LockedOut => new SignInResultDto(
-                    outcome: SignInOutcome.LockedOut,
-                    errors: [],
-                    accountId: null,
-                    securityStamp: null,
-                    lockedFor: check.LockedFor ?? TimeSpan.Zero),
             _ => Refused(outcome: SignInOutcome.InvalidCredentials, errors: []),
         };
     }
@@ -82,11 +74,6 @@ internal sealed class SignInService : ISignInService
 
     private static SignInResultDto Refused(SignInOutcome outcome, IReadOnlyList<FieldErrorDto> errors)
     {
-        return new SignInResultDto(
-                outcome: outcome,
-                errors: errors,
-                accountId: null,
-                securityStamp: null,
-                lockedFor: null);
+        return new SignInResultDto(outcome: outcome, errors: errors, accountId: null, securityStamp: null);
     }
 }

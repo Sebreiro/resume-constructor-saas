@@ -5,10 +5,10 @@ namespace ResumeConstructor.Core.Application.Abstractions.Account;
 
 /// <summary>
 /// How a sign-in ended, and what belongs to that outcome alone: the empty fields of a sign-in that is
-/// <see cref="SignInOutcome.Invalid"/>, the id and the security stamp of the account of one that is
-/// <see cref="SignInOutcome.SignedIn"/>, and the time the account stays locked of one that is
-/// <see cref="SignInOutcome.LockedOut"/>. Every other result holds nothing of an account, so a result for an
-/// address without an account and a result for a wrong password are equal in every member.
+/// <see cref="SignInOutcome.Invalid"/>, and the id and the security stamp of the account of one that is
+/// <see cref="SignInOutcome.SignedIn"/>. Every other result holds nothing of an account, so a result for an
+/// address without an account, a result for a wrong password and a result for a locked account are equal in
+/// every member.
 /// </summary>
 public sealed class SignInResultDto
 {
@@ -25,22 +25,16 @@ public sealed class SignInResultDto
     /// The security stamp of the account when the outcome is <see cref="SignInOutcome.SignedIn"/>; otherwise
     /// nothing.
     /// </param>
-    /// <param name="lockedFor">
-    /// The time the account stays locked when the outcome is <see cref="SignInOutcome.LockedOut"/>; otherwise
-    /// nothing.
-    /// </param>
     public SignInResultDto(
             SignInOutcome outcome,
             IReadOnlyList<FieldErrorDto> errors,
             Guid? accountId,
-            string? securityStamp,
-            TimeSpan? lockedFor)
+            string? securityStamp)
     {
         Outcome = outcome;
         Errors = errors;
         AccountId = accountId;
         SecurityStamp = securityStamp;
-        LockedFor = lockedFor;
     }
 
     /// <summary>Gets how the sign-in ended.</summary>
@@ -63,10 +57,4 @@ public sealed class SignInResultDto
     /// holds an older stamp has ended.
     /// </summary>
     public string? SecurityStamp { get; private set; }
-
-    /// <summary>
-    /// Gets the time the account stays locked, never below zero, when the outcome is
-    /// <see cref="SignInOutcome.LockedOut"/>; otherwise nothing.
-    /// </summary>
-    public TimeSpan? LockedFor { get; private set; }
 }

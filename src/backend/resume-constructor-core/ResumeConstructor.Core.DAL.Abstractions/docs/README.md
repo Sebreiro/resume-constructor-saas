@@ -27,10 +27,11 @@ The account has three ports, and each promises its own thing:
 
 - `IAccountStore` stores an account with the documents it accepted, reads an account, and makes the tokens of
   the verification link and of the reset link.
-- `IAccountSignInStore` checks a password and counts wrong ones. It answers accepted, rejected, not verified or
-  locked out. An address that has no account and a wrong password are one answer, rejected, and the check of an
-  unknown address costs one hash too, so neither the answer nor its time tells whether an address has an account.
-  A locked account is answered before its password is looked at, with the time the lock still lasts. An accepted
+- `IAccountSignInStore` checks a password and counts wrong ones. It answers accepted, rejected or not verified.
+  An address that has no account and a wrong password are one answer, rejected, and the check of an unknown
+  address costs one hash too, so neither the answer nor the hash work tells whether an address has an account.
+  A locked account is that answer as well, whatever the password is, after one hash and with nothing stored, so
+  no answer tells that an account is locked. An accepted
   check gives the id and the security stamp of the account, and it never changes that stamp, so no session ends
   by signing in. The port also reads the security stamp of an account, which a session is checked against.
 - `IAccountLinkStore` uses the token of a link. Every link that cannot be used is one answer, link invalid,

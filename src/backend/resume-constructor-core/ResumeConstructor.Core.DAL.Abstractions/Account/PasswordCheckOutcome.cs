@@ -1,8 +1,9 @@
 namespace ResumeConstructor.Core.DAL.Abstractions.Account;
 
 /// <summary>
-/// What a check of an address and a password found. A check answers exactly one of the four valid values. No
-/// value tells an address that has no account from a wrong password: both are <see cref="Rejected"/>.
+/// What a check of an address and a password found. A check answers exactly one of the three valid values. No
+/// value tells an address that has no account from a wrong password or from a locked account: all three are
+/// <see cref="Rejected"/>.
 /// </summary>
 public enum PasswordCheckOutcome
 {
@@ -15,7 +16,8 @@ public enum PasswordCheckOutcome
     Accepted = 1,
 
     /// <summary>
-    /// The address has no account, or the password is wrong. The two cases are one answer on purpose.
+    /// The address has no account, or the password is wrong, or the account is locked after too many wrong
+    /// passwords in a row, whatever the password is. The three cases are one answer on purpose.
     /// </summary>
     Rejected = 2,
 
@@ -24,10 +26,4 @@ public enum PasswordCheckOutcome
     /// the right password, so it tells nothing to a caller who does not know the password.
     /// </summary>
     NotVerified = 3,
-
-    /// <summary>
-    /// The account is locked after too many wrong passwords in a row. The password of the call was not checked,
-    /// so the answer is the same for a right and a wrong one.
-    /// </summary>
-    LockedOut = 4,
 }

@@ -16,14 +16,15 @@ The ports of `Account/`:
 |------|-----------|--------|
 | `ISignUpService` | `SignUpAsync` takes a `SignUpCommandDto` and makes an account | `SignUpResultDto` with `SignUpOutcome`: `Accepted`, `Invalid`, `DocumentsChanged` |
 | `IEmailVerificationService` | `VerifyAsync` verifies an address with the id and the token of a verification link; `ResendAsync` takes the request for the verification e-mail again | `EmailVerificationResultDto` with `EmailVerificationOutcome`: `Done`, `Invalid`, `LinkInvalid` |
-| `ISignInService` | `SignInAsync` checks an address and a password | `SignInResultDto` with `SignInOutcome`: `SignedIn`, `Invalid`, `InvalidCredentials`, `EmailNotVerified`, `LockedOut` |
+| `ISignInService` | `SignInAsync` checks an address and a password | `SignInResultDto` with `SignInOutcome`: `SignedIn`, `Invalid`, `InvalidCredentials`, `EmailNotVerified` |
 | `ISessionService` | `GetAsync` tells what a session shows of its account, as a `SessionAccountDto`; `SetLanguageAsync` changes the language of the account; `IsStampCurrentAsync` tells whether the security stamp of a session is still the stamp of its account | `SetLanguageResultDto` with `SetLanguageOutcome`: `Changed`, `Invalid`, `AccountMissing` |
 | `IPasswordResetService` | `RequestAsync` takes the request for the e-mail with a reset link; `ResetAsync` sets a new password with the id and the token of that link | `PasswordResetResultDto` with `PasswordResetOutcome`: `Done`, `Invalid`, `LinkInvalid` |
 
 A result that is `Invalid` carries the broken rules as a list of `FieldErrorDto`: the field (`AccountField`), the
 rule (`FieldErrorKind`) and, for a length rule, its limit. It holds no sentence and never the value of the
-field. `SignInResultDto` also carries the id and the security stamp of the account for `SignedIn`, and the time
-the account stays locked for `LockedOut`.
+field. `SignInResultDto` also carries the id and the security stamp of the account for `SignedIn`. A locked
+account ends as `InvalidCredentials`, like an address without an account and a wrong password, so no outcome
+tells that an account is locked.
 
 ## Allowed dependencies
 

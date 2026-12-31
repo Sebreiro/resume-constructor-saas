@@ -14,10 +14,11 @@ public interface IAccountSignInStore
     /// Checks an address and a password, and answers exactly one outcome. The blanks around the address are
     /// ignored, and its letter case does not matter. An address that has no account and a wrong password give
     /// the same answer, <see cref="PasswordCheckOutcome.Rejected"/>, and an address without an account costs the
-    /// work of one password check too. An account that is locked answers
-    /// <see cref="PasswordCheckOutcome.LockedOut"/> with the time it stays locked, and its password is not
-    /// checked. A wrong password counts against the account: the configured number of wrong passwords in a row
-    /// locks it for the configured time. The right password clears that count; it is then answered with
+    /// work of one password check too. An account that is locked gives that answer as well, whatever the
+    /// password is, at the cost of one password check and with nothing stored, so no answer tells a locked
+    /// account from an address that has no account. A wrong password for an account that is not locked counts
+    /// against the account: the configured number of wrong passwords in a row locks it for the configured time.
+    /// The right password clears that count; it is then answered with
     /// <see cref="PasswordCheckOutcome.NotVerified"/> when the address of the account is not verified, and with
     /// <see cref="PasswordCheckOutcome.Accepted"/>, the id and the security stamp of the account otherwise.
     /// The time an account stays locked is counted on the system clock, not on the clock of the host.
