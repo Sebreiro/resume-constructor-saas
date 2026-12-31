@@ -378,7 +378,8 @@ No file outside the plan's list was changed.
 - **`corepack pnpm run generate:check` could not run here.** The script starts `pnpm` by its bare name, and this
   shell has `corepack` only, so it stopped with `spawnSync pnpm ENOENT` before it compared anything. The plan does
   not list this check. What it checks was done by hand: `corepack pnpm run generate` ran again after the commit,
-  changed no file and left the work tree clean. Recorded in the broken-windows list as a check that did not run.
+  changed no file and left the work tree clean. Nothing was written to `.planning/WINDOWS.md`: the check is not
+  one of the plan's, and the file is shared with the plan that runs beside this one.
 - **The contract flow** ran as the plan orders it. The host ran on `http://127.0.0.1:65229` with its database and
   its mail folder in a new folder of the scratch space, and was stopped with `taskkill //PID 12688 //F` right after
   the copy was written. The process was confirmed as the one this run started before it was stopped, and the port
