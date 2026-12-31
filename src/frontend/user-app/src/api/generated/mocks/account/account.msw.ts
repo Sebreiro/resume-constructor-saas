@@ -7,6 +7,8 @@
 import { HttpResponse, http } from "msw";
 import type { HttpResponseResolver, PathParams, RequestHandlerOptions } from "msw";
 
+import type { ResendVerificationRequestDto } from "../model/resend-verification-request-dto";
+
 import type { SessionResponseDto } from "../model/session-response-dto";
 
 import type { SetLanguageRequestDto } from "../model/set-language-request-dto";
@@ -14,6 +16,8 @@ import type { SetLanguageRequestDto } from "../model/set-language-request-dto";
 import type { SignInRequestDto } from "../model/sign-in-request-dto";
 
 import type { SignUpRequestDto } from "../model/sign-up-request-dto";
+
+import type { VerifyEmailRequestDto } from "../model/verify-email-request-dto";
 
 import { getGetSessionResponseMock } from "./account.faker";
 
@@ -27,6 +31,43 @@ export const getSignUpMockHandler = (
   return http.post<PathParams, SignUpRequestDto>(
     "*/api/account/sign-up",
     async (info: Parameters<HttpResponseResolver<PathParams, SignUpRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getVerifyEmailMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<PathParams, VerifyEmailRequestDto>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, VerifyEmailRequestDto>(
+    "*/api/account/verify-email",
+    async (info: Parameters<HttpResponseResolver<PathParams, VerifyEmailRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getResendVerificationMockHandler = (
+  overrideResponse?:
+    | void
+    | ((info: Parameters<HttpResponseResolver<PathParams, ResendVerificationRequestDto>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, ResendVerificationRequestDto>(
+    "*/api/account/resend-verification",
+    async (info: Parameters<HttpResponseResolver<PathParams, ResendVerificationRequestDto>>[0]) => {
       if (typeof overrideResponse === "function") {
         await overrideResponse(info);
       }
@@ -113,6 +154,8 @@ export const getSetLanguageMockHandler = (
 };
 export const getAccountMock = () => [
   getSignUpMockHandler(),
+  getVerifyEmailMockHandler(),
+  getResendVerificationMockHandler(),
   getSignInMockHandler(),
   getGetSessionMockHandler(),
   getSignOutMockHandler(),
