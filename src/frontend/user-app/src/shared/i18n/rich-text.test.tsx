@@ -5,7 +5,7 @@ import { I18nProvider } from "./i18n-provider";
 import { i18n, initI18n } from "./instance";
 import { resources } from "./resources";
 import type { Language } from "./resources";
-import { RichText } from "./rich-text";
+import { RichText, richTextMarks } from "./rich-text";
 import type { RichTextKey } from "./rich-text";
 
 const markPattern = /<\/?[A-Za-z][A-Za-z0-9]*>/g;
@@ -156,6 +156,12 @@ test("markup of a text that is not a mark the caller named stays text", async ()
   const paragraph = screen.container.querySelector("p");
   expect(paragraph?.textContent).toBe(withMarkup.replaceAll(/<\/?link>/g, ""));
   expect(paragraph?.querySelectorAll("*")).toHaveLength(1);
+});
+
+test("a text that is asked for with no mark names keeps its marks", () => {
+  const text = resources.en.account.signUp.haveAccount;
+
+  expect(richTextMarks.process(text, "signUp.haveAccount", {}, undefined)).toBe(text);
 });
 
 test("a key that is not in the namespace fails the type check", () => {

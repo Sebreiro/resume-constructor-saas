@@ -3,6 +3,7 @@ import { initReactI18next } from "react-i18next";
 import { detectLanguage } from "./detect-language";
 import { defaultNamespace, fallbackLanguage, languages, resources } from "./resources";
 import type { Language } from "./resources";
+import { richTextMarks } from "./rich-text";
 
 const storageKey = "resume-constructor.language";
 
@@ -44,15 +45,19 @@ const applyLanguageToDocument = (language: string): void => {
 
 const start = async (language: Language): Promise<void> => {
   i18n.on("languageChanged", applyLanguageToDocument);
-  await i18n.use(initReactI18next).init({
-    resources,
-    lng: language,
-    fallbackLng: fallbackLanguage,
-    supportedLngs: languages,
-    ns: Object.keys(resources[fallbackLanguage]),
-    defaultNS: defaultNamespace,
-    interpolation: { escapeValue: false },
-  });
+  await i18n
+    .use(initReactI18next)
+    .use(richTextMarks)
+    .init({
+      resources,
+      lng: language,
+      fallbackLng: fallbackLanguage,
+      supportedLngs: languages,
+      ns: Object.keys(resources[fallbackLanguage]),
+      defaultNS: defaultNamespace,
+      interpolation: { escapeValue: false },
+      react: { transSupportBasicHtmlNodes: false, transKeepBasicHtmlNodesFor: [] },
+    });
   applyLanguageToDocument(i18n.language);
 };
 
