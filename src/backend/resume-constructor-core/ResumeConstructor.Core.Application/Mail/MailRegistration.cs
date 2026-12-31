@@ -13,7 +13,8 @@ internal static class MailRegistration
     /// the host starts, so a host without a sender or without a usable public address does not start; the texts
     /// of the e-mails and the builder of their links, one of each for the whole host; the composer of an e-mail
     /// and the sender that runs one pass over the queue, one of each per unit of work, because the account port
-    /// they ask is one per unit of work; and the hosted worker that runs a pass at every tick of its timer. The
+    /// they ask is one per unit of work; the signal by which a use case tells the worker that it queued an
+    /// e-mail, one for the whole host; and the hosted worker that runs a pass after each wait on the signal. The
     /// worker starts in the order the hosted services were added, so the layer is added after the data access
     /// layer, whose step migrates the database first.
     /// </summary>
@@ -35,6 +36,7 @@ internal static class MailRegistration
         services.AddSingleton<MailLinkBuilder>();
         services.AddScoped<MailComposer>();
         services.AddScoped<OutboxSender>();
+        services.AddSingleton<OutboxSignal>();
         services.AddHostedService<OutboxWorker>();
         return services;
     }

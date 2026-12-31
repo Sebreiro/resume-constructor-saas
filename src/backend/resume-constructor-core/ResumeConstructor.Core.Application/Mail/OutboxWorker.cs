@@ -10,19 +10,21 @@ using Microsoft.Extensions.Options;
 namespace ResumeConstructor.Core.Application.Mail;
 
 /// <summary>
-/// The one hosted worker of the product: it sends the queued e-mails while the host runs. It waits on a timer
-/// with the poll time of the settings, driven by the clock of the host, and runs one pass of
-/// <see cref="OutboxSender"/> at each tick. The first tick comes one poll time after the start, so the worker
-/// runs no pass when the host starts. The worker lives as long as the host, and the sender is made per unit of
-/// work, so each pass gets a scope of its own; this class is the one place of the layer that opens a scope. A
-/// pass that fails is logged as a warning and the worker goes on; only the stop of the host ends it.
+/// The one hosted worker of the product: it sends the queued e-mails while the host runs. It waits on
+/// <see cref="OutboxSignal"/> with the poll time of the settings as the time-out, and runs one pass of
+/// <see cref="OutboxSender"/> after each wait: at once when a use case said that it queued an e-mail, and
+/// after one poll time when nobody did. The worker waits before every pass, also the first, so it runs no pass
+/// when the host starts; a row that an earlier run left behind leaves at the first time-out or at the first
+/// notification. The worker lives as long as the host, and the sender is made per unit of work, so each pass
+/// gets a scope of its own; this class is the one place of the layer that opens a scope. A pass that fails is
+/// logged as a warning and the worker goes on; only the stop of the host ends it.
 /// </summary>
 internal sealed class OutboxWorker : BackgroundService
 {
     /// <summary>Initializes a new instance of the <see cref="OutboxWorker"/> class.</summary>
     /// <param name="scopes">The factory that opens the scope of a pass.</param>
-    /// <param name="timeProvider">The clock that drives the timer of the worker.</param>
-    /// <param name="options">The settings that hold the poll time.</param>
+    /// <param name="signal">The signal the worker waits on between two passes.</param>
+    /// <param name="options">The settings that hold the poll time, the longest wait between two passes.</param>
     /// <param name="logger">The logger that gets the warning of a failed pass.</param>
     [SuppressMessage(
             category: "ApiDesign",
@@ -30,12 +32,12 @@ internal sealed class OutboxWorker : BackgroundService
             Justification = "A hosted service is a singleton and opens one scope for each unit of work (record 0001).")]
     public OutboxWorker(
             IServiceScopeFactory scopes,
-            TimeProvider timeProvider,
+            OutboxSignal signal,
             IOptions<MailOptions> options,
             ILogger<OutboxWorker> logger)
     {
         _scopes = scopes;
-        _timeProvider = timeProvider;
+        _signal = signal;
         _pollInterval = options.Value.PollInterval;
         _logger = logger;
     }
@@ -43,9 +45,9 @@ internal sealed class OutboxWorker : BackgroundService
     /// <inheritdoc />
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        using var timer = new PeriodicTimer(period: _pollInterval, timeProvider: _timeProvider);
-        while (await timer.WaitForNextTickAsync(cancellationToken: stoppingToken))
+        while (!stoppingToken.IsCancellationRequested)
         {
+            _ = await _signal.WaitAsync(timeout: _pollInterval, cancellationToken: stoppingToken);
             await TryRunPassAsync(cancellationToken: stoppingToken);
         }
     }
@@ -56,7 +58,7 @@ internal sealed class OutboxWorker : BackgroundService
             Justification = "A hosted service is a singleton and opens one scope for each unit of work (record 0001).")]
     private readonly IServiceScopeFactory _scopes;
 
-    private readonly TimeProvider _timeProvider;
+    private readonly OutboxSignal _signal;
     private readonly TimeSpan _pollInterval;
     private readonly ILogger<OutboxWorker> _logger;
 

@@ -6,15 +6,15 @@ The mail adapter of local runs and tests. `LocalMailCatcher` implements the mail
 [Integration.Abstractions](../../ResumeConstructor.Core.Integration.Abstractions/docs/README.md): it sends
 nothing over a network and writes each e-mail as one text file into a folder, where a developer opens it and a
 test reads it. `MailCatcherRegistration.AddMailCatcher` registers the catcher as the mail port, one for the whole
-host, with its settings and the check of them.
+host, with its settings, the check of them and the health check of the catcher.
 
 ## Allowed dependencies
 
 - `ResumeConstructor.Core.Integration.Abstractions`
 
 The catcher never references API, Application, DAL or CompositionRoot. It uses the framework reference
-`Microsoft.AspNetCore.App` for the types of the service collection, of the options and of the host environment,
-and adds no package: no mail package and no EF Core package.
+`Microsoft.AspNetCore.App` for the types of the service collection, of the options, of the host environment and
+of the health checks, and adds no package: no mail package, no health check package and no EF Core package.
 
 ## Rules
 
@@ -52,6 +52,13 @@ and adds no package: no mail package and no EF Core package.
   folder, and renames the file when it is written. A reader takes only `*.txt`.
 - The catcher never deletes a file. The folder is local data, which the user may empty.
 - A failure of the file system is not caught: the caller decides what a failed send means.
+- The catcher has a health check, `MailCatcherHealthCheck`, which `AddMailCatcher` registers by hand under the
+  name `mail` with the tag `non-critical`. The check resolves the folder as the catcher does and makes it when
+  it is missing: it is Healthy when the folder is there afterwards, and Unhealthy when the file system refuses
+  with an input-output or access error. A failing check degrades `/health` and never fails it, because
+  signed-in users can work while e-mail is down. The result has no description, no exception and no data, so
+  the folder never reaches a client. The
+  [health check rules](../../../docs/code-architecture.md#health-checks) say how the tags are read.
 - The log messages are source-generated in `MailCatcherLog`, each with a fixed event id. The project has the
   event ids from `5000` to `5999`; `5000` says that an e-mail was written and names the file. No log message
   holds an e-mail address, a subject or a body.
