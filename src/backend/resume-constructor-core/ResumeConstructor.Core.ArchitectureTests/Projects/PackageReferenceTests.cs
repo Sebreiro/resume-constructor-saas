@@ -18,10 +18,12 @@ namespace ResumeConstructor.Core.ArchitectureTests.Projects;
 public sealed partial class PackageReferenceTests
 {
     /// <summary>
-    /// The project file of DAL is the only file that holds a package reference whose name starts with
-    /// <c>Microsoft.EntityFrameworkCore</c>. The files read are the project files of the product projects and
-    /// the shared build files (<c>Directory.*.props</c> and <c>Directory.*.targets</c>), which add package
-    /// references to every project. A test project is not a product project.
+    /// The project file of DAL is the only file that holds a package reference whose name contains
+    /// <c>EntityFrameworkCore</c>. That covers EF Core itself and every package built on it, whatever its name
+    /// starts with, such as the Identity stores and the key store of Data Protection. The files read are the
+    /// project files of the product projects and the shared build files (<c>Directory.*.props</c> and
+    /// <c>Directory.*.targets</c>), which add package references to every project. A test project is not a
+    /// product project.
     /// </summary>
     [Fact]
     public void PackageReferences_InProductProjects_NameEfCoreOnlyInDal()
@@ -31,7 +33,7 @@ public sealed partial class PackageReferenceTests
                 .Select(selector: project => project.ProjectFile);
 
         projectFiles.Concat(second: _sharedBuildFilePatterns.SelectMany(selector: SharedBuildFiles))
-                .Where(predicate: ReferencesEfCore)
+                .Where(predicate: ReferencesNameThatContainsEfCore)
                 .Select(selector: InSolution)
                 .ShouldBe(expected: [DalProjectFile]);
     }
@@ -51,7 +53,7 @@ public sealed partial class PackageReferenceTests
                 .ShouldBeEmpty();
     }
 
-    private const string EfCorePrefix = "Microsoft.EntityFrameworkCore";
+    private const string EfCoreContainedName = "EntityFrameworkCore";
     private const string DalProjectFile = "ResumeConstructor.Core.DAL/ResumeConstructor.Core.DAL.csproj";
 
     private static readonly string[] _sharedBuildFilePatterns = ["Directory.*.props", "Directory.*.targets"];
@@ -77,7 +79,7 @@ public sealed partial class PackageReferenceTests
         return RepositoryFiles.Find(directory: RepositoryFiles.SolutionDirectory, pattern: pattern);
     }
 
-    private static bool ReferencesEfCore(string file)
+    private static bool ReferencesNameThatContainsEfCore(string file)
     {
         return XDocument.Load(uri: file)
                 .Descendants()
@@ -85,8 +87,8 @@ public sealed partial class PackageReferenceTests
                         value: element.Name.LocalName,
                         comparer: StringComparer.Ordinal))
                 .SelectMany(selector: PackageNames)
-                .Any(predicate: name => name.StartsWith(
-                        value: EfCorePrefix,
+                .Any(predicate: name => name.Contains(
+                        value: EfCoreContainedName,
                         comparisonType: StringComparison.OrdinalIgnoreCase));
     }
 

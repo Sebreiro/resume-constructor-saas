@@ -73,9 +73,11 @@ into the compiler and adds no assembly reference, so no project lists it.
 - A DTO is a class named `*Dto`; a DTO of the HTTP contract is named `*RequestDto` or `*ResponseDto`. It has no
   public setter and no public field, and its one public constructor takes every property. Enforced for the HTTP
   contract by `ContractTypeTests`.
-- No entity and no options class exists yet. An entity will have private setters and a constructor that takes
-  every required value; the parameterless constructor an ORM needs is private and marked `[Obsolete]`. An options
-  class will have private setters and be bound with `BindNonPublicProperties`.
+- An entity has private setters and a constructor that takes every required value; the parameterless constructor
+  an ORM needs is private and marked `[Obsolete]`. The one exemption is the account entity `Account` in DAL, which
+  derives from the user type of ASP.NET Core Identity and so has public setters; it is `internal`, and
+  [0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records why. An
+  options class has private setters and is bound with `BindNonPublicProperties`; no options class exists yet.
 - Mapping between entities, application DTOs and HTTP DTOs is written by hand, with constructors. There is no
   mapping library.
 - A domain enum never leaves the backend: the HTTP contract has its own enums.
@@ -143,7 +145,7 @@ rules below, unless a rule says that it is a review item.
 
 - Time is a `DateTimeOffset`, read from an injected `TimeProvider`. Reading the current time from `DateTime` or
   `DateTimeOffset` is banned (`RS0030`). Using the `DateTime` type or the static `TimeProvider.System` is a
-  review item.
+  review item. `TimeProvider.System` is named once, in the registration of Application.
 
 ## Errors
 
