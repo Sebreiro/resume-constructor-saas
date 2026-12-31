@@ -104,6 +104,12 @@ imports only that file.
     applied the session is signed out and every call answers success. The session route follows the calls as the
     server does: an accepted sign-in makes it answer signed in, and an accepted sign-out or password reset makes it
     answer signed out. So a test of a sign-in sets no session answer after the page is on the screen.
+  - `leave-for-provider.ts` holds the one function of the app that assigns the window's location:
+    `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. A screen
+    reads the function from `useLeaveForProvider`, and a component test wraps the screen in
+    `LeaveForProviderContext` with a stand-in as its value, because a real move would unload the test page. The
+    stand-in comes through a context because a test cannot replace a module of the api module: the setup of the
+    component tests loads the api module before any test file.
 - `contract/`: the OpenAPI contract the client and the mocks are generated from. It holds `api.json`, the committed
   copy of the contract the backend publishes, written by `pnpm run contract:write`.
 - `public-dev/`: the MSW service worker script, served only to the component tests. The dev server and the
@@ -154,23 +160,26 @@ state, opens it only with `openGuardedContext` of the same file, so that context
 
 Run each command in `src/frontend/user-app/`.
 
-| Command                          | What it does                                                                                      |
-| -------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `pnpm install --frozen-lockfile` | Installs exactly the packages in the committed lockfile                                           |
-| `pnpm run browsers`              | Downloads Chromium, Firefox and WebKit with their system libraries                                |
-| `pnpm dev`                       | Starts the dev server on port 5173; it forwards `/api/` to the backend                            |
-| `pnpm run contract:write`        | Run while the backend runs in Development: writes the published contract into `contract/api.json` |
-| `pnpm run generate`              | Regenerates the client and mocks from `contract/`, and the MSW worker                             |
-| `pnpm run check:static`          | `pnpm check` without the component tests; the CI `static` job runs it                             |
-| `pnpm check`                     | Every check except the e2e tests, from the toolchain pins to the production bundle                |
-| `pnpm run test:e2e`              | The e2e tests on the three engines; the run starts the backend and the dev server itself          |
-| `pnpm check:full`                | `pnpm check`, then the e2e tests on the three engines                                             |
+| Command                          | What it does                                                                                       |
+| -------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `pnpm install --frozen-lockfile` | Installs exactly the packages in the committed lockfile                                            |
+| `pnpm run browsers`              | Downloads Chromium, Firefox and WebKit with their system libraries                                 |
+| `pnpm dev`                       | Starts the dev server on port 5173; it forwards `/api/` and `/dev/google-stand-in/` to the backend |
+| `pnpm run contract:write`        | Run while the backend runs in Development: writes the published contract into `contract/api.json`  |
+| `pnpm run generate`              | Regenerates the client and mocks from `contract/`, and the MSW worker                              |
+| `pnpm run check:static`          | `pnpm check` without the component tests; the CI `static` job runs it                              |
+| `pnpm check`                     | Every check except the e2e tests, from the toolchain pins to the production bundle                 |
+| `pnpm run test:e2e`              | The e2e tests on the three engines; the run starts the backend and the dev server itself           |
+| `pnpm check:full`                | `pnpm check`, then the e2e tests on the three engines                                              |
 
 `pnpm dev` needs the backend on `http://localhost:5080`: the dev server forwards every request under `/api/` to
-it, so the page calls only its own origin, `http://localhost:5173`. To forward to another address, set the
-environment variable `BACKEND_URL` before `pnpm dev`. The [root README](../../../../README.md) has the command that
-starts the backend. A browser that opened the app while the dev server still served the mock worker can still hold
-that service worker: unregister it once in the browser's developer tools.
+it, so the page calls only its own origin, `http://localhost:5173`. It forwards one more path,
+`/dev/google-stand-in/`: the backend serves the local stand-in for Google sign-in there, in development only, and
+its page has to open on the app's own origin. `tooling/dev-server-forward.test.ts` pins the two paths, and nothing
+else is forwarded. To forward to another address, set the environment variable `BACKEND_URL` before `pnpm dev`.
+The [root README](../../../../README.md) has the command that starts the backend. A browser that opened the app
+while the dev server still served the mock worker can still hold that service worker: unregister it once in the
+browser's developer tools.
 
 The e2e tests do not use that backend. A run starts its own backend on port 5081 and its own dev server on port
 5174, with a new SQLite file in a temp folder of its own, so it needs the .NET SDK and both ports free, and it never
@@ -223,7 +232,8 @@ Each record states its context, the decision and its consequences.
 - [0001 Frontend stack](decisions/0001-frontend-stack.md): TypeScript, a Vite static SPA and React, with pnpm,
   orval, ky, TanStack Query, Zod, MSW, TanStack Router and CSS Modules, taken as one set from the LangProj frontend.
 - [0002 Development and browser tests use the real backend](decisions/0002-dev-and-e2e-use-the-real-backend.md):
-  the dev server forwards `/api/` to the backend, the browser tests start the backend and the dev server themselves
+  the dev server forwards `/api/` and `/dev/google-stand-in/` to the backend, the browser tests start the backend
+  and the dev server themselves
   with a new SQLite file, and the mock worker runs only in the component tests.
 - [0003 Interface translations](decisions/0003-interface-translations.md): `i18next` with `react-i18next` behind the
   one module `src/shared/i18n/`, bundled JSON files with keys typed from English, and the language saved in the
