@@ -14,11 +14,14 @@ internal static partial class MailLog
     /// <summary>The event id of the warning that a pass of the mail worker failed.</summary>
     internal const int PassFailedEventId = 3000;
 
-    /// <summary>The event id of the warning that one queued e-mail could not be sent.</summary>
+    /// <summary>The event id of the warning that one queued e-mail could not be sent and is tried again.</summary>
     internal const int SendFailedEventId = 3001;
 
     /// <summary>The event id of the line that says an e-mail was handed to the mail port.</summary>
     internal const int MailHandedOverEventId = 3002;
+
+    /// <summary>The event id of the error that a queued e-mail was parked after its last try failed.</summary>
+    internal const int SendParkedEventId = 3003;
 
     /// <summary>
     /// Logs that a pass of the mail worker failed before it reached a row, for example because the queue could
@@ -35,7 +38,7 @@ internal static partial class MailLog
     /// <summary>
     /// Logs that one queued e-mail could not be sent, with the id of its row, its kind and the type of the
     /// failure. The text of the failure is left out, because the failure of a mail adapter can name the
-    /// recipient. The row stays taken and is given back to the queue after the time-out.
+    /// recipient. The row is pending again and is tried after a delay that grows with every failed try.
     /// </summary>
     /// <param name="logger">The logger to write to.</param>
     /// <param name="messageId">The id of the queue row.</param>
@@ -45,7 +48,7 @@ internal static partial class MailLog
             EventId = SendFailedEventId,
             Level = LogLevel.Warning,
             Message = "The queued e-mail {MessageId} of the kind {Kind} could not be sent ({FailureType}); "
-                    + "its row stays taken until the time-out gives it back")]
+                    + "it is tried again later")]
     internal static partial void SendFailed(ILogger logger, Guid messageId, MailKind kind, string failureType);
 
     /// <summary>
@@ -60,4 +63,20 @@ internal static partial class MailLog
             Level = LogLevel.Information,
             Message = "The queued e-mail {MessageId} of the kind {Kind} was handed to the mail port")]
     internal static partial void MailHandedOver(ILogger logger, Guid messageId, MailKind kind);
+
+    /// <summary>
+    /// Logs that a queued e-mail was parked, with the id of its row, its kind and the type of the last failure:
+    /// sending it failed as often as the settings allow, and it is not sent again. It is an error because only
+    /// a person can act on it. The text of the failure is left out, as in the line of a failed try.
+    /// </summary>
+    /// <param name="logger">The logger to write to.</param>
+    /// <param name="messageId">The id of the queue row.</param>
+    /// <param name="kind">The kind of the e-mail.</param>
+    /// <param name="failureType">The full name of the type of the last failure.</param>
+    [LoggerMessage(
+            EventId = SendParkedEventId,
+            Level = LogLevel.Error,
+            Message = "The queued e-mail {MessageId} of the kind {Kind} could not be sent ({FailureType}) and was "
+                    + "parked after its last try; it is not sent again")]
+    internal static partial void SendParked(ILogger logger, Guid messageId, MailKind kind, string failureType);
 }

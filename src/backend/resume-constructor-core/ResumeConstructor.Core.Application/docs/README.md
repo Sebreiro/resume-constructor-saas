@@ -14,8 +14,15 @@ The application layer: the use cases of the product. A use case is a class that 
 
 The worker is the one hosted service of the layer. It waits one poll time (`Mail:PollInterval`) before its first
 pass. A pass gives back the rows taken longer ago than `Mail:TakeTimeout`, takes up to twenty due rows one by one,
-makes the token of each e-mail when it composes it, hands the e-mail to the mail port and deletes the row. A row
-that fails stays taken and comes back after the time-out; a pass that fails is a warning, and the worker goes on.
+makes the token of each e-mail when it composes it, hands the e-mail to the mail port and deletes the row. A pass
+that fails is a warning, and the worker goes on.
+
+An e-mail that cannot be composed or sent is tried again. Its row becomes pending with a due time of now plus a
+delay, and no pass takes it before that time. `RetryDelay.For` gives the delay: `Mail:RetryBaseDelay` after the
+first failed try and twice as long after every later one, never above one hour. The try that fails as number
+`Mail:MaxAttempts` parks the row: no pass finds a parked row again, and the product does not send its e-mail.
+The user asks for a new e-mail; looking at parked rows is a task of the operator. A row whose e-mail was sent and
+whose delete failed stays taken and is sent again after the time-out, so an e-mail leaves at least once.
 
 ## Allowed dependencies
 
@@ -54,9 +61,11 @@ service collection, of options, of hosted services and of health checks.
 - The texts of the e-mails are the files `Mail/Texts/<language>.json`, plain text with no markup, one file per
   language with the same keys: `verifyEmail`, `resetPassword` and `accountExists`, each with `subject` and `body`.
   A language without a file gets the English texts. A new language is a new file and no code.
-- Its log messages have the event ids from 3000 to 3999; `MailLog` holds 3000 (a pass failed), 3001 (one e-mail
-  could not be sent) and 3002 (an e-mail was handed to the mail port). No message holds an e-mail address, a
-  subject, a token or a link; a message names a row of the queue by its id. The line of a failed send names the
-  type of the failure and leaves out its text, because the failure of a mail adapter can name the recipient.
+- Its log messages have the event ids from 3000 to 3999; `MailLog` holds 3000 (a pass failed, a warning), 3001
+  (one e-mail could not be sent and is tried again, a warning), 3002 (an e-mail was handed to the mail port) and
+  3003 (an e-mail was parked after its last try, an error, because only a person can act on it). No message holds
+  an e-mail address, a subject, a token or a link; a message names a row of the queue by its id. The lines of a
+  failed try and of a parked e-mail name the type of the failure and leave out its text, because the failure of a
+  mail adapter can name the recipient.
 - Every rule in [code style](../../../docs/code-style.md) and
   [code architecture](../../../docs/code-architecture.md) applies.
