@@ -8,7 +8,8 @@ namespace ResumeConstructor.Core.Application.Account;
 
 /// <summary>
 /// Signs a visitor up: it makes the id and the creation time of the account from the injected clock and asks the
-/// account port of the data access layer to store the account.
+/// account port of the data access layer to store the account with the two documents the visitor accepted, the
+/// terms of service and the privacy policy, each with the version name the request carried.
 /// </summary>
 internal sealed class SignUpService : ISignUpService
 {
@@ -30,7 +31,12 @@ internal sealed class SignUpService : ISignUpService
                 email: command.Email.Trim(),
                 password: command.Password,
                 language: command.Language,
-                createdAt: now);
+                createdAt: now,
+                consents:
+                [
+                    new AccountConsentDto(kind: DocumentKind.Terms, version: command.TermsVersion),
+                    new AccountConsentDto(kind: DocumentKind.Privacy, version: command.PrivacyVersion),
+                ]);
 
         _ = await _accountStore.CreateAsync(account: account, cancellationToken: cancellationToken);
     }
