@@ -53,9 +53,8 @@ Every e-mail leaves the product through one port, from a stored queue, by one ho
   [0001 Layer graph](0001-layer-graph.md) names for a hosted service and the
   [exemptions](../code-style.md#exemptions) section of the code style describes.
 
-Built so far are the port, the catcher and the queue table. The worker and the code that writes a queue row do
-not exist yet: this record states what they must hold to. The change that builds one of them takes it out of
-this paragraph.
+The worker does not exist yet: this record states what it must hold to. The change that builds the worker
+removes this paragraph.
 
 ## Consequences
 
