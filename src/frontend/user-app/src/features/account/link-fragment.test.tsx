@@ -53,7 +53,7 @@ const LinkProbe = ({ onMove }: LinkProbeProps) => {
   return (
     <>
       <p>{link === undefined ? noLinkText : `id ${link.accountId} token ${link.token}`}</p>
-      <p>{`rendered again ${renders} times`}</p>
+      <p>{`rendered again ${String(renders)} times`}</p>
       <button
         type="button"
         onClick={() => {
