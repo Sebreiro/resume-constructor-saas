@@ -47,12 +47,18 @@ A pass gives back the rows taken longer ago than `Mail:TakeTimeout`, takes up to
 makes the token of each e-mail when it composes it, hands the e-mail to the mail port and deletes the row. A pass
 that fails is a warning, and the worker goes on.
 
-An e-mail that cannot be composed or sent is tried again. Its row becomes pending with a due time of now plus a
+An e-mail that the mail port does not take is tried again. Its row becomes pending with a due time of now plus a
 delay, and no pass takes it before that time. `RetryDelay.For` gives the delay: `Mail:RetryBaseDelay` after the
 first failed try and twice as long after every later one, never above one hour. The try that fails as number
 `Mail:MaxAttempts` parks the row: no pass finds a parked row again, and the product does not send its e-mail.
 The user asks for a new e-mail; looking at parked rows is a task of the operator. A row whose e-mail was sent and
 whose delete failed stays taken and is sent again after the time-out, so an e-mail leaves at least once.
+
+Only a failure of the mail port is a failed send. Composing an e-mail reads the account and makes the token of
+its link through the account port, before anything is handed to the mail port. A failure there is a failure of
+the stored data, as one of the queue is: it ends the pass with the warning, and the row is neither delayed nor
+parked. The row stays taken, and a later pass gives it back after `Mail:TakeTimeout`, as it does for every
+taker that did not finish; the count of the take stays, as it does there.
 
 ## Allowed dependencies
 

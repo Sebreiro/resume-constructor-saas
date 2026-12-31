@@ -15,10 +15,13 @@ namespace ResumeConstructor.Core.Application.Mail;
 /// finish within the time-out, lists the due rows and, for each, takes it, composes its e-mail, hands the e-mail
 /// to the mail port and deletes the row. A row is taken before anything is sent, so two senders never send the
 /// same row at the same time; a row whose e-mail was sent and whose delete failed is sent again after the
-/// time-out, so an e-mail leaves at least once. A row whose e-mail could not be composed or sent does not stop
-/// the pass: it becomes pending again with a due time that <see cref="RetryDelay"/> moves further away with
-/// every failed try, and the try that reaches the number of tries of the settings parks it, so it is never sent
-/// again.
+/// time-out, so an e-mail leaves at least once. A row whose e-mail could not be sent does not stop the pass: it
+/// becomes pending again with a due time that <see cref="RetryDelay"/> moves further away with every failed
+/// try, and the try that reaches the number of tries of the settings parks it, so it is never sent again. Only
+/// a failure of the mail port is a failed send. An e-mail is composed before anything is handed to the mail
+/// port, and composing reads the account and makes the token of a link through the account port: a failure
+/// there is a failure of the stored data, as one of the queue is, so it ends the pass and is passed on. Its row
+/// is neither delayed nor parked: it stays taken, and a later pass gives it back after the time-out.
 /// </summary>
 internal sealed class OutboxSender
 {
@@ -52,8 +55,9 @@ internal sealed class OutboxSender
 
     /// <summary>
     /// Runs one pass: gives back the rows taken longer ago than the time-out and sends up to twenty rows that
-    /// are due. An e-mail that cannot be composed or sent is logged, its row is tried again later or parked,
-    /// and the pass goes on with the next row; a failure of the queue itself is passed on to the caller.
+    /// are due. An e-mail that the mail port does not take is logged, its row is tried again later or parked,
+    /// and the pass goes on with the next row; a failure of the queue itself, or of the account port while an
+    /// e-mail is composed, is passed on to the caller.
     /// </summary>
     /// <param name="cancellationToken">A token that cancels the pass; a cancelled pass is passed on.</param>
     /// <returns>A task that completes when the pass is over.</returns>
@@ -94,9 +98,23 @@ internal sealed class OutboxSender
             return;
         }
 
+        MailMessageDto? mail = await ComposeAsync(message: message, cancellationToken: cancellationToken);
+        bool isDone = mail is null
+                || await TryHandOverAsync(message: message, mail: mail, cancellationToken: cancellationToken);
+        if (isDone)
+        {
+            await _outboxStore.DeleteAsync(id: message.Id, cancellationToken: cancellationToken);
+        }
+    }
+
+    private async Task<bool> TryHandOverAsync(
+            OutboxMessageDto message,
+            MailMessageDto mail,
+            CancellationToken cancellationToken)
+    {
         try
         {
-            await SendAsync(message: message, cancellationToken: cancellationToken);
+            await _mailSender.SendAsync(message: mail, cancellationToken: cancellationToken);
         }
         catch (Exception exception)
                 when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -105,20 +123,11 @@ internal sealed class OutboxSender
                     message: message,
                     failureType: exception.GetType().ToString(),
                     cancellationToken: cancellationToken);
-            return;
+            return false;
         }
 
-        await _outboxStore.DeleteAsync(id: message.Id, cancellationToken: cancellationToken);
-    }
-
-    private async Task SendAsync(OutboxMessageDto message, CancellationToken cancellationToken)
-    {
-        MailMessageDto? mail = await ComposeAsync(message: message, cancellationToken: cancellationToken);
-        if (mail is not null)
-        {
-            await _mailSender.SendAsync(message: mail, cancellationToken: cancellationToken);
-            MailLog.MailHandedOver(logger: _logger, messageId: message.Id, kind: message.Kind);
-        }
+        MailLog.MailHandedOver(logger: _logger, messageId: message.Id, kind: message.Kind);
+        return true;
     }
 
     private async Task RetryOrParkAsync(
