@@ -32,6 +32,19 @@ const accountSettings = {
   RateLimits__ForgotPassword__PermitLimit: "100000",
 };
 
+/**
+ * The session setting of the backend of a run. The backend asks at most once a second whether the password of an
+ * account was reset since the cookie of a session was written; a real host asks every five minutes. It is the run's
+ * own value, as the weak account settings above are: it exists only here, as an environment variable of the backend
+ * this run starts, and in no settings file of the backend. The one second exists for one test, "a reset ends the
+ * session of another browser" of `e2e/password-reset.spec.ts`, which would else wait five minutes for the other
+ * browser to be signed out. Every other spec holds with any value, also the sign-out of the browser that did the
+ * reset, which the answer of the reset does.
+ */
+const sessionSettings = {
+  Session__StampCheckInterval: "00:00:01",
+};
+
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: isCi,
@@ -49,6 +62,7 @@ export default defineConfig({
         ASPNETCORE_ENVIRONMENT: "Development",
         Database__Path: databasePath,
         ...accountSettings,
+        ...sessionSettings,
       },
       reuseExistingServer: false,
       timeout: 180_000,

@@ -38,6 +38,7 @@ const texts = {
   signIn: "Sign in",
   signUp: "Sign up",
   signOut: "Sign out",
+  sendLink: "Send the link",
   accountTitle: "Your account",
   verified: "Your e-mail address is verified. You can sign in now.",
 } as const;
@@ -45,6 +46,8 @@ const texts = {
 const signUpPath = "/sign-up";
 const signInPath = "/sign-in";
 const accountPath = "/account";
+const forgotPasswordPath = "/forgot-password";
+const sessionRoute = "/api/account/session";
 const mailTimeoutMs = 15_000;
 
 /**
@@ -255,7 +258,12 @@ export const makeVerifiedAccount = async (page: Page): Promise<string> => {
  * @param address - The e-mail address to ask for.
  */
 export const askForReset = async (page: Page, address: string): Promise<void> => {
-  await Promise.resolve([page, address]);
+  await page.goto(forgotPasswordPath);
+  await page.getByLabel(texts.email, { exact: true }).fill(address);
+  await page.getByRole("button", { name: texts.sendLink, exact: true }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(texts.inboxTitle);
+  await expect(page.getByRole("main")).toContainText(address);
 };
 
 /**
@@ -267,10 +275,13 @@ export const askForReset = async (page: Page, address: string): Promise<void> =>
  * @returns The `state` of the answer, `SignedIn` or `SignedOut`; for an answer with no state, the text `HTTP` and
  *   the status of the answer.
  */
-export const sessionStateOf = async (page: Page): Promise<string> => {
-  await Promise.resolve(page);
-  return "";
-};
+export const sessionStateOf = (page: Page): Promise<string> =>
+  page.evaluate(async (route) => {
+    const response = await fetch(route, { cache: "no-store" });
+    const answer: unknown = await response.json().catch(() => undefined);
+    const hasState = typeof answer === "object" && answer !== null && "state" in answer;
+    return hasState && typeof answer.state === "string" ? answer.state : `HTTP ${String(response.status)}`;
+  }, sessionRoute);
 
 /**
  * One stop of the Tab key, or the element focus was moved to: the landmark it sits in, its role and its accessible
