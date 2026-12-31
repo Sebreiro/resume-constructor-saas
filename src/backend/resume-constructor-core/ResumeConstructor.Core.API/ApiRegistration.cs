@@ -4,9 +4,12 @@ using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Json;
 using Microsoft.AspNetCore.HttpLogging;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.AspNetCore.Routing;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.API.Abstractions.Problems;
 using ResumeConstructor.Core.API.Account;
@@ -25,11 +28,16 @@ public static class ApiRegistration
     /// <summary>
     /// Adds the services the HTTP layer needs: health checks, RFC 9457 ProblemDetails for errors, the shared
     /// JSON contract settings, request logging that writes one line per request with the method, path,
-    /// status code and duration, and no headers or bodies, and the generator of the published OpenAPI document.
-    /// A problem body that has no <c>code</c> yet gets one by its status: <see cref="ProblemCode.NotSignedIn"/>
-    /// for 401 and <see cref="ProblemCode.RateLimited"/> for 429, and no other status gets a code. A request
-    /// body that cannot be bound answers 400 in every environment: the route handlers do not throw for it, so
-    /// the Development environment answers as every other one does.
+    /// status code and duration, and no headers or bodies, the generator of the published OpenAPI document, and
+    /// the four limits per client address with their settings. A problem body that has no <c>code</c> yet gets
+    /// one by its status: <see cref="ProblemCode.NotSignedIn"/> for 401 and <see cref="ProblemCode.RateLimited"/>
+    /// for 429, and no other status gets a code. A request body that cannot be bound answers 400 in every
+    /// environment: the route handlers do not throw for it, so the Development environment answers as every
+    /// other one does. The limits are four named policies, for sign-up, sign-in, send-again and forgot-password,
+    /// with the numbers of the section <c>RateLimits</c>; a route takes one by its name, and a request over a
+    /// limit answers 429 with a <c>Retry-After</c> header, which its policy writes through
+    /// <see cref="RateLimitRejection"/>. The numbers are checked when the host starts: a host with a number that
+    /// is not positive, or with a sign-in window that does not outlast the lockout of an account, does not start.
     /// </summary>
     /// <param name="services">The service collection to add the HTTP layer's services to.</param>
     /// <returns>The same service collection, so that calls can be chained.</returns>
@@ -41,20 +49,23 @@ public static class ApiRegistration
         services.ConfigureHttpJsonOptions(configureOptions: ApplyJsonContract);
         services.AddHttpLogging(configureOptions: ConfigureRequestLogging);
         services.AddOpenApi(documentName: OpenApiContract.DocumentName, configureOptions: OpenApiContract.Configure);
+        AddRequestLimits(services: services);
         return services;
     }
 
     /// <summary>
     /// Adds the HTTP layer's middleware and maps its endpoints. The order of the pipeline is: the exception
-    /// handler, the status-code pages, routing, request logging, a second exception handler, the request header
-    /// check, the endpoints. An unhandled exception becomes a 500
+    /// handler, the status-code pages, routing, request logging, a second exception handler, the rate limiter,
+    /// the request header check, the endpoints. An unhandled exception becomes a 500
     /// ProblemDetails, and an empty error response, such as a 404 for an unknown path, becomes a ProblemDetails
     /// body, never with exception text. The exception handler and the status-code pages come first and routing is
     /// added explicitly after them, so the handler also wraps the routing middleware. Request logging comes after
     /// routing, so it sees each endpoint's logging metadata, and a second exception handler comes after request
     /// logging, so the request log line of a failed endpoint says 500. A request that fails inside routing is
-    /// answered by the first handler and writes no request log line. The request header check,
-    /// <see cref="RequestHeaderMiddleware"/>, comes after request logging and inside the second exception
+    /// answered by the first handler and writes no request log line. The rate limiter comes after routing, which
+    /// it needs to find the limit policy of the matched route, and after request logging, so a request over a
+    /// limit writes its request log line with the status 429. The request header check,
+    /// <see cref="RequestHeaderMiddleware"/>, comes after the rate limiter and inside the second exception
     /// handler, so a request it refuses writes its request log line like any other, and it comes before every
     /// endpoint, so no request that changes something reaches an endpoint without the header. The check needs no
     /// endpoint: a path under <c>/api</c> without a route is refused too. The health endpoint at
@@ -76,6 +87,7 @@ public static class ApiRegistration
         app.UseRouting();
         app.UseHttpLogging();
         app.UseExceptionHandler();
+        app.UseRateLimiter();
         app.UseMiddleware<RequestHeaderMiddleware>();
         app.MapHealthChecks(pattern: ApiRoutes.Health, options: CreateHealthCheckOptions())
                 .WithHttpLogging(loggingFields: HttpLoggingFields.None);
@@ -139,5 +151,33 @@ public static class ApiRegistration
     private static void AnswerABodyThatCannotBeBoundWith400(RouteHandlerOptions options)
     {
         options.ThrowOnBadRequest = false;
+    }
+
+    private static void AddRequestLimits(IServiceCollection services)
+    {
+        services.AddOptions<RateLimitOptions>()
+                .BindConfiguration(
+                        configSectionPath: RateLimitOptions.SectionName,
+                        configureBinder: BindPrivateSetters)
+                .BindConfiguration(
+                        configSectionPath: RateLimitOptions.AccountSectionName,
+                        configureBinder: BindPrivateSetters)
+                .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<RateLimitOptions>, RateLimitOptionsValidator>();
+        services.AddRateLimiter(configureOptions: ConfigureRateLimiter);
+    }
+
+    private static void BindPrivateSetters(BinderOptions options)
+    {
+        options.BindNonPublicProperties = true;
+    }
+
+    private static void ConfigureRateLimiter(RateLimiterOptions options)
+    {
+        options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+        options.AddPolicy<string, SignUpLimitPolicy>(policyName: SignUpLimitPolicy.Name);
+        options.AddPolicy<string, SignInLimitPolicy>(policyName: SignInLimitPolicy.Name);
+        options.AddPolicy<string, ResendVerificationLimitPolicy>(policyName: ResendVerificationLimitPolicy.Name);
+        options.AddPolicy<string, ForgotPasswordLimitPolicy>(policyName: ForgotPasswordLimitPolicy.Name);
     }
 }

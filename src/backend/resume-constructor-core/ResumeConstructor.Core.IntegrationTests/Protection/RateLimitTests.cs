@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using ResumeConstructor.Core.API.Protection;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
@@ -33,24 +34,31 @@ namespace ResumeConstructor.Core.IntegrationTests.Protection;
 public sealed class RateLimitTests
 {
     /// <summary>
-    /// On a host whose sign-in limit is two requests, a route under the sign-in policy passes two calls and
-    /// answers the third with 429 as <c>application/problem+json</c> with the code <c>RateLimited</c>, a
-    /// <c>traceId</c>, and a <c>Retry-After</c> header that is a whole number of seconds, greater than zero and
-    /// not above the window.
+    /// On a host whose limit is two requests, a route under that limit policy passes two calls and answers the
+    /// third with 429 as <c>application/problem+json</c> with the code <c>RateLimited</c>, a <c>traceId</c>, and
+    /// a <c>Retry-After</c> header that is a whole number of seconds, greater than zero and not above the
+    /// window. The sign-in policy counts in a sliding window, whose limiter names no time to wait, and the
+    /// sign-up policy in a fixed window, whose limiter names one: both answers carry the header.
     /// </summary>
+    /// <param name="permitLimitKey">The setting that holds the permit limit of the policy.</param>
+    /// <param name="path">The route of the test that is under the policy.</param>
     /// <returns>A task that completes when the test has run.</returns>
-    [Fact]
-    public async Task LimitedRoute_OverTheLimit_Returns429WithRetryAfterAndTheCode()
+    [Theory]
+    [InlineData(SignInPermitLimitKey, LimitedRoutes.SignInPath)]
+    [InlineData(SignUpPermitLimitKey, LimitedRoutes.SignUpPath)]
+    public async Task LimitedRoute_OverTheLimit_Returns429WithRetryAfterAndTheCode(
+            string permitLimitKey,
+            string path)
     {
         await using var shared = new ResumeApiFactory(testServices: LimitedRoutes.AddTo);
         await using WebApplicationFactory<Program> factory = WithSettings(
                 shared: shared,
-                Setting(key: SignInPermitLimitKey, value: "2"));
+                Setting(key: permitLimitKey, value: "2"));
         using HttpClient client = factory.CreateClient();
 
-        Answer first = await GetAsync(client: client, path: LimitedRoutes.SignInPath);
-        Answer second = await GetAsync(client: client, path: LimitedRoutes.SignInPath);
-        Answer third = await GetAsync(client: client, path: LimitedRoutes.SignInPath);
+        Answer first = await GetAsync(client: client, path: path);
+        Answer second = await GetAsync(client: client, path: path);
+        Answer third = await GetAsync(client: client, path: path);
 
         first.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
         second.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
@@ -241,7 +249,38 @@ public sealed class RateLimitTests
         afterHalfTheWindow.StatusCode.ShouldBe(expected: HttpStatusCode.TooManyRequests);
     }
 
+    /// <summary>
+    /// A request over a limit still writes its request log line, with the path and the status code 429: the
+    /// rate limiter stands after request logging, so a refused request leaves a trace.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task LimitedRoute_OverTheLimit_WritesTheRequestLogLine()
+    {
+        using var logs = new CapturedLogs();
+        await using var shared = new ResumeApiFactory(testServices: services =>
+        {
+            LimitedRoutes.AddTo(services: services);
+            services.AddSingleton<ILoggerProvider>(implementationInstance: logs);
+        });
+        await using WebApplicationFactory<Program> factory = WithSettings(
+                shared: shared,
+                Setting(key: SignInPermitLimitKey, value: "1"));
+        using HttpClient client = factory.CreateClient();
+
+        Answer first = await GetAsync(client: client, path: LimitedRoutes.SignInPath);
+        Answer second = await GetAsync(client: client, path: LimitedRoutes.SignInPath);
+
+        first.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+        second.StatusCode.ShouldBe(expected: HttpStatusCode.TooManyRequests);
+        IReadOnlyList<CapturedLogEntry> lines = logs.InCategory(category: RequestLogCategory);
+        lines.Count.ShouldBe(expected: 2);
+        lines[1].Value(name: "StatusCode").ShouldBe(expected: "429");
+        lines[1].Value(name: "Path").ShouldBe(expected: LimitedRoutes.SignInPath);
+    }
+
     private const string ProblemMediaType = "application/problem+json";
+    private const string RequestLogCategory = "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware";
     private const string RetryAfterHeader = "Retry-After";
     private const string SignInPermitLimitKey = "RateLimits:SignIn:PermitLimit";
     private const string SignUpPermitLimitKey = "RateLimits:SignUp:PermitLimit";

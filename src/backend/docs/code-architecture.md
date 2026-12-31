@@ -174,6 +174,54 @@ rules below, unless a rule says that it is a review item.
   [0004 Error codes and request protection](../../../docs/architecture/decisions/0004-error-codes-and-request-protection.md)
   records the decision and what each code means.
 
+## Request protection
+
+The browser sends the session cookie by itself, so a page of another site can make a signed-in browser call the
+service. The request header and the JSON-only rule stand against that, and four limits stand against guessing a
+password and flooding an inbox. `RequestHeaderTests` and `RateLimitTests` in `IntegrationTests/Protection/`
+enforce the rules below, unless a rule says that it is a review item.
+[0004 Error codes and request protection](../../../docs/architecture/decisions/0004-error-codes-and-request-protection.md)
+records the decision.
+
+- Every request under `/api` whose method is not `GET`, `HEAD` or `OPTIONS` carries the request header of the
+  contract, `ApiHeaders.Request`, with exactly the value `ApiHeaders.RequestValue`. A request without it, or with
+  another value, answers `400` as a problem body with the code `RequestHeaderMissing` and reaches no endpoint. A
+  plain HTML form cannot set a custom header, and a script of another origin cannot send one without the consent
+  of the service, which it never gives.
+- `RequestHeaderMiddleware` makes the check from the path and the method only. It needs no endpoint, so a new
+  route that changes something is covered without any code, and a path under `/api` without a route is refused
+  too. `RequestHeaderTests` reads the mapped routes of the host, so a new route is tested without a change of
+  the test.
+- A route with the method `GET`, `HEAD` or `OPTIONS` needs no header, so it changes nothing. A review item.
+- A request body is JSON only. A body that a plain HTML form can send, such as a form body, answers `415`.
+- The check stands after request logging, so a request it refuses writes its request log line. The
+  [API project's document](../resume-constructor-core/ResumeConstructor.Core.API/docs/README.md#pipeline-order)
+  lists the whole order of the pipeline.
+- Four limits count the requests of one client address: sign-up, sign-in, send-again and forgot-password, each
+  a policy class with a `Name` constant (`SignInLimitPolicy.Name`), and each with a permit limit and a window
+  from the section `RateLimits` of the settings. A route takes a limit with `RequireRateLimiting` and that
+  name. A limit counts every request, whether it succeeds or not, and has no queue.
+- The client address is the remote address of the connection. A host behind a reverse proxy sees the address of
+  the proxy, so every client shares one limit there until the host reads the forwarded address, which comes
+  with the proxy.
+- A request over a limit answers `429` as a problem body with the code `RateLimited` and a `Retry-After` header
+  in whole seconds, which is never longer than the window of the limit.
+- Sign-up, send-again and forgot-password count in a fixed window. Sign-in counts in a sliding window of ten
+  segments (`SignInLimitPolicy.Segments`): a spent permit comes back when its segment leaves the window, which
+  is nine tenths of the window after the request at the earliest.
+- The sign-in window, less one segment, is longer than the time an account stays locked
+  (`Account:LockoutDuration`). Only an account that exists can be locked, so a client that used up its tries
+  must be refused for every address until the lockout has ended; otherwise the answers would tell a locked
+  account from an unknown address. A host whose settings break the rule does not start, and the error names both
+  settings.
+- A host whose permit limit or window is not greater than zero does not start, and the error names the setting,
+  so no limit is switched off by a setting. A test raises or lowers a limit with a setting of its own host.
+- A new route that sends an e-mail or checks a secret, such as a password or the token of a link, takes a limit
+  policy: one of the four, or a new class that derives from `ClientAddressLimitPolicy`. A review item.
+- A request that the header check or a limit refuses writes its request log line like any other. Neither the
+  header check nor a limit policy writes a log entry of its own, and the request log line holds no client
+  address, so no client address reaches a log.
+
 ## Request log
 
 - Each request writes one log line with the method, the path, the duration and the status code that the client
@@ -221,6 +269,8 @@ No tool checks these rules yet, so a reviewer does:
 - an endpoint writes an error answer only through `ProblemResults`;
 - a new code of an error answer is a new value of a contract enum, `ProblemCode` or `FieldErrorCode`, so the
   copy of the document is written again in the same pull request;
+- a route with the method `GET`, `HEAD` or `OPTIONS` changes nothing;
+- a new route that sends an e-mail or checks a secret takes a limit policy;
 - no code uses the `DateTime` type or the static `TimeProvider.System`;
 - mapping is written by hand;
 - a domain enum does not appear in the HTTP contract;

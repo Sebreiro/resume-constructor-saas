@@ -79,7 +79,50 @@ and the sentences of that record that name what an answer holds. Everything else
 
 ### Request protection
 
-This part is written together with the code that enforces it.
+The session of a signed-in user is one cookie, and a browser sends a cookie by itself with every request to the
+service, also with a request that a page of another site starts. A route that changes something therefore has to
+tell a call of the web app from such a request. These rules do that together.
+
+- **The request header.** Every request under `/api` whose method is not `GET`, `HEAD` or `OPTIONS` carries one
+  fixed header with one fixed value, `X-RC-Request: 1`. The backend holds the name and the value as contract
+  constants (`ApiHeaders`), and the web app adds the header to every call in its one transport. A request without
+  the header, or with another value, answers `400` with the code `RequestHeaderMissing`, before any endpoint runs
+  and also for a path that has no route. A plain HTML form cannot set a custom header. A script of another origin
+  can send one only after the browser has asked the service for consent, and the service gives none to any other
+  origin.
+- **Reading requests change nothing.** A `GET`, a `HEAD` and an `OPTIONS` need no header, so no route with one of
+  these methods changes anything.
+- **JSON only.** A route reads its body as JSON. A body that a plain HTML form can send answers `415`.
+- **The cookie is `SameSite=Lax`.** The browser then leaves the cookie out of a request of another site, except
+  when the user follows a link to the service. The cookie is built with the session, after this part was
+  written; the rule is fixed here so that the session follows it.
+- **No anti-forgery token.** The web app and the service share one address
+  ([record 0003](0003-one-address-and-the-api-contract.md)), so the header, the JSON-only rule and the cookie
+  setting are enough, and no token has to be fetched, stored and sent with every form.
+
+Four routes cost something for each call or let a caller guess: sign-up, send-again and forgot-password send an
+e-mail, and sign-in checks a password. Each of the four has a limit of its own.
+
+- A limit counts the requests of one client address, whether they succeed or not: a number of requests in a
+  window, both from the settings of the service. The client address is the address of the connection. A service
+  behind a reverse proxy sees the address of the proxy, so there every client shares one limit until the service
+  reads the forwarded address; that is accepted for the local run and comes with the proxy.
+- A request over a limit answers `429` with the code `RateLimited` and a `Retry-After` header in whole seconds,
+  which is never longer than the window.
+- Sign-up, send-again and forgot-password count in a fixed window. Sign-in counts in a sliding window of ten
+  segments, so a spent try comes back nine tenths of the window after it at the earliest, never all tries at
+  once.
+- The sign-in limit holds a client address longer than an account stays locked. Only an account that exists can
+  be locked, so right after the tries that lock an account, a different answer for that address would tell that
+  it has an account. With the limit longer than the lockout, a client that used up its tries gets `429` for every
+  address until the lockout has ended. The service checks this when it starts: when the sign-in window, less one
+  segment, is not longer than the lockout time, it does not start and names both settings.
+- A limit cannot be switched off by a setting: a service whose number of requests or window is not greater than
+  zero does not start and names the setting. A test gives its own service other numbers.
+
+Enforced by the backend tests `RequestHeaderTests`, which read the mapped routes so that a new route is covered
+without a change of the test, and `RateLimitTests`. Detail: the backend's code architecture, under
+[Request protection](../../../src/backend/docs/code-architecture.md#request-protection).
 
 ## Consequences
 
@@ -96,3 +139,12 @@ This part is written together with the code that enforces it.
 - A client that decides by `title` or `detail` breaks without notice, because neither is part of the contract.
 - The shape is carried by every later endpoint and every later form. Renaming a member or a code later touches
   the backend, the copy, the generated client and the translation files at once.
+- Every caller of a changing route sends the request header: the web app, a test and a script alike. A call
+  without it fails with `400` and `RequestHeaderMissing`, whatever its body.
+- A new route that changes something needs no code for the header check. A new route that reads never changes
+  anything, because nothing asks it for the header.
+- A new route that sends an e-mail or checks a secret takes a limit, and a reviewer checks that it does.
+- `Retry-After` is the longest wait, not the exact one: a client that waits that long is let in, and one that
+  comes back earlier may be let in too.
+- Behind a reverse proxy the limits count the proxy as one client until the service reads the forwarded address.
+- An anti-forgery token, should one be needed later, touches every changing route and the web app's transport.
