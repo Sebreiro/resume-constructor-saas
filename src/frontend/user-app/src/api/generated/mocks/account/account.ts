@@ -13,6 +13,21 @@ export type signUpResponse204 = {
   status: 204;
 };
 
+export type signUpResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type signUpResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type signUpResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
 export type signUpResponse500 = {
   data: ProblemDetails;
   status: 500;
@@ -21,7 +36,7 @@ export type signUpResponse500 = {
 export type signUpResponseSuccess = signUpResponse204 & {
   headers: Headers;
 };
-export type signUpResponseError = signUpResponse500 & {
+export type signUpResponseError = (signUpResponse400 | signUpResponse409 | signUpResponse429 | signUpResponse500) & {
   headers: Headers;
 };
 
