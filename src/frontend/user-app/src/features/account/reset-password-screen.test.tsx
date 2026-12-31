@@ -11,6 +11,11 @@ const accountId = "6f1c2a34-9b7e-4c1d-8a55-0e3f9d2b7c10";
 
 const token = "CfDJ8-Kx_3aQ-9_zT0-reset_token";
 
+const laterLink = {
+  accountId: "3b8f1d6a-7c25-4e09-a4d3-6f0b9e1c5a72",
+  token: "CfDJ8-Rt_6cV-1_later_reset_token",
+} as const;
+
 const pagePath = "/reset-password";
 
 const linkAddress = `${pagePath}#id=${accountId}&token=${token}`;
@@ -135,6 +140,37 @@ const expectView = async ({ screen }: Rendered, title: string, hasFocus: boolean
 };
 
 /**
+ * Opens the page with a link and types a good password into the field, with no submit.
+ *
+ * @returns What {@link openForm} gives.
+ */
+const openTyped = async () => {
+  const form = await openForm();
+
+  await form.field.fill(goodPassword);
+
+  return form;
+};
+
+/**
+ * Opens the page with a link, submits a good password that gets the given answer, and waits for the view the
+ * answer brings. The next reset call is accepted.
+ *
+ * @param answer - The answer of the reset call.
+ * @param title - The title of the view after the answer.
+ * @returns What {@link openForm} gives.
+ */
+const openAnswered = async (answer: AccountCallAnswer, title: string) => {
+  await applyAccountMock({ calls: { resetPassword: answer } });
+  const form = await openAndSubmit();
+
+  await expectView(form, title, true);
+  await applyAccountMock({ calls: { resetPassword: "ok" } });
+
+  return form;
+};
+
+/**
  * Expects that no value of the link is where it must not be: in a text of the page, in the address, or in the
  * browser's storage.
  *
@@ -205,6 +241,35 @@ test("a fragment with a token and no id shows the link view, and the token leave
   expect(sentAccountRequests()).toEqual([]);
   expectNoLinkValue(rendered);
 });
+
+test.for([
+  { name: "the page with no link", prepare: () => openPage(pagePath), sentBefore: 0 },
+  { name: "the form with a typed password", prepare: () => openTyped(), sentBefore: 0 },
+  { name: "the done view", prepare: () => openAnswered("ok", texts.doneTitle), sentBefore: 1 },
+  { name: "a link the server refused", prepare: () => openAnswered("LinkInvalid", texts.linkTitle), sentBefore: 1 },
+] as const)(
+  "a link pasted into $name shows the empty form, which sends the id and the token of that link",
+  async ({ prepare, sentBefore }) => {
+    const rendered = await prepare();
+    const { screen, router } = rendered;
+    const field = screen.getByLabelText(texts.fieldLabel, { exact: true });
+
+    await router.navigate({ to: ".", hash: `id=${laterLink.accountId}&token=${laterLink.token}` });
+
+    await expect.element(field).toHaveValue("");
+    await expectView(rendered, texts.formTitle, false);
+    await expect.poll(() => router.history.location.href).toBe(pagePath);
+    expect(screen.getByRole("alert").elements()).toHaveLength(0);
+    expect(sentAccountRequests()).toHaveLength(sentBefore);
+    expect(document.body.textContent).not.toContain(laterLink.token);
+
+    await submitPassword(field, goodPassword);
+
+    await expectView(rendered, texts.doneTitle, true);
+    expect(sentBodies().at(-1)).toEqual({ ...laterLink, newPassword: goodPassword });
+    expect(sentAccountRequests()).toHaveLength(sentBefore + 1);
+  },
+);
 
 test.for([
   { name: "the empty field", password: "", text: texts.required },

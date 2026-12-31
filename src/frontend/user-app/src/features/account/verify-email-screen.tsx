@@ -11,6 +11,12 @@ import type { FormRequestOutcome } from "./use-form-request";
 import { VerifyEmailResend } from "./verify-email-resend";
 
 /**
+ * The link of the address as the link hook gives it: the account id and the token, or nothing for an address with
+ * no link.
+ */
+type AddressLink = ReturnType<typeof useLinkFragment>["link"];
+
+/**
  * What the page knows about the verification: `checking` until the first answer, `verified`, `link-invalid` for an
  * address with no link and for a link the server refuses, and `failed` for a request that got no answer the app can
  * use.
@@ -34,6 +40,14 @@ interface Verification {
   readonly tryAgain: () => Promise<void>;
 }
 
+/**
+ * The props of {@link VerificationView}.
+ */
+interface VerificationViewProps {
+  /** The link in the address. */
+  readonly link: AddressLink;
+}
+
 const stateOf = (outcome: FormRequestOutcome<unknown>): VerifyState => {
   if (outcome.kind === "ok") {
     return "verified";
@@ -42,17 +56,15 @@ const stateOf = (outcome: FormRequestOutcome<unknown>): VerifyState => {
 };
 
 /**
- * Takes the link of the address and verifies the address of the link's account. The account id and the token come
- * from the fragment of the address, which leaves the address at once. With a link the request is sent by the page
- * itself when it opens:
- * once per open, also when the development build mounts the page twice, because a ref marks that it was started.
- * With no link nothing is sent. `tryAgain` sends the same request again; when the button that started it leaves the
- * page with the answer, keyboard focus goes to the title. The first request moves no focus.
+ * Verifies the address of the account of a link. With a link the request is sent by the page itself when the part
+ * is mounted: once per link, also when the development build mounts the page twice, because a ref marks that it was
+ * started. With no link nothing is sent. `tryAgain` sends the same request again; when the button that started it
+ * leaves the page with the answer, keyboard focus goes to the title. The first request moves no focus.
  *
+ * @param link - The account id and the token of the link; nothing for an address with no link.
  * @returns The state, whether the page waits, the problem of the last request, and `tryAgain`.
  */
-const useVerification = (): Verification => {
-  const link = useLinkFragment();
+const useVerification = (link: AddressLink): Verification => {
   const { mutateAsync } = useVerifyEmail();
   const { send, isSending, message } = useFormRequest("verify");
   const [state, setState] = useState<VerifyState>(link === undefined ? "link-invalid" : "checking");
@@ -119,33 +131,31 @@ const useStatusMessage = ({ state, isRunning, problem }: Verification): FormMess
 };
 
 /**
- * The e-mail verification page at `/verify-email`, which a link of an e-mail opens: the title and a status block.
+ * What the verification page shows under its title for one link: the status block and what the state adds under it.
  *
- * The page takes the account id and the token from the fragment of the address, which leaves the address at once,
- * and keeps them in its state only. With a link it sends the verification request by itself, once per open, and
- * shows the progress text meanwhile. A verified address shows the success text and the link to the sign-in page. A
- * link the server refuses, and an address with no link, show the text of a link that does not work as an alert,
- * then the small form that asks for a new e-mail, then the link to the sign-in page. A failed request shows the
- * shared text of its kind, the trace id line when the server sent one, and "Try again", which sends the same request
- * again. While a request runs the status block is marked with `aria-busy` and the button with `aria-disabled`, so
- * keyboard focus stays on it. Verifying an address signs nobody in and changes nothing of a session.
+ * With a link it sends the verification request by itself, once, and shows the progress text meanwhile. A verified
+ * address shows the success text and the link to the sign-in page. A link the server refuses, and an address with
+ * no link, show the text of a link that does not work as an alert, then the small form that asks for a new e-mail,
+ * then the link to the sign-in page. A failed request shows the shared text of its kind, the trace id line when the
+ * server sent one, and "Try again", which sends the same request again. While a request runs the status block is
+ * marked with `aria-busy` and the button with `aria-disabled`, so keyboard focus stays on it.
  *
  * The status block is the text column with a column of rows in it, which gives the spacing of the start screen: the
  * status line 24 px under the title and "Try again" 16 px under the message, in a row of its own so that it keeps
  * its width.
  *
- * @returns The section with the title, the status block and what the state adds under it.
+ * @param props - The link of the address.
+ * @returns The status block and what the state adds under it.
  */
-export const VerifyEmailScreen = () => {
+const VerificationView = ({ link }: VerificationViewProps) => {
   const { t } = useTranslation("account");
   const { t: commonText } = useTranslation();
-  const verification = useVerification();
+  const verification = useVerification(link);
   const message = useStatusMessage(verification);
   const { state, isRunning, tryAgain } = verification;
 
   return (
-    <section>
-      <PageTitle>{t("verify.title")}</PageTitle>
+    <>
       <div className={styles["text"]} aria-busy={isRunning}>
         <div className={styles["fields"]}>
           <FormMessage {...message} />
@@ -171,6 +181,30 @@ export const VerifyEmailScreen = () => {
           </Link>
         </div>
       ) : null}
+    </>
+  );
+};
+
+/**
+ * The e-mail verification page at `/verify-email`, which a link of an e-mail opens: the title and, under it, the
+ * view of the verification.
+ *
+ * The page takes the account id and the token from the fragment of the address, which leaves the address at once,
+ * and keeps them in its state only. With a link it sends the verification request by itself, once per link. A link
+ * that arrives while the page is open, as when a user pastes it into the tab, starts the view anew: the page forgets
+ * the answer of the link before it and verifies the new one, as a new open of the page does. Verifying an address
+ * signs nobody in and changes nothing of a session.
+ *
+ * @returns The section with the title and the view of the verification.
+ */
+export const VerifyEmailScreen = () => {
+  const { t } = useTranslation("account");
+  const { link, laterLinks } = useLinkFragment();
+
+  return (
+    <section>
+      <PageTitle>{t("verify.title")}</PageTitle>
+      <VerificationView key={laterLinks} link={link} />
     </section>
   );
 };

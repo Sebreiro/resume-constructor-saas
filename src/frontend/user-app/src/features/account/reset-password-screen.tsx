@@ -71,6 +71,14 @@ interface ResetFormProps {
 }
 
 /**
+ * The props of {@link ResetViews}.
+ */
+interface ResetViewsProps {
+  /** The account id and the token of the link in the address; nothing for an address with no link. */
+  readonly link: LinkFragment | undefined;
+}
+
+/**
  * Keeps which view the page shows. After one view took the place of another, keyboard focus is on the title of the
  * view now shown; the first view of a page moves no focus.
  *
@@ -279,26 +287,24 @@ const LinkView = () => {
 };
 
 /**
- * The reset-password page at `/reset-password`, which a link of an e-mail opens. It has three views, each with its
- * title as the one `h1`.
+ * The three views of the reset page for one link, each with its title as the one `h1`.
  *
- * The page takes the account id and the token from the fragment of the address, which leaves the address at once,
- * and keeps them in its state only. With a link it shows the form view; with none it shows the link view and sends
- * nothing. The reset request is sent only by a submit of the form. After a reset that went well the page shows the
- * done view; the call has asked the session again by then, and the server's answer ended the session of this
- * browser, so the link to the sign-in page is not sent on. The server's code for a used, expired or broken link
- * shows the link view. After one view took the place of another, keyboard focus is on the title.
+ * With a link the form view shows; with none the link view shows and nothing is sent. The reset request is sent
+ * only by a submit of the form. After a reset that went well the done view shows; the call has asked the session
+ * again by then, and the server's answer ended the session of this browser, so the link to the sign-in page is not
+ * sent on. The server's code for a used, expired or broken link shows the link view. After one view took the place
+ * of another, keyboard focus is on the title.
  *
- * @returns The section with the view.
+ * @param props - The link of the address.
+ * @returns The view.
  */
-export const ResetPasswordScreen = () => {
+const ResetViews = ({ link }: ResetViewsProps) => {
   const { t } = useTranslation("account");
-  const link = useLinkFragment();
   const { view, show } = useResetView(link === undefined ? "link" : "form");
   const formLink = view === "form" ? link : undefined;
 
   return (
-    <section>
+    <>
       {view === "done" ? <DoneView /> : null}
       {view === "link" ? <LinkView /> : null}
       {formLink === undefined ? null : (
@@ -315,6 +321,27 @@ export const ResetPasswordScreen = () => {
           />
         </>
       )}
+    </>
+  );
+};
+
+/**
+ * The reset-password page at `/reset-password`, which a link of an e-mail opens. It has three views: the form, the
+ * view after a reset that went well, and the view of a link that does not work.
+ *
+ * The page takes the account id and the token from the fragment of the address, which leaves the address at once,
+ * and keeps them in its state only. A link that arrives while the page is open, as when a user pastes it into the
+ * tab, starts the views anew: the page shows the empty form for the new link, whatever it showed before, as a new
+ * open of the page does, and moves no focus.
+ *
+ * @returns The section with the view.
+ */
+export const ResetPasswordScreen = () => {
+  const { link, laterLinks } = useLinkFragment();
+
+  return (
+    <section>
+      <ResetViews key={laterLinks} link={link} />
     </section>
   );
 };

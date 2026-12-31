@@ -11,6 +11,8 @@ const accountId = "6f1c2a34-9b7e-4c1d-8a55-0e3f9d2b7c10";
  */
 const token = "CfDJ8-Kx_3aQ-9_zT0-link_token";
 
+const later = { accountId: "1d0e8c7b-52a4-4b9f-9a61-7c3e5f2a8d44", token: "CfDJ8-Zp_8mW-4_later_link_token" } as const;
+
 const pagePath = "/reset-password";
 
 const noLinkText = "no link";
@@ -30,7 +32,8 @@ interface LinkProbeProps {
  * sees every move the hook makes, and it can be rendered again by its button.
  *
  * @param props - The listener of the history's moves.
- * @returns The values of the link as text, how often the page was rendered again, and the button.
+ * @returns The values of the link as text, how many links came later, how often the page was rendered again, and the
+ * button.
  */
 const LinkProbe = ({ onMove }: LinkProbeProps) => {
   const router = useRouter();
@@ -42,11 +45,12 @@ const LinkProbe = ({ onMove }: LinkProbeProps) => {
       }),
     [router, onMove],
   );
-  const link = useLinkFragment();
+  const { link, laterLinks } = useLinkFragment();
 
   return (
     <>
       <p>{link === undefined ? noLinkText : `id ${link.accountId} token ${link.token}`}</p>
+      <p>{`later links ${String(laterLinks)}`}</p>
       <p>{`rendered again ${String(renders)} times`}</p>
       <button
         type="button"
@@ -177,6 +181,32 @@ test("a fragment that is no link is removed too, and gives nothing", async () =>
   await expect.element(screen.getByText(noLinkText, { exact: true })).toBeVisible();
   expect(router.history.location.href).toBe(pagePath);
   expect(onMove.mock.calls).toEqual([["REPLACE"]]);
+});
+
+test.for([
+  { name: "another link", link: later },
+  { name: "the same link again", link: { accountId, token } },
+] as const)("a link that arrives later is the link of the page from then on: $name", async ({ link }) => {
+  const { screen, router, onMove } = await renderProbeWithLink();
+
+  await router.navigate({ to: ".", hash: `id=${link.accountId}&token=${link.token}` });
+
+  await expect.element(screen.getByText("later links 1", { exact: true })).toBeVisible();
+  await expect.element(screen.getByText(`id ${link.accountId} token ${link.token}`, { exact: true })).toBeVisible();
+  await expect.poll(() => router.history.location.href).toBe(pagePath);
+  expect(onMove.mock.calls).toEqual([["REPLACE"], ["PUSH"], ["REPLACE"]]);
+  expect(router.history.length).toBe(2);
+});
+
+test("a later fragment that is no link is removed, and the page keeps the link it has", async () => {
+  const { screen, router, onMove } = await renderProbeWithLink();
+
+  await router.navigate({ to: ".", hash: `token=${later.token}` });
+
+  await expect.poll(() => onMove.mock.calls).toEqual([["REPLACE"], ["PUSH"], ["REPLACE"]]);
+  await expect.element(screen.getByText(`id ${accountId} token ${token}`, { exact: true })).toBeVisible();
+  await expect.element(screen.getByText("later links 0", { exact: true })).toBeVisible();
+  expect(router.history.location.href).toBe(pagePath);
 });
 
 test("the hook puts no value of the link into the browser's storage", async () => {

@@ -16,6 +16,7 @@ import { expect, test } from "./fixtures.ts";
 
 const signUpPath = "/api/account/sign-up";
 const verifyEmailPath = "/verify-email";
+const verifyEmailRoute = "/api/account/verify-email";
 const accountPath = "/account";
 
 const english = {
@@ -177,12 +178,17 @@ test("a sign-up in Spanish gets the Spanish e-mail", async ({ page }) => {
   expect(mail.body.startsWith(spanish.mailStart)).toBe(true);
 });
 
-test("a used verification link opened again still says verified", async ({ page }) => {
+test("a used verification link opened again in the tab that shows the page is sent again and says verified", async ({
+  page,
+}) => {
   const address = await makeVerifiedAccount(page);
-  const secondTab = await page.context().newPage();
+  await expect(page).toHaveURL(verifyEmailPath);
+  const sent = requestsTo(page, verifyEmailRoute);
 
-  await openMailLink(secondTab, address, mailSubjects.verifyEmail);
+  await openMailLink(page, address, mailSubjects.verifyEmail);
 
-  await expect(statusOf(secondTab)).toHaveText(english.verified);
-  await expect(secondTab).toHaveURL(verifyEmailPath);
+  await expect.poll(() => sent).toEqual(["POST"]);
+  await expect(statusOf(page)).toHaveText(english.verified);
+  await expect(page).toHaveURL(verifyEmailPath);
+  expect(new URL(page.url()).hash).toBe("");
 });

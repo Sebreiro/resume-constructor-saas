@@ -21,6 +21,13 @@ const address = "ada@example.test";
 
 const verifyRequest = { operation: "verifyEmail", body: { accountId, token } } as const;
 
+const laterLink = {
+  accountId: "7a3c5e19-8d2b-4f60-b1a4-9e6d0c2f5b83",
+  token: "CfDJ8-Lw_5nB-7_later_verify_token",
+} as const;
+
+const laterRequest = { operation: "verifyEmail", body: laterLink } as const;
+
 const english = {
   title: "E-mail verification",
   checking: "Verifying your e-mail address…",
@@ -369,6 +376,41 @@ test("a fragment with a token and no id shows the same view, and the token leave
 
   await expectLinkView(opened);
   expectLinkValuesGone(opened);
+});
+
+test("a link pasted into the page that has no link is verified, and its fragment leaves the address", async () => {
+  const opened = await openSmallForm();
+  const { screen, router } = opened;
+
+  await router.navigate({ to: ".", hash: `id=${accountId}&token=${token}` });
+
+  await expect.element(screen.getByRole("status").first()).toHaveTextContent(english.verified);
+  await expect.poll(() => router.history.location.href).toBe(pagePath);
+  expect(screen.container.querySelector("form")).toBeNull();
+  expect(screen.getByRole("alert").elements()).toHaveLength(0);
+  expect(await arrivedRequests()).toEqual([verifyRequest]);
+  expectLinkValuesGone(opened);
+});
+
+test.for([
+  { name: "a link the server refused", first: "LinkInvalid" },
+  { name: "a verified link", first: "ok" },
+  { name: "a failed request", first: "failed" },
+  { name: "a request that still runs", first: "loading" },
+] as const)("a new link pasted into the page after $name is sent with its own id and token", async ({ first }) => {
+  const { screen, router, retry } = await openWithAnswer(first);
+  await expect.poll(() => sentAccountRequests()).toEqual([verifyRequest]);
+  await applyAccountMock({ calls: { verifyEmail: "ok" } });
+
+  await router.navigate({ to: ".", hash: `id=${laterLink.accountId}&token=${laterLink.token}` });
+
+  await expect.element(screen.getByRole("status").first()).toHaveTextContent(english.verified);
+  await expect.element(retry).not.toBeInTheDocument();
+  await expect.poll(() => router.history.location.href).toBe(pagePath);
+  expect(screen.container.querySelector("form")).toBeNull();
+  expect(screen.getByRole("alert").elements()).toHaveLength(0);
+  expect(await arrivedRequests()).toEqual([verifyRequest, laterRequest]);
+  expect(document.body.textContent).not.toContain(laterLink.token);
 });
 
 test.for(mockedRequestKindCases)(

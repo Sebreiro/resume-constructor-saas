@@ -144,16 +144,15 @@ const waitForSubject = async (address: string, subject: string, newerThan: strin
  * a mail program does: the link is loaded, never followed inside the open app. The link must point at the app under
  * test; the step opens its path, its query and its fragment on the app's own origin. The token of the link comes
  * from the caught e-mail file and from nowhere else. It ends when the address bar holds the path of the link with
- * no fragment, which the pages of both account links leave after their first render.
+ * no fragment, which the pages of both account links leave as soon as they have read the link.
  *
- * @param page - The page that opens the link. It must not show the path of the link already: a link that differs
- *   from the open address only by its fragment loads nothing, so open it in another page of the context.
+ * @param page - The page that opens the link. It may show the path of the link already, as when a user pastes the
+ *   link into a tab that shows the page: such a link loads nothing, and the open page takes the link.
  * @param address - The e-mail address the e-mail went to.
  * @param subject - The subject of the e-mail.
  * @param options - The file name the e-mail has to be newer than.
  * @returns The e-mail whose link was opened.
- * @throws When no such e-mail was caught in 15 seconds, when the e-mail does not hold exactly one link, or when the
- *   page already shows the path of the link.
+ * @throws When no such e-mail was caught in 15 seconds, or when the e-mail does not hold exactly one link.
  */
 export const openMailLink = async (
   page: Page,
@@ -166,10 +165,6 @@ export const openMailLink = async (
   const origin = appOrigin();
   expect(link.origin, `the origin of the link in the e-mail "${mail.subject}"`).toBe(origin);
   const shownPath = `${link.pathname}${link.search}`;
-  const open = new URL(page.url());
-  if (open.origin === origin && `${open.pathname}${open.search}` === shownPath) {
-    throw new Error(`The page already shows ${shownPath}: open the link of the e-mail in another page.`);
-  }
   await page.goto(`${shownPath}${link.hash}`);
 
   await expect(page).toHaveURL(`${origin}${shownPath}`);

@@ -60,7 +60,9 @@ imports only that file.
     `verify-email-resend.tsx`).
   - `link-fragment.ts` reads the account id and the token of an e-mail link from the fragment of the address,
     after `#`, and removes the fragment from the address at once, so the token stays in no address the browser
-    keeps. The reset-password page and the verification page use it.
+    keeps. A link that arrives while the page is open, as when a user pastes it into the tab, takes the place of
+    the link before it, and the page starts anew with it. The reset-password page and the verification page use
+    it.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.
 - `src/shared/ui/`: the shared controls: the buttons (`Button`, `PrimaryButton`), the form fields (`TextField`,
   `PasswordField` with "Show password", `CheckboxField`), the message of a form (`FormMessage`), the link

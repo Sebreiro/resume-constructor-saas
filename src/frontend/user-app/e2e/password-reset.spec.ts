@@ -186,20 +186,24 @@ test("the old password no longer signs in", async ({ page }) => {
   expect(await sessionStateOf(page)).toBe(signedOut);
 });
 
+/**
+ * The used link is opened in the tab that still shows the done view of the reset page, as when a user pastes it
+ * there: the page takes the link and shows its form again.
+ */
 test("the reset link works once", async ({ page }) => {
   const address = await makeVerifiedAccount(page);
   await resetPassword(page, address, newPassword);
-  const secondTab = await page.context().newPage();
+  await expect(page).toHaveURL(resetPasswordPath);
 
-  await openResetLink(secondTab, address);
-  await sendNewPassword(secondTab, otherPassword);
+  await openResetLink(page, address);
+  await sendNewPassword(page, otherPassword);
 
-  await expect(titleOf(secondTab)).toHaveText(english.linkTitle);
-  await expect(alertOf(secondTab)).toHaveText(english.linkInvalid);
+  await expect(titleOf(page)).toHaveText(english.linkTitle);
+  await expect(alertOf(page)).toHaveText(english.linkInvalid);
 
-  await sendSignInForm(secondTab, address, otherPassword);
+  await sendSignInForm(page, address, otherPassword);
 
-  await expect(alertOf(secondTab)).toHaveText(english.wrongCredentials);
+  await expect(alertOf(page)).toHaveText(english.wrongCredentials);
 
   await signIn(page, address, newPassword);
 
