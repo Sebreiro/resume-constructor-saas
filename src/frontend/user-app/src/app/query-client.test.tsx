@@ -148,9 +148,9 @@ test("while the session is asked again, the last answer stays", async () => {
 
   await failCall(lostSession);
 
-  await expect.poll(() => session.current.isFetching).toBe(true);
+  await expect.poll(() => sessionState()?.fetchStatus).toBe("fetching");
   expect(session.current.data).toEqual({ state: "SignedIn", email: "ada@example.test", language: "en" });
-  expect(session.current.isPending).toBe(false);
+  expect(sessionState()).toMatchObject({ status: "success", isInvalidated: true, dataUpdateCount: 1 });
 });
 
 test("the query client still repeats no query", () => {
