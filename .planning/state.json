@@ -1,0 +1,183 @@
+{
+  "contract": "1.0.0",
+  "flavor": "core",
+  "milestone": null,
+  "phases": [
+    {
+      "number": "1",
+      "name": "Local run and interface languages",
+      "status": "complete"
+    },
+    {
+      "number": "2",
+      "name": "Accounts",
+      "status": "complete"
+    },
+    {
+      "number": "3",
+      "name": "Google sign-in",
+      "status": "pending"
+    },
+    {
+      "number": "4",
+      "name": "Library core",
+      "status": "pending"
+    },
+    {
+      "number": "5",
+      "name": "Library sections",
+      "status": "pending"
+    },
+    {
+      "number": "6",
+      "name": "Resume selection",
+      "status": "pending"
+    },
+    {
+      "number": "7",
+      "name": "PDF and live preview",
+      "status": "pending"
+    },
+    {
+      "number": "8",
+      "name": "Rewording",
+      "status": "pending"
+    },
+    {
+      "number": "9",
+      "name": "Derived resumes",
+      "status": "pending"
+    },
+    {
+      "number": "10",
+      "name": "DOCX output",
+      "status": "pending"
+    },
+    {
+      "number": "11",
+      "name": "Markets and anonymized variant",
+      "status": "pending"
+    },
+    {
+      "number": "12",
+      "name": "Resume language",
+      "status": "pending"
+    },
+    {
+      "number": "13",
+      "name": "Template settings",
+      "status": "pending"
+    },
+    {
+      "number": "14",
+      "name": "Releases",
+      "status": "pending"
+    },
+    {
+      "number": "15",
+      "name": "Compare",
+      "status": "pending"
+    },
+    {
+      "number": "16",
+      "name": "History and undo",
+      "status": "pending"
+    },
+    {
+      "number": "17",
+      "name": "Job postings and applications",
+      "status": "pending"
+    },
+    {
+      "number": "18",
+      "name": "Quality checks",
+      "status": "pending"
+    },
+    {
+      "number": "19",
+      "name": "Advanced library",
+      "status": "pending"
+    },
+    {
+      "number": "20",
+      "name": "Account export and deletion",
+      "status": "pending"
+    },
+    {
+      "number": "21",
+      "name": "AI wording review",
+      "status": "pending"
+    },
+    {
+      "number": "22",
+      "name": "Unconfirmed AI content",
+      "status": "pending"
+    },
+    {
+      "number": "23",
+      "name": "Match score",
+      "status": "pending"
+    },
+    {
+      "number": "24",
+      "name": "AI-drafted resumes",
+      "status": "pending"
+    },
+    {
+      "number": "25",
+      "name": "AI fair-use limits",
+      "status": "pending"
+    },
+    {
+      "number": "26",
+      "name": "Plans and prices",
+      "status": "pending"
+    },
+    {
+      "number": "27",
+      "name": "Limits by level",
+      "status": "pending"
+    },
+    {
+      "number": "28",
+      "name": "Checkout with payment emulation",
+      "status": "pending"
+    },
+    {
+      "number": "29",
+      "name": "Renewal and cancel",
+      "status": "pending"
+    },
+    {
+      "number": "30",
+      "name": "Operator views",
+      "status": "pending"
+    },
+    {
+      "number": "31",
+      "name": "Real payment provider",
+      "status": "pending"
+    },
+    {
+      "number": "32",
+      "name": "Live payments",
+      "status": "pending"
+    },
+    {
+      "number": "33",
+      "name": "PostgreSQL and containers",
+      "status": "pending"
+    },
+    {
+      "number": "34",
+      "name": "Production host and backups",
+      "status": "pending"
+    }
+  ],
+  "next": {
+    "command": "/gsd-progress --next",
+    "label": "Advance to the next step (plan phase 3)",
+    "reason": "Phase 3 of 34 — needs a plan"
+  },
+  "updated_at": "2026-12-31T20:23:00.001Z"
+}
