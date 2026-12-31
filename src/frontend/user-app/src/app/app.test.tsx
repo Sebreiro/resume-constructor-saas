@@ -2,7 +2,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render, renderHook } from "vitest-browser-react";
-import { applyMockScenario } from "@/api";
+import { applyAccountMock, applyMockScenario } from "@/api";
 import { I18nProvider, setLanguage, useTranslation } from "@/shared/i18n";
 import { App } from "./app";
 import { queryClient } from "./query-client";
@@ -246,6 +246,9 @@ test.for([
   { address: `/verify-email${linkFragment}`, path: "/verify-email", title: "E-mail verification" },
   { address: "/account", path: "/account", title: "Your account" },
 ] as const)("the address $path shows its account page", async ({ address, path, title }) => {
+  if (path === "/account") {
+    await applyAccountMock({ session: "signed-in" });
+  }
   const { main } = await renderShellAt(address);
 
   await expect.element(main.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
