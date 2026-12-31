@@ -1,9 +1,9 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { afterEach, expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
+import { render, renderHook } from "vitest-browser-react";
 import { applyMockScenario } from "@/api";
-import { setLanguage } from "@/shared/i18n";
+import { I18nProvider, setLanguage, useTranslation } from "@/shared/i18n";
 import { App } from "./app";
 import { queryClient } from "./query-client";
 import { router } from "./router";
@@ -18,22 +18,30 @@ const bothLanguages = [
 const [english, spanish] = bothLanguages;
 
 /**
- * Renders the app at `/` with an empty query cache. The cache is the app's one query client, so it is emptied here,
- * after the test before this one is unmounted: emptied in a hook after that test, its screen is still mounted, asks
- * again and fills the cache with an answer this test would start with.
+ * Renders the app at an address with an empty query cache. The cache is the app's one query client, so it is emptied
+ * here, after the test before this one is unmounted: emptied in a hook after that test, its screen is still mounted,
+ * asks again and fills the cache with an answer this test would start with.
  *
- * @returns The locator of the `main` landmark.
+ * @param address - The address the router opens.
+ * @returns The render result and the locator of the `main` landmark.
  */
-const renderShellAtRoot = async () => {
+const renderShellAt = async (address: string) => {
   queryClient.clear();
-  router.update({ ...router.options, history: createMemoryHistory({ initialEntries: ["/"] }) });
+  router.update({ ...router.options, history: createMemoryHistory({ initialEntries: [address] }) });
 
   const screen = await render(<App />);
   const main = screen.getByRole("main");
   await expect.element(main).toBeVisible();
 
-  return main;
+  return { screen, main };
 };
+
+/**
+ * Renders the app at `/`, as {@link renderShellAt} does.
+ *
+ * @returns The locator of the `main` landmark.
+ */
+const renderShellAtRoot = async () => (await renderShellAt("/")).main;
 
 const measureChildrenOf = (main: Element) => {
   const mainBox = main.getBoundingClientRect();
@@ -179,4 +187,41 @@ test("at 1280 px the product name lines up with the screen title and the select 
   expect(selectBox.right).toBe(1200);
   expect(selectBox.top).toBeLessThan(nameBox.bottom);
   expect(selectBox.bottom).toBeGreaterThan(nameBox.top);
+});
+
+test("the footer is on the start screen, on a document page and on the not-found screen", async () => {
+  for (const address of ["/", "/terms", "/no-such-page"]) {
+    const { screen, main } = await renderShellAt(address);
+    const footer = screen.getByRole("contentinfo");
+    await expect.element(footer).toBeVisible();
+    const footerBox = footer.element().getBoundingClientRect();
+    const mainBox = main.element().getBoundingClientRect();
+    const contentBox = (main.element().firstElementChild ?? main.element()).getBoundingClientRect();
+
+    expect(main.element().nextElementSibling).toBe(footer.element());
+    expect(footer.element().nextElementSibling).toBeNull();
+    expect([...footer.element().querySelectorAll("a")].map((link) => link.getAttribute("href"))).toEqual([
+      "/terms",
+      "/privacy",
+    ]);
+    expect(footerBox.top - mainBox.bottom).toBeCloseTo(32, 1);
+    expect(footerBox.top - contentBox.bottom).toBeCloseTo(48, 1);
+    expect([footerBox.left, footerBox.width]).toEqual([0, innerWidth]);
+    expect(getComputedStyle(footer.element()).position).toBe("static");
+    await screen.unmount();
+  }
+});
+
+test("a footer link opens the document", async () => {
+  const { screen, main } = await renderShellAt("/");
+  const { result } = await renderHook(() => useTranslation("legal"), { wrapper: I18nProvider });
+  const termsTitle = result.current.t("terms.title");
+  const termsLink = screen.getByRole("contentinfo").getByRole("link", { name: termsTitle, exact: true });
+
+  await userEvent.click(termsLink);
+
+  await expect.element(main.getByRole("heading", { level: 1, name: termsTitle, exact: true })).toBeVisible();
+  await expect.element(termsLink).toHaveAttribute("aria-current", "page");
+  expect(router.state.location.pathname).toBe("/terms");
+  expect(page.getByRole("heading", { level: 1 }).elements()).toHaveLength(1);
 });

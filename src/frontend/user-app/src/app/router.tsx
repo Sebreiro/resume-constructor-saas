@@ -1,4 +1,5 @@
 import { createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { PrivacyScreen, TermsScreen } from "@/features/legal";
 import { StartScreen } from "@/features/start";
 import { ErrorScreen, NotFoundScreen } from "./fallback-screens";
 import { RootLayout } from "./root-layout";
@@ -13,13 +14,27 @@ const indexRoute = createRoute({
   component: StartScreen,
 });
 
-const routeTree = rootRoute.addChildren([indexRoute]);
+const termsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/terms",
+  component: TermsScreen,
+});
+
+const privacyRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/privacy",
+  component: PrivacyScreen,
+});
+
+const routeTree = rootRoute.addChildren([indexRoute, termsRoute, privacyRoute]);
 
 /**
  * The app's router: a code-based TanStack Router route tree whose root renders the page header and the page's `main`
  * landmark. The `/` route renders the start screen, `StartScreen` of the `start` feature, inside the page box.
- * An address with no route renders `NotFoundScreen` and a screen that fails to render is replaced by `ErrorScreen`,
- * both with texts of the translation files, so the router's built-in English texts never reach the page.
+ * The `/terms` and `/privacy` routes render the two document pages, `TermsScreen` and `PrivacyScreen` of the
+ * `legal` feature. An address with no route renders `NotFoundScreen` and a screen that fails to render is replaced by
+ * `ErrorScreen`, both with texts of the translation files, so the router's built-in English texts never reach the
+ * page.
  */
 export const router = createRouter({
   routeTree,

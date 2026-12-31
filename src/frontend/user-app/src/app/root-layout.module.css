@@ -1,4 +1,5 @@
 .main {
+  margin-bottom: 32px;
   padding: var(--box-top) var(--gutter);
 }
 
