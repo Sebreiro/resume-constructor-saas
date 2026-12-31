@@ -17,6 +17,11 @@ const privacyAddress = "/privacy";
 const narrowWidth = 320;
 const gutter = 24;
 
+/**
+ * A point of the footer's own padding, where the pointer is over no link, so no link has the hover color.
+ */
+const footerCorner = { x: 2, y: 2 };
+
 const blue = "rgb(11, 98, 196)";
 const line = "rgb(225, 228, 233)";
 const noBackground = "rgba(0, 0, 0, 0)";
@@ -116,6 +121,7 @@ test("the footer marks the open document", async () => {
   for (const { address, marks } of cases) {
     const { screen, links } = await renderFooterAt(address);
     const looks = links.map((link) => getComputedStyle(link));
+    await userEvent.hover(page.getByRole("contentinfo"), { position: footerCorner });
 
     expect(links).toHaveLength(2);
     await expect.poll(() => currentMarksOf(links)).toEqual(marks);

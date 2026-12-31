@@ -17,17 +17,22 @@ imports only that file.
 
 - `src/app/`: the app shell. `main.tsx` starts the translations and then renders; it loads no mock code.
   `app.tsx` holds the providers and `router.tsx` the code-based route tree. `page-header.tsx` is the banner
-  with the product name and the language select. `root-layout.tsx` puts the header above the `main` landmark, which
-  sets the page padding and centres the 1120 px page box (`--box-w`) once for every screen. `fallback-screens.tsx`
-  holds the two screens the router shows by itself, for an address with no route and for a screen that fails to
-  render, with texts of the translation files. `query-client.ts` holds the TanStack Query client. Nothing imports
-  the shell, so it has no `index.ts`.
+  with the product name and the language select. `page-footer.tsx` is the footer with the links to the terms page
+  and the privacy policy page. `root-layout.tsx` puts the header above the `main` landmark, which sets the page
+  padding and centres the 1120 px page box (`--box-w`) once for every screen, and the footer under it, so every
+  route has both. `fallback-screens.tsx` holds the two screens the router shows by itself, for an address with no
+  route and for a screen that fails to render, with texts of the translation files. `query-client.ts` holds the
+  TanStack Query client. Nothing imports the shell, so it has no `index.ts`.
 - `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
-  reads data only through the api module.
+  reads data only through the api module. `src/features/legal/` holds the document pages, the terms at `/terms`
+  and the privacy policy at `/privacy`; they make no request.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.
 - `src/shared/i18n/`: the interface texts. It holds the translation files
   (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
   module that imports the translation library.
+- `src/shared/legal/`: the version names of the two documents, the terms and the privacy policy. The document pages
+  show them and the sign-up request carries them. They equal the version names in the settings file of the backend
+  host, which `tooling/document-versions.test.ts` checks.
 - `src/api/`: the api module, with the transport, the mutator, the typed errors, the query options and the mock
   worker bootstrap of the component tests. The generated client lives inside it, in `src/api/generated/`, and only
   the api module imports it.
