@@ -9,6 +9,8 @@ import type { MutationFunction, QueryClient, UseMutationOptions, UseMutationResu
 
 import type { ProblemDetails } from "../../model/problem-details.zod";
 
+import type { SignInRequestDto } from "../../model/sign-in-request-dto.zod";
+
 import type { SignUpRequestDto } from "../../model/sign-up-request-dto.zod";
 
 import { httpClient } from "../../../http-client";
@@ -80,4 +82,70 @@ export const useSignUp = <TError = ProblemDetails, TContext = unknown>(
   queryClient?: QueryClient,
 ): UseMutationResult<Awaited<ReturnType<typeof signUp>>, TError, SignUpMutationVariables, TContext> => {
   return useMutation(getSignUpMutationOptions(options), queryClient);
+};
+export const getSignInUrl = () => {
+  return `/api/account/sign-in`;
+};
+
+export const signIn = async (
+  signInRequestDto: SignInRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<void>(getSignInUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(signInRequestDto),
+  });
+};
+
+export const getSignInMutationKey = () => ["signIn"] as const;
+
+export const getSignInMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof signIn>>, TError, SignInMutationVariables, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof signIn>>, TError, SignInMutationVariables, TContext> => {
+  const mutationKey = getSignInMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof signIn>>, SignInMutationVariables> = (props) => {
+    const { data } = props ?? {};
+
+    return signIn(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SignInMutationResult = NonNullable<Awaited<ReturnType<typeof signIn>>>;
+export type SignInMutationBody = SignInRequestDto;
+export type SignInMutationError = ProblemDetails;
+export type SignInMutationVariables = { data: SignInRequestDto };
+
+export const useSignIn = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof signIn>>, TError, SignInMutationVariables, TContext>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof signIn>>, TError, SignInMutationVariables, TContext> => {
+  return useMutation(getSignInMutationOptions(options), queryClient);
 };
