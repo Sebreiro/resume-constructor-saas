@@ -1,4 +1,4 @@
-import type { Browser, BrowserContext, Locator, Page } from "@playwright/test";
+import type { Browser, BrowserContext, Locator, Page, Response } from "@playwright/test";
 import {
   focusedStop,
   makeVerifiedAccount,
@@ -21,6 +21,7 @@ const sessionCookieName = "rc_session";
 const sessionLifetimeMs = 30 * 24 * 60 * 60 * 1000;
 const clockSlackMs = 5000;
 const savedLanguageKey = "resume-constructor.language";
+const probeCookieName = "resume-constructor.e2e.same-site-probe";
 
 const english = {
   code: "en",
@@ -117,6 +118,42 @@ const openBrowserAgain = async (page: Page, browser: Browser): Promise<BrowserCo
   return openGuardedContext(browser, { storageState });
 };
 
+/**
+ * Finds out whether the cookie list of the browser of a context keeps the SameSite value of a cookie. Most browsers
+ * do; the WebKit build for Windows keeps none and lists every cookie with `None`. The answer is a property of the
+ * browser and not of the app, so it is read from a cookie the test itself puts into the context with the value
+ * `Lax` and removes again. The answer is added to the report of the running test as the annotation "The cookie list
+ * keeps SameSite", so a run shows where the value was read from the browser.
+ *
+ * @param context - The browser context to ask. It needs the app's origin as its `baseURL`.
+ * @param appUrl - The address of the app, which the probe cookie belongs to.
+ * @returns Whether the cookie list gives back the SameSite value a cookie was stored with.
+ */
+const cookieListKeepsSameSite = async (context: BrowserContext, appUrl: string): Promise<boolean> => {
+  await context.addCookies([{ name: probeCookieName, value: "1", url: appUrl, sameSite: "Lax" }]);
+  const [probe] = await context.cookies();
+  await context.clearCookies({ name: probeCookieName });
+  const keepsSameSite = probe?.sameSite === "Lax";
+  test.info().annotations.push({ type: "The cookie list keeps SameSite", description: keepsSameSite ? "yes" : "no" });
+  return keepsSameSite;
+};
+
+/**
+ * Reads the attributes of the cookie the answer of a request sets, from its `Set-Cookie` header: every part after
+ * the name and the value, in lower case. The test reads the header from the answer the browser got; no script of
+ * the page can read it.
+ *
+ * @param response - The answer.
+ * @returns The attributes, such as `path=/` and `httponly`; none when the answer sets no cookie.
+ */
+const setCookieAttributes = async (response: Response): Promise<readonly string[]> => {
+  const header = (await response.headerValue("set-cookie")) ?? "";
+  return header
+    .split(";")
+    .slice(1)
+    .map((part) => part.trim().toLowerCase());
+};
+
 test("a user is still signed in after the browser was closed and opened again", async ({ page, browser }) => {
   const address = await signInAsNewUser(page);
 
@@ -149,17 +186,26 @@ test("the second context is guarded", async ({ page, browser, foreignRequests })
   }
 });
 
-test("the session cookie is HttpOnly, SameSite=Lax, on the path / and lives about 30 days", async ({ page }) => {
+test("the session cookie is HttpOnly, SameSite=Lax, on the path / and lives about 30 days", async ({
+  page,
+  baseURL,
+}) => {
+  const keepsSameSite = await cookieListKeepsSameSite(page.context(), baseURL ?? "");
+  const sameSiteWhereKept = keepsSameSite ? { sameSite: "Lax" } : {};
   const address = await makeVerifiedAccount(page);
+  const signInAnswered = page.waitForResponse((response) => new URL(response.url()).pathname === signInRoute);
   const before = Date.now();
   await signIn(page, address, testPassword);
 
   const cookies = await page.context().cookies();
   const after = Date.now();
 
+  expect(await setCookieAttributes(await signInAnswered)).toEqual(
+    expect.arrayContaining(["path=/", "samesite=lax", "httponly"]),
+  );
   expect(cookies.map(({ name }) => name)).toEqual([sessionCookieName]);
   const [cookie] = cookies;
-  expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/", domain: "localhost" });
+  expect(cookie).toMatchObject({ httpOnly: true, path: "/", domain: "localhost", ...sameSiteWhereKept });
   const expiresMs = (cookie?.expires ?? 0) * 1000;
   expect(expiresMs).toBeGreaterThanOrEqual(before + sessionLifetimeMs - clockSlackMs);
   expect(expiresMs).toBeLessThanOrEqual(after + sessionLifetimeMs + clockSlackMs);
