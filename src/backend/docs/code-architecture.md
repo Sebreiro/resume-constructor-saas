@@ -79,7 +79,13 @@ into the compiler and adds no assembly reference, so no project lists it.
   an ORM needs is private and marked `[Obsolete]`. The one exemption is the account entity `Account` in DAL, which
   derives from the user type of ASP.NET Core Identity and so has public setters; it is `internal`, and
   [0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records why. An
-  options class has private setters and is bound with `BindNonPublicProperties`; no options class exists yet.
+  options class has private setters and is bound with `BindNonPublicProperties`, and its validator runs when the
+  host starts, so a host with a missing or wrong setting does not start. `SessionOptions` and `RateLimitOptions`
+  in API, `AccountOptions`, `DocumentOptions`, `MailOptions` and `PublicAddressOptions` in Application,
+  `AccountStoreOptions` in DAL and `MailCatcherOptions` in the mail catcher are the classes that are bound
+  from the settings; the
+  [host's document](../resume-constructor-core/ResumeConstructor.Core.CompositionRoot/docs/README.md#settings)
+  lists their settings.
 - Mapping between entities, application DTOs and HTTP DTOs is written by hand, with constructors. There is no
   mapping library.
 - A domain enum never leaves the backend: the HTTP contract has its own enums.

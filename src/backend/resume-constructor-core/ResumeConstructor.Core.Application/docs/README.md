@@ -9,14 +9,36 @@ The application layer: the use cases of the product. A use case is a class that 
 | Folder | What it holds |
 |--------|---------------|
 | `ServiceStatus/` | `ServiceStatusService`, which tells whether the service can read its database |
-| `Account/` | The use cases of the account |
+| `Account/` | The use cases of the account, one class per port: `SignUpService`, `EmailVerificationService`, `SignInService`, `SessionService` and `PasswordResetService`. With them the rules of the values of an account request (`AccountRules`), the settings of those rules and of the document versions (`AccountOptions`, `DocumentOptions`, each with its validator), and `AccountMailRequest`, through which a use case queues an e-mail a user asks for |
 | `Mail/` | What turns a row of the e-mail queue into a sent e-mail: the settings of the sender and of the public address of the app, the texts of the e-mails, the builder of their links, the composer of an e-mail, the sender that runs one pass over the queue, the delay between two tries of a failed e-mail, the signal by which a use case tells the worker of a queued e-mail, and the hosted worker that runs a pass after each wait on the signal |
+
+The use cases of the account answer what happened and nothing more. They make no session and end none: the HTTP
+layer sets and deletes the session cookie. None signs anybody in, and none writes a log line, so no address, no
+password and no token reaches a log through them.
+
+- `SignUpService` checks the fields, then the version names of the two documents against `Documents:TermsVersion`
+  and `Documents:PrivacyVersion`, and only then asks the account port to store the account with its consents. A
+  sign-up for an address that already has an account ends like one for a new address, and the owner of the
+  address is told by e-mail.
+- `EmailVerificationService` uses the token of a verification link through the link port, and takes the request
+  for the verification e-mail again: only an account whose address is not verified gets one.
+- `SignInService` asks the sign-in port to check the password, which also counts the wrong ones and locks an
+  account. An address without an account and a wrong password are one outcome.
+- `SessionService` reads what a session shows of its account, changes the language of the account, and compares
+  the security stamp of a session with the stored one.
+- `PasswordResetService` takes the request for the reset e-mail, which every account gets, verified or not, and
+  sets a new password with the token of a reset link. It checks the rules of the password first, so a password
+  that breaks one does not spend the link.
+
+A request for an e-mail ends alike for an address with an account and for one without, and an account gets an
+e-mail of one kind at most once in `Account:MailInterval`.
 
 The worker is the one hosted service of the layer. It waits on `OutboxSignal` before every pass, also the first,
 with the poll time (`Mail:PollInterval`) as the time-out, so it runs no pass when the host starts. A use case
-that queued an e-mail calls `Notify()` after the row is stored, and the worker runs a pass at once; today the
-sign-up does, for a new address and for a known one. Without a notification the worker runs a pass at every
-time-out, so the poll remains as the fallback. The signal is one object for the whole host and holds no row, no
+that queued an e-mail calls `Notify()` after the row is stored, and the worker runs a pass at once: the sign-up
+does, for a new address and for a known one, and `AccountMailRequest` does for the verification e-mail that is
+sent again and for the reset e-mail. Without a notification the worker runs a pass at every time-out, so the
+poll remains as the fallback. The signal is one object for the whole host and holds no row, no
 account and no address; a notification before a wait is kept, and several count as one.
 
 A pass gives back the rows taken longer ago than `Mail:TakeTimeout`, takes up to twenty due rows one by one,
@@ -64,6 +86,12 @@ service collection, of options, of hosted services and of health checks.
   not an absolute `http` or `https` address without a path, a query and a fragment, does not start.
 - A host without `Mail:SenderName` or `Mail:SenderAddress`, or with a time or a count of the section `Mail` that
   is not greater than zero, does not start. Every such failure names the setting and never its value.
+- A host whose `Account:PasswordMinLength` is below one, whose `Account:PasswordMaxLength` is below the least
+  length, whose `Account:MailInterval` is negative, or whose version name of a document is missing or blank, does
+  not start either. The
+  [host's document](../../ResumeConstructor.Core.CompositionRoot/docs/README.md#settings) lists every setting.
+- The rules of an e-mail address, of a password and of a language code are written by hand in `AccountRules`,
+  which holds no state and reads no setting: the lengths of a password are arguments.
 - The texts of the e-mails are the files `Mail/Texts/<language>.json`, plain text with no markup, one file per
   language with the same keys: `verifyEmail`, `resetPassword` and `accountExists`, each with `subject` and `body`.
   A language without a file gets the English texts. A new language is a new file and no code.
