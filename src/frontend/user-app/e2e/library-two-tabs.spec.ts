@@ -571,6 +571,7 @@ test("a changed form holds a link, Back and a reload, and never the sign-out", a
   await expect(bulletArea(page)).toHaveText(`${teamText}${typed}`);
   leaves = true;
   await reload();
+  await expect(formOf(page), "the page with the form has left").toHaveCount(0);
   await expectText(bulletsOf(page).getByRole("paragraph"), teamBullet());
   expect(questions).toEqual(["beforeunload", "beforeunload"]);
 
