@@ -5,8 +5,8 @@ import { useTranslation } from "@/shared/i18n";
 import { FormMessage, PageTitle, focusPageTitle } from "@/shared/ui";
 import styles from "./account-screen.module.css";
 import { TryAgainButton } from "./try-again-button";
-import { useAskedMessage, useKeptFailure } from "./use-ways-in";
-import type { AskedRequest } from "./use-ways-in";
+import { useAskedMessage, useKeptFailure } from "./use-asked-request";
+import type { AskedRequest } from "./use-asked-request";
 import { WaysInSection } from "./ways-in-section";
 
 /**
@@ -45,8 +45,7 @@ interface AccountPairProps {
  * alert, the trace id line when there is one, and the button "Try again". While the session is asked again the
  * block is marked with `aria-busy`, the status line holds the checking text and the old problem is gone; the button
  * stays and waits, 16 px under the form message. A problem that comes back is a new alert element, so it is
- * announced again. The section "Ways to sign in" builds the message of its own status block the same way, so the
- * two hooks the blocks share sit beside the state of that section.
+ * announced again. The section "Ways to sign in" builds the message of its own status block with the same hooks.
  *
  * @param props - What the block knows of the session request, and the "Try again" action.
  * @returns The block with the form message and, after a failure, the button.

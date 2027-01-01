@@ -119,6 +119,10 @@ imports only that file.
     every button of the section waits. It asks for the ways in again after a change and after a refusal that says
     the page is old, writes the result of a change into the message of its row, and moves focus to the heading
     of the section after a change.
+  - A part that asks the server on its own, with no press of the user, shows that request in a status block: the
+    account page does so for the session, and its section for the ways in. Both use the hooks of
+    `use-asked-request.ts`, which keep the error of the last request while the request is sent again, and build the
+    message of the block: the checking text, or the text of the failure.
   - `link-fragment.ts` reads the account id and the token of an e-mail link from the fragment of the address,
     after `#`, and removes the fragment from the address at once, with a replacing move, so the token is in no
     address the address bar or "Back" shows. The history list of the browser has by then recorded the address the
