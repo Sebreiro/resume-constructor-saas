@@ -2,6 +2,7 @@ import { EditorContent, useEditor } from "@tiptap/react";
 import type { Editor } from "@tiptap/react";
 import type { ReactNode } from "react";
 import styles from "./bare-editor.module.css";
+import { useIsComposingKey } from "./composing-key";
 import { formattedTextExtensions } from "./editor-schema";
 import { joinBlocks } from "./join-blocks";
 import { toDocument, toRuns } from "./run-document";
@@ -53,6 +54,7 @@ const openNothing = (_view: unknown, event: Event): void => {
  */
 export const BareEditor = (props: BareEditorProps) => {
   const { initialRuns, onChange, labelId, lineIds, isInvalid = false, onEnter, children } = props;
+  const isComposingKey = useIsComposingKey();
   const editor = useEditor({
     extensions: formattedTextExtensions,
     content: toDocument(initialRuns),
@@ -63,7 +65,7 @@ export const BareEditor = (props: BareEditorProps) => {
       transformPasted: joinBlocks,
       handleDOMEvents: { click: openNothing },
       handleKeyDown: (_view, event) => {
-        const isEnter = event.key === "Enter" && !event.isComposing;
+        const isEnter = event.key === "Enter" && !isComposingKey(event);
         if (isEnter) {
           onEnter?.();
         }
