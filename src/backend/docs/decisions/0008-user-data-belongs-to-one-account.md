@@ -48,7 +48,10 @@ the check on save and the library routes come with the library in Phase 4, and t
   save and without the change log. The entries are in the
   [list of the isolation](../../resume-constructor-core/build/README.md#the-ways-around-the-isolation), which applies
   to every production project. The eight bulk writes of the e-mail queue and of the
-  account stores touch no table with data of a library. Each has a recorded exemption with that reason.
+  account stores touch no table with data of a library. Each has a recorded exemption with that reason. Raw SQL goes
+  around the filter, the check and the log. It is a build error in every project, and so are the methods that hand out
+  the connection, a command or the transaction under a context. These entries are in the
+  [first list](../../resume-constructor-core/build/README.md#the-ef-core-entries).
 - **One answer for a missing item.** A request for an item that does not exist, that is deleted or that belongs to
   another account gets the same answer: `404` with the problem code `NotFound`. The same holds for an id inside a
   request body. The body is checked before the item is looked up, so a wrong body answers `400` for every id alike.

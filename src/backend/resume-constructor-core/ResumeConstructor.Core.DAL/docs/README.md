@@ -196,9 +196,9 @@ hosted services and of health checks.
 - The schema changes only through committed migrations. `EnsureCreated` is never used. The files in `Migrations/`
   are committed as EF Core scaffolds them, under the rules for
   [generated code](../../../docs/code-style.md#generated-code).
-- Data is read and written through EF Core queries only. Raw SQL through EF Core and `EnsureCreated` are banned
-  API (`RS0030`), also in a migration; the [build policy files](../../build/README.md) list the entries and the
-  test that proves them.
+- Data is read and written through EF Core queries only. Raw SQL through EF Core, the raw connection under a context
+  and `EnsureCreated` are banned API (`RS0030`), also in a migration; the
+  [build policy files](../../build/README.md) list the entries and the test that proves them.
 - The path of the database file comes from the setting `Database:Path` only; the layer has no default of its own.
   A value that is missing, empty or only white space fails `AddDal` with an error that names the setting, so the
   host does not start. The host gives the setting a default in the Development environment only, as the

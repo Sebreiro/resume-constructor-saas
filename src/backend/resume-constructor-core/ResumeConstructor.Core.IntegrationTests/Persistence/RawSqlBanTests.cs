@@ -7,7 +7,8 @@ using Xunit;
 namespace ResumeConstructor.Core.IntegrationTests.Persistence;
 
 /// <summary>
-/// Proofs of the ban on raw SQL and on schema creation without migrations. The ban is a list of documentation
+/// Proofs of the ban on raw SQL, on the raw objects of the database driver that run it, and on schema creation without
+/// migrations. The ban is a list of documentation
 /// ids that the compiler reads, and an id that names no member bans nothing and breaks no build. These tests
 /// read the real list, which the build copies beside the test assembly, and compare its EF Core entries with
 /// the members of the EF Core assemblies that the data access layer uses.
@@ -32,11 +33,12 @@ public sealed class RawSqlBanTests
     }
 
     /// <summary>
-    /// The banned list covers raw SQL and schema creation without migrations: it holds at least seventeen EF Core
+    /// The banned list covers raw SQL and schema creation without migrations: it holds at least twenty-one EF Core
     /// entries, among them the raw SQL method of the migration builder, the commands, the queries and the query
-    /// sources that take SQL text, and the members that create the schema from the model. On each EF Core type
-    /// that the list names, every public method that takes SQL text or creates the schema is in the list, so a
-    /// new overload of a later EF Core version fails this test until it is banned too.
+    /// sources that take SQL text, the methods that hand out or take a connection, a command or a transaction of the
+    /// database driver, and the members that create the schema from the model. On each EF Core type that the list
+    /// names, every public method of these kinds is in the list, so a new overload of a later EF Core version fails
+    /// this test until it is banned too.
     /// </summary>
     [Fact]
     public void BannedSymbols_ForEfCore_CoverRawSqlAndSchemaCreation()
@@ -47,13 +49,13 @@ public sealed class RawSqlBanTests
 
         string[] unbannedIds = [.. BannedEntries.ReadEfCoreMethods()
                 .Where(predicate: method => bannedTypes.Contains(item: method.DeclaringType?.FullName ?? string.Empty))
-                .Where(predicate: method => TakesSqlOrCreatesSchema(name: method.Name))
+                .Where(predicate: method => IsWayToRawSqlOrSchema(name: method.Name))
                 .Select(selector: BannedEntries.DocumentationId)
                 .Where(predicate: id => !bannedIds.Contains(value: id, comparer: StringComparer.Ordinal))];
 
-        bannedIds.Length.ShouldBeGreaterThanOrEqualTo(expected: 17);
+        bannedIds.Length.ShouldBeGreaterThanOrEqualTo(expected: 21);
         bannedNames.ShouldContain(expected: "Sql", comparer: StringComparer.Ordinal);
-        foreach (string prefix in (string[])["ExecuteSql", "SqlQuery", "FromSql", "EnsureCreated"])
+        foreach (string prefix in _wayPrefixes)
         {
             bannedNames.ShouldContain(
                     elementPredicate: name => name.StartsWith(value: prefix, comparisonType: StringComparison.Ordinal),
@@ -65,10 +67,25 @@ public sealed class RawSqlBanTests
 
     private const string ListFileName = "BannedSymbols.txt";
 
-    private static bool TakesSqlOrCreatesSchema(string name)
+    /// <summary>The starts of the names of the ways the list closes, beside the one of the migration builder.</summary>
+    private static readonly string[] _wayPrefixes =
+    [
+        "ExecuteSql",
+        "SqlQuery",
+        "FromSql",
+        "EnsureCreated",
+        "GetDbConnection",
+        "SetDbConnection",
+        "CreateDbCommand",
+        "GetDbTransaction",
+    ];
+
+    private static bool IsWayToRawSqlOrSchema(string name)
     {
         return name.Contains(value: "Sql", comparisonType: StringComparison.Ordinal)
-                || name.StartsWith(value: "EnsureCreated", comparisonType: StringComparison.Ordinal);
+                || _wayPrefixes.Any(predicate: prefix => name.StartsWith(
+                        value: prefix,
+                        comparisonType: StringComparison.Ordinal));
     }
 
     private static string MemberPart(string id)

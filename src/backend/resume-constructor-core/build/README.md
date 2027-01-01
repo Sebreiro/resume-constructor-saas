@@ -5,7 +5,7 @@ them to the projects they apply to, and the banned-API analyzer reports each use
 
 | File | Applies to | What it bans |
 |------|------------|--------------|
-| [BannedSymbols.txt](BannedSymbols.txt) | Every project | Reading the current time from `DateTime` or `DateTimeOffset`, `Console`, `Thread.Sleep`, blocking on a task, constructing `HttpClient`, raw SQL through EF Core, and creating the schema without migrations |
+| [BannedSymbols.txt](BannedSymbols.txt) | Every project | Reading the current time from `DateTime` or `DateTimeOffset`, `Console`, `Thread.Sleep`, blocking on a task, constructing `HttpClient`, raw SQL through EF Core or through the connection under it, and creating the schema without migrations |
 | [BannedSymbols.Layers.txt](BannedSymbols.Layers.txt) | Every production project other than CompositionRoot | Resolving services from `IServiceProvider`, a scope or `ActivatorUtilities`, and building a service provider |
 | [BannedSymbols.Isolation.txt](BannedSymbols.Isolation.txt) | Every production project, CompositionRoot included | Lifting a query filter of EF Core, and the bulk writes of EF Core |
 | [BannedSymbols.Tests.txt](BannedSymbols.Tests.txt) | Test projects | `Xunit.Assert`, constructing a plain `WebApplicationFactory`, and using a `TestServer` directly |
@@ -21,23 +21,28 @@ and resolve from it, as [code style](../../docs/code-style.md#exemptions) descri
 
 ## The EF Core entries
 
-Data access goes through EF Core queries and committed migrations only. The first list therefore holds seventeen
-EF Core entries:
+Data access goes through EF Core queries and committed migrations only. The first list therefore holds
+twenty-one EF Core entries:
 
 - the raw SQL method of the migration builder, `MigrationBuilder.Sql`;
 - every method that sends SQL text as a command or a query: the `ExecuteSql…` and `SqlQuery…` methods of the
   database facade, and the `FromSql…` methods of a set;
+- the methods that lead to the raw objects of the database driver, which run any SQL text: `GetDbConnection` and
+  `SetDbConnection` of the database facade, `CreateDbCommand` of a query, and `GetDbTransaction` of a transaction,
+  which names its connection;
 - the two members that create the schema from the model without the migration chain, `EnsureCreated` and
   `EnsureCreatedAsync` of the database facade.
 
-They sit in the list of every project, because an entry for a type that a project does not reference is ignored
-there. Only DAL references EF Core, and the integration tests see it through DAL.
+A raw command reads and writes past the query filters, the check of the owner and the change log, so these entries
+also guard what [the isolation](#the-ways-around-the-isolation) guards. They all sit in the list of every project,
+because no test needs one, and because an entry for a type that a project does not reference is ignored there. Only
+DAL references EF Core, and the integration tests see it through DAL.
 
 An entry that names no member bans nothing and breaks no build. `RawSqlBanTests` in the integration tests
 therefore reads this list, which the build copies beside the test assembly, and fails in two cases: an EF Core
 entry is not the documentation id of a method that exists, with its whole parameter list; or a public method that
-takes SQL text or creates the schema, on one of the EF Core types the list names, is not in the list. The second
-case is how a new overload of a later EF Core version is found.
+takes SQL text, leads to a raw object of the driver or creates the schema, on one of the EF Core types the list
+names, is not in the list. The second case is how a new overload of a later EF Core version is found.
 
 ## The ways around the isolation
 
