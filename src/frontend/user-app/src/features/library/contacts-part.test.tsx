@@ -1,7 +1,16 @@
 import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { applyAccountMock, applyLibraryMock, mockEmptyLibrary, mockFilledLibrary, sentLibraryRequests } from "@/api";
-import type { ContactResponseDto, LibraryMock, LibraryResponseDto } from "@/api";
+import type { Locator } from "vitest/browser";
+import {
+  applyAccountMock,
+  applyLibraryMock,
+  mockEmptyLibrary,
+  mockFilledLibrary,
+  releaseHeldLibraryRequests,
+  sentLibraryRequests,
+} from "@/api";
+import type { ContactResponseDto, LibraryCallAnswer, LibraryMock, LibraryResponseDto } from "@/api";
+import { setLanguage } from "@/shared/i18n";
 import { renderScreen, waitForArrival } from "@/shared/testing";
 import { itemFormCases } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
@@ -47,7 +56,7 @@ const renderContacts = async (mock: LibraryMock = {}) => {
   await applyAccountMock({ session: "signed-in" });
   await applyLibraryMock(mock);
   const { screen, queryClient } = await renderScreen(<LibraryScreen />, { path: "/library" });
-  await expect.element(contacts).toBeVisible();
+  await expect.element(page.getByRole("heading", { level: 3 })).toBeVisible();
   const items = (): HTMLElement[] => [...screen.container.querySelectorAll<HTMLElement>("li")];
 
   return {
@@ -328,13 +337,17 @@ test("a contact that is gone keeps the text, and Cancel takes the item off the p
   expect(items()).toEqual([]);
 });
 
-test.for(["en", "es"] as const)("an address of 1,000 characters breaks inside the card at 320 pixels: %s", async () => {
+test.for([
+  { language: "en", edit: "Edit" },
+  { language: "es", edit: "Editar" },
+] as const)("an address of 1,000 characters breaks inside the card at 320 pixels: $language", async (row) => {
   onTestFinished(() => page.viewport(414, 896));
+  await setLanguage(row.language);
   await page.viewport(320, 800);
   const value = `https://ada.example.test/${"a".repeat(975)}`;
   const long: ContactResponseDto = { id: emailId, version: 1, type: "Other", value, label: "L".repeat(200) };
   const { items } = await renderContacts({ library: withContacts([long]) });
-  await expect.poll(() => items().length).toBe(1);
+  await expect.element(page.getByText(row.edit, { exact: true }).first()).toBeVisible();
 
   const [item] = items();
   const card = item?.parentElement?.getBoundingClientRect();
@@ -357,3 +370,363 @@ test("shows 200 contacts on the page, in their order and with no paging", async 
 
   await expect.element(addButton).toBeVisible();
 });
+
+const phone: ContactResponseDto = {
+  id: "01980000-0000-7000-8000-000000000013",
+  version: 1,
+  type: "Phone",
+  value: "+351 900 000 000",
+};
+
+const email: ContactResponseDto = { id: emailId, version: 1, type: "Email", value: "ada@example.test" };
+
+const talks: ContactResponseDto = {
+  id: "01980000-0000-7000-8000-000000000012",
+  version: 1,
+  type: "Other",
+  value: "https://ada.example.test/talks",
+  label: "Talks",
+};
+
+const threeContacts = withContacts([email, talks, phone]);
+
+const names = {
+  email: "E-mail ada@example.test",
+  talks: "Talks https://ada.example.test/talks",
+  phone: "Phone +351 900 000 000",
+};
+
+const moveButtons = page.getByRole("button", { name: /^Move (?:up|down) /u });
+
+const contactsHeading = page.getByRole("heading", { name: "Contacts", exact: true });
+
+const alert = page.getByRole("alert");
+
+const listChangedText =
+  "This list was changed in another tab or on another device. It is now shown as it is saved. " +
+  "Move the item again if you still want to.";
+
+const failedText = "The server failed to answer. Try again.";
+
+/**
+ * Renders three contacts and starts a move of the first one, which the server holds.
+ *
+ * @param answer - What the order call answers once it is released.
+ * @returns What {@link renderContacts} gives, and the kinds of the list as it stands.
+ */
+const startMove = async (answer: LibraryCallAnswer = "loading") => {
+  const rendered = await renderContacts({ library: threeContacts, calls: { orderContacts: answer } });
+  await button(`Move down ${names.email}`).click();
+  const kindsNow = () => rendered.listNow().map(([kind]) => kind);
+  await expect.poll(kindsNow).toEqual(["Talks", "E-mail", "Phone"]);
+
+  return { ...rendered, kindsNow };
+};
+
+/**
+ * Writes down what the page shows after each of its changes: the kinds of the list, and whether an alert stands.
+ */
+const watchSteps = (kindsNow: () => readonly unknown[]): readonly string[] => {
+  const steps: string[] = [];
+  const observer = new MutationObserver(() => {
+    steps.push(`${kindsNow().join()} ${String(alert.elements().length)}`);
+  });
+  observer.observe(document.body, { childList: true, subtree: true });
+  onTestFinished(() => {
+    observer.disconnect();
+  });
+  return steps;
+};
+
+const gapUnder = (upper: Locator): number =>
+  Math.round(alert.element().getBoundingClientRect().top - upper.element().getBoundingClientRect().bottom);
+
+test("a move shows the new order at once and sends the whole list", async () => {
+  const { kindsNow } = await startMove();
+
+  expect(sentLibraryRequests()).toEqual([
+    { operation: "orderContacts", body: { ids: [talks.id, email.id, phone.id] } },
+  ]);
+  releaseHeldLibraryRequests();
+
+  await expect.element(button(`Move down ${names.email}`)).toHaveAttribute("aria-disabled", "false");
+  expect(kindsNow()).toEqual(["Talks", "E-mail", "Phone"]);
+  await expect.element(alert).not.toBeInTheDocument();
+});
+
+test("a move lets the move buttons of this list wait and nothing else", async () => {
+  await startMove();
+
+  await expect.poll(() => moveButtons.elements()).toHaveLength(6);
+  const waiting = moveButtons.elements().map((element) => element.getAttribute("aria-disabled"));
+  await button(`Move up ${names.phone}`).click({ force: true });
+
+  expect(waiting).toEqual(Array.from({ length: 6 }, () => "true"));
+  await expect.element(button(`Edit ${names.email}`)).toHaveAttribute("aria-disabled", "false");
+  await expect.element(addButton).toHaveAttribute("aria-disabled", "false");
+  await waitForArrival();
+  expect(sentLibraryRequests()).toHaveLength(1);
+});
+
+test("two presses in one moment move the item once", async () => {
+  await renderContacts({ library: threeContacts, calls: { orderContacts: "loading" } });
+  const moveDown = button(`Move down ${names.email}`).element() as HTMLElement;
+
+  moveDown.click();
+  moveDown.click();
+
+  await waitForArrival();
+  expect(sentBodies()).toEqual([{ ids: [talks.id, email.id, phone.id] }]);
+});
+
+test("a move announces the place, with the label of a contact of the kind Other", async () => {
+  const { announced } = await renderContacts({ library: threeContacts });
+
+  await button(`Move up ${names.phone}`).click();
+  await expect.poll(announced).toBe("Phone: now 2 of 3.");
+  await button(`Move down ${names.talks}`).click({ force: true });
+  await button(`Move up ${names.talks}`).click();
+
+  await expect.poll(announced).toBe("Talks: now 2 of 3.");
+});
+
+test("a move keeps focus on the pressed button, also when it has become unavailable", async () => {
+  const { announced } = await renderContacts({ library: threeContacts });
+  const moveUp = button(`Move up ${names.phone}`);
+
+  await moveUp.click();
+  await expect.poll(announced).toBe("Phone: now 2 of 3.");
+  await expect.element(moveUp).toHaveFocus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(announced).toBe("Phone: now 1 of 3.");
+
+  await expect.element(moveUp).toHaveFocus();
+  await expect.element(moveUp).toHaveAttribute("aria-disabled", "true");
+  await userEvent.keyboard("{Enter}");
+  await waitForArrival();
+  expect(sentLibraryRequests()).toHaveLength(2);
+});
+
+test("a move leaves focus where the user put it meanwhile", async () => {
+  const { announced, kindsNow } = await startMove();
+
+  await button(`Edit ${names.phone}`).click();
+  await field("Phone number").fill("+351 900 000 009");
+  releaseHeldLibraryRequests();
+
+  await expect.poll(announced).toBe("E-mail: now 2 of 3.");
+  await expect.element(field("Phone number")).toHaveFocus();
+  await expect.element(field("Phone number")).toHaveValue("+351 900 000 009");
+  expect(kindsNow()).toEqual(["Talks", "E-mail"]);
+});
+
+test.for([
+  { answer: "failed", text: failedText, traceIds: 1 },
+  { answer: "offline", text: "The app cannot reach the server. Check your connection and try again.", traceIds: 0 },
+  { answer: "RateLimited", text: "Too many attempts. Wait a few minutes, then try again.", traceIds: 0 },
+] as const)(
+  "a move that ends with $answer puts the order back and shows the kind with its trace id under the item, in one step",
+  async ({ answer, text, traceIds }) => {
+    const { kindsNow, items, announced } = await startMove({ late: answer });
+    const steps = watchSteps(kindsNow);
+
+    releaseHeldLibraryRequests();
+
+    await expect.element(alert).toHaveTextContent(text);
+    expect(new Set(steps)).toEqual(new Set(["E-mail,Talks,Phone 1"]));
+    expect(items()[0]?.contains(alert.element())).toBe(true);
+    expect(gapUnder(button(`Edit ${names.email}`))).toBe(16);
+    expect(contacts.getByText(/^Trace ID: /u).elements()).toHaveLength(traceIds);
+    await expect.element(button(`Move down ${names.email}`)).toHaveFocus();
+    await expect.element(button(`Move down ${names.email}`)).toHaveAttribute("aria-disabled", "false");
+    expect(announced()).toBe("");
+  },
+);
+
+test("after a move without an answer the page shows the order the server holds", async () => {
+  const { kindsNow } = await startMove({ late: "failed" });
+  await applyLibraryMock({ library: withContacts([talks, email, phone]) });
+
+  releaseHeldLibraryRequests();
+
+  await expect.element(alert).toHaveTextContent(failedText);
+  await expect.poll(kindsNow).toEqual(["Talks", "E-mail", "Phone"]);
+  await expect.element(button(`Move down ${names.email}`)).toHaveFocus();
+  await expect.element(alert).toHaveTextContent(failedText);
+});
+
+test.for(["OrderChanged", "NotFound"] as const)(
+  "a move refused with %s shows the stored order and says that the list changed",
+  async (answer) => {
+    const { kindsNow, items, announced } = await startMove({ late: answer });
+    await applyLibraryMock({ library: withContacts([phone, email]) });
+    const steps = watchSteps(kindsNow);
+
+    releaseHeldLibraryRequests();
+
+    await expect.element(alert).toHaveTextContent(listChangedText);
+    expect(new Set(steps)).toEqual(new Set(["Phone,E-mail 1"]));
+    expect(items()[1]?.contains(alert.element())).toBe(true);
+    await expect.element(button(`Move down ${names.email}`)).toHaveFocus();
+    expect(announced()).toBe("");
+  },
+);
+
+test.for(["OrderChanged", "NotFound"] as const)(
+  "a move refused with %s of a contact that is gone says so under the heading, which gets focus",
+  async (answer) => {
+    const { kindsNow } = await startMove({ late: answer });
+    await applyLibraryMock({ library: withContacts([phone]) });
+
+    releaseHeldLibraryRequests();
+
+    await expect.element(alert).toHaveTextContent(listChangedText);
+    expect(kindsNow()).toEqual(["Phone"]);
+    expect(gapUnder(contactsHeading)).toBe(16);
+    await expect.element(contactsHeading).toHaveFocus();
+    expect(moveButtons.elements()).toEqual([]);
+  },
+);
+
+test("a refused move whose read fails puts the old order back and shows that failure", async () => {
+  const { kindsNow } = await startMove({ late: "OrderChanged" });
+  await applyLibraryMock({ library: "offline" });
+
+  releaseHeldLibraryRequests();
+
+  await expect.element(alert).toHaveTextContent("The app cannot reach the server.");
+  expect(kindsNow()).toEqual(["E-mail", "Talks", "Phone"]);
+  await expect.element(button(`Move down ${names.email}`)).toHaveFocus();
+});
+
+test("a move shows nothing when the read after a good move fails, and keeps the new order", async () => {
+  const { kindsNow, announced } = await startMove();
+  await applyLibraryMock({ library: "failed" });
+
+  releaseHeldLibraryRequests();
+
+  await expect.poll(announced).toBe("E-mail: now 2 of 3.");
+  expect(kindsNow()).toEqual(["Talks", "E-mail", "Phone"]);
+  await expect.element(alert).not.toBeInTheDocument();
+  await button(`Move down ${names.email}`).click();
+  await expect.poll(() => sentBodies().at(-1)).toEqual({ ids: [talks.id, phone.id, email.id] });
+});
+
+/**
+ * Makes the page taller than the window and takes the help of the browser away, which not every browser gives.
+ */
+const makeRoomToScroll = async (): Promise<void> => {
+  const { style } = document.documentElement;
+  style.overflowAnchor = "none";
+  document.body.style.paddingBottom = "2000px";
+  onTestFinished(() => {
+    style.overflowAnchor = "";
+    document.body.style.paddingBottom = "";
+    window.scrollTo(0, 0);
+  });
+  await page.viewport(414, 500);
+  onTestFinished(() => page.viewport(414, 896));
+};
+
+const topOfForm = (): number => Math.round(form.element().getBoundingClientRect().top);
+
+test("keeps an open form in its place when the text of a move comes above it", async () => {
+  await makeRoomToScroll();
+  await startMove({ late: "failed" });
+  await button(`Edit ${names.phone}`).click();
+  await expect.element(kindField).toHaveFocus();
+  const top = topOfForm();
+
+  releaseHeldLibraryRequests();
+
+  await expect.element(alert).toHaveTextContent(failedText);
+  expect(topOfForm()).toBe(top);
+  expect(alert.element().getBoundingClientRect().top).toBeLessThan(top);
+  await expect.element(kindField).toHaveFocus();
+});
+
+test("keeps an open form in its place when a refused move brings other items above it", async () => {
+  await makeRoomToScroll();
+  await startMove({ late: "OrderChanged" });
+  await button(`Edit ${names.phone}`).click();
+  await expect.element(kindField).toHaveFocus();
+  await applyLibraryMock({ library: withContacts([email, phone]) });
+  const top = topOfForm();
+
+  releaseHeldLibraryRequests();
+
+  await expect.element(alert).toHaveTextContent(listChangedText);
+  expect(topOfForm()).toBe(top);
+});
+
+test("puts the text of a move under the form when that form is on the moved item", async () => {
+  const { items } = await startMove({ late: "failed" });
+  await button(`Edit ${names.email}`).click();
+  await expect.element(kindField).toHaveFocus();
+
+  releaseHeldLibraryRequests();
+
+  await expect.element(alert).toHaveTextContent(failedText);
+  expect(items()[0]?.contains(alert.element())).toBe(true);
+  expect(form.element().contains(alert.element())).toBe(false);
+  expect(gapUnder(form)).toBe(16);
+  await cancel.click();
+  await expect.element(alert).not.toBeInTheDocument();
+});
+
+test("takes the text of a move away with the next move and with an opened form", async () => {
+  await startMove({ late: "failed" });
+  releaseHeldLibraryRequests();
+  await expect.element(alert).toBeVisible();
+
+  await applyLibraryMock({ calls: { orderContacts: "loading" } });
+  await button(`Move up ${names.phone}`).click();
+  await expect.element(alert).not.toBeInTheDocument();
+  await applyLibraryMock({ calls: { orderContacts: "failed" } });
+  releaseHeldLibraryRequests();
+  await expect.element(button(`Move up ${names.phone}`)).toHaveAttribute("aria-disabled", "false");
+  await button(`Move up ${names.phone}`).click();
+  await expect.element(alert).toBeVisible();
+  await addButton.click();
+
+  await expect.element(kindField).toHaveFocus();
+  await expect.element(alert).not.toBeInTheDocument();
+});
+
+test.for(["ok", "OrderChanged"] as const)(
+  "a read after a move (%s) without the contact of an open form: the form says so and keeps its place",
+  async (answer) => {
+    await makeRoomToScroll();
+    const { kindsNow } = await startMove(answer === "ok" ? "loading" : { late: answer });
+    await button(`Edit ${names.phone}`).click();
+    await field("Phone number").fill("+351 900 000 009");
+    await applyLibraryMock({ library: withContacts([talks, email]) });
+    const top = topOfForm();
+
+    releaseHeldLibraryRequests();
+
+    await expect.element(form.getByRole("alert")).toHaveTextContent(goneText);
+    expect(alert.elements()).toHaveLength(1);
+    expect(topOfForm()).toBe(top);
+    expect(kindsNow()).toEqual(answer === "ok" ? ["Talks", "E-mail"] : ["E-mail", "Talks"]);
+    await expect.element(field("Phone number")).toHaveValue("+351 900 000 009");
+    await expect.element(field("Phone number")).toHaveFocus();
+  },
+);
+
+test.for(["ok", "OrderChanged"] as const)(
+  "drops to the other account when the read after a move (%s) names another library",
+  async (answer) => {
+    const { announced, items } = await startMove(answer === "ok" ? "loading" : { late: answer });
+    await applyAccountMock({ session: "signed-in-as-another" });
+    await applyLibraryMock({ library: "empty" });
+
+    releaseHeldLibraryRequests();
+
+    await expect.element(contacts.getByText(emptyText, { exact: true })).toBeVisible();
+    expect(items()).toEqual([]);
+    await expect.element(alert).not.toBeInTheDocument();
+    expect(announced()).toBe("");
+    await expect.element(page.getByRole("heading", { level: 1 })).toHaveFocus();
+  },
+);
