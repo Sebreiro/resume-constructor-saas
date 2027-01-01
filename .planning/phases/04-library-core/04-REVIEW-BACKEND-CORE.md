@@ -184,3 +184,18 @@ Nothing. W-01 needs a place: plan 23 or a small addition to `ChangeLogTests`.
 (16), documents that lag behind (21). For plan 16: the rules expect a run with a text, and a null one would end as a
 null reference. The JSON settings of the host refuse null where a type does not allow it, so `text` of
 `TextRunRequestDto` has to be declared without null, with a test of `{"text":null}`.
+
+## Fixes
+
+- **W-01:** fixed in `1bd4e8e`. The state before an edit and before a deletion is compared with the stored row, in every
+  column, for every kind.
+- **I-01:** fixed in `3f42cf6`. A save whose counter was raised, lowered or deleted by hand throws.
+- **I-02:** fixed in `a38a51b`. `GetDbConnection` and `SetDbConnection` are banned, and so are `CreateDbCommand` and
+  `GetDbTransaction`, which lead to the same connection.
+- **I-03:** fixed in `82f4767`. `BulkWriteExemptionTests` names the eight methods.
+- **I-04:** fixed in `e220b55`. Only a beaten save is tried again. A beaten save mostly shows as the taken number of its
+  change and not as a concurrency conflict, because EF Core writes the change before the counter, so that counts as
+  beaten too. What a user is told when five tries are used up is not decided.
+- **I-05:** fixed in `d2a80c9`, on both sides. A `?` with nothing after it is refused.
+- **I-06:** left. The decision is that a text of invisible signs counts as filled; it harms only the one who typed it.
+- **I-07:** left. It is about PostgreSQL and belongs to Phase 33.
