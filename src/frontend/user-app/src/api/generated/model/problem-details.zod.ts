@@ -27,6 +27,12 @@ export const ProblemDetails = /*#__PURE__*/ zod.object({
       "PasswordAlreadySet",
       "GoogleAlreadyConnected",
       "GoogleSignUpExpired",
+      "NotFound",
+      "ItemChanged",
+      "OrderChanged",
+      "LastRole",
+      "ListFull",
+      "LibraryFull",
     ]),
   ),
   errors: /*#__PURE__*/ zod.optional(

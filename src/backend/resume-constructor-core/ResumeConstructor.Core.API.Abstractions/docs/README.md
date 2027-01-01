@@ -53,18 +53,26 @@ rules of an error answer.
 
 | Enum | Values after `Unknown` |
 |------|------------------------|
-| `ProblemCode` | `ValidationFailed`, `InvalidCredentials`, `NotSignedIn`, `EmailNotVerified`, `DocumentsChanged`, `LinkInvalid`, `RateLimited`, `RequestHeaderMissing`, `LastSignInMethod`, `PasswordAlreadySet`, `GoogleAlreadyConnected`, `GoogleSignUpExpired` |
+| `ProblemCode` | `ValidationFailed`, `InvalidCredentials`, `NotSignedIn`, `EmailNotVerified`, `DocumentsChanged`, `LinkInvalid`, `RateLimited`, `RequestHeaderMissing`, `LastSignInMethod`, `PasswordAlreadySet`, `GoogleAlreadyConnected`, `GoogleSignUpExpired`, `NotFound`, `ItemChanged`, `OrderChanged`, `LastRole`, `ListFull`, `LibraryFull` |
 | `FieldErrorCode` | `Required`, `InvalidEmail`, `TooShort`, `TooLong`, `Invalid` |
 
 A `FieldErrorResponseDto` names the field as the request body names it, the code of the broken rule and, for a
 length rule, its limit. The web app knows both enums and shows a text of its own for each value, so no sentence
 of the service reaches a user.
 
-The last four problem codes belong to the ways to sign in, and each answers `409`: `LastSignInMethod` when the
+Four problem codes belong to the ways to sign in, and each answers `409`: `LastSignInMethod` when the
 password or the Google link is the last way in and cannot be removed, `PasswordAlreadySet` when a password is
 added to an account that has one, `GoogleAlreadyConnected` when a Google account is connected to an account that
 has a Google link, and `GoogleSignUpExpired` when a Google sign-up is finished without a pending sign-up, with
 one that is too old, or after the address or the Google account was taken by an account meanwhile.
+
+The last six problem codes belong to the library of a user. `NotFound` answers `404`, for an item that does not
+exist, that is deleted or that belongs to another account. The answer is the same in the three cases, and no code
+says that an item belongs to somebody else. An address that matches no route answers `404` without a code. The
+other five answer `409` and nothing is saved: `ItemChanged` when the item was changed after the caller read it,
+`OrderChanged` when a new order leaves out an item that the list has, `LastRole` when the role to delete is the
+last one of its job, `ListFull` when a list holds as many items as it may have, and `LibraryFull` when the whole
+library does.
 
 `GoogleResultCodes` in `Account/` holds the result codes of the Google callback. The callback answers with a
 redirect to a page of the web app and adds one code to that address as the query value
