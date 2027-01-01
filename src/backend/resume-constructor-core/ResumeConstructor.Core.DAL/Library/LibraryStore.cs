@@ -3,6 +3,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using ResumeConstructor.Core.DAL.Abstractions.Library;
 using ResumeConstructor.Core.DAL.Accounts;
 using ResumeConstructor.Core.DAL.ChangeLog;
@@ -13,17 +14,20 @@ namespace ResumeConstructor.Core.DAL.Library;
 
 /// <summary>
 /// Reads and changes the library of one account, in a context that is opened for that account and closed at the end of
-/// the call. The save of the context writes the record of the change.
+/// the call. The save of the context writes the record of the change. A change that another save beat is made again
+/// from the start, in a new context on fresh rows: a context whose save failed is never saved again.
 /// </summary>
 internal sealed class LibraryStore : ILibraryStore
 {
     /// <summary>Initializes a new instance of the <see cref="LibraryStore"/> class.</summary>
     /// <param name="contexts">Opens a context for an account.</param>
     /// <param name="clock">Tells the moment of a change.</param>
-    public LibraryStore(OwnedContexts contexts, TimeProvider clock)
+    /// <param name="logger">Takes the line of a try that was beaten.</param>
+    public LibraryStore(OwnedContexts contexts, TimeProvider clock, ILogger<LibraryStore> logger)
     {
         _contexts = contexts;
         _clock = clock;
+        _logger = logger;
     }
 
     /// <inheritdoc />
@@ -45,34 +49,32 @@ internal sealed class LibraryStore : ILibraryStore
             Func<UserLibrary, DateTimeOffset, LibraryChangeResult> change,
             CancellationToken cancellationToken)
     {
-        await using ResumeDbContext context = await _contexts.OpenAsync(
-                accountId: accountId,
-                cancellationToken: cancellationToken);
-        if (!await HasAccountAsync(context: context, accountId: accountId, cancellationToken: cancellationToken))
+        for (int attempt = 1; ; attempt++)
         {
-            return null;
+            try
+            {
+                return await TryAsync(
+                        accountId: accountId,
+                        action: action,
+                        change: change,
+                        cancellationToken: cancellationToken);
+            }
+            catch (DbUpdateException) when (attempt < Tries)
+            {
+                DalLog.LibrarySaveBeaten(logger: _logger, attempt: attempt);
+            }
         }
-
-        await HoldCounterAsync(context: context, accountId: accountId, cancellationToken: cancellationToken);
-        UserLibrary library = await LoadAsync(
-                context: context,
-                accountId: accountId,
-                cancellationToken: cancellationToken);
-        DateTimeOffset now = _clock.GetUtcNow();
-        LibraryChangeResult result = change(library, now);
-        if (!result.HasChanged)
-        {
-            return result;
-        }
-
-        AddNewRows(context: context, library: library);
-        context.BeginChange(stamp: new ChangeStamp(scope: ChangeScope.Library, action: action, changedAt: now));
-        await context.SaveChangesAsync(cancellationToken: cancellationToken);
-        return result;
     }
+
+    /// <summary>
+    /// How often a change is made before its error is thrown. Of saves at one moment at least one is stored, so each
+    /// of five writers needs five tries at most.
+    /// </summary>
+    private const int Tries = 5;
 
     private readonly OwnedContexts _contexts;
     private readonly TimeProvider _clock;
+    private readonly ILogger<LibraryStore> _logger;
 
     private static Task<bool> HasAccountAsync(
             ResumeDbContext context,
@@ -119,5 +121,41 @@ internal sealed class LibraryStore : ILibraryStore
         {
             context.Add(entity: profile);
         }
+    }
+
+    /// <summary>
+    /// Makes one try of a change: it looks for the account, reads the library, runs the change and saves what it
+    /// changed with its record. A refused change and one that changed nothing are not saved.
+    /// </summary>
+    private async Task<LibraryChangeResult?> TryAsync(
+            Guid accountId,
+            ChangeAction action,
+            Func<UserLibrary, DateTimeOffset, LibraryChangeResult> change,
+            CancellationToken cancellationToken)
+    {
+        await using ResumeDbContext context = await _contexts.OpenAsync(
+                accountId: accountId,
+                cancellationToken: cancellationToken);
+        if (!await HasAccountAsync(context: context, accountId: accountId, cancellationToken: cancellationToken))
+        {
+            return null;
+        }
+
+        await HoldCounterAsync(context: context, accountId: accountId, cancellationToken: cancellationToken);
+        UserLibrary library = await LoadAsync(
+                context: context,
+                accountId: accountId,
+                cancellationToken: cancellationToken);
+        DateTimeOffset now = _clock.GetUtcNow();
+        LibraryChangeResult result = change(library, now);
+        if (!result.HasChanged)
+        {
+            return result;
+        }
+
+        AddNewRows(context: context, library: library);
+        context.BeginChange(stamp: new ChangeStamp(scope: ChangeScope.Library, action: action, changedAt: now));
+        await context.SaveChangesAsync(cancellationToken: cancellationToken);
+        return result;
     }
 }

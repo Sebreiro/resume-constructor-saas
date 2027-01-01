@@ -18,26 +18,50 @@ internal static class ChangeCapture
     /// <summary>
     /// Adds the record of what a context is about to save: the revision is raised by one, and a change with that
     /// number gets one entry for each new, changed or deleted row that is recorded. A save that changes no recorded
-    /// row gets no record.
+    /// row gets no record. A row of the log that is in the save already, before the record is made, was made by
+    /// somebody else or is left from a save that failed, so it is refused. The messages name the kind of a row and no
+    /// content.
     /// </summary>
     /// <param name="changes">The change tracker of the context, after the changes were detected.</param>
     /// <param name="ownerId">The id of the account the context was opened for, or nothing.</param>
     /// <param name="stamp">What the change says about itself, or nothing when nobody named an action.</param>
     /// <exception cref="InvalidOperationException">
-    /// A recorded row changes, and the context does not hold the counter of the library.
+    /// The save has a row of the log already, or a recorded row changes and nobody named an action, or the context
+    /// does not hold the counter of the library.
     /// </exception>
     internal static void Run(ChangeTracker changes, Guid? ownerId, ChangeStamp? stamp)
     {
+        RefuseRowsOfTheLog(changes: changes);
         EntityEntry[] rows = [.. changes.Entries().Where(predicate: IsRecordedChange)];
-        if (rows.Length == 0 || stamp is null)
+        if (rows.Length == 0)
         {
             return;
+        }
+
+        if (stamp is null)
+        {
+            throw new InvalidOperationException(
+                    message: $"A {rows[0].Metadata.ClrType.Name} is saved without an action, so its change would have "
+                            + "no record. Nothing was saved.");
         }
 
         ChangeSet set = NewSet(counter: CounterOf(changes: changes, ownerId: ownerId), stamp: stamp);
         ChangeEntry[] entries = [.. rows.Select(selector: row => NewEntry(set: set, row: row))];
         changes.Context.Add(entity: set);
         changes.Context.AddRange(entities: entries);
+    }
+
+    private static void RefuseRowsOfTheLog(ChangeTracker changes)
+    {
+        EntityEntry? row = changes.Entries().FirstOrDefault(predicate: entry =>
+                entry.Entity is ChangeSet or ChangeEntry
+                        && entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted);
+        if (row is not null)
+        {
+            throw new InvalidOperationException(
+                    message: $"A {row.Metadata.ClrType.Name} of the change log is made only by the save that it "
+                            + "records, and it never changes. Nothing was saved.");
+        }
     }
 
     private static bool IsRecordedChange(EntityEntry row)

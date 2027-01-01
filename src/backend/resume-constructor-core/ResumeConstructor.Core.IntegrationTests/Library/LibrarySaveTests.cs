@@ -275,10 +275,11 @@ public sealed class LibrarySaveTests : IAsyncDisposable
         Guid accountId = await AddAccountAsync();
         await AddJobAsync(accountId: accountId, company: "First Ltd");
         await using ResumeDbContext context = await OpenAsync(accountId: accountId);
-        ChangeSet change = await context.Set<ChangeSet>()
-                .Include(navigationPropertyPath: set => set.Entries)
-                .SingleAsync(cancellationToken: Token);
-        object row = isEntry ? change.Entries[0] : change;
+        object row = isEntry
+                ? await context.Set<ChangeEntry>().FirstAsync(
+                        predicate: entry => entry.Kind == ChangedItemKind.Job,
+                        cancellationToken: Token)
+                : await context.Set<ChangeSet>().SingleAsync(cancellationToken: Token);
         if (isDeleted)
         {
             context.Remove(entity: row);
