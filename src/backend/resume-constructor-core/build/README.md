@@ -55,7 +55,9 @@ account from another, which
   write without the save of the context, which checks the owner of each row and writes the change log.
 
 The eight bulk writes of the e-mail queue and of the account stores each carry a recorded exemption that names
-the table they write. None of these tables holds data of a library, and a table that does gets no exemption.
+the table they write. None of these tables holds data of a library, and a table that does gets no exemption. An
+exemption covers its whole method, so `BulkWriteExemptionTests` in the architecture tests names the eight methods and
+fails on a ninth and on one that is gone.
 
 Test projects keep both groups: a test looks at the rows of every account, and sets up a case with a bulk write.
 The list is a file of its own, because it also applies to CompositionRoot, which the layer list leaves out.
