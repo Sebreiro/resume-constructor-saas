@@ -1,5 +1,12 @@
 import type { Locator, Page } from "@playwright/test";
-import { expectFocusOn, makeVerifiedAccount, signIn, tabThrough, testPassword } from "./account.ts";
+import {
+  expectAccountPage,
+  expectFocusOn,
+  makeVerifiedAccount,
+  submitSignInForm,
+  tabThrough,
+  testPassword,
+} from "./account.ts";
 import type { FocusStop } from "./account.ts";
 import { expect } from "./fixtures.ts";
 
@@ -68,6 +75,16 @@ export const itemNamed = (page: Page, name: string): LibraryItem => ({
 });
 
 /**
+ * Waits until the library is on the page.
+ *
+ * @param page - The page of the test, on its way to the library.
+ */
+export const expectLibrary = async (page: Page): Promise<void> => {
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(libraryTexts.title);
+  await expect(partOf(page, libraryTexts.profile)).toBeVisible();
+};
+
+/**
  * Opens the library page of a signed-in user by its address. It ends when the library is on the page.
  *
  * @param page - The page of the test.
@@ -75,8 +92,35 @@ export const itemNamed = (page: Page, name: string): LibraryItem => ({
 export const openLibrary = async (page: Page): Promise<void> => {
   await page.goto(libraryPath);
 
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(libraryTexts.title);
-  await expect(partOf(page, libraryTexts.profile)).toBeVisible();
+  await expectLibrary(page);
+};
+
+/**
+ * Makes an account of its own and signs it in, from the page that says its address is verified. The sign-in page opens
+ * with the link of the header, because a new load of the app takes seconds while many browsers run on one machine. It
+ * ends on the account page.
+ *
+ * @param page - The page of the test.
+ * @returns The address of the account.
+ */
+const signInNewAccount = async (page: Page): Promise<string> => {
+  const address = await makeVerifiedAccount(page);
+  await page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true }).press("Enter");
+  await submitSignInForm(page, address, testPassword);
+  await expectAccountPage(page, address);
+
+  return address;
+};
+
+/**
+ * Goes to the library with the link of the header. It ends when the library is on the page.
+ *
+ * @param page - A page of a signed-in user.
+ */
+const goToLibrary = async (page: Page): Promise<void> => {
+  await page.getByRole("banner").getByRole("link", { name: "Library", exact: true }).press("Enter");
+
+  await expectLibrary(page);
 };
 
 /**
@@ -86,9 +130,8 @@ export const openLibrary = async (page: Page): Promise<void> => {
  * @returns The address of the account.
  */
 export const openNewLibrary = async (page: Page): Promise<string> => {
-  const address = await makeVerifiedAccount(page);
-  await signIn(page, address, testPassword);
-  await openLibrary(page);
+  const address = await signInNewAccount(page);
+  await goToLibrary(page);
 
   return address;
 };
@@ -371,8 +414,7 @@ export interface LibraryContent {
  * @returns The address of the account.
  */
 export const openFilledLibrary = async (page: Page, content: LibraryContent): Promise<string> => {
-  const address = await makeVerifiedAccount(page);
-  await signIn(page, address, testPassword);
+  const address = await signInNewAccount(page);
   await page.evaluate(async ({ profile, contacts = [], jobs = [] }) => {
     const send = async <Answer>(method: string, path: string, body?: object): Promise<Answer> => {
       const answer = await fetch(`/api/library${path}`, {
@@ -411,7 +453,7 @@ export const openFilledLibrary = async (page: Page, content: LibraryContent): Pr
       }
     }
   }, content);
-  await openLibrary(page);
+  await goToLibrary(page);
 
   return address;
 };

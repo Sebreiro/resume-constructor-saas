@@ -3,22 +3,23 @@ import { expectFocusOn, tabThrough } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
 import {
   addBullet,
-  addJob,
   bulletArea,
   bulletField,
   bulletsOf,
   expectText,
   itemNamed,
   libraryTexts,
+  openFilledLibrary,
   openNewBullet,
-  openNewLibrary,
   pressCommand,
   saveForm,
   selectBack,
 } from "./library.ts";
 import type { ReadText } from "./library.ts";
 
-const job = { company: "Example Works", title: "Senior engineer", startYear: "2020" };
+const title = "Senior engineer";
+
+const jobWithRole = { jobs: [{ company: "Example Works", roles: [{ title, start: "2020" }] }] } as const;
 
 /**
  * Makes a library of its own with one job, whose role has no bullet yet, and opens the form of a new one.
@@ -26,9 +27,8 @@ const job = { company: "Example Works", title: "Senior engineer", startYear: "20
  * @param page - The page of the test.
  */
 const openFirstBullet = async (page: Page): Promise<void> => {
-  await openNewLibrary(page);
-  await addJob(page, job);
-  await openNewBullet(page, job.title);
+  await openFilledLibrary(page, jobWithRole);
+  await openNewBullet(page, title);
 };
 
 /**
@@ -155,11 +155,10 @@ test("texts that look like code come back as they were typed", async ({ page }) 
     "הובלתי צוות של ארבעה — قدت فريقًا",
   ];
   const texts = bulletsOf(page).getByRole("paragraph");
-  await openNewLibrary(page);
-  await addJob(page, job);
+  await openFilledLibrary(page, jobWithRole);
 
   for (const text of typed) {
-    await addBullet(page, job.title, text);
+    await addBullet(page, title, text);
   }
 
   const expectTyped = async (): Promise<void> => {

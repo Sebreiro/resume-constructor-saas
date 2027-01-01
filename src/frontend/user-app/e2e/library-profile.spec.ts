@@ -1,7 +1,16 @@
 import type { Page } from "@playwright/test";
-import { expectFocusOn, makeVerifiedAccount, signIn, signOut, tabThrough, testPassword } from "./account.ts";
+import { expectFocusOn, makeVerifiedAccount, signOut, submitSignInForm, tabThrough, testPassword } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
-import { itemNamed, libraryPath, libraryTexts, openLibrary, openNewLibrary, partOf, saveForm } from "./library.ts";
+import {
+  expectLibrary,
+  itemNamed,
+  libraryPath,
+  libraryTexts,
+  openLibrary,
+  openNewLibrary,
+  partOf,
+  saveForm,
+} from "./library.ts";
 
 const fullNameLabel = "Full name";
 const locationLabel = "Location (optional)";
@@ -119,7 +128,8 @@ test("a form of one account saves nothing into another one and leaves with its t
   const otherPage = await context.newPage();
   await openLibrary(otherPage);
   await signOut(otherPage);
-  await signIn(otherPage, laterAddress, testPassword);
+  await submitSignInForm(otherPage, laterAddress, testPassword);
+  await expectLibrary(otherPage);
 
   await page.keyboard.press("Enter");
 

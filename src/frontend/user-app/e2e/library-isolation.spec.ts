@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expectFocusOn, makeVerifiedAccount, signIn, signOut, submitSignInForm, testPassword } from "./account.ts";
+import { expectFocusOn, makeVerifiedAccount, signOut, submitSignInForm, testPassword } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
 import {
   addContact,
@@ -7,6 +7,7 @@ import {
   itemNamed,
   libraryPath,
   libraryTexts,
+  expectLibrary,
   openLibrary,
   openNewLibrary,
   partOf,
@@ -103,8 +104,8 @@ test("after another user signed in, a page that is still open shows the library 
   const otherPage = await context.newPage();
   await openLibrary(otherPage);
   await signOut(otherPage);
-  await signIn(otherPage, secondAddress, testPassword);
-  await openLibrary(otherPage);
+  await submitSignInForm(otherPage, secondAddress, testPassword);
+  await expectLibrary(otherPage);
   await addContact(otherPage, { kind: "E-mail", field: contactField, value: secondEmail });
 
   await itemNamed(page, `E-mail ${first.email}`).button(libraryTexts.delete).press("Enter");
@@ -120,8 +121,8 @@ test("after another user signed in, a page that is still open shows the library 
   await expect(main.getByRole("status").filter({ hasText: /\S/u })).toHaveCount(0);
 
   await signOut(page);
-  await signIn(page, firstAddress, testPassword);
-  await openLibrary(page);
+  await submitSignInForm(page, firstAddress, testPassword);
+  await expectLibrary(page);
   await expect(items).toHaveCount(1);
   await expect(items).toContainText(first.email);
 });

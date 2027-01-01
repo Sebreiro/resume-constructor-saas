@@ -9,6 +9,7 @@ import {
   expectText,
   libraryTexts,
   openFilledLibrary,
+  openLibrary,
   partOf,
   pressCommand,
   saveForm,
@@ -142,6 +143,7 @@ interface Journey {
 const startJourney = async (page: Page, content: LibraryContent, stops: readonly FocusStop[]): Promise<Journey> => {
   const reachesLinks = await tabReachesLinks(page);
   await openFilledLibrary(page, content);
+  await openLibrary(page);
   const all = [...headerStops, ...stops, ...footerStops];
   const own = (stop: FocusStop): FocusStop =>
     all.find(({ role, name }) => role === stop.role && name === stop.name) ?? stop;

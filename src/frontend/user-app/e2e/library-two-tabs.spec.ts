@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expectFocusOn, makeVerifiedAccount, signIn, signOut, submitSignInForm, testPassword } from "./account.ts";
+import { expectFocusOn, makeVerifiedAccount, signOut, submitSignInForm, testPassword } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
 import {
   addBullet,
@@ -212,8 +212,8 @@ test("a bullet that was changed in the other tab keeps its bold words, whichever
 
     await expectFocusOn(page, { landmark: "main", role: "button", name: "Edit Bullet 1" });
     stored += keepsMine ? mine : theirs;
+    await otherPage.reload();
     for (const tab of [page, otherPage]) {
-      await tab.reload();
       await expectText(bulletsOf(tab).getByRole("paragraph"), teamBullet(stored));
     }
   }
@@ -473,7 +473,8 @@ for (const { form, open } of [
     expect(await readStoredLibrary(page)).toBe(storedSecond);
 
     await signOut(page);
-    await signIn(page, firstAddress, testPassword);
+    await submitSignInForm(page, firstAddress, testPassword);
+    await expect(page.getByRole("group", { name: company, exact: true })).toBeVisible();
     expect(await readStoredLibrary(page)).toBe(storedFirst);
   });
 }
