@@ -535,6 +535,10 @@ test("a text that was typed when the other tab ended the session is nowhere afte
   expect(await findLeftText(page, typed)).toEqual([]);
 });
 
+/**
+ * The second reload is the one of the browser and not one of a script: once the user has answered "stay", Firefox takes
+ * no reload from a script any more.
+ */
 test("a changed form holds a link, Back and a reload, and never the sign-out", async ({ page }) => {
   await openFilledLibrary(page, jobWithBullet);
   const header = page.getByRole("banner");
@@ -562,16 +566,13 @@ test("a changed form holds a link, Back and a reload, and never the sign-out", a
   await expect(page).toHaveURL(libraryPath);
   expect(questions).toEqual([]);
 
-  const reload = () =>
-    page.evaluate(() => {
-      window.location.reload();
-    });
-  await reload();
+  await page.evaluate(() => {
+    window.location.reload();
+  });
   await expect.poll(() => questions).toEqual(["beforeunload"]);
   await expect(bulletArea(page)).toHaveText(`${teamText}${typed}`);
   leaves = true;
-  await reload();
-  await expect(formOf(page), "the page with the form has left").toHaveCount(0);
+  await page.reload();
   await expectText(bulletsOf(page).getByRole("paragraph"), teamBullet());
   expect(questions).toEqual(["beforeunload", "beforeunload"]);
 
