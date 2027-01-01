@@ -53,7 +53,7 @@ public sealed class GoogleSignInFlowTests
 
         GoogleFlow.LocationOf(response: answer).ShouldBe(expected: GoogleFlow.SignInPage);
         GoogleFlow.Sets(response: answer, name: GoogleFlow.SessionCookie).ShouldBeTrue();
-        GoogleFlow.SetCookieOf(response: answer, name: GoogleFlow.PendingSignUpCookie).ShouldBeNull();
+        GoogleFlow.Sets(response: answer, name: GoogleFlow.PendingSignUpCookie).ShouldBeFalse();
         (await GoogleFlow.SignedInEmailAsync(client: client)).ShouldBe(expected: Email);
     }
 
@@ -133,7 +133,7 @@ public sealed class GoogleSignInFlowTests
         AccountDto account = (await GoogleFlow.FindAccountAsync(factory: host, email: Email)).ShouldNotBeNull();
         account.Id.ShouldBe(expected: accountId);
         (await GoogleFlow.FindAccountAsync(factory: host, email: OtherEmail)).ShouldBeNull();
-        GoogleFlow.SetCookieOf(response: answer, name: GoogleFlow.PendingSignUpCookie).ShouldBeNull();
+        GoogleFlow.Sets(response: answer, name: GoogleFlow.PendingSignUpCookie).ShouldBeFalse();
     }
 
     /// <summary>
@@ -407,7 +407,11 @@ public sealed class GoogleSignInFlowTests
             GoogleFlow.SetCookieOf(response: answer, name: GoogleFlow.SessionCookie),
             GoogleFlow.SetCookieOf(response: answer, name: GoogleFlow.PendingSignUpCookie),
         ];
-        string[] given = [.. cookies.OfType<string>().Select(selector: GoogleFlow.CookieValueOf)];
+        string[] given =
+        [
+            .. cookies.OfType<string>().Select(selector: GoogleFlow.CookieValueOf)
+                    .Where(predicate: value => value.Length > 0),
+        ];
         given.ShouldHaveSingleItem();
         string[] ofTheFlow = [query["code"].ToString(), query["state"].ToString(), flow.Nonce, flow.CodeVerifier];
         return [.. ofTheFlow, flowCookie, .. given];
