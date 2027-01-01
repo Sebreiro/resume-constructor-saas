@@ -5,18 +5,19 @@ import type { QueryClient } from "@tanstack/react-query";
  * leaves the app, and "Back" may show the page of before the trip without loading it: with the session and the ways
  * in of that time, which the trip may have changed, or of an account that signed out since.
  *
- * The browser says that it shows a kept page with a `pageshow` event whose `persisted` is true. The rule then marks
- * every answer of the query cache stale, so each one a screen reads is asked again at once, and the guards, the
- * header and the screens follow the new answers. A page that was loaded has asked by itself, and the rule asks
- * nothing for it.
+ * The browser says that it shows a kept page with a `pageshow` event whose `persisted` is true. The rule then drops
+ * every answer of the query cache, so each one a screen reads is asked again at once, and the guards, the header and
+ * the screens follow the new answers. Until they arrive, and when a request fails, nothing of the old answers stays
+ * on the page: it may be another person's page by now. A page that was loaded has asked by itself, and the rule
+ * asks nothing for it.
  *
- * @param queryClient - The query client whose answers are asked again.
+ * @param queryClient - The query client whose answers are dropped and asked again.
  * @returns A function that ends the rule.
  */
 export const startFreshAfterReturn = (queryClient: QueryClient): (() => void) => {
   const askAgain = ({ persisted }: PageTransitionEvent): void => {
     if (persisted) {
-      void queryClient.invalidateQueries();
+      void queryClient.resetQueries();
     }
   };
 

@@ -92,6 +92,20 @@ test("the kept account page shows nothing of an account that signed out in the m
   expect(page.getByText(mockAddress).elements()).toHaveLength(0);
 });
 
+test.for(["loading", "failed"] as const)(
+  "the kept account page does not keep the address of its account while the session request is %s",
+  async (session) => {
+    await leavePage({ ...accountPage, before: user, after: { session } });
+    await expect.element(main.getByText(mockAddress, { exact: true })).toBeVisible();
+
+    showPage(true);
+
+    await vi.waitFor(() => {
+      expect(page.getByText(mockAddress).elements()).toHaveLength(0);
+    });
+  },
+);
+
 test("a page the browser loaded asks nothing again", async () => {
   await leavePage({ ...signInPage, before: visitor, after: user });
 
