@@ -525,3 +525,17 @@ test.for(["ItemChanged", "failed"] as const)(
     expect([announced(), document.body.textContent.includes("Ada")]).toEqual(["", false]);
   },
 );
+
+test("Cancel of a new profile gives focus to Edit when the library has one after a failed save", async () => {
+  await renderLibrary({ calls: { saveProfile: "failed" } });
+  await addButton.click();
+  await nameField.fill("Ada Lovelace");
+  await applyLibraryMock({ library: mockFilledLibrary });
+  await save.click();
+  await expect.element(page.getByText(failedText, { exact: true })).toBeVisible();
+  await expect.poll(libraryReads).toBe(2);
+
+  await cancel.click();
+
+  await expect.element(editButton).toHaveFocus();
+});

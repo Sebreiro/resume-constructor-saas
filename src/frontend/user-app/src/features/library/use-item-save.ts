@@ -458,9 +458,9 @@ const useClosings = <Item, Values, Field extends string>(options: ItemSaveOption
   const { page } = options;
   const { t } = useTranslation("library");
 
-  const leaveFor = (place: LibraryPlace): void => {
+  const leaveFor = (...places: readonly LibraryPlace[]): void => {
     page.openPart.close();
-    page.focus.moveTo(place);
+    page.focus.moveTo(...places);
   };
 
   const finish = (item: Item, result: "added" | "saved" | "savedTextKept"): void => {
@@ -656,7 +656,11 @@ const actionsOf = <Item extends SavedItem, Values, Field extends string>(
       void leaveGone();
       return;
     }
-    leaveFor(saved === undefined ? part : options.savedPlace(saved));
+    if (saved === undefined) {
+      leaveFor(part, { ...part, spot: "edit" });
+    } else {
+      leaveFor(options.savedPlace(saved));
+    }
   };
   const onSubmit = (): void => {
     if (request.isSending || isGone || saved !== undefined || !settle()) {
