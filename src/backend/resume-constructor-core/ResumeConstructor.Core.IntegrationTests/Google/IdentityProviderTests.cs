@@ -6,8 +6,10 @@ using System.Linq;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -27,7 +29,8 @@ namespace ResumeConstructor.Core.IntegrationTests.Google;
 /// of a test host as <see cref="IIdentityProvider"/>, against the Google stand-in that the same host serves.
 /// Every call of the client to its provider goes through the handler of the in-process server, so no test opens
 /// a port or leaves the process. A Development host finds the stand-in there; a Production host finds an unknown
-/// path, which is a provider that cannot be reached.
+/// path, which is a provider that cannot be reached. A test that redeems a code signs in at the page of the
+/// stand-in first, as a browser would, and reads the code of the redirect.
 /// </summary>
 public sealed class IdentityProviderTests
 {
@@ -145,10 +148,8 @@ public sealed class IdentityProviderTests
     [Fact]
     public async Task StartAsync_ManyCalls_LoadsTheDocumentOnce()
     {
-        var asked = new ConcurrentQueue<string>();
-        await using var host = new ResumeApiFactory(testServices: services => services
-                .AddHttpClient(name: GoogleRegistration.HttpClientName)
-                .AddHttpMessageHandler(configureHandler: () => new RecordingHandler(asked: asked)));
+        var calls = new ProviderCalls();
+        await using var host = new ResumeApiFactory(testServices: calls.AddTo);
         IIdentityProvider provider = PortOf(host: host);
 
         for (int call = 0; call < ManyCalls; call++)
@@ -156,7 +157,196 @@ public sealed class IdentityProviderTests
             _ = await StartAsync(provider: provider);
         }
 
-        asked.ShouldBe(expected: [DiscoveryPath, KeysPath]);
+        calls.Paths.ShouldBe(expected: [DiscoveryPath, KeysPath]);
+    }
+
+    /// <summary>
+    /// A code of the stand-in is redeemed for the identity of the person who signed in at its page: the subject
+    /// the page gave, the e-mail address, and the flag that the provider calls the address verified.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task RedeemAsync_CodeOfTheStandIn_ReturnsSubjectAddressAndTheVerifiedFlag()
+    {
+        await using var host = new ResumeApiFactory();
+        IIdentityProvider provider = PortOf(host: host);
+        SignIn signIn = await SignInAtTheStandInAsync(host: host, provider: provider);
+
+        IdentityOutcomeDto outcome = await RedeemAsync(provider: provider, redemption: signIn.Redemption());
+
+        outcome.Succeeded.ShouldBeTrue();
+        ExternalIdentityDto identity = outcome.Identity.ShouldNotBeNull();
+        identity.Subject.ShouldBe(expected: Subject);
+        identity.Email.ShouldBe(expected: Email);
+        identity.EmailVerified.ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// An address the provider does not call verified is handed on with the flag as false: the sign-in itself
+    /// succeeds, and the caller decides what an unverified address means.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task RedeemAsync_UnverifiedAddress_ReturnsTheFlagAsFalse()
+    {
+        await using var host = new ResumeApiFactory();
+        IIdentityProvider provider = PortOf(host: host);
+        SignIn signIn = await SignInAtTheStandInAsync(host: host, provider: provider, verified: false);
+
+        IdentityOutcomeDto outcome = await RedeemAsync(provider: provider, redemption: signIn.Redemption());
+
+        outcome.Succeeded.ShouldBeTrue();
+        ExternalIdentityDto identity = outcome.Identity.ShouldNotBeNull();
+        identity.Subject.ShouldBe(expected: Subject);
+        identity.Email.ShouldBe(expected: Email);
+        identity.EmailVerified.ShouldBeFalse();
+    }
+
+    /// <summary>
+    /// A code is good once: the first redemption answers the identity, and the second one fails, because the
+    /// provider refuses the exchange.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task RedeemAsync_CodeUsedTwice_FailsTheSecondTime()
+    {
+        using var logs = new WholeLog();
+        await using ResumeApiFactory host = HostWith(logs: logs);
+        IIdentityProvider provider = PortOf(host: host);
+        SignIn signIn = await SignInAtTheStandInAsync(host: host, provider: provider);
+
+        IdentityOutcomeDto first = await RedeemAsync(provider: provider, redemption: signIn.Redemption());
+        IdentityOutcomeDto second = await RedeemAsync(provider: provider, redemption: signIn.Redemption());
+
+        first.Succeeded.ShouldBeTrue();
+        first.Identity.ShouldNotBeNull();
+        ShouldHaveFailed(outcome: second);
+        ShouldHaveRefusedTheExchange(logs: logs);
+    }
+
+    /// <summary>
+    /// A code redeemed with another PKCE verifier than the one of its start fails: the provider refuses the
+    /// exchange, so a code taken from another browser is worth nothing without the verifier the server kept.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task RedeemAsync_AnotherVerifier_Fails()
+    {
+        using var logs = new WholeLog();
+        await using ResumeApiFactory host = HostWith(logs: logs);
+        IIdentityProvider provider = PortOf(host: host);
+        SignIn signIn = await SignInAtTheStandInAsync(host: host, provider: provider);
+
+        IdentityOutcomeDto outcome = await RedeemAsync(
+                provider: provider,
+                redemption: signIn.Redemption(codeVerifier: OtherVerifier));
+
+        ShouldHaveFailed(outcome: outcome);
+        ShouldHaveRefusedTheExchange(logs: logs);
+    }
+
+    /// <summary>
+    /// A code redeemed with another redirect address than the one of its start fails: the provider refuses the
+    /// exchange.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task RedeemAsync_AnotherRedirectAddress_Fails()
+    {
+        using var logs = new WholeLog();
+        await using ResumeApiFactory host = HostWith(logs: logs);
+        IIdentityProvider provider = PortOf(host: host);
+        SignIn signIn = await SignInAtTheStandInAsync(host: host, provider: provider);
+
+        IdentityOutcomeDto outcome = await RedeemAsync(
+                provider: provider,
+                redemption: signIn.Redemption(redirectAddress: OtherRedirectAddress));
+
+        ShouldHaveFailed(outcome: outcome);
+        ShouldHaveRefusedTheExchange(logs: logs);
+    }
+
+    /// <summary>
+    /// A code redeemed with another nonce than the one of its start fails. The provider gives its tokens, and
+    /// the ID token is refused because its nonce is not the one the caller kept: the one warning of the adapter
+    /// names the exception of the nonce check.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task RedeemAsync_AnotherNonce_Fails()
+    {
+        using var logs = new WholeLog();
+        await using ResumeApiFactory host = HostWith(logs: logs);
+        IIdentityProvider provider = PortOf(host: host);
+        SignIn signIn = await SignInAtTheStandInAsync(host: host, provider: provider);
+
+        IdentityOutcomeDto outcome = await RedeemAsync(
+                provider: provider,
+                redemption: signIn.Redemption(nonce: OtherNonce));
+
+        ShouldHaveFailed(outcome: outcome);
+        LoggedEntry warning = logs.OfTheAdapter().ShouldHaveSingleItem();
+        warning.Level.ShouldBe(expected: LogLevel.Warning);
+        warning.EventId.ShouldBe(expected: RedeemFailedEventId);
+        warning.Text.ShouldContain(expected: NonceException);
+    }
+
+    /// <summary>A code the provider never gave fails: the provider refuses the exchange.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task RedeemAsync_UnknownCode_Fails()
+    {
+        using var logs = new WholeLog();
+        await using ResumeApiFactory host = HostWith(logs: logs);
+        IIdentityProvider provider = PortOf(host: host);
+        SignIn signIn = await SignInAtTheStandInAsync(host: host, provider: provider);
+
+        IdentityOutcomeDto outcome = await RedeemAsync(
+                provider: provider,
+                redemption: signIn.Redemption(code: UnknownCode));
+
+        ShouldHaveFailed(outcome: outcome);
+        ShouldHaveRefusedTheExchange(logs: logs);
+    }
+
+    /// <summary>
+    /// A failed redemption writes nothing secret. One host, which writes every level of its default categories,
+    /// redeems a code, then fails twice: once on the nonce check, after the provider gave its tokens, and once
+    /// on a code the provider refuses. The adapter writes one warning for each failure, which names the type of
+    /// the exception or the status code. No entry of the whole host holds a code, the verifier, a nonce, the
+    /// state value, the subject, the client secret, the access token or a part of an ID token.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task RedeemAsync_AnyFailure_LogsNoCodeAndNoToken()
+    {
+        using var logs = new WholeLog();
+        var calls = new ProviderCalls();
+        await using ResumeApiFactory shared = HostWith(logs: logs, calls: calls);
+        await using WebApplicationFactory<Program> host = shared.WithWebHostBuilder(
+                configuration: builder => builder.UseSetting(key: "Logging:LogLevel:Default", value: EveryLevel));
+        IIdentityProvider provider = PortOf(host: host);
+        SignIn redeemed = await SignInAtTheStandInAsync(host: host, provider: provider);
+        SignIn refused = await SignInAtTheStandInAsync(host: host, provider: provider);
+
+        IdentityOutcomeDto done = await RedeemAsync(provider: provider, redemption: redeemed.Redemption());
+        IdentityOutcomeDto wrongNonce = await RedeemAsync(
+                provider: provider,
+                redemption: refused.Redemption(nonce: OtherNonce));
+        IdentityOutcomeDto wrongCode = await RedeemAsync(
+                provider: provider,
+                redemption: refused.Redemption(code: UnknownCode));
+
+        done.Succeeded.ShouldBeTrue();
+        ShouldHaveFailed(outcome: wrongNonce);
+        ShouldHaveFailed(outcome: wrongCode);
+        IReadOnlyList<LoggedEntry> warnings = logs.OfTheAdapter();
+        warnings.Select(selector: entry => entry.EventId)
+                .ShouldBe(expected: [RedeemFailedEventId, ExchangeRefusedEventId]);
+        warnings[0].Text.ShouldContain(expected: NonceException);
+        warnings[1].Text.ShouldContain(expected: "StatusCode=400");
+        logs.Entries.Any(predicate: entry => entry.Level < LogLevel.Information).ShouldBeTrue();
+        ShouldHoldNone(entries: logs.Entries, secrets: SecretsOf(signIns: [redeemed, refused], calls: calls));
     }
 
     private const string PublicAddress = "https://app.test";
@@ -168,9 +358,23 @@ public sealed class IdentityProviderTests
     /// <summary>The client id of the Development settings file, the one client the stand-in knows.</summary>
     private const string ClientId = "resume-constructor-local";
 
+    /// <summary>The client secret of the Development settings file, a value of the local run only.</summary>
+    private const string ClientSecret = "local-stand-in-not-a-secret";
+
+    private const string Email = "ada@example.test";
+    private const string Subject = "subject-of-the-test-0001";
+    private const string OtherRedirectAddress = PublicAddress + "/api/account/google/other";
+    private const string UnknownCode = "a-code-the-stand-in-never-gave-0123456789ab";
+    private const string OtherNonce = "another-nonce-than-the-one-of-the-start-012";
+    private const string OtherVerifier = "another-verifier-than-the-one-of-the-start-";
+
     private const string AdapterNamespace = "ResumeConstructor.Core.Integration.Google";
     private const string RequestLogCategory = "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware";
+    private const string NonceException = "OpenIdConnectProtocolInvalidNonceException";
+    private const string EveryLevel = "Trace";
     private const int ConfigurationLoadFailedEventId = 6000;
+    private const int RedeemFailedEventId = 6001;
+    private const int ExchangeRefusedEventId = 6002;
     private const int RandomLength = 43;
     private const int ManyCalls = 5;
 
@@ -193,7 +397,7 @@ public sealed class IdentityProviderTests
     }
 
     /// <summary>Takes the identity port from the services of a host, which starts the host.</summary>
-    private static IIdentityProvider PortOf(ResumeApiFactory host)
+    private static IIdentityProvider PortOf(WebApplicationFactory<Program> host)
     {
         return host.Services.GetService<IIdentityProvider>().ShouldNotBeNull();
     }
@@ -204,6 +408,124 @@ public sealed class IdentityProviderTests
                 redirectAddress: RedirectAddress,
                 cancellationToken: Token);
         return request.ShouldNotBeNull();
+    }
+
+    private static Task<IdentityOutcomeDto> RedeemAsync(IIdentityProvider provider, IdentityRedemptionDto redemption)
+    {
+        return provider.RedeemAsync(redemption: redemption, cancellationToken: Token);
+    }
+
+    /// <summary>
+    /// A host that keeps its log whole for the test and, when asked, records the calls of the adapter.
+    /// </summary>
+    private static ResumeApiFactory HostWith(WholeLog logs, ProviderCalls? calls = null)
+    {
+        return new ResumeApiFactory(testServices: services =>
+        {
+            services.AddSingleton<ILoggerProvider>(implementationInstance: logs);
+            calls?.AddTo(services: services);
+        });
+    }
+
+    /// <summary>
+    /// Starts a sign-in through the port and signs in at the page of the stand-in as a browser would: the form of
+    /// the page is sent for the address the port built, and the redirect brings the code with the state value
+    /// of the start.
+    /// </summary>
+    private static async Task<SignIn> SignInAtTheStandInAsync(
+            WebApplicationFactory<Program> host,
+            IIdentityProvider provider,
+            bool verified = true)
+    {
+        IdentityRequestDto request = await StartAsync(provider: provider);
+        using HttpClient client = host.CreateClient(
+                options: new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        Uri redirect = await StandInPage.SubmitAsync(
+                client: client,
+                address: request.Address,
+                email: Email,
+                verified: verified,
+                subject: Subject);
+
+        redirect.GetLeftPart(part: UriPartial.Path).ShouldBe(expected: RedirectAddress);
+        Dictionary<string, StringValues> returned = QueryHelpers.ParseQuery(queryString: redirect.Query);
+        returned["state"].ToString().ShouldBe(expected: request.State);
+        string code = returned["code"].ToString();
+        code.ShouldNotBeNullOrWhiteSpace();
+        return new SignIn(request: request, code: code);
+    }
+
+    private static void ShouldHaveFailed(IdentityOutcomeDto outcome)
+    {
+        outcome.Succeeded.ShouldBeFalse();
+        outcome.Identity.ShouldBeNull();
+    }
+
+    /// <summary>
+    /// The adapter wrote one warning, and it says that the token endpoint refused the code with the status 400.
+    /// </summary>
+    private static void ShouldHaveRefusedTheExchange(WholeLog logs)
+    {
+        LoggedEntry warning = logs.OfTheAdapter().ShouldHaveSingleItem();
+        warning.Level.ShouldBe(expected: LogLevel.Warning);
+        warning.EventId.ShouldBe(expected: ExchangeRefusedEventId);
+        warning.Text.ShouldContain(expected: "StatusCode=400");
+    }
+
+    /// <summary>
+    /// The values no log entry may hold, each with the name a failed test calls it by: what the sign-ins of the
+    /// test used, and the tokens the provider answered, the ID tokens in their three parts.
+    /// </summary>
+    private static List<KeyValuePair<string, string>> SecretsOf(IReadOnlyList<SignIn> signIns, ProviderCalls calls)
+    {
+        List<KeyValuePair<string, string>> secrets =
+        [
+            new(key: "the unknown code", value: UnknownCode),
+            new(key: "the other nonce", value: OtherNonce),
+            new(key: "the subject", value: Subject),
+            new(key: "the client secret", value: ClientSecret),
+        ];
+        foreach (SignIn signIn in signIns)
+        {
+            secrets.Add(item: new(key: "a code", value: signIn.Code));
+            secrets.Add(item: new(key: "a verifier", value: signIn.Request.CodeVerifier));
+            secrets.Add(item: new(key: "a nonce", value: signIn.Request.Nonce));
+            secrets.Add(item: new(key: "a state value", value: signIn.Request.State));
+        }
+
+        int answersWithTokens = 0;
+        foreach (string answer in calls.TokenAnswers)
+        {
+            JsonObject tokens = JsonNode.Parse(json: answer).ShouldNotBeNull().AsObject();
+            if (tokens["id_token"] is not JsonNode idToken)
+            {
+                continue;
+            }
+
+            answersWithTokens++;
+            string accessToken = tokens["access_token"].ShouldNotBeNull().GetValue<string>();
+            secrets.Add(item: new(key: "an access token", value: accessToken));
+            secrets.AddRange(collection: idToken.GetValue<string>().Split(separator: '.')
+                    .Select(selector: part => KeyValuePair.Create(key: "a part of an ID token", value: part)));
+        }
+
+        answersWithTokens.ShouldBe(expected: signIns.Count);
+        return secrets;
+    }
+
+    private static void ShouldHoldNone(IReadOnlyList<LoggedEntry> entries, List<KeyValuePair<string, string>> secrets)
+    {
+        secrets.ShouldAllBe(elementPredicate: secret => secret.Value.Length > 0);
+        string[] found =
+        [
+            .. secrets.SelectMany(selector: secret => entries
+                    .Where(predicate: entry => entry.Text.Contains(
+                            value: secret.Value,
+                            comparisonType: StringComparison.Ordinal))
+                    .Select(selector: entry => $"{secret.Key} in {entry.Category} (event {entry.EventId})")),
+        ];
+        found.ShouldBeEmpty();
     }
 
     private static Dictionary<string, StringValues> QueryOf(string address)
@@ -222,26 +544,84 @@ public sealed class IdentityProviderTests
     }
 
     /// <summary>
-    /// A handler in the chain of the adapter's HTTP client that records the path of every request the adapter
-    /// sends to its provider, and passes the request on.
+    /// One sign-in at the stand-in that a test redeems: what the port answered at its start, and the code the
+    /// stand-in gave the browser.
     /// </summary>
-    private sealed class RecordingHandler : DelegatingHandler
+    private sealed class SignIn
     {
-        internal RecordingHandler(ConcurrentQueue<string> asked)
+        internal SignIn(IdentityRequestDto request, string code)
         {
-            _asked = asked;
+            Request = request;
+            Code = code;
         }
 
-        /// <inheritdoc />
-        protected override Task<HttpResponseMessage> SendAsync(
-                HttpRequestMessage request,
-                CancellationToken cancellationToken)
+        internal IdentityRequestDto Request { get; }
+
+        internal string Code { get; }
+
+        /// <summary>
+        /// Builds what the port needs to redeem the code: the values of this sign-in, each replaced by the value
+        /// the test gives instead.
+        /// </summary>
+        internal IdentityRedemptionDto Redemption(
+                string? code = null,
+                string? redirectAddress = null,
+                string? nonce = null,
+                string? codeVerifier = null)
         {
-            _asked.Enqueue(item: request.RequestUri.ShouldNotBeNull().AbsolutePath);
-            return base.SendAsync(request: request, cancellationToken: cancellationToken);
+            return new IdentityRedemptionDto(
+                    code: code ?? Code,
+                    redirectAddress: redirectAddress ?? RedirectAddress,
+                    nonce: nonce ?? Request.Nonce,
+                    codeVerifier: codeVerifier ?? Request.CodeVerifier);
+        }
+    }
+
+    /// <summary>
+    /// What the adapter asked of its provider on one host: the path of every request, and the body of every
+    /// answer to a <c>POST</c>, which is an answer of the token endpoint. A test adds it to the services of its
+    /// host, where it puts a recording handler into the chain of the adapter's HTTP client.
+    /// </summary>
+    private sealed class ProviderCalls
+    {
+        internal ConcurrentQueue<string> Paths { get; } = new();
+
+        internal ConcurrentQueue<string> TokenAnswers { get; } = new();
+
+        internal void AddTo(IServiceCollection services)
+        {
+            services.AddHttpClient(name: GoogleRegistration.HttpClientName)
+                    .AddHttpMessageHandler(configureHandler: () => new RecordingHandler(calls: this));
         }
 
-        private readonly ConcurrentQueue<string> _asked;
+        private sealed class RecordingHandler : DelegatingHandler
+        {
+            internal RecordingHandler(ProviderCalls calls)
+            {
+                _calls = calls;
+            }
+
+            /// <inheritdoc />
+            protected override async Task<HttpResponseMessage> SendAsync(
+                    HttpRequestMessage request,
+                    CancellationToken cancellationToken)
+            {
+                _calls.Paths.Enqueue(item: request.RequestUri.ShouldNotBeNull().AbsolutePath);
+                HttpResponseMessage response = await base.SendAsync(
+                        request: request,
+                        cancellationToken: cancellationToken);
+                if (request.Method == HttpMethod.Post)
+                {
+                    await response.Content.LoadIntoBufferAsync(cancellationToken: cancellationToken);
+                    _calls.TokenAnswers.Enqueue(
+                            item: await response.Content.ReadAsStringAsync(cancellationToken: cancellationToken));
+                }
+
+                return response;
+            }
+
+            private readonly ProviderCalls _calls;
+        }
     }
 
     /// <summary>
@@ -283,6 +663,12 @@ public sealed class IdentityProviderTests
         public void Dispose()
         {
             _entries.Clear();
+        }
+
+        /// <summary>Gets every entry the host wrote so far, oldest first.</summary>
+        internal IReadOnlyList<LoggedEntry> Entries
+        {
+            get { return [.. _entries]; }
         }
 
         /// <summary>Finds the entries the projects of the identity adapter wrote so far, oldest first.</summary>
