@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import {
+  continueWithGoogle,
   focusedStop,
   mailSubjects,
   makeVerifiedAccount,
@@ -15,6 +16,7 @@ import { expect, test } from "./fixtures.ts";
 
 const startPath = "/";
 const signUpPath = "/sign-up";
+const signInPath = "/sign-in";
 const accountPath = "/account";
 const termsPath = "/terms";
 const forgotPasswordPath = "/forgot-password";
@@ -57,7 +59,9 @@ const consentBox: FocusStop = {
   role: "checkbox",
   name: "I accept the Terms of Service and the Privacy Policy. Both open in a new tab.",
 };
+const showPassword: FocusStop = { landmark: "main", role: "checkbox", name: "Show password" };
 const createAccount: FocusStop = { landmark: "main", role: "button", name: "Create account" };
+const googleButton: FocusStop = { landmark: "main", role: "button", name: continueWithGoogle };
 const sendAgain: FocusStop = { landmark: "main", role: "button", name: "Send the e-mail again" };
 const inboxTitle: FocusStop = { landmark: "main", role: "heading", name: "Check your inbox" };
 
@@ -65,12 +69,25 @@ const signUpStops: readonly FocusStop[] = [
   ...headerStops,
   emailField,
   passwordField,
-  { landmark: "main", role: "checkbox", name: "Show password" },
+  showPassword,
   consentBox,
   { landmark: "main", role: "link", name: "Terms of Service" },
   { landmark: "main", role: "link", name: "Privacy Policy" },
   createAccount,
+  googleButton,
   { landmark: "main", role: "link", name: "Sign in" },
+  ...footerStops,
+];
+
+const signInStops: readonly FocusStop[] = [
+  ...headerStops,
+  emailField,
+  passwordField,
+  showPassword,
+  { landmark: "main", role: "button", name: "Sign in" },
+  googleButton,
+  { landmark: "main", role: "link", name: "Forgot your password?" },
+  { landmark: "main", role: "link", name: "Sign up" },
   ...footerStops,
 ];
 
@@ -202,6 +219,12 @@ test("a sign-up with the keyboard alone", async ({ page }) => {
 
 test("the tab order of the sign-up page", async ({ page }) => {
   const stops = await openForKeyboard(page, signUpPath, signUpStops);
+
+  await tabThrough(page, stops);
+});
+
+test("the tab order of the sign-in page", async ({ page }) => {
+  const stops = await openForKeyboard(page, signInPath, signInStops);
 
   await tabThrough(page, stops);
 });

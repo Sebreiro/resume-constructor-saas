@@ -153,7 +153,7 @@ test("before the verification, sign-in says the address is not verified and can 
 
   await page.getByRole("button", { name: english.sendAgain, exact: true }).click();
 
-  await expect(statusOf(page)).toHaveText(english.sentAgain);
+  await expect(page.getByRole("main").getByText(english.sentAgain, { exact: true })).toBeVisible();
   const second = await openMailLink(page, address, mailSubjects.verifyEmail, { newerThan: first.fileName });
   expect(second.fileName > first.fileName).toBe(true);
   await expect(statusOf(page)).toHaveText(english.verified);

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import {
   getForgotPasswordMutationOptions,
+  getGoogleStartMutationOptions,
   getResendVerificationMutationOptions,
   getResetPasswordMutationOptions,
   getSetLanguageMutationOptions,
@@ -14,6 +15,8 @@ import { sessionQueryOptions } from "./session-query";
 import type { SessionResponseDto } from "./session-query";
 
 export type { ForgotPasswordRequestDto } from "./generated/model/forgot-password-request-dto.zod";
+export type { GoogleStartRequestDto } from "./generated/model/google-start-request-dto.zod";
+export type { GoogleStartResponseDto } from "./generated/model/google-start-response-dto.zod";
 export type { ResendVerificationRequestDto } from "./generated/model/resend-verification-request-dto.zod";
 export type { ResetPasswordRequestDto } from "./generated/model/reset-password-request-dto.zod";
 export type { SetLanguageRequestDto } from "./generated/model/set-language-request-dto.zod";
@@ -161,3 +164,14 @@ export const useResetPassword = () => {
  * @returns The mutation.
  */
 export const useSetLanguage = () => useMutation({ ...getSetLanguageMutationOptions<Error>(), ...sentOnce });
+
+/**
+ * The call of the `googleStart` operation, as a mutation whose variables are `{ data }` with the purpose of the trip
+ * and, when the page holds one, the path to return to. It resolves with the answer of the server, whose `address`
+ * is the page of the sign-in provider, and rejects with one of the api module's errors. The caller hands that
+ * address to the function of `useLeaveForProvider` and to nothing else. The call is not retried and changes nothing
+ * the app caches: the session changes only when the browser comes back from the provider.
+ *
+ * @returns The mutation.
+ */
+export const useGoogleStart = () => useMutation({ ...getGoogleStartMutationOptions<Error>(), ...sentOnce });

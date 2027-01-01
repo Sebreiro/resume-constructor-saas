@@ -27,6 +27,42 @@ export interface OpenMailLinkOptions {
 }
 
 /**
+ * The name of the button of the Google block, on the sign-in page and on the sign-up page, in English.
+ */
+export const continueWithGoogle = "Continue with Google";
+
+/**
+ * The page of the local stand-in for Google sign-in, which the backend of a run serves and the dev server forwards,
+ * so it opens on the app's own origin: the start of its path, and its texts, which are in English only.
+ */
+export const standInPage = {
+  pathStart: "/dev/google-stand-in/",
+  title: "Google stand-in (development only)",
+  email: "E-mail address",
+  verified: "The provider says this address is verified",
+  subject: "Subject (optional)",
+  continue: "Continue",
+  cancel: "Cancel",
+} as const;
+
+/**
+ * What a test answers on the page of the stand-in, in {@link passStandIn}.
+ */
+export interface StandInAnswer {
+  /** The e-mail address the provider reports. */
+  readonly email: string;
+
+  /** Whether the provider says the address is verified. The page has the box ticked; it is left so when absent. */
+  readonly verified?: boolean;
+
+  /** The subject, which is the id of the Google account. The stand-in makes one of its own when absent. */
+  readonly subject?: string;
+
+  /** The button to press: "continue" when absent. */
+  readonly action?: "continue" | "cancel";
+}
+
+/**
  * The English texts of the account pages the steps look for.
  */
 const texts = {
@@ -59,7 +95,7 @@ const mailTimeoutMs = 15_000;
  * @returns The origin.
  * @throws When the Playwright config sets no `baseURL`.
  */
-const appOrigin = (): string => {
+export const appOrigin = (): string => {
   const { baseURL } = test.info().project.use;
   if (baseURL === undefined) {
     throw new Error("The Playwright config sets no baseURL, so the app's origin is unknown.");
@@ -245,6 +281,29 @@ export const makeVerifiedAccount = async (page: Page): Promise<string> => {
 
   await expect(page.getByRole("main").getByRole("status")).toHaveText(texts.verified);
   return address;
+};
+
+/**
+ * Answers the page of the stand-in for Google sign-in, which a press on "Continue with Google" opens. It waits for
+ * the page by its title, types the address into the field by its label, sets the box of the verified address and
+ * the subject when the test gives them, and presses "Continue" or "Cancel". It ends with the press: the test waits
+ * for the page the app shows next.
+ *
+ * @param page - The page of the test, which is on its way to the page of the stand-in or already shows it.
+ * @param answer - The address, and when the test sets them the verified box, the subject and the button.
+ */
+export const passStandIn = async (page: Page, answer: StandInAnswer): Promise<void> => {
+  await expect(page.getByRole("heading", { level: 1, name: standInPage.title, exact: true })).toBeVisible();
+  await page.getByLabel(standInPage.email, { exact: true }).fill(answer.email);
+  if (answer.verified !== undefined) {
+    await page.getByRole("checkbox", { name: standInPage.verified, exact: true }).setChecked(answer.verified);
+  }
+  if (answer.subject !== undefined) {
+    await page.getByLabel(standInPage.subject, { exact: true }).fill(answer.subject);
+  }
+  const button = answer.action === "cancel" ? standInPage.cancel : standInPage.continue;
+
+  await page.getByRole("button", { name: button, exact: true }).click();
 };
 
 /**

@@ -83,7 +83,7 @@ const sessionOf = (client: QueryClient): unknown => client.getQueryData(sessionQ
  * @param client - The query client the hook reads.
  * @returns The rendered hook.
  */
-const rendered = <TVariables>(useCall: () => UseMutationResult<void, Error, TVariables>, client: QueryClient) =>
+const rendered = <TData, TVariables>(useCall: () => UseMutationResult<TData, Error, TVariables>, client: QueryClient) =>
   renderHook(useCall, {
     wrapper: ({ children }: { readonly children: ReactNode }) =>
       createElement(QueryClientProvider, { client }, children),
@@ -95,15 +95,15 @@ const rendered = <TVariables>(useCall: () => UseMutationResult<void, Error, TVar
  * @param useCall - The hook of the call.
  * @param client - The query client the hook reads.
  * @param variables - What the call sends.
- * @returns A promise that settles as the call does.
+ * @returns A promise that settles as the call does, with the answer of the call.
  */
-const call = async <TVariables>(
-  useCall: () => UseMutationResult<void, Error, TVariables>,
+const call = async <TData, TVariables>(
+  useCall: () => UseMutationResult<TData, Error, TVariables>,
   client: QueryClient,
   variables: TVariables,
-): Promise<void> => {
+): Promise<TData> => {
   const { result } = await rendered(useCall, client);
-  await result.current.mutateAsync(variables);
+  return result.current.mutateAsync(variables);
 };
 
 const failureOf = (running: Promise<void>): Promise<unknown> =>
@@ -144,6 +144,19 @@ const reset: CallCase = [
   (client) => call(calls.useResetPassword, client, { data: { ...link, newPassword: secret } }),
 ];
 
+const startRoute = "/api/account/google/start";
+
+const providerAddress = "https://provider.example.test/authorize?state=a-state-value";
+
+const start: CallCase = [
+  "Google start",
+  "POST",
+  startRoute,
+  async (client) => {
+    await call(calls.useGoogleStart, client, { data: { purpose: "SignIn" } });
+  },
+];
+
 const quietCalls: readonly CallCase[] = [
   ["sign-up", "POST", "/api/account/sign-up", (client) => call(calls.useSignUp, client, { data: signUpData })],
   ["verify", "POST", "/api/account/verify-email", (client) => call(calls.useVerifyEmail, client, { data: link })],
@@ -181,7 +194,7 @@ test.each(quietCalls)("%s sends its one request and does not touch the session",
   expect(sessionOf(client)).toEqual(grace);
 });
 
-test.each([...quietCalls, signIn, signOut, reset])(
+test.each([...quietCalls, signIn, signOut, reset, start])(
   "%s that fails is not retried, rejects with the error of the api module and leaves the session as it was",
   async (_name, method, path, run) => {
     const sent = serve({ [path]: serverFault });
@@ -207,6 +220,42 @@ test("a call rejects with the api module's error, with its code and field errors
 
   expect(failure).toBeInstanceOf(ApiHttpError);
   expect(failure).toMatchObject({ status: 400, code: "ValidationFailed", fieldErrors: errors });
+});
+
+test("the Google start sends its one request, resolves with the address and does not touch the session", async () => {
+  const sent = serve({ [startRoute]: body({ address: providerAddress }) });
+  const client = clientWith(grace);
+
+  const answer = await call(calls.useGoogleStart, client, { data: { purpose: "SignIn" } });
+
+  expect(answer).toStrictEqual({ address: providerAddress });
+  expect(sent).toEqual([`POST ${startRoute}`]);
+  expect(sessionOf(client)).toEqual(grace);
+});
+
+test.each([
+  ["the purpose and the return path", { purpose: "SignIn", returnTo: "/account" }],
+  ["the purpose alone when no return path is given", { purpose: "SignIn" }],
+] as const)("the Google start sends %s, with the request header of the transport", async (_name, data) => {
+  const sent: Request[] = [];
+  vi.stubGlobal("fetch", (request: Request): Promise<Response> => {
+    sent.push(request.clone());
+    return Promise.resolve(body({ address: providerAddress })());
+  });
+
+  await call(calls.useGoogleStart, clientWith(), { data });
+
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.headers.get("X-RC-Request")).toBe("1");
+  await expect(sent[0]?.json()).resolves.toStrictEqual(data);
+});
+
+test("a Google start whose answer holds no address rejects with the validation error", async () => {
+  serve({ [startRoute]: body({ location: providerAddress }) });
+
+  const failure = await failureOf(start[3](clientWith()));
+
+  expect(failure).toBeInstanceOf(ApiValidationError);
 });
 
 test("sign-in asks the session again before it reports success", async () => {

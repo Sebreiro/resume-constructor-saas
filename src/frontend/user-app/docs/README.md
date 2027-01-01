@@ -62,6 +62,14 @@ imports only that file.
     e-mail again from the sign-in page and from the verification page (`sign-in-resend.tsx`,
     `verify-email-resend.tsx`), and the button "Try again" of the account page and the verification page
     (`try-again-button.tsx`).
+  - The Google block (`google-block.tsx`) is the second way in on the sign-in page and on the sign-up page: the
+    word "or", the tonal button "Continue with Google" with text only, and a message of its own, under the
+    password form and outside it. It shows no logo and loads nothing of the provider. A press asks the server to
+    start the trip (`useGoogleStart`), with the return address of the sign-in page when it has one, and hands the
+    answered address to the function of `useLeaveForProvider`, and to nothing else. The block keeps its waiting
+    look until the page is gone, and is at rest again when the browser shows the page again from its history. A
+    page sends one request at a time: while the start runs the controls of the password form wait, and while the
+    password form sends the Google button waits. The consent box of the sign-up form is not needed for a press.
   - `link-fragment.ts` reads the account id and the token of an e-mail link from the fragment of the address,
     after `#`, and removes the fragment from the address at once, with a replacing move, so the token is in no
     address the address bar or "Back" shows. The history list of the browser has by then recorded the address the
@@ -94,14 +102,17 @@ imports only that file.
     again on window focus or on reconnect, and again only after `markSessionStale` or after an account call that
     changes the session. The query client of the shell runs `markSessionStale` for an error that
     `isSessionLostError` accepts.
-  - The account calls are eight hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
-    `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword` and
-    `useSetLanguage`): each is sent once, a sign-in and a password reset ask the session again before they report
-    success, and a sign-out sets the session to signed out. An accepted sign-in whose session request fails is
-    reported as that failure, so the sign-in form shows it; the cached session answer stays as it was and stale.
+  - The account calls are nine hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
+    `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
+    `useSetLanguage` and `useGoogleStart`): each is sent once, a sign-in and a password reset ask the session
+    again before they report success, and a sign-out sets the session to signed out. An accepted sign-in whose
+    session request fails is reported as that failure, so the sign-in form shows it; the cached session answer
+    stays as it was and stale. The Google start is the one call whose success has a body, the address of the
+    provider's page, and it leaves the session as it was.
   - The account mocks are for the component tests only: `applyAccountMock` sets what the session route and each
     account call answer, `sentAccountRequests` lists the calls the app sent with their bodies, and with no mock
-    applied the session is signed out and every call answers success. The session route follows the calls as the
+    applied the session is signed out and every call answers success; the Google start answers the fixed address
+    `mockProviderAddress`, which no test opens. The session route follows the calls as the
     server does: an accepted sign-in makes it answer signed in, and an accepted sign-out or password reset makes it
     answer signed out. So a test of a sign-in sets no session answer after the page is on the screen.
   - `leave-for-provider.ts` holds the one function of the app that assigns the window's location:
@@ -129,15 +140,20 @@ imports only that file.
     sign-in form (`submitSignInForm`, `sendSignInForm`, `signIn`), sign-out from the header (`signOut`), the
     forgot-password form (`askForReset`), what the session route answers for the page (`sessionStateOf`), a
     verified account with nobody signed in (`makeVerifiedAccount`), the requests of a page to one path
-    (`requestsTo`) and the helpers of the keyboard tests (`focusedStop`, `tabReachesLinks`).
+    (`requestsTo`) and the helpers of the keyboard tests (`focusedStop`, `tabReachesLinks`). It also holds the step
+    that answers the page of the local stand-in for Google sign-in (`passStandIn`): it waits for the page by its
+    title, types the address, sets the box of the verified address and the subject when the test gives them, and
+    presses "Continue" or "Cancel". The texts of that page and the start of its path are constants of the file
+    (`standInPage`), as is the name of the Google button (`continueWithGoogle`).
   - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
     `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link,
     and what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the
     browser was closed and opened again, the session cookie, and sign-out from the account page and from a public
     page), `password-reset.spec.ts` (the reset link of the caught e-mail, the new password, a link that works
-    once, and the reset that ends the sessions of the account), `keyboard.spec.ts` (the pages with the keyboard
-    alone: the tab order and where focus goes) and `foreign-origin-guard.spec.ts` (the guard of
-    `fixtures.ts` itself).
+    once, and the reset that ends the sessions of the account), `google-start.spec.ts` (a press on "Continue with
+    Google" on the sign-in page and on the sign-up page opens the page of the stand-in under the app's own
+    origin, with no request to another origin), `keyboard.spec.ts` (the pages with the keyboard alone: the tab
+    order and where focus goes) and `foreign-origin-guard.spec.ts` (the guard of `fixtures.ts` itself).
   - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a
     setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the
     test leaves the link stops out of the tab order it expects, and its report carries the annotation "Tab stops

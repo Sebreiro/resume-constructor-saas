@@ -15,6 +15,7 @@ const sendAgainLabel = "Send the e-mail again";
 const forgotLabel = "Forgot your password?";
 const signUpLabel = "Sign up";
 const signUpLine = "No account yet? Sign up";
+const orWord = "or";
 
 const emailRequiredText = "Enter your e-mail address.";
 const emailInvalidText = "Enter a valid e-mail address, such as name@example.com.";
@@ -70,7 +71,7 @@ const waitForArrival = (): Promise<void> =>
  * Renders the sign-in page and gives a test its parts.
  *
  * @returns The page, the query client, the two fields, the two buttons, the form, and the readers of the status
- * element, of the alerts and of the whole text of the page.
+ * element of the form, of the alerts and of the whole text of the page.
  */
 const renderSignIn = async () => {
   const { screen, queryClient } = await renderScreen(<SignInScreen />, { path: "/sign-in" });
@@ -84,7 +85,7 @@ const renderSignIn = async () => {
     submit: screen.getByRole("button", { name: submitLabel }),
     sendAgain: screen.getByRole("button", { name: sendAgainLabel }),
     form: page.elementLocator(container.querySelector("form") ?? container),
-    statusElement: () => container.querySelector("[role='status']"),
+    statusElement: () => container.querySelector("form [role='status']"),
     alertTexts: () => [...container.querySelectorAll("[role='alert']")].map((alert) => alert.textContent),
     pageText: () => container.textContent,
   };
@@ -363,10 +364,11 @@ test("a refusal the page has no text for shows the failed text, and the trace id
   expect(screen.getByText(/Trace ID/u).elements()).toHaveLength(1);
 });
 
-test("'address not verified' shows its text and the button, under the form message and above the links", async () => {
+test("'address not verified' shows its text and the button, under the form message and above the word or", async () => {
   const { screen, sendAgain, alertTexts } = await signInUnverified();
   const messageBlock = screen.getByRole("alert").element().parentElement;
   const button = sendAgain.element();
+  const word = screen.getByText(orWord, { exact: true }).element();
   const firstLink = screen.getByRole("link", { name: forgotLabel }).element();
   const follows = (later: Element, earlier: Element | null | undefined): boolean =>
     earlier !== null &&
@@ -376,12 +378,13 @@ test("'address not verified' shows its text and the button, under the form messa
   expect(alertTexts()).toEqual([notVerifiedText]);
   expect(screen.getByText(/Trace ID/u).elements()).toHaveLength(0);
   expect(follows(button, messageBlock)).toBe(true);
-  expect(follows(firstLink, button)).toBe(true);
+  expect(follows(word, button)).toBe(true);
+  expect(follows(firstLink, word)).toBe(true);
   expect(button.getBoundingClientRect().top - (messageBlock?.getBoundingClientRect().bottom ?? 0)).toBeCloseTo(
     gapPx,
     1,
   );
-  expect(firstLink.getBoundingClientRect().top - button.getBoundingClientRect().bottom).toBeCloseTo(gapPx, 1);
+  expect(word.getBoundingClientRect().top - button.getBoundingClientRect().bottom).toBeCloseTo(gapPx, 1);
   expect(button.getAttribute("type")).toBe("button");
 });
 
@@ -396,12 +399,12 @@ test("the button sends the address of the answered submit, and the field is not 
 });
 
 test("the result of the button is written into the same status element, and the button keeps focus", async () => {
-  const { screen, sendAgain, statusElement, alertTexts } = await signInUnverified();
+  const { form, sendAgain, statusElement, alertTexts } = await signInUnverified();
   const statusBefore = statusElement();
 
   await sendAgain.click();
 
-  await expect.element(screen.getByRole("status")).toHaveTextContent(sentAgainText);
+  await expect.element(form.getByRole("status")).toHaveTextContent(sentAgainText);
   await expect.element(sendAgain).toHaveFocus();
   await expect.element(sendAgain).toHaveAttribute("aria-disabled", "false");
   expect(statusElement()).toBe(statusBefore);

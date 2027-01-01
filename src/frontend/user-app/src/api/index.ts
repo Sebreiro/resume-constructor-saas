@@ -1,5 +1,6 @@
 export {
   useForgotPassword,
+  useGoogleStart,
   useResendVerification,
   useResetPassword,
   useSetLanguage,
@@ -10,6 +11,8 @@ export {
 } from "./account-calls";
 export type {
   ForgotPasswordRequestDto,
+  GoogleStartRequestDto,
+  GoogleStartResponseDto,
   ResendVerificationRequestDto,
   ResetPasswordRequestDto,
   SetLanguageRequestDto,
@@ -17,6 +20,7 @@ export type {
   SignUpRequestDto,
   VerifyEmailRequestDto,
 } from "./account-calls";
+export { mockProviderAddress } from "./account-mock-scenarios";
 export type {
   AccountCallAnswer,
   AccountMock,

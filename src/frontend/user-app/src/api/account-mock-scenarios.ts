@@ -5,7 +5,7 @@ import type * as AccountMswModule from "./generated/mocks/account/account.msw";
 import type { ProblemCodeOutput } from "./generated/model/problem-code.zod";
 
 /**
- * The names of the eight account calls a mock can answer, as the contract names the operations. The session route
+ * The names of the nine account calls a mock can answer, as the contract names the operations. The session route
  * is not one of them: its answer is the `session` of an {@link AccountMock}.
  */
 export const accountOperationNames = [
@@ -17,6 +17,7 @@ export const accountOperationNames = [
   "forgotPassword",
   "resetPassword",
   "setLanguage",
+  "googleStart",
 ] as const;
 
 /**
@@ -39,8 +40,9 @@ export type AccountSessionMock = "signed-in" | "signed-out" | "loading" | "faile
 /**
  * For component tests only. What one account call answers.
  *
- * - `ok` answers 204 with no body, as the server does for every account call.
- * - `loading` holds the request until the mocks are reset, and then answers 204.
+ * - `ok` answers 204 with no body, as the server does for every account call but one: the Google start answers 200
+ *   with {@link mockProviderAddress} as its `address`.
+ * - `loading` holds the request until the mocks are reset, and then answers as `ok` does.
  * - `failed` answers {@link failedAccountProblem} with the status 500: a problem with a trace id and no code.
  * - `offline` ends the request with a network error, so the call rejects with `ApiNetworkError`.
  * - `invalid-response` answers 200 with {@link invalidCallBody}, so the call rejects with `ApiValidationError`.
@@ -115,10 +117,17 @@ export const failedAccountProblem = {
 } as const;
 
 /**
- * The fixed body of the `invalid-response` call answer. No account call has an answer body in the contract, so the
- * api module refuses it.
+ * The fixed body of the `invalid-response` call answer. No account call has an answer body of this shape in the
+ * contract, so the api module refuses it.
  */
 export const invalidCallBody = { answer: "outside the contract" } as const;
+
+/**
+ * For component tests only. The address the `ok` answer of the Google start holds, where the server answers the
+ * page of the sign-in provider. It is an absolute address of another origin that no test ever loads: a test of a
+ * screen stands in for the function that leaves for the provider and expects this value there.
+ */
+export const mockProviderAddress = "https://provider.example.test/authorize?state=mock-state";
 
 /**
  * The account mock the worker starts with and returns to at every reset: the session is signed out and every call
@@ -135,6 +144,7 @@ export const defaultAccountMock: AccountMock = {
     forgotPassword: "ok",
     resetPassword: "ok",
     setLanguage: "ok",
+    googleStart: "ok",
   },
 };
 
@@ -293,14 +303,20 @@ const callHandlerFactories = (
   forgotPassword: generated.getForgotPasswordMockHandler,
   resetPassword: generated.getResetPasswordMockHandler,
   setLanguage: generated.getSetLanguageMockHandler,
+  googleStart: (onRequest) =>
+    generated.getGoogleStartMockHandler(async (info) => {
+      await onRequest?.(info);
+      return { address: mockProviderAddress };
+    }),
 });
 
 /**
- * Builds the handler of one call. The generated handler always answers 204, so `ok` and `loading` use it with a
- * function that runs before its answer, and every other answer is a handler of its own on the generated handler's
- * method and path. Either way the call is written down before it is answered. A call that answers `ok` also changes
- * what the session route answers, before its own answer leaves; a held call changes nothing, because it is answered
- * only when the mocks are reset.
+ * Builds the handler of one call. The generated handler always answers success, which is 204 for every call but the
+ * Google start and the fixed address for that one, so `ok` and `loading` use it with a function that runs before
+ * its answer, and every other answer is a handler of its own on the generated handler's method and path. Either way
+ * the call is written down before it is answered. A call that answers `ok` also changes what the session route
+ * answers, before its own answer leaves; a held call changes nothing, because it is answered only when the mocks
+ * are reset.
  *
  * @param tools - MSW and the generated account mocks.
  * @param operation - The call.

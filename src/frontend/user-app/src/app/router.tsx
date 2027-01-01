@@ -47,7 +47,8 @@ const SignUpPage = () => (
 
 /**
  * The sign-in page inside the guard for visitors, which gets the return address of the page: a signed-in user is
- * sent there when it is a page of the app, else to `/account`.
+ * sent there when it is a page of the app, else to `/account`. The screen gets the same value as it is, and only
+ * passes it on to the start of a trip to Google; the guard alone decides whether it is followed.
  *
  * @returns The guard around the sign-in screen.
  */
@@ -56,7 +57,7 @@ const SignInPage = () => {
 
   return (
     <VisitorOnly returnTo={returnTo}>
-      <SignInScreen />
+      <SignInScreen returnTo={returnTo} />
     </VisitorOnly>
   );
 };
