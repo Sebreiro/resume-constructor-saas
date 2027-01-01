@@ -127,6 +127,25 @@ const signInThroughTheApiModule = (): Promise<unknown> =>
 
 const startThroughTheApiModule = (): Promise<unknown> => googleStart(startBody).catch((reason: unknown) => reason);
 
+/**
+ * The two calls a test sends both ways, by a plain request and through the api module: a call whose success has no
+ * body, and the Google start, whose success has one. `accepted` is what the mock answers when it accepts the call.
+ */
+const sentBothWays = [
+  {
+    operation: "signIn",
+    body: credentials,
+    throughTheApiModule: signInThroughTheApiModule,
+    accepted: { status: 204 },
+  },
+  {
+    operation: "googleStart",
+    body: startBody,
+    throughTheApiModule: startThroughTheApiModule,
+    accepted: { status: 200, body: { address: mockProviderAddress } },
+  },
+] as const;
+
 test("with no mock applied the session is signed out", async () => {
   const answer = await askSession();
 
@@ -161,16 +180,12 @@ test.each([
   ["RateLimited", 429],
   ["RequestHeaderMissing", 400],
 ] as const)("the Google start mock answers the problem code %s with the status %i", async (code, status) => {
+  const problem = { status, type: "application/problem+json", body: { status, code, traceId: refusedProblemTraceId } };
   await applyAccountMock({ calls: { googleStart: code } });
 
-  const answer = await answerOf(send("googleStart", startBody));
   const failure = await startThroughTheApiModule();
 
-  expect(answer).toMatchObject({
-    status,
-    type: "application/problem+json",
-    body: { status, code, traceId: refusedProblemTraceId },
-  });
+  await expect(answerOf(send("googleStart", startBody))).resolves.toMatchObject(problem);
   expect(failure).toBeInstanceOf(ApiHttpError);
   expect(failure).toMatchObject({ status, code });
 });
@@ -192,29 +207,6 @@ test("a Google start mock that fails answers the 500 problem, and one that is of
 
   expect(failed).toMatchObject({ status: 500, type: "application/problem+json", body: failedAccountProblem });
   expect(offline).toBeInstanceOf(ApiNetworkError);
-});
-
-test("a Google start mock with an invalid response makes the call reject with the validation error", async () => {
-  await applyAccountMock({ calls: { googleStart: "invalid-response" } });
-
-  const answer = await answerOf(send("googleStart", startBody));
-  const failure = await startThroughTheApiModule();
-
-  expect(answer).toMatchObject({ status: 200, body: invalidCallBody });
-  expect(failure).toBeInstanceOf(ApiValidationError);
-});
-
-test("a held Google start is released by the reset and then answers the fixed address", async () => {
-  await applyAccountMock({ calls: { googleStart: "loading" } });
-  const held = answerOf(send("googleStart", startBody));
-
-  const openBefore = await stillOpenAfter(held, 300);
-  const sentWhileOpen = sentAccountRequests();
-  resetMockScenarios();
-
-  expect(openBefore).toBe(true);
-  expect(sentWhileOpen).toStrictEqual([{ operation: "googleStart", body: startBody }]);
-  await expect(held).resolves.toMatchObject({ status: 200, body: { address: mockProviderAddress } });
 });
 
 test.each(["signed-in", "signed-out"] as const)(
@@ -394,28 +386,34 @@ test("a call mock that is offline makes the call reject with the network error o
   await expect(signInThroughTheApiModule()).resolves.toBeInstanceOf(ApiNetworkError);
 });
 
-test("a call mock with an invalid response makes the call reject with the validation error", async () => {
-  await applyAccountMock({ calls: { signIn: "invalid-response" } });
+test.for(sentBothWays)(
+  "a $operation mock with an invalid response makes the call reject with the validation error",
+  async ({ operation, body, throughTheApiModule }) => {
+    await applyAccountMock({ calls: { [operation]: "invalid-response" } });
 
-  const answer = await answerOf(send("signIn", credentials));
-  const failure = await signInThroughTheApiModule();
+    const answer = await answerOf(send(operation, body));
+    const failure = await throughTheApiModule();
 
-  expect(answer).toMatchObject({ status: 200, body: invalidCallBody });
-  expect(failure).toBeInstanceOf(ApiValidationError);
-});
+    expect(answer).toMatchObject({ status: 200, body: invalidCallBody });
+    expect(failure).toBeInstanceOf(ApiValidationError);
+  },
+);
 
-test("a held call is released by the reset and then answers success", async () => {
-  await applyAccountMock({ calls: { signIn: "loading" } });
-  const held = answerOf(send("signIn", credentials));
+test.for(sentBothWays)(
+  "a held $operation is released by the reset and then answers as an accepted call does",
+  async ({ operation, body, accepted }) => {
+    await applyAccountMock({ calls: { [operation]: "loading" } });
+    const held = answerOf(send(operation, body));
 
-  const openBefore = await stillOpenAfter(held, 300);
-  const sentWhileOpen = sentAccountRequests();
-  resetMockScenarios();
+    const openBefore = await stillOpenAfter(held, 300);
+    const sentWhileOpen = sentAccountRequests();
+    resetMockScenarios();
 
-  expect(openBefore).toBe(true);
-  expect(sentWhileOpen).toStrictEqual([{ operation: "signIn", body: credentials }]);
-  await expect(held).resolves.toMatchObject({ status: 204 });
-});
+    expect(openBefore).toBe(true);
+    expect(sentWhileOpen).toStrictEqual([{ operation, body }]);
+    await expect(held).resolves.toMatchObject(accepted);
+  },
+);
 
 test("the bodies of the sent calls can be read back by operation name, and the reset empties the list", async () => {
   await applyAccountMock({ calls: { signUp: "failed" } });

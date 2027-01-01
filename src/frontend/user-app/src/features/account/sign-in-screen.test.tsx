@@ -364,7 +364,7 @@ test("a refusal the page has no text for shows the failed text, and the trace id
   expect(screen.getByText(/Trace ID/u).elements()).toHaveLength(1);
 });
 
-test("'address not verified' shows its text and the button, under the form message and above the word 'or'", async () => {
+test("'address not verified' shows its text and the button, under the form message and above the word or", async () => {
   const { screen, sendAgain, alertTexts } = await signInUnverified();
   const messageBlock = screen.getByRole("alert").element().parentElement;
   const button = sendAgain.element();

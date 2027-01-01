@@ -32,10 +32,8 @@ const texts = {
 const spanish = {
   or: "o",
   continue: "Continuar con Google",
-  offline: "La aplicación no puede conectar con el servidor. Comprueba tu conexión y vuelve a intentarlo.",
+  offline: "La aplicación no puede conectarse con el servidor. Revisa tu conexión y vuelve a intentarlo.",
 } as const;
-
-const good = { email: "ada@example.test", password: "correct horse battery" } as const;
 
 /**
  * The room the design contract leaves above the word, above the button and above what follows the block, in pixels.
@@ -47,12 +45,9 @@ const columnWidthPx = 400;
 const narrowWidthPx = 320;
 
 /**
- * How long a test waits before it counts the requests that arrived, so a request that should not have been sent
- * would have reached the mock worker.
+ * What a test types into the password form: values the browser's checks and the mocked server accept.
  */
-const arrivalMs = 100;
-
-type Screen = Awaited<ReturnType<typeof renderScreen>>["screen"];
+const typed = { email: "grace@example.test", password: "a password of the block test" } as const;
 
 /**
  * One of the two pages that show the block.
@@ -77,7 +72,7 @@ interface PageCase {
   readonly startBody: unknown;
 
   /** Finds the first part of the page after the block: a link of Phase 2, or the line that holds it. */
-  readonly afterBlock: (screen: Screen) => Element;
+  readonly afterBlock: (screen: Awaited<ReturnType<typeof renderScreen>>["screen"]) => Element;
 }
 
 const signInPage: PageCase = {
@@ -103,14 +98,17 @@ const signUpPage: PageCase = {
 const pages: readonly PageCase[] = [signInPage, signUpPage];
 
 const sentOf = (operation: AccountOperationName): readonly unknown[] =>
-  sentAccountRequests()
-    .filter((request) => request.operation === operation)
-    .map((request) => request.body);
+  sentAccountRequests().flatMap((request) => (request.operation === operation ? [request.body] : []));
 
-const waitForArrival = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, arrivalMs);
+/**
+ * Waits 100 ms before a test counts the requests that arrived, so a request that should not have been sent would
+ * have reached the mock worker.
+ */
+const waitForArrival = async (): Promise<void> => {
+  await new Promise((resolve) => {
+    setTimeout(resolve, 100);
   });
+};
 
 /**
  * Renders a screen with a stand-in for the move to the provider, so no test unloads the test page.
@@ -169,8 +167,8 @@ type Parts = Awaited<ReturnType<typeof renderPage>>;
  * @returns A promise that settles after the key press.
  */
 const submitPasswordForm = async ({ email, password, consent }: Parts, pageCase: PageCase): Promise<void> => {
-  await email.fill(good.email);
-  await password.fill(good.password);
+  await email.fill(typed.email);
+  await password.fill(typed.password);
   if (pageCase.hasConsent) {
     await consent.click();
   }
@@ -188,6 +186,26 @@ const pressGoogle = async (pageCase: PageCase) => {
   const parts = await renderPage(pageCase);
 
   await parts.google.click();
+
+  return parts;
+};
+
+/**
+ * Sets the width of the viewport for one test, renders one of the two pages with a start that gets no answer,
+ * presses the Google button and waits for the problem under it.
+ *
+ * @param pageCase - The page.
+ * @param widthPx - The width of the viewport.
+ * @returns The parts of the page.
+ */
+const pressOfflineAt = async (pageCase: PageCase, widthPx: number) => {
+  await page.viewport(widthPx, 800);
+  onTestFinished(async () => {
+    await page.viewport(414, 896);
+  });
+  await applyAccountMock({ calls: { googleStart: "offline" } });
+  const parts = await pressGoogle(pageCase);
+  await expect.element(parts.block.getByRole("alert")).toBeVisible();
 
   return parts;
 };
@@ -490,19 +508,13 @@ test.for(pages)("$name: the message of the password form stays while the start r
 });
 
 test.for(pages)("$name: the label stays on one line and the message wraps inside 400 px", async (pageCase) => {
-  await page.viewport(1280, 800);
-  onTestFinished(async () => {
-    await page.viewport(414, 896);
-  });
-  await applyAccountMock({ calls: { googleStart: "offline" } });
-  const { google, block, blockElement } = await pressGoogle(pageCase);
+  const { google, blockElement } = await pressOfflineAt(pageCase, 1280);
   const button = google.element();
-  await expect.element(block.getByRole("alert")).toBeVisible();
+  const alert = blockElement.querySelector("[role='alert']") ?? blockElement;
   await setLanguage("es");
 
-  await expect.element(block.getByRole("alert")).toHaveTextContent(spanish.offline);
+  await expect.poll(() => alert.textContent).toBe(spanish.offline);
   await expect.poll(() => button.textContent).toBe(spanish.continue);
-  const alert = blockElement.querySelector("[role='alert']") ?? blockElement;
   const { whiteSpace, height } = getComputedStyle(button);
 
   expect({ whiteSpace, height }).toEqual({ whiteSpace: "nowrap", height: "40px" });
@@ -513,14 +525,8 @@ test.for(pages)("$name: the label stays on one line and the message wraps inside
 });
 
 test.for(pages)("$name at 320 px, in both languages, nothing forces a sideways scroll", async (pageCase) => {
-  await page.viewport(narrowWidthPx, 700);
-  onTestFinished(async () => {
-    await page.viewport(414, 896);
-  });
-  await applyAccountMock({ calls: { googleStart: "offline" } });
-  const { google, block, blockElement } = await pressGoogle(pageCase);
+  const { google, blockElement } = await pressOfflineAt(pageCase, narrowWidthPx);
   const button = google.element();
-  await expect.element(block.getByRole("alert")).toBeVisible();
 
   for (const [language, label, word] of [
     ["en", texts.continue, texts.or],

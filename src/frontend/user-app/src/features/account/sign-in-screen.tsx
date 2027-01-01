@@ -8,6 +8,7 @@ import { FormMessage, PageTitle, PasswordField, PrimaryButton, textLinkClassName
 import styles from "./account-pages.module.css";
 import { EmailField } from "./email-field";
 import { checkEmail, checkSignInPassword } from "./field-checks";
+import { GoogleBlock } from "./google-block";
 import { SignInResend } from "./sign-in-resend";
 import { useErrorLines } from "./use-error-lines";
 import type { FieldInputs } from "./use-error-lines";
@@ -35,14 +36,16 @@ const noValues: Readonly<Record<SignInField, string>> = { email: "", password: "
  * A failed check sends nothing, removes the old message and sets the error lines. A passed check sends the address
  * without the blanks around it and the password as typed. A field error of the server is shown on its field, as a
  * failed check is. After the answer "address not verified" the hook remembers the address it sent, until the next
- * submit or a change of the e-mail field. A submit while a request runs does nothing. The hook never navigates:
- * the sign-in call ends after the session was asked again, and the guards follow the session.
+ * submit or a change of the e-mail field. A submit while a request runs does nothing, and neither does a submit or
+ * a `send` while the other request of the page runs, which is the start of a trip to Google. The hook never
+ * navigates: the sign-in call ends after the session was asked again, and the guards follow the session.
  *
  * @param inputs - The inputs of the two fields.
+ * @param isOtherSending - Whether the other request of the page runs.
  * @returns The values, `lineOf` for the error line of a field, the remembered address, the request's state and
  * message, `send` for another call of the page, and the handlers of the form.
  */
-const useSignInForm = (inputs: FieldInputs<SignInField>) => {
+const useSignInForm = (inputs: FieldInputs<SignInField>, isOtherSending: boolean) => {
   const request = useFormRequest("signIn");
   const signIn = useSignIn();
   const { show, showRefused, hide, lineOf } = useErrorLines(signInFields, inputs);
@@ -50,6 +53,9 @@ const useSignInForm = (inputs: FieldInputs<SignInField>) => {
   const [unverified, setUnverified] = useState<string>();
 
   const send: FormRequest["send"] = async (run, successText) => {
+    if (isOtherSending) {
+      return undefined;
+    }
     const outcome = await request.send(run, successText);
     showRefused(outcome);
     return outcome;
@@ -64,6 +70,9 @@ const useSignInForm = (inputs: FieldInputs<SignInField>) => {
 
   const submit: SubmitEventHandler<HTMLFormElement> = (event) => {
     event.preventDefault();
+    if (isOtherSending) {
+      return;
+    }
     request.submit(
       () => {
         setUnverified(undefined);
@@ -115,8 +124,19 @@ const SignInLinks = () => {
 };
 
 /**
+ * The props of {@link SignInScreen}.
+ */
+export interface SignInScreenProps {
+  /**
+   * The return address of the page, as its address holds it. The screen only passes it on to the start of a trip to
+   * Google, and never follows it: the guard of the page decides where a signed-in user goes.
+   */
+  readonly returnTo?: string | undefined;
+}
+
+/**
  * The sign-in page at `/sign-in`: the title, the form with the e-mail address and the password, and under it the
- * link to the forgot-password page and the line with the link to the sign-up page.
+ * Google block, the link to the forgot-password page and the line with the link to the sign-up page.
  *
  * The form opens empty and moves no focus. A submit, by Enter in a field or by the button, checks both fields in
  * the browser and sends nothing while one fails; the password has no length rule here, because it was chosen under
@@ -127,16 +147,25 @@ const SignInLinks = () => {
  * that failure, with the trace id line when the server sent one, and the button "Sign in" is the way to try again. A
  * refused sign-in shows the text of its problem code in the form message: one text for a wrong address and a wrong
  * password alike, one for too many attempts, and one for an address that is not verified. After that last answer
- * the button "Send the e-mail again" is shown under the form message and above the links. The fields keep what was
- * typed after every failure, and the password is in no message.
+ * the button "Send the e-mail again" is shown under the form message and above the Google block. The fields keep
+ * what was typed after every failure, and the password is in no message.
  *
- * @returns The section with the title, the form, the send-again part and the links.
+ * The page sends one request at a time. While the start of a trip to Google runs, the button "Sign in" and the
+ * button "Send the e-mail again" are marked with `aria-disabled` and start nothing, and while a request of the
+ * password form runs the Google button waits. Enter in a field submits the password form and never presses the
+ * Google button. Each message belongs to its own button: the form message to the password form, and the message of
+ * the Google block to its button.
+ *
+ * @param props - The return address of the page.
+ * @returns The section with the title, the form, the send-again part, the Google block and the links.
  */
-export const SignInScreen = () => {
+export const SignInScreen = ({ returnTo }: SignInScreenProps) => {
   const { t } = useTranslation("account");
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
-  const form = useSignInForm({ email: emailRef, password: passwordRef });
+  const [isGoogleSending, setIsGoogleSending] = useState(false);
+  const form = useSignInForm({ email: emailRef, password: passwordRef }, isGoogleSending);
+  const isWaiting = form.isSending || isGoogleSending;
 
   return (
     <section>
@@ -162,13 +191,19 @@ export const SignInScreen = () => {
             {...form.lineOf("password")}
           />
         </div>
-        <PrimaryButton type="submit" className={styles["submit"]} aria-disabled={form.isSending}>
+        <PrimaryButton type="submit" className={styles["submit"]} aria-disabled={isWaiting}>
           {t("signIn.submit")}
         </PrimaryButton>
         <FormMessage {...form.message} />
       </form>
       <div className={styles["links"]}>
-        <SignInResend address={form.unverified} send={form.send} isSending={form.isSending} />
+        <SignInResend address={form.unverified} send={form.send} isSending={isWaiting} />
+        <GoogleBlock
+          page="signIn"
+          returnTo={returnTo}
+          isOtherSending={form.isSending}
+          onSendingChange={setIsGoogleSending}
+        />
         <SignInLinks />
       </div>
     </section>
