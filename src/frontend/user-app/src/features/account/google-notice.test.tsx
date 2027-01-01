@@ -49,7 +49,10 @@ const spanish: Readonly<Record<GoogleResultCode, string>> = {
     "Esta cuenta de Google ya está conectada a otra cuenta de Resume Constructor.",
     "Desconéctala allí primero o elige otra cuenta de Google.",
   ].join(" "),
-  connected: "Google está conectado. Ya puedes iniciar sesión con Google. Se cerró la sesión en tus otros dispositivos.",
+  connected: [
+    "Google está conectado. Ya puedes iniciar sesión con Google.",
+    "Se cerró la sesión en tus otros dispositivos.",
+  ].join(" "),
 };
 
 const everyCode = Object.keys(english) as readonly GoogleResultCode[];
@@ -191,7 +194,7 @@ test("without a value the notice is one empty status element, takes no room and 
   expect(onRead).not.toHaveBeenCalled();
 });
 
-test("a cancel is written after the first render into the status element that was there, with the muted tone", async () => {
+test("a cancel is written after the first render into the status element that was there", async () => {
   const { screen, onRead, first, held } = await renderNotice("cancelled");
   const status = screen.getByRole("status");
 
