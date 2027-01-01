@@ -110,17 +110,21 @@ imports only that file.
       (`find`), the values of a stored item (`valuesOf`), whether the typed values are still those (`isSame`), the
       members of its request (`requestOf`), the stored item as text (`savedText`), its check, its error texts, its two
       calls (`add` and `edit`) and the place that gets focus after the save. A field that holds something apart from the
-      values, as the field of a formatted text holds a typed link, hands it over in `settle`. The form itself asks no
-      session and no library.
+      values, as the field of a formatted text holds a typed link, hands it over in `settle`. A first field that is not
+      an input gives `enter`, which puts focus into it when the form opens. The form itself asks no session and no
+      library.
+    - `answer-in-sight.ts` brings the answer to a request into the window, in a form, in a question and under a moved
+      item, and what has focus with it when both fit. The answer to a move does not scroll the page while a form or a
+      question is open.
     - `item-form-cases.tsx` is for the component tests only: the cases about a text typed during the save, another
-      account, a gone item and a change in another tab.
+      account, a gone item and a change in another tab, and about the place of each message in the window.
     - `library-test-page.tsx` is for the component tests only too. `renderLibraryScreen` renders the real page for a
       signed-in user. The test file of a kind calls `formCases` once for each of its forms, which runs the shared cases
       on that page. `testJob`, `testRole` and `testBullet` make stored items, and `LibraryTestPage` is a page with the
       parts of a test in place of the real ones.
-    - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings, and moves focus
-      after the next drawing. `announcement-region.tsx` is the one hidden text after the title that says how a change
-      ended; the next press of a button empties it.
+    - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings. It moves focus
+      after the next drawing and scrolls that place into the window. `announcement-region.tsx` is the one hidden text
+      after the title that says how a change ended; the next press of a button empties it.
     - `profile-part.tsx` is the profile, its text and its form. `contacts-part.tsx` is the list of the contacts and
       `contact-item.tsx` one contact, its text and its form. `contact-kinds.ts` says how each kind of contact looks:
       a value is a link only for a kind whose value is one and when `isSafeWebLink` allows the address, and everything
@@ -284,8 +288,9 @@ imports only that file.
     line. It loads the code of the editor, which is a file of its own, and a page calls `loadFormattedTextEditor`
     before it shows a form, so the field is there at once.
   - `formatted-text-editor.tsx` holds the buttons "Bold" and "Link" around the area (`bare-editor.tsx`), and
-    `link-part.tsx` the part in which the address of a link is typed. A form calls `settleLink` of the field before it
-    checks its fields for a save, so a typed address is not lost.
+    `link-part.tsx` the part in which the address of a link is typed. `focus` of the field shows the part of the area
+    with the cursor, because a long text is higher than the window of a phone. A form calls `settleLink` of the field
+    before it checks its fields for a save, so a typed address is not lost.
   - `editor-schema.ts` names everything a text can hold, and `join-blocks.ts` makes one line of a paste.
   - `composing-key.ts` knows a key press that an input method takes, as for Japanese. Such an Enter does not save, and
     such an Escape does not close the link part.
@@ -312,7 +317,8 @@ imports only that file.
 - `src/shared/testing/`: helpers for the component tests only, which no production file imports. The production type
   check leaves the folder out. `screen-harness.tsx` renders a screen inside a router and a query client and checks
   that "Try again" keeps its place while its request runs. `screen-cases.tsx` holds the cases every screen test
-  shares: the kinds of a failed request and the check of a running request.
+  shares: the kinds of a failed request and the check of a running request. `contrast-theme.ts` shows a page with the
+  colors of a contrast theme of the system, which only Chromium can do.
 - `src/shared/i18n/`: the interface texts. It holds the translation files
   (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
   module that imports the translation library. The namespace `common` holds the texts of every screen and of the
@@ -480,7 +486,8 @@ imports only that file.
     `library-keyboard.spec.ts` (the library with the keyboard alone: a job, a bullet, a move and a delete, the tab
     order of the page and of each form, and where focus goes, each time with its ring in the window),
     `library-narrow.spec.ts` (every state of a library with the longest texts at 320 px, in English and in Spanish:
-    nothing stands outside the window and each button label takes one line), `library-two-tabs.spec.ts` (a change, a
+    nothing stands outside the window and each button label takes one line; and on the window of a phone the cursor of
+    a long bullet, a message and the heading after a delete are in view), `library-two-tabs.spec.ts` (a change, a
     delete and a move that are refused because another tab was faster, a form of one account that saves nothing into
     the library of another one, a session that ends with a form open, and the ways out that a changed form holds),
     `library-isolation.spec.ts` (two accounts in one browser: the next user sees an empty library and no word of the
