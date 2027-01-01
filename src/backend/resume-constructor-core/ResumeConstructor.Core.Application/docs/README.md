@@ -44,14 +44,15 @@ password and no token reaches a log through them.
   sent to, with the state, the nonce and the PKCE verifier the caller keeps for that browser. `CompleteAsync`
   redeems the code the browser came back with and applies the
   [linking rule](../../../docs/code-architecture.md#the-linking-rule), which reads from top to bottom in that
-  one method. An account that stores a link to the subject of the Google account is the account of the
-  sign-in: it is found by the subject, never by an e-mail address, and it is opened whatever Google says about
-  the address, but never while its own address is not verified. Without a link, an address that Google does not
-  call verified makes nothing, an account whose address is verified and equals the address of Google is neither
-  opened nor linked, and anything else starts a sign-up. The use case only reports that: it makes no account
-  and links nothing. It neither asks nor changes the lockout after wrong passwords, which belongs to the
-  password, and it takes the security stamp of the account from the sign-in port for the session the HTTP layer
-  makes.
+  one method. An account that stores a link to the subject of the Google account is the account of the sign-in:
+  it is found by the subject, never by an e-mail address, and it is opened whatever Google says about the
+  address, but never while its own address is not verified. Without a link, an address that Google does not call
+  verified makes nothing, an account whose address is verified and equals the address of Google is neither
+  opened nor linked, and anything else starts a sign-up. The use case only reports that: it makes no account and
+  links nothing. It neither asks nor changes the lockout after wrong passwords, which belongs to the password,
+  and it takes the security stamp of the account from the sign-in port for the session the HTTP layer makes. It
+  then looks the link up once more and ends as `Failed` when the link is gone, so a disconnect that commits
+  while the sign-in runs leaves no session behind.
 - `GoogleSignUpService` finishes a sign-up with Google: it makes the account once the visitor accepts the two
   documents. Who signs up reaches it from the caller, which kept what Google said for the browser; nothing of
   it comes from a request body. Its checks run in this order, and the first that fails ends the sign-up with

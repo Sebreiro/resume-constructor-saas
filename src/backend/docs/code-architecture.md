@@ -403,6 +403,9 @@ records the decision.
 | No link, and no account holds the address, or only one that never verified it | A sign-up with Google starts: the browser gets the cookie of a pending sign-up and goes to the page that finishes the sign-up. No account is made yet, and an unverified account is neither opened nor changed | `Callback_NewAddress_SetsThePendingSignUpCookieAndRedirectsToTheConsentPage`, `Callback_NoLinkAndAnUnverifiedAccountOfTheAddress_StartsASignUpAndOpensNothing` |
 | A link leads to an account whose address is not verified | The product stores no such link, and the rule does not rely on that: nothing is opened. The result is `failed` | `Callback_LinkedAccountWhoseAddressIsNotVerified_OpensNothing` |
 
+- A disconnect wins over a sign-in that runs at the same moment. The use case looks the link up again after it
+  read the security stamp, and a link that is gone ends the sign-in as `failed`, so no session with the new
+  stamp outlives the link. `Callback_DisconnectCommitsDuringTheLookUp_OpensNothing` enforces it.
 - An account whose address is not verified is never opened, by a password or by Google: it belongs to nobody
   yet.
 - The lockout after wrong passwords belongs to the password. A sign-in with Google neither asks for it nor

@@ -64,7 +64,9 @@ internal sealed class GoogleSignInService : IGoogleSignInService
     /// and Google does not say that the address is verified: nothing is made. No link, and an account whose
     /// address is verified holds the address: it is neither opened nor linked, since an equal address opens
     /// nothing. Otherwise, with no account of the address or one that never verified it, a sign-up starts. The
-    /// lockout after wrong passwords is neither asked nor changed: it belongs to the password.
+    /// lockout after wrong passwords is neither asked nor changed: it belongs to the password. The link is
+    /// looked up once more after the security stamp was read, and a sign-in whose link is gone by then fails,
+    /// so a disconnect that commits meanwhile leaves no session behind.
     /// </summary>
     /// <param name="completion">The code of the provider and the values the caller kept since the start.</param>
     /// <param name="cancellationToken">A token that cancels the call.</param>
@@ -85,14 +87,11 @@ internal sealed class GoogleSignInService : IGoogleSignInService
             return Ended(outcome: GoogleCallbackOutcome.Failed);
         }
 
-        AccountDto? linked = await _loginStore.FindByLoginAsync(
-                provider: AccountLoginProviders.Google,
-                providerKey: identity.Subject,
-                cancellationToken: cancellationToken);
+        AccountDto? linked = await FindLinkedAsync(subject: identity.Subject, cancellationToken: cancellationToken);
         if (linked is not null)
         {
             return linked.EmailVerified
-                    ? await OpenAsync(account: linked, cancellationToken: cancellationToken)
+                    ? await OpenAsync(account: linked, subject: identity.Subject, cancellationToken: cancellationToken)
                     : Ended(outcome: GoogleCallbackOutcome.Failed);
         }
 
@@ -129,12 +128,29 @@ internal sealed class GoogleSignInService : IGoogleSignInService
                 email: null);
     }
 
-    private async Task<GoogleCallbackResultDto> OpenAsync(AccountDto account, CancellationToken cancellationToken)
+    private async Task<AccountDto?> FindLinkedAsync(string subject, CancellationToken cancellationToken)
+    {
+        return await _loginStore.FindByLoginAsync(
+                provider: AccountLoginProviders.Google,
+                providerKey: subject,
+                cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
+    /// Opens the linked account with its security stamp. The link is looked up again after the stamp was read,
+    /// because the first look-up and a disconnect can overlap. A disconnect that commits after this look-up
+    /// renews the stamp, so it ends the session like every other one of the account.
+    /// </summary>
+    private async Task<GoogleCallbackResultDto> OpenAsync(
+            AccountDto account,
+            string subject,
+            CancellationToken cancellationToken)
     {
         string? stamp = await _signInStore.GetSecurityStampAsync(
                 accountId: account.Id,
                 cancellationToken: cancellationToken);
-        return stamp is null
+        AccountDto? stillLinked = await FindLinkedAsync(subject: subject, cancellationToken: cancellationToken);
+        return stamp is null || stillLinked?.Id != account.Id
                 ? Ended(outcome: GoogleCallbackOutcome.Failed)
                 : new GoogleCallbackResultDto(
                         outcome: GoogleCallbackOutcome.SignedIn,
