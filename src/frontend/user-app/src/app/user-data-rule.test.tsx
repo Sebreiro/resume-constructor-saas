@@ -16,6 +16,7 @@ import {
 import type { LibraryMockAnswer } from "@/api";
 import { openAppAt } from "./app-harness";
 import { queryClient } from "./query-client";
+import { router } from "./router";
 
 /**
  * The first person of this browser is Lin, whose library is empty, so its page shows {@link emptyText}. The second is
@@ -117,6 +118,17 @@ const changeToAda = async (library: LibraryMockAnswer): Promise<void> => {
 };
 
 /**
+ * Signs Ada in with the form of the sign-in page that is open.
+ *
+ * @returns A promise that settles when the form was submitted.
+ */
+const signInAsAda = async (): Promise<void> => {
+  await main.getByRole("textbox", { name: "E-mail address" }).fill(adaAddress);
+  await main.getByLabelText("Password", { exact: true }).fill("the password of Ada");
+  await main.getByRole("button", { name: "Sign in", exact: true }).click();
+};
+
+/**
  * Gives the page time to ask for the library of the second user, then answers the request of the first one, and gives
  * that late answer time to arrive.
  *
@@ -214,9 +226,7 @@ test("the late answer to the first user does not reach the one who signed in aft
   await header.getByRole("button", { name: "Sign out", exact: true }).click();
   await expect.element(titleOf("Sign in")).toBeVisible();
   await applyLibraryMock({ library: mockFilledLibrary });
-  await main.getByRole("textbox", { name: "E-mail address" }).fill(adaAddress);
-  await main.getByLabelText("Password", { exact: true }).fill("the password of Ada");
-  await main.getByRole("button", { name: "Sign in", exact: true }).click();
+  await signInAsAda();
   await header.getByRole("link", { name: "Library", exact: true }).click();
   await expect.element(titleOf("Your library")).toBeVisible();
 
@@ -224,6 +234,22 @@ test("the late answer to the first user does not reach the one who signed in aft
 
   await expectLibraryOfAda();
   expect(libraryReads()).toBe(2);
+});
+
+test("a visitor who opens the library signs in and comes back to it, and no library is asked before", async () => {
+  await applyLibraryMock({ library: mockFilledLibrary });
+  await openAppAt("/library");
+  await expect.element(titleOf("Sign in")).toBeVisible();
+  expect(router.state.location.href).toBe("/sign-in?returnTo=%2Flibrary");
+  await waitForArrival();
+  expect(libraryReads()).toBe(0);
+
+  await signInAsAda();
+
+  await expect.element(titleOf("Your library")).toBeVisible();
+  await expectLibraryOfAda();
+  expect(router.state.location.href).toBe("/library");
+  expect(libraryReads()).toBe(1);
 });
 
 test("the page of the ways to sign in shows nothing of the first account after another one is named", async () => {
