@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 using ResumeConstructor.Core.Application.Abstractions.Library;
@@ -58,6 +59,36 @@ internal sealed class JobService : IJobService
                         roleValues: roleValues),
                 answer: LibraryMapping.JobOf,
                 cancellationToken: cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<LibraryResultDto<JobDto>> EditAsync(
+            Guid accountId,
+            Guid jobId,
+            int version,
+            JobValuesDto values,
+            CancellationToken cancellationToken)
+    {
+        return Task.FromResult(result: LibraryChangeRunner.Ended<JobDto>(outcome: LibraryOutcome.Unknown));
+    }
+
+    /// <inheritdoc />
+    public Task<LibraryResultDto<JobDto>> DeleteAsync(
+            Guid accountId,
+            Guid jobId,
+            int version,
+            CancellationToken cancellationToken)
+    {
+        return Task.FromResult(result: LibraryChangeRunner.Ended<JobDto>(outcome: LibraryOutcome.Unknown));
+    }
+
+    /// <inheritdoc />
+    public Task<LibraryResultDto<JobDto>> ReorderAsync(
+            Guid accountId,
+            IReadOnlyList<Guid> ids,
+            CancellationToken cancellationToken)
+    {
+        return Task.FromResult(result: LibraryChangeRunner.Ended<JobDto>(outcome: LibraryOutcome.Unknown));
     }
 
     private readonly LibraryChangeRunner _runner;

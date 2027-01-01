@@ -20,6 +20,8 @@ internal static class LibraryRegistration
         services.AddScoped<ILibraryService, LibraryService>();
         services.AddScoped<IContactService, ContactService>();
         services.AddScoped<IJobService, JobService>();
+        services.AddScoped<IRoleService, RoleService>();
+        services.AddScoped<IBulletService, BulletService>();
         return services;
     }
 }
