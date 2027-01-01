@@ -196,7 +196,8 @@ public sealed class PasswordWayInTests
     /// The route is under the limit of the route that uses a reset link, per client address, because it costs
     /// one password hash. On a host where that number is two requests, the first request adds the password, the
     /// second is answered by the route, and the third gets 429 as a problem body with the code
-    /// <c>RateLimited</c> and a <c>Retry-After</c> header.
+    /// <c>RateLimited</c> and a <c>Retry-After</c> header. The two routes take one limit and count together:
+    /// the use of a reset link by the same client is then over the limit too.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -213,11 +214,13 @@ public sealed class PasswordWayInTests
         Answer first = await SetPasswordAsync(client: client, password: NewPassword);
         Answer second = await SetPasswordAsync(client: client, password: NewPassword);
         Answer third = await SetPasswordAsync(client: client, password: NewPassword);
+        Answer reset = await UseAResetLinkAsync(client: client);
 
         first.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
         ShouldBeProblem(answer: second, statusCode: HttpStatusCode.Conflict, code: "PasswordAlreadySet");
         ShouldBeProblem(answer: third, statusCode: HttpStatusCode.TooManyRequests, code: "RateLimited");
         third.HeaderNames.Contains(value: RetryAfterHeader, comparer: StringComparer.OrdinalIgnoreCase).ShouldBeTrue();
+        ShouldBeProblem(answer: reset, statusCode: HttpStatusCode.TooManyRequests, code: "RateLimited");
     }
 
     /// <summary>
@@ -238,10 +241,209 @@ public sealed class PasswordWayInTests
         await ShouldHaveNoMailAsync(factory: factory);
     }
 
+    /// <summary>
+    /// An account that has a password and a Google link removes the password: the answer is 204 with no body,
+    /// and the account has no password hash. A sign-in with the removed password is then answered exactly as a
+    /// sign-in with a wrong password was before: the same status, code, media type, body apart from the trace
+    /// id, and answer headers. The sign-in with Google still opens the account.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostRemovePassword_AccountWithBothWays_Returns204AndThePasswordNoLongerSignsIn()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = GoogleFlow.CreateClient(factory: factory);
+        using HttpClient other = GoogleFlow.CreateClient(factory: factory);
+        await SignInWithGoogleAsync(factory: factory, client: client);
+        Answer added = await SetPasswordAsync(client: client, password: NewPassword);
+        Answer wrong = await SignInWithPasswordAsync(client: other, password: WrongPassword);
+
+        Answer answer = await RemovePasswordAsync(client: client);
+        Answer removed = await SignInWithPasswordAsync(client: other, password: NewPassword);
+        await GoogleSignInAsync(client: other);
+
+        added.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+        answer.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+        answer.Text.ShouldBeEmpty();
+        (await ReadAccountAsync(factory: factory)).PasswordHash.ShouldBeNull();
+        ShouldBeProblem(answer: wrong, statusCode: HttpStatusCode.Unauthorized, code: "InvalidCredentials");
+        removed.StatusCode.ShouldBe(expected: wrong.StatusCode);
+        removed.MediaType.ShouldBe(expected: wrong.MediaType);
+        removed.BodyWithoutTheTraceId().ShouldBe(expected: wrong.BodyWithoutTheTraceId());
+        removed.HeaderNames.ShouldBe(expected: wrong.HeaderNames);
+        removed.SetCookies.ShouldBeEmpty();
+        (await GoogleFlow.SignedInEmailAsync(client: other)).ShouldBe(expected: Email);
+    }
+
+    /// <summary>
+    /// The password of an account that has no Google link is its last way in and is not removed: the answer is
+    /// 409 as a problem body with the code <c>LastSignInMethod</c>, it sets no cookie, the stored password hash
+    /// and security stamp are the ones the account had, and the password still signs in.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostRemovePassword_PasswordIsTheLastWayIn_Returns409LastSignInMethodAndChangesNothing()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = GoogleFlow.CreateClient(factory: factory);
+        using HttpClient other = GoogleFlow.CreateClient(factory: factory);
+        _ = await TestAccounts.CreateVerifiedAsync(factory: factory, client: client, email: Email);
+        await TestAccounts.SignInAsync(client: client, email: Email);
+        StoredAccount before = await ReadAccountAsync(factory: factory);
+
+        Answer answer = await RemovePasswordAsync(client: client);
+        Answer signIn = await SignInWithPasswordAsync(client: other, password: TestAccounts.Password);
+
+        ShouldBeProblem(answer: answer, statusCode: HttpStatusCode.Conflict, code: "LastSignInMethod");
+        answer.SetCookies.ShouldBeEmpty();
+        StoredAccount after = await ReadAccountAsync(factory: factory);
+        after.PasswordHash.ShouldNotBeNullOrWhiteSpace();
+        ShouldBeUnchanged(after: after, before: before);
+        signIn.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+    }
+
+    /// <summary>
+    /// Removing the password of an account that has none changes nothing, and the state that was asked for
+    /// holds already: the answer is 204 with no body and sets no cookie, the account keeps its security stamp,
+    /// and another browser of the account is still signed in.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostRemovePassword_AccountWithoutAPassword_Returns204AndChangesNothing()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = GoogleFlow.CreateClient(factory: factory);
+        using HttpClient other = GoogleFlow.CreateClient(factory: factory);
+        await SignInWithGoogleAsync(factory: factory, client: client);
+        await GoogleSignInAsync(client: other);
+        StoredAccount before = await ReadAccountAsync(factory: factory);
+
+        Answer answer = await RemovePasswordAsync(client: client);
+
+        answer.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+        answer.Text.ShouldBeEmpty();
+        answer.SetCookies.ShouldBeEmpty();
+        StoredAccount after = await ReadAccountAsync(factory: factory);
+        after.PasswordHash.ShouldBeNull();
+        ShouldBeUnchanged(after: after, before: before);
+        (await GoogleFlow.SignedInEmailAsync(client: other)).ShouldBe(expected: Email);
+        (await GoogleFlow.SignedInEmailAsync(client: client)).ShouldBe(expected: Email);
+    }
+
+    /// <summary>
+    /// A call without a session gets 401 as a problem body with the code <c>NotSignedIn</c> and sets no cookie.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostRemovePassword_WithoutASession_Returns401NotSignedIn()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = GoogleFlow.CreateClient(factory: factory);
+
+        Answer answer = await RemovePasswordAsync(client: client);
+
+        ShouldBeProblem(answer: answer, statusCode: HttpStatusCode.Unauthorized, code: "NotSignedIn");
+        answer.SetCookies.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// The session of an account whose row was removed is ended: the call gets 401 as a problem body with the
+    /// code <c>NotSignedIn</c>, and the answer deletes the session cookie.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostRemovePassword_AccountGone_Returns401AndDeletesTheCookie()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = GoogleFlow.CreateClient(factory: factory);
+        await SignInWithGoogleAsync(factory: factory, client: client);
+        await RemoveAccountAsync(factory: factory);
+
+        Answer answer = await RemovePasswordAsync(client: client);
+
+        ShouldBeProblem(answer: answer, statusCode: HttpStatusCode.Unauthorized, code: "NotSignedIn");
+        ShouldDeleteTheSessionCookie(answer: answer);
+    }
+
+    /// <summary>
+    /// The request header check comes before the session is looked at: a call without the header and without a
+    /// session gets 400 with the code <c>RequestHeaderMissing</c>, not 401. The same call with the header gets
+    /// 401, so the 400 is the answer of the header check.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostRemovePassword_WithoutTheRequestHeader_Returns400RequestHeaderMissing()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient withTheHeader = GoogleFlow.CreateClient(factory: factory);
+        using HttpClient withoutTheHeader = GoogleFlow.CreateClient(factory: factory);
+        withoutTheHeader.DefaultRequestHeaders.Remove(name: ApiHeaders.Request).ShouldBeTrue();
+
+        Answer refused = await RemovePasswordAsync(client: withoutTheHeader);
+        Answer notSignedIn = await RemovePasswordAsync(client: withTheHeader);
+
+        ShouldBeProblem(answer: refused, statusCode: HttpStatusCode.BadRequest, code: "RequestHeaderMissing");
+        ShouldBeProblem(answer: notSignedIn, statusCode: HttpStatusCode.Unauthorized, code: "NotSignedIn");
+    }
+
+    /// <summary>
+    /// A removed password can be added again with another value. The browser that made the changes stays signed
+    /// in through all of them, because each answer gave it the session cookie again. Afterwards the second
+    /// password signs in and the first, which was removed, does not.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostRemovePassword_ThenSetPassword_Works()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = GoogleFlow.CreateClient(factory: factory);
+        using HttpClient other = GoogleFlow.CreateClient(factory: factory);
+        await SignInWithGoogleAsync(factory: factory, client: client);
+
+        Answer added = await SetPasswordAsync(client: client, password: NewPassword);
+        Answer removed = await RemovePasswordAsync(client: client);
+        Answer addedAgain = await SetPasswordAsync(client: client, password: ThirdPassword);
+        Answer withTheFirst = await SignInWithPasswordAsync(client: other, password: NewPassword);
+        Answer withTheSecond = await SignInWithPasswordAsync(client: other, password: ThirdPassword);
+
+        added.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+        removed.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+        addedAgain.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+        ShouldBeProblem(answer: withTheFirst, statusCode: HttpStatusCode.Unauthorized, code: "InvalidCredentials");
+        withTheSecond.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+    }
+
+    /// <summary>
+    /// No change of the password as a way in sends a notice. After a password was added, removed and added
+    /// again, the host stores no mail stamp and no row of the e-mail queue, and its mail folder holds no e-mail.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostWayInChange_AnyChange_QueuesNoMail()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = GoogleFlow.CreateClient(factory: factory);
+        await SignInWithGoogleAsync(factory: factory, client: client);
+
+        Answer added = await SetPasswordAsync(client: client, password: NewPassword);
+        Answer removed = await RemovePasswordAsync(client: client);
+        Answer addedAgain = await SetPasswordAsync(client: client, password: ThirdPassword);
+
+        added.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+        removed.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+        addedAgain.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+        await ShouldHaveNoMailAsync(factory: factory);
+    }
+
     private const string Email = "ada.lovelace@example.test";
     private const string Subject = "google-subject-of-ada";
     private const string NewPassword = "Another-Password-No-002";
+    private const string ThirdPassword = "A-Third-Password-No-003";
+    private const string WrongPassword = "Not-The-Password-No-004";
     private const string PasswordWithSpaces = "  Spaces-Are-Kept-No-005  ";
+    private const string NoLinkToken = "no-token";
+    private const string IdFormat = "D";
+    private const string TraceIdMember = "traceId";
     private const string EmailMember = "email";
     private const string PasswordMember = "password";
     private const string NewPasswordMember = "newPassword";
@@ -307,6 +509,11 @@ public sealed class PasswordWayInTests
     private static async Task SignInWithGoogleAsync(WebApplicationFactory<Program> factory, HttpClient client)
     {
         _ = await GoogleFlow.AddLinkedAccountAsync(factory: factory, email: Email, subject: Subject);
+        await GoogleSignInAsync(client: client);
+    }
+
+    private static async Task GoogleSignInAsync(HttpClient client)
+    {
         using HttpResponseMessage callback = await GoogleFlow.SignInAsync(
                 client: client,
                 email: Email,
@@ -321,6 +528,22 @@ public sealed class PasswordWayInTests
                 client: client,
                 route: ApiRoutes.AccountSetPassword,
                 body: new JsonObject { [NewPasswordMember] = password });
+    }
+
+    private static async Task<Answer> RemovePasswordAsync(HttpClient client)
+    {
+        return await PostAsync(client: client, route: ApiRoutes.AccountRemovePassword, body: null);
+    }
+
+    private static async Task<Answer> UseAResetLinkAsync(HttpClient client)
+    {
+        var link = new JsonObject
+        {
+            ["accountId"] = Guid.NewGuid().ToString(format: IdFormat),
+            ["token"] = NoLinkToken,
+            [NewPasswordMember] = NewPassword,
+        };
+        return await PostAsync(client: client, route: ApiRoutes.AccountResetPassword, body: link);
     }
 
     private static async Task<Answer> SignInWithPasswordAsync(HttpClient client, string password)
@@ -412,6 +635,13 @@ public sealed class PasswordWayInTests
             var body = JsonNode.Parse(json: Text);
             body.ShouldNotBeNull();
             return body.AsObject();
+        }
+
+        internal string BodyWithoutTheTraceId()
+        {
+            JsonObject body = Body();
+            body.Remove(propertyName: TraceIdMember).ShouldBeTrue();
+            return body.ToJsonString();
         }
 
         internal string[] FieldErrors()
