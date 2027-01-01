@@ -70,6 +70,18 @@ imports only that file.
     look until the page is gone, and is at rest again when the browser shows the page again from its history. A
     page sends one request at a time: while the start runs the controls of the password form wait, and while the
     password form sends the Google button waits. The consent box of the sign-up form is not needed for a press.
+  - The result of a trip to Google comes back in the address of the page, in the search value `google`, which the
+    callback of the server writes. `google-result.ts` holds the six result codes, the codes each page shows, and
+    the text key and the look of each code. The route of the callback is outside the published contract, so the
+    list is kept by hand and holds the same names as the contract project of the backend. The value is only
+    compared with the fixed names and never shown. The sign-in page shows four of the codes in its page notice
+    (`google-notice.tsx`), between the title and the form: a cancel at the provider in a status element with the
+    muted dot, and a failed sign-in, an address Google does not call verified and an account that exists and is
+    not connected each as an alert. The notice is written after the page is on the screen, moves no focus, and
+    stays until the page is left. When it has read the value, the route removes the value from the address with a
+    replacing move that keeps the return address, so a reload and "Back" do not show the text again. A value that
+    is no code of the page shows nothing and is removed the same way. A signed-in user is moved on by the guard
+    of the page and sees no result text.
   - `link-fragment.ts` reads the account id and the token of an e-mail link from the fragment of the address,
     after `#`, and removes the fragment from the address at once, with a replacing move, so the token is in no
     address the address bar or "Back" shows. The history list of the browser has by then recorded the address the
@@ -144,7 +156,9 @@ imports only that file.
     that answers the page of the local stand-in for Google sign-in (`passStandIn`): it waits for the page by its
     title, types the address, sets the box of the verified address and the subject when the test gives them, and
     presses "Continue" or "Cancel". The texts of that page and the start of its path are constants of the file
-    (`standInPage`), as is the name of the Google button (`continueWithGoogle`).
+    (`standInPage`), as is the name of the Google button (`continueWithGoogle`). The step of a whole trip
+    (`continueWithGoogleAs`) presses that button in the main part of the page and answers the stand-in, and the
+    texts the sign-in page shows after a trip that signed nobody in are constants too (`googleResultTexts`).
   - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
     `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link,
     and what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the
@@ -152,8 +166,12 @@ imports only that file.
     page), `password-reset.spec.ts` (the reset link of the caught e-mail, the new password, a link that works
     once, and the reset that ends the sessions of the account), `google-start.spec.ts` (a press on "Continue with
     Google" on the sign-in page and on the sign-up page opens the page of the stand-in under the app's own
-    origin, with no request to another origin), `keyboard.spec.ts` (the pages with the keyboard alone: the tab
-    order and where focus goes) and `foreign-origin-guard.spec.ts` (the guard of `fixtures.ts` itself).
+    origin, with no request to another origin), `google-sign-in.spec.ts` (the trips to Google that sign nobody
+    in: a Google sign-in with the address of an existing account does not open the account, and the password
+    still does; an address Google does not call verified makes no account; a cancel shows its notice; a reload
+    does not show a result again; and the return address survives a refused trip), `keyboard.spec.ts` (the pages
+    with the keyboard alone: the tab order and where focus goes) and `foreign-origin-guard.spec.ts` (the guard of
+    `fixtures.ts` itself).
   - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a
     setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the
     test leaves the link stops out of the tab order it expects, and its report carries the annotation "Tab stops
