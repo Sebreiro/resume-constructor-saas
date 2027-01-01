@@ -68,13 +68,7 @@ export type AccountPendingSignUpMock = "pending" | "none" | "loading" | "failed"
  * that wants the refusal of the server names it as the answer of the call.
  */
 export type AccountWaysInMock =
-  | "password-only"
-  | "google-only"
-  | "both"
-  | "loading"
-  | "failed"
-  | "offline"
-  | "invalid-response";
+  "password-only" | "google-only" | "both" | "loading" | "failed" | "offline" | "invalid-response";
 
 /**
  * For component tests only. What one account call answers.
