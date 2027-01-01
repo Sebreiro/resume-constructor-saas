@@ -391,6 +391,60 @@ public sealed class LibrarySaveTests : IAsyncDisposable
         await ShouldHoldAsync(accountId: accountId, companies: ["First Ltd"], changes: 1);
     }
 
+    /// <summary>
+    /// A revision that somebody raises or lowers by hand, and a counter that somebody deletes, are not saved: the save
+    /// throws, also under an action and beside a real change. So every revision has its change, and the order of the
+    /// changes has no gap.
+    /// </summary>
+    /// <param name="revision">The revision to set, where 1 is stored, or nothing for a counter that is deleted.</param>
+    /// <param name="hasAction">Whether the context has an action and a real change.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(2, false)]
+    [InlineData(0, true)]
+    [InlineData(0, false)]
+    [InlineData(null, true)]
+    [InlineData(null, false)]
+    public async Task SaveChanges_CounterChangedByHand_Throws(int? revision, bool hasAction)
+    {
+        Guid accountId = await AddAccountAsync();
+        await AddJobAsync(accountId: accountId, company: "First Ltd");
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        LibraryCounter counter = await context.Set<LibraryCounter>().SingleAsync(cancellationToken: Token);
+        if (revision is int number)
+        {
+            context.Entry(entity: counter).Property(propertyExpression: row => row.Revision).CurrentValue = number;
+        }
+        else
+        {
+            context.Remove(entity: counter);
+        }
+
+        if (hasAction)
+        {
+            await ChangeTheJobAsync(context: context);
+        }
+
+        await ShouldBeRefusedAsync(context: context, isAsync: true, kind: nameof(LibraryCounter));
+        await ShouldHoldAsync(accountId: accountId, companies: ["First Ltd"], changes: 1);
+    }
+
+    /// <summary>A new counter starts at zero: one that somebody raised before its first save is not stored.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SaveChanges_NewCounterRaisedByHand_Throws()
+    {
+        Guid accountId = await AddAccountAsync();
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        var counter = new LibraryCounter(accountId: accountId);
+        counter.RaiseRevision();
+        context.Add(entity: counter);
+
+        await ShouldBeRefusedAsync(context: context, isAsync: true, kind: nameof(LibraryCounter));
+        (await CountRowsOfEveryoneAsync()).ShouldBe(expected: 0);
+    }
+
     /// <summary>An action counts for one save, and a second one before that save throws.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]

@@ -272,8 +272,8 @@ public sealed class OwnedSaveTests
     }
 
     /// <summary>
-    /// The revision of a library is checked at the save: of two contexts that read the same revision, the second one
-    /// to save is refused, and the revision was raised once.
+    /// The revision of a library is checked at the save: of two contexts that read the same revision and add a contact,
+    /// the second one to save is refused, and the revision was raised once.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -284,15 +284,41 @@ public sealed class OwnedSaveTests
         await AddAsync(factory: factory, accountId: own, rows: new LibraryCounter(accountId: own));
         await using ResumeDbContext first = await OpenAsync(factory: factory, accountId: own);
         await using ResumeDbContext second = await OpenAsync(factory: factory, accountId: own);
-        (await first.Set<LibraryCounter>().SingleAsync(cancellationToken: Token)).RaiseRevision();
-        (await second.Set<LibraryCounter>().SingleAsync(cancellationToken: Token)).RaiseRevision();
+        await first.Set<LibraryCounter>().LoadAsync(cancellationToken: Token);
+        await second.Set<LibraryCounter>().LoadAsync(cancellationToken: Token);
+        first.Add(entity: NewContact(accountId: own));
+        second.Add(entity: NewContact(accountId: own));
 
         await SaveAsync(context: first, isAsync: true);
-        _ = await Should.ThrowAsync<DbUpdateConcurrencyException>(
-                actual: () => SaveAsync(context: second, isAsync: true));
+        _ = await Should.ThrowAsync<DbUpdateException>(actual: () => SaveAsync(context: second, isAsync: true));
 
         await using ResumeDbContext reading = await OpenAsync(factory: factory, accountId: own);
         (await reading.Set<LibraryCounter>().SingleAsync(cancellationToken: Token)).Revision.ShouldBe(expected: 1);
+        (await reading.Set<Contact>().CountAsync(cancellationToken: Token)).ShouldBe(expected: 1);
+    }
+
+    /// <summary>
+    /// The mapping of the counter alone refuses a revision that another save raised meanwhile, without the help of the
+    /// number of the change, which the database stores once as well. The two saves are made by contexts without the
+    /// guards of the product, which lets nobody raise a counter by hand.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SaveChanges_CounterAloneRaisedMeanwhile_IsRefusedByItsMapping()
+    {
+        await using var factory = new ResumeApiFactory();
+        (Guid own, Guid _) = await AddAccountsAsync(factory: factory);
+        await AddAsync(factory: factory, accountId: own, rows: new LibraryCounter(accountId: own));
+        DatabaseFile file = factory.Services.GetRequiredService<DatabaseFile>();
+        await using var first = new UnguardedContext(file: file);
+        await using var second = new UnguardedContext(file: file);
+        (await first.Set<LibraryCounter>().SingleAsync(cancellationToken: Token)).RaiseRevision();
+        (await second.Set<LibraryCounter>().SingleAsync(cancellationToken: Token)).RaiseRevision();
+
+        await first.SaveChangesAsync(cancellationToken: Token);
+
+        _ = await Should.ThrowAsync<DbUpdateConcurrencyException>(
+                actual: () => second.SaveChangesAsync(cancellationToken: Token));
     }
 
     private const string ThirdEmail = "grace.hopper@example.test";

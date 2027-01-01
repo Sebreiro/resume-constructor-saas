@@ -176,10 +176,10 @@ hosted services and of health checks.
   [decision record 0009](../../../docs/decisions/0009-library-items-and-the-change-log.md) states. Both forms of the save
   of `ResumeDbContext` run `ChangeCapture` after `OwnerCheck`. It raises the revision of the library and adds one change
   with one entry for each item that was touched. It throws, and nothing is stored, when nobody named an action with
-  `BeginChange`, when the context does not hold the counter of the library, and when the save brings, changes or deletes
-  a row of the log. So a context whose save failed cannot be saved again. `ChangeLogTests` and `LibrarySaveTests` in the
-  integration tests enforce this. [User data](../../../docs/user-data.md#recording-a-change) says how a new kind is
-  recorded.
+  `BeginChange`, when the context does not hold the counter of the library, when the save brings, changes or deletes
+  a row of the log, and when other code changed the revision of the counter or deletes the counter. So a context whose
+  save failed cannot be saved again. `ChangeLogTests` and `LibrarySaveTests` in the integration tests enforce this.
+  [User data](../../../docs/user-data.md#recording-a-change) says how a new kind is recorded.
 - `LibraryStore` is a singleton that opens one context for each call, and one for each try of a change. A try looks for
   the account, reads the counter and then the items, runs the change of the caller, and saves. The counter comes first,
   so a save between the two reads is noticed. A change that is refused or that changes nothing is not saved. When the

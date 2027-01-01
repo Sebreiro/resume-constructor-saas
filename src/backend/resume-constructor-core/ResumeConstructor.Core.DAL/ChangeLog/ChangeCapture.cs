@@ -19,19 +19,21 @@ internal static class ChangeCapture
     /// Adds the record of what a context is about to save: the revision is raised by one, and a change with that
     /// number gets one entry for each new, changed or deleted row that is recorded. A save that changes no recorded
     /// row gets no record. A row of the log that is in the save already, before the record is made, was made by
-    /// somebody else or is left from a save that failed, so it is refused. The messages name the kind of a row and no
-    /// content.
+    /// somebody else or is left from a save that failed, so it is refused. So is a counter whose revision somebody
+    /// else changed, or that is deleted: each revision is the number of one change. The messages name the kind of a row
+    /// and no content.
     /// </summary>
     /// <param name="changes">The change tracker of the context, after the changes were detected.</param>
     /// <param name="ownerId">The id of the account the context was opened for, or nothing.</param>
     /// <param name="stamp">What the change says about itself, or nothing when nobody named an action.</param>
     /// <exception cref="InvalidOperationException">
-    /// The save has a row of the log already, or a recorded row changes and nobody named an action, or the context
-    /// does not hold the counter of the library.
+    /// The save has a row of the log already, or it changes or deletes the counter of the library by itself, or a
+    /// recorded row changes and nobody named an action, or the context does not hold the counter of the library.
     /// </exception>
     internal static void Run(ChangeTracker changes, Guid? ownerId, ChangeStamp? stamp)
     {
         RefuseRowsOfTheLog(changes: changes);
+        RefuseCounterChangedByHand(changes: changes);
         EntityEntry[] rows = [.. changes.Entries().Where(predicate: IsRecordedChange)];
         if (rows.Length == 0)
         {
@@ -62,6 +64,26 @@ internal static class ChangeCapture
                     message: $"A {row.Metadata.ClrType.Name} of the change log is made only by the save that it "
                             + "records, and it never changes. Nothing was saved.");
         }
+    }
+
+    private static void RefuseCounterChangedByHand(ChangeTracker changes)
+    {
+        if (changes.Entries<LibraryCounter>().Any(predicate: IsChangedByHand))
+        {
+            throw new InvalidOperationException(
+                    message: $"A {nameof(LibraryCounter)} is raised only by the save that records a change, and it is "
+                            + "never deleted. Nothing was saved.");
+        }
+    }
+
+    /// <summary>
+    /// Tells whether a counter is deleted or has another revision than the stored one, which is zero for a new counter.
+    /// </summary>
+    private static bool IsChangedByHand(EntityEntry<LibraryCounter> counter)
+    {
+        PropertyEntry<LibraryCounter, int> revision = counter.Property(propertyExpression: row => row.Revision);
+        int stored = counter.State is EntityState.Added ? 0 : revision.OriginalValue;
+        return counter.State is EntityState.Deleted || revision.CurrentValue != stored;
     }
 
     private static bool IsRecordedChange(EntityEntry row)
