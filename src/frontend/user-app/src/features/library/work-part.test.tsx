@@ -253,15 +253,10 @@ test("closes the question of a job that another read removed, with focus on the 
 
 test("each job is a card of its own, 16 pixels apart, with the add button under the last one", async () => {
   await renderLibraryScreen({ library: { ...mockFilledLibrary, jobs: [works, labs] } });
-  const boxOf = (name: string): DOMRect =>
-    page.getByRole("group", { name, exact: true }).element().getBoundingClientRect();
-  const [first, second] = [boxOf("Example Works"), boxOf("Sample Labs")];
+  const cardOf = (name: string) => page.getByRole("group", { name, exact: true });
+  const column = [workHeading, cardOf("Example Works"), cardOf("Sample Labs"), addButton];
 
-  const gaps = [
-    first.top - workHeading.element().getBoundingClientRect().bottom,
-    second.top - first.bottom,
-    addButton.element().getBoundingClientRect().top - second.bottom,
-  ];
+  const boxes = column.map((part) => part.element().getBoundingClientRect());
 
-  expect(gaps.map(Math.round)).toEqual([16, 16, 16]);
+  expect(boxes.slice(1).map(({ top }, index) => Math.round(top - (boxes[index]?.bottom ?? 0)))).toEqual([16, 16, 16]);
 });

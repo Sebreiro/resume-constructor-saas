@@ -64,9 +64,6 @@ const isSameJob = (values: JobFormValues, job: JobResponseDto | undefined): bool
   return values.company === company && values.description === description;
 };
 
-const isEmptyJob = (values: NewJobFormValues): boolean =>
-  isSameJob(values, undefined) && areSameRoleValues(values.role, newJobFormValues().role);
-
 /**
  * The form of a stored job: the company and the description. Its roles are items of their own and stay as they are.
  *
@@ -92,8 +89,8 @@ export const JobForm = ({ page, part, job }: JobFormProps) => {
     savedText: (stored) => <JobText job={stored} />,
     check: checkJob,
     errorText: (field, error) => fieldErrorText(field, error),
-    save: (values, version = job.version) => editJob({ jobId: job.id, data: { version, ...toJobRequest(values) } }),
     savedPlace: () => part,
+    save: (values, version = job.version) => editJob({ jobId: job.id, data: { version, ...toJobRequest(values) } }),
   });
 
   return (
@@ -102,6 +99,9 @@ export const JobForm = ({ page, part, job }: JobFormProps) => {
     </ItemForm>
   );
 };
+
+const isEmptyJob = (values: NewJobFormValues): boolean =>
+  isSameJob(values, undefined) && areSameRoleValues(values.role, newJobFormValues().role);
 
 /**
  * The form of a new job: its company, its description and its first role, which are saved in one step, because a job

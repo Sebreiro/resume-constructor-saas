@@ -1,16 +1,13 @@
 import type { RoleResponseDto } from "@/api";
 import { useDateTexts } from "./date-texts";
 import { ItemHeading } from "./item-heading";
-import type { LibraryPage } from "./use-item-save";
+import type { PagePartProps } from "./use-item-save";
 import styles from "./work-part.module.css";
 
 /**
  * The props of {@link RoleItem}.
  */
-export interface RoleItemProps {
-  /** The library page. */
-  readonly page: LibraryPage;
-
+export interface RoleItemProps extends PagePartProps {
   /** The stored role. */
   readonly role: RoleResponseDto;
 }

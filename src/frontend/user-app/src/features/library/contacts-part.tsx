@@ -4,18 +4,9 @@ import { AddItem } from "./add-item";
 import { ContactForm, ContactItem } from "./contact-item";
 import { useContactName } from "./contact-kinds";
 import styles from "./item-card.module.css";
-
 import { useItemOrder } from "./use-item-order";
-import type { LibraryPage } from "./use-item-save";
+import type { PagePartProps } from "./use-item-save";
 import type { OpenPart } from "./use-open-part";
-
-/**
- * The props of {@link ContactsPart}.
- */
-export interface ContactsPartProps {
-  /** The library page. */
-  readonly page: LibraryPage;
-}
 
 const addContact: OpenPart = { spot: "add", kind: "contact" };
 
@@ -26,7 +17,7 @@ const addContact: OpenPart = { spot: "add", kind: "contact" };
  * @param props - The page.
  * @returns The list, and the button or the form.
  */
-export const ContactsPart = ({ page }: ContactsPartProps) => {
+export const ContactsPart = ({ page }: PagePartProps) => {
   const { t } = useTranslation("library");
   const nameOf = useContactName();
   const orderContacts = useOrderContacts();

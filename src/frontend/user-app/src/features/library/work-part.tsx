@@ -4,16 +4,8 @@ import { AddItem } from "./add-item";
 import { JobCard } from "./job-card";
 import { NewJobForm } from "./job-form";
 import { useItemOrder } from "./use-item-order";
-import type { LibraryPage } from "./use-item-save";
+import type { PagePartProps } from "./use-item-save";
 import type { OpenPart } from "./use-open-part";
-
-/**
- * The props of {@link WorkPart}.
- */
-export interface WorkPartProps {
-  /** The library page. */
-  readonly page: LibraryPage;
-}
 
 const addJob: OpenPart = { spot: "add", kind: "job" };
 
@@ -24,7 +16,7 @@ const addJob: OpenPart = { spot: "add", kind: "job" };
  * @param props - The page.
  * @returns The cards, and the button or the form.
  */
-export const WorkPart = ({ page }: WorkPartProps) => {
+export const WorkPart = ({ page }: PagePartProps) => {
   const { t } = useTranslation("library");
   const orderJobs = useOrderJobs();
   const { items: jobs, movesOf } = useItemOrder({

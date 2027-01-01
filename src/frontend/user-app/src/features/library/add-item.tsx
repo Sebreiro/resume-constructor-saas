@@ -44,9 +44,9 @@ export const AddItem = ({ page, part, text, children, isInCard = false }: AddIte
   return (
     <div className={isInCard ? undefined : styles["add"]}>
       <PageButton
-        {...look}
         page={page}
         place={part}
+        {...look}
         onPress={() => {
           openPart.open(part);
         }}

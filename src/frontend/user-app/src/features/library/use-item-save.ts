@@ -50,12 +50,17 @@ export interface LibraryPage {
 }
 
 /**
- * What every form and every question of the page is given.
+ * What every part of the page is given.
  */
-export interface OpenItemProps {
+export interface PagePartProps {
   /** The library page. */
   readonly page: LibraryPage;
+}
 
+/**
+ * What every form and every question of the page is given.
+ */
+export interface OpenItemProps extends PagePartProps {
   /** The form or the question, by the name of the button that opened it. */
   readonly part: OpenPart;
 }
