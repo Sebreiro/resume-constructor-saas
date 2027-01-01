@@ -298,7 +298,7 @@ The evidence files are in `.gsd/tdd-evidence/03-08/` of the worktree, which git 
 
 | Check | Result |
 |-------|--------|
-| Worktree branch and base | Passed: branch `worktree-agent-a083118fb49519209`, base `3d79468` |
+| Branch and base of this run's working copy | Passed: its own branch, base `3d79468` |
 | `dotnet build ResumeConstructor.Core.slnx -c Release` (after each set of changes, four times) | Succeeded each time, 0 warnings, 0 errors |
 | Task 1 RED run | Exit code 2, 20 of 48 failed, as intended |
 | Task 1 verify: `*GoogleStartRuleTests` `*StandInProviderTests` `*HostProcessTests` `*HostSettingsTests` `*SessionStartupTests` `*MailSettingsTests` `*LocalMailCatcherTests` `*DatabaseStartupTests` | Exit code 0, 111 passed, 0 failed |
@@ -433,13 +433,12 @@ None.
 - **Plan 23** adds the secret log tests of the Google flows: the two request lines of the start hold no query
   and no secret.
 - **Plan 25** writes the README: see the second item of "For the owner".
-- The entry for the defect register, to be run once after the wave is merged:
-
-  ```bash
-  node .claude/gsd-core/bin/gsd-tools.cjs windows append --kind deviation --phase 03 \
-    --file "src/backend/resume-constructor-core/ResumeConstructor.Core.IntegrationTests/Google/IdentityProviderTests.cs" \
-    --description "Plan 03-08: six tests outside the plan's files count every request line or adapter warning of a host and fail since the warm-up loads the provider configuration at the start"
-  ```
+- The entry for the defect register, to be added once after the wave is merged, with the `windows append`
+  command of the planning tool:
+  - kind: `deviation`; phase: `03`
+  - file: `src/backend/resume-constructor-core/ResumeConstructor.Core.IntegrationTests/Google/IdentityProviderTests.cs`
+  - description: "Plan 03-08: six tests outside the plan's files count every request line or adapter warning of
+    a host and fail since the warm-up loads the provider configuration at the start"
 
 ## Threat Flags
 
@@ -450,3 +449,11 @@ None.
 ## Known Stubs
 
 None.
+
+## Self-Check: PASSED
+
+- The five created source files and this summary exist.
+- The commits `46840a6`, `8abcf75`, `504b2f2` and `f9c07ea` are ancestors of the head of the branch; the count
+  from the base to `f9c07ea` is 4.
+- Every file changed since the base, except this summary, is in the plan's list.
+- The six red tests of "Open issue" are open; the self-check covers the claims of this summary, not them.
