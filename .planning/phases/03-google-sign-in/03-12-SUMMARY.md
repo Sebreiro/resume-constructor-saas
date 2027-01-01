@@ -112,7 +112,7 @@ coverage:
         ref: "src/features/account/google-block.test.tsx#a return path of another site is sent as it is"
         status: pass
       - kind: automated_ui
-        ref: "src/api/account-calls.test.ts#the Google start sends the purpose and the return path, with the header of a changing request"
+        ref: "src/api/account-calls.test.ts#the Google start sends %s, with the request header of the transport"
         status: pass
       - kind: e2e
         ref: "e2e/google-start.spec.ts#on the sign-in page, the button opens the page of the stand-in under the app's own origin"
@@ -129,7 +129,7 @@ coverage:
         ref: "src/features/account/google-block.test.tsx#/sign-up: the app leaves for the answered address once, and the waiting look stays"
         status: pass
       - kind: automated_ui
-        ref: "src/api/account-calls.test.ts#a Google start whose answer has no address rejects with the validation error"
+        ref: "src/api/account-calls.test.ts#a Google start whose answer holds no address rejects with the validation error"
         status: pass
     human_judgment: false
   - id: D4
@@ -161,6 +161,12 @@ coverage:
         status: pass
       - kind: automated_ui
         ref: "src/features/account/google-block.test.tsx#/sign-up: a start of the kind $kind shows its text under the button, which is the retry"
+        status: pass
+      - kind: automated_ui
+        ref: "src/features/account/google-block.test.tsx#/sign-in: $name shows its text under the button"
+        status: pass
+      - kind: automated_ui
+        ref: "src/features/account/google-block.test.tsx#/sign-up: $name shows its text under the button"
         status: pass
       - kind: automated_ui
         ref: "src/api/account-mock-scenarios.test.ts#the Google start mock answers the problem code %s with the status %i"
@@ -452,3 +458,11 @@ None.
 The visitor's entry to the Google trip is in place on both pages and proved in a browser up to the page of the
 stand-in. The return from the provider (plan 11) and the tests that go on from the stand-in's page (plan 14) can
 build on the shared step.
+
+## Self-Check: PASSED
+
+- The four created files and this summary exist.
+- The five task commits (`f056467`, `f769b1d`, `3e3a6d7`, `ae47648`, `a447611`) are ancestors of the branch head;
+  `commits: 5` is the measured count from the recorded base to the last task commit.
+- Every test named in the coverage block exists under that name in its file.
+- Every changed file is in the plan's list; nothing listens on ports 5081, 5174 or the component-test port.
