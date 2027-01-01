@@ -323,7 +323,7 @@ Plans:
   4. User removes one way in while the other stays, and cannot remove the last one.
   5. A Google sign-in that carries the e-mail address of an existing account opens that account only when the
      written linking rule allows it, and never when the address of that account is not verified.
-**Plans**: 5/25 plans executed
+**Plans**: 8/25 plans executed
 
 Plans:
 **Wave 1**
@@ -334,9 +334,9 @@ Plans:
 - [x] 03-05-PLAN.md — Web app ground: the texts, the shared parts, the move to the provider and the forwarded path (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 03-06-PLAN.md — The OpenID Connect client as a new project, with its pinned package (wave 2)
-- [ ] 03-07-PLAN.md — An unverified account is never kept: the second password sign-up and the restart store (wave 2)
-- [ ] 03-22-PLAN.md — The trace id line everywhere the failed text shows (wave 2)
+- [x] 03-06-PLAN.md — The OpenID Connect client as a new project, with its pinned package (wave 2)
+- [x] 03-07-PLAN.md — An unverified account is never kept: the second password sign-up and the restart store (wave 2)
+- [x] 03-22-PLAN.md — The trace id line everywhere the failed text shows (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 03-08-PLAN.md — The start rules, the warm-up and the health check of the client (wave 3)
@@ -997,7 +997,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 |-------|----------------|--------|-----------|
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
 | 2. Accounts | 35/35 | Complete    | 2026-12-31 |
-| 3. Google sign-in | 5/25 | In Progress | - |
+| 3. Google sign-in | 8/25 | In Progress | - |
 | 4. Library core | 0/TBD | Not started | - |
 | 5. Library sections | 0/TBD | Not started | - |
 | 6. Resume selection | 0/TBD | Not started | - |
