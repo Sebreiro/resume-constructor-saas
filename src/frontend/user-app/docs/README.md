@@ -381,7 +381,7 @@ imports only that file.
 - `public-dev/`: the MSW service worker script, served only to the component tests. The dev server and the
   production build have no public folder.
 - `e2e/`: Playwright browser tests and their fixtures, run on Chromium, Firefox and WebKit. A run starts the backend
-  and the dev server itself, on ports 5081 and 5174, with a new SQLite file. `database-folder.ts` makes the temp
+  itself, builds the app and serves the build, on ports 5081 and 5174, with a new SQLite file. `database-folder.ts` makes the temp
   folder of that file and removes it when the run ends. A run also gives the backend its own mail folder, the folder
   `mail` beside the database file (`mail-folder.ts`), the app's address on port 5174 as the public address of the
   links, a poll time of 200 ms for the e-mail worker, a low password hash iteration count, no wait between two
@@ -499,17 +499,17 @@ The component tests use one fixed port. To run them in two checkouts at the same
 
 Run each command in `src/frontend/user-app/`.
 
-| Command                          | What it does                                                                                       |
-| -------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `pnpm install --frozen-lockfile` | Installs exactly the packages in the committed lockfile                                            |
-| `pnpm run browsers`              | Downloads Chromium, Firefox and WebKit with their system libraries                                 |
-| `pnpm dev`                       | Starts the dev server on port 5173; it forwards `/api/` and `/dev/google-stand-in/` to the backend |
-| `pnpm run contract:write`        | Run while the backend runs in Development: writes the published contract into `contract/api.json`  |
-| `pnpm run generate`              | Regenerates the client and mocks from `contract/`, and the MSW worker                              |
-| `pnpm run check:static`          | `pnpm check` without the component tests; the CI `static` job runs it                              |
-| `pnpm check`                     | Every check except the e2e tests, from the toolchain pins to the production bundle                 |
-| `pnpm run test:e2e`              | The e2e tests on the three engines; the run starts the backend and the dev server itself           |
-| `pnpm check:full`                | `pnpm check`, then the e2e tests on the three engines                                              |
+| Command                          | What it does                                                                                        |
+| -------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `pnpm install --frozen-lockfile` | Installs exactly the packages in the committed lockfile                                             |
+| `pnpm run browsers`              | Downloads Chromium, Firefox and WebKit with their system libraries                                  |
+| `pnpm dev`                       | Starts the dev server on port 5173; it forwards `/api/` and `/dev/google-stand-in/` to the backend  |
+| `pnpm run contract:write`        | Run while the backend runs in Development: writes the published contract into `contract/api.json`   |
+| `pnpm run generate`              | Regenerates the client and mocks from `contract/`, and the MSW worker                               |
+| `pnpm run check:static`          | `pnpm check` without the component tests; the CI `static` job runs it                               |
+| `pnpm check`                     | Every check except the e2e tests, from the toolchain pins to the production bundle                  |
+| `pnpm run test:e2e`              | The e2e tests on the three engines; the run starts the backend, builds the app and serves the build |
+| `pnpm check:full`                | `pnpm check`, then the e2e tests on the three engines                                               |
 
 `pnpm dev` needs the backend on `http://localhost:5080`: the dev server forwards every request under `/api/` to
 it, so the page calls only its own origin, `http://localhost:5173`. It forwards one more path,
@@ -520,8 +520,8 @@ The [root README](../../../../README.md) has the command that starts the backend
 while the dev server still served the mock worker can still hold that service worker: unregister it once in the
 browser's developer tools.
 
-The e2e tests do not use that backend. A run starts its own backend on port 5081 and its own dev server on port
-5174, with a new SQLite file in a temp folder of its own, so it needs the .NET SDK and both ports free, and it never
+The e2e tests do not use that backend. A run starts its own backend on port 5081, builds the app and serves the build
+on port 5174 with the same two forwards, with a new SQLite file in a temp folder of its own, so it needs the .NET SDK and both ports free, and it never
 touches a developer's running programs or database. The run removes that folder when it ends.
 
 CI runs the same package scripts, so a local run and a CI run check the same things.
@@ -573,8 +573,7 @@ Each record states its context, the decision and its consequences.
   orval, ky, TanStack Query, Zod, MSW, TanStack Router and CSS Modules, taken as one set from the LangProj frontend.
 - [0002 Development and browser tests use the real backend](decisions/0002-dev-and-e2e-use-the-real-backend.md):
   the dev server forwards `/api/` and `/dev/google-stand-in/` to the backend, the browser tests start the backend
-  and the dev server themselves
-  with a new SQLite file, and the mock worker runs only in the component tests.
+  with a new SQLite file and open the built app, and the mock worker runs only in the component tests.
 - [0003 Interface translations](decisions/0003-interface-translations.md): `i18next` with `react-i18next` behind the
   one module `src/shared/i18n/`, bundled JSON files with keys typed from English, and the language saved in the
   browser and kept out of the address.

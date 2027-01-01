@@ -321,7 +321,7 @@ Enforcement: [F-13](rule-matrix.md#f-13)
 
 The backend monitoring route is for backend monitoring only, so no frontend source file names it. No page in the e2e
 tests requests an origin other than the app's own; every API call there goes to the real backend through the app's
-own origin. The dev server forwards two paths to that backend, `/api/` and `/dev/google-stand-in/`, so the page of
+own origin. The server of the built app, as the dev server, forwards two paths to that backend, `/api/` and `/dev/google-stand-in/`, so the page of
 the local stand-in for Google sign-in opens on the app's own origin too.
 
 ## Requests and errors

@@ -187,7 +187,7 @@ test("Tab leaves the text, and the open editor writes no style into the page", a
   await expectFocusOn(page, bulletField.area);
   await expectText(bulletArea(page), { text: "Led a team", bold: [], links: [] });
   await expect(page.locator("style[data-tiptap-style]")).toHaveCount(0);
-  await expect(page.locator("style:not([data-vite-dev-id])")).toHaveCount(0);
+  await expect(page.locator("style")).toHaveCount(0);
   await expect(bulletArea(page).locator("xpath=descendant-or-self::*[@style]")).toHaveCount(0);
 });
 
@@ -251,6 +251,7 @@ test('"Cancel" after words typed during a save drops only those words', async ({
   await page.keyboard.type("Led a team");
   await saveForm(page);
   await itemNamed(page, "Bullet 1").button(libraryTexts.edit).press("Enter");
+  await expectFocusOn(page, bulletField.area);
   await page.keyboard.type(" of four");
 
   await typeDuringSave(page, " and more");

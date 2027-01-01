@@ -32,8 +32,8 @@ export interface OpenMailLinkOptions {
 export const continueWithGoogle = "Continue with Google";
 
 /**
- * The page of the local stand-in for Google sign-in, which the backend of a run serves and the dev server forwards,
- * so it opens on the app's own origin: the start of its path, and its texts, which are in English only.
+ * The page of the local stand-in for Google sign-in, which the backend of a run serves and the server of the app
+ * forwards, so it opens on the app's own origin: the start of its path, and its texts, which are in English only.
  */
 export const standInPage = {
   pathStart: "/dev/google-stand-in/",

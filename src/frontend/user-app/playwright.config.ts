@@ -107,7 +107,7 @@ export default defineConfig({
     },
     {
       name: "app",
-      command: "vite --port 5174 --strictPort",
+      command: "vite build && vite preview --port 5174 --strictPort",
       url: appUrl,
       env: {
         BACKEND_URL: backendUrl,

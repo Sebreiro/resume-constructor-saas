@@ -24,11 +24,11 @@ const startForeignServer = async (): Promise<{ server: Server; url: string }> =>
 };
 
 /**
- * The app's entry module, answered with an empty module in the proof, so the page is the app's own document served by
- * the dev server but no app script runs in it and it calls no backend. Service workers are blocked as well, so only
- * the guard can stop the request to the foreign server.
+ * The script files of the built app, answered with an empty module in the proof, so the page is the app's own document
+ * served by the server of the run but no app script runs in it and it calls no backend. Service workers are blocked
+ * as well, so only the guard can stop the request to the foreign server.
  */
-const appEntry = "/src/app/main.tsx";
+const appEntry = /\/assets\/[^/]+\.js$/;
 
 /**
  * The entry of the browser's local storage that the proof of the saved storage state writes and reads.
@@ -36,7 +36,7 @@ const appEntry = "/src/app/main.tsx";
 const savedEntry = { key: "resume-constructor.e2e.second-context", value: "kept" } as const;
 
 /**
- * Opens the app's own document in a page, with an empty module in place of the app's entry module.
+ * Opens the app's own document in a page, with an empty module in place of each script of the app.
  *
  * @param page - A page of a context of the test.
  */

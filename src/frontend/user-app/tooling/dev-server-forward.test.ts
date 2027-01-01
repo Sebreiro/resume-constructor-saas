@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+import { resolveConfig } from "vite";
 import { expect, test } from "vitest";
 import config from "../vite.config.ts";
 
@@ -25,6 +27,16 @@ test("each forwarded path goes to the backend as it came: one target, no changed
   }
 });
 
-test("the forward is a setting of the dev server only", () => {
-  expect(config.preview).toBeUndefined();
+test("the server of the built app, which the browser tests open, forwards the same paths", async () => {
+  const configFile = fileURLToPath(new URL("../vite.config.ts", import.meta.url));
+
+  const { preview } = await resolveConfig(
+    { configFile, logLevel: "silent" },
+    "serve",
+    "production",
+    "production",
+    true,
+  );
+
+  expect(preview.proxy).toStrictEqual(config.server?.proxy);
 });
