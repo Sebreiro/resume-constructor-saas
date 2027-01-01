@@ -6,7 +6,7 @@ tags: [ef-core, sqlite, change-log, concurrency, library, integration-tests]
 
 requires:
   - phase: 04-library-core
-    provides: the library classes of the domain (04-01, 04-05), the owned tables with their filter and check (04-09), the port ILibraryStore (04-08), the use cases on a store in memory (04-10)
+    provides: the library classes of the domain (04-05), the owned tables with their filter and check (04-09), the port ILibraryStore (04-05), the use cases on a store in memory (04-10)
 provides:
   - LibraryStore, the implementation of ILibraryStore that reads and changes the library of one account
   - ChangeCapture, which writes one change and its entries inside the save of ResumeDbContext
