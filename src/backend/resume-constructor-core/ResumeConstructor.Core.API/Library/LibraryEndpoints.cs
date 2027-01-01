@@ -47,6 +47,8 @@ internal static class LibraryEndpoints
         changes.AddEndpointFilter<LibraryChangeLimit>()
                 .ProducesProblem(statusCode: StatusCodes.Status429TooManyRequests);
         SaveProfileEndpoint.Map(app: changes);
+        ContactEndpoints.Map(app: changes);
+        JobEndpoints.Map(app: changes);
     }
 
     private static ValueTask<object?> ForbidStoring(

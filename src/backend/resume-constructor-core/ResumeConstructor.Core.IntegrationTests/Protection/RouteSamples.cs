@@ -114,6 +114,7 @@ internal static class RouteSamples
         ];
     }
 
+    private const string SeenVersion = "version=1";
     private const string OnlyTheSession = "It works on the account of the session and names nothing else.";
 
     private static readonly RouteSample[] _all =
@@ -152,6 +153,60 @@ internal static class RouteSamples
                     libraryId: ids[LibraryId],
                     fullName: "Ada Changed",
                     version: 1),
+        },
+        new RouteSample(method: HttpMethod.Post, pattern: ApiRoutes.LibraryContacts)
+        {
+            Ids = [LibraryId],
+            Action = ChangeAction.ContactAdded,
+            Body = ids => LibraryCalls.AddContactBody(
+                    libraryId: ids[LibraryId],
+                    type: "Phone",
+                    value: "+34 600 000 000"),
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryContact)
+        {
+            Ids = [ContactId],
+            Action = ChangeAction.ContactEdited,
+            Body = _ => LibraryCalls.EditContactBody(version: 1, type: "Email", value: "changed@example.test"),
+        },
+        new RouteSample(method: HttpMethod.Delete, pattern: ApiRoutes.LibraryContact)
+        {
+            Ids = [ContactId],
+            Action = ChangeAction.ContactDeleted,
+            Query = SeenVersion,
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryContactsOrder)
+        {
+            Ids = [ContactId, SecondContactId],
+            Action = ChangeAction.ContactsReordered,
+            Body = ids => LibraryCalls.OrderBody(ids: [ids[SecondContactId], ids[ContactId]]),
+        },
+        new RouteSample(method: HttpMethod.Post, pattern: ApiRoutes.LibraryJobs)
+        {
+            Ids = [LibraryId],
+            Action = ChangeAction.JobAdded,
+            Body = ids => LibraryCalls.AddJobBody(
+                    libraryId: ids[LibraryId],
+                    company: "Third Ltd",
+                    role: LibraryCalls.RoleBody(title: "Engineer", start: "2022")),
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryJob)
+        {
+            Ids = [JobId],
+            Action = ChangeAction.JobEdited,
+            Body = _ => LibraryCalls.EditJobBody(version: 1, company: "Changed Ltd"),
+        },
+        new RouteSample(method: HttpMethod.Delete, pattern: ApiRoutes.LibraryJob)
+        {
+            Ids = [JobId],
+            Action = ChangeAction.JobDeleted,
+            Query = SeenVersion,
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryJobsOrder)
+        {
+            Ids = [JobId, SecondJobId],
+            Action = ChangeAction.JobsReordered,
+            Body = ids => LibraryCalls.OrderBody(ids: [ids[SecondJobId], ids[JobId]]),
         },
     ];
 

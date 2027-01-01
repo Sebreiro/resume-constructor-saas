@@ -52,12 +52,22 @@ The folder `Library/` holds the types of the library routes:
 |----------------|-------|-----------|----------------|
 | `ApiRoutes.Library` | `GET /api/library` | `getLibrary` | `LibraryResponseDto` with `ProfileResponseDto`, `ContactResponseDto` and the enum `ContactType`, `JobResponseDto`, `RoleResponseDto`, `BulletResponseDto` and `TextRunResponseDto` |
 | `ApiRoutes.LibraryProfile` | `PUT /api/library/profile` | `saveProfile` | `SaveProfileRequestDto` and `ProfileResponseDto` |
+| `ApiRoutes.LibraryContacts` | `POST /api/library/contacts` | `addContact` | `AddContactRequestDto` and `ContactResponseDto` |
+| `ApiRoutes.LibraryContact` | `PUT /api/library/contacts/{contactId}` | `editContact` | `EditContactRequestDto` and `ContactResponseDto` |
+| `ApiRoutes.LibraryContact` | `DELETE /api/library/contacts/{contactId}` | `deleteContact` | The query value `version`; no body |
+| `ApiRoutes.LibraryContactsOrder` | `PUT /api/library/contacts/order` | `orderContacts` | `OrderRequestDto` |
+| `ApiRoutes.LibraryJobs` | `POST /api/library/jobs` | `addJob` | `AddJobRequestDto` with `RoleRequestDto`, and `JobResponseDto` |
+| `ApiRoutes.LibraryJob` | `PUT /api/library/jobs/{jobId}` | `editJob` | `EditJobRequestDto` and `JobResponseDto` |
+| `ApiRoutes.LibraryJob` | `DELETE /api/library/jobs/{jobId}` | `deleteJob` | The query value `version`; no body |
+| `ApiRoutes.LibraryJobsOrder` | `PUT /api/library/jobs/order` | `orderJobs` | `OrderRequestDto` |
 
 Every stored item has an `id`, which never changes, and a `version`, which the next change of the item names; the
 profile has a version only, because an account has one. A list is in the order its user gave it. The text of a bullet
 is a list of runs, each with its marks: `text` is plain and holds no markup. A request that names no stored item
-carries the `libraryId` of the answer it was made from. `fullName` is not in the required list of
-`SaveProfileRequestDto`, so a body without it is answered with a field error and not with a `400` without a code.
+carries the `libraryId` of the answer it was made from. A text that a rule requires, such as `fullName`, `value`,
+`company`, `title` or `start`, is not in the required list of its request, so a body without it is answered with a
+field error and not with a `400` without a code. `OrderRequestDto` is the one request of every order: the ids of the
+whole list.
 [Library routes](../../ResumeConstructor.Core.API/docs/README.md#library-routes) in the API project's document states
 what each route answers.
 

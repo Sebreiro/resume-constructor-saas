@@ -6,7 +6,11 @@
  */
 import { faker } from "@faker-js/faker";
 
+import type { ContactResponseDto } from "../model/contact-response-dto";
+
 import { ContactType } from "../model/contact-type";
+
+import type { JobResponseDto } from "../model/job-response-dto";
 
 import type { LibraryResponseDto } from "../model/library-response-dto";
 
@@ -67,5 +71,81 @@ export const getSaveProfileResponseMock = (
   version: faker.number.int(),
   fullName: faker.string.alpha({ length: { min: 10, max: 20 } }),
   location: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  ...overrideResponse,
+});
+
+export const getAddContactResponseMock = (
+  overrideResponse: Partial<Extract<ContactResponseDto, object>> = {},
+): ContactResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  type: faker.helpers.arrayElement(Object.values(ContactType)),
+  value: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  label: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  ...overrideResponse,
+});
+
+export const getEditContactResponseMock = (
+  overrideResponse: Partial<Extract<ContactResponseDto, object>> = {},
+): ContactResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  type: faker.helpers.arrayElement(Object.values(ContactType)),
+  value: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  label: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  ...overrideResponse,
+});
+
+export const getAddJobResponseMock = (
+  overrideResponse: Partial<Extract<JobResponseDto, object>> = {},
+): JobResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  company: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  description: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    start: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    location: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    bullets: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+      id: faker.string.uuid(),
+      version: faker.number.int(),
+      runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+        text: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        bold: faker.datatype.boolean(),
+        link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+      })),
+    })),
+  })),
+  ...overrideResponse,
+});
+
+export const getEditJobResponseMock = (
+  overrideResponse: Partial<Extract<JobResponseDto, object>> = {},
+): JobResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  company: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  description: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    start: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    location: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    bullets: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+      id: faker.string.uuid(),
+      version: faker.number.int(),
+      runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+        text: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        bold: faker.datatype.boolean(),
+        link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+      })),
+    })),
+  })),
   ...overrideResponse,
 });

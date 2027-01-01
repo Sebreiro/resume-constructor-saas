@@ -4,8 +4,10 @@ import type { ZodMiniType } from "zod/mini";
 import * as accountMocks from "./generated/mocks/account/account.msw";
 import * as libraryMocks from "./generated/mocks/library/library.faker";
 import * as serviceStatusMocks from "./generated/mocks/service-status/service-status.faker";
+import { ContactResponseDto } from "./generated/model/contact-response-dto.zod";
 import { GooglePendingSignUpResponseDto } from "./generated/model/google-pending-sign-up-response-dto.zod";
 import { GoogleStartResponseDto } from "./generated/model/google-start-response-dto.zod";
+import { JobResponseDto } from "./generated/model/job-response-dto.zod";
 import { LibraryResponseDto } from "./generated/model/library-response-dto.zod";
 import { ProfileResponseDto } from "./generated/model/profile-response-dto.zod";
 import { ServiceStatusResponseDto } from "./generated/model/service-status-response-dto.zod";
@@ -15,6 +17,10 @@ import { SignInMethodsResponseDto } from "./generated/model/sign-in-methods-resp
 const seeds = [1, 2, 3, 17, 42, 1000, 65_535];
 
 const schemaOfMock: Readonly<Record<string, ZodMiniType>> = {
+  getAddContactResponseMock: ContactResponseDto,
+  getAddJobResponseMock: JobResponseDto,
+  getEditContactResponseMock: ContactResponseDto,
+  getEditJobResponseMock: JobResponseDto,
   getGetGooglePendingSignUpResponseMock: GooglePendingSignUpResponseDto,
   getGetLibraryResponseMock: LibraryResponseDto,
   getGetServiceStatusResponseMock: ServiceStatusResponseDto,

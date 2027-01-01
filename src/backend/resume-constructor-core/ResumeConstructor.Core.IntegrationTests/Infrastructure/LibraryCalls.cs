@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
@@ -66,6 +68,140 @@ internal static class LibraryCalls
         AddUnlessNull(body: body, name: "location", value: location);
         AddUnlessNull(body: body, name: "version", value: version);
         return body;
+    }
+
+    /// <summary>Makes the body of a new contact. A value that is nothing is left out.</summary>
+    /// <param name="libraryId">The id of the library.</param>
+    /// <param name="type">The type by its name in the contract.</param>
+    /// <param name="value">The address or the number.</param>
+    /// <param name="label">The label.</param>
+    /// <returns>The body.</returns>
+    internal static JsonObject AddContactBody(Guid libraryId, string type, string? value, string? label = null)
+    {
+        var body = new JsonObject { ["libraryId"] = libraryId, ["type"] = type };
+        AddUnlessNull(body: body, name: "value", value: value);
+        AddUnlessNull(body: body, name: "label", value: label);
+        return body;
+    }
+
+    /// <summary>Makes the body of an edit of a contact. A value that is nothing is left out.</summary>
+    /// <param name="version">The version the user saw.</param>
+    /// <param name="type">The type by its name in the contract.</param>
+    /// <param name="value">The address or the number.</param>
+    /// <param name="label">The label.</param>
+    /// <returns>The body.</returns>
+    internal static JsonObject EditContactBody(int version, string type, string? value, string? label = null)
+    {
+        var body = new JsonObject { ["version"] = version, ["type"] = type };
+        AddUnlessNull(body: body, name: "value", value: value);
+        AddUnlessNull(body: body, name: "label", value: label);
+        return body;
+    }
+
+    /// <summary>Makes the body of a new job. A value that is nothing is left out.</summary>
+    /// <param name="libraryId">The id of the library.</param>
+    /// <param name="company">The name of the company.</param>
+    /// <param name="role">The first role, such as the one of <see cref="RoleBody"/>.</param>
+    /// <param name="description">The description.</param>
+    /// <returns>The body.</returns>
+    internal static JsonObject AddJobBody(Guid libraryId, string? company, JsonNode? role, string? description = null)
+    {
+        var body = new JsonObject { ["libraryId"] = libraryId };
+        AddUnlessNull(body: body, name: "company", value: company);
+        AddUnlessNull(body: body, name: "description", value: description);
+        AddUnlessNull(body: body, name: "role", value: role);
+        return body;
+    }
+
+    /// <summary>Makes the values of a role. A value that is nothing is left out.</summary>
+    /// <param name="title">The title.</param>
+    /// <param name="start">The start.</param>
+    /// <param name="end">The end.</param>
+    /// <param name="location">The place of work.</param>
+    /// <returns>The values as a JSON object.</returns>
+    internal static JsonObject RoleBody(
+            string? title,
+            string? start,
+            string? end = null,
+            string? location = null)
+    {
+        JsonObject body = [];
+        AddUnlessNull(body: body, name: "title", value: title);
+        AddUnlessNull(body: body, name: "start", value: start);
+        AddUnlessNull(body: body, name: "end", value: end);
+        AddUnlessNull(body: body, name: "location", value: location);
+        return body;
+    }
+
+    /// <summary>Makes the body of an edit of a job. A value that is nothing is left out.</summary>
+    /// <param name="version">The version the user saw.</param>
+    /// <param name="company">The name of the company.</param>
+    /// <param name="description">The description.</param>
+    /// <returns>The body.</returns>
+    internal static JsonObject EditJobBody(int version, string? company, string? description = null)
+    {
+        var body = new JsonObject { ["version"] = version };
+        AddUnlessNull(body: body, name: "company", value: company);
+        AddUnlessNull(body: body, name: "description", value: description);
+        return body;
+    }
+
+    /// <summary>Makes the body of an order.</summary>
+    /// <param name="ids">The ids of the list in the new order.</param>
+    /// <returns>The body.</returns>
+    internal static JsonObject OrderBody(IReadOnlyList<Guid> ids)
+    {
+        return new JsonObject
+        {
+            ["ids"] = new JsonArray(items: [.. ids.Select(selector: id => JsonValue.Create(value: id))]),
+        };
+    }
+
+    /// <summary>Gives the address of one item.</summary>
+    /// <param name="list">The address of the list, such as <see cref="ApiRoutes.LibraryContacts"/>.</param>
+    /// <param name="id">The id of the item.</param>
+    /// <returns>The address.</returns>
+    internal static string AddressOf(string list, Guid id)
+    {
+        return $"{list}/{id}";
+    }
+
+    /// <summary>Deletes an item.</summary>
+    /// <param name="client">A client of the host.</param>
+    /// <param name="list">The address of the list, such as <see cref="ApiRoutes.LibraryContacts"/>.</param>
+    /// <param name="id">The id of the item.</param>
+    /// <param name="version">The version the user saw.</param>
+    /// <returns>A task whose result is the answer.</returns>
+    internal static Task<LibraryAnswer> DeleteAsync(HttpClient client, string list, Guid id, int version)
+    {
+        return SendAsync(
+                client: client,
+                method: HttpMethod.Delete,
+                address: string.Create(
+                        provider: CultureInfo.InvariantCulture,
+                        handler: $"{AddressOf(list: list, id: id)}?version={version}"));
+    }
+
+    /// <summary>Calls any route of the library.</summary>
+    /// <param name="client">A client of the host.</param>
+    /// <param name="method">The method.</param>
+    /// <param name="address">The address, with its query.</param>
+    /// <param name="body">The body; nothing for a call without one.</param>
+    /// <returns>A task whose result is the answer.</returns>
+    internal static async Task<LibraryAnswer> SendAsync(
+            HttpClient client,
+            HttpMethod method,
+            string address,
+            JsonObject? body = null)
+    {
+        using var request = new HttpRequestMessage(method: method, requestUri: address)
+        {
+            Content = body is null ? null : JsonContent.Create(inputValue: body),
+        };
+        using HttpResponseMessage response = await client.SendAsync(
+                request: request,
+                cancellationToken: TestContext.Current.CancellationToken);
+        return await LibraryAnswer.ReadAsync(response: response);
     }
 
     /// <summary>Saves a profile.</summary>
