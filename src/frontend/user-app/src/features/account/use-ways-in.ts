@@ -6,6 +6,7 @@ import {
   askSignInMethodsAgain,
   signInMethodsQueryOptions,
   toRequestDisplayState,
+  useGoogleUnlink,
   useRemovePassword,
   useSetPassword,
 } from "@/api";
@@ -14,8 +15,9 @@ import { useTranslation } from "@/shared/i18n";
 import type { FormMessageProps } from "@/shared/ui";
 import { toFormProblem } from "./form-texts";
 import type { AccountPage } from "./form-texts";
+import { useGoogleTrip } from "./google-block";
 import { useFormRequest, useProblemProps } from "./use-form-request";
-import type { FormRequestOutcome } from "./use-form-request";
+import type { FormRequestOutcome, ProgressKey } from "./use-form-request";
 
 /**
  * What a status block knows of a request that a page or a section asks on its own, with no press of the user: the
@@ -89,7 +91,7 @@ export interface WaysIn {
   /** What the status block of the section knows of the request for the ways in. */
   readonly asked: AskedRequest;
 
-  /** Whether a request of the section runs: the one for the ways in, or a change of a row. */
+  /** Whether a request of the section runs: the one for the ways in, a change of a row, or the start of a trip. */
   readonly isBusy: boolean;
 
   /** The ref of the heading of the section, which takes focus after a change. */
@@ -121,7 +123,9 @@ const waysInKey = signInMethodsQueryOptions().queryKey;
 /**
  * The codes of a refusal that says the ways in on the page are old: the server knows another state of the account.
  */
-const oldWaysInCodes: readonly ProblemCode[] = ["LastSignInMethod", "PasswordAlreadySet"];
+const oldWaysInCodes: readonly ProblemCode[] = ["LastSignInMethod", "PasswordAlreadySet", "GoogleAlreadyConnected"];
+
+const isEmpty = ({ status, problem }: FormMessageProps): boolean => status === undefined && problem === undefined;
 
 const saysWaysInAreOld = (error: unknown): boolean => {
   const shown = toRequestDisplayState(error, "failed");
@@ -184,26 +188,34 @@ export const useAskedMessage = (
 };
 
 /**
- * Gives one row of the section its request and the one way it changes a way in.
+ * Gives one row of the section a request and the two ways it is used: a change of a way in, and the start of a
+ * trip that changes nothing by itself.
  *
  * A change sends its call and then asks for the ways in again, and the row's request runs until that answer is
- * there, so the row keeps its look and its waiting button. After a refusal that says the ways in on the page are
- * old, the ways in are asked again too, and the row's message keeps the problem. Any other failure asks nothing.
+ * there, so the row keeps its look and its waiting button. A trip sends its call and asks nothing after it: it
+ * ends when the page is shown again, with nothing changed. After a refusal of either that says the ways in on the
+ * page are old, the ways in are asked again, and the row's message keeps the problem. Any other failure asks
+ * nothing.
  *
  * When the ways in cannot be read after the call, the row's message is removed: the failed state of the section
  * takes the place of the rows, and no result is written after "Try again". Focus goes to the heading of the section
  * after a change that went well, when the section fell to its failed state, and when the answer took the control
- * of the row away; after any other problem it stays where it was.
+ * of the row away; after any other problem, and after a trip that ended, it stays where it was.
  *
  * @param way - The member of the ways in that tells which control the row shows.
  * @param section - The heading of the section and the mark of its one running change.
- * @returns The request of the row, and `change`, which starts nothing while a change of the section runs.
+ * @param progressKey - The key of the text shown while the request runs; the sending text when absent.
+ * @returns The request of the row, and `change` and `leave`, which start nothing while a request of a row runs.
  */
-const useWayChange = (way: keyof SignInMethodsResponseDto, { headingRef, isChangingRef }: SectionParts) => {
+const useWayChange = (
+  way: keyof SignInMethodsResponseDto,
+  { headingRef, isChangingRef }: SectionParts,
+  progressKey?: ProgressKey,
+) => {
   const queryClient = useQueryClient();
-  const request = useFormRequest("waysIn");
+  const request = useFormRequest("waysIn", progressKey);
 
-  const sendAndRead = async (send: () => Promise<unknown>): Promise<void> => {
+  const readWhenOld = async (send: () => Promise<unknown>): Promise<void> => {
     try {
       await send();
     } catch (error: unknown) {
@@ -212,23 +224,28 @@ const useWayChange = (way: keyof SignInMethodsResponseDto, { headingRef, isChang
       }
       throw error;
     }
+  };
+
+  const sendAndRead = async (send: () => Promise<unknown>): Promise<void> => {
+    await readWhenOld(send);
     await readAgain(queryClient);
   };
 
-  const finish = (outcome: FormRequestOutcome<void>, hadBefore: boolean | undefined): void => {
+  const finish = (hasChanged: boolean, hadBefore: boolean | undefined): void => {
     const now = queryClient.getQueryState(waysInKey);
     const isUnread = now?.status === "error";
     if (isUnread) {
       request.clear();
     }
-    if (isUnread || outcome.kind === "ok" || now?.data?.[way] !== hadBefore) {
+    if (isUnread || hasChanged || now?.data?.[way] !== hadBefore) {
       headingRef.current?.focus();
     }
   };
 
-  const change = async (
-    send: () => Promise<unknown>,
-    successText: string,
+  const run = async (
+    call: () => Promise<void>,
+    successText: string | undefined,
+    isChange: boolean,
   ): Promise<FormRequestOutcome<void> | undefined> => {
     if (isChangingRef.current) {
       return undefined;
@@ -236,9 +253,9 @@ const useWayChange = (way: keyof SignInMethodsResponseDto, { headingRef, isChang
     isChangingRef.current = true;
     const hadBefore = queryClient.getQueryData(waysInKey)?.[way];
     try {
-      const outcome = await request.send(() => sendAndRead(send), successText);
+      const outcome = await request.send(call, successText);
       if (outcome !== undefined) {
-        finish(outcome, hadBefore);
+        finish(isChange && outcome.kind === "ok", hadBefore);
       }
       return outcome;
     } finally {
@@ -246,7 +263,11 @@ const useWayChange = (way: keyof SignInMethodsResponseDto, { headingRef, isChang
     }
   };
 
-  return { request, change };
+  return {
+    request,
+    change: (send: () => Promise<unknown>, successText: string) => run(() => sendAndRead(send), successText, true),
+    leave: (trip: () => Promise<unknown>) => run(() => readWhenOld(trip), undefined, false),
+  };
 };
 
 /**
@@ -276,6 +297,50 @@ const usePasswordWayIn = (section: SectionParts) => {
 };
 
 /**
+ * Gives the Google row its message and its two actions.
+ *
+ * "Connect Google" starts the same trip as "Continue with Google", with the purpose "connect" and no return
+ * address: the start request, and then the move to the address the server answered, through the function the row
+ * passes. While the request runs the message holds "Opening Google…", and the waiting look stays until the page is
+ * gone; when the browser shows the page again from its history, the row is at rest. The result of the trip comes
+ * back in the address of the account page. When the server answers that a Google account is connected already, the
+ * ways in are asked again.
+ *
+ * "Disconnect Google" sends a call with no body, with no confirmation, and writes its result text when the change
+ * went well and the ways in were read again.
+ *
+ * The row has one message for both actions: the action that starts removes what the other one left.
+ *
+ * @param section - The heading of the section and the mark of its one running change.
+ * @returns Whether a request of the row runs, and what the row gets.
+ */
+const useGoogleWayIn = (section: SectionParts) => {
+  const { t } = useTranslation("account");
+  const trip = useGoogleTrip();
+  const { mutateAsync: sendUnlink } = useGoogleUnlink();
+  const connecting = useWayChange("hasGoogle", section, "google.opening");
+  const disconnecting = useWayChange("hasGoogle", section);
+
+  const row: GoogleWayIn = {
+    message: isEmpty(connecting.request.message) ? disconnecting.request.message : connecting.request.message,
+    connect: (leaveForProvider) => {
+      void connecting.leave(() => {
+        disconnecting.request.clear();
+        return trip({ purpose: "Connect" }, leaveForProvider);
+      });
+    },
+    disconnect: () => {
+      void disconnecting.change(() => {
+        connecting.request.clear();
+        return sendUnlink();
+      }, t("waysIn.googleDisconnected"));
+    },
+  };
+
+  return { isChanging: connecting.request.isSending || disconnecting.request.isSending, row };
+};
+
+/**
  * The state of the section "Ways to sign in": the ways in of the signed-in account, the one running request of the
  * section, the message of each row, and the focus move after a change.
  *
@@ -285,12 +350,12 @@ const usePasswordWayIn = (section: SectionParts) => {
  * that gives an answer, focus goes to the heading, because the button has left. A second press before the page
  * has shown that the request runs joins that request and sends no other.
  *
- * The section sends one request at a time: while the ways in are asked or a change runs, `isBusy` is set, and a
- * row starts nothing. A `401` of any of its requests gets no message of its own: the app's rule for a lost session
- * asks the session again and moves a signed-out user to the sign-in page.
+ * The section sends one request at a time: while the ways in are asked, a change runs or a trip to Google starts,
+ * `isBusy` is set, and a row starts nothing. A `401` of any of its requests gets no message of its own: the app's
+ * rule for a lost session asks the session again and moves a signed-out user to the sign-in page.
  *
  * @returns The ways in, what the status block knows, whether the section is busy, the ref of the heading, "Try
- * again", and what the Password row gets.
+ * again", and what the Password row and the Google row get.
  */
 export const useWaysIn = (): WaysIn => {
   const { data, error, errorUpdateCount, isFetching, refetch } = useQuery(signInMethodsQueryOptions());
@@ -298,6 +363,7 @@ export const useWaysIn = (): WaysIn => {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const isChangingRef = useRef(false);
   const password = usePasswordWayIn({ headingRef, isChangingRef });
+  const google = useGoogleWayIn({ headingRef, isChangingRef });
 
   const tryAgain = (): void => {
     if (isFetching) {
@@ -313,10 +379,10 @@ export const useWaysIn = (): WaysIn => {
   return {
     ways: failure === undefined ? data : undefined,
     asked: { failure, failedTimes: errorUpdateCount, isAsking: isFetching },
-    isBusy: isFetching || password.isChanging,
+    isBusy: isFetching || password.isChanging || google.isChanging,
     headingRef,
     tryAgain,
     password: password.row,
-    google: { message: {}, connect: () => undefined, disconnect: () => undefined },
+    google: google.row,
   };
 };

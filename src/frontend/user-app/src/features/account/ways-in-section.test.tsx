@@ -674,9 +674,9 @@ test.for(mockedRequestKindCases)(
     await applyAccountMock({ calls: { googleStart: "ok" } });
     await userEvent.keyboard("{Enter}");
 
-    await expect.poll(() => leave.mock.calls).toEqual([[mockProviderAddress]]);
+    await expect.element(google.getByRole("status")).toHaveTextContent(texts.opening);
     expect(google.getByRole("alert").elements()).toHaveLength(0);
-    expect(google.getByRole("status").element().textContent).toBe(texts.opening);
+    await expect.poll(() => leave.mock.calls).toEqual([[mockProviderAddress]]);
   },
 );
 
