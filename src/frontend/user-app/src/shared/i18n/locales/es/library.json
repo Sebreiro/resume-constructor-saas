@@ -1,0 +1,178 @@
+{
+  "page": {
+    "title": "Tu biblioteca",
+    "sentence": "Escribe aquí tu experiencia una sola vez. Cada elemento tiene su propio botón Guardar, y nada se guarda hasta que lo pulsas."
+  },
+  "load": {
+    "loading": "Cargando tu biblioteca…",
+    "savedNotShown": "Tu cambio está guardado, pero no se pudo volver a cargar tu biblioteca. Vuelve a intentarlo."
+  },
+  "profile": {
+    "heading": "Perfil",
+    "empty": "Aún no hay nombre. Tu nombre y tu ubicación van al principio de cada currículum.",
+    "add": "Añadir tu perfil",
+    "edit": "Editar perfil"
+  },
+  "contacts": {
+    "heading": "Contactos",
+    "empty": "Aún no hay contactos. Añade un correo electrónico, un número de teléfono o un enlace.",
+    "add": "Añadir un contacto",
+    "new": "Nuevo contacto",
+    "edit": "Editar contacto"
+  },
+  "contactKind": {
+    "email": "Correo electrónico",
+    "phone": "Teléfono",
+    "linkedIn": "LinkedIn",
+    "gitHub": "GitHub",
+    "website": "Sitio web",
+    "other": "Otro"
+  },
+  "work": {
+    "heading": "Experiencia laboral",
+    "empty": "Aún no hay empleos. Añade un empleo con su primer puesto y después las viñetas que cuentan lo que hiciste.",
+    "add": "Añadir un empleo"
+  },
+  "job": {
+    "new": "Nuevo empleo",
+    "edit": "Editar empleo",
+    "firstRole": "Primer puesto"
+  },
+  "role": {
+    "add": "Añadir un puesto",
+    "new": "Nuevo puesto",
+    "edit": "Editar puesto"
+  },
+  "bullet": {
+    "empty": "Aún no hay viñetas. Cuenta qué hiciste en este puesto y qué resultado tuvo.",
+    "add": "Añadir una viñeta",
+    "new": "Nueva viñeta",
+    "edit": "Editar viñeta",
+    "name": "Viñeta {{number}}"
+  },
+  "field": {
+    "fullName": "Nombre completo",
+    "location": "Ubicación",
+    "locationOptional": "Ubicación (opcional)",
+    "contactKind": "Tipo",
+    "contactLabel": "Etiqueta",
+    "phone": "Número de teléfono",
+    "link": "Dirección del enlace",
+    "company": "Empresa",
+    "description": "Descripción en una línea (opcional)",
+    "roleTitle": "Nombre del puesto",
+    "startMonth": "Mes de inicio",
+    "startYear": "Año de inicio",
+    "worksHere": "Trabajo aquí actualmente",
+    "endMonth": "Mes de fin",
+    "endYear": "Año de fin",
+    "bulletText": "Texto de la viñeta"
+  },
+  "month": {
+    "none": "Sin mes",
+    "january": "enero",
+    "february": "febrero",
+    "march": "marzo",
+    "april": "abril",
+    "may": "mayo",
+    "june": "junio",
+    "july": "julio",
+    "august": "agosto",
+    "september": "septiembre",
+    "october": "octubre",
+    "november": "noviembre",
+    "december": "diciembre"
+  },
+  "date": {
+    "monthYear": "{{month}} de {{year}}",
+    "range": "{{start}} – {{end}}",
+    "present": "actualidad"
+  },
+  "format": {
+    "group": "Formato del texto",
+    "bold": "Negrita",
+    "link": "Enlace",
+    "hint": "Selecciona palabras y pulsa Negrita o Enlace. Una viñeta es un solo párrafo de {{max}} caracteres como máximo."
+  },
+  "link": {
+    "hint": "Si falta https:// al principio, la aplicación lo añade.",
+    "set": "Poner el enlace",
+    "remove": "Quitar el enlace",
+    "back": "Volver al texto"
+  },
+  "action": {
+    "edit": "Editar",
+    "moveUp": "Subir",
+    "moveDown": "Bajar",
+    "delete": "Eliminar",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "keep": "Conservar"
+  },
+  "form": {
+    "saving": "Guardando…",
+    "deleting": "Eliminando…",
+    "finishFirst": "Este texto aún no está guardado. Guárdalo o pulsa Cancelar primero."
+  },
+  "count": {
+    "roles_one": "{{count}} puesto",
+    "roles_other": "{{count}} puestos",
+    "bullets_one": "{{count}} viñeta",
+    "bullets_other": "{{count}} viñetas"
+  },
+  "delete": {
+    "jobWithBullets": "¿Eliminar «{{name}}» con {{roles}} y {{bullets}}? No podrás deshacerlo.",
+    "job": "¿Eliminar «{{name}}» con {{roles}}? No podrás deshacerlo.",
+    "roleWithBullets": "¿Eliminar «{{name}}» con {{bullets}}? No podrás deshacerlo.",
+    "role": "¿Eliminar «{{name}}»? No podrás deshacerlo.",
+    "contact": "¿Eliminar este contacto? No podrás deshacerlo.",
+    "bullet": "¿Eliminar esta viñeta? No podrás deshacerlo.",
+    "confirmJob": "Eliminar el empleo",
+    "confirmRole": "Eliminar el puesto",
+    "confirmContact": "Eliminar el contacto",
+    "confirmBullet": "Eliminar la viñeta"
+  },
+  "conflict": {
+    "changed": "Esto se cambió en otra pestaña o en otro dispositivo después de que lo abrieras. Tu texto aún no está guardado. Elige cuál conservar.",
+    "savedNow": "Guardado ahora",
+    "useSaved": "Usar lo guardado",
+    "saveMine": "Guardar lo mío",
+    "deleteChanged": "Esto se cambió en otra pestaña o en otro dispositivo. Vuelve a leerlo arriba antes de eliminarlo.",
+    "listChanged": "Esta lista se cambió en otra pestaña o en otro dispositivo. Ahora se muestra como está guardada. Vuelve a mover el elemento si aún quieres hacerlo."
+  },
+  "gone": {
+    "item": "Esto ya no está en tu biblioteca, así que tu texto no se puede guardar. Copia lo que aún necesites y después pulsa Cancelar.",
+    "parent": "El empleo o el puesto al que pertenece ya no está en tu biblioteca, así que tu texto no se puede guardar. Copia lo que aún necesites y después pulsa Cancelar."
+  },
+  "problem": {
+    "lastRole": "Este es el único puesto del empleo, así que no se puede eliminar. Elimina el empleo entero o añade otro puesto primero.",
+    "full": "No hay sitio para otro elemento. Una lista puede tener {{list}} elementos y la biblioteca {{library}}. Elimina primero algo que ya no necesites."
+  },
+  "fieldError": {
+    "nameRequired": "Escribe tu nombre.",
+    "companyRequired": "Escribe la empresa.",
+    "titleRequired": "Escribe el nombre del puesto.",
+    "labelRequired": "Escribe una etiqueta, como Portafolio.",
+    "emailRequired": "Escribe un correo electrónico.",
+    "phoneRequired": "Escribe un número de teléfono.",
+    "linkRequired": "Escribe la dirección del enlace.",
+    "contactLinkInvalid": "Escribe una dirección web, como https://example.com.",
+    "bulletLinkInvalid": "Escribe una dirección web o un enlace de correo, como https://example.com o mailto:nombre@example.com.",
+    "bulletRequired": "Escribe el texto de la viñeta.",
+    "bulletTooMixed": "Esta viñeta tiene demasiadas partes en negrita y demasiados enlaces. Usa menos.",
+    "tooLong": "Esto puede tener {{max}} caracteres como máximo.",
+    "character": "Este texto contiene un carácter que no se puede guardar. Borra el texto y vuelve a escribirlo.",
+    "startRequired": "Escribe el año en que empezaste.",
+    "endRequired": "Escribe el año en que terminaste o marca «Trabajo aquí actualmente».",
+    "yearInvalid": "Escribe un año entre {{min}} y {{max}}.",
+    "endBeforeStart": "El fin es anterior al inicio. Revisa las dos fechas."
+  },
+  "announce": {
+    "added": "Se añadió.",
+    "saved": "Se guardó.",
+    "deleted": "Se eliminó.",
+    "moved": "{{name}}: ahora en el lugar {{position}} de {{total}}.",
+    "movedBullet": "Viñeta: ahora en el lugar {{position}} de {{total}}.",
+    "savedTextKept": "Se conservó el texto guardado."
+  }
+}

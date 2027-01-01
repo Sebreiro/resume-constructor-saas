@@ -107,7 +107,140 @@ const legalKeys = [
   ...sectionKeys("privacy"),
 ];
 
-const headerKeys = ["header.signIn", "header.signUp", "header.account", "header.signOut"];
+const libraryKeys = [
+  "page.title",
+  "page.sentence",
+  "load.loading",
+  "load.savedNotShown",
+  "profile.heading",
+  "profile.empty",
+  "profile.add",
+  "profile.edit",
+  "contacts.heading",
+  "contacts.empty",
+  "contacts.add",
+  "contacts.new",
+  "contacts.edit",
+  "contactKind.email",
+  "contactKind.phone",
+  "contactKind.linkedIn",
+  "contactKind.gitHub",
+  "contactKind.website",
+  "contactKind.other",
+  "work.heading",
+  "work.empty",
+  "work.add",
+  "job.new",
+  "job.edit",
+  "job.firstRole",
+  "role.add",
+  "role.new",
+  "role.edit",
+  "bullet.empty",
+  "bullet.add",
+  "bullet.new",
+  "bullet.edit",
+  "bullet.name",
+  "field.fullName",
+  "field.location",
+  "field.locationOptional",
+  "field.contactKind",
+  "field.contactLabel",
+  "field.phone",
+  "field.link",
+  "field.company",
+  "field.description",
+  "field.roleTitle",
+  "field.startMonth",
+  "field.startYear",
+  "field.worksHere",
+  "field.endMonth",
+  "field.endYear",
+  "field.bulletText",
+  "month.none",
+  "month.january",
+  "month.february",
+  "month.march",
+  "month.april",
+  "month.may",
+  "month.june",
+  "month.july",
+  "month.august",
+  "month.september",
+  "month.october",
+  "month.november",
+  "month.december",
+  "date.monthYear",
+  "date.range",
+  "date.present",
+  "format.group",
+  "format.bold",
+  "format.link",
+  "format.hint",
+  "link.hint",
+  "link.set",
+  "link.remove",
+  "link.back",
+  "action.edit",
+  "action.moveUp",
+  "action.moveDown",
+  "action.delete",
+  "action.save",
+  "action.cancel",
+  "action.keep",
+  "form.saving",
+  "form.deleting",
+  "form.finishFirst",
+  "count.roles_one",
+  "count.roles_other",
+  "count.bullets_one",
+  "count.bullets_other",
+  "delete.jobWithBullets",
+  "delete.job",
+  "delete.roleWithBullets",
+  "delete.role",
+  "delete.contact",
+  "delete.bullet",
+  "delete.confirmJob",
+  "delete.confirmRole",
+  "delete.confirmContact",
+  "delete.confirmBullet",
+  "conflict.changed",
+  "conflict.savedNow",
+  "conflict.useSaved",
+  "conflict.saveMine",
+  "conflict.deleteChanged",
+  "conflict.listChanged",
+  "gone.item",
+  "gone.parent",
+  "problem.lastRole",
+  "problem.full",
+  "fieldError.nameRequired",
+  "fieldError.companyRequired",
+  "fieldError.titleRequired",
+  "fieldError.labelRequired",
+  "fieldError.emailRequired",
+  "fieldError.phoneRequired",
+  "fieldError.linkRequired",
+  "fieldError.contactLinkInvalid",
+  "fieldError.bulletLinkInvalid",
+  "fieldError.bulletRequired",
+  "fieldError.bulletTooMixed",
+  "fieldError.tooLong",
+  "fieldError.character",
+  "fieldError.startRequired",
+  "fieldError.endRequired",
+  "fieldError.yearInvalid",
+  "fieldError.endBeforeStart",
+  "announce.added",
+  "announce.saved",
+  "announce.deleted",
+  "announce.moved",
+  "announce.movedBullet",
+  "announce.savedTextKept",
+];
+
+const headerKeys = ["header.signIn", "header.signUp", "header.library", "header.account", "header.signOut"];
 
 const marksWithText = {
   "account:signUp.consent": ["privacy", "terms"],
@@ -116,6 +249,8 @@ const marksWithText = {
 };
 
 const markPattern = /<\/?([A-Za-z][A-Za-z0-9]*)>/g;
+
+const unsafePattern = /[<>]|\$t\(|\{\{-/;
 
 type Text = readonly [key: string, text: string];
 
@@ -188,4 +323,21 @@ test("the header texts are in the common namespace", () => {
   );
 
   expect(headerKeysByLanguage).toEqual(languages.map(() => headerKeys.toSorted()));
+});
+
+test("the library namespace holds the keys of the design contract", () => {
+  const keysByLanguage = languages.map((language) => keysOf(language, "library"));
+
+  expect(keysByLanguage).toEqual(languages.map(() => libraryKeys.toSorted()));
+  expect(libraryKeys).toHaveLength(130);
+});
+
+test("no library text holds a tag or asks for another text, so a typed name inside it stays plain text", () => {
+  const unsafeKeys = languages.flatMap((language) =>
+    textsOf(namespacesOf(language)["library"])
+      .filter(([, text]) => unsafePattern.test(text))
+      .map(([key]) => `${language}:${key}`),
+  );
+
+  expect(unsafeKeys).toEqual([]);
 });

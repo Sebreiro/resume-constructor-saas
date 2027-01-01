@@ -23,6 +23,7 @@
   "header": {
     "signIn": "Iniciar sesión",
     "signUp": "Crear cuenta",
+    "library": "Biblioteca",
     "account": "Cuenta",
     "signOut": "Cerrar sesión"
   }
