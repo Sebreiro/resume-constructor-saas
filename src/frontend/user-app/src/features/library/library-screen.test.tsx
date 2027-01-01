@@ -1,4 +1,4 @@
-import { focusManager } from "@tanstack/react-query";
+import { focusManager, onlineManager } from "@tanstack/react-query";
 import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 import {
@@ -8,8 +8,10 @@ import {
   mockEmptyLibrary,
   mockFilledLibrary,
   libraryReads,
+  releaseHeldLibraryRequests,
+  sentLibraryRequests,
 } from "@/api";
-import type { LibraryMockAnswer } from "@/api";
+import type { LibraryMockAnswer, LibraryOperationName } from "@/api";
 import { renderScreen, waitForArrival } from "@/shared/testing";
 import { LibraryScreen } from "./library-screen";
 
@@ -226,4 +228,100 @@ test("does not ask again when the window gets focus", async () => {
   await waitForArrival();
 
   expect(libraryReads()).toBe(1);
+});
+
+const press = (name: string): Promise<void> => page.getByRole("button", { name, exact: true }).click();
+
+const changes: readonly {
+  change: string;
+  operation: LibraryOperationName;
+  open: string;
+  field?: string;
+  confirm: string;
+}[] = [
+  {
+    change: "an edit",
+    operation: "saveProfile",
+    open: "Edit Profile",
+    field: "Full name",
+    confirm: "Save",
+  },
+  { change: "an add", operation: "addContact", open: "Add a contact", field: "E-mail address", confirm: "Save" },
+  {
+    change: "a delete",
+    operation: "deleteContact",
+    open: "Delete E-mail ada@example.test",
+    confirm: "Delete the contact",
+  },
+];
+
+/**
+ * Lets every later read of the library fail. A read that is not sent at all, because the browser says that it has no
+ * connection, is one of them; the connection is back when the test ends.
+ */
+const readEnds = [
+  { end: "fails", stopReads: () => applyLibraryMock({ library: "failed" }) },
+  {
+    end: "waits for a connection",
+    stopReads: async () => {
+      await applyLibraryMock({ library: "offline" });
+      onTestFinished(() => {
+        onlineManager.setOnline(true);
+      });
+      onlineManager.setOnline(false);
+    },
+  },
+] as const;
+
+test.for(changes.flatMap((row) => readEnds.map((end) => ({ ...row, ...end }))))(
+  "$change whose read $end says neither that it is done nor shows an old row",
+  async ({ operation, open, field, confirm, stopReads }) => {
+    const { screen, queryClient, title } = await renderLibrary(mockFilledLibrary);
+    await applyLibraryMock({ calls: { [operation]: "loading" } });
+    await press(open);
+    if (field !== undefined) {
+      await page.getByLabelText(field, { exact: true }).fill("grace@example.test");
+    }
+    await press(confirm);
+    await expect.poll(() => sentLibraryRequests().length).toBe(1);
+    await stopReads();
+
+    releaseHeldLibraryRequests();
+
+    await expect.element(title).toHaveFocus();
+    expect(screen.container.querySelectorAll("form, h2, li, dd")).toHaveLength(0);
+    expect(screen.container.querySelector("[role='status']")?.textContent).toBe("");
+    onlineManager.setOnline(true);
+    await applyLibraryMock({ library: mockEmptyLibrary });
+    await queryClient.refetchQueries({ queryKey: libraryQueryOptions().queryKey });
+    await expect.element(page.getByText(emptyTexts.contacts, { exact: true })).toBeVisible();
+    expect(sentLibraryRequests()).toHaveLength(1);
+  },
+);
+
+test.for(readEnds)("Cancel of a gone item whose read $end never shows the item again", async ({ stopReads }) => {
+  const { queryClient } = await renderLibrary(mockFilledLibrary);
+  const address = page.getByText("ada@example.test", { exact: true });
+  await press("Edit E-mail ada@example.test");
+  await page.getByLabelText("E-mail address", { exact: true }).fill("grace@example.test");
+  await applyLibraryMock({ calls: { editContact: "NotFound" } });
+  await press("Save");
+  await expect.element(page.getByText(/This is no longer in your library/u)).toBeVisible();
+  const left = { ...mockFilledLibrary, contacts: mockFilledLibrary.contacts.slice(1) };
+  await stopReads();
+
+  await press("Cancel");
+
+  await waitForArrival();
+  await expect.element(address).not.toBeInTheDocument();
+  onlineManager.setOnline(true);
+  await applyLibraryMock({ library: left });
+  await queryClient.refetchQueries({ queryKey: libraryQueryOptions().queryKey });
+  await waitForArrival();
+  for (const cancel of page.getByRole("button", { name: "Cancel", exact: true }).all()) {
+    await cancel.click();
+  }
+  await expect.element(page.getByLabelText("E-mail address", { exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByText("https://ada.example.test/talks", { exact: true })).toBeVisible();
+  await expect.element(address).not.toBeInTheDocument();
 });

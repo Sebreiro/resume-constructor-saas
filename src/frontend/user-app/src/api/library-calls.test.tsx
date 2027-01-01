@@ -1,4 +1,4 @@
-import { MutationCache, QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
+import { MutationCache, onlineManager, QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import type { PropsWithChildren } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
@@ -365,4 +365,20 @@ test("a page that was left gets no library and asks for none", async () => {
 
   expect(client.getQueryData(libraryKey)).not.toEqual(mockFilledLibrary);
   expect(readsAgain()).toBe(1);
+});
+
+test("a read that is not sent, because the browser says that it has no connection, is no read", async () => {
+  const { client, save } = await renderCall({ calls: { saveProfile: "loading" } });
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+  const running = save();
+  await expect.poll(sentLibraryRequests).toHaveLength(1);
+  await applyLibraryMock({ library: "offline" });
+  onlineManager.setOnline(false);
+
+  releaseHeldLibraryRequests();
+
+  await expect(running).resolves.toMatchObject({ kind: "savedNotRead", item: { version: 2 } });
+  expect(client.getQueryData(libraryKey)).toEqual(mockEmptyLibrary);
 });

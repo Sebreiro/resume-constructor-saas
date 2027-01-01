@@ -148,7 +148,7 @@ const editorQueryOptions = queryOptions({
  * What {@link useLibraryLoad} gives the page.
  */
 interface LibraryLoadState {
-  /** The library, once everything the page waits for is there and while its last read went well. */
+  /** The library, once everything the page waits for is there and while it is not known to be old. */
   readonly library: LibraryResponseDto | undefined;
 
   /** What the load block gets; nothing when a visitor has the page open, for whom nothing is loaded. */
@@ -200,7 +200,7 @@ const useOwnLibrary = () => {
  * Loads what the library page needs: the session, and for a signed-in answer the library together with the code of
  * the editor, so a form opens without a wait. Everything counts as one load, with one failure: the failure stays while
  * it is asked again, through a wait for the session and the one for the library after it. A library whose last read
- * failed is not given out, because its rows may be old.
+ * failed is not given out, because its rows may be old, and neither is one from before a change that was stored.
  *
  * "Try again" asks only what failed. When everything is there after it, keyboard focus goes to the title of the page,
  * because the button has left; a first load moves no focus. A read that failed after a stored change says so until a
@@ -219,7 +219,8 @@ const useLibraryLoad = (): LibraryLoadState => {
   const requests = isSignedIn ? [library, editor] : [session];
   const isAsking = requests.some(({ fetchStatus }) => fetchStatus !== "idle");
   const failure = useKeptFailure(requests.find(({ error }) => error !== null)?.error ?? null, isAsking);
-  const shown = isSignedIn && editor.isSuccess ? own : undefined;
+  const isChangeSaved = savedAfter === library.dataUpdatedAt;
+  const shown = isSignedIn && editor.isSuccess && !isChangeSaved ? own : undefined;
   const isShown = shown !== undefined;
 
   useEffect(() => {
@@ -238,7 +239,6 @@ const useLibraryLoad = (): LibraryLoadState => {
     requests.filter(({ isError }) => isError).forEach(({ refetch }) => void refetch({ cancelRefetch: false }));
   };
 
-  const isChangeSaved = savedAfter === library.dataUpdatedAt;
   const failedTimes = [session, library, editor].reduce((sum, { errorUpdateCount }) => sum + errorUpdateCount, 0);
 
   return {

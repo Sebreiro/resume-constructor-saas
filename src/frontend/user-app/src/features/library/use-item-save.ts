@@ -1,11 +1,10 @@
-import { useQueryClient } from "@tanstack/react-query";
-import type { QueryClient } from "@tanstack/react-query";
+import { notifyManager, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import {
   ApiHttpError,
-  libraryQueryOptions,
   markSessionStale,
+  readPageLibrary,
   readStoredLibrary,
   sessionQueryOptions,
   showStoredLibrary,
@@ -449,19 +448,6 @@ const useFormVoice = (options: FormVoiceOptions) => {
 };
 
 /**
- * Reads the library of the page again, and not aside: when the read fails, the page shows that and no library.
- *
- * @param queryClient - The query client of the app.
- * @returns The library, or nothing when it could not be read.
- */
-const readPage = async (queryClient: QueryClient): Promise<LibraryResponseDto | undefined> => {
-  const { queryKey } = libraryQueryOptions();
-  await queryClient.refetchQueries({ queryKey, exact: true, type: "active" });
-  const state = queryClient.getQueryState(queryKey);
-  return state?.status === "success" ? state.data : undefined;
-};
-
-/**
  * Gives the ways a form closes: with no word and focus on a place of the page, with a result that is announced, and
  * after a change that was stored. When the library was not read after that one, the page itself says so.
  *
@@ -532,7 +518,8 @@ const useFormStage = <Item extends SavedItem, Values, Field extends string>(
 
 /**
  * Gives what "Cancel" does when what the form belongs to is gone: it reads the library as the page does, and the form
- * leaves in the same step as what is gone. When that read fails, the page shows so in place of the form.
+ * leaves in the same step as what is gone. When that read fails, the page shows so in place of the
+ * form. Without an answer and without a failure the form stays as it was, and "Cancel" tries again.
  *
  * @param options - What the form tells of its kind of item.
  * @param setStage - Sets where the form stands.
@@ -550,8 +537,14 @@ const useLeaveGone = <Item, Values, Field extends string>(
   return async (): Promise<void> => {
     setStage({ name: "leaving" });
     page.openPart.setIsWaiting(true);
-    const library = await readPage(queryClient);
-    if (isOnPage() && library?.libraryId === page.library.libraryId) {
+    const library = await readPageLibrary(queryClient);
+    if (library === undefined) {
+      await new Promise<void>((resolve) => {
+        notifyManager.schedule(resolve);
+      });
+      setStage({ name: "gone" });
+      page.openPart.setIsWaiting(false);
+    } else if (isOnPage() && library.libraryId === page.library.libraryId) {
       page.openPart.setIsWaiting(false);
       leaveFor(headingNear(page.library, library, page.formAt ?? part));
     }
