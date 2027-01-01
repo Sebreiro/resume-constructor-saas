@@ -452,7 +452,9 @@ remembers no form entries: with that memory on, Firefox sometimes keeps a press 
 
 `tooling/vitest-browser-setup.ts` gives every component test the same start: the mocks answer as at the start, the
 browser's storage is empty, the interface is English, and the mouse pointer stands in the last corner of the window.
-The browser keeps one pointer for all tests, and a control that is drawn under it takes its hover look.
+The browser keeps one pointer for all tests, and a control that is drawn under it takes its hover look. A test ends
+only after its page has left and no call of the api module runs, so a request of one test is never counted in the next
+one. A failed read is sent again after a pause, and that wait counts too.
 
 ## Commands
 

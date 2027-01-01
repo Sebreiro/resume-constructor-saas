@@ -140,10 +140,6 @@ const refuse = async ({ operation }: ItemFormKind): Promise<void> => {
   await save.click();
 };
 
-/**
- * The cases of a save that finds nothing. The second one ends while its last save still asks for the session, so it
- * takes its page away first: the page would ask for the library of the signed-out session of the next test.
- */
 const accountCases = (kind: ItemFormKind): void => {
   test(`${kind.name}, not found, another account: the page drops and the typed text is gone`, async () => {
     await renderTypedForm(kind);
@@ -162,7 +158,7 @@ const accountCases = (kind: ItemFormKind): void => {
   test.for(["signed-in", "failed"] as const)(
     `${kind.name}, not found, the session answers %s: says what it knows and keeps the typed text`,
     async (session) => {
-      const { screen } = await renderTypedForm(kind);
+      await renderTypedForm(kind);
       await applyAccountMock({ session });
       const isGone = kind.gone !== undefined;
 
@@ -178,7 +174,6 @@ const accountCases = (kind: ItemFormKind): void => {
       await save.click({ force: isGone });
       await expect.poll(() => sentLibraryRequests().length).toBe(isGone ? 1 : 2);
       expect(heldBy(kind.field)).toBe(kind.typed);
-      await screen.unmount();
     },
   );
 };
