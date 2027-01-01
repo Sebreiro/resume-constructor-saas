@@ -106,7 +106,8 @@ const timeOutSignOut = (): void => {
 };
 
 /**
- * Lists the links and the buttons of the navigation, in the order of the page.
+ * Lists the links and the buttons of the navigation, in the order of the page. After a sign-out the title has focus
+ * a moment before the items change, so a test that waited for the focus asks for the items until they are right.
  *
  * @returns The texts of the items.
  */
@@ -163,7 +164,7 @@ test("after it the header shows the visitor's links", async () => {
   await pressSignOut("/privacy", "ok");
 
   await expect.element(signInLink).toBeVisible();
-  expect(navItems()).toEqual(items.visitor);
+  await expect.poll(navItems).toEqual(items.visitor);
   expect(failureLine.elements()).toHaveLength(0);
   expect(sentAccountRequests()).toEqual(oneSignOut);
 });
@@ -173,7 +174,7 @@ test("on the account page the user is then on the sign-in page", async () => {
 
   await expect.element(pageTitle("Sign in")).toHaveFocus();
   expect(router.state.location.pathname).toBe("/sign-in");
-  expect(navItems()).toEqual(items.visitor);
+  await expect.poll(navItems).toEqual(items.visitor);
   expect(page.getByRole("main").element().textContent).not.toContain("ada@example.test");
 });
 
@@ -196,7 +197,7 @@ test("a press during a change of a way in waits for the change, and then signs o
 
   await expect.element(pageTitle("Sign in")).toHaveFocus();
   expect(sentSignOuts()).toHaveLength(1);
-  expect(navItems()).toEqual(items.visitor);
+  await expect.poll(navItems).toEqual(items.visitor);
 });
 
 test("on a public page the user stays on that page and the title has focus", async () => {
@@ -204,7 +205,7 @@ test("on a public page the user stays on that page and the title has focus", asy
 
   await expect.element(pageTitle(termsTitle)).toHaveFocus();
   expect(router.state.location.pathname).toBe("/terms");
-  expect(navItems()).toEqual(items.visitor);
+  await expect.poll(navItems).toEqual(items.visitor);
 });
 
 test("when the server answers that there is no session, the header shows the visitor's links and no line", async () => {
