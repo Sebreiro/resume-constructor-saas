@@ -24,7 +24,8 @@
     <PackageReference Include="Microsoft.Testing.Extensions.HangDump" />
   </ItemGroup>
 
-  <!-- The integration tests reach the internal types of the product projects; nothing else does. -->
+  <!-- The integration tests reach the internal types of every product project. Domain opens its own to DAL too, in its
+       project file. -->
   <ItemGroup Condition="$(MSBuildProjectName.StartsWith('ResumeConstructor.Core.')) And !$(MSBuildProjectName.EndsWith('Tests'))">
     <InternalsVisibleTo Include="ResumeConstructor.Core.IntegrationTests" />
   </ItemGroup>

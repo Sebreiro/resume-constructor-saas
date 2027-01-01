@@ -19,8 +19,8 @@ created: "2027-01-01"
 The register holds 72 numbered threats (T-04-01 to T-04-72) and T-04-SC, the supply chain threat that each of the 24
 plans states for itself. T-04-SC counts as one threat; its rows are listed in their own table. 72 threats have the
 disposition mitigate (T-04-SC among them), 1 accept, none transfer. 41 are high, 25 medium, 7 low, and every one is
-closed. Plan 21 (documents) was not merged when the audit ran: T-04-67 is closed on the text that is there now, and it
-and the row of plan 21 in the table of T-04-SC need a second look after that merge. Evidence was read in the code at
+closed. Plan 21 (documents) was not merged when the audit ran. T-04-67 and the row of plan 21 in the table of T-04-SC
+got their second look after that merge, and both stay closed. Evidence was read in the code at
 ASVS level 1: the control and its proof exist at the cited place. No test suite was run by the audit. The tree read is
 the branch `feature/04-library-core` at commit `a7fb6b5`, with the fixes of the four code reviews in it. Where a fix
 replaced the control that a plan named, the row cites the control that is there now.
@@ -131,7 +131,7 @@ file name with no folder is in the folder of the file named before it in the sam
 | T-04-64 | Elevation of privilege | a paste that brings markup or a link that runs code | high | mitigate | The control of T-04-07 in the form of a bullet; test `FE/e2e/library-bullets.spec.ts:117` | closed |
 | T-04-65 | Tampering | a form of the first account saved into the second | high | mitigate | The control of T-04-29; tests `FE/e2e/library-two-tabs.spec.ts:453`, `library-profile.spec.ts:122`, `LIB/profile-part.test.tsx:456` | closed |
 | T-04-66 | Information disclosure | a typed text that waits for the next person after the end of a session | medium | mitigate | `FE/src/app/session-guards.tsx:57-61` takes the page away; settled calls leave the cache at once (`FE/src/api/sent-once.ts`); test `FE/e2e/library-two-tabs.spec.ts:512` | closed |
-| T-04-67 | Information disclosure | a later table without an owner, because a document left the step out | medium | mitigate | `src/backend/docs/user-data.md:23-46` has the steps for a table and names `OwnedModelTests` (`:43`); `:94-111` has those for a route and names `WrongUserTests` and `ChangeLogRouteTests` (`:107`). Both checks exist (T-04-26, T-04-41). Plan 21 edits this page: second look after its merge | closed |
+| T-04-67 | Information disclosure | a later table without an owner, because a document left the step out | medium | mitigate | `src/backend/docs/user-data.md:23-46` has the steps for a table and names `OwnedModelTests` (`:43`); `:94-111` has those for a route and names `WrongUserTests` and `ChangeLogRouteTests` (`:107`). Both checks exist (T-04-26, T-04-41). Looked at again after the merge of plan 21: the page also has the steps for a new kind of item and names the same checks | closed |
 | T-04-68 | Denial of service | one account whose changes lock every other account out | high | mitigate | Counted by account id, after the session is known: `API/Protection/LibraryChangeCount.cs:43-46`, `API/Library/LibraryEndpoints.cs:29`, `:47`, `API/ApiRegistration.cs:127-130`; tests `IT/Protection/LibraryChangeLimitTests.cs:149`, `:170` | closed |
 | T-04-69 | Tampering | a setting that switches the limit off | medium | mitigate | `API/Protection/RateLimitOptionsValidator.cs:45-48`, `:67-78`, checked at start `API/ApiRegistration.cs:205-206`; tests `IT/Protection/LibraryChangeLimitTests.cs:43`, `:65` | closed |
 | T-04-70 | Information disclosure | a later route under `/api/` that asks for no session by mistake | high | mitigate | `API/Library/LibraryEndpoints.cs:29`; tests `IT/Protection/WrongUserTests.cs:69`, `:93`, `:110`, `:245` | closed |
@@ -150,7 +150,7 @@ file name with no folder is in the folder of the file named before it in the sam
 | 01 | No package | The six backend lock files changed in `06f70f7` only. They gain the new project `Domain` and the three analyzers that every project has; `BE/Directory.Packages.props` did not change | closed |
 | 04 | Eight packages from the audit table, exact pins, no install script, frozen install | `FE/package.json:40-47`, eight pins at `3.35.1`, added in `1f571c5`; audit table `PH/04-RESEARCH.md:250-257`; a build script without a decision stops an install (`FE/pnpm-workspace.yaml:6-11`, unchanged); `.github/actions/setup-frontend/action.yml:22`. The audit tool marked all eight as new releases and the run approved them; row 95 of `.planning/QUESTIONS.md` asks the owner | closed |
 | 02, 03, 05 to 20, 22 to 24 | No package | No commit of these plans, and none of the review fixes, changes a package file or a lock file | closed |
-| 21 | No package | Not merged in the tree read. Confirm at the merge that no package file changes | closed for this tree, second look due |
+| 21 | No package | Merged after the audit: it changed documents only, and no package file | closed |
 
 ---
 
@@ -184,9 +184,9 @@ below comes from the audit itself. None is high, and none counts toward `threats
 
 ## Notes from the audit
 
-- **What waits for plan 21.** T-04-67 and the row of plan 21 in the table of T-04-SC. The steps that T-04-67 asks for
-  are in `user-data.md` already; plan 21 adds one list for a new kind of item. Check after its merge that the page
-  still names `OwnedModelTests` and `WrongUserTests` and that no package file changed.
+- **What waited for plan 21.** T-04-67 and the row of plan 21 in the table of T-04-SC. The steps that T-04-67 asks for
+  are in `user-data.md` already; plan 21 adds one list for a new kind of item. Checked after its merge: the page
+  still names `OwnedModelTests` and `WrongUserTests`, and no package file changed.
 - **Separation of users.** Every query of an owned table has the filter, every save has the check, and the keys hold
   the owner. A context without an owner finds nothing and saves no owned row. No product code lifts the filter, runs
   raw SQL or opens a raw connection. The eight bulk writes touch the tables of accounts and of the e-mail queue only.
@@ -214,7 +214,7 @@ below comes from the audit itself. None is high, and none counts toward `threats
 
 | Audit Date | Threats Total | Closed | Open | Run By |
 |------------|---------------|--------|------|--------|
-| 2027-01-01 | 73 | 73 | 0 (T-04-67 and the row of plan 21 in T-04-SC need a second look after its merge) | Phase security audit (ASVS level 1, block on high), tree `a7fb6b5` |
+| 2027-01-01 | 73 | 73 | 0 | Phase security audit (ASVS level 1, block on high), tree `a7fb6b5` |
 
 ---
 

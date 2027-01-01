@@ -330,10 +330,10 @@ imports only that file.
     and `FieldErrorCode`.
   - `request-defaults.ts` holds the defaults of every query and every call. A request is sent also while the browser
     says that it has no connection, so it fails with a text and never waits without an end.
-  - The session query (`sessionQueryOptions`) is the app's one query for who is signed in: it is asked once, never
-    again on window focus or on reconnect, and again only when a page that needs a session opens (`askSessionAnew`),
-    after `markSessionStale`, after an account call that changes the session, and when the browser shows a page it
-    kept. The query client of the shell runs `markSessionStale` for an error that `isSessionLostError` accepts.
+  - The session query (`sessionQueryOptions`) is the app's one query for who is signed in: its answer never goes
+    stale by time. It is asked again each time the browser shows the tab again, because the user may have signed out in
+    another tab, when a page that needs a session opens (`askSessionAnew`), after `markSessionStale`, after an account
+    call that changes the session, and when the browser shows a page it kept. The query client of the shell runs `markSessionStale` for an error that `isSessionLostError` accepts.
   - `user-data.ts` holds the prefix `userDataKey` and `dropUserData`. The key of every query whose answer holds data of
     a signed-in user starts with that prefix, as the library and the ways in do, because the rule of the shell finds
     those answers by it. A test of the module lists the queries with the prefix and the three without such data, so it
