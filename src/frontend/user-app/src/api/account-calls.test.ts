@@ -83,10 +83,7 @@ const sessionOf = (client: QueryClient): unknown => client.getQueryData(sessionQ
  * @param client - The query client the hook reads.
  * @returns The rendered hook.
  */
-const rendered = <TData, TVariables>(
-  useCall: () => UseMutationResult<TData, Error, TVariables>,
-  client: QueryClient,
-) =>
+const rendered = <TData, TVariables>(useCall: () => UseMutationResult<TData, Error, TVariables>, client: QueryClient) =>
   renderHook(useCall, {
     wrapper: ({ children }: { readonly children: ReactNode }) =>
       createElement(QueryClientProvider, { client }, children),

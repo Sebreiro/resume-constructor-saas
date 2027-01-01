@@ -3,11 +3,11 @@ import {
   accountOperationNames,
   failedAccountProblem,
   invalidCallBody,
+  mockProviderAddress,
   refusedProblemTraceId,
   signedInSession,
   signedOutSession,
 } from "./account-mock-scenarios";
-import * as scenarios from "./account-mock-scenarios";
 import type { AccountCallAnswer, AccountOperationName } from "./account-mock-scenarios";
 import { ApiHttpError, ApiNetworkError, ApiValidationError } from "./errors";
 import { googleStart } from "./generated/endpoints/account/account";
@@ -41,11 +41,6 @@ const routes: Readonly<Record<AccountOperationName, readonly [method: string, pa
 };
 
 const credentials = { email: "ada@example.test", password: "the words of the mock test" };
-
-/**
- * The fixed address of the Google start mock, read through the module so this file loads before the name exists.
- */
-const mockProviderAddress = String((scenarios as Readonly<Record<string, unknown>>)["mockProviderAddress"]);
 
 const startBody = { purpose: "SignIn", returnTo: "/account" } as const;
 
@@ -222,15 +217,18 @@ test("a held Google start is released by the reset and then answers the fixed ad
   await expect(held).resolves.toMatchObject({ status: 200, body: { address: mockProviderAddress } });
 });
 
-test.each(["signed-in", "signed-out"] as const)("an accepted Google start leaves the session route %s", async (session) => {
-  await applyAccountMock({ session });
-  await send("googleStart", startBody);
+test.each(["signed-in", "signed-out"] as const)(
+  "an accepted Google start leaves the session route %s",
+  async (session) => {
+    await applyAccountMock({ session });
+    await send("googleStart", startBody);
 
-  await expect(askSession()).resolves.toMatchObject({
-    status: 200,
-    body: session === "signed-in" ? signedInSession : signedOutSession,
-  });
-});
+    await expect(askSession()).resolves.toMatchObject({
+      status: 200,
+      body: session === "signed-in" ? signedInSession : signedOutSession,
+    });
+  },
+);
 
 test("the signed-in session mock answers with a fixed address and language", async () => {
   await applyAccountMock({ session: "signed-in" });
