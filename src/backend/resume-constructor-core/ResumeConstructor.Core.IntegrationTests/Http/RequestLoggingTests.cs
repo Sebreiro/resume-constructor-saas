@@ -58,8 +58,10 @@ public sealed class RequestLoggingTests
         request.Lines.ShouldBeEmpty();
     }
 
-    private const string RequestLogCategory = "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware";
-
+    /// <summary>
+    /// Sends one request to a host of its own and reads the request lines the host wrote for it: the lines
+    /// written after the host has started, so what the host asks of itself at its start is not counted.
+    /// </summary>
     private static async Task<LoggedRequest> GetAsync(string path)
     {
         using var logs = new CapturedLogs();
@@ -69,14 +71,13 @@ public sealed class RequestLoggingTests
             ThrowingRoute.AddTo(services: services);
         });
         using HttpClient client = factory.CreateClient();
+        logs.ForgetTheStart();
 
         using HttpResponseMessage response = await client.GetAsync(
                 requestUri: path,
                 cancellationToken: TestContext.Current.CancellationToken);
 
-        return new LoggedRequest(
-                statusCode: response.StatusCode,
-                lines: logs.InCategory(category: RequestLogCategory));
+        return new LoggedRequest(statusCode: response.StatusCode, lines: logs.RequestLines());
     }
 
     private sealed class LoggedRequest

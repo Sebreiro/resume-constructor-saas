@@ -205,3 +205,10 @@ misbehaves when a test asks it to. There are no recorded responses and no `Fixtu
   of every request, and a query of the sign-in holds the state value and the nonce. The stand-in writes its
   redirect on the response itself, because the redirect result of the framework writes its destination, with
   the code and the state value, to the log.
+- **What a host writes at its start.** Right after its start a host loads the configuration of its identity
+  provider, and the factory hands out a client or the services of the host only after that load has ended. On a
+  Development host the load is two requests to the stand-in, each with its request line. On a host outside
+  Development it is one request for an unknown path, with its request line, and one warning of the client. A
+  test that counts the request lines or the warnings of its own calls starts its host first and reads only what
+  was written afterwards: `CapturedLogs.ForgetTheStart` drops the entries of the start, and
+  `CapturedLogs.RequestLines` reads the request lines.

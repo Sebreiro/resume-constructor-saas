@@ -57,6 +57,30 @@ internal sealed class CapturedLogs : ILoggerProvider
         ];
     }
 
+    /// <summary>
+    /// Finds the request lines written so far, oldest first: the entries of the request log, which holds one
+    /// line for a request, with its method, its path and its status code.
+    /// </summary>
+    /// <returns>The request lines.</returns>
+    internal IReadOnlyList<CapturedLogEntry> RequestLines()
+    {
+        return InCategory(category: RequestLogCategory);
+    }
+
+    /// <summary>
+    /// Forgets every entry written so far. A host writes while it starts: right after its start the identity
+    /// adapter loads the configuration of its provider, which on a test host is a request or two to the host
+    /// itself, each with its request line, and a warning when the provider is not reached. A test that counts
+    /// what its own calls wrote first takes a client or the services of its host, which starts the host and
+    /// returns only after that load has ended, and then calls this method.
+    /// </summary>
+    internal void ForgetTheStart()
+    {
+        _entries.Clear();
+    }
+
+    private const string RequestLogCategory = "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware";
+
     private readonly ConcurrentQueue<CapturedLogEntry> _entries = new();
 
     private sealed class CategoryLogger : ILogger
