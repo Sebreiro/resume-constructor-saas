@@ -1,0 +1,59 @@
+import type { Page } from "@playwright/test";
+import { expectFocusOn } from "./account.ts";
+import { expect, test } from "./fixtures.ts";
+import { addContact, itemNamed, libraryTexts, openNewLibrary, partOf, saveForm } from "./library.ts";
+import type { TypedContact } from "./library.ts";
+
+/**
+ * One contact of each kind, in the order of the select.
+ */
+const everyKind: readonly TypedContact[] = [
+  { kind: "E-mail", field: "E-mail address", value: "olena@example.test" },
+  { kind: "Phone", field: "Phone number", value: "+380 44 000 00 00" },
+  { kind: "LinkedIn", field: "Link address", value: "https://linkedin.example.test/in/olena" },
+  { kind: "GitHub", field: "Link address", value: "https://github.example.test/olena" },
+  { kind: "Website", field: "Link address", value: "https://olena.example.test/" },
+  { kind: "Other", field: "Link address", value: "https://talks.example.test/олена", label: "Виступи 🎤" },
+];
+
+const textOf = ({ kind, label, value }: TypedContact): string => `${label ?? kind}${value}`;
+
+/**
+ * Sees that the list of contacts holds these contacts and no other one, in this order.
+ *
+ * @param page - The page of the test.
+ * @param contacts - The contacts.
+ */
+const expectContacts = async (page: Page, contacts: readonly TypedContact[]): Promise<void> => {
+  const items = partOf(page, libraryTexts.contacts).getByRole("listitem");
+
+  await expect(items).toHaveCount(contacts.length);
+  for (const [index, contact] of contacts.entries()) {
+    await expect(items.nth(index)).toContainText(textOf(contact));
+  }
+};
+
+test("a user adds a contact of each kind, edits one, and reads them after a reload", async ({ page }) => {
+  await openNewLibrary(page);
+  await expect(partOf(page, libraryTexts.contacts).getByText(libraryTexts.noContacts, { exact: true })).toBeVisible();
+
+  for (const contact of everyKind) {
+    await addContact(page, contact);
+  }
+  await expectContacts(page, everyKind);
+
+  const edited = { kind: "Phone", field: "Phone number", value: "+380 44 000 00 01" };
+  await itemNamed(page, "Phone +380 44 000 00 00").button(libraryTexts.edit).press("Enter");
+  await expectFocusOn(page, { landmark: "main", role: "combobox", name: "Kind" });
+  await page.getByLabel(edited.field, { exact: true }).fill(edited.value);
+  await saveForm(page);
+  await expectFocusOn(page, { landmark: "main", role: "button", name: `Edit Phone ${edited.value}` });
+
+  const after = everyKind.map((contact) => (contact.kind === "Phone" ? edited : contact));
+  await expectContacts(page, after);
+  await page.reload();
+
+  await expectContacts(page, after);
+  const links = partOf(page, libraryTexts.contacts).getByRole("link");
+  await expect(links).toHaveText(after.slice(2).map(({ value }) => value));
+});

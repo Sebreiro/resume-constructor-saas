@@ -1,4 +1,5 @@
 import type { RefObject } from "react";
+import { ContactType } from "@/api";
 import { withScheme } from "@/shared/formatted-text";
 import type { TextRun } from "@/shared/formatted-text";
 import type { ErrorLines } from "@/shared/forms";
@@ -199,14 +200,15 @@ export const toProfileRequest = ({ fullName, location }: ProfileFormValues): Pro
 });
 
 /**
- * The kinds of a contact in the order of the select, by their names in the contract.
- */
-export const contactKinds = ["Email", "Phone", "LinkedIn", "GitHub", "Website", "Other"] as const;
-
-/**
  * The kind of a contact, by its name in the contract.
  */
-export type ContactKind = (typeof contactKinds)[number];
+export type ContactKind = ContactType;
+
+/**
+ * The kinds of a contact in the order of the select. They are the values of the contract in its order, so a new one is
+ * in the select and fails the type check where it has no text and no rule.
+ */
+export const contactKinds: readonly ContactKind[] = ContactType.options;
 
 /**
  * What the value of a contact has to be.

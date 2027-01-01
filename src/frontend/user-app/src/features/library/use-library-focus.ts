@@ -25,6 +25,11 @@ export interface LibraryPlace {
 }
 
 /**
+ * An item of the library by its kind and its id; the profile has no id.
+ */
+export type ItemPlace = Pick<LibraryPlace, "kind" | "id">;
+
+/**
  * What {@link useLibraryFocus} gives the page.
  */
 export interface LibraryFocus {

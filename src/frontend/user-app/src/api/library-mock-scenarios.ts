@@ -1,9 +1,13 @@
 import type * as MswModule from "msw";
-import type { HttpHandler, RequestHandler } from "msw";
+import type { HttpHandler, PathParams, RequestHandler } from "msw";
 import { mockedSession, responseOf } from "./account-mock-scenarios";
 import type { AccountSessionMock, RefusingAnswer } from "./account-mock-scenarios";
 import type * as LibraryMswModule from "./generated/mocks/library/library.msw";
+import { AddContactRequestDto } from "./generated/model/add-contact-request-dto.zod";
+import type { ContactResponseDto } from "./generated/model/contact-response-dto.zod";
+import { EditContactRequestDto } from "./generated/model/edit-contact-request-dto.zod";
 import type { LibraryResponseDto } from "./generated/model/library-response-dto.zod";
+import { OrderRequestDto } from "./generated/model/order-request-dto.zod";
 import { SaveProfileRequestDto } from "./generated/model/save-profile-request-dto.zod";
 
 /**
@@ -36,7 +40,7 @@ export type LibraryCallAnswer = "ok" | "loading" | { readonly late: RefusingAnsw
 /**
  * For component tests only. The calls of the library API a mock can answer, by the names of their operations.
  */
-export type LibraryOperationName = "saveProfile";
+export type LibraryOperationName = "saveProfile" | "addContact" | "editContact" | "deleteContact" | "orderContacts";
 
 /**
  * For component tests only. A call the app sent to the library API.
@@ -45,8 +49,14 @@ export interface SentLibraryRequest {
   /** The operation. */
   readonly operation: LibraryOperationName;
 
-  /** The JSON body. */
-  readonly body: unknown;
+  /** The JSON body; left out for a call that has none, such as a deletion. */
+  readonly body?: unknown;
+
+  /** The id in the path; left out for a call that names no item there. */
+  readonly id?: string;
+
+  /** The version in the query, which a deletion sends. */
+  readonly version?: number;
 }
 
 /**
@@ -133,7 +143,13 @@ export const defaultLibraryMock = { library: "empty" } as const satisfies Librar
  */
 let libraryNow: LibraryMockAnswer = defaultLibraryMock.library;
 
-const defaultCallAnswers: Readonly<Record<LibraryOperationName, LibraryCallAnswer>> = { saveProfile: "ok" };
+const defaultCallAnswers: Readonly<Record<LibraryOperationName, LibraryCallAnswer>> = {
+  saveProfile: "ok",
+  addContact: "ok",
+  editContact: "ok",
+  deleteContact: "ok",
+  orderContacts: "ok",
+};
 
 /**
  * What each call answers now. The handler of a call reads it when a request arrives.
@@ -214,25 +230,59 @@ const libraryOf = (answer: LibraryMockAnswer, session: AccountSessionMock): Libr
 };
 
 /**
- * Stores a profile as the server does: the version grows by one, and the next request for the library answers the
- * profile. A mock that names a failure, a held answer or the library of another account for the route keeps it.
+ * Changes the library the next request answers. A mock that names a failure, a held answer or the library of another
+ * account for the route keeps it.
  *
- * @param body - The body of the accepted call.
- * @returns The stored profile, which is the answer of the call.
+ * @param change - Builds the library after the change.
+ * @param libraryId - The library the call names in its body; a call without one changes the library of the session.
  */
-const storeProfile = (body: unknown) => {
-  const { libraryId, fullName, location, version } = SaveProfileRequestDto.parse(body);
-  const profile = { version: (version ?? 0) + 1, fullName: fullName ?? "", location: location ?? null };
+const changeLibrary = (change: (library: LibraryResponseDto) => LibraryResponseDto, libraryId?: string): void => {
   const library = libraryNow === "empty" ? emptyLibraryOf(mockedSession()) : libraryNow;
-  libraryNow = isLibrary(library) && library.libraryId === libraryId ? { ...library, profile } : libraryNow;
-  return profile;
+  if (isLibrary(library) && (libraryId ?? library.libraryId) === library.libraryId) {
+    libraryNow = change(library);
+  }
+};
+
+const changeContacts = (
+  change: (contacts: readonly ContactResponseDto[]) => ContactResponseDto[],
+  libraryId?: string,
+): void => {
+  changeLibrary((library) => ({ ...library, contacts: change(library.contacts) }), libraryId);
 };
 
 /**
- * What an accepted call stores, by its operation. Each function takes the body of the call and gives its answer.
+ * What an accepted call stores, by its operation, as the server does: the version of an item grows by one, a new item
+ * goes to the end of its list, and the next request for the library answers the change. Each function gives the answer
+ * of the call: the stored item, or nothing for a deletion and an order.
  */
-const acceptedCalls: Readonly<Record<LibraryOperationName, (body: unknown) => object>> = {
-  saveProfile: storeProfile,
+const acceptedCalls: Readonly<Record<LibraryOperationName, (sent: SentLibraryRequest) => object | undefined>> = {
+  saveProfile: ({ body }) => {
+    const { libraryId, fullName, location, version } = SaveProfileRequestDto.parse(body);
+    const profile = { version: (version ?? 0) + 1, fullName: fullName ?? "", location: location ?? null };
+    changeLibrary((library) => ({ ...library, profile }), libraryId);
+    return profile;
+  },
+  addContact: ({ body }) => {
+    const { libraryId, type, value, label } = AddContactRequestDto.parse(body);
+    const contact = { id: crypto.randomUUID(), version: 1, type, value: value ?? "", label: label ?? null };
+    changeContacts((contacts) => [...contacts, contact], libraryId);
+    return contact;
+  },
+  editContact: ({ id = "", body }) => {
+    const { version, type, value, label } = EditContactRequestDto.parse(body);
+    const contact = { id, version: version + 1, type, value: value ?? "", label: label ?? null };
+    changeContacts((contacts) => contacts.map((stored) => (stored.id === id ? contact : stored)));
+    return contact;
+  },
+  deleteContact: ({ id }) => {
+    changeContacts((contacts) => contacts.filter((stored) => stored.id !== id));
+    return undefined;
+  },
+  orderContacts: ({ body }) => {
+    const { ids } = OrderRequestDto.parse(body);
+    changeContacts((contacts) => contacts.toSorted((one, other) => ids.indexOf(one.id) - ids.indexOf(other.id)));
+    return undefined;
+  },
 };
 
 /**
@@ -263,6 +313,15 @@ const readHandler = ({ http, HttpResponse, generated }: LibraryMockTools): Reque
   });
 
 /**
+ * Reads what a request names beside its body: the id in its path and the version in its query.
+ */
+const namedBy = (url: string, params: PathParams): Pick<SentLibraryRequest, "id" | "version"> => {
+  const [, id] = Object.entries(params).find(([name]) => name.endsWith("Id")) ?? [];
+  const version = new URL(url).searchParams.get("version");
+  return { ...(typeof id === "string" ? { id } : {}), ...(version === null ? {} : { version: Number(version) }) };
+};
+
+/**
  * Builds the handler of one call. The call is written down before it is answered, and its answer is the one the mock
  * named when it arrived. A signed-out session gets the refusal of the server.
  *
@@ -275,18 +334,29 @@ const callHandler = (
   { http, HttpResponse }: LibraryMockTools,
   operation: LibraryOperationName,
   { info: { method, path } }: HttpHandler,
-): RequestHandler =>
-  (method === "PUT" ? http.put : http.post)(path, async ({ request }) => {
-    const body: unknown = await request.json();
+): RequestHandler => {
+  const methods = { PUT: http.put, POST: http.post, DELETE: http.delete };
+  const on = methods[method as keyof typeof methods];
+
+  return on(path, async ({ request, params }) => {
+    const text = await request.text();
+    const sent: SentLibraryRequest = {
+      operation,
+      ...(text === "" ? {} : { body: JSON.parse(text) as unknown }),
+      ...namedBy(request.url, params),
+    };
     const answer = mockedSession() === "signed-out" ? "NotSignedIn" : callsNow[operation];
-    sentRequests.push({ operation, body });
+    sentRequests.push(sent);
     if (answer === "loading" || isLate(answer)) {
       await holdUntilReleased();
     }
-    return answer === "ok" || answer === "loading"
-      ? HttpResponse.json(acceptedCalls[operation](body), { status: 200 })
-      : responseOf({ HttpResponse }, isLate(answer) ? answer.late : answer);
+    if (answer !== "ok" && answer !== "loading") {
+      return responseOf({ HttpResponse }, isLate(answer) ? answer.late : answer);
+    }
+    const stored = acceptedCalls[operation](sent);
+    return stored === undefined ? new HttpResponse(null, { status: 204 }) : HttpResponse.json(stored, { status: 200 });
   });
+};
 
 /**
  * For component tests only. Puts a library mock in place and builds its MSW handlers: the one of the library and one
@@ -294,6 +364,8 @@ const callHandler = (
  * so it follows a later sign-in or sign-out. A signed-out session gets the refusal of the server, a 401 with the code
  * `NotSignedIn`, whatever the mock names, so a page that asks for the library of a visitor is seen. MSW and the
  * generated mocks are loaded with dynamic imports, so the production bundle carries no mock code.
+ *
+ * The first handler whose path fits takes a request, so the order of a list comes before an item of it.
  *
  * @param mock - The state of the library API.
  * @returns The handlers of the routes.
@@ -306,5 +378,12 @@ export const createLibraryMockHandlers = async (mock: LibraryMock): Promise<read
   const tools: LibraryMockTools = { http, HttpResponse, generated };
   libraryNow = mock.library ?? libraryNow;
   callsNow = { ...callsNow, ...mock.calls };
-  return [readHandler(tools), callHandler(tools, "saveProfile", generated.getSaveProfileMockHandler())];
+  return [
+    readHandler(tools),
+    callHandler(tools, "saveProfile", generated.getSaveProfileMockHandler()),
+    callHandler(tools, "addContact", generated.getAddContactMockHandler()),
+    callHandler(tools, "orderContacts", generated.getOrderContactsMockHandler()),
+    callHandler(tools, "editContact", generated.getEditContactMockHandler()),
+    callHandler(tools, "deleteContact", generated.getDeleteContactMockHandler()),
+  ];
 };

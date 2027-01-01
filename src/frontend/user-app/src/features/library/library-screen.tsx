@@ -9,6 +9,7 @@ import { useTranslation } from "@/shared/i18n";
 import { PageTitle, focusPageTitle } from "@/shared/ui";
 import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
 import type { Announcement } from "./announcement-region";
+import { ContactsPart } from "./contacts-part";
 import { LibraryLoad } from "./library-load";
 import type { LibraryLoadProps } from "./library-load";
 import styles from "./library-screen.module.css";
@@ -82,9 +83,9 @@ const LibraryPart = ({ level, headingId, heading, empty, children }: LibraryPart
 const LibraryParts = ({ library, announce, onSavedNotRead }: LibraryPartsProps) => {
   const { t } = useTranslation("library");
   const page = useLibraryPage(library, { announce, onSavedNotRead });
-  const { focus } = page;
+  const { focus, library: shown } = page;
   useLeavingGuard(page.openPart);
-  const hasProfile = library.profile !== undefined && library.profile !== null;
+  const hasProfile = shown.profile !== undefined && shown.profile !== null;
 
   useEffect(
     () => () => {
@@ -106,14 +107,16 @@ const LibraryParts = ({ library, announce, onSavedNotRead }: LibraryPartsProps) 
           level={3}
           headingId={focus.idOf({ spot: "heading", kind: "contact" })}
           heading={t("contacts.heading")}
-          empty={library.contacts.length > 0 ? undefined : t("contacts.empty")}
-        />
+          empty={shown.contacts.length > 0 ? undefined : t("contacts.empty")}
+        >
+          <ContactsPart page={page} />
+        </LibraryPart>
       </LibraryPart>
       <LibraryPart
         level={2}
         headingId={focus.idOf({ spot: "heading", kind: "job" })}
         heading={t("work.heading")}
-        empty={library.jobs.length > 0 ? undefined : t("work.empty")}
+        empty={shown.jobs.length > 0 ? undefined : t("work.empty")}
       />
     </>
   );

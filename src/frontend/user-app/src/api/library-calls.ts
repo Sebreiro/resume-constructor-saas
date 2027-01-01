@@ -1,12 +1,19 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient, UseMutationOptions } from "@tanstack/react-query";
-import { getLibrary, getSaveProfileMutationOptions } from "./generated/endpoints/library/library";
+import {
+  getAddContactMutationOptions,
+  getEditContactMutationOptions,
+  getLibrary,
+  getSaveProfileMutationOptions,
+} from "./generated/endpoints/library/library";
 import { isSessionLostError, sessionQueryOptions } from "./session-query";
 import { libraryQueryOptions } from "./library-query";
 import type { LibraryResponseDto } from "./library-query";
 import { sentOnce } from "./sent-once";
 import { userDataKey } from "./user-data";
 
+export type { ContactResponseDto } from "./generated/model/contact-response-dto.zod";
+export { ContactType } from "./generated/model/contact-type.zod";
 export type { ProfileResponseDto } from "./generated/model/profile-response-dto.zod";
 export type { SaveProfileRequestDto } from "./generated/model/save-profile-request-dto.zod";
 
@@ -98,6 +105,22 @@ const libraryCall =
 export const useSaveProfile = libraryCall(() => getSaveProfileMutationOptions<Error>());
 
 /**
+ * The call of the `addContact` operation, as a function whose argument is `{ data }` with the id of the library on the
+ * page and the values. The new contact goes to the end of the list. It ends as {@link useSaveProfile} does.
+ *
+ * @returns The function.
+ */
+export const useAddContact = libraryCall(() => getAddContactMutationOptions<Error>());
+
+/**
+ * The call of the `editContact` operation, as a function whose argument is `{ contactId, data }` with the version the
+ * user saw and every value: a label that is left out is removed. It ends as {@link useSaveProfile} does.
+ *
+ * @returns The function.
+ */
+export const useEditContact = libraryCall(() => getEditContactMutationOptions<Error>());
+
+/**
  * Reads the library of the signed-in user aside: the answer goes to the caller alone, and the page keeps what it shows.
  * A form whose change was refused compares itself with the stored library this way before the page shows it. A read
  * that fails follows the same rules as every other query, the one for a lost session among them.
@@ -120,13 +143,9 @@ export const readLibraryAside = (queryClient: QueryClient): Promise<LibraryRespo
  * was left, or it got a newer library meanwhile.
  *
  * @param queryClient - The query client of the app.
- * @param isWanted - Tells whether the page may show a library, for a form whose item must not leave under it.
  * @returns A promise that settles when the page shows the library or keeps the one it has, and never rejects.
  */
-export const showStoredLibrary = async (
-  queryClient: QueryClient,
-  isWanted: (library: LibraryResponseDto) => boolean,
-): Promise<void> => {
+export const showStoredLibrary = async (queryClient: QueryClient): Promise<void> => {
   const { queryKey } = libraryQueryOptions();
   const shownAt = () =>
     queryClient.getQueryCache().find({ queryKey, exact: true, type: "active" })?.state.dataUpdatedAt;
@@ -135,7 +154,7 @@ export const showStoredLibrary = async (
     return;
   }
   const library = await readLibraryAside(queryClient).catch(() => undefined);
-  if (library !== undefined && shownAt() === before && isWanted(library)) {
+  if (library !== undefined && shownAt() === before) {
     queryClient.setQueryData(queryKey, library);
   }
 };

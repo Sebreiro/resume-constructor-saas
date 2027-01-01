@@ -3,7 +3,7 @@ import type { PropsWithChildren } from "react";
 import { expect, onTestFinished, test } from "vitest";
 import { renderHook } from "vitest-browser-react";
 import { ApiHttpError } from "./errors";
-import { readLibraryAside, showStoredLibrary, useSaveProfile } from "./library-calls";
+import { readLibraryAside, showStoredLibrary, useAddContact, useEditContact, useSaveProfile } from "./library-calls";
 import {
   libraryReads,
   mockEmptyLibrary,
@@ -22,13 +22,14 @@ const { queryKey: libraryKey } = libraryQueryOptions();
 const data = { libraryId: mockEmptyLibrary.libraryId, fullName: "Ada Pérez", location: "Lisbon", version: 1 };
 
 /**
- * Renders the call that saves a profile, with a page that shows the library and the session beside it, as the app has
- * them. The query client follows the rule of the app for an answer that says the session is lost.
+ * Renders a call that changes the library, with a page that shows the library and the session beside it, as the app
+ * has them. The query client follows the rule of the app for an answer that says the session is lost.
  *
+ * @param useCall - The hook of the call.
  * @param mock - The state of the library API.
  * @returns The query client, the call, and how many requests for the library came after the page had its first one.
  */
-const renderCall = async (mock: LibraryMock = {}) => {
+const renderCallOf = async <Call,>(useCall: () => Call, mock: LibraryMock = {}) => {
   await applyAccountMock({ session: "signed-in" });
   await applyLibraryMock(mock);
   const client: QueryClient = new QueryClient({
@@ -46,9 +47,17 @@ const renderCall = async (mock: LibraryMock = {}) => {
   await expect.poll(() => client.getQueryData(libraryKey)).toBeDefined();
   const readsBefore = libraryReads();
   const wrapper = (props: PropsWithChildren) => <QueryClientProvider client={client} {...props} />;
-  const { result, unmount } = await renderHook(useSaveProfile, { wrapper });
+  const { result, unmount } = await renderHook(useCall, { wrapper });
 
-  return { client, unmount, save: () => result.current({ data }), readsAgain: () => libraryReads() - readsBefore };
+  return { client, unmount, call: result.current, readsAgain: () => libraryReads() - readsBefore };
+};
+
+/**
+ * Renders the call that saves a profile as {@link renderCallOf} does.
+ */
+const renderCall = async (mock: LibraryMock = {}) => {
+  const { call, ...rendered } = await renderCallOf(useSaveProfile, mock);
+  return { ...rendered, save: () => call({ data }) };
 };
 
 const errorOf = (running: Promise<unknown>): Promise<unknown> =>
@@ -70,6 +79,29 @@ test("sends the profile once, and reads the library again", async () => {
   expect(readsAgain()).toBe(1);
   await unmount();
   await expect.poll(() => client.getMutationCache().getAll()).toEqual([]);
+});
+
+test("adds a contact at the end and edits it with the version the user saw", async () => {
+  const { libraryId, contacts } = mockFilledLibrary;
+  const added = await renderCallOf(useAddContact, { library: mockFilledLibrary });
+  const edited = await renderCallOf(useEditContact);
+  const values = { type: "Phone", value: "+351 900 000 000" } as const;
+
+  const add = await added.call({ data: { libraryId, ...values } });
+  const { id } = add.item;
+  const edit = await edited.call({ contactId: id, data: { version: 1, ...values, value: "+351 900 000 001" } });
+
+  const stored = { id, version: 2, type: "Phone", value: "+351 900 000 001", label: null };
+  expect(add).toMatchObject({ kind: "saved", library: { contacts: [...contacts, { ...values, id, version: 1 }] } });
+  expect(edit).toEqual({
+    kind: "saved",
+    item: stored,
+    library: { ...mockFilledLibrary, contacts: [...contacts, stored] },
+  });
+  expect(sentLibraryRequests()).toEqual([
+    { operation: "addContact", body: { libraryId, ...values } },
+    { operation: "editContact", id, body: { version: 1, type: "Phone", value: "+351 900 000 001" } },
+  ]);
 });
 
 test("tells a save that could not be read again from a save that failed", async () => {
@@ -130,19 +162,17 @@ test("reads the library aside and leaves the one on the page alone", async () =>
 });
 
 test.for([
-  { answer: "a wanted library", isWanted: true, newer: undefined, shown: mockFilledLibrary },
-  { answer: "a library the form does not want", isWanted: false, newer: undefined, shown: mockEmptyLibrary },
+  { answer: "a library that came in time", newer: undefined, shown: mockFilledLibrary },
   {
     answer: "a library that is older than the one on the page",
-    isWanted: true,
     newer: { ...mockEmptyLibrary, jobs: mockFilledLibrary.jobs },
     shown: { ...mockEmptyLibrary, jobs: mockFilledLibrary.jobs },
   },
-])("after a change without an answer the page shows the right library: $answer", async ({ isWanted, newer, shown }) => {
+])("after a change without an answer the page shows the right library: $answer", async ({ newer, shown }) => {
   const { client, readsAgain } = await renderCall();
   await applyLibraryMock({ library: { late: mockFilledLibrary } });
 
-  const running = showStoredLibrary(client, () => isWanted);
+  const running = showStoredLibrary(client);
   await expect.poll(readsAgain).toBe(1);
   if (newer !== undefined) {
     client.setQueryData(libraryKey, newer);

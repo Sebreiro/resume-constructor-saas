@@ -101,10 +101,11 @@ test("stands on the spacing of the page: 8, 32, 16, 24 and 48 pixels", async () 
     boxOf(emptyTexts.profile).top - boxOf("Profile").bottom,
     boxOf("Add your profile").top - boxOf(emptyTexts.profile).bottom,
     boxOf("Contacts").top - boxOf("Add your profile").bottom,
-    boxOf("Work experience").top - boxOf(emptyTexts.contacts).bottom,
+    boxOf("Add a contact").top - boxOf(emptyTexts.contacts).bottom,
+    boxOf("Work experience").top - boxOf("Add a contact").bottom,
   ];
 
-  expect(gaps.map(Math.round)).toEqual([8, 32, 16, 16, 24, 48]);
+  expect(gaps.map(Math.round)).toEqual([8, 32, 16, 16, 24, 16, 48]);
 });
 
 test("each heading can take focus, is as wide as its text and is no stop of the Tab key", async () => {
@@ -157,6 +158,21 @@ test("shows that the change is saved when it cannot be read again, and no old ro
   await expect.element(title).toHaveFocus();
   await expect.element(alert).not.toBeInTheDocument();
   await expect.element(page.getByRole("button", { name: "Edit Profile", exact: true })).toBeVisible();
+});
+
+test("a failed read after Cancel of a contact that is gone shows the failure, with focus on the title", async () => {
+  const { screen, title } = await renderLibrary(mockFilledLibrary);
+  await page.getByRole("button", { name: "Edit E-mail ada@example.test", exact: true }).click();
+  await page.getByLabelText("E-mail address", { exact: true }).fill("grace@example.test");
+  await applyLibraryMock({ library: "failed", calls: { editContact: "NotFound" } });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.element(page.getByText(/This is no longer in your library/u)).toBeVisible();
+
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+
+  await expect.element(title).toHaveFocus();
+  await expect.element(page.getByRole("alert")).toHaveTextContent("The server failed to answer. Try again.");
+  expect(screen.container.querySelectorAll("form, h2, li")).toHaveLength(0);
 });
 
 test("a later load that fails without a change before it does not say that one is saved", async () => {

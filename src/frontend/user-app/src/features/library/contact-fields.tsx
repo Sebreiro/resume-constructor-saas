@@ -2,8 +2,9 @@ import type { RefObject } from "react";
 import { useTranslation } from "@/shared/i18n";
 import { SelectField, TextField } from "@/shared/ui";
 import type { TextFieldProps } from "@/shared/ui";
+import { contactKindNames } from "./contact-kinds";
 import { contactKinds, contactValueKinds } from "./item-values";
-import type { ContactField, ContactFormValues, ContactKind, ContactValueKind, FieldGroupProps } from "./item-values";
+import type { ContactField, ContactFormValues, ContactValueKind, FieldGroupProps } from "./item-values";
 import styles from "./library-fields.module.css";
 
 /**
@@ -24,18 +25,6 @@ export interface ContactInputs {
  * The props of {@link ContactFields}.
  */
 export type ContactFieldsProps = FieldGroupProps<ContactFormValues, ContactField, ContactInputs>;
-
-/**
- * The name of each kind, by the last part of its key in the `library` texts.
- */
-const kindNames = {
-  Email: "email",
-  Phone: "phone",
-  LinkedIn: "linkedIn",
-  GitHub: "gitHub",
-  Website: "website",
-  Other: "other",
-} as const satisfies Readonly<Record<ContactKind, string>>;
 
 /**
  * The attributes of the input of each kind of value. The input is a plain text input for all of them, because the
@@ -100,7 +89,7 @@ export const ContactFields = (props: ContactFieldsProps) => {
       >
         {contactKinds.map((kind) => (
           <option key={kind} value={kind}>
-            {t(`contactKind.${kindNames[kind]}`)}
+            {t(`contactKind.${contactKindNames[kind]}`)}
           </option>
         ))}
       </SelectField>

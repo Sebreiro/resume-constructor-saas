@@ -482,7 +482,7 @@ const useSaveRun = <Item extends { readonly version: number }, Values, Field ext
     page.openPart.setIsWaiting(false);
     lines.showRefused(outcome);
     if (outcome?.kind === "failed") {
-      void showStoredLibrary(queryClient, () => true);
+      void showStoredLibrary(queryClient);
     }
     const ending = outcome?.kind === "ok" ? outcome.data : undefined;
     if (ending?.name === "changed" || ending?.name === "gone") {

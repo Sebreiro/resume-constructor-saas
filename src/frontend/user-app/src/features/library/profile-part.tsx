@@ -3,13 +3,14 @@ import type { RefObject } from "react";
 import { useSaveProfile } from "@/api";
 import type { ProfileResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import { ItemActions } from "./item-actions";
+import styles from "./item-card.module.css";
 import { ItemForm, PageButton } from "./item-form";
 import { profileFields, profileFormValues, toProfileRequest } from "./item-values";
 import type { ProfileFormValues } from "./item-values";
 import { checkProfile } from "./library-field-checks";
 import { useLibraryTexts } from "./library-texts";
 import { ProfileFields } from "./profile-fields";
-import styles from "./profile-part.module.css";
 import { useItemSave } from "./use-item-save";
 import type { LibraryPage } from "./use-item-save";
 import type { OpenPart } from "./use-open-part";
@@ -130,29 +131,16 @@ const ProfileForm = ({ page, part }: ProfileFormProps) => {
  * @param props - The page and the profile.
  * @returns The list and the button.
  */
-const ProfileText = ({ page, profile }: ProfileTextProps) => {
-  const { t } = useTranslation("library");
-
-  return (
-    <div className={styles["row"]}>
-      <ProfileValues profile={profile} />
-      <div className={styles["actions"]}>
-        <PageButton
-          page={page}
-          place={editProfile}
-          itemNameId={page.focus.idOf({ spot: "heading", kind: "profile" })}
-          variant="outlined"
-          size="compact"
-          onPress={() => {
-            page.openPart.open(editProfile);
-          }}
-        >
-          {t("action.edit")}
-        </PageButton>
-      </div>
-    </div>
-  );
-};
+const ProfileText = ({ page, profile }: ProfileTextProps) => (
+  <div className={styles["row"]}>
+    <ProfileValues profile={profile} />
+    <ItemActions
+      page={page}
+      item={{ kind: "profile" }}
+      nameId={page.focus.idOf({ spot: "heading", kind: "profile" })}
+    />
+  </div>
+);
 
 /**
  * What stands under the heading "Profile": the button "Add your profile" while there is none, else a card with the
