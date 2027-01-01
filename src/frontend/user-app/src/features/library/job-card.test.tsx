@@ -1,9 +1,18 @@
 import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
-import { sentLibraryRequests } from "@/api";
+import { applyLibraryMock, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
-import { button, heading, renderLibraryScreen, testBullet, testJob, testRole, withJobs } from "./library-test-page";
+import {
+  button,
+  heading,
+  listChangedText,
+  renderLibraryScreen,
+  testBullet,
+  testJob,
+  testRole,
+  withJobs,
+} from "./library-test-page";
 
 const [firstBullet, secondBullet] = [testBullet(1, "Led a team"), testBullet(2, "Cut the cost")];
 
@@ -147,6 +156,57 @@ test.for(["<b>Ada</b>", "{{roles}} {{name}}", "$t(page.title)", "&amp; “quoted
     expect(container.querySelector("b")).toBeNull();
   },
 );
+
+test("a role of a job can be moved, and keeps focus on its button", async () => {
+  const { rolesNow, announced } = await renderLibraryScreen({ library: withJobs(works) });
+  const moveDown = button("Move down Senior engineer");
+
+  await moveDown.click();
+
+  await expect.poll(rolesNow).toEqual(["Engineer", "Senior engineer"]);
+  await expect.poll(announced).toBe("Senior engineer: now 2 of 2.");
+  await expect.element(moveDown).toHaveFocus();
+  expect(sentLibraryRequests()).toEqual([
+    { operation: "orderRoles", id: works.id, body: { ids: [junior.id, senior.id] } },
+  ]);
+});
+
+test("the alert of a moved role stands under the company when the role is gone", async () => {
+  const { rolesNow } = await renderLibraryScreen({
+    library: withJobs(works),
+    calls: { orderRoles: { late: "OrderChanged" } },
+  });
+  await button("Move down Senior engineer").click();
+  await expect.poll(sentLibraryRequests).toHaveLength(1);
+  await applyLibraryMock({ library: withJobs({ ...works, roles: [junior] }) });
+
+  releaseHeldLibraryRequests();
+
+  const alert = card.getByRole("alert");
+  await expect.element(alert).toHaveTextContent(listChangedText);
+  const company = heading("Example Works");
+  const gap = alert.element().getBoundingClientRect().top - company.element().getBoundingClientRect().bottom;
+  expect(Math.round(gap)).toBe(16);
+  await expect.element(company).toHaveFocus();
+  expect(rolesNow()).toEqual(["Engineer"]);
+});
+
+test("puts the text of a move of a role that is gone under the open form of its job", async () => {
+  await renderLibraryScreen({ library: withJobs(works), calls: { orderRoles: { late: "OrderChanged" } } });
+  await button("Move down Senior engineer").click();
+  await expect.poll(sentLibraryRequests).toHaveLength(1);
+  await button("Edit Example Works").click();
+  await expect.element(field("Company")).toHaveFocus();
+  await applyLibraryMock({ library: withJobs({ ...works, roles: [junior] }) });
+
+  releaseHeldLibraryRequests();
+
+  const alert = card.getByRole("alert");
+  await expect.element(alert).toHaveTextContent(listChangedText);
+  const gap = alert.element().getBoundingClientRect().top - form.element().getBoundingClientRect().bottom;
+  expect(Math.round(gap)).toBe(16);
+  await expect.element(field("Company")).toHaveFocus();
+});
 
 test.for([
   { language: "en", edit: "Edit" },
