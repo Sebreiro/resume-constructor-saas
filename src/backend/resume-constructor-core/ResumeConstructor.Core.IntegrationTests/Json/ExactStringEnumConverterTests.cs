@@ -52,6 +52,29 @@ public sealed class ExactStringEnumConverterTests
                 actual: () => JsonSerializer.Deserialize<HealthCheckStatus>(json: json, options: _options));
     }
 
+    /// <summary>
+    /// The message of a refused text names the enum and not the text, as a value and as the key of a dictionary: a log
+    /// can hold the message, and the text can be anything a user wrote.
+    /// </summary>
+    [Fact]
+    public void Converter_RefusedText_IsNotInTheMessage()
+    {
+        const string Text = "a private text";
+
+        JsonException ofValue = Should.Throw<JsonException>(
+                actual: () => JsonSerializer.Deserialize<HealthCheckStatus>(json: $"\"{Text}\"", options: _options));
+        JsonException ofKey = Should.Throw<JsonException>(
+                actual: () => JsonSerializer.Deserialize<Dictionary<HealthCheckStatus, int>>(
+                        json: $$"""{"{{Text}}":2}""",
+                        options: _options));
+
+        foreach (JsonException refused in (JsonException[])[ofValue, ofKey])
+        {
+            refused.Message.ShouldContain(expected: nameof(HealthCheckStatus));
+            refused.Message.ShouldNotContain(expected: Text);
+        }
+    }
+
     /// <summary>Writing <c>Unknown</c> throws, so the API never emits it.</summary>
     [Fact]
     public void Converter_WriteUnknown_Throws()

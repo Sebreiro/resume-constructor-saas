@@ -176,7 +176,8 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
   collects the texts from the bodies of the flow and from the library it reads, so nobody lists them by hand. A later
   kind of item gets one `Step` for each of its routes: an invented text in every member of the body, one stored call
   that names an item no other step deletes, and refused calls for an old version, for a broken rule and for a body that
-  cannot be read. A changing route without a step fails the test.
+  cannot be read. A member with an enum gets one more refused call, with a text the contract does not name. A changing
+  route without a step fails the test.
 - Three walks cover the routes a host has mapped, so a later route cannot be forgotten. `MappedRoutes` reads the routes,
   and `RouteSamples` is the table with one row for each route that needs a session: the named ids of its call, its
   body, and the action of its change set. `WrongUserTests` fail for a route without a session that is not on their list
