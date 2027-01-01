@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { mockFilledLibrary } from "@/api";
 import type { LibraryResponseDto } from "@/api";
-import { headingNear } from "./use-library-page";
+import { headingNear } from "./library-rows";
 
 const contactId = "01980000-0000-7000-8000-000000000011";
 

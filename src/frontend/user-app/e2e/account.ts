@@ -524,7 +524,7 @@ export interface FocusStop {
   /** The landmark the element sits in: the header, the main part or the footer of the page. */
   readonly landmark: "banner" | "main" | "contentinfo";
   /** The role of the element. A password input counts as a `textbox`. */
-  readonly role: "link" | "button" | "textbox" | "checkbox" | "combobox" | "heading";
+  readonly role: "link" | "button" | "textbox" | "checkbox" | "combobox" | "group" | "heading";
   /** The accessible name of the element. */
   readonly name: string;
 }

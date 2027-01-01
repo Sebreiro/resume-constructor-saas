@@ -44,8 +44,17 @@ export { googlePendingSignUpQueryOptions } from "./google-sign-up-query";
 export type { GooglePendingSignUpResponseDto } from "./google-sign-up-query";
 export { leaveForProvider, LeaveForProviderContext, useLeaveForProvider } from "./leave-for-provider";
 export type { LeaveForProvider } from "./leave-for-provider";
-export { readLibraryAside, showStoredLibrary, useSaveProfile } from "./library-calls";
-export type { LibraryChange, ProfileResponseDto, SaveProfileRequestDto } from "./library-calls";
+export {
+  ContactType,
+  readStoredLibrary,
+  showStoredLibrary,
+  useAddContact,
+  useDeleteContact,
+  useEditContact,
+  useOrderContacts,
+  useSaveProfile,
+} from "./library-calls";
+export type { ContactResponseDto, LibraryChange, ProfileResponseDto, SaveProfileRequestDto } from "./library-calls";
 export {
   libraryReads,
   mockEmptyLibrary,

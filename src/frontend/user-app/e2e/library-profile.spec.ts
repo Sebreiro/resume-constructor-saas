@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expectFocusOn, makeVerifiedAccount, signIn, signOut, tabThrough, testPassword } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
-import { itemNamed, libraryPath, libraryTexts, openLibrary, partOf, saveForm } from "./library.ts";
+import { itemNamed, libraryPath, libraryTexts, openLibrary, openNewLibrary, partOf, saveForm } from "./library.ts";
 
 const fullNameLabel = "Full name";
 const locationLabel = "Location (optional)";
@@ -13,17 +13,6 @@ const changedText =
   "This was changed in another tab or on another device after you opened it. " +
   "Your text is not saved yet. Choose which one to keep.";
 const finishFirst = "This text is not saved yet. Save it or press Cancel first.";
-
-/**
- * Makes an account of its own, signs it in and opens its library, which is empty.
- *
- * @param page - The page of the test.
- */
-const openNewLibrary = async (page: Page): Promise<void> => {
-  const address = await makeVerifiedAccount(page);
-  await signIn(page, address, testPassword);
-  await openLibrary(page);
-};
 
 test("a new user adds a profile, edits it, and reads it after a reload", async ({ page }) => {
   await openNewLibrary(page);

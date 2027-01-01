@@ -9,7 +9,7 @@ import type { LibraryPlace } from "./use-library-focus";
 export type OpenPart = LibraryPlace & { readonly spot: "add" | "edit" | "delete" };
 
 /**
- * What the open form tells the page, so a press elsewhere can be answered.
+ * What the open form or question tells the page, so a press elsewhere can be answered. A question is never changed.
  */
 export interface OpenForm {
   /** Tells whether a field holds something else than when the form opened. */
@@ -20,6 +20,9 @@ export interface OpenForm {
 
   /** Gives the button of the form that takes focus then: "Save", or another one while that cannot be used. */
   readonly focusTarget: () => HTMLElement | null;
+
+  /** Gives the element of the form or the question, for what has to stay where it is on the screen. */
+  readonly element: () => HTMLElement | null;
 }
 
 /**
@@ -41,7 +44,7 @@ export interface OpenPartState {
   /** Closes what is open. */
   readonly close: () => void;
 
-  /** Where the open form puts what it tells the page; empty while no form is open. */
+  /** Where the open form or question puts what it tells the page; empty while none is open. */
   readonly formRef: RefObject<OpenForm | null>;
 
   /** Tells whether the open form is changed. */

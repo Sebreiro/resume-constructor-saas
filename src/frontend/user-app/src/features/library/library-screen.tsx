@@ -9,22 +9,29 @@ import { useTranslation } from "@/shared/i18n";
 import { PageTitle, focusPageTitle } from "@/shared/ui";
 import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
 import type { Announcement } from "./announcement-region";
+import { ContactsPart } from "./contacts-part";
 import { LibraryLoad } from "./library-load";
 import type { LibraryLoadProps } from "./library-load";
 import styles from "./library-screen.module.css";
+import { MoveProblem } from "./move-problem";
 import { ProfilePart } from "./profile-part";
+import type { LibraryPage } from "./use-item-save";
 import { useLeavingGuard } from "./use-leaving-guard";
+import type { LibraryItemKind } from "./use-library-focus";
 import { useLibraryPage } from "./use-library-page";
 
 /**
  * The props of {@link LibraryPart}.
  */
 interface LibraryPartProps {
+  /** The library page. */
+  readonly page: LibraryPage;
+
   /** The level of the heading: 2 for a part of the page, 3 for a part inside another one. */
   readonly level: 2 | 3;
 
-  /** The id of the heading, by which a name can be joined from it. */
-  readonly headingId: string;
+  /** What the part holds: its heading is the place of that kind, and a name can be joined from it. */
+  readonly kind: LibraryItemKind;
 
   /** The text of the heading, which names the part. */
   readonly heading: string;
@@ -52,19 +59,24 @@ interface LibraryPartsProps {
 
 /**
  * One part of the library page: a section named by its heading, with the text of an empty part 16 px under it. The
- * heading takes focus after something has left its part, and is no stop of the Tab key.
+ * heading takes focus after something has left its part, and is no stop of the Tab key. The text of a move whose item
+ * has left stands directly under it.
  *
- * @param props - The level, the id and the text of the heading, the text of an empty part, and what the part holds.
+ * @param props - The page, the level, the kind and the text of the heading, the text of an empty part, and what the
+ * part holds.
  * @returns The section.
  */
-const LibraryPart = ({ level, headingId, heading, empty, children }: LibraryPartProps) => {
+const LibraryPart = ({ page, level, kind, heading, empty, children }: LibraryPartProps) => {
   const Heading = level === 2 ? "h2" : "h3";
+  const place = { spot: "heading", kind } as const;
+  const headingId = page.focus.idOf(place);
 
   return (
     <section className={styles["part"]} aria-labelledby={headingId}>
       <Heading id={headingId} className={styles["heading"]} tabIndex={-1}>
         {heading}
       </Heading>
+      <MoveProblem page={page} place={place} />
       {empty === undefined ? null : <p className={styles["empty"]}>{empty}</p>}
       {children}
     </section>
@@ -82,9 +94,9 @@ const LibraryPart = ({ level, headingId, heading, empty, children }: LibraryPart
 const LibraryParts = ({ library, announce, onSavedNotRead }: LibraryPartsProps) => {
   const { t } = useTranslation("library");
   const page = useLibraryPage(library, { announce, onSavedNotRead });
-  const { focus } = page;
+  const { library: shown } = page;
   useLeavingGuard(page.openPart);
-  const hasProfile = library.profile !== undefined && library.profile !== null;
+  const hasProfile = shown.profile !== undefined && shown.profile !== null;
 
   useEffect(
     () => () => {
@@ -96,24 +108,29 @@ const LibraryParts = ({ library, announce, onSavedNotRead }: LibraryPartsProps) 
   return (
     <>
       <LibraryPart
+        page={page}
         level={2}
-        headingId={focus.idOf({ spot: "heading", kind: "profile" })}
+        kind="profile"
         heading={t("profile.heading")}
         empty={hasProfile ? undefined : t("profile.empty")}
       >
         <ProfilePart page={page} />
         <LibraryPart
+          page={page}
           level={3}
-          headingId={focus.idOf({ spot: "heading", kind: "contact" })}
+          kind="contact"
           heading={t("contacts.heading")}
-          empty={library.contacts.length > 0 ? undefined : t("contacts.empty")}
-        />
+          empty={shown.contacts.length > 0 ? undefined : t("contacts.empty")}
+        >
+          <ContactsPart page={page} />
+        </LibraryPart>
       </LibraryPart>
       <LibraryPart
+        page={page}
         level={2}
-        headingId={focus.idOf({ spot: "heading", kind: "job" })}
+        kind="job"
         heading={t("work.heading")}
-        empty={library.jobs.length > 0 ? undefined : t("work.empty")}
+        empty={shown.jobs.length > 0 ? undefined : t("work.empty")}
       />
     </>
   );

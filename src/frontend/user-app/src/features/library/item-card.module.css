@@ -3,11 +3,18 @@
 }
 
 .card {
-  margin-top: 16px;
+  margin: 16px 0 0;
   padding: 16px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--surface);
+  list-style: none;
+}
+
+.item + .item {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
 }
 
 .row {
@@ -26,20 +33,16 @@
 }
 
 .label {
+  margin: 0;
   color: var(--muted);
   font-size: 13px;
   font-weight: 400;
+  overflow-wrap: anywhere;
 }
 
 .value {
   margin: 4px 0 0;
   overflow-wrap: anywhere;
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
 }
 
 @media (width >= 960px) {

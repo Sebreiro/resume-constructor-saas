@@ -61,7 +61,8 @@ imports only that file.
   and the privacy policy at `/privacy`; they make no request.
   - `src/features/library/` holds the library page at `/library`, which the router shows only to a signed-in user. It
     is the title, a sentence and three headings, Profile with Contacts inside it and Work experience, each with a
-    text of its own while the library has nothing for it. A user adds and edits the profile in place.
+    text of its own while the library has nothing for it. A user adds and edits the profile and the contacts in place,
+    and moves and deletes contacts.
     - `library-screen.tsx` loads what the page needs: the session, and for a signed-in user the library
       (`libraryQueryOptions`) together with the code of the editor, so a form opens without a wait. The parts are on
       the page only when all of it is there, so an empty text always means an empty library, and a library whose last
@@ -72,8 +73,9 @@ imports only that file.
       after a failure the text of its kind, the trace id line and "Try again", which asks only what failed. After a
       change that was stored and could not be read again, the text says that the change is saved.
     - `use-library-page.ts` builds what every part of the page works with. It holds a library back that no longer has the
-      item of the open form, or the job or the role a new item belongs to, until that form is closed. `headingNear`
-      names the heading that takes focus after something has left the page.
+      item of the open form, or the job or the role a new item belongs to, until that form is closed. A question before
+      a delete holds nothing back: it closes when its item is gone. `library-rows.ts` finds an item in a library, and
+      names the headings that can take focus after something has left the page.
     - One thing is open on the page at a time, a form or a question (`use-open-part.ts`). Every button of the page is a
       `PageButton`, so every press goes through its `press`: it closes an unchanged form and does what was pressed, and
       a changed form stays, says that its text is not saved, and gets focus on its "Save". While a request runs every
@@ -100,10 +102,40 @@ imports only that file.
       a formatted text holds a typed link, hands it over in `settle`. The form itself asks no session and no library.
     - `item-form-cases.tsx` is for the component tests only. The test file of a kind calls `itemFormCases` once for each
       of its forms, and gets the cases about another account, a gone item and a change in another tab.
+    - `library-test-page.tsx` is for the component tests only too. `LibraryTestPage` is a page with the parts of a test,
+      for a kind of item the real page does not show yet, and `renderWithLibrary` renders a page for a signed-in user.
     - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings, and moves focus
       after the next drawing. `announcement-region.tsx` is the one hidden text after the title that says how a change
       ended; the next press of a button empties it.
-    - `profile-part.tsx` is the profile, as its text or its form.
+    - `profile-part.tsx` is the profile, as its text or its form. `contacts-part.tsx` is the list of the contacts and
+      `contact-item.tsx` one contact, as its text or its form. `contact-kinds.ts` says how each kind of contact looks:
+      a value is a link only for a kind whose value is one and when `isSafeWebLink` allows the address, and everything
+      else is plain text. A kind the app does not know shows as "Other". `item-card.module.css` is the card of an item
+      or of a list.
+    - Three parts act on a stored item, and none of them names a kind. A list of another kind uses them like this:
+      - The action row (`ItemActions`) gets the kind and the id of the item and the id of the element with its name,
+        which each button adds to its own text. It has "Edit", and the other buttons only when the item has them:
+        `moves` for the two move buttons and `canDelete` for "Delete".
+      - The move (`useItemOrder`) gets the list by the place of its add button, its stored items, the call that sends
+        the ids, and the text that says the new place. It gives the items in the order to show, and with `movesOf` what
+        the move buttons of each do; a list of one has none. The call sends only and reads nothing (`sentCall` of the
+        api module), because the move reads the library itself. The list shows a `MoveProblem` last in each item, and
+        its heading has one directly under it, for an item that is gone.
+      - The question before a delete (`DeleteQuestion`) gets what is open, the version of the item, the finished
+        question, the text of its red button and the call, which reads the library again (`libraryCall`). It stands under
+        the text and the action row. A role also says whether it is the only one of its job (`isOnlyRole`).
+    - `use-list-moves.ts` keeps the moves of every list of the page, because a move can outlive its list. The pressed
+      order is held over the one of the cache, which never gets a guessed order. A move ends in one of these ways:
+      - Stored: the library is read again and the new place is announced. When that read fails the page keeps the order.
+      - The list was changed elsewhere: the page shows the stored order and says so, in one step.
+      - Every failure: the old order comes back in the same step as its text. After a request that got no answer the
+        library is read again behind the page.
+      - Focus stays on the pressed button, or where the user put it since. `keep-form-in-place.ts` scrolls the page by
+        the height that came or went above an open form or question, so that one does not move on the screen.
+    - `use-item-delete.ts` is the delete of every kind of item. A changed item is shown as it is now and the question
+      asks once more; the red button always sends the version the page shows. An item that is gone already counts as
+      deleted once the library that was read is known to be the same one. Every failure keeps the question, and the red
+      button is the retry.
   - `src/features/account/` holds the seven account pages, one screen per file: sign-up at `/sign-up`, the
     consent page of a Google sign-up at `/sign-up/google`, sign-in at `/sign-in`, forgot-password at
     `/forgot-password`, reset-password at `/reset-password`, e-mail verification at `/verify-email` and the
@@ -269,11 +301,13 @@ imports only that file.
   - The library query (`libraryQueryOptions`) asks for the whole library. It is asked each time its page opens, never on
     window focus or on reconnect, and its answer is dropped when the page is left, so no visit shows the answer of an
     earlier one.
-  - The calls that change the library (`library-calls.ts`) are one hook per route, `useSaveProfile` so far. A call is sent
-    once, and after the server stored the change the library is read again. It answers `saved` with that library, or
-    `savedNotRead`, and rejects only when the change was not stored. `readLibraryAside` reads the library for a form and
-    leaves the one on the page alone, and `showStoredLibrary` puts that answer on the page after a change that got no
-    answer. `sent-once.ts` holds the options every call of the module shares.
+  - The calls that change the library (`library-calls.ts`) are one hook per route, for the profile and the contacts so
+    far. A call is sent once, and after the server stored the change the library is read again. It answers `saved` with
+    that library, or `savedNotRead`, and rejects only when the change was not stored. The call of a move
+    (`useOrderContacts`) sends only, because the move reads the library itself. `readStoredLibrary` reads the library
+    after a refusal or a move, puts it on the page and gives it back, and rejects when that read fails.
+    `showStoredLibrary` does the same behind the page after a change that got no answer. `sent-once.ts` holds the
+    options every call of the module shares.
   - The account calls are thirteen hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
     `useSetLanguage`, `useGoogleStart`, `useGoogleSignUp`, `useSetPassword`, `useRemovePassword` and
@@ -360,6 +394,7 @@ imports only that file.
     (`connectResultTexts`).
   - `library.ts` holds the steps the library tests share: the page opened by its address (`openLibrary`), a part by its
     heading (`partOf`), the buttons of an item by its name (`itemNamed`) and the save with the Enter key (`saveForm`).
+    `openNewLibrary` opens the page of a new account, and `addContact` adds a contact with the form of the page.
   - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
     `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link,
     and what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the
@@ -390,7 +425,10 @@ imports only that file.
     address, the header and the footer with the keyboard alone: the tab order and where focus goes),
     `library-profile.spec.ts` (a profile that is added, edited and read after a reload, a changed form that holds a
     link and "Back", two tabs that edit one profile and never go over each other unseen, and a form of one account
-    that saves nothing into another one) and
+    that saves nothing into another one), `library-contacts.spec.ts` (a contact of each kind, and a contact that is
+    edited, moved and deleted with the keyboard, each read after a reload), `library-isolation.spec.ts` (two accounts
+    in one browser: the next user sees an empty library and no word of the one before, also in a page that stayed
+    open) and
     `foreign-origin-guard.spec.ts` (the guard of `fixtures.ts` itself).
   - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a
     setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the

@@ -4,10 +4,9 @@ import { useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import {
   ApiHttpError,
-  isSessionLostError,
   libraryQueryOptions,
   markSessionStale,
-  readLibraryAside,
+  readStoredLibrary,
   sessionQueryOptions,
   showStoredLibrary,
 } from "@/api";
@@ -20,7 +19,8 @@ import type { ConflictChoice } from "./conflict-block";
 import type { FieldGroupProps } from "./item-values";
 import { useLibraryTexts } from "./library-texts";
 import type { LibraryFocus, LibraryPlace } from "./use-library-focus";
-import { headingNear } from "./use-library-page";
+import { headingNear } from "./library-rows";
+import type { ListMoves } from "./use-list-moves";
 import type { OpenPart, OpenPartState } from "./use-open-part";
 
 /**
@@ -39,11 +39,25 @@ export interface LibraryPage {
   /** The places that take keyboard focus. */
   readonly focus: LibraryFocus;
 
+  /** The moves of every list. */
+  readonly moves: ListMoves;
+
   /** Puts a finished text into the announcement region. */
   readonly announce: (text: string) => void;
 
   /** Says that a change was stored and the library could not be read after it, so the page shows no library. */
   readonly onSavedNotRead: () => void;
+}
+
+/**
+ * What every form and every question of the page is given.
+ */
+export interface OpenItemProps {
+  /** The library page. */
+  readonly page: LibraryPage;
+
+  /** The form or the question, by the name of the button that opened it. */
+  readonly part: OpenPart;
 }
 
 /**
@@ -53,13 +67,7 @@ export interface LibraryPage {
  * @typeParam Values - What the fields hold, as the user typed it.
  * @typeParam Field - The fields, by the names of the members of the request body.
  */
-export interface ItemSaveOptions<Item, Values, Field extends string> {
-  /** The library page. */
-  readonly page: LibraryPage;
-
-  /** The form, by the name of the button that opened it. */
-  readonly part: OpenPart;
-
+export interface ItemSaveOptions<Item, Values, Field extends string> extends OpenItemProps {
   /** The fields in the order of the form. */
   readonly fields: readonly [Field, ...Field[]];
 
@@ -254,20 +262,6 @@ const useSend = <Item, Values, Field extends string>(
 ) => {
   const { libraryId } = options.page.library;
   const queryClient = useQueryClient();
-  const isOnPage = useIsOnPage();
-
-  const readStored = async (): Promise<LibraryResponseDto> => {
-    const library = await readLibraryAside(queryClient).catch(async (error: unknown) => {
-      if (isSessionLostError(error)) {
-        await queryClient.query(sessionQueryOptions()).catch(() => undefined);
-      }
-      throw error;
-    });
-    if (isOnPage()) {
-      queryClient.setQueryData(libraryQueryOptions().queryKey, library);
-    }
-    return library;
-  };
 
   const goneOr = (error: unknown): SaveEnding<Item> => {
     if (goneKeyOf(options.part) === undefined) {
@@ -279,7 +273,7 @@ const useSend = <Item, Values, Field extends string>(
   const accountNow = () => queryClient.getQueryData(sessionQueryOptions().queryKey)?.email;
 
   const changedEnding = async (error: unknown): Promise<SaveEnding<Item>> => {
-    const library = await readStored();
+    const library = await readStoredLibrary(queryClient);
     if (library.libraryId !== libraryId) {
       return { name: "dropped" };
     }
@@ -363,6 +357,7 @@ const useFormVoice = ({ openPart, formRef, isChanged, request, changedText, gone
     },
     focusTarget: () =>
       formRef.current?.querySelector<HTMLElement>(`button[type='submit']${isBlocked ? " + button" : ""}`) ?? null,
+    element: () => formRef.current,
   }));
 
   useEffect(() => {
@@ -482,7 +477,7 @@ const useSaveRun = <Item extends { readonly version: number }, Values, Field ext
     page.openPart.setIsWaiting(false);
     lines.showRefused(outcome);
     if (outcome?.kind === "failed") {
-      void showStoredLibrary(queryClient, () => true);
+      void showStoredLibrary(queryClient);
     }
     const ending = outcome?.kind === "ok" ? outcome.data : undefined;
     if (ending?.name === "changed" || ending?.name === "gone") {

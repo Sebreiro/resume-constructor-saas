@@ -1,12 +1,21 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { notifyManager, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient, UseMutationOptions } from "@tanstack/react-query";
-import { getLibrary, getSaveProfileMutationOptions } from "./generated/endpoints/library/library";
+import {
+  getAddContactMutationOptions,
+  getDeleteContactMutationOptions,
+  getEditContactMutationOptions,
+  getLibrary,
+  getOrderContactsMutationOptions,
+  getSaveProfileMutationOptions,
+} from "./generated/endpoints/library/library";
 import { isSessionLostError, sessionQueryOptions } from "./session-query";
 import { libraryQueryOptions } from "./library-query";
 import type { LibraryResponseDto } from "./library-query";
 import { sentOnce } from "./sent-once";
 import { userDataKey } from "./user-data";
 
+export type { ContactResponseDto } from "./generated/model/contact-response-dto.zod";
+export { ContactType } from "./generated/model/contact-type.zod";
 export type { ProfileResponseDto } from "./generated/model/profile-response-dto.zod";
 export type { SaveProfileRequestDto } from "./generated/model/save-profile-request-dto.zod";
 
@@ -43,18 +52,41 @@ const readAgain = async (queryClient: QueryClient): Promise<LibraryResponseDto |
 
 /**
  * Waits for the session answer that the app asks for after an error that says the session is lost, so a form keeps its
- * waiting look until it is known whether the page stays. A session that was not asked again is not asked here, and a
- * session request that fails ends the wait too.
+ * waiting look until it is known whether the page stays. After any other error there is nothing to wait for. A session
+ * that was not asked again is not asked here, and a session request that fails ends the wait too.
  *
  * @param queryClient - The query client that holds the session answer.
+ * @param error - The error of a request.
  * @returns A promise that settles with the session request and never rejects.
  */
-const sessionAnswered = async (queryClient: QueryClient): Promise<void> => {
+const sessionAnsweredAfter = async (queryClient: QueryClient, error: unknown): Promise<void> => {
   const options = sessionQueryOptions();
-  if (queryClient.isFetching({ queryKey: options.queryKey, exact: true }) > 0) {
+  if (isSessionLostError(error) && queryClient.isFetching({ queryKey: options.queryKey, exact: true }) > 0) {
     await queryClient.query(options).catch(() => undefined);
   }
 };
+
+/**
+ * Builds the hook that sends a change of the library once and reads nothing after it.
+ *
+ * @typeParam Item - What the server answers to the change.
+ * @typeParam Variables - The variables of the generated call.
+ * @param options - Gives the generated mutation options of the operation.
+ * @returns The hook. Its function resolves with the answer and rejects with one of the api module's errors; after an
+ * answer that says the session is lost it rejects once the session is known again.
+ */
+const sentCall =
+  <Item, Variables>(options: () => UseMutationOptions<Item, Error, Variables>) =>
+  () => {
+    const queryClient = useQueryClient();
+    const { mutateAsync } = useMutation({ ...options(), ...sentOnce });
+
+    return (variables: Variables): Promise<Item> =>
+      mutateAsync(variables).catch(async (error: unknown) => {
+        await sessionAnsweredAfter(queryClient, error);
+        throw error;
+      });
+  };
 
 /**
  * Builds the hook of a call that changes the library, the same way for every kind of item: the request is sent once,
@@ -66,23 +98,20 @@ const sessionAnswered = async (queryClient: QueryClient): Promise<void> => {
  * @returns The hook. Its function resolves with a {@link LibraryChange} and rejects with one of the api module's
  * errors when the server did not store the change.
  */
-const libraryCall =
-  <Item, Variables>(options: () => UseMutationOptions<Item, Error, Variables>) =>
-  () => {
+const libraryCall = <Item, Variables>(options: () => UseMutationOptions<Item, Error, Variables>) => {
+  const useSend = sentCall(options);
+
+  return () => {
     const queryClient = useQueryClient();
-    const { mutateAsync } = useMutation({ ...options(), ...sentOnce });
+    const send = useSend();
 
     return async (variables: Variables): Promise<LibraryChange<Item>> => {
-      const item = await mutateAsync(variables).catch(async (error: unknown) => {
-        if (isSessionLostError(error)) {
-          await sessionAnswered(queryClient);
-        }
-        throw error;
-      });
+      const item = await send(variables);
       const library = await readAgain(queryClient);
       return library === undefined ? { kind: "savedNotRead", item } : { kind: "saved", item, library };
     };
   };
+};
 
 /**
  * The call of the `saveProfile` operation, as a function whose argument is `{ data }` with the id of the library on
@@ -98,16 +127,46 @@ const libraryCall =
 export const useSaveProfile = libraryCall(() => getSaveProfileMutationOptions<Error>());
 
 /**
- * Reads the library of the signed-in user aside: the answer goes to the caller alone, and the page keeps what it shows.
- * A form whose change was refused compares itself with the stored library this way before the page shows it. A read
- * that fails follows the same rules as every other query, the one for a lost session among them.
+ * The call of the `addContact` operation, as a function whose argument is `{ data }` with the id of the library on the
+ * page and the values. The new contact goes to the end of the list. It ends as {@link useSaveProfile} does.
  *
- * @param queryClient - The query client of the app.
- * @returns The library as the server holds it now; a failed read rejects with one of the api module's errors.
+ * @returns The function.
  */
-export const readLibraryAside = (queryClient: QueryClient): Promise<LibraryResponseDto> =>
+export const useAddContact = libraryCall(() => getAddContactMutationOptions<Error>());
+
+/**
+ * The call of the `editContact` operation, as a function whose argument is `{ contactId, data }` with the version the
+ * user saw and every value: a label that is left out is removed. It ends as {@link useSaveProfile} does.
+ *
+ * @returns The function.
+ */
+export const useEditContact = libraryCall(() => getEditContactMutationOptions<Error>());
+
+/**
+ * The call of the `deleteContact` operation, as a function whose argument is `{ contactId, params }` with the version
+ * the user saw. It ends as {@link useSaveProfile} does, with no stored item.
+ *
+ * @returns The function.
+ */
+export const useDeleteContact = libraryCall(() => getDeleteContactMutationOptions<Error>());
+
+/**
+ * The call of the `orderContacts` operation, as a function whose argument is `{ data }` with the ids of every contact
+ * in the new order. It reads nothing after it, because every end of a move reads the library in its own way: see {@link
+ * readStoredLibrary}. An order the server did not store rejects with one of the api module's errors, after a lost
+ * session once the session is known again. The call is not retried.
+ *
+ * @returns The function.
+ */
+export const useOrderContacts = sentCall(() => getOrderContactsMutationOptions<Error>());
+
+/**
+ * Reads the library of the signed-in user aside: the answer goes to the caller alone. Each read is a request of its own
+ * and never the answer of one that started earlier, which may be older than the change before it.
+ */
+const readLibraryAside = (queryClient: QueryClient): Promise<LibraryResponseDto> =>
   queryClient.query({
-    queryKey: [...userDataKey, "library-aside"],
+    queryKey: [...userDataKey, "library-aside", crypto.randomUUID()],
     queryFn: () => getLibrary(),
     staleTime: 0,
     gcTime: 0,
@@ -115,27 +174,58 @@ export const readLibraryAside = (queryClient: QueryClient): Promise<LibraryRespo
   });
 
 /**
- * Brings the page up to date after a change that got no answer: the server may have stored it all the same. The library
- * is read aside, so a read that fails takes nothing from the page. An answer that came too late is dropped: the page
- * was left, or it got a newer library meanwhile.
+ * Reads the library after a change that was refused, or that the page shows already, and puts it on the page. The read
+ * goes aside first, so one that fails takes nothing from the page. A page that was left gets nothing.
+ *
+ * The page never goes back to an older library: a read of the page itself that runs is waited for, and when the page
+ * got another library meanwhile, this one is read once more.
  *
  * @param queryClient - The query client of the app.
- * @param isWanted - Tells whether the page may show a library, for a form whose item must not leave under it.
+ * @param onRead - Runs when the library was read and the page does not show it yet, so the caller can make its own
+ * change of the page part of the same step.
+ * @returns The library as the server holds it now, once the page has taken it. A failed read rejects with one of the
+ * api module's errors, after a lost session once the session is known again.
+ */
+export const readStoredLibrary = async (
+  queryClient: QueryClient,
+  onRead: () => void = () => undefined,
+): Promise<LibraryResponseDto> => {
+  const options = libraryQueryOptions();
+  const shown = queryClient.getQueryCache().find({ queryKey: options.queryKey, exact: true, type: "active" });
+
+  if (shown?.state.fetchStatus === "fetching") {
+    await queryClient.query(options).catch(() => undefined);
+  }
+  const before = shown?.state.dataUpdateCount;
+  const library = await readLibraryAside(queryClient).catch(async (error: unknown) => {
+    await sessionAnsweredAfter(queryClient, error);
+    throw error;
+  });
+  if (shown?.isActive() !== true) {
+    return library;
+  }
+  if (shown.state.fetchStatus === "fetching" || shown.state.dataUpdateCount !== before) {
+    return readStoredLibrary(queryClient, onRead);
+  }
+  onRead();
+  queryClient.setQueryData(options.queryKey, library);
+  await new Promise<void>((resolve) => {
+    notifyManager.schedule(resolve);
+  });
+  return library;
+};
+
+/**
+ * Brings the page up to date after a change that got no answer: the server may have stored it all the same. The library
+ * is read as {@link readStoredLibrary} does it, so a read that fails takes nothing from the page. A page that was left
+ * asks for nothing.
+ *
+ * @param queryClient - The query client of the app.
  * @returns A promise that settles when the page shows the library or keeps the one it has, and never rejects.
  */
-export const showStoredLibrary = async (
-  queryClient: QueryClient,
-  isWanted: (library: LibraryResponseDto) => boolean,
-): Promise<void> => {
+export const showStoredLibrary = async (queryClient: QueryClient): Promise<void> => {
   const { queryKey } = libraryQueryOptions();
-  const shownAt = () =>
-    queryClient.getQueryCache().find({ queryKey, exact: true, type: "active" })?.state.dataUpdatedAt;
-  const before = shownAt();
-  if (before === undefined) {
-    return;
-  }
-  const library = await readLibraryAside(queryClient).catch(() => undefined);
-  if (library !== undefined && shownAt() === before && isWanted(library)) {
-    queryClient.setQueryData(queryKey, library);
+  if (queryClient.getQueryCache().find({ queryKey, exact: true, type: "active" }) !== undefined) {
+    await readStoredLibrary(queryClient).catch(() => undefined);
   }
 };

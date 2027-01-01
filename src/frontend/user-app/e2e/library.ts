@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { expectFocusOn, makeVerifiedAccount, signIn, testPassword } from "./account.ts";
 import { expect } from "./fixtures.ts";
 
 /**
@@ -12,9 +13,17 @@ export const libraryPath = "/library";
 export const libraryTexts = {
   title: "Your library",
   profile: "Profile",
+  contacts: "Contacts",
+  work: "Work experience",
+  addContact: "Add a contact",
+  noName: "No name yet. Your name and your location stand at the top of every resume.",
+  noContacts: "No contacts yet. Add an e-mail address, a phone number or a link.",
+  noJobs: "No jobs yet. Add a job with its first role, and then the bullets that say what you did.",
   save: "Save",
   cancel: "Cancel",
   edit: "Edit",
+  moveUp: "Move up",
+  delete: "Delete",
   savedNow: "Saved now",
   useSaved: "Use the saved text",
   saveMine: "Save mine over it",
@@ -59,6 +68,58 @@ export const openLibrary = async (page: Page): Promise<void> => {
 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(libraryTexts.title);
   await expect(partOf(page, libraryTexts.profile)).toBeVisible();
+};
+
+/**
+ * Makes an account of its own, signs it in and opens its library, which is empty.
+ *
+ * @param page - The page of the test.
+ * @returns The address of the account.
+ */
+export const openNewLibrary = async (page: Page): Promise<string> => {
+  const address = await makeVerifiedAccount(page);
+  await signIn(page, address, testPassword);
+  await openLibrary(page);
+
+  return address;
+};
+
+/**
+ * What a test types into the form of a contact.
+ */
+export interface TypedContact {
+  /** The kind, by its text in the select. */
+  readonly kind: string;
+
+  /** The label of the field of the value, which follows the kind. */
+  readonly field: string;
+
+  /** The value. */
+  readonly value: string;
+
+  /** The label, for the kind "Other" only. */
+  readonly label?: string;
+}
+
+/**
+ * Adds a contact with the keyboard, from the button to Enter in the last field. It ends when the contact is saved and
+ * the button has focus again.
+ *
+ * @param page - The page of the test.
+ * @param contact - What is typed.
+ */
+export const addContact = async (page: Page, { kind, field, value, label }: TypedContact): Promise<void> => {
+  const addButton = page.getByRole("button", { name: libraryTexts.addContact, exact: true });
+  await addButton.press("Enter");
+  await expectFocusOn(page, { landmark: "main", role: "combobox", name: "Kind" });
+  await page.getByLabel("Kind", { exact: true }).selectOption(kind);
+  if (label !== undefined) {
+    await page.getByLabel("Label", { exact: true }).fill(label);
+  }
+  await page.getByLabel(field, { exact: true }).fill(value);
+  await saveForm(page);
+
+  await expectFocusOn(page, { landmark: "main", role: "button", name: libraryTexts.addContact });
 };
 
 /**

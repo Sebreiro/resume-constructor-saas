@@ -1,0 +1,17 @@
+.question {
+  max-width: 560px;
+  margin-top: 16px;
+}
+
+.text {
+  margin: 0;
+  color: var(--bright);
+  overflow-wrap: anywhere;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 16px;
+}

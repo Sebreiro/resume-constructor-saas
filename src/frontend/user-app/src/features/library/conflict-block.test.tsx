@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
-  applyAccountMock,
   applyLibraryMock,
   libraryReads,
   mockEmptyLibrary,
@@ -10,8 +9,9 @@ import {
   sentLibraryRequests,
 } from "@/api";
 import type { LibraryCallAnswer } from "@/api";
-import { renderScreen, waitForArrival } from "@/shared/testing";
+import { waitForArrival } from "@/shared/testing";
 import { LibraryScreen } from "./library-screen";
+import { button, renderWithLibrary } from "./library-test-page";
 
 const changedText =
   "This was changed in another tab or on another device after you opened it. " +
@@ -20,8 +20,6 @@ const changedText =
 const failedText = "The server failed to answer. Try again.";
 
 const { libraryId } = mockEmptyLibrary;
-
-const button = (name: string) => page.getByRole("button", { name, exact: true });
 
 const [save, cancel, useSaved, saveMine, edit, add] = [
   button("Save"),
@@ -64,9 +62,9 @@ const storedAs = (version: number, fullName: string) => ({
  * @returns The router, and the readers of the announcement region and of the page outside the form.
  */
 const renderTyped = async (opening = edit) => {
-  await applyAccountMock({ session: "signed-in" });
-  await applyLibraryMock({ library: opening === edit ? mockFilledLibrary : mockEmptyLibrary });
-  const { screen, router } = await renderScreen(<LibraryScreen />, { path: "/library" });
+  const { screen, router } = await renderWithLibrary(<LibraryScreen />, {
+    library: opening === edit ? mockFilledLibrary : mockEmptyLibrary,
+  });
   await opening.click();
   await nameField.fill("Ada Lovelace");
 

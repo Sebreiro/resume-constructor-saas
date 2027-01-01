@@ -17,8 +17,10 @@ export type { LibraryResponseDto } from "./generated/model/library-response-dto.
  * second mount reads the answer of the first. The key starts with {@link userDataKey}, so the answer leaves the
  * cache with its account.
  *
+ * Every answer is a new object, also one that says the same as the last one, so the page can tell that it was read.
+ *
  * @returns The query key, the query function, no time as fresh data, no time in the cache after the last reader, the
- * two refetch settings and no retry.
+ * two refetch settings, no retry and no sharing of equal parts between two answers.
  */
 export const libraryQueryOptions = () =>
   queryOptions({
@@ -29,4 +31,5 @@ export const libraryQueryOptions = () =>
     refetchOnWindowFocus: false,
     refetchOnReconnect: false,
     retry: false,
+    structuralSharing: false,
   });
