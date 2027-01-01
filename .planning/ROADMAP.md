@@ -393,7 +393,7 @@ with PostgreSQL in Phase 33.
      or no query filter.
   5. Every change to the library is written to the change log in the same save, and an item keeps its identity
      when it is edited or moved. The screen that shows the history comes with the history and undo phase.
-**Plans**: 21 plans
+**Plans**: 24 plans
 
 Plans:
 **Wave 1**
@@ -415,29 +415,34 @@ Plans:
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 04-12-PLAN.md — The change log inside the save, the store with its tries, record 0009 (wave 4)
+- [ ] 04-22-PLAN.md — The limit of library changes for each account (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 04-13-PLAN.md — The library and the profile over HTTP; the wrong-user test over every route (wave 5)
+- [ ] 04-13-PLAN.md — The library and the profile over HTTP, with the limit and a second user at these routes (wave 5)
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 04-14-PLAN.md — The routes of contacts and jobs (wave 6)
 - [ ] 04-15-PLAN.md — The page `/library` with its link, its query and the rule that drops user data (wave 6)
+- [ ] 04-23-PLAN.md — The walk over every route: a second user, the change record, the limit (wave 6)
 
 **Wave 7** *(blocked on Wave 6 completion)*
-- [ ] 04-16-PLAN.md — The routes of roles and bullets; no content of a library in a log (wave 7)
-- [ ] 04-17-PLAN.md — The profile on the page, with the frame of every form and the conflict of two tabs (wave 7)
+- [ ] 04-14-PLAN.md — The routes of contacts and jobs (wave 7)
+- [ ] 04-17-PLAN.md — The profile on the page, with the frame of every form (wave 7)
 
 **Wave 8** *(blocked on Wave 7 completion)*
-- [ ] 04-18-PLAN.md — Contacts on the page: actions, moves, the delete question; two users on one browser (wave 8)
+- [ ] 04-16-PLAN.md — The routes of roles and bullets; no content of a library in a log (wave 8)
+- [ ] 04-24-PLAN.md — Refused and failed saves, with the conflict of two tabs (wave 8)
 
 **Wave 9** *(blocked on Wave 8 completion)*
-- [ ] 04-19-PLAN.md — Jobs, roles and bullets on the page (wave 9)
+- [ ] 04-18-PLAN.md — Contacts on the page: actions, moves, the delete question; two users on one browser (wave 9)
 
 **Wave 10** *(blocked on Wave 9 completion)*
-- [ ] 04-20-PLAN.md — Browser proofs: the bullet editor, the keyboard, a narrow window, two tabs (wave 10)
+- [ ] 04-19-PLAN.md — Jobs, roles and bullets on the page (wave 10)
 
 **Wave 11** *(blocked on Wave 10 completion)*
-- [ ] 04-21-PLAN.md — Every document read against the code of the phase (wave 11)
+- [ ] 04-20-PLAN.md — Browser proofs: the bullet editor, the keyboard, a narrow window, two tabs (wave 11)
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [ ] 04-21-PLAN.md — Every document read against the code of the phase (wave 12)
 
 **UI hint**: yes
 
