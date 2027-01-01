@@ -1,3 +1,5 @@
+using System;
+
 namespace ResumeConstructor.Core.Integration.Google;
 
 /// <summary>
@@ -32,4 +34,34 @@ internal sealed class GoogleOptions
     /// the token endpoint of the provider and never written to a log.
     /// </summary>
     internal string ClientSecret { get; private set; } = string.Empty;
+
+    /// <summary>
+    /// Gets the address of the discovery document of the provider: the well-known path of OpenID Connect under
+    /// the authority, without a slash at the end of the authority.
+    /// </summary>
+    internal string MetadataAddress
+    {
+        get { return Authority.TrimEnd(trimChar: '/') + DiscoveryPath; }
+    }
+
+    /// <summary>
+    /// Tells whether the client may call an address the provider named. Under an <c>https</c> authority only
+    /// an <c>https</c> address is allowed, so a document of the provider cannot point the client at a plain
+    /// address. Under another authority, the stand-in of a local run, every address is allowed.
+    /// </summary>
+    /// <param name="address">The address the provider named, or nothing when it named none.</param>
+    /// <returns><see langword="true"/> when the client may call the address.</returns>
+    internal bool Allows(string? address)
+    {
+        return !IsHttps(address: Authority) || IsHttps(address: address);
+    }
+
+    private const string DiscoveryPath = "/.well-known/openid-configuration";
+    private const string HttpsScheme = "https://";
+
+    private static bool IsHttps(string? address)
+    {
+        return address is not null
+                && address.StartsWith(value: HttpsScheme, comparisonType: StringComparison.OrdinalIgnoreCase);
+    }
 }

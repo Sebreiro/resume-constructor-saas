@@ -107,8 +107,9 @@ public sealed class IdentityProviderTests
 
     /// <summary>
     /// A host whose provider cannot be reached answers no address. A Production host asks its own process for
-    /// the discovery document of its authority and gets <c>404</c>. The port answers <see langword="null"/>, and
-    /// the adapter writes one warning that names the type of the exception and nothing of the request.
+    /// the discovery document of its authority and gets <c>404</c>: the request log of the host holds that one
+    /// request, so the call stayed in the process. The port answers <see langword="null"/>, and the adapter
+    /// writes one warning that names the type of the exception and nothing of the request.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -131,6 +132,9 @@ public sealed class IdentityProviderTests
         warning.Text.ShouldContain(expected: typeof(HttpRequestException).FullName.ShouldNotBeNull());
         warning.Text.ShouldNotContain(expected: RedirectAddress);
         warning.Text.ShouldNotContain(expected: "http", caseSensitivity: Case.Sensitive);
+        LoggedEntry asked = logs.InCategory(category: RequestLogCategory).ShouldHaveSingleItem();
+        asked.Text.ShouldContain(expected: "Path=/.well-known/openid-configuration");
+        asked.Text.ShouldContain(expected: "StatusCode=404");
     }
 
     /// <summary>
@@ -165,6 +169,7 @@ public sealed class IdentityProviderTests
     private const string ClientId = "resume-constructor-local";
 
     private const string AdapterNamespace = "ResumeConstructor.Core.Integration.Google";
+    private const string RequestLogCategory = "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware";
     private const int ConfigurationLoadFailedEventId = 6000;
     private const int RandomLength = 43;
     private const int ManyCalls = 5;
@@ -287,6 +292,18 @@ public sealed class IdentityProviderTests
             [
                 .. _entries.Where(predicate: entry => entry.Category.StartsWith(
                         value: AdapterNamespace + ".",
+                        comparisonType: StringComparison.Ordinal)),
+            ];
+        }
+
+        /// <summary>Finds the entries the loggers of one category wrote so far, oldest first.</summary>
+        internal IReadOnlyList<LoggedEntry> InCategory(string category)
+        {
+            return
+            [
+                .. _entries.Where(predicate: entry => string.Equals(
+                        a: entry.Category,
+                        b: category,
                         comparisonType: StringComparison.Ordinal)),
             ];
         }
