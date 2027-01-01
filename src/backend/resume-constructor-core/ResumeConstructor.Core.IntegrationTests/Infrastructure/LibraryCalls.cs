@@ -98,6 +98,54 @@ internal static class LibraryCalls
         return body;
     }
 
+    /// <summary>Makes the body of a new job. A value that is nothing is left out.</summary>
+    /// <param name="libraryId">The id of the library.</param>
+    /// <param name="company">The name of the company.</param>
+    /// <param name="role">The first role, such as the one of <see cref="RoleBody"/>.</param>
+    /// <param name="description">The description.</param>
+    /// <returns>The body.</returns>
+    internal static JsonObject AddJobBody(Guid libraryId, string? company, JsonNode? role, string? description = null)
+    {
+        var body = new JsonObject { ["libraryId"] = libraryId };
+        AddUnlessNull(body: body, name: "company", value: company);
+        AddUnlessNull(body: body, name: "description", value: description);
+        AddUnlessNull(body: body, name: "role", value: role);
+        return body;
+    }
+
+    /// <summary>Makes the values of a role. A value that is nothing is left out.</summary>
+    /// <param name="title">The title.</param>
+    /// <param name="start">The start.</param>
+    /// <param name="end">The end.</param>
+    /// <param name="location">The place of work.</param>
+    /// <returns>The values as a JSON object.</returns>
+    internal static JsonObject RoleBody(
+            string? title,
+            string? start,
+            string? end = null,
+            string? location = null)
+    {
+        JsonObject body = [];
+        AddUnlessNull(body: body, name: "title", value: title);
+        AddUnlessNull(body: body, name: "start", value: start);
+        AddUnlessNull(body: body, name: "end", value: end);
+        AddUnlessNull(body: body, name: "location", value: location);
+        return body;
+    }
+
+    /// <summary>Makes the body of an edit of a job. A value that is nothing is left out.</summary>
+    /// <param name="version">The version the user saw.</param>
+    /// <param name="company">The name of the company.</param>
+    /// <param name="description">The description.</param>
+    /// <returns>The body.</returns>
+    internal static JsonObject EditJobBody(int version, string? company, string? description = null)
+    {
+        var body = new JsonObject { ["version"] = version };
+        AddUnlessNull(body: body, name: "company", value: company);
+        AddUnlessNull(body: body, name: "description", value: description);
+        return body;
+    }
+
     /// <summary>Makes the body of an order.</summary>
     /// <param name="ids">The ids of the list in the new order.</param>
     /// <returns>The body.</returns>

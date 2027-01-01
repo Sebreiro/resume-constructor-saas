@@ -107,6 +107,15 @@ internal sealed class LibraryAnswer
         Body.ContainsKey(propertyName: "errors").ShouldBeFalse();
     }
 
+    /// <summary>Expects the answer to values that break a rule: 400 with exactly the given field errors.</summary>
+    /// <param name="expected">The field errors in their order, each as its field, its code and its limit.</param>
+    internal void ShouldNameTheFields(string[] expected)
+    {
+        StatusCode.ShouldBe(expected: HttpStatusCode.BadRequest, customMessage: Text);
+        Code.ShouldBe(expected: "ValidationFailed");
+        FieldErrors.ShouldBe(expected: expected);
+    }
+
     /// <summary>Expects a body with exactly the given members and values, each list in its order.</summary>
     /// <param name="expected">The body as JSON.</param>
     internal void ShouldHoldJson(string expected)

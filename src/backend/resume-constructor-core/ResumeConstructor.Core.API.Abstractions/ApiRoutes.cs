@@ -120,4 +120,15 @@ public static class ApiRoutes
 
     /// <summary>The route of the endpoint that puts the contacts into another order.</summary>
     public const string LibraryContactsOrder = "/api/library/contacts/order";
+
+    /// <summary>
+    /// The route of the endpoint that adds a job, together with its first role, at the end of the jobs.
+    /// </summary>
+    public const string LibraryJobs = "/api/library/jobs";
+
+    /// <summary>The route of the endpoints that edit and delete one job.</summary>
+    public const string LibraryJob = "/api/library/jobs/{jobId:guid}";
+
+    /// <summary>The route of the endpoint that puts the jobs into another order.</summary>
+    public const string LibraryJobsOrder = "/api/library/jobs/order";
 }

@@ -159,7 +159,7 @@ public sealed class ContactTests
                 client: client,
                 body: LibraryCalls.AddContactBody(libraryId: libraryId, type: type, value: value, label: label));
 
-        ShouldNameTheFields(answer: answer, expected: expected);
+        answer.ShouldNameTheFields(expected: expected);
         (await StoredLibraryRows.ReadAsync(factory: factory, accountId: libraryId)).ShouldBeEmpty();
     }
 
@@ -192,8 +192,8 @@ public sealed class ContactTests
                 id: filled.ContactIds[1],
                 body: LibraryCalls.EditContactBody(version: 1, type: type, value: value, label: label));
 
-        ShouldNameTheFields(answer: added, expected: ["value Invalid"]);
-        ShouldNameTheFields(answer: edited, expected: ["value Invalid"]);
+        added.ShouldNameTheFields(expected: ["value Invalid"]);
+        edited.ShouldNameTheFields(expected: ["value Invalid"]);
         (await ReadRowsAsync(factory: factory, filled: filled)).ShouldBe(expected: before);
     }
 
@@ -250,7 +250,7 @@ public sealed class ContactTests
 
         answer.ShouldRefuse(statusCode: HttpStatusCode.NotFound, code: "NotFound");
         answer.IsNoStore.ShouldBeTrue();
-        ShouldNameTheFields(answer: wrong, expected: ["value InvalidEmail"]);
+        wrong.ShouldNameTheFields(expected: ["value InvalidEmail"]);
         (await StoredLibraryRows.ReadAsync(factory: factory, accountId: libraryId)).ShouldBeEmpty();
         (await StoredLibraryRows.ReadAsync(factory: factory, accountId: otherId)).ShouldBeEmpty();
     }
@@ -601,12 +601,5 @@ public sealed class ContactTests
     private static Guid[] IdsOf(JsonArray contacts)
     {
         return [.. contacts.Select(selector: contact => contact?["id"]?.GetValue<Guid>()).OfType<Guid>()];
-    }
-
-    private static void ShouldNameTheFields(LibraryAnswer answer, string[] expected)
-    {
-        answer.StatusCode.ShouldBe(expected: HttpStatusCode.BadRequest, customMessage: answer.Text);
-        answer.Code.ShouldBe(expected: "ValidationFailed");
-        answer.FieldErrors.ShouldBe(expected: expected);
     }
 }

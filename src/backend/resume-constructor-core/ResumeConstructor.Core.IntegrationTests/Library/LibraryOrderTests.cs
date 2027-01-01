@@ -26,6 +26,7 @@ public sealed class LibraryOrderTests
     /// <returns>A task that completes when the test has run.</returns>
     [Theory]
     [InlineData(Contacts)]
+    [InlineData(Jobs)]
     public async Task PutOrder_NewOrder_Answers204AndMovesTheItemsOnly(string list)
     {
         await using var factory = new ResumeApiFactory();
@@ -50,6 +51,7 @@ public sealed class LibraryOrderTests
     /// <returns>A task that completes when the test has run.</returns>
     [Theory]
     [InlineData(Contacts)]
+    [InlineData(Jobs)]
     public async Task PutOrder_TheSameOrder_Answers204AndWritesNoChangeSet(string list)
     {
         await using var factory = new ResumeApiFactory();
@@ -73,6 +75,7 @@ public sealed class LibraryOrderTests
     /// <returns>A task that completes when the test has run.</returns>
     [Theory]
     [InlineData(Contacts)]
+    [InlineData(Jobs)]
     public async Task PutOrder_OneLeftOut_Answers409AndMovesNothing(string list)
     {
         await using var factory = new ResumeApiFactory();
@@ -95,6 +98,7 @@ public sealed class LibraryOrderTests
     /// <returns>A task that completes when the test has run.</returns>
     [Theory]
     [InlineData(Contacts)]
+    [InlineData(Jobs)]
     public async Task PutOrder_IdThatIsNotInTheList_Answers404AndMovesNothing(string list)
     {
         await using var factory = new ResumeApiFactory();
@@ -136,6 +140,7 @@ public sealed class LibraryOrderTests
     /// <returns>A task that completes when the test has run.</returns>
     [Theory]
     [InlineData(Contacts)]
+    [InlineData(Jobs)]
     public async Task PutOrder_IdsThatAreNoOrder_Answers400WithTheField(string list)
     {
         await using var factory = new ResumeApiFactory();
@@ -153,9 +158,9 @@ public sealed class LibraryOrderTests
                 list: list,
                 ids: [.. Enumerable.Range(start: 0, count: 201).Select(selector: _ => Guid.NewGuid())]);
 
-        ShouldNameTheIds(answer: twice, expected: "ids Invalid");
-        ShouldNameTheIds(answer: empty, expected: "ids Invalid");
-        ShouldNameTheIds(answer: tooLong, expected: "ids TooLong 200");
+        twice.ShouldNameTheFields(expected: ["ids Invalid"]);
+        empty.ShouldNameTheFields(expected: ["ids Invalid"]);
+        tooLong.ShouldNameTheFields(expected: ["ids TooLong 200"]);
         (await StoredLibraryRows.ReadAsync(factory: factory, accountId: filled.LibraryId)).ShouldBe(expected: before);
     }
 
@@ -167,6 +172,7 @@ public sealed class LibraryOrderTests
     /// <returns>A task that completes when the test has run.</returns>
     [Theory]
     [InlineData(Contacts)]
+    [InlineData(Jobs)]
     public async Task PutOrder_BodyDoesNotBind_Answers400WithoutACode(string list)
     {
         await using var factory = new ResumeApiFactory();
@@ -187,6 +193,7 @@ public sealed class LibraryOrderTests
     }
 
     private const string Contacts = "contacts";
+    private const string Jobs = "jobs";
     private const string Email = "ada.lovelace@example.test";
     private const string OtherEmail = "grace.hopper@example.test";
 
@@ -220,6 +227,7 @@ public sealed class LibraryOrderTests
         return list switch
         {
             Contacts => filled.ContactIds,
+            Jobs => filled.JobIds,
             _ => throw new ArgumentOutOfRangeException(paramName: nameof(list)),
         };
     }
@@ -229,6 +237,10 @@ public sealed class LibraryOrderTests
         return list switch
         {
             Contacts => LibraryCalls.AddContactBody(libraryId: libraryId, type: "Phone", value: "+34 600 000 000"),
+            Jobs => LibraryCalls.AddJobBody(
+                    libraryId: libraryId,
+                    company: "Third Ltd",
+                    role: LibraryCalls.RoleBody(title: "Engineer", start: "2022")),
             _ => throw new ArgumentOutOfRangeException(paramName: nameof(list)),
         };
     }
@@ -251,12 +263,5 @@ public sealed class LibraryOrderTests
             .. library.Body[list].ShouldNotBeNull().AsArray()
                     .Select(selector: item => item.ShouldNotBeNull().ToJsonString()),
         ];
-    }
-
-    private static void ShouldNameTheIds(LibraryAnswer answer, string expected)
-    {
-        answer.StatusCode.ShouldBe(expected: HttpStatusCode.BadRequest, customMessage: answer.Text);
-        answer.Code.ShouldBe(expected: "ValidationFailed");
-        answer.FieldErrors.ShouldBe(expected: [expected]);
     }
 }
