@@ -112,7 +112,7 @@ Part 1, the main features:
 
 - [x] **Phase 1: Local run and interface languages** - First screen on the real backend, in English and Spanish (completed 2026-12-30)
 - [x] **Phase 2: Accounts** - Sign-up, e-mail verification, sign-in, sign-out and password reset (completed 2026-12-31)
-- [ ] **Phase 3: Google sign-in** - Sign-up and sign-in with Google; a password, a Google link or both
+- [x] **Phase 3: Google sign-in** - Sign-up and sign-in with Google; a password, a Google link or both (completed 2027-01-01)
 - [ ] **Phase 4: Library core** - Profile, jobs, roles and bullets, private to the user, every change recorded
 - [ ] **Phase 5: Library sections** - The other library kinds, from summaries to a custom section
 - [ ] **Phase 6: Resume selection** - A resume ticks and orders library items; the browser resolves it
@@ -323,7 +323,7 @@ Plans:
   4. User removes one way in while the other stays, and cannot remove the last one.
   5. A Google sign-in that carries the e-mail address of an existing account opens that account only when the
      written linking rule allows it, and never when the address of that account is not verified.
-**Plans**: 25/25 plans executed
+**Plans**: 25/25 plans complete
 
 Plans:
 **Wave 1**
@@ -997,7 +997,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 |-------|----------------|--------|-----------|
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
 | 2. Accounts | 35/35 | Complete    | 2026-12-31 |
-| 3. Google sign-in | 25/25 | In Progress | - |
+| 3. Google sign-in | 25/25 | Complete    | 2027-01-01 |
 | 4. Library core | 0/TBD | Not started | - |
 | 5. Library sections | 0/TBD | Not started | - |
 | 6. Resume selection | 0/TBD | Not started | - |

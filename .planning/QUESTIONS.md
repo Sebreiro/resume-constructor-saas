@@ -104,6 +104,8 @@ How to read an entry:
 | 86 | 3 | decision | What does a Google sign-up answer when an account took the address, or the Google account, after the callback and before the visitor accepted the documents? | The code for a missing or old pending sign-up, `GoogleSignUpExpired`: the page says that the sign-up has ended, and a new press on 'Continue with Google' tells the visitor what holds now (plan 13) | small |
 | 87 | 3 | check | The replacement of an unverified account sits behind a port of its own, `IAccountRestartStore`, because the account store was at the limit of members per type. Is the split accepted? | Yes: the new port holds the repeated password sign-up and the Google sign-up, each in one transaction (plan 07) | small |
 | 88 | 3 | decision | A sign-out deletes the cookie of the browser only. An answer that is still on its way, as from another tab, can write the session cookie again and leave the browser signed in. Closing it needs a stored list of ended sessions. Is that wanted for v1? | No: the app orders the calls of one tab, and the rest is accepted | medium |
+| 89 | 3 | check | Checks of Google sign-in only a person can do: the real Google with the owner's client, the pages on a phone, a screen reader, a desktop Firefox and Safari, the texts. The steps are in `03-VERIFICATION.md`, "Human Verification Required". | Not checked; do it before real users arrive | medium |
+| 90 | 3 | check | One browser test of the password reset failed once on Firefox in CI, for a reason that was not found. | A failed browser test now keeps its trace; the next case is read from it | small |
 
 ## Answered
 

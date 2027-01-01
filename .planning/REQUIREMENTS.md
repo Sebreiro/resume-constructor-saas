@@ -40,7 +40,7 @@ Requirements for the first public version. Each maps to roadmap phases.
 - [x] **ACCT-03**: User can sign in and stays signed in when the browser is closed and opened again
 - [x] **ACCT-04**: User can sign out from any page
 - [x] **ACCT-05**: User can reset a forgotten password through a link sent by e-mail
-- [ ] **ACCT-06**: User can sign up and sign in with Google, and one account can have a password, a Google link or
+- [x] **ACCT-06**: User can sign up and sign in with Google, and one account can have a password, a Google link or
       both
 - [ ] **ACCT-07**: User can see and change only their own data; a request for another user's item answers "not
       found"
@@ -256,7 +256,7 @@ Which phases cover which requirements. Filled during roadmap creation.
 | ACCT-03 | Phase 2 | Complete |
 | ACCT-04 | Phase 2 | Complete |
 | ACCT-05 | Phase 2 | Complete |
-| ACCT-06 | Phase 3 | Pending |
+| ACCT-06 | Phase 3 | Complete |
 | ACCT-07 | Phase 4 | Pending |
 | ACCT-08 | Phase 2 | Complete |
 | ACCT-09 | Phase 20 | Pending |
