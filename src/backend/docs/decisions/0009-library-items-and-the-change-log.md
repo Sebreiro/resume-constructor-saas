@@ -57,7 +57,9 @@ change itself, in the same transaction.
   was read. Only the record of a change raises it: a save throws when other code changed the revision or deletes the
   counter. So the changes of a library have an order without a gap that depends on no clock.
 - **A beaten save is made again.** The change runs again on fresh rows in a new context, five times at most. It judges
-  the versions again, so it never writes over what the other save stored.
+  the versions again, so it never writes over what the other save stored. Only a save that another save beat is made
+  again: one that finds another revision, the number of its change taken, or the first counter made already. Every
+  other failure is an error at once, because a second try would fail in the same way.
 - **Nothing changed, nothing recorded.** A change that leaves every field as it was is a success. It writes no record
   and raises no number.
 - **Every table is recorded, or says why not.** A test walks the model. Each table of user data has a class that

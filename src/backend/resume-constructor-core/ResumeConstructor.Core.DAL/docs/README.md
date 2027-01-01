@@ -182,10 +182,13 @@ hosted services and of health checks.
   [User data](../../../docs/user-data.md#recording-a-change) says how a new kind is recorded.
 - `LibraryStore` is a singleton that opens one context for each call, and one for each try of a change. A try looks for
   the account, reads the counter and then the items, runs the change of the caller, and saves. The counter comes first,
-  so a save between the two reads is noticed. A change that is refused or that changes nothing is not saved. When the
-  save fails, the change is made again on fresh rows, five times at most, because of saves at one moment at least one is
-  stored. Each failed try but the last writes one log line, and the error of the last one reaches the caller. An account
-  that is gone ends the call without an answer, also when it was deleted between two tries.
+  so a save between the two reads is noticed. A change that is refused or that changes nothing is not saved. When
+  another save beat this one, the change is made again on fresh rows, five times at most, because of saves at one moment
+  at least one is stored. A save is beaten when the counter has another revision than the one it read, when the number
+  of its change is taken, or when another save made the first counter. EF Core writes the change before the counter, so
+  the taken number is the usual sign. Each beaten try but the last writes one log line, and the error of the last one
+  reaches the caller. Every other failure of a save reaches the caller at the first try, without that line. An account
+  that is gone ends the call without an answer, also when it was deleted during the call.
 - Time has one convention: every `DateTimeOffset` of the model is stored as its UTC ticks, in a whole-number
   column, by `UtcTicksConverter`. The convention is set once, in `ResumeDbContext`, for every property of that
   type, so the database compares and orders moments, and no mapping sets a conversion of its own for a time.
@@ -208,7 +211,7 @@ hosted services and of health checks.
   that cannot migrate fails. When the file cannot be made or opened, one error line names its full path first.
 - The layer's log messages are source-generated in `DalLog`, each with a fixed event id. The error line of a
   database file that cannot be made or opened has the event id `2000`. The path goes to the log only; no HTTP
-  answer holds it. The line of a failed try to save a library has the event id `2001` and the level Information. It
+  answer holds it. The line of a beaten try to save a library has the event id `2001` and the level Information. It
   holds the number of the try and no account, no item and no exception.
 - A class that reads or writes data takes the factory of the context and makes a short-lived context for each
   call.
