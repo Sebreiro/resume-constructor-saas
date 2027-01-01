@@ -34,10 +34,10 @@ imports only that file.
     request that still runs is cancelled, so its late answer is stored nowhere. It does not matter what brought the
     answer: a sign-out, a lost session, a session that ended in another tab, or a sign-in of another person. An
     answer that names the same account, and a session request that failed, drop nothing. The cache is not all there
-    is: a part that is on the page keeps what it holds. So the router gives the screen of each page of a signed-in
-    user the number of `usePageOfAccount` as its React `key`, and another account gets a new page with focus on its
-    title. A new page for a signed-in user needs that key. The e-mail address stands for the account, because the
-    session answer holds no id and no route changes an address.
+    is: a part that is on the page keeps what it holds. So the guard `RequireSession` gives every screen behind it
+    the number of `usePageOfAccount` as its React `key`, and another account gets a new page with focus on its title. A
+    new page for a signed-in user has that by its place behind the guard. The e-mail address stands for the account,
+    because the session answer holds no id and no route changes an address.
   - `session-guards.tsx` holds the two guards of the routes: `RequireSession` shows a page only to a signed-in user
     and sends a visitor to the sign-in page, and `VisitorOnly` shows a page only to a visitor and sends a signed-in
     user to the return address.

@@ -53,10 +53,10 @@ export const userDataRule = (queryClient: QueryClient): (() => void) => {
 
 /**
  * Numbers the page of a signed-in user by its account: the number grows when the session answer names another account
- * while the page is open. A route gives it to its screen as the React `key`, so an open page of the last account
- * leaves with everything its parts remember, such as a typed text, a message or a failure, and the page of the next
- * account starts anew. The cache rule alone cannot do that: it clears what the server answered and not what a part
- * of the page holds.
+ * while the page is open. The guard `RequireSession` gives it to its screen as the React `key`, so an open page of the
+ * last account leaves with everything its parts remember, such as a typed text, a message or a failure, and the page of
+ * the next account starts anew. The cache rule alone cannot do that: it clears what the server answered and not what a
+ * part of the page holds.
  *
  * The number stays while the session is asked again or is not known, and when the first answer arrives, so a page that
  * waits for its session is not replaced. After a change keyboard focus goes to the title of the page, because the

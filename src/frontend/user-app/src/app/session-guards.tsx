@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, useMatch } from "@tanstack/react-router";
+import { Fragment } from "react";
 import type { ReactNode } from "react";
 import { sessionQueryOptions } from "@/api";
 import { safeReturnPath } from "./return-path";
+import { usePageOfAccount } from "./user-data-rule";
 
 /**
  * The props of {@link RequireSession}.
@@ -37,6 +39,9 @@ export interface VisitorOnlyProps {
  * The path is the one of the route the guard is rendered in, not the address the router is moving to: the guard is
  * still on the page while its own move runs, and the address is then the sign-in page already.
  *
+ * The screen gets the number of {@link usePageOfAccount} as its key here, and not in the route of each page: so every
+ * page behind the guard, a new one too, starts anew when the session answer names another account.
+ *
  * A guard is a rule of what is shown, not of what is allowed: the server refuses every request that needs a session
  * and has none.
  *
@@ -46,8 +51,13 @@ export interface VisitorOnlyProps {
 export const RequireSession = ({ children }: RequireSessionProps) => {
   const { data: session } = useQuery(sessionQueryOptions());
   const returnTo = useMatch({ strict: false, select: (match) => match.pathname });
+  const pageOfAccount = usePageOfAccount();
 
-  return session?.state === "SignedOut" ? <Navigate to="/sign-in" search={{ returnTo }} replace /> : children;
+  return session?.state === "SignedOut" ? (
+    <Navigate to="/sign-in" search={{ returnTo }} replace />
+  ) : (
+    <Fragment key={pageOfAccount}>{children}</Fragment>
+  );
 };
 
 /**
