@@ -57,6 +57,12 @@ export interface FormRequest {
   /** The two props of the form message, with every text in the active language. */
   readonly message: FormMessageProps;
 
+  /**
+   * What the message of the last call says: the key of its success text, or the code of the problem. Nothing at rest,
+   * while a call runs and after a call that got no answer with a code.
+   */
+  readonly claim: SuccessKey | ProblemCode | undefined;
+
   /** Removes the message. A call that runs keeps running, with its progress text. */
   readonly clear: () => void;
 
@@ -177,12 +183,13 @@ const useMessage = (state: RequestState, page: AccountPage, progressKey: Progres
  *
  * @param page - The page of the form, which picks the texts and names the fields a field error may belong to.
  * @param progressKey - The key of the text shown while a call runs; the sending text when absent.
- * @returns `send`, whether a call runs, the props of the form message, `clear` and `submit`.
+ * @returns `send`, whether a call runs, the props of the form message, what it says, `clear` and `submit`.
  */
 export const useFormRequest = (page: AccountPage, progressKey: ProgressKey = "form.sending"): FormRequest => {
   const [state, setState] = useState(atRest);
   const isRunningRef = useRef(false);
   const message = useMessage(state, page, progressKey);
+  const claim = state.display.kind === "problem" ? state.display.code : state.successKey;
 
   const send: FormRequest["send"] = async (run, successKey) => {
     if (isRunningRef.current) {
@@ -218,5 +225,5 @@ export const useFormRequest = (page: AccountPage, progressKey: ProgressKey = "fo
     start();
   };
 
-  return { send, isSending: state.isSending, message, clear, submit };
+  return { send, isSending: state.isSending, message, claim, clear, submit };
 };

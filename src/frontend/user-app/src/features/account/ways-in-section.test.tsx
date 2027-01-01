@@ -191,6 +191,21 @@ const disconnectGoogle = (calls?: AccountMock["calls"], waysInAfter?: AccountWay
   pressInSection("both", "disconnectButton", calls, waysInAfter);
 
 /**
+ * Renders the section of an account with Google alone, adds a password, lets another tab remove it, and presses
+ * "Disconnect Google", which the server refuses: the answer after the refusal is the first that tells this page.
+ *
+ * @returns The parts of the section, with the refusal in the Google row.
+ */
+const disconnectAfterAnotherTab = async () => {
+  const parts = await addAPassword();
+  await expect.element(parts.password.getByRole("status")).toHaveTextContent(texts.saved);
+  await applyAccountMock({ waysIn: "google-only", calls: { googleUnlink: "LastSignInMethod" } });
+  await parts.disconnectButton.click();
+  await expect.element(parts.google.getByRole("alert")).toHaveTextContent(texts.lastWayIn);
+  return parts;
+};
+
+/**
  * Reads the trace id lines the section shows.
  *
  * @param section - The section.
@@ -201,6 +216,18 @@ const traceLinesOf = (section: Locator): readonly (string | null)[] =>
     .getByText(traceIdPattern)
     .elements()
     .map((line) => line.textContent);
+
+/**
+ * Reads the alerts the section shows.
+ *
+ * @param section - The section.
+ * @returns The text of each alert, in the order of the page.
+ */
+const alertTextsOf = (section: Locator): readonly (string | null)[] =>
+  section
+    .getByRole("alert")
+    .elements()
+    .map((alert) => alert.textContent);
 
 /**
  * Reads whether each button of the section waits or is unavailable.
@@ -617,20 +644,36 @@ test.for(refusalsWithoutRead)(
 );
 
 test.for([
-  { name: "still without Google", waysInAfter: "password-only", state: texts.notConnected, control: texts.connect },
-  { name: "with Google by now", waysInAfter: "both", state: texts.connected, control: texts.disconnect },
+  {
+    name: "still without Google",
+    waysInAfter: "password-only",
+    state: texts.notConnected,
+    control: texts.connect,
+    outcome: "no text, because the row says the opposite",
+    alerts: [],
+  },
+  {
+    name: "with Google by now",
+    waysInAfter: "both",
+    state: texts.connected,
+    control: texts.disconnect,
+    outcome: "the text of the code",
+    alerts: [texts.alreadyConnected],
+  },
 ] as const)(
-  "a Google account is already connected, the ways in read again $name: the text of the code, no trace id line",
-  async ({ waysInAfter, state, control }) => {
+  "a Google account is already connected, the ways in read again $name: $outcome, no trace id line",
+  async ({ waysInAfter, state, control, alerts }) => {
     const { section, google, leave, waysInRequests } = await connectGoogle(
       { googleStart: "GoogleAlreadyConnected" },
       waysInAfter,
     );
 
-    await expect.element(google.getByRole("alert")).toHaveTextContent(texts.alreadyConnected);
+    await expect.poll(waysInRequests).toBe(1);
+    await expect.element(section).toHaveAttribute("aria-busy", "false");
     await expect.element(google.getByText(state, { exact: true })).toBeVisible();
     await expect.element(google.getByRole("button", { name: control })).toHaveAttribute("aria-disabled", "false");
-    await expect.element(section).toHaveAttribute("aria-busy", "false");
+    expect(alertTextsOf(section)).toEqual(alerts);
+    expect(google.getByRole("status").element().textContent).toBe("");
     expect(traceLinesOf(section)).toEqual([]);
     expect(waysInRequests()).toBe(1);
     expect(leave).not.toHaveBeenCalled();
@@ -638,9 +681,10 @@ test.for([
 );
 
 test("after 'Google is already connected' focus stays on the button while the row keeps its control", async () => {
-  const { google, connectButton } = await connectGoogle({ googleStart: "GoogleAlreadyConnected" });
+  const { section, connectButton, waysInRequests } = await connectGoogle({ googleStart: "GoogleAlreadyConnected" });
 
-  await expect.element(google.getByRole("alert")).toHaveTextContent(texts.alreadyConnected);
+  await expect.poll(waysInRequests).toBe(1);
+  await expect.element(section).toHaveAttribute("aria-busy", "false");
   await expect.element(connectButton).toHaveFocus();
 });
 
@@ -709,6 +753,59 @@ test("a request of one row leaves the message of the other row as it was", async
   await expect.element(password.getByRole("status")).toHaveTextContent(texts.sending);
   await expect.element(google.getByRole("alert")).toHaveTextContent(texts.offline);
   expect(password.getByRole("alert").elements()).toHaveLength(0);
+});
+
+test("a password removed in another tab: the next answer takes 'Your password is saved' from its row", async () => {
+  const { password, google } = await disconnectAfterAnotherTab();
+
+  await expect.element(password.getByText(texts.notSet, { exact: true })).toBeVisible();
+  expect(password.getByRole("status").element().textContent).toBe("");
+  expect(google.getByRole("alert").elements()).toHaveLength(1);
+});
+
+test("a password added after a refused disconnect takes 'your only way to sign in' from the other row", async () => {
+  const { password, google, field, addButton, disconnectButton, section } = await pressInSection(
+    "both",
+    "disconnectButton",
+    { googleUnlink: "LastSignInMethod" },
+    "google-only",
+  );
+  await expect.element(google.getByRole("alert")).toHaveTextContent(texts.lastWayIn);
+
+  await field.fill(goodPassword);
+  await addButton.click();
+
+  await expect.element(password.getByRole("status")).toHaveTextContent(texts.saved);
+  await expect.element(disconnectButton).toHaveAttribute("aria-disabled", "false");
+  expect(google.getByRole("status").element().textContent).toBe("");
+  expect(alertTextsOf(section)).toEqual([]);
+});
+
+test("a message that left does not come back when a later answer would make it true again", async () => {
+  const { password, google, heading, field, addButton, removeButton } = await disconnectAfterAnotherTab();
+  await applyAccountMock({ waysIn: "both", calls: { setPassword: "PasswordAlreadySet" } });
+  await field.fill(goodPassword);
+  await addButton.click();
+  await expect.element(password.getByRole("alert")).toHaveTextContent(texts.alreadySet);
+  expect(google.getByRole("alert").elements()).toHaveLength(0);
+  await applyAccountMock({ waysIn: "google-only", calls: { removePassword: "LastSignInMethod" } });
+
+  await removeButton.click();
+
+  await expect.element(password.getByText(texts.notSet, { exact: true })).toBeVisible();
+  await expect.element(heading).toHaveFocus();
+  expect(google.getByRole("alert").elements()).toHaveLength(0);
+  expect(password.getByRole("alert").elements()).toHaveLength(0);
+});
+
+test("a result that is still true stays when the other row changes a way in", async () => {
+  const { password, google, disconnectButton } = await addAPassword();
+  await expect.element(password.getByRole("status")).toHaveTextContent(texts.saved);
+
+  await disconnectButton.click();
+
+  await expect.element(google.getByRole("status")).toHaveTextContent(texts.disconnected);
+  expect(password.getByRole("status").element().textContent).toBe(texts.saved);
 });
 
 test("a field error of the server for the new password shows on the field, with the server's number", async () => {
@@ -817,14 +914,14 @@ test.for(["google-only", "password-only"] as const)(
 test("in a wide window a long problem of the Google row wraps inside the 560 px of the section", async () => {
   onTestFinished(() => page.viewport(414, 896));
   await page.viewport(1280, 900);
-  const { section, google, connectButton } = await connectGoogle({ googleStart: "GoogleAlreadyConnected" });
+  const { section, google } = await connectGoogle({ googleStart: "GoogleAlreadyConnected" }, "both");
   const alert = google.getByRole("alert");
 
   await expect.element(alert).toHaveTextContent(texts.alreadyConnected);
   const box = alert.element().getBoundingClientRect();
   expect(box.right).toBeLessThanOrEqual(section.element().getBoundingClientRect().right);
   expect(box.width).toBeLessThanOrEqual(560);
-  expect(getComputedStyle(connectButton.element()).whiteSpace).toBe("nowrap");
+  expect(getComputedStyle(google.getByRole("button").element()).whiteSpace).toBe("nowrap");
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(1280);
 });
 

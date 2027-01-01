@@ -385,7 +385,7 @@ The callback always sends the browser to a page of the app, and a refusal or a f
   connected. When it says otherwise, nothing is written.
 - **How long it stays.** The page notice of `/sign-in` stays until the page is left; nothing on the page removes
   it: the form moves down once, when the notice is written, and never after. The text in the Google row leaves
-  when that row starts a new request.
+  when that row starts a new request, and when an answer about the ways in makes it untrue (see "A row's message").
 - **No trace id line.** The callback answers with a redirect, so no trace id reaches the app. Row 84 is a text of
   its own, not the request text `failed` of Phase 1.
 - **A visitor on `/account`.** When the guard moves a visitor from `/account` to `/sign-in`, the value is dropped
@@ -431,7 +431,7 @@ The callback always sends the browser to a page of the app, and a refusal or a f
 | A failed request | The four kinds show their Phase 1 texts in the row's message, with the trace id line when the server sent one. The button works again and is the retry; the password stays in the field | P1, P2 |
 | Field errors of the server | Shown on the password field with the texts of the browser's checks; a number in a text is the server's value. An error for a field the form does not have shows the `failed` text with the trace id line | P2, review |
 | This browser stays signed in | The server issues the session cookie again after a change (CONTEXT), so the header and the page do not change. A `401` without a known code follows the session rule of Phase 2: the session is asked again, and a signed-out answer sends the user to `/sign-in`, with no message | CONTEXT, P2 |
-| A row's message | Leaves when that row starts a new request, and when the page is left. A request of the other row does not remove it, so nothing above a pressed button moves | default |
+| A row's message | Leaves when that row starts a new request, and when the page is left. It also leaves, in either row, when an answer about the ways in makes it untrue: a row never says the opposite of a state value (added after the screen review). Untrue are: row 107 and row 111 when no password is set; row 108 when one is set; row 109 when Google is connected; row 88 and row 112 when it is not; row 110 when the way in of the row is no longer the only one. This holds for the message of the request that just ended too: when the answer read after a refusal says the opposite of it, the rows alone are shown. A message that left does not come back. Every other message stays: a request of the other row by itself removes nothing, so nothing above a button moves when it is pressed | default, screen review |
 
 ### Focus
 
