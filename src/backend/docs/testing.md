@@ -151,8 +151,10 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
 
 ## Answers of external providers
 
-The one service outside the product that the backend reaches today is e-mail, through the mail port
-`IMailSender`:
+The backend reaches two services outside the product: e-mail, through the mail port `IMailSender`, and the
+identity provider, through the identity port `IIdentityProvider`. No test calls either of them over a network.
+
+E-mail:
 
 - The mail adapter of every test host is the local mail catcher, which is the adapter of the local run too. It
   sends nothing over a network and writes each e-mail as a file into the mail folder of the factory, where
@@ -163,8 +165,43 @@ The one service outside the product that the backend reaches today is e-mail, th
   recipient, as the failure of a real mail service can, so a test can prove that the address reaches no log.
   `OutboxRetryTests` use it to prove the retries and the parking of an e-mail.
 
-The harness for a provider that is called over HTTP is not built yet, because nothing calls one yet. The first
-feature that calls one adds it to the integration tests, in the same change:
+The identity provider is called over HTTP. Its harness is the
+[Google stand-in](../resume-constructor-core/ResumeConstructor.Core.Integration.GoogleStandIn/docs/README.md)
+inside the test host: a small OpenID Connect provider that runs in the same process, signs real tokens and
+misbehaves when a test asks it to. There are no recorded responses and no `Fixtures/` folder.
 
-- Calls to an external provider are answered from recorded responses in `Fixtures/<provider>/`, and a handler
-  filter fails any request to a host other than loopback.
+- **No request leaves the process.** `ResumeApiFactory` gives the named HTTP client of the identity adapter the
+  handler of the in-process server, for every host and in every environment. One method does so,
+  `ResumeApiFactory.InProcessHandler`, and it is the one exemption of the ban on the test server:
+  [decision record 0007](decisions/0007-google-sign-in-through-an-identity-port.md) states it, and a
+  `[SuppressMessage]` with the reason records it at the method. So a call of the adapter to its provider reaches
+  the host itself. A Development host finds the stand-in there. A host outside Development has no stand-in: it
+  asks its own process, finds an unknown path, which is a provider that cannot be reached, and its health answer
+  reads Degraded. No test opens a port, and no test calls Google.
+- **A sign-in.** A test takes the identity port from the services of its host, starts a sign-in, and sends the
+  form of the page of the stand-in with `StandInPage.SubmitAsync` from `Infrastructure/`, as a browser would:
+  the address the product built, an e-mail address, the verified flag, a subject, and the button continue or
+  cancel. The helper returns the address the stand-in redirects to, which holds the code. The client of such a
+  test follows no redirect by itself.
+- **A provider that misbehaves.** The state of the stand-in, `StandInState`, holds its switches,
+  `StandInSwitches`. A test takes the state from the services of its host and turns one switch on; the next ID
+  token then breaks one rule (another nonce, another audience, another issuer, a lifetime that is over, a key
+  the provider does not publish, no subject, no address, the verified flag as a string), or the discovery
+  document and the keys answer 503. `StandInState.RollKey()` changes the signing key, as a provider does, and
+  the state counts the discovery documents and the keys documents it served, so a test can prove that the client
+  asked, or did not ask. No request sets a switch: no query value, no form field and no header.
+  `ClientRefusalTests` prove every refusal of the client this way, and that a request cannot set a switch.
+- **The clock.** The stand-in and the client read the `TimeProvider` of the host. A test puts a `TestClock` in
+  its place and moves it, which moves the provider and the client together: the lifetime of a code and of a
+  token, the thirty seconds between two loads for an unknown key id and the twelve hours a configuration is
+  kept all pass without a wait. `KeyRolloverTests` prove the cache of the client this way.
+- **A provider that is unavailable from the start.** A test that needs the stand-in to misbehave before the
+  host starts makes a `StandInState` itself, sets the switch, and adds the instance to the test services of the
+  factory, where it replaces the one of the host.
+- **Logs.** A test that proves that a sign-in writes no secret adds a log provider of its own to the test
+  services, which keeps every entry of the host with its level, category, event id and text, and raises the
+  default level of the host to `Trace`. It leaves the category `Microsoft.AspNetCore.Hosting.Diagnostics` where
+  the settings file of the host holds it, at `Warning`: the request line of the framework writes the whole query
+  of every request, and a query of the sign-in holds the state value and the nonce. The stand-in writes its
+  redirect on the response itself, because the redirect result of the framework writes its destination, with
+  the code and the state value, to the log.

@@ -20,7 +20,8 @@ namespace ResumeConstructor.Core.Integration.GoogleStandIn;
 /// continue and cancel. The parameters of the request travel through the form as hidden fields. The page is in
 /// English and is a developer page, not a screen of the product. The route redirects to one address only, the
 /// registered redirect address, and reads no value that changes how the provider signs or what it claims beyond
-/// the address, the verified flag and the subject.
+/// the address, the verified flag and the subject. It writes that redirect on the response itself, so the
+/// destination, which holds the code and the state value, reaches no log.
 /// </summary>
 internal static class StandInAuthorizeEndpoint
 {
@@ -74,10 +75,16 @@ internal static class StandInAuthorizeEndpoint
                     statusCode: StatusCodes.Status400BadRequest);
         }
 
+        HttpResponse response = request.HttpContext.Response;
         string action = Value(query: query, name: ActionField);
         if (Same(left: action, right: Cancel))
         {
-            return RedirectWith(settings: settings, name: ErrorParameter, value: AccessDenied, query: query);
+            return RedirectWith(
+                    response: response,
+                    settings: settings,
+                    name: ErrorParameter,
+                    value: AccessDenied,
+                    query: query);
         }
 
         if (!Same(left: action, right: Continue))
@@ -96,7 +103,12 @@ internal static class StandInAuthorizeEndpoint
                 challenge: Value(query: query, name: ChallengeParameter),
                 redirectAddress: settings.RedirectAddress,
                 issuedAt: timeProvider.GetUtcNow());
-        return RedirectWith(settings: settings, name: CodeParameter, value: code, query: query);
+        return RedirectWith(
+                response: response,
+                settings: settings,
+                name: CodeParameter,
+                value: code,
+                query: query);
     }
 
     private const string EmailField = "email";
@@ -235,7 +247,14 @@ internal static class StandInAuthorizeEndpoint
         return Convert.ToHexStringLower(inArray: hash)[..DefaultSubjectLength];
     }
 
-    private static RedirectHttpResult RedirectWith(
+    /// <summary>
+    /// Redirects the browser to the registered redirect address with one value and the state. The status 302
+    /// and the header <c>Location</c> are written on the response itself, and the answer is the empty result,
+    /// which writes nothing more. The redirect result of the framework is not used: it writes its destination
+    /// to the log at <c>Information</c>, and this destination holds the code and the state value.
+    /// </summary>
+    private static EmptyHttpResult RedirectWith(
+            HttpResponse response,
             GoogleStandInOptions settings,
             string name,
             string value,
@@ -247,8 +266,8 @@ internal static class StandInAuthorizeEndpoint
             new(key: name, value: value),
             new(key: StateParameter, value: state.Length == 0 ? null : state),
         ];
-        return TypedResults.Redirect(
-                url: QueryHelpers.AddQueryString(uri: settings.RedirectAddress, queryString: values));
+        response.Redirect(location: QueryHelpers.AddQueryString(uri: settings.RedirectAddress, queryString: values));
+        return TypedResults.Empty;
     }
 
     private static ContentHttpResult Page(IQueryCollection query, int statusCode, string? message)
