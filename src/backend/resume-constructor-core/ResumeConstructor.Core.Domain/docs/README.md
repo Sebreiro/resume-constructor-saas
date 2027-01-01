@@ -2,13 +2,16 @@
 
 ## Responsibility
 
-The domain of the product: the rules of the values it stores, each written once. Every layer that checks, stores or
-reads such a value uses the type of this project, so the server has one answer to "may this be stored".
+The domain of the product: what a library holds, what may change in it, and the rules of the values it stores, each
+written once. Every layer that checks, stores or reads such a value uses the type of this project, so the server has
+one answer to "may this be stored".
 
 | Folder | What it holds |
 |--------|---------------|
 | `Text/` | The rules of a text: `EmailAddress`, the one rule for an e-mail address; `SingleLineText`, a text on one line; `FormattedText` with its `TextRun` and the enum `TextProblem`, a text with bold parts and links; `LinkAddress`, the one rule for a link address |
 | `Dates/` | `PartialDate`, a year with an optional month, such as the start of a role |
+| `Ownership/` | `IOwnedEntity`, the interface by which a stored row names the account that owns it |
+| `Library/` | `UserLibrary`, the library of one account with every change it allows, and its answer `LibraryChangeResult`; the items `Contact`, `Job`, `Role` and `Bullet` with their shared class `LibraryItem`; the `Profile`; the checks `ProfileValues`, `ContactValues`, `JobValues`, `RoleValues` and `BulletRules`; the bounds `LibraryLimits`; and `ChangeAction`, the names of the changes |
 
 ### Texts
 
@@ -48,6 +51,45 @@ reads such a value uses the type of this project, so the server has one answer t
 A `PartialDate` is no moment: it has no day, no time and no time zone. Its one written form is `YYYY-MM`, or `YYYY`
 without a month, with a year from 1900 to 2100. `IsBefore` compares the months only when both dates have one.
 
+### The library
+
+- **Changes.** `UserLibrary` is the one place that decides what may change. It is made from the profile, if there is
+  one, and the items of one account that are not deleted. A change does what it was asked for or answers why not, and
+  a refusal leaves everything as it was. `HasChanged` is false when the library already was as the change asked. The
+  constructors and the changing methods of an item are internal, so a use case cannot go past this class.
+- **Identity.** An item has an id, which the caller makes and gives in an `ItemSeed`. The id, the owner, the kind and
+  the parent of an item never change, and an id is never given to another item. A resume can therefore refer to an
+  item by its id. The profile has no id: an account has one profile, and its owner is its key.
+- **Parents.** A contact and a job have no parent, a role stands under a job, and a bullet stands under a role. Every
+  other parent is answered as not found. A job always has a role: it is made with its first one, and its last role is
+  not deleted alone.
+- **Positions.** A list is the items of one kind under one parent, read by `Position` and then by the id. A new item
+  gets the highest position of its list plus one. A new order names exactly the items of the list and hands the
+  positions of the list to them, so only the items that moved change. The numbers of a list need not follow each other.
+- **Versions.** An item and the profile start at version 1. The number is raised by one when an own field changes, and
+  not by a move, a deletion or a save of the same values. An edit and a deletion name the version the user saw, which
+  is compared before anything is set. The first save of a profile names none; a profile that exists already refuses it.
+- **Deletion.** A deletion marks the item and everything under it with one moment in `DeletedAt`. Nothing is removed.
+  A marked item is left out of the library: it is not found, not counted and not part of a list.
+- **The language slot.** `Language` of an item and of the profile is always empty. It is kept for texts in more than
+  one language, and no method sets it.
+- **Bounds.** A list holds at most 200 items and a library 2,000, deleted ones not counted. `LibraryLimits` has these
+  numbers and the lengths of the values. A job with its first role needs room for two.
+
+The checks put each value into its stored form and answer `Checked<T>`: the values, or a `RuleViolation` for every
+broken field, with the rule and, for a value that is too long, the limit. A text on one line is cleaned first, and an
+empty optional one is stored as none. Of an e-mail address and a link address only the blanks around it go away. The
+label of a contact belongs to the type `Other` only, which needs one. Values that were not checked cannot reach an
+item.
+
+These numbers are stored. A number is only added, and never changed or used again.
+
+| Enum | Numbers |
+|------|---------|
+| `LibraryItemKind` | Contact 1, Job 2, Role 3, Bullet 4 |
+| `ContactType` | Unknown 0, which is never stored; Email 1, Phone 2, LinkedIn 3, GitHub 4, Website 5, Other 6 |
+| `ChangeAction` | ProfileSaved 1; added, edited, deleted and reordered from 10 for a contact, from 20 for a job, from 30 for a role and from 40 for a bullet |
+
 ## Allowed dependencies
 
 None. The project references no other project and no package: it uses the base class library only.
@@ -56,6 +98,8 @@ None. The project references no other project and no package: it uses the base c
 
 - It uses only the base class library: no type of EF Core, of ASP.NET Core or of another package.
 - It reads no clock, no setting and no file, and it writes no log line. What a rule needs, its caller gives.
+- A method that changes an item or a profile is internal. Every other project changes them through
+  `UserLibrary`, also DAL, which could reach the internal ones.
 - Its types are public, because the layers that use them are other projects. The HTTP layer and the two contract
   projects, `API.Abstractions` and `Application.Abstractions`, never name them: a domain type does not leave the
   backend.
