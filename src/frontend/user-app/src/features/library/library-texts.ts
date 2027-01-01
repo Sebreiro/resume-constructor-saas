@@ -1,10 +1,28 @@
-import type { FieldErrorCode } from "@/api";
+import type { FieldErrorCode, ProblemCode } from "@/api";
 import type { FieldError } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
 import { toSingleLine } from "./item-values";
-import type { RoleField, RoleFormValues } from "./item-values";
+import type {
+  BulletField,
+  ContactField,
+  ContactFormValues,
+  NewJobField,
+  ProfileField,
+  RoleField,
+  RoleFormValues,
+} from "./item-values";
 import { libraryLimits } from "./library-limits";
 import { readPartialDate } from "./partial-date";
+
+/**
+ * A field of any form of the library.
+ */
+export type LibraryField = ProfileField | ContactField | NewJobField | RoleField | BulletField;
+
+/**
+ * What the text of a field error depends on beside the field and the code.
+ */
+export type FieldErrorValues = Partial<Pick<ContactFormValues, "type"> & Pick<RoleFormValues, "endYear">>;
 
 /**
  * The last part of the key of a field error. `unknown` is the general text of the `account` files, every other one
@@ -41,15 +59,15 @@ const lineTexts = (required: FieldErrorKey): FieldTexts => ({
   Invalid: "character",
 });
 
-const fieldTexts: Readonly<Record<RoleField, FieldTexts>> = {
+const fieldTexts: Readonly<Partial<Record<LibraryField, FieldTexts>>> = {
   title: lineTexts("titleRequired"),
   location: lineTexts("unknown"),
   start: { ...generalTexts, Required: "startRequired", Invalid: "yearInvalid" },
   end: { ...generalTexts, Required: "endRequired", Invalid: "endBeforeStart" },
 };
 
-const keyOf = (field: RoleField, code: FieldErrorCode, endYear: string): FieldErrorKey => {
-  const key = fieldTexts[field][code];
+const keyOf = (field: LibraryField, code: FieldErrorCode, endYear: string): FieldErrorKey => {
+  const key = (fieldTexts[field] ?? generalTexts)[code];
   const isYear = readPartialDate(toSingleLine(endYear)) !== undefined;
   return key === "endBeforeStart" && !isYear ? "yearInvalid" : key;
 };
@@ -59,7 +77,10 @@ const keyOf = (field: RoleField, code: FieldErrorCode, endYear: string): FieldEr
  */
 export interface LibraryTexts {
   /** Gives the finished text of an error on a field: of a check of the browser or of the server. */
-  readonly fieldErrorText: (field: RoleField, error: FieldError, values: RoleFormValues) => string;
+  readonly fieldErrorText: (field: LibraryField, error: FieldError, values?: FieldErrorValues) => string;
+
+  /** Gives the finished text of a problem code; no code has one yet. */
+  readonly problemText: (code: ProblemCode) => string | undefined;
 }
 
 /**
@@ -73,7 +94,7 @@ export const useLibraryTexts = (): LibraryTexts => {
   const numbers = new Intl.NumberFormat(language);
 
   return {
-    fieldErrorText: (field, { code, limit = libraryLimits.name }, { endYear }) => {
+    fieldErrorText: (field, { code, limit = libraryLimits.name }, { endYear = "" } = {}) => {
       const key = keyOf(field, code, endYear);
       if (key === "unknown") {
         return accountText("fieldError.unknown");
@@ -82,5 +103,6 @@ export const useLibraryTexts = (): LibraryTexts => {
         ? t("fieldError.yearInvalid", { min: libraryLimits.firstYear, max: libraryLimits.lastYear })
         : t(`fieldError.${key}`, { max: numbers.format(limit) });
     },
+    problemText: () => undefined,
   };
 };
