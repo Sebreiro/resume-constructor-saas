@@ -66,6 +66,7 @@ const accountKeys = [
   "googleResult.accountExists",
   "googleResult.googleInUse",
   "googleResult.connected",
+  "googleResult.connectFailed",
   "googleSignUp.title",
   "googleSignUp.sentence",
   "googleSignUp.checking",
@@ -177,7 +178,7 @@ test("the account namespace holds the keys of the plan", () => {
   expect(keysByLanguage).toEqual(
     languages.map(() => ({ account: accountKeys.toSorted(), legal: legalKeys.toSorted() })),
   );
-  expect(accountKeys).toHaveLength(84);
+  expect(accountKeys).toHaveLength(85);
   expect(legalKeys).toHaveLength(24);
 });
 
