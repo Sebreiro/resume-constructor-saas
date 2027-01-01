@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
-import { expect, vi } from "vitest";
+import { expect, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { ApiHttpError, applyAccountMock, applyLibraryMock, libraryQueryOptions, mockFilledLibrary } from "@/api";
@@ -13,8 +13,11 @@ import type {
   ProblemCode,
   RoleResponseDto,
 } from "@/api";
+import { setLanguage } from "@/shared/i18n";
 import { renderScreen } from "@/shared/testing";
 import { useAnnouncement } from "./announcement-region";
+import { itemFormCases } from "./item-form-cases";
+import type { ItemFormKind } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 import type { LibraryPage } from "./use-item-save";
 import { useLibraryPage } from "./use-library-page";
@@ -72,6 +75,16 @@ export const testRole = (number: number, title: string, values: Partial<RoleResp
 });
 
 /**
+ * A role the person still holds.
+ */
+export const seniorRole = testRole(1, "Senior engineer", { location: "Lisbon" });
+
+/**
+ * A role that has ended.
+ */
+export const juniorRole = testRole(2, "Engineer", { start: "2019", end: "2021-02" });
+
+/**
  * Makes a stored job without a description.
  *
  * @param number - The number of the job, from 1 to 999, which makes its id; no two jobs of a test share it.
@@ -101,6 +114,20 @@ export const withJobs = (...jobs: readonly JobResponseDto[]): LibraryResponseDto
 });
 
 /**
+ * Makes a library whose one job "Example Works" has the one role "Senior engineer".
+ *
+ * @param bullets - The bullets of the role.
+ * @returns The library.
+ */
+export const withBullets = (...bullets: readonly BulletResponseDto[]): LibraryResponseDto =>
+  withJobs(testJob(1, "Example Works", testRole(1, "Senior engineer", { bullets: [...bullets] })));
+
+/**
+ * The library of {@link withBullets} after another tab put another role in the place of its one.
+ */
+export const otherRole = withJobs(testJob(1, "Example Works", testRole(2, "Engineer")));
+
+/**
  * The text of a move that was refused because the list has other items by now.
  */
 export const listChangedText =
@@ -122,6 +149,16 @@ export const languageRows = [
 ] as const;
 
 /**
+ * Shows the page in a language and waits until it does. At least one "Edit" stands on the page.
+ *
+ * @param row - The language.
+ */
+export const showLanguage = async ({ language, edit }: (typeof languageRows)[number]): Promise<void> => {
+  await setLanguage(language);
+  await expect.element(page.getByText(edit, { exact: true }).first()).toBeVisible();
+};
+
+/**
  * Measures the free space between two parts of the page that stand one under the other.
  *
  * @param upper - The upper part.
@@ -130,6 +167,16 @@ export const languageRows = [
  */
 export const gapBetween = (upper: Locator, lower: Locator): number =>
   Math.round(lower.element().getBoundingClientRect().top - upper.element().getBoundingClientRect().bottom);
+
+/**
+ * Gives the page another size until the test ends.
+ *
+ * @param width - The width in pixels.
+ */
+export const resizePage = async (width: number): Promise<void> => {
+  onTestFinished(() => page.viewport(414, 896));
+  await page.viewport(width, 800);
+};
 
 /**
  * Finds a heading by its whole text.
@@ -222,4 +269,24 @@ export const renderLibraryScreen = async (mock: LibraryMock) => {
     rolesNow: () => textsOf("h4"),
     announced: () => screen.container.querySelector("[role='status']")?.textContent,
   };
+};
+
+/**
+ * Renders the library page with the library of {@link withBullets}.
+ *
+ * @param bullets - The bullets.
+ * @returns What {@link renderLibraryScreen} gives, and the reader of the texts of the bullets.
+ */
+export const renderBullets = async (...bullets: readonly BulletResponseDto[]) => {
+  const rendered = await renderLibraryScreen({ library: withBullets(...bullets) });
+  return { ...rendered, bulletsNow: () => rendered.textsOf("[role='group'] li p[dir]") };
+};
+
+/**
+ * The cases every form of the library passes, for a form that stands on the library page itself.
+ *
+ * @param kind - The form, without its page.
+ */
+export const formCases = (kind: Omit<ItemFormKind, "page">): void => {
+  itemFormCases({ ...kind, page: <LibraryScreen /> });
 };

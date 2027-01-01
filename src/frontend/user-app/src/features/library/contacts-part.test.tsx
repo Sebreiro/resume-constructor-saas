@@ -52,13 +52,14 @@ const withContacts = (list: readonly ContactResponseDto[]): LibraryResponseDto =
 const renderContacts = async (mock: LibraryMock = {}) => {
   const { screen, queryClient } = await renderWithLibrary(<LibraryScreen />, mock);
   await expect.element(page.getByRole("heading", { level: 3 }).first()).toBeVisible();
-  const items = (): HTMLElement[] => [...screen.container.querySelectorAll<HTMLElement>("li")];
+  const items = (): HTMLElement[] => [...screen.container.querySelectorAll<HTMLElement>("li:not([role='group'] li)")];
 
   return {
     queryClient,
     items,
     listNow: () => items().map((item) => [...item.querySelectorAll("p[dir]")].map(({ textContent }) => textContent)),
-    linksNow: () => [...screen.container.querySelectorAll("li a")].map((link) => link.getAttribute("href")),
+    linksNow: () =>
+      [...screen.container.querySelectorAll("li:not([role='group'] li) a")].map((link) => link.getAttribute("href")),
     announced: () => screen.container.querySelector("[role='status']")?.textContent,
   };
 };
@@ -584,13 +585,16 @@ test("a refused move whose read fails puts the old order back and shows that fai
   await expect.element(button(`Move down ${names.email}`)).toHaveFocus();
 });
 
+/**
+ * The failed read is repeated twice, after 300 and 600 ms, before the move ends: too long for the usual wait.
+ */
 test("a move shows nothing when the read after a good move fails, and keeps the new order", async () => {
   const { kindsNow, announced } = await startMove();
   await applyLibraryMock({ library: "failed" });
 
   releaseHeldLibraryRequests();
 
-  await expect.poll(announced).toBe("E-mail: now 2 of 3.");
+  await expect.poll(announced, { timeout: 5000 }).toBe("E-mail: now 2 of 3.");
   expect(kindsNow()).toEqual(["Talks", "E-mail", "Phone"]);
   await expect.element(alert).not.toBeInTheDocument();
   await button(`Move down ${names.email}`).click();

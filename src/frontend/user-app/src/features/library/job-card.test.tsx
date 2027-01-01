@@ -1,4 +1,4 @@
-import { expect, onTestFinished, test } from "vitest";
+import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { applyLibraryMock, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
 import { setLanguage } from "@/shared/i18n";
@@ -10,6 +10,8 @@ import {
   languageRows,
   listChangedText,
   renderLibraryScreen,
+  resizePage,
+  showLanguage,
   testBullet,
   testJob,
   testRole,
@@ -213,13 +215,11 @@ test("puts the text of a move of a role that is gone under the open form of its 
 test.for(languageRows)(
   "a company of 200 characters with no space wraps in the card at 320 pixels: $language",
   async (row) => {
-    onTestFinished(() => page.viewport(414, 896));
-    await page.viewport(320, 800);
+    await resizePage(320);
     const long = "W".repeat(200);
     const job = { ...testJob(1, long, testRole(1, long, { location: long })), description: "D".repeat(300) };
     await renderLibraryScreen({ library: withJobs(job) });
-    await setLanguage(row.language);
-    await expect.element(page.getByText(row.edit, { exact: true }).first()).toBeVisible();
+    await showLanguage(row);
 
     const box = page.getByRole("group", { name: long, exact: true }).first().element();
     const right = Math.max(...[...box.querySelectorAll("*")].map((part) => part.getBoundingClientRect().right));

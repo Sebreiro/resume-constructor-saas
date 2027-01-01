@@ -163,7 +163,7 @@ const checkBulletLinks = (links: readonly string[]): FieldError | undefined =>
  * @param values - What the field holds.
  * @returns The first broken rule: of the text as `runs`, or of an address in it as `runs.link`.
  */
-export const checkBullet = ({ runs }: BulletFormValues): FieldErrorsOf<BulletField> => {
+export const checkBullet = ({ runs }: Pick<BulletFormValues, "runs">): FieldErrorsOf<BulletField> => {
   if (runs.some(({ text }) => refusedCharacter.test(text))) {
     return { runs: invalidError };
   }

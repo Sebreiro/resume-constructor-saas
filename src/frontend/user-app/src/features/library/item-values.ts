@@ -1,8 +1,10 @@
 import type { RefObject } from "react";
 import { ContactType } from "@/api";
-import { withScheme } from "@/shared/formatted-text";
+import type { TextRunRequestDto, TextRunResponseDto } from "@/api";
+import { toCanonicalRuns, withScheme } from "@/shared/formatted-text";
 import type { TextRun } from "@/shared/formatted-text";
 import type { ErrorLines } from "@/shared/forms";
+import { toRunRequests, toTextRuns } from "./library-runs";
 import { joinPartialDate } from "./partial-date";
 
 /**
@@ -422,4 +424,28 @@ export type BulletField = (typeof bulletFields)[number];
 export interface BulletFormValues {
   /** The runs of the text, as they were typed. */
   readonly runs: readonly TextRun[];
+
+  /** Whether an address is typed that is not set on its words yet. It is a change, and it is in no request. */
+  readonly isLinkTyped: boolean;
 }
+
+/**
+ * Gives what the field of a bullet holds at first.
+ *
+ * @param bullet - The stored bullet an edit starts from; a new bullet when absent.
+ * @returns The text of the stored bullet, or no text, with no typed address.
+ */
+export const bulletFormValues = (bullet?: { readonly runs: readonly TextRunResponseDto[] }): BulletFormValues => ({
+  runs: toTextRuns(bullet?.runs ?? []),
+  isLinkTyped: false,
+});
+
+/**
+ * Turns the checked text of a bullet into the members of a request, in the form the server stores.
+ *
+ * @param values - What the field holds; it passed the checks.
+ * @returns The runs of the canonical text.
+ */
+export const toBulletRequest = ({ runs }: BulletFormValues): { readonly runs: TextRunRequestDto[] } => ({
+  runs: toRunRequests(toCanonicalRuns(runs)),
+});

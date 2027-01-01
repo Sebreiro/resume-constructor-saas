@@ -183,13 +183,13 @@ test.each([
 });
 
 test("tells on the Bold button whether the words are bold", async () => {
-  const { area, bold } = await renderForm([plainRun("Led "), boldRun("a team")]);
+  const { area, bold } = await renderForm([boldRun("Led "), plainRun("a team")]);
 
   await expect.element(bold).toHaveAttribute("aria-pressed", "false");
-  await select(area, 7, 0);
+  await select(area, 1, 0);
   await expect.element(bold).toHaveAttribute("aria-pressed", "true");
   await expect.element(bold).toHaveStyle({ backgroundColor: chip, color: onChip });
-  await select(area, 1, 0);
+  await select(area, 7, 0);
   await expect.element(bold).toHaveAttribute("aria-pressed", "false");
 });
 

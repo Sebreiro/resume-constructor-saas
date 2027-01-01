@@ -2,15 +2,19 @@ import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { applyLibraryMock, sentLibraryRequests } from "@/api";
 import { waitForArrival } from "@/shared/testing";
-import { itemFormCases } from "./item-form-cases";
-import { LibraryScreen } from "./library-screen";
-import { button, heading, renderLibraryScreen, testJob, testRole, withJobs } from "./library-test-page";
+import {
+  button,
+  heading,
+  juniorRole,
+  formCases,
+  renderLibraryScreen,
+  seniorRole,
+  testJob,
+  testRole,
+  withJobs,
+} from "./library-test-page";
 
-const senior = testRole(1, "Senior engineer", { location: "Lisbon" });
-
-const junior = testRole(2, "Engineer", { start: "2019", end: "2021-02" });
-
-const works = testJob(1, "Example Works", senior, junior);
+const works = testJob(1, "Example Works", seniorRole, juniorRole);
 
 const labs = testJob(2, "Sample Labs", testRole(3, "Analyst"));
 
@@ -39,30 +43,28 @@ const openNewRole = async (): Promise<void> => {
   await worksHere.click();
 };
 
-itemFormCases({
+formCases({
   name: "an edit of a role",
-  page: <LibraryScreen />,
   operation: "editRole",
   library: withJobs(works),
   open: () => button("Edit Senior engineer").click(),
   field: title,
   typed: "Typed title",
   changed: {
-    library: withJobs({ ...works, roles: [{ ...senior, version: 4, title: "Other title" }, junior] }),
+    library: withJobs({ ...works, roles: [{ ...seniorRole, version: 4, title: "Other title" }, juniorRole] }),
     savedText: "Other title",
     version: 4,
     edit: page.getByRole("button", { name: /^Edit (?:Other|Typed) title$/u }),
   },
   gone: {
     what: "item",
-    library: withJobs({ ...works, roles: [junior] }),
+    library: withJobs({ ...works, roles: [juniorRole] }),
     focus: heading("Example Works"),
   },
 });
 
-itemFormCases({
+formCases({
   name: "a new role",
-  page: <LibraryScreen />,
   operation: "addRole",
   library: withJobs(works, labs),
   open: openNewRole,
@@ -112,8 +114,8 @@ test("ends a job and makes it current again, and sends no end then", async () =>
   await expect.element(role.getByText("March 2021 – present", { exact: true })).toBeVisible();
   const values = { title: "Senior engineer", start: "2021-03", location: "Lisbon" };
   expect(sentLibraryRequests()).toEqual([
-    { operation: "editRole", id: senior.id, body: { version: 1, ...values, end: "2023-06" } },
-    { operation: "editRole", id: senior.id, body: { version: 2, ...values } },
+    { operation: "editRole", id: seniorRole.id, body: { version: 1, ...values, end: "2023-06" } },
+    { operation: "editRole", id: seniorRole.id, body: { version: 2, ...values } },
   ]);
 });
 

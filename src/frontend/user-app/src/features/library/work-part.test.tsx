@@ -8,12 +8,11 @@ import {
   sentLibraryRequests,
 } from "@/api";
 import { waitForArrival } from "@/shared/testing";
-import { itemFormCases } from "./item-form-cases";
-import { LibraryScreen } from "./library-screen";
 import {
   button,
   gapBetween,
   heading,
+  formCases,
   listChangedText,
   renderLibraryScreen,
   testJob,
@@ -56,9 +55,8 @@ const openNewJob = async (): Promise<void> => {
   await field("I work here now").click();
 };
 
-itemFormCases({
+formCases({
   name: "an edit of a job",
-  page: <LibraryScreen />,
   operation: "editJob",
   library: withJobs(works, labs),
   open: () => button("Edit Example Works").click(),
@@ -73,9 +71,8 @@ itemFormCases({
   gone: { what: "item", library: withJobs(labs), focus: workHeading },
 });
 
-itemFormCases({
+formCases({
   name: "a new job",
-  page: <LibraryScreen />,
   operation: "addJob",
   library: withJobs(labs),
   open: openNewJob,

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test";
 import { expectFocusOn, tabThrough } from "./account.ts";
+import type { FocusStop } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
 import { addJob, itemNamed, libraryTexts, openNewLibrary, partOf, saveForm } from "./library.ts";
 
@@ -117,4 +118,108 @@ test("a user keeps the roles of a job with the keyboard, and reads them after a 
   await page.reload();
   await expect(roles).toHaveText([first.title]);
   await expect(itemNamed(page, first.title).button(libraryTexts.delete)).toHaveCount(0);
+});
+
+/**
+ * Selects characters with the keyboard, from the end of the text to its start.
+ *
+ * @param page - The page of the test. Keyboard focus is in the text of a bullet.
+ * @param after - How many characters stand after the selection.
+ * @param length - How many characters are selected.
+ */
+const selectBack = async ({ keyboard }: Page, after: number, length: number): Promise<void> => {
+  await keyboard.press("End");
+  for (let left = after; left > 0; left -= 1) {
+    await keyboard.press("ArrowLeft");
+  }
+  for (let left = length; left > 0; left -= 1) {
+    await keyboard.press("Shift+ArrowLeft");
+  }
+};
+
+const bulletArea: FocusStop = { landmark: "main", role: "textbox", name: "Text of the bullet" };
+
+const boldButton: FocusStop = { landmark: "main", role: "button", name: "Bold" };
+
+const linkButton: FocusStop = { landmark: "main", role: "button", name: "Link" };
+
+test("a user writes a bullet with a bold word and a link with the keyboard, and reads it after a reload", async ({
+  page,
+}) => {
+  const { keyboard } = page;
+  const addButton = itemNamed(page, second.title).button(libraryTexts.addBullet);
+  const items = partOf(page, libraryTexts.work).getByRole("listitem");
+  await openNewLibrary(page);
+  await addJob(page, second);
+
+  await addButton.press("Enter");
+  await expectFocusOn(page, bulletArea);
+  await keyboard.type("Cut the time by half, see the work");
+  await selectBack(page, 0, "the work".length);
+  await keyboard.press("Shift+Tab");
+  await expectFocusOn(page, linkButton);
+  await keyboard.press("Enter");
+  await expectFocusOn(page, { landmark: "main", role: "textbox", name: "Link address" });
+  await keyboard.type("example.test/work");
+  await keyboard.press("Enter");
+  await expectFocusOn(page, bulletArea);
+  await selectBack(page, ", see the work".length, "half".length);
+  await keyboard.press("Shift+Tab");
+  await keyboard.press("Shift+Tab");
+  await expectFocusOn(page, boldButton);
+  await keyboard.press("Enter");
+  await expectFocusOn(page, bulletArea);
+  await saveForm(page);
+  await expectFocusOn(page, {
+    landmark: "main",
+    role: "button",
+    name: `${libraryTexts.addBullet} ${second.title}`,
+  });
+
+  const expectBullet = async (): Promise<void> => {
+    await expect(items).toHaveCount(1);
+    await expect(items.getByRole("paragraph")).toHaveText("Cut the time by half, see the work");
+    await expect(items.getByRole("strong")).toHaveText("half");
+    await expect(items.getByRole("link")).toHaveText("the work");
+    await expect(items.getByRole("link")).toHaveAttribute("href", "https://example.test/work");
+  };
+  await expectBullet();
+  await page.reload();
+  await expectBullet();
+});
+
+test("a user moves a bullet twice with the keyboard and deletes one, and reads the rest after a reload", async ({
+  page,
+}) => {
+  const addButton = itemNamed(page, second.title).button(libraryTexts.addBullet);
+  const texts = partOf(page, libraryTexts.work).getByRole("listitem").getByRole("paragraph");
+  await openNewLibrary(page);
+  await addJob(page, second);
+  for (const text of ["First", "Second", "Third"]) {
+    await addButton.press("Enter");
+    await expectFocusOn(page, bulletArea);
+    await page.keyboard.type(text);
+    await saveForm(page);
+  }
+  await expect(texts).toHaveText(["First", "Second", "Third"]);
+
+  await itemNamed(page, "Bullet 3").button(libraryTexts.moveUp).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Bullet: now 2 of 3." })).toHaveCount(1);
+  await expectFocusOn(page, { landmark: "main", role: "button", name: `${libraryTexts.moveUp} Bullet 2` });
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "Bullet: now 1 of 3." })).toHaveCount(1);
+  await expectFocusOn(page, { landmark: "main", role: "button", name: `${libraryTexts.moveUp} Bullet 1` });
+  await expect(texts).toHaveText(["Third", "First", "Second"]);
+
+  await itemNamed(page, "Bullet 2").button(libraryTexts.delete).press("Enter");
+  await expectFocusOn(page, {
+    landmark: "main",
+    role: "group",
+    name: "Delete this bullet? You cannot undo this.",
+  });
+  await tabThrough(page, [{ landmark: "main", role: "button", name: "Delete the bullet" }]);
+  await page.keyboard.press("Enter");
+  await expectFocusOn(page, { landmark: "main", role: "heading", name: second.title });
+  await page.reload();
+  await expect(texts).toHaveText(["Third", "Second"]);
 });

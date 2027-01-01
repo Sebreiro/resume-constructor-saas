@@ -1,19 +1,18 @@
-import { expect, onTestFinished, test } from "vitest";
+import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { applyLibraryMock, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
-import type { BulletResponseDto } from "@/api";
-import { setLanguage } from "@/shared/i18n";
+
 import {
   button,
   gapBetween,
   heading,
   languageRows,
   listChangedText,
-  renderLibraryScreen,
+  renderBullets,
+  resizePage,
+  showLanguage,
   testBullet,
-  testJob,
-  testRole,
-  withJobs,
+  withBullets,
 } from "./library-test-page";
 
 const emptyText = "No bullets yet. Say what you did in this role and what came of it.";
@@ -23,14 +22,6 @@ const [first, second, third] = [testBullet(1, "Led a team"), testBullet(2, "Cut 
 const role = page.getByRole("group", { name: "Senior engineer", exact: true });
 
 const addButton = button("Add a bullet Senior engineer");
-
-const withBullets = (...bullets: readonly BulletResponseDto[]) =>
-  withJobs(testJob(1, "Example Works", testRole(1, "Senior engineer", { bullets: [...bullets] })));
-
-const renderBullets = async (...bullets: readonly BulletResponseDto[]) => {
-  const rendered = await renderLibraryScreen({ library: withBullets(...bullets) });
-  return { ...rendered, bulletsNow: () => rendered.textsOf("[role='group'] li p[dir]") };
-};
 
 test("shows the empty text and the add button", async () => {
   const { bulletsNow } = await renderBullets();
@@ -67,13 +58,11 @@ test("shows bold words bold and a safe link as a link, and a stored wrong scheme
   await expect.element(role.getByText(emptyText, { exact: true })).not.toBeInTheDocument();
 });
 
-test.for(languageRows)("shows 2,000 characters whole at 320 pixels: $language", async ({ language, edit }) => {
-  onTestFinished(() => page.viewport(414, 896));
-  await page.viewport(320, 800);
+test.for(languageRows)("shows 2,000 characters whole at 320 pixels: $language", async (row) => {
+  await resizePage(320);
   const long = "W".repeat(2000);
   const { bulletsNow, container } = await renderBullets(testBullet(1, long), second);
-  await setLanguage(language);
-  await expect.element(page.getByText(edit, { exact: true }).first()).toBeVisible();
+  await showLanguage(row);
 
   const [item] = container.querySelectorAll("[role='group'] li");
   const right = Math.max(...[...(item?.querySelectorAll("*") ?? [])].map((part) => part.getBoundingClientRect().right));
@@ -89,7 +78,7 @@ test("names the buttons by the number of the bullet, in both languages", async (
   await expect.element(button("Edit Bullet 1")).toBeVisible();
   await expect.element(button("Move up Bullet 2")).toBeVisible();
   await expect.element(button("Delete Bullet 2")).toBeVisible();
-  await setLanguage("es");
+  await showLanguage(languageRows[1]);
 
   await expect.element(button("Editar Viñeta 2")).toBeVisible();
   await expect.element(button("Añadir una viñeta Senior engineer")).toBeVisible();
@@ -169,4 +158,23 @@ test("the bullets stay under the form of their role", async () => {
 
   await expect.element(page.getByLabelText("Role title", { exact: true })).toHaveFocus();
   expect(bulletsNow()).toEqual(["Led a team", "Cut the cost"]);
+});
+
+test("the form of a bullet is up to 560 pixels wide", async () => {
+  await resizePage(1200);
+  await renderBullets(first);
+
+  await button("Edit Bullet 1").click();
+
+  await expect.element(page.getByRole("form")).toBeVisible();
+  expect(page.getByRole("form").element().getBoundingClientRect().width).toBe(560);
+});
+
+test("shows 200 bullets on the page, in their order and with no paging", async () => {
+  const many = Array.from({ length: 200 }, (_, index) => testBullet(index + 1, `Bullet text ${String(index)}`));
+
+  const { bulletsNow } = await renderBullets(...many);
+
+  await expect.poll(bulletsNow).toEqual(many.map(({ runs }) => runs[0]?.text));
+  await expect.element(button("Delete Bullet 200")).toBeVisible();
 });

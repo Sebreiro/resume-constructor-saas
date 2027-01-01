@@ -1,20 +1,16 @@
-import { expect, onTestFinished, test } from "vitest";
+import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyLibraryMock, sentLibraryRequests } from "@/api";
-import type { BulletResponseDto } from "@/api";
 import { waitForArrival } from "@/shared/testing";
-import { itemFormCases } from "./item-form-cases";
-import { LibraryScreen } from "./library-screen";
-import { button, heading, renderLibraryScreen, testBullet, testJob, testRole, withJobs } from "./library-test-page";
+import { button, formCases, heading, otherRole, renderBullets, testBullet, withBullets } from "./library-test-page";
 
 const [first, second] = [testBullet(1, "Led a team"), testBullet(2, "Cut the cost")];
 
 const address = "https://example.test/work";
 
-const role = testRole(1, "Senior engineer");
-
-const withBullets = (...bullets: readonly BulletResponseDto[]) =>
-  withJobs(testJob(1, "Example Works", { ...role, bullets: [...bullets] }));
+const goneText =
+  "The job or the role this belongs to is no longer in your library, so your text cannot be saved. " +
+  "Copy what you still need, then press Cancel.";
 
 const addButton = button("Add a bullet Senior engineer");
 
@@ -25,11 +21,6 @@ const area = form.getByRole("textbox", { name: "Text of the bullet", exact: true
 const linkField = form.getByRole("textbox", { name: "Link address", exact: true });
 
 const save = button("Save");
-
-const renderBullets = async (...bullets: readonly BulletResponseDto[]) => {
-  const rendered = await renderLibraryScreen({ library: withBullets(...bullets) });
-  return { ...rendered, bulletsNow: () => rendered.textsOf("[role='group'] li p[dir]") };
-};
 
 const edit = async (number: number): Promise<void> => {
   await button(`Edit Bullet ${String(number)}`).click();
@@ -44,9 +35,8 @@ const selectLast = (length: number): Promise<void> =>
 
 const sentRuns = () => sentLibraryRequests().map(({ body }) => (body as { readonly runs: unknown }).runs);
 
-itemFormCases({
+formCases({
   name: "an edit of a bullet",
-  page: <LibraryScreen />,
   operation: "editBullet",
   library: withBullets(first, second),
   open: () => button("Edit Bullet 1").click(),
@@ -61,9 +51,8 @@ itemFormCases({
   gone: { what: "item", library: withBullets(second), focus: heading("Senior engineer") },
 });
 
-itemFormCases({
+formCases({
   name: "a new bullet",
-  page: <LibraryScreen />,
   operation: "addBullet",
   library: withBullets(first),
   open: () => addButton.click(),
@@ -71,7 +60,7 @@ itemFormCases({
   typed: "Typed words",
   gone: {
     what: "parent",
-    library: withJobs(testJob(1, "Example Works", testRole(2, "Engineer"))),
+    library: otherRole,
     focus: heading("Example Works"),
   },
 });
@@ -93,7 +82,7 @@ test("adds a bullet and gives focus back to the add button", async () => {
   expect(sentLibraryRequests()).toEqual([
     {
       operation: "addBullet",
-      id: role.id,
+      id: withBullets().jobs[0]?.roles[0]?.id,
       body: {
         runs: [
           { text: "Cut it by ", bold: false },
@@ -252,18 +241,13 @@ test("keeps the text when the role is gone", async () => {
   const { queryClient } = await renderBullets(first);
   await addButton.click();
   await userEvent.keyboard("Cut it by half");
-  await applyLibraryMock({ library: withJobs(testJob(1, "Example Works", testRole(2, "Engineer"))) });
+  await applyLibraryMock({ library: otherRole });
 
   await queryClient.refetchQueries();
 
-  await expect
-    .element(form.getByRole("alert"))
-    .toHaveTextContent(
-      "The job or the role this belongs to is no longer in your library, so your text cannot be saved. " +
-        "Copy what you still need, then press Cancel.",
-    );
-  await expect.element(area).toHaveTextContent("Cut it by half");
+  await expect.element(form.getByRole("alert")).toHaveTextContent(goneText);
   await expect.element(save).toHaveAttribute("aria-disabled", "true");
+  await expect.element(area).toHaveTextContent("Cut it by half");
   await button("Cancel").click();
   await expect.element(heading("Example Works")).toHaveFocus();
   expect(sentLibraryRequests()).toEqual([]);
@@ -287,7 +271,8 @@ test("shows the two texts of a conflict with their bold words and links", async 
   await save.click();
 
   const saved = form.getByRole("group", { name: "Saved now", exact: true });
-  await expect.element(saved).toHaveTextContent("Now Cut half of the work and the trap");
+  await expect.element(saved).toBeVisible();
+  expect(saved.element().querySelector("p[dir]")?.textContent).toBe("Now Cut half of the work and the trap");
   const marksIn = (element: Element) =>
     [...element.querySelectorAll("strong, a")].map(({ tagName, textContent }) => [tagName, textContent]);
   const marks = [
@@ -320,14 +305,4 @@ test("the next edit starts with the text the server answered", async () => {
   await edit(1);
 
   expect(area.element().textContent).toBe("Led a team of four");
-});
-
-test("the form is up to 560 pixels wide", async () => {
-  onTestFinished(() => page.viewport(414, 896));
-  await page.viewport(1200, 900);
-  await renderBullets(first);
-
-  await edit(1);
-
-  expect(form.element().getBoundingClientRect().width).toBe(560);
 });

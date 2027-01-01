@@ -1,6 +1,7 @@
 import { useDeleteRole } from "@/api";
 import type { RoleResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import { BulletsList } from "./bullets-list";
 import { DeleteQuestion } from "./delete-question";
 import { HeadedItem } from "./headed-item";
 import { RoleDetails, RoleForm } from "./role-form";
@@ -30,7 +31,8 @@ const useRoleQuestion = ({ title: name, bullets: { length: count } }: RoleRespon
 
 /**
  * One role of a job, a group named by its title: the title, the dates and the location with its actions, or its form in
- * their place. The only role of a job has no "Delete", because a job always has a role.
+ * their place, and under them its bullets, which stay while the form is open. The only role of a job has no "Delete",
+ * because a job always has a role.
  *
  * @param props - The page, the role, its moves and whether it is the only one.
  * @returns The group.
@@ -65,6 +67,7 @@ export const RoleItem = ({ page, role, isOnlyRole, moves }: RoleItemProps) => {
           />
         }
       />
+      <BulletsList page={page} role={role} />
     </div>
   );
 };

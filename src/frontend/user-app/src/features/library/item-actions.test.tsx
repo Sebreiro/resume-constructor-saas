@@ -27,7 +27,7 @@ const renderItems = async (values: readonly string[]) => {
   await applyAccountMock({ session: "signed-in" });
   await applyLibraryMock({ library: { ...mockFilledLibrary, contacts: values.map(contactOf) } });
   const { screen } = await renderScreen(<LibraryScreen />, { path: "/library" });
-  await expect.poll(() => screen.container.querySelectorAll("li").length).toBe(values.length);
+  await expect.poll(() => screen.container.querySelectorAll("li:not([role='group'] li)").length).toBe(values.length);
 
   return {
     moves: () =>

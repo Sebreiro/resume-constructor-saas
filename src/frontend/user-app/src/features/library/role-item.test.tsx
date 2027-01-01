@@ -6,17 +6,16 @@ import { setLanguage } from "@/shared/i18n";
 import {
   button,
   heading,
+  juniorRole,
   lastRoleText,
   renderLibraryScreen,
+  seniorRole,
   testBullet,
   testJob,
-  testRole,
   withJobs,
 } from "./library-test-page";
 
-const senior = testRole(1, "Senior engineer", { location: "Lisbon" });
-
-const junior = testRole(2, "Engineer", { start: "2019", end: "2021-02", bullets: [testBullet(1, "Led a team")] });
+const junior = { ...juniorRole, bullets: [testBullet(1, "Led a team")] };
 
 const withRoles = (...roles: readonly RoleResponseDto[]) => withJobs(testJob(1, "Example Works", ...roles));
 
@@ -44,7 +43,7 @@ test.for([
   { language: "es", start: "2018", end: "2019", text: "2018 – 2019" },
   { language: "es", start: "2018-01", end: "2018-01", text: "enero de 2018 – enero de 2018" },
 ] as const)("shows each form of the dates: $language, $text", async ({ language, start, end, text }) => {
-  await renderLibraryScreen({ library: withRoles({ ...senior, start, end }) });
+  await renderLibraryScreen({ library: withRoles({ ...seniorRole, start, end }) });
   await setLanguage(language);
 
   await expect.element(roleOf("Senior engineer").getByText(text, { exact: true })).toBeVisible();
@@ -53,7 +52,7 @@ test.for([
 });
 
 test("has no Delete and no move buttons while it is the only one", async () => {
-  await renderLibraryScreen({ library: withRoles(senior) });
+  await renderLibraryScreen({ library: withRoles(seniorRole) });
 
   await expect.element(heading("Senior engineer")).toBeVisible();
 
@@ -61,7 +60,7 @@ test("has no Delete and no move buttons while it is the only one", async () => {
 });
 
 test("shows both with a second role", async () => {
-  await renderLibraryScreen({ library: withRoles(senior, junior) });
+  await renderLibraryScreen({ library: withRoles(seniorRole, junior) });
 
   await expect.element(heading("Engineer")).toBeVisible();
 
@@ -74,7 +73,7 @@ test.for([
   { title: "Engineer", text: "Delete “Engineer” with 1 bullet? You cannot undo this.", language: "en" },
   { title: "Engineer", text: "¿Eliminar «Engineer» con 1 viñeta? No podrás deshacerlo.", language: "es" },
 ] as const)("deletes one of two roles, and the question says what goes: $text", async ({ title, text, language }) => {
-  const { rolesNow, announced } = await renderLibraryScreen({ library: withRoles(senior, junior) });
+  const { rolesNow, announced } = await renderLibraryScreen({ library: withRoles(seniorRole, junior) });
   await setLanguage(language);
   const isEnglish = language === "en";
 
@@ -84,14 +83,14 @@ test.for([
 
   await expect.element(heading("Example Works")).toHaveFocus();
   await expect.poll(announced).toBe(isEnglish ? "Deleted." : "Se eliminó.");
-  const left = title === "Engineer" ? senior : junior;
+  const left = title === "Engineer" ? seniorRole : junior;
   expect(rolesNow()).toEqual([left.title]);
-  const deleted = title === "Engineer" ? junior : senior;
+  const deleted = title === "Engineer" ? junior : seniorRole;
   expect(sentLibraryRequests()).toEqual([{ operation: "deleteRole", id: deleted.id, version: 1 }]);
 });
 
 test("closes the question of a role that another read removed, and gives focus to the company", async () => {
-  const { queryClient, rolesNow } = await renderLibraryScreen({ library: withRoles(senior, junior) });
+  const { queryClient, rolesNow } = await renderLibraryScreen({ library: withRoles(seniorRole, junior) });
   await button("Delete Senior engineer").click();
   await expect.element(page.getByRole("group", { name: /^Delete “Senior engineer”/u })).toHaveFocus();
   await applyLibraryMock({ library: withRoles(junior) });
@@ -104,10 +103,10 @@ test("closes the question of a role that another read removed, and gives focus t
 });
 
 test("shows that the role is the only one when another tab deleted the others, and the red button waits", async () => {
-  await renderLibraryScreen({ library: withRoles(senior, junior) });
+  await renderLibraryScreen({ library: withRoles(seniorRole, junior) });
   await button("Delete Senior engineer").click();
   const question = page.getByRole("group", { name: /^Delete “Senior engineer”/u });
-  await applyLibraryMock({ library: withRoles(senior), calls: { deleteRole: "LastRole" } });
+  await applyLibraryMock({ library: withRoles(seniorRole), calls: { deleteRole: "LastRole" } });
 
   await confirm.click();
 
