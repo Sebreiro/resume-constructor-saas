@@ -3,13 +3,16 @@ import { page } from "vitest/browser";
 import {
   applyAccountMock,
   applyLibraryMock,
+  libraryQueryOptions,
   libraryReads,
   markSessionStale,
   mockFilledLibrary,
   sentAccountRequests,
+  signInMethodsQueryOptions,
   userDataKey,
 } from "@/api";
 import type { LibraryResponseDto } from "@/api";
+import { loadFormattedTextEditor } from "@/shared/formatted-text";
 import { waitForArrival } from "@/shared/testing";
 import { countRequestsTo, holdAnswersOf, openAppAt } from "./app-harness";
 import { queryClient } from "./query-client";
@@ -100,12 +103,18 @@ const recordTextsOf = (partOfPage: Element): readonly string[] => {
   return texts;
 };
 
+/**
+ * `readData` lets the data of the second account arrive while the session answer that names it is still held: it asks
+ * with the query of the page, so the answer is in the cache the page reads from. The library page also waits for the
+ * code of the editor, which is therefore loaded too: nothing but the session answer holds the page back.
+ */
 test.for([
   {
     from: "/account",
     link: "Library",
     title: libraryTitle,
     waiting: loadingText,
+    readData: () => Promise.all([queryClient.query(libraryQueryOptions()), loadFormattedTextEditor()]),
     ofLin: nameOfLin,
   },
   {
@@ -113,11 +122,12 @@ test.for([
     link: "Account",
     title: accountTitle,
     waiting: checkingText,
+    readData: () => queryClient.query(signInMethodsQueryOptions()),
     ofLin: linAddress,
   },
 ])(
   "the page behind '$link' shows nothing of either account before the session answer names the one of now",
-  async ({ from, link, title, waiting, ofLin }) => {
+  async ({ from, link, title, waiting, readData, ofLin }) => {
     await openAsAda(from);
     await signInLinElsewhere();
     const session = holdAnswersOf(sessionRoute);
@@ -126,6 +136,7 @@ test.for([
     await pressInHeader(link);
 
     await expect.element(titleOf(title)).toHaveFocus();
+    await readData();
     await waitForArrival();
     const waitingStates = states.filter((text) => text.startsWith(title));
     expect(new Set(waitingStates.map((text) => text.endsWith(waiting)))).toEqual(new Set([true]));
