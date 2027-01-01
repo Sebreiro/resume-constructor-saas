@@ -83,7 +83,8 @@ imports only that file.
     start the trip (`useGoogleStart`), with the return address of the sign-in page when it has one, and hands the
     answered address to the function of `useLeaveForProvider`, and to nothing else. The block keeps its waiting
     look until the page is gone, and is at rest again when the browser shows the page again from its history. The
-    trip is one hook (`use-google-trip.ts`), which the account page uses too. A page sends one request at a time:
+    trip is one hook (`use-google-trip.ts`), which the account page uses too. It ends without a move when the user
+    has left the page before the server answered (`use-is-on-page.ts`). A page sends one request at a time:
     while the start runs the controls of the password form wait, and while the password form sends the Google
     button waits. The consent box of the sign-up form is not needed for a press.
   - The result of a trip to Google comes back in the address of the page, in the search value `google`, which the

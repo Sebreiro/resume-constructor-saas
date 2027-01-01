@@ -1,7 +1,14 @@
+import { StrictMode } from "react";
 import type { ReactElement } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { LeaveForProviderContext, applyAccountMock, mockProviderAddress, sentAccountRequests } from "@/api";
+import {
+  LeaveForProviderContext,
+  applyAccountMock,
+  mockProviderAddress,
+  resetMockScenarios,
+  sentAccountRequests,
+} from "@/api";
 import type { AccountOperationName, LeaveForProvider } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases } from "./screen-cases";
@@ -386,6 +393,27 @@ test.for(pages)("$name: shown again from the history, the block is at rest and t
   await google.click();
   await expect.poll(() => leave.mock.calls).toEqual([[mockProviderAddress], [mockProviderAddress]]);
   expect(sentOf("googleStart")).toHaveLength(2);
+});
+
+test.for(pages)("$name: a page that was left before the start answered is not pulled away", async (pageCase) => {
+  await applyAccountMock({ calls: { googleStart: "loading" } });
+  const { screen, leave } = await pressGoogle(pageCase);
+  await expect.poll(() => sentOf("googleStart")).toHaveLength(1);
+
+  await screen.unmount();
+  resetMockScenarios();
+  await waitForArrival();
+
+  expect(leave).not.toHaveBeenCalled();
+});
+
+test("in the development build, which mounts a page twice, a press still leaves for the provider", async () => {
+  const strictPage = <StrictMode>{signInPage.screenOf()}</StrictMode>;
+  const { google, leave } = await renderWithStandIn(strictPage, signInPage.name);
+
+  await google.click();
+
+  await expect.poll(() => leave.mock.calls).toEqual([[mockProviderAddress]]);
 });
 
 /**

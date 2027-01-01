@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useGoogleStart } from "@/api";
 import type { GoogleStartRequestDto, LeaveForProvider } from "@/api";
+import { useIsOnPage } from "./use-is-on-page";
 
 /**
  * Gives a wait that ends when the browser shows the page again from its history, without loading it, as "Back" from
@@ -37,7 +38,8 @@ const useShownAgain = (): (() => Promise<void>) => {
  * which a part reads from `useLeaveForProvider`, and to nothing else, and then waits until the browser shows the
  * page again from its history. So its promise stays open while the page is being left, and the part that started
  * it keeps its waiting look. A start request that fails rejects the trip with the error of the api module, and the
- * function is not called.
+ * function is not called. Neither is it when the part has left the page before the answer came: the trip ends
+ * there, so nobody is pulled away from the page they went to in the meantime.
  *
  * @returns A function that makes the trip with the body of the start request and the function that leaves.
  */
@@ -47,9 +49,13 @@ export const useGoogleTrip = (): ((
 ) => Promise<void>) => {
   const start = useGoogleStart();
   const untilShownAgain = useShownAgain();
+  const isOnPage = useIsOnPage();
 
   return async (data, leaveForProvider) => {
     const { address } = await start.mutateAsync({ data });
+    if (!isOnPage()) {
+      return;
+    }
     leaveForProvider(address);
     await untilShownAgain();
   };
