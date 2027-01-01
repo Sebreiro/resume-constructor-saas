@@ -316,9 +316,12 @@ Google, según lo que tenga tu cuenta."
   copy.
 - **A refused row is retried.** A `DbUpdateException` inside a change of the restart store is a beaten try and
   is made again, so rows that can never be written throw only after the fifth try.
-- **Test helpers exist three times.** `WriteSeam`, `PairGate` and `HeldTransactionInterceptor` are private copies
-  in `AccountLoginStoreTests`, `AccountPasswordStoreTests` (its own variant) and `AccountRestartStoreTests`; the
-  hasher probe is a private copy in four classes. They are candidates for the test infrastructure folder.
+- **Test helpers are copied.** A gate helper of the kind `WriteSeam`, `PairGate` or
+  `HeldTransactionInterceptor` is a private type in four classes (`AccountLinkStoreTests`,
+  `AccountLoginStoreTests`, `AccountPasswordStoreTests`, `AccountRestartStoreTests`), and a stand-in around the
+  password hasher is a private type in five (`AccountSignInStoreTests`, `AccountStoreTests`,
+  `SignInLongValueTests`, `SignUpKnownAddressTests`, `PasswordlessSignInTests`). They are candidates for the
+  test infrastructure folder.
 - **ACCT-06 is shared** by the plans of this phase; this plan does its part and does not finish the requirement.
 
 ## Known Stubs
