@@ -95,11 +95,18 @@ const signInStops: readonly FocusStop[] = [
 
 const removePassword: FocusStop = { landmark: "main", role: "button", name: waysInSection.removePassword };
 
+const connectGoogleButton: FocusStop = { landmark: "main", role: "button", name: waysInSection.connectGoogle };
+
 /**
  * The stops of the account page of an account whose only way in is its password: the button of the Password row is
- * unavailable there, and stays a stop. The Google row has no control.
+ * unavailable there, and stays a stop. The button of the Google row, "Connect Google", comes after it.
  */
-const accountStops: readonly FocusStop[] = [...signedInHeaderStops, removePassword, ...footerStops];
+const accountStops: readonly FocusStop[] = [
+  ...signedInHeaderStops,
+  removePassword,
+  connectGoogleButton,
+  ...footerStops,
+];
 
 const forgotPasswordStops: readonly FocusStop[] = [
   ...headerStops,
