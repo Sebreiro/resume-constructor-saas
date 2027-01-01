@@ -257,7 +257,7 @@ public sealed class SignUpRulesTests
     /// <param name="privacyVersion">The version name of the privacy policy of the request.</param>
     /// <returns>A task that completes when the test has run.</returns>
     [Theory]
-    [InlineData(OldVersion, TestAccounts.DocumentVersion)]
+    [InlineData(OldVersion, TestAccounts.PrivacyVersion)]
     [InlineData(TestAccounts.DocumentVersion, OldVersion)]
     public async Task PostSignUp_OldTermsOrPrivacyVersion_Returns409DocumentsChangedAndStoresNothing(
             string termsVersion,
@@ -268,11 +268,28 @@ public sealed class SignUpRulesTests
 
         Answer answer = await PostAsync(factory: factory, body: body);
 
-        answer.StatusCode.ShouldBe(expected: HttpStatusCode.Conflict);
-        JsonObject problem = ProblemOf(answer: answer);
-        TextOf(node: problem["code"]).ShouldBe(expected: "DocumentsChanged");
-        problem.ContainsKey(propertyName: "errors").ShouldBeFalse();
-        (await ReadAccountsAsync(services: factory.Services)).ShouldBeEmpty();
+        await ShouldBeDocumentsChangedAsync(factory: factory, answer: answer);
+    }
+
+    /// <summary>
+    /// The privacy policy changed when Google sign-in arrived, so its version name is newer than the one it had
+    /// before. A sign-up that names the earlier version of the privacy policy answers 409 with the code
+    /// <c>DocumentsChanged</c> and stores no account, and the same sign-up with the current name is accepted.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostSignUp_EarlierPrivacyVersion_Returns409DocumentsChanged()
+    {
+        await using var factory = new ResumeApiFactory();
+
+        Answer refused = await PostAsync(factory: factory, body: Body(privacyVersion: EarlierPrivacyVersion));
+
+        await ShouldBeDocumentsChangedAsync(factory: factory, answer: refused);
+        Answer accepted = await PostAsync(
+                factory: factory,
+                body: Body(privacyVersion: TestAccounts.PrivacyVersion));
+        accepted.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+        (await ReadAccountsAsync(services: factory.Services)).ShouldHaveSingleItem();
     }
 
     /// <summary>
@@ -336,6 +353,7 @@ public sealed class SignUpRulesTests
 
     private const string Email = "ada.lovelace@example.test";
     private const string OldVersion = "2025-01-old";
+    private const string EarlierPrivacyVersion = "2026-12-draft";
     private const string ProblemMediaType = "application/problem+json";
     private const string NoLimit = "none";
     private const int DefaultLeastLength = 12;
@@ -351,7 +369,7 @@ public sealed class SignUpRulesTests
             string password = TestAccounts.Password,
             bool acceptsDocuments = true,
             string termsVersion = TestAccounts.DocumentVersion,
-            string privacyVersion = TestAccounts.DocumentVersion,
+            string privacyVersion = TestAccounts.PrivacyVersion,
             string language = TestAccounts.Language)
     {
         return new SignUpRequestDto(
@@ -404,6 +422,15 @@ public sealed class SignUpRulesTests
             params string[] errors)
     {
         ShouldBeValidationProblem(answer: answer, errors: errors);
+        (await ReadAccountsAsync(services: factory.Services)).ShouldBeEmpty();
+    }
+
+    private static async Task ShouldBeDocumentsChangedAsync(WebApplicationFactory<Program> factory, Answer answer)
+    {
+        answer.StatusCode.ShouldBe(expected: HttpStatusCode.Conflict);
+        JsonObject problem = ProblemOf(answer: answer);
+        TextOf(node: problem["code"]).ShouldBe(expected: "DocumentsChanged");
+        problem.ContainsKey(propertyName: "errors").ShouldBeFalse();
         (await ReadAccountsAsync(services: factory.Services)).ShouldBeEmpty();
     }
 

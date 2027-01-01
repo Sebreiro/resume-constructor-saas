@@ -38,7 +38,6 @@ const english = {
     "Done. If the address still needs verifying, a new e-mail is on its way. E-mails are sent at most once a minute.",
   accountTitle: "Your account",
   draftNote: "This text is a draft. It is not the final legal text, and it will be replaced before the public launch.",
-  versionLine: "Version 2026-12-draft",
 } as const;
 
 const spanish = {
@@ -54,8 +53,8 @@ const spanish = {
 } as const;
 
 const legalDocuments = [
-  { name: "Terms of Service", path: "/terms" },
-  { name: "Privacy Policy", path: "/privacy" },
+  { name: "Terms of Service", path: "/terms", versionLine: "Version 2026-12-draft" },
+  { name: "Privacy Policy", path: "/privacy", versionLine: "Version 2026-12-draft-2" },
 ] as const;
 
 const inboxText = (address: string): string => `We sent an e-mail to ${address}. Open the link in it to continue.`;
@@ -100,7 +99,7 @@ test("both documents open from the sign-up form in a new tab", async ({ page }) 
     await expect(tab).toHaveURL(legalDocument.path);
     await expect(titleOf(tab)).toHaveText(legalDocument.name);
     await expect(tab.getByRole("note")).toHaveText(english.draftNote);
-    await expect(tab.getByText(english.versionLine, { exact: true })).toBeVisible();
+    await expect(tab.getByText(legalDocument.versionLine, { exact: true })).toBeVisible();
     await tab.close();
   }
 

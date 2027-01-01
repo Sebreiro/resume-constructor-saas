@@ -218,7 +218,8 @@ public sealed class HostSettingsTests
 
     private const string HostProjectPath = "src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot";
     private const string LocalMailFolder = ".local/mail";
-    private const string DraftVersion = "2026-12-draft";
+    private const string TermsVersion = "2026-12-draft";
+    private const string PrivacyVersion = "2026-12-draft-2";
     private const string GoogleAuthority = "https://accounts.google.com";
     private const string StandInProvider = "StandIn";
     private const string StandInClientId = "resume-constructor-local";
@@ -304,8 +305,8 @@ public sealed class HostSettingsTests
         settings.GetValue<TimeSpan?>(key: "Session:Lifetime").ShouldBe(expected: TimeSpan.FromDays(days: 30));
         settings.GetValue<TimeSpan?>(key: "Session:StampCheckInterval")
                 .ShouldBe(expected: TimeSpan.FromMinutes(minutes: 5));
-        settings[key: "Documents:TermsVersion"].ShouldBe(expected: DraftVersion);
-        settings[key: "Documents:PrivacyVersion"].ShouldBe(expected: DraftVersion);
+        settings[key: "Documents:TermsVersion"].ShouldBe(expected: TermsVersion);
+        settings[key: "Documents:PrivacyVersion"].ShouldBe(expected: PrivacyVersion);
     }
 
     private static void ShouldHoldTheRateLimits(ConfigurationManager settings)

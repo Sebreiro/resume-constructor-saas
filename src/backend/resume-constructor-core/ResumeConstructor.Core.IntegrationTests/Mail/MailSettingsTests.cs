@@ -126,7 +126,7 @@ public sealed class MailSettingsTests
                     builder.UseSetting(key: PublicAddressKey, value: AddressWithSlash);
                     builder.UseSetting(key: PollIntervalKey, value: ShortPollInterval);
                     builder.UseSetting(key: "Documents:TermsVersion", value: TestAccounts.DocumentVersion);
-                    builder.UseSetting(key: "Documents:PrivacyVersion", value: TestAccounts.DocumentVersion);
+                    builder.UseSetting(key: "Documents:PrivacyVersion", value: TestAccounts.PrivacyVersion);
                 });
 
         using HttpClient client = factory.CreateClient();
