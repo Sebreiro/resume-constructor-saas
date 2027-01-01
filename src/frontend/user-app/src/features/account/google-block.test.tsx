@@ -2,17 +2,11 @@ import { StrictMode } from "react";
 import type { ReactElement } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import {
-  LeaveForProviderContext,
-  applyAccountMock,
-  mockProviderAddress,
-  resetMockScenarios,
-  sentAccountRequests,
-} from "@/api";
-import type { AccountOperationName, LeaveForProvider } from "@/api";
+import { applyAccountMock, mockProviderAddress, resetMockScenarios, sentAccountRequests } from "@/api";
+import type { AccountOperationName } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases } from "./screen-cases";
-import { renderScreen } from "./screen-harness";
+import { renderScreenOfTrip } from "./screen-harness";
 import { SignInScreen } from "./sign-in-screen";
 import { SignUpScreen } from "./sign-up-screen";
 
@@ -84,7 +78,7 @@ interface PageCase {
   readonly startBody: unknown;
 
   /** Finds the first part of the page after the block: a link of Phase 2, or the line that holds it. */
-  readonly afterBlock: (screen: Awaited<ReturnType<typeof renderScreen>>["screen"]) => Element;
+  readonly afterBlock: (screen: Awaited<ReturnType<typeof renderScreenOfTrip>>["screen"]) => Element;
 }
 
 const signInPage: PageCase = {
@@ -130,10 +124,7 @@ const waitForArrival = async (): Promise<void> => {
  * @returns The page, the stand-in, the Google button, its block, and the readers of the block's message.
  */
 const renderWithStandIn = async (element: ReactElement, path: string) => {
-  const leave = vi.fn<LeaveForProvider>();
-  const { screen } = await renderScreen(<LeaveForProviderContext value={leave}>{element}</LeaveForProviderContext>, {
-    path,
-  });
+  const { screen, leave } = await renderScreenOfTrip(element, { path });
   const google = screen.getByRole("button", { name: texts.continue, exact: true });
   await expect.element(google).toBeVisible();
   const blockElement = google.element().parentElement ?? screen.container;

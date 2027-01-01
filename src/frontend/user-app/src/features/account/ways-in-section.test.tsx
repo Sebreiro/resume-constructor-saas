@@ -3,17 +3,11 @@ import { StrictMode } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
-import {
-  LeaveForProviderContext,
-  applyAccountMock,
-  mockProviderAddress,
-  resetMockScenarios,
-  sentAccountRequests,
-} from "@/api";
-import type { AccountMock, AccountWaysInMock, LeaveForProvider } from "@/api";
+import { applyAccountMock, mockProviderAddress, resetMockScenarios, sentAccountRequests } from "@/api";
+import type { AccountMock, AccountWaysInMock } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases, requestTests } from "./screen-cases";
-import { renderScreen } from "./screen-harness";
+import { renderScreen, renderScreenOfTrip } from "./screen-harness";
 import { WaysInSection } from "./ways-in-section";
 
 /**
@@ -96,13 +90,7 @@ const countWaysInRequests = (): (() => number) => {
  */
 const renderSection = async (waysIn: AccountWaysInMock, calls: AccountMock["calls"] = {}) => {
   await applyAccountMock({ waysIn, calls });
-  const leave = vi.fn<LeaveForProvider>();
-  const { screen } = await renderScreen(
-    <LeaveForProviderContext value={leave}>
-      <WaysInSection email={mockAddress} />
-    </LeaveForProviderContext>,
-    { path: "/account" },
-  );
+  const { screen, leave } = await renderScreenOfTrip(<WaysInSection email={mockAddress} />, { path: "/account" });
   const section = screen.getByRole("region", { name: texts.title });
   const password = section.getByRole("group", { name: texts.password, exact: true });
   const google = section.getByRole("group", { name: texts.google, exact: true });
