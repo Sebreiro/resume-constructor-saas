@@ -65,7 +65,7 @@ public sealed class WrongUserTests
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task EveryApiRoute_NeedsASessionOrIsAListedPublicRoute()
+    public async Task EveryApiRoute_OfTheHost_NeedsASessionOrIsAListedPublicRoute()
     {
         await using var factory = new ResumeApiFactory();
         using HttpClient client = factory.CreateClient();
@@ -89,7 +89,7 @@ public sealed class WrongUserTests
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task EveryListedPublicRoute_IsMappedAndNeedsNoSession()
+    public async Task EveryListedPublicRoute_OfTheHost_IsMappedAndNeedsNoSession()
     {
         await using var factory = new ResumeApiFactory();
 
@@ -106,7 +106,7 @@ public sealed class WrongUserTests
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task EveryLibraryRoute_NeedsASession()
+    public async Task EveryLibraryRoute_OfTheHost_NeedsASession()
     {
         await using var factory = new ResumeApiFactory();
 
@@ -127,7 +127,7 @@ public sealed class WrongUserTests
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task EveryRouteWithASession_HasARowInTheTable()
+    public async Task EveryRouteWithASession_OfTheHost_HasARowInTheTable()
     {
         await using var factory = new ResumeApiFactory();
 
@@ -139,7 +139,7 @@ public sealed class WrongUserTests
     /// <summary>Every row of the table is a mapped route that needs a session, and no route has two rows.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task EveryRowOfTheTable_IsAMappedRoute()
+    public async Task EveryRowOfTheTable_OnTheHost_IsAMappedRoute()
     {
         await using var factory = new ResumeApiFactory();
 
@@ -158,7 +158,7 @@ public sealed class WrongUserTests
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task EveryRowOfTheTable_NamesTheIdsOfItsCall()
+    public async Task EveryRowOfTheTable_ItsCall_CarriesExactlyTheNamedIds()
     {
         IReadOnlyDictionary<string, Guid> ids = RouteSamples.IdsOf(filled: new LibraryFiller.Filled(
                 libraryId: Guid.NewGuid(),

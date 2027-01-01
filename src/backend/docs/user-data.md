@@ -89,6 +89,26 @@ The owner is always an argument. No service answers who the current user is.
 - **A background job** works like a request. It takes the account id as an argument and opens one context for each
   account.
 
+### A new route
+
+Every route that needs a session gets one row in `RouteSamples` of the integration tests:
+
+- **its ids:** the name of every id that the call carries, in the address and in the body, each item of an order list
+  too. A parameter of the address has the name of its id, such as `{contactId:guid}`. A route without an id says why in
+  `ReasonWithoutIds`;
+- **its body and its query,** so that the call succeeds for the owner of the library that `LibraryFiller` makes, and
+  changes something;
+- **its action,** when it changes the library.
+
+The row proves the isolation, the record and the limit of the route: another user gets the common 404 for each id, the
+owner gets one change set with the action, and an account over its limit gets 429. What the route does has tests of its
+own. Without the row `WrongUserTests` or
+`ChangeLogRouteTests` fail and name the route. A new kind of item gets its names in `RouteSamples` first. A route that
+asks for no session joins the list of public routes in `WrongUserTests` with its reason; a route of the library never
+does.
+
+### Loading and saving
+
 Load rows, change them and save them through the context. A bulk write on a table of user data gets no exemption.
 
 A query that finds nothing says only that this account has no such item. Answer it as an item that does not exist,
@@ -103,8 +123,7 @@ compare them.
   the one on the owner. Both are allowed in test projects only.
 - A test that proves that a call changed nothing reads `StoredLibraryRows` of the account before and after it. It holds
   every column of every owned table, and fails when the model has an owned table that it does not read.
-- A route that names a library or an item gets a case in `WrongUserTests`: another user calls it, both users have a full
-  library, the answer is the one for something that does not exist, and no row of either changes.
+- A new route gets [its row in `RouteSamples`](#a-new-route), and no case of its own for the wrong user.
 - A test that needs a stored library fills it with `LibraryFiller`, which goes through the library port, so every change
   has its record. A test that saves rows of a library through a context of its own adds or reads the counter and names an
   action with `BeginChange`, as the store does.

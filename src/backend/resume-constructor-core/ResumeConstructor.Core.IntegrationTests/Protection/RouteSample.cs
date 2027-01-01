@@ -36,8 +36,8 @@ internal sealed class RouteSample
     }
 
     /// <summary>
-    /// Gets the names of the ids the route takes, in the address and in the body. A list of ids in a body counts as
-    /// one id by the name of one item in it, so the walk puts one item of another user among those of the caller.
+    /// Gets the names of every id the call carries, in the address and in the body. Each id of a list has its own name,
+    /// so the walk puts one item of another user among those of the caller, at each place of the list.
     /// </summary>
     internal IReadOnlyList<string> Ids { get; init; } = [];
 

@@ -169,8 +169,16 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
   a limit of one or two changes: what takes a permit and what does not, that two accounts count apart and two clients
   of one account together, and that a refused change stores nothing. Two cases run on a route that exists only in the
   tests: the one count over two routes, and an id in the path that is no id.
-- `WrongUserTests` prove that a second user gets nothing from the library of the first. Both have a full library, and
-  `StoredLibraryRows` compares every row of both before and after a call.
+- `LibraryChangeLimitTests` also call every changing route of the library for an account that is over its limit, and
+  expect 429 and no change.
+- Three walks cover the routes a host has mapped, so a later route cannot be forgotten. `MappedRoutes` reads the routes,
+  and `RouteSamples` is the table with one row for each route that needs a session: the named ids of its call, its
+  body, and the action of its change set. `WrongUserTests` fail for a route without a session that is not on their list
+  of public routes, and for a route with one that has no row. They take each id of a row once from another user, and all
+  of them together, and expect the answer for ids that nobody has. Both users have a full library, and
+  `StoredLibraryRows` compares every row of both before and after a call. `ChangeLogRouteTests` call each changing
+  route of the library as its owner and expect exactly one change set with the action of the row.
+  [A new route](user-data.md#a-new-route) says what to add for one.
 - A test that proves what a second host reads from the database of the first, as after a restart or with other
   settings, builds both hosts itself. It derives the second from the factory with `WithWebHostBuilder` and
   gives it the `Database:Path` of the first, or it gives two factories one `databasePath` in a folder it owns.
