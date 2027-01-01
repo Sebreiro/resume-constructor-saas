@@ -45,6 +45,7 @@ public sealed class PartialDateTests
     [InlineData("2021-")]
     [InlineData("2021/03")]
     [InlineData("2021-+3")]
+    [InlineData("2021-3\u0000")]
     [InlineData("202103")]
     [InlineData(" 2021")]
     [InlineData("2021 ")]

@@ -28,7 +28,8 @@ public sealed class FormattedText : IEquatable<FormattedText>
     /// Makes the canonical form of a list of runs and checks it. In that form each stretch of white space is one
     /// space, also over the edge of two runs, where the first blank gives the space its marks; there is none at both
     /// ends; a space beside a sign that is not bold is not bold; neighbours with the same marks are one run; and no
-    /// run is empty. Every other sign stays as it is. The limits are counted on that form, in UTF-16 characters.
+    /// run is empty. Every other sign stays as it is. The limits are counted on that form, in UTF-16 characters, and
+    /// every link of it is checked by <see cref="LinkAddress.IsTextLink"/>.
     /// </summary>
     /// <param name="runs">The runs, as they were typed.</param>
     /// <param name="text">The text in its canonical form, or nothing when something is wrong with it.</param>
@@ -113,7 +114,18 @@ public sealed class FormattedText : IEquatable<FormattedText>
             return TextProblem.TooManyRuns;
         }
 
-        int addressLength = runs.Sum(selector: run => run.Link?.Length ?? 0);
+        string[] links = [.. runs.Select(selector: run => run.Link).OfType<string>()];
+        if (links.Any(predicate: link => link.Length > LinkAddress.MaxLength))
+        {
+            return TextProblem.LinkTooLong;
+        }
+
+        if (!links.All(predicate: LinkAddress.IsTextLink))
+        {
+            return TextProblem.LinkRefused;
+        }
+
+        int addressLength = links.Sum(selector: link => link.Length);
         return textLength + addressLength > MaxCharacters ? TextProblem.TooManyCharacters : TextProblem.None;
     }
 

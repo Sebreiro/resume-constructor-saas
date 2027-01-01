@@ -25,9 +25,9 @@ public enum TextProblem
     /// </summary>
     RefusedCharacter = 5,
 
-    /// <summary>A link address is longer than an address may be.</summary>
+    /// <summary>A link address has more than <see cref="LinkAddress.MaxLength"/> characters.</summary>
     LinkTooLong = 6,
 
-    /// <summary>A link address is not one that may be stored.</summary>
+    /// <summary>A link address is refused by <see cref="LinkAddress.IsTextLink"/>.</summary>
     LinkRefused = 7,
 }
