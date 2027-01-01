@@ -54,6 +54,39 @@ const accountKeys = [
   "verify.verified",
   "account.title",
   "account.checking",
+  "problem.lastSignInMethod",
+  "problem.passwordAlreadySet",
+  "problem.googleAlreadyConnected",
+  "google.or",
+  "google.continue",
+  "google.opening",
+  "googleResult.cancelled",
+  "googleResult.failed",
+  "googleResult.emailNotVerified",
+  "googleResult.accountExists",
+  "googleResult.googleInUse",
+  "googleResult.connected",
+  "googleSignUp.title",
+  "googleSignUp.sentence",
+  "googleSignUp.checking",
+  "googleSignUp.ended",
+  "googleSignUp.back",
+  "waysIn.title",
+  "waysIn.google",
+  "waysIn.passwordSet",
+  "waysIn.passwordNotSet",
+  "waysIn.googleConnected",
+  "waysIn.googleNotConnected",
+  "waysIn.removePassword",
+  "waysIn.addPassword",
+  "waysIn.connectGoogle",
+  "waysIn.disconnectGoogle",
+  "waysIn.passwordOnly",
+  "waysIn.googleOnly",
+  "waysIn.checking",
+  "waysIn.passwordAdded",
+  "waysIn.passwordRemoved",
+  "waysIn.googleDisconnected",
 ];
 
 const sectionNumbers = [1, 2, 3, 4, 5];
@@ -144,7 +177,7 @@ test("the account namespace holds the keys of the plan", () => {
   expect(keysByLanguage).toEqual(
     languages.map(() => ({ account: accountKeys.toSorted(), legal: legalKeys.toSorted() })),
   );
-  expect(accountKeys).toHaveLength(51);
+  expect(accountKeys).toHaveLength(84);
   expect(legalKeys).toHaveLength(24);
 });
 
