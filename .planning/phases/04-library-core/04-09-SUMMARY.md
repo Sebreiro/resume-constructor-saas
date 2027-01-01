@@ -138,7 +138,7 @@ both forms of saving, keys that carry the owner, and a test over the whole model
 - **Duration:** about 26 minutes
 - **Completed:** 2027-01-01
 - **Tasks:** 3 of 3
-- **Files:** 35 (22 created in DAL and the tests' persistence folder, 1 new document, 12 changed)
+- **Files:** 35 (25 created, 10 changed)
 
 ## Accomplishments
 
