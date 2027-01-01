@@ -84,16 +84,41 @@ const traceId = "00-form-texts-trace-03";
  */
 const serverTexts = { title: "The account service failed.", detail: "AccountStore threw at line 87." };
 
-const problemOf = (code: ProblemCode | undefined, errors?: readonly ({ field: string } & FieldError)[]) =>
+/**
+ * Makes the display state of a refused request: a problem with the server's own texts.
+ *
+ * @param code - The problem code; none for a problem without a code.
+ * @param errors - The field errors of the problem, when it has some.
+ * @param sentTraceId - The trace id the server sent; `null` for an answer without one.
+ * @returns The display state the shared mapper of the api module gives for the answer.
+ */
+const problemOf = (
+  code: ProblemCode | undefined,
+  errors?: readonly ({ field: string } & FieldError)[],
+  sentTraceId: string | null = traceId,
+) =>
   toRequestDisplayState(
     new ApiHttpError(400, {
       ...serverTexts,
       status: 400,
-      traceId,
+      traceId: sentTraceId,
       ...(code === undefined ? {} : { code }),
       ...(errors === undefined ? {} : { errors: [...errors] }),
     }),
   );
+
+const failedText = { namespace: "common", key: "request.failed" } as const;
+
+/**
+ * The failed text with the trace id line: what a form shows for a refused request it has no text of its own for,
+ * when the server sent a trace id.
+ */
+const failedWithLine = { text: failedText, traceIdLine: { traceId } };
+
+/**
+ * A field error for a field no page of the feature has.
+ */
+const otherFieldError = { field: "language", code: "Invalid" } as const;
 
 /**
  * Reads the texts of both namespaces through the hook the screens read them with.
@@ -166,22 +191,41 @@ test.for(problemCases)("on the page $page the problem code $code has its text or
 });
 
 test.for(problemCases)(
-  "on the page $page toFormProblem shows the code $code as its text, or as the failed text, with no trace id",
+  "on the page $page the code $code shows its text and no trace id line, or the failed text with the line",
   ({ page, code }) => {
     const key = problemTextKey(code, page);
-    const expected = key === undefined ? { namespace: "common", key: "request.failed" } : { namespace: "account", key };
+    const expected = key === undefined ? failedWithLine : { text: { namespace: "account", key } };
 
-    expect(toFormProblem(problemOf(code), page)).toEqual({ text: expected });
+    expect(toFormProblem(problemOf(code), page)).toStrictEqual(expected);
   },
 );
 
 test.for(signInMethodCases)(
-  "on the page $page a refused request with the code $code shows the failed text",
+  "on the page $page a refused request with the code $code shows the failed text with the trace id line",
   ({ page, code }) => {
     expect(problemTextKey(code, page)).toBeUndefined();
-    expect(toFormProblem(problemOf(code), page)).toEqual({ text: { namespace: "common", key: "request.failed" } });
+    expect(toFormProblem(problemOf(code), page)).toStrictEqual(failedWithLine);
   },
 );
+
+test.for([
+  ["RateLimited", "problem.rateLimited"],
+  ["InvalidCredentials", "problem.invalidCredentials"],
+] as const)("the code %s has a text on the sign-in page: that text shows, with no trace id line", ([code, key]) => {
+  const state = problemOf(code);
+
+  expect(state).toMatchObject({ kind: "problem", traceId });
+  expect(toFormProblem(state, "signIn")).toStrictEqual({ text: { namespace: "account", key } });
+});
+
+test.for([
+  ["a code with no text on the page", problemOf("NotSignedIn", undefined, null)],
+  ["a refused request with no field error", problemOf("ValidationFailed", undefined, null)],
+  ["a field error of another page", problemOf("ValidationFailed", [otherFieldError], null)],
+] as const)("%s shows the failed text without the trace id line when the server sent no trace id", ([, state]) => {
+  expect(state.kind).toBe("problem");
+  expect(toFormProblem(state, "signIn")).toStrictEqual({ text: failedText });
+});
 
 test("a problem code the app does not know gives the failed text with the trace id", () => {
   expect(toFormProblem(problemOf(undefined), "signIn")).toEqual({
@@ -217,7 +261,8 @@ test("toFormProblem never gives the title or the detail of a problem", () => {
   const states: readonly RequestDisplayState[] = [
     problemOf("RateLimited"),
     problemOf(undefined),
-    problemOf("ValidationFailed", [{ field: "language", code: "Invalid" }]),
+    problemOf("ValidationFailed", [otherFieldError]),
+    problemOf("NotSignedIn"),
   ];
 
   for (const state of states) {
@@ -242,21 +287,24 @@ test("the field errors of the server are given by field, the first of a field fi
   expect(toFormProblem(state, "signUp")).toBeUndefined();
 });
 
-test("a field error for a field the page does not have becomes the failed text", () => {
+test("a field error for a field the page does not have becomes the failed text with the trace id line", () => {
   const state = problemOf("ValidationFailed", [
     { field: "email", code: "Required" },
     { field: "password", code: "Required" },
   ]);
+  const withNoFieldOfThePage = problemOf("ValidationFailed", [otherFieldError]);
 
   expect(fieldErrorsOfPage(state, "forgot")).toEqual({ errors: { email: { code: "Required" } }, hasOtherField: true });
-  expect(toFormProblem(state, "forgot")).toEqual({ text: { namespace: "common", key: "request.failed" } });
+  expect(toFormProblem(state, "forgot")).toStrictEqual(failedWithLine);
+  expect(fieldErrorsOfPage(withNoFieldOfThePage, "forgot")).toEqual({ errors: {}, hasOtherField: true });
+  expect(toFormProblem(withNoFieldOfThePage, "forgot")).toStrictEqual(failedWithLine);
 });
 
-test("a refused request with no field error becomes the failed text", () => {
+test("a refused request with no field error becomes the failed text with the trace id line", () => {
   const state = problemOf("ValidationFailed");
 
   expect(fieldErrorsOfPage(state, "signIn")).toEqual({ errors: {}, hasOtherField: false });
-  expect(toFormProblem(state, "signIn")).toEqual({ text: { namespace: "common", key: "request.failed" } });
+  expect(toFormProblem(state, "signIn")).toStrictEqual(failedWithLine);
 });
 
 test("only a refused request holds field errors", () => {
