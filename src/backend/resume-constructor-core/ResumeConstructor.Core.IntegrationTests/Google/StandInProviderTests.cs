@@ -13,6 +13,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
@@ -24,9 +25,10 @@ namespace ResumeConstructor.Core.IntegrationTests.Google;
 /// Proofs of the Google stand-in on the real host: a Development host whose setting <c>Google:Provider</c> is
 /// <c>StandIn</c> serves a small OpenID Connect provider under <c>/dev/google-stand-in/</c>, and no other host
 /// does. The tests here prove the discovery document, the keys, the page with its two actions, what the page
-/// refuses, and where the stand-in is not reachable; <see cref="StandInTokenTests"/> proves the token endpoint.
-/// Every test gives its own host the <c>Google</c> settings it needs and talks to the provider as a client and a
-/// browser would, over HTTP only, following no redirect by itself.
+/// refuses, where the stand-in is not reachable, and that a host outside Development that names the stand-in
+/// does not start; <see cref="StandInTokenTests"/> proves the token endpoint. Every test gives its own host the
+/// <c>Google</c> settings it needs and talks to the provider as a client and a browser would, over HTTP only,
+/// following no redirect by itself.
 /// </summary>
 public sealed class StandInProviderTests
 {
@@ -317,18 +319,21 @@ public sealed class StandInProviderTests
     }
 
     /// <summary>
-    /// A host outside the Development environment has no route of the stand-in, also when its settings name the
-    /// stand-in: each of its four paths is an unknown path.
+    /// A host outside the Development environment whose settings name the stand-in does not start, so it never
+    /// serves a request, and no route of the stand-in is reachable there. The error names the setting
+    /// <c>Google:Provider</c> and does not hold the client secret the host was given.
     /// </summary>
-    /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task GetDiscovery_ProductionWithStandInNamed_Returns404()
+    public void CreateClient_ProductionWithStandInNamed_RefusesToStart()
     {
-        await using var host = new ResumeApiFactory(environment: Environments.Production);
-        await using WebApplicationFactory<Program> factory = WithTheStandIn(host: host);
-        using HttpClient client = NewClient(factory: factory);
+        using var host = new ResumeApiFactory(environment: Environments.Production);
+        using WebApplicationFactory<Program> factory = WithTheStandIn(host: host);
 
-        await ShouldHaveNoRouteOfTheStandInAsync(client: client);
+        OptionsValidationException exception = Should.Throw<OptionsValidationException>(
+                actual: () => NewClient(factory: factory));
+
+        exception.Message.ShouldContain(expected: "Google:Provider", caseSensitivity: Case.Sensitive);
+        exception.Message.ShouldNotContain(expected: ClientSecret, caseSensitivity: Case.Sensitive);
     }
 
     /// <summary>
