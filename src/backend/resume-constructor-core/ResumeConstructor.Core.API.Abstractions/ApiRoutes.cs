@@ -79,4 +79,21 @@ public static class ApiRoutes
     /// accepts the terms of service and the privacy policy.
     /// </summary>
     public const string AccountGoogleSignUp = "/api/account/google/sign-up";
+
+    /// <summary>
+    /// The route of the endpoint that tells which ways to sign in the signed-in account has: a password, a
+    /// Google link, or both.
+    /// </summary>
+    public const string AccountSignInMethods = "/api/account/sign-in-methods";
+
+    /// <summary>
+    /// The route of the endpoint that gives a password to the signed-in account, which has none.
+    /// </summary>
+    public const string AccountSetPassword = "/api/account/set-password";
+
+    /// <summary>
+    /// The route of the endpoint that removes the password of the signed-in account, which keeps another way to
+    /// sign in.
+    /// </summary>
+    public const string AccountRemovePassword = "/api/account/remove-password";
 }
