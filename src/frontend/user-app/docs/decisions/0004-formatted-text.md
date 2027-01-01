@@ -18,8 +18,8 @@ which the text is stored is hard to change once users have texts, so it is fixed
   escape, and every output reads one form. A new mark is a new member of a run.
 - **One canonical form.** White space is single spaces with none at the ends, no run is empty, neighbours have
   different marks, and a space beside a sign that is not bold is not bold. Two texts that look the same have equal
-  runs. The server makes this form before it stores a text and has the last word. The app has the same rule only to
-  tell whether a text was changed.
+  runs. The server makes this form before it stores a text and has the last word. The app has the same rule: it
+  compares two texts, checks a text and sends it in this form.
 - **One module.** `src/shared/formatted-text/` holds the display, the field, the editor and the change between a
   document of the editor and runs. It is the only module that imports the packages of the editor, which a lint rule
   checks:
@@ -43,7 +43,8 @@ Three facts about the package were proved before the field was built, and the ch
 - Its type files pass the type check with `skipLibCheck` off.
 - It writes no inline style element, because its own style injection is switched off (`injectCSS: false`). So a page
   security policy that forbids inline styles does not break it.
-- It works in Chromium and in WebKit, where the component tests run it. Firefox is proved by the browser tests in CI.
+- It works in Chromium, Firefox and WebKit: the browser tests in CI run it on all three. The component tests in CI run
+  it on Chromium only.
 
 ## Consequences
 

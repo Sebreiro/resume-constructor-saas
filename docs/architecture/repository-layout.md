@@ -20,7 +20,7 @@ fits, add the line in the same change.
 ├── src/
 │   ├── backend/
 │   │   ├── AGENTS.md           backend index
-│   │   ├── docs/               code style, code architecture, testing, backend decisions
+│   │   ├── docs/               code style, code architecture, user data, testing, backend decisions
 │   │   └── resume-constructor-core/
 │   │       ├── ResumeConstructor.Core.slnx
 │   │       ├── Directory.*.props, Directory.Build.targets, .editorconfig
@@ -31,7 +31,7 @@ fits, add the line in the same change.
 │   │       └── packages/Sebreiro.<Name>/           reusable, product-agnostic projects
 │   └── frontend/
 │       ├── AGENTS.md           frontend index
-│       └── user-app/           the browser app: src, e2e, tooling, proofs, docs
+│       └── user-app/           the browser app: src, contract, e2e, tooling, proofs, docs
 ├── tools/                      helper scripts that are not part of the product
 └── .local/                     data of this machine's local run, skipped by git:
                                 data/ holds the database file, mail/ the caught e-mails

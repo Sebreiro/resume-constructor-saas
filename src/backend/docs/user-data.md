@@ -42,8 +42,8 @@ the folder `Library/`, unless a step says otherwise.
    [the limit](#naming-the-owner), and add the list to `LibraryResponseDto` and `LibraryResponses`.
 5. **The contract.** Write
    [its copy](../resume-constructor-core/ResumeConstructor.Core.API/docs/README.md#the-copy-in-the-web-app) and generate
-   the client of the app. The [document of the app](../../frontend/user-app/docs/README.md) has the steps that follow
-   there.
+   the client of the app. [The steps of the app](../../frontend/user-app/docs/README.md#adding-a-kind-of-library-item)
+   follow there.
 6. **The tests.** Fill two items of the kind in `LibraryFiller`, and add the rows that [a new route](#a-new-route) needs.
    Each route gets a `Step` in `LibrarySecretLogTests`, as [testing](testing.md#database-tests) describes.
 
