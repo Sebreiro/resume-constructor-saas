@@ -1,13 +1,16 @@
 import type { Page } from "@playwright/test";
 import {
   continueWithGoogle,
-  focusedStop,
+  expectFocusOn,
   mailSubjects,
   makeVerifiedAccount,
   newAddress,
+  reachableStops,
   requestsTo,
   signIn,
+  stopsThrough,
   tabReachesLinks,
+  tabThrough,
   testPassword,
   wayInGroup,
   waysInSection,
@@ -117,16 +120,6 @@ const forgotPasswordStops: readonly FocusStop[] = [
 ];
 
 /**
- * Gives the stops the Tab key reaches in a browser.
- *
- * @param stops - Every stop of the Tab key, in order.
- * @param reachesLinks - Whether the Tab key of the browser stops on links.
- * @returns All the stops, or all but the links in a browser whose Tab key does not stop on links.
- */
-const reachableStops = (stops: readonly FocusStop[], reachesLinks: boolean): readonly FocusStop[] =>
-  reachesLinks ? stops : stops.filter(({ role }) => role !== "link");
-
-/**
  * Opens a page of the app and waits for every stop of the header the test expects. The account items of the header
  * come with the session answer, so the tab order is settled before the first key. Focus starts at the top of the
  * page, because the page is loaded anew.
@@ -161,41 +154,6 @@ const openForKeyboard = async (
   await openSettled(page, path, stops);
   return reachableStops(stops, reachesLinks);
 };
-
-/**
- * Sees that keyboard focus is on one element, read from the focused element by its landmark, role and name.
- *
- * @param page - The page of the test.
- * @param stop - The element that must have focus.
- */
-const expectFocusOn = async (page: Page, stop: FocusStop): Promise<void> => {
-  await expect.poll(() => focusedStop(page), `focus on the ${stop.role} "${stop.name}"`).toEqual(stop);
-};
-
-/**
- * Presses Tab once for each stop and sees focus arrive on it.
- *
- * @param page - The page of the test.
- * @param stops - The stops to walk, in order, from where focus is.
- */
-const tabThrough = async (page: Page, stops: readonly FocusStop[]): Promise<void> => {
-  for (const stop of stops) {
-    await page.keyboard.press("Tab");
-
-    await expectFocusOn(page, stop);
-  }
-};
-
-/**
- * Gives a part of the stops of a page: the stops after one stop, up to and with another.
- *
- * @param stops - The stops of the page, in order.
- * @param last - The last stop of the part.
- * @param after - The stop the part starts after; the part starts at the first stop when it is left out.
- * @returns The part.
- */
-const stopsThrough = (stops: readonly FocusStop[], last: FocusStop, after?: FocusStop): readonly FocusStop[] =>
-  stops.slice(after === undefined ? 0 : stops.indexOf(after) + 1, stops.indexOf(last) + 1);
 
 /**
  * Puts keyboard focus on a link from code in a browser whose Tab key does not stop on links, where no key of the

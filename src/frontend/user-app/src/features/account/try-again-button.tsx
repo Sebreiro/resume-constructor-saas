@@ -17,8 +17,8 @@ export interface TryAgainButtonProps {
 
 /**
  * The button "Try again" of an account page whose own request failed: the primary button with the shared text. The
- * account page and the verification page use it. While the request runs it is marked with `aria-disabled` and not
- * disabled, so keyboard focus stays on it.
+ * account page, its section "Ways to sign in", the verification page and the consent page of a Google sign-up use it.
+ * While the request runs it is marked with `aria-disabled` and not disabled, so keyboard focus stays on it.
  *
  * @param props - Whether the request runs, the action of a press, and the class of the page when it has one.
  * @returns The primary button.
