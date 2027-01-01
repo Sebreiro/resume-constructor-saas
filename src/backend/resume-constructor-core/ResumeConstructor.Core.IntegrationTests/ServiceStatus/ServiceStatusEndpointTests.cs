@@ -10,6 +10,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.DAL.Abstractions.Persistence;
 using ResumeConstructor.Core.DAL.Persistence;
@@ -90,16 +91,39 @@ public sealed class ServiceStatusEndpointTests
     {
         await using var factory = new ResumeApiFactory();
         using HttpClient client = factory.CreateClient();
-        string databasePath = factory.Services.GetRequiredService<DatabaseFile>().FullPath;
-        ResumeApiFactory.ClearConnectionPools();
-        await File.WriteAllTextAsync(
-                path: databasePath,
-                contents: string.Concat(values: Enumerable.Repeat(element: NotADatabaseText, count: 300)),
-                cancellationToken: TestContext.Current.CancellationToken);
+        await BreakTheFileAsync(factory: factory);
 
         StatusResult result = await GetStatusAsync(client: client);
 
         ShouldBeTheBody(result: result, expectedBody: NotReadyBody);
+    }
+
+    /// <summary>
+    /// The answer says only that the database is not ready, so the log says why: one question to a database that
+    /// fails writes exactly one entry of the reader, at error level, with the event id 2002 and the error of the
+    /// database engine.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetServiceStatus_FileIsNotADatabase_WritesTheReasonToTheLog()
+    {
+        using var logs = new EveryLogEntry();
+        await using var factory = new ResumeApiFactory(
+                testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: logs));
+        using HttpClient client = factory.CreateClient();
+        await BreakTheFileAsync(factory: factory);
+
+        await GetStatusAsync(client: client);
+
+        LoggedEntry entry = logs.Entries
+                .Where(predicate: entry => string.Equals(
+                        a: entry.Category,
+                        b: typeof(DatabaseStatusReader).FullName,
+                        comparisonType: StringComparison.Ordinal))
+                .ShouldHaveSingleItem();
+        entry.Level.ShouldBe(expected: LogLevel.Error);
+        entry.EventId.ShouldBe(expected: DatabaseUnreadableEventId);
+        entry.Text.ShouldContain(expected: NotADatabaseError);
     }
 
     /// <summary>
@@ -165,6 +189,8 @@ public sealed class ServiceStatusEndpointTests
     private const string SecretFolder = "secret-folder";
     private const string SecretText = "SECRET-READER-TEXT";
     private const string NotADatabaseText = "This file is not a database. ";
+    private const string NotADatabaseError = "SQLite Error 26";
+    private const int DatabaseUnreadableEventId = 2002;
 
     private static async Task<StatusResult> GetStatusAsync(HttpClient client)
     {
@@ -177,6 +203,16 @@ public sealed class ServiceStatusEndpointTests
                 statusCode: response.StatusCode,
                 mediaType: response.Content.Headers.ContentType?.MediaType,
                 body: body);
+    }
+
+    private static async Task BreakTheFileAsync(ResumeApiFactory factory)
+    {
+        string databasePath = factory.Services.GetRequiredService<DatabaseFile>().FullPath;
+        ResumeApiFactory.ClearConnectionPools();
+        await File.WriteAllTextAsync(
+                path: databasePath,
+                contents: string.Concat(values: Enumerable.Repeat(element: NotADatabaseText, count: 300)),
+                cancellationToken: TestContext.Current.CancellationToken);
     }
 
     private static async Task MigrateDownAsync(ResumeApiFactory factory)

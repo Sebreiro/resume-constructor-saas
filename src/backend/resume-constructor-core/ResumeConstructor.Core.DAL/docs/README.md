@@ -193,8 +193,9 @@ hosted services and of health checks.
   around it can decide. A beaten save is then made again and stored, so these lines would report an error that is none.
   `DatabaseProvider.Configure` lowers both to `Debug`, for every context. A failure that stays is thrown on, and the
   exception handler of the host or the worker that catches it writes the line with the exception. The one class that
-  keeps an error of the database for itself is `DatabaseStatusReader`: its answer says only that the database is not
-  ready, so the reason is found at `Debug`. `LibrarySecretLogTests` in the integration tests prove both halves.
+  gives an error of the database to nobody is `DatabaseStatusReader`: its answer says only that the database is not
+  ready, so it writes the error to the log itself. `LibrarySecretLogTests` and `ServiceStatusEndpointTests` in the
+  integration tests prove this.
 - Time has one convention: every `DateTimeOffset` of the model is stored as its UTC ticks, in a whole-number
   column, by `UtcTicksConverter`. The convention is set once, in `ResumeDbContext`, for every property of that
   type, so the database compares and orders moments, and no mapping sets a conversion of its own for a time.
@@ -218,7 +219,8 @@ hosted services and of health checks.
 - The layer's log messages are source-generated in `DalLog`, each with a fixed event id. The error line of a
   database file that cannot be made or opened has the event id `2000`. The path goes to the log only; no HTTP
   answer holds it. The line of a beaten try to save a library has the event id `2001` and the level Information. It
-  holds the number of the try and no account, no item and no exception.
+  holds the number of the try and no account, no item and no exception. The error line of a database that fails when
+  it is asked whether it is ready has the event id `2002` and holds the error of the engine.
 - A class that reads or writes data takes the factory of the context and makes a short-lived context for each
   call.
 - The database has a health check, `DatabaseHealthCheck`, which `AddDal` registers by hand under the name
