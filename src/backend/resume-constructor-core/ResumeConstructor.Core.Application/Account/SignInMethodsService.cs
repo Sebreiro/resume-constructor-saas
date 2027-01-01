@@ -24,6 +24,11 @@ namespace ResumeConstructor.Core.Application.Account;
 /// moment of the change, so two changes at the same moment cannot remove both ways in.
 /// </para>
 /// <para>
+/// To disconnect Google it does the same from the other side: it leaves an account without a Google link as it
+/// is, and it refuses to remove the link of an account that has no password. The rule is checked twice here
+/// too, so the removal of the password and the disconnect at the same moment leave one way in.
+/// </para>
+/// <para>
 /// The use cases sign nobody in, send no e-mail and write no log line, so no id and no password reach a log.
 /// </para>
 /// </summary>
@@ -109,6 +114,32 @@ internal sealed class SignInMethodsService : ISignInMethodsService
         return ResultOf(change: change);
     }
 
+    /// <inheritdoc />
+    public async Task<WayInChangeResultDto> DisconnectGoogleAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        SignInMethodsDto? methods = await ReadAsync(accountId: accountId, cancellationToken: cancellationToken);
+        if (methods is null)
+        {
+            return Ended(outcome: WayInChangeOutcome.AccountMissing);
+        }
+
+        if (!methods.HasLogin)
+        {
+            return Ended(outcome: WayInChangeOutcome.NothingToRemove);
+        }
+
+        if (!methods.HasPassword)
+        {
+            return Ended(outcome: WayInChangeOutcome.LastWayIn);
+        }
+
+        LoginChangeResultDto change = await _loginStore.RemoveLoginAsync(
+                accountId: accountId,
+                provider: AccountLoginProviders.Google,
+                cancellationToken: cancellationToken);
+        return ResultOf(change: change);
+    }
+
     private readonly IAccountLoginStore _loginStore;
     private readonly AccountOptions _accountOptions;
 
@@ -133,6 +164,7 @@ internal sealed class SignInMethodsService : ISignInMethodsService
         {
             LoginChangeOutcome.PasswordAlreadySet => WayInChangeOutcome.PasswordAlreadySet,
             LoginChangeOutcome.PasswordNotSet => WayInChangeOutcome.NothingToRemove,
+            LoginChangeOutcome.NotLinked => WayInChangeOutcome.NothingToRemove,
             LoginChangeOutcome.WouldLeaveNoWayIn => WayInChangeOutcome.LastWayIn,
             _ => WayInChangeOutcome.AccountMissing,
         };

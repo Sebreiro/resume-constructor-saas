@@ -18,7 +18,8 @@ internal static class AccountEndpoints
     /// language route, the route that starts a sign-in with Google, the callback the identity provider sends
     /// the browser back to, the route that tells whose sign-up with Google is pending, the route that
     /// finishes a sign-up with Google, the route that tells which ways to sign in the account has, the
-    /// route that gives the account a password and the route that removes the password of the account.
+    /// route that gives the account a password, the route that removes the password of the account and the
+    /// route that disconnects the Google account of the account.
     /// </summary>
     /// <param name="app">The route builder to map the routes on.</param>
     /// <returns>The same route builder, so that calls can be chained.</returns>
@@ -40,6 +41,7 @@ internal static class AccountEndpoints
         SignInMethodsEndpoint.Map(app: app);
         SetPasswordEndpoint.Map(app: app);
         RemovePasswordEndpoint.Map(app: app);
+        GoogleUnlinkEndpoint.Map(app: app);
         return app;
     }
 }
