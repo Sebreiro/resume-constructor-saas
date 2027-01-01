@@ -62,13 +62,14 @@ the same package versions. The scratch copy is deleted; the code that matters is
 - Two tabs: every item and the profile have a `version`, a whole number that the server raises when the item's own fields change, and not when the item moves. An edit and a delete carry the version the user saw. When it is not the stored one, nothing is saved and the answer is `409` with a problem code of its own. The form keeps what was typed, says that the item was changed in another tab or on another device, and offers two actions: take the saved text, or save mine over it. The app never picks by itself. (run default, see QUESTIONS.md) — **Reversibility:** costly — the contract of every later edit has this member, and Phase 16 refuses an undo by the same number.
 - The first save of a profile carries no version, because the user saw none: `version` of `PUT profile` is optional. When it is left out and a profile exists already, the answer is the `409` of a changed item, and when it is given and no profile exists, the answer is the same `409`. So a profile that was made in another tab meanwhile is never overwritten unseen.
 - Foreign keys between two user-owned rows use `DeleteBehavior.NoAction`, and only the key to `account` cascades. With `Restrict` SQLite refuses the deletion of an account that has a library. A test deletes an account with a full library and finds no row left.
-- A reorder carries no version. It must name exactly the items of the stored list; when an item was added or deleted in between, the answer is `409` with a code of its own, and the app loads the list again and says so. Two reorders of an unchanged list: the later one holds, because no text is lost and both are in the log.
+- A reorder carries no version. It must name exactly the items of the stored list. An id that is unknown, deleted or of another account answers the common `404`; a list that leaves out an item, because one was added in between, answers `409` with a code of its own. The app does the same after both: it loads the list again and says so. Two reorders of an unchanged list: the later one holds, because no text is lost and both are in the log.
 - An edit of an item that was deleted in another tab answers the common `404`; the form keeps the typed text and says that the item is no longer in the library.
 
 ### Routes and screens
 - `GET /api/library` answers the whole library of the signed-in user in one answer: the profile (left out while there is none), the contacts, and the jobs with their roles and bullets, each list in its order and each item with its id and version. There is no route that reads one item. — **Reversibility:** costly — the resolver of Phase 6 builds every resume from this answer.
 - Changes are one route per kind and action, under `/api/library/`: `PUT profile`; `POST contacts`, `PUT` and `DELETE contacts/{contactId}`, `PUT contacts/order`; `POST jobs`, `PUT` and `DELETE jobs/{jobId}`, `PUT jobs/order`; `POST jobs/{jobId}/roles`, `PUT jobs/{jobId}/roles/order`, `PUT` and `DELETE roles/{roleId}`; `POST roles/{roleId}/bullets`, `PUT roles/{roleId}/bullets/order`, `PUT` and `DELETE bullets/{bulletId}`. An add and an edit answer `200` with the stored item; a delete and a reorder answer `204`. A delete carries the version in the query of its address. An id that is no `Guid` is an unknown path. — **Reversibility:** costly — the published contract and the generated client; Phase 5 adds its kinds in the same shape.
 - The answer of `GET /api/library` names the library by an id, `libraryId`, which is the account id, as the scope id of the change log is. The three routes that name no stored item, `PUT profile`, `POST contacts` and `POST jobs`, carry it in the body, and the server answers the common `404` and stores nothing when it is not the library of the session. So a form that was opened for one account can never save into another one, when another tab of the same browser signed in to a different account meanwhile; the version of the profile alone would not stop it, because two accounts can have the same number. Every other changing route names an item or a parent of the account and has this answer already. The app asks the session again after such an answer, and the rule for another account drops the page and loads the library of the account that is signed in. — **Reversibility:** costly — the published contract; Phase 5 and Phase 6 give their adds the same member.
+- Every changing route of the library takes one shared limit, counted per account and not per address: 600 changes in 10 minutes, set by `RateLimits:LibraryChange`. Each change writes a change record that is kept, so without a limit one signed-in account could fill the database without end; a person who types cannot reach the number. The answer is the `429` of the other limits and the app shows its Phase 2 text. `GET /api/library` has no limit. The limit is applied after the session is known, on the group of changing routes: the limiter of the address limits runs before the sign-in of a request is read, and a policy placed there would count all accounts together and lock everyone out at once. The address limits keep their place. — **Reversibility:** reversible — one setting and one policy.
 - An edit sends every own field of the item, not a part of it. A field error names a nested member by its path with dots, such as `role.title` for the first role of a new job; the published-contract rule gets that sentence.
 - Every request of this phase fits the body limit of 16384 bytes, so the limit does not change: one item per request, and a bullet has at most 80 runs and at most 4,000 characters in its text and link addresses together. More is a field error.
 - The library is one page, `/library`, which needs a session and is listed in `returnPaths`. It has a part for the profile with the contacts and a part for the work experience. The page header shows a link 'Library' to a signed-in user. After sign-in the user still arrives on the account page; that is decided again in Phase 6, when the list of resumes exists. (run default, see QUESTIONS.md)
@@ -867,20 +868,23 @@ CompositionRoot (row `PrivacyVersion`).
 | A5 | A command interceptor can fail the insert into `change_entry` in a test | Pattern 3 | Another seam is needed for that one test |
 | A6 | The names of the new problem codes, and 409 for a full list | Pattern 6 | Names only; free to change before the contract is written |
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Which version does the first save of a profile carry?**
    - What we know: an edit carries the version the user saw, and at first there is no profile.
    - What's unclear: CONTEXT.md does not name the value.
    - Recommendation: `int? version = null` in the request. Left out means "I saw none": it creates the profile, and answers
      409 when one exists by now. A number while none is stored answers 409 too.
+   - **RESOLVED:** as recommended; the decision is in CONTEXT.md, "Saving: the change log and two tabs". Built by plans 04-10 and 04-13.
 2. **Should the counter row `library` be owned and filtered?**
    - What we know: it has `account_id` as its key and is on the second short list, as not recorded.
    - Recommendation: yes, it implements the owner interface like every other table.
+   - **RESOLVED:** as recommended. Built by plan 04-09.
 3. **How are two accounts with a very large library served?**
    - What we know: each change loads at most 2,000 rows. It was not measured at that size.
    - Recommendation: accept it, as CONTEXT.md does; the loading sits inside the store. The index on (`account_id`,
      `parent_id`) exists through the foreign key, and the primary key starts with `account_id`.
+   - **RESOLVED:** accepted for v1; the caps of CONTEXT.md bound the size. Built by plan 04-12.
 
 ## Environment Availability
 
