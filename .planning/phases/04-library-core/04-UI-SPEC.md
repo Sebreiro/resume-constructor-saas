@@ -405,7 +405,7 @@ that was pressed works again. An open delete question follows the same rule.
 
 | Step | Contract | Source |
 |------|----------|--------|
-| Submit | Enter in a field and a press on "Save" both submit. An unchanged form sends nothing: it closes as after "Cancel" | P2, CONTEXT |
+| Submit | Enter in a field and a press on "Save" both submit. The unchanged form of a stored item sends nothing: it closes as after "Cancel". The form of a new item is always checked, so "Save" on an empty one shows which fields are missing (changed after plan 17: closing without a word looked like a save) | P2, CONTEXT |
 | Checks in the browser | On submit only, never while typing or on leaving a field. Each failed field gets its error line and focus goes to the first of them; the alert rule for a field that already has focus is the one of Phase 2. A line leaves when its field changes | P2 |
 | While it runs | The form message holds `form.saving` (a delete: `form.deleting`), the form has `aria-busy="true"`, and every button of the page under the title has `aria-disabled="true"` and ignores a press. The fields stay editable. Header and footer are not touched | P2, P3 |
 | Went well | See "After a change went well" and "Where focus goes" | CONTEXT |

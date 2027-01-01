@@ -60,7 +60,7 @@ const renderLibrary = async (mock: LibraryMock = {}) => {
   return {
     queryClient,
     listNow: () => [...screen.container.querySelectorAll("dt, dd")].map(({ textContent }) => textContent),
-    announced: () => screen.container.querySelector("[aria-live]")?.textContent,
+    announced: () => screen.container.querySelector("[role='status']")?.textContent,
   };
 };
 
@@ -183,6 +183,18 @@ test("closes an unchanged form without a request", async () => {
   await expect.element(form).not.toBeInTheDocument();
   await waitForArrival();
   expect([sentBodies(), libraryReads()]).toEqual([[], 1]);
+});
+
+test("Save on the empty form of a new profile says what is missing and sends nothing", async () => {
+  await renderLibrary();
+  await addButton.click();
+
+  await save.click();
+
+  await expect.element(page.getByText("Enter your name.", { exact: true })).toBeVisible();
+  await expect.element(nameField).toHaveFocus();
+  await expect.element(nameField).toHaveAttribute("aria-invalid", "true");
+  expect(sentBodies()).toEqual([]);
 });
 
 test("Cancel drops what was typed", async () => {

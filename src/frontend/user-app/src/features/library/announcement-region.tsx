@@ -23,15 +23,13 @@ export interface Announcement {
 /**
  * The announcement region of the library page: a text for screen readers only that says how a change ended which the
  * page itself shows. It stands directly after the title in every state of the page, because a region is read only
- * when it was there before its text. It is polite and read whole, as a `status` is.
+ * when it was there before its text. It is a `status`, so it is polite and read whole.
  *
  * @param props - The text.
  * @returns The hidden region.
  */
 export const AnnouncementRegion = ({ text }: AnnouncementRegionProps) => (
-  <ScreenReaderText aria-live="polite" aria-atomic="true">
-    {text}
-  </ScreenReaderText>
+  <ScreenReaderText role="status">{text}</ScreenReaderText>
 );
 
 /**

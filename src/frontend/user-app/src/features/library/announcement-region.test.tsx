@@ -37,7 +37,7 @@ const TestPage = ({ text }: { readonly text: string }) => {
  */
 const renderRegion = async (text: string) => {
   const { screen } = await renderScreen(<TestPage text={text} />, { path: "/library" });
-  const region = screen.container.querySelector("[aria-live='polite']");
+  const region = screen.container.querySelector("[role='status']");
   const texts: (string | null | undefined)[] = [region?.textContent];
   new MutationObserver(() => texts.push(region?.textContent)).observe(screen.container, {
     characterData: true,
@@ -58,11 +58,7 @@ test("is there and empty from the first render", async () => {
   await expect.element(page.getByText("Loading your library…", { exact: true })).toBeVisible();
   const region = title.element().nextElementSibling;
 
-  expect([region?.getAttribute("aria-live"), region?.getAttribute("aria-atomic"), region?.textContent]).toEqual([
-    "polite",
-    "true",
-    "",
-  ]);
+  expect([region?.getAttribute("role"), region?.textContent]).toEqual(["status", ""]);
   await expect.poll(libraryReads).toBe(1);
   releaseHeldLibraryRequests();
   await expect.element(screen.getByRole("heading", { name: "Contacts", exact: true })).toBeVisible();

@@ -46,7 +46,7 @@ const columnPx = 560;
  * @param session - What the route of the session answers.
  * @param library - What the route of the library answers; an empty library when absent.
  * @returns The page, the query client, the title, the button "Try again", and the readers of the busy block, of the
- * alert, of the headings under the title and of the texts of the status elements.
+ * alert, of the headings under the title and of the texts of the status elements, the empty announcement region first.
  */
 const renderLoad = async (session: AccountSessionMock, library: LibraryMockAnswer = "empty") => {
   await applyAccountMock({ session });
@@ -108,16 +108,16 @@ test("shows one loading text while the session and then the library is asked, an
     "loading",
   );
   await expect.element(title).toBeVisible();
-  const status = screen.getByRole("status").element();
-  expect(statusTexts()).toEqual([loadingText]);
+  const status = busyBlock().getByRole("status").element();
+  expect(statusTexts()).toEqual(["", loadingText]);
   expect(libraryReads()).toBe(0);
 
   await applyAccountMock({ session: "signed-in" });
   queryClient.setQueryData(sessionKey, { state: "SignedIn", email: "ada@example.test", language: "en" });
   await expect.poll(libraryReads).toBe(1);
 
-  expect(statusTexts()).toEqual([loadingText]);
-  expect(screen.getByRole("status").element()).toBe(status);
+  expect(statusTexts()).toEqual(["", loadingText]);
+  expect(busyBlock().getByRole("status").element()).toBe(status);
   expect(status.getAttribute("data-tone")).toBe("progress");
   await expect.element(busyBlock()).toHaveAttribute("aria-busy", "true");
   expect([headingsNow(), alertElement(), tryAgain.elements()]).toEqual([[], null, []]);
@@ -131,7 +131,7 @@ test("leaves focus alone on a first load, and the block leaves", async () => {
   await expect.poll(headingsNow).toEqual(["Profile", "Contacts", "Work experience"]);
 
   expect(document.activeElement).toBe(document.body);
-  expect(statusTexts()).toEqual([]);
+  expect(statusTexts()).toEqual([""]);
   expect(busyBlock().element()).toBe(screen.container);
 });
 
@@ -262,7 +262,7 @@ test("a signed-out answer shows the title and the sentence only, and no library 
   await waitForArrival();
 
   expect(screen.container.querySelector("section")?.textContent).toBe(`Your library${sentence}`);
-  expect(statusTexts()).toEqual([]);
+  expect(statusTexts()).toEqual([""]);
   expect(libraryReads()).toBe(0);
 });
 

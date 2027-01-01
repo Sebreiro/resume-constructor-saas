@@ -190,8 +190,8 @@ const useHeldForm = ({ openPart, formRef, isChanged, request }: HeldFormOptions)
 /**
  * The one way an item of the library is saved, for every kind of item. The form takes the values and the version of the
  * stored item when it opens and keeps both, also when the library is read again under it. Nothing is sent while the
- * user types. A submit of an unchanged form closes it as "Cancel" does and sends nothing. A changed one is checked; a
- * failed check shows its lines and sends nothing.
+ * user types. A submit of the unchanged form of a stored item closes it as "Cancel" does and sends nothing. Every other
+ * form is checked, an empty one of a new item too; a failed check shows its lines and sends nothing.
  *
  * While the form is changed the page holds it: see {@link useHeldForm}.
  *
@@ -256,7 +256,7 @@ export const useItemSave = <Item extends { readonly version: number }, Values, F
   };
 
   const onSubmit = (): void => {
-    if (!isChanged) {
+    if (!isChanged && opened !== undefined) {
       onCancel();
       return;
     }
