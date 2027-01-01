@@ -275,14 +275,25 @@ test("mounted twice, as the development build mounts a part, the notice writes i
   expect(onRead).toHaveBeenCalled();
 });
 
+/**
+ * Changes the language to Spanish and expects the Spanish text of a code, and nothing else, in a container.
+ *
+ * @param container - The element that holds the text.
+ * @param code - The result code.
+ * @returns A promise that settles when the text was read.
+ */
+const expectSpanishAfterChange = async (container: Element, code: GoogleResultCode): Promise<void> => {
+  await setLanguage("es");
+
+  await expect.poll(() => container.textContent).toBe(spanish[code]);
+};
+
 test.for(signInCodes)("the text of %s follows a change of the language", async (code) => {
   const { screen, first } = await renderNotice(code);
 
   expect(first.held).toEqual(atRest);
   await expect.poll(() => screen.container.textContent).toBe(english[code]);
-  await setLanguage("es");
-
-  await expect.poll(() => screen.container.textContent).toBe(spanish[code]);
+  await expectSpanishAfterChange(screen.container, code);
 });
 
 test.for(everyCode)("the text key of %s has a text in both languages", async (code) => {
@@ -293,9 +304,7 @@ test.for(everyCode)("the text key of %s has a text in both languages", async (co
   );
 
   expect(screen.container.textContent).toBe(english[code]);
-  await setLanguage("es");
-
-  await expect.poll(() => screen.container.textContent).toBe(spanish[code]);
+  await expectSpanishAfterChange(screen.container, code);
 });
 
 test("in a wide window the notice is 560 px wide, and its longest text wraps inside it", async () => {

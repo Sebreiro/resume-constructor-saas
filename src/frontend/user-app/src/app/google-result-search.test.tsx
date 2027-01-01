@@ -3,7 +3,6 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { applyAccountMock } from "@/api";
-import type { AccountSessionMock } from "@/api";
 import { App } from "./app";
 import { queryClient } from "./query-client";
 import { router } from "./router";
@@ -12,6 +11,12 @@ const signInTitle = "Sign in";
 const termsTitle = "Terms of Service";
 const emailLabel = "E-mail address";
 const passwordLabel = "Password";
+const submitLabel = "Sign in";
+
+/**
+ * What the session route answers in a test of this file.
+ */
+type Session = "signed-out" | "signed-in";
 
 /**
  * The address of the `signed-in` session mock.
@@ -22,17 +27,14 @@ const mockAddress = "ada@example.test";
  * The English text of each result code the sign-in page shows.
  */
 const resultTexts = {
-  cancelled: "The Google sign-in was cancelled. Nothing was changed.",
-  failed: "The sign-in with Google did not work. Try again.",
-  "email-not-verified": [
-    "Google does not confirm the e-mail address of this Google account, so it cannot be used here.",
+  "account-exists":
+    "An account with the e-mail address of this Google account already exists, and this Google account " +
+    "is not connected to it. Sign in with your password, or reset it, and then connect Google on the account page.",
+  "email-not-verified":
+    "Google does not confirm the e-mail address of this Google account, so it cannot be used here. " +
     "Verify the address at Google, or use an e-mail address and a password.",
-  ].join(" "),
-  "account-exists": [
-    "An account with the e-mail address of this Google account already exists,",
-    "and this Google account is not connected to it.",
-    "Sign in with your password, or reset it, and then connect Google on the account page.",
-  ].join(" "),
+  failed: "The sign-in with Google did not work. Try again.",
+  cancelled: "The Google sign-in was cancelled. Nothing was changed.",
 } as const;
 
 /**
@@ -54,11 +56,7 @@ const arrivalMs = 150;
  * @param earlier - The entries of the history before the address.
  * @returns The `main` landmark of the page.
  */
-const openApp = async (
-  address: string,
-  session: AccountSessionMock = "signed-out",
-  earlier: readonly string[] = [],
-) => {
+const openApp = async (address: string, session: Session = "signed-out", earlier: readonly string[] = []) => {
   queryClient.clear();
   await applyAccountMock({ session });
   const history = createMemoryHistory({ initialEntries: [...earlier, address] });
@@ -71,8 +69,6 @@ const openApp = async (
 
 type Main = Awaited<ReturnType<typeof openApp>>;
 
-const titleOf = (name: string) => page.getByRole("main").getByRole("heading", { level: 1, name, exact: true });
-
 /**
  * Reads the address of the entry of the history the app is on: the path with its search values, as the address bar
  * shows it.
@@ -80,6 +76,16 @@ const titleOf = (name: string) => page.getByRole("main").getByRole("heading", { 
  * @returns The address.
  */
 const addressNow = (): string => router.history.location.href;
+
+/**
+ * Expects the page with a title on the screen.
+ *
+ * @param name - The text of the title.
+ * @returns A promise that settles when the title is visible.
+ */
+const expectPage = async (name: string): Promise<void> => {
+  await expect.element(page.getByRole("heading", { level: 1, name, exact: true })).toBeVisible();
+};
 
 const waitForArrival = async (): Promise<void> => {
   await new Promise((resolve) => {
@@ -98,13 +104,7 @@ const expectNoResult = async (main: Main): Promise<void> => {
   await waitForArrival();
 
   expect(main.getByRole("alert").elements()).toHaveLength(0);
-  expect(
-    main
-      .getByRole("status")
-      .elements()
-      .map((status) => status.textContent)
-      .filter((text) => text !== ""),
-  ).toEqual([]);
+  expect(main.element().querySelectorAll("[role='status']:not(:empty)")).toHaveLength(0);
   expect(page.getByText(resultTextPattern).elements()).toHaveLength(0);
 };
 
@@ -141,9 +141,9 @@ test("a cancel keeps the return address, is no alert, and a sign-in then moves t
 
   await main.getByRole("textbox", { name: emailLabel }).fill(mockAddress);
   await main.getByLabelText(passwordLabel, { exact: true }).fill("the password of Ada");
-  await userEvent.keyboard("{Enter}");
+  await main.getByRole("button", { name: submitLabel, exact: true }).click();
 
-  await expect.element(titleOf(termsTitle)).toBeVisible();
+  await expectPage(termsTitle);
   expect(addressNow()).toBe("/terms");
 });
 
@@ -155,13 +155,13 @@ test("the value is removed with a replacing move: Back leaves the page, and no e
   expect(router.history.length).toBe(2);
   router.history.back();
 
-  await expect.element(titleOf(termsTitle)).toBeVisible();
+  await expectPage(termsTitle);
   expect(addressNow()).toBe("/terms");
   expect(router.history.canGoBack()).toBe(false);
 
   router.history.forward();
 
-  await expect.element(titleOf(signInTitle)).toBeVisible();
+  await expectPage(signInTitle);
   expect(addressNow()).toBe("/sign-in");
   await expectNoResult(main);
 });
@@ -178,7 +178,7 @@ test.for([
   const main = await openApp(`/sign-in?${search}`);
 
   await expect.poll(addressNow).toBe("/sign-in");
-  await expect.element(titleOf(signInTitle)).toBeVisible();
+  await expectPage(signInTitle);
   await expectNoResult(main);
   expect(main.element().querySelectorAll("b")).toHaveLength(0);
 });
@@ -205,7 +205,7 @@ test.for([
 test("a visitor who opens /account with a result is on the sign-in page with no value and no text", async () => {
   const main = await openApp("/account?google=connected");
 
-  await expect.element(titleOf(signInTitle)).toBeVisible();
+  await expectPage(signInTitle);
   await expect.poll(addressNow).toBe("/sign-in?returnTo=%2Faccount");
   expect(router.state.location.search).toEqual({ returnTo: "/account" });
   await expectNoResult(main);
