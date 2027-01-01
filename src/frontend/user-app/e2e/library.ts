@@ -15,6 +15,9 @@ export const libraryTexts = {
   save: "Save",
   cancel: "Cancel",
   edit: "Edit",
+  savedNow: "Saved now",
+  useSaved: "Use the saved text",
+  saveMine: "Save mine over it",
 } as const;
 
 /**

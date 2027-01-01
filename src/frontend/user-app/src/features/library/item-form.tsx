@@ -1,8 +1,9 @@
-import { useId } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 import type { ReactNode, SubmitEvent } from "react";
 import { useTranslation } from "@/shared/i18n";
 import { Button, FormMessage, PrimaryButton } from "@/shared/ui";
-import type { ButtonProps } from "@/shared/ui";
+import type { ButtonProps, FormMessageProps } from "@/shared/ui";
+import { ConflictBlock } from "./conflict-block";
 import styles from "./item-form.module.css";
 import type { ItemFormState, LibraryPage } from "./use-item-save";
 import type { LibraryPlace } from "./use-library-focus";
@@ -19,6 +20,20 @@ export interface ItemFormProps {
 
   /** The fields. */
   readonly children: ReactNode;
+}
+
+/**
+ * The props of {@link MessagePlace}.
+ */
+interface MessagePlaceProps {
+  /** The id by which a button is described by the message. */
+  readonly id: string;
+
+  /** The props of the form message. */
+  readonly message: FormMessageProps;
+
+  /** Whether the place never gets lower than it was, because buttons stand under it. */
+  readonly keepsHeight: boolean;
 }
 
 /**
@@ -39,17 +54,45 @@ export interface PageButtonProps extends Pick<ButtonProps, "variant" | "size" | 
 }
 
 /**
+ * The place of the message of a form. While the two buttons of a conflict stand under it, it stays as high as its
+ * highest message was, so the button that was pressed does not move when a long text turns into "Saving…".
+ *
+ * @param props - The id, the message, and whether the place keeps its height.
+ * @returns The place with the message.
+ */
+const MessagePlace = ({ id, message, keepsHeight }: MessagePlaceProps) => {
+  const placeRef = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const place = placeRef.current;
+    if (place !== null) {
+      place.style.minHeight = keepsHeight ? `${String(place.getBoundingClientRect().height)}px` : "";
+    }
+  });
+
+  return (
+    <div ref={placeRef} id={id}>
+      <FormMessage {...message} />
+    </div>
+  );
+};
+
+/**
  * The frame of every form of the library: a native form without the checks of the browser, named by its title line,
  * with the fields, then "Save" and "Cancel", and the message of the form under them. Enter in a field submits too.
- * While the save runs the form is busy and its two buttons are unavailable and keep focus; the fields are not touched.
+ * While a request of the form runs the form is busy and its buttons are unavailable and keep focus; the fields are not
+ * touched. After a refusal that "Save" cannot answer, "Save" is unavailable and described by the message, and the two
+ * choices of a conflict stand under the message. Every message and the choices stand under "Save" and "Cancel", so
+ * those two never move.
  *
  * @param props - The title, what the save gives the frame, and the fields.
  * @returns The form.
  */
 export const ItemForm = ({ title, form, children }: ItemFormProps) => {
   const { t } = useTranslation("library");
-  const titleId = useId();
-  const { formRef, isSaving, message, onSubmit, onCancel } = form;
+  const id = useId();
+  const [titleId, messageId] = [`${id}-title`, `${id}-message`];
+  const { formRef, isWaiting, isBlocked, message, choice, onSubmit, onCancel } = form;
 
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -61,7 +104,7 @@ export const ItemForm = ({ title, form, children }: ItemFormProps) => {
       ref={formRef}
       className={styles["form"]}
       aria-labelledby={titleId}
-      aria-busy={isSaving}
+      aria-busy={isWaiting}
       noValidate
       onSubmit={submit}
     >
@@ -70,14 +113,19 @@ export const ItemForm = ({ title, form, children }: ItemFormProps) => {
       </p>
       {children}
       <div className={styles["buttons"]}>
-        <PrimaryButton type="submit" aria-disabled={isSaving}>
+        <PrimaryButton
+          type="submit"
+          aria-disabled={isWaiting || isBlocked}
+          aria-describedby={isBlocked ? messageId : undefined}
+        >
           {t("action.save")}
         </PrimaryButton>
-        <Button variant="tonal" aria-disabled={isSaving} onClick={onCancel}>
+        <Button variant="tonal" aria-disabled={isWaiting} onClick={onCancel}>
           {t("action.cancel")}
         </Button>
       </div>
-      <FormMessage {...message} />
+      <MessagePlace id={messageId} message={message} keepsHeight={choice !== undefined} />
+      {choice === undefined ? null : <ConflictBlock choice={choice} isWaiting={isWaiting} />}
     </form>
   );
 };

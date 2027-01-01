@@ -220,7 +220,6 @@ test("Cancel of a new profile gives focus back to the add button", async () => {
 });
 
 test.for([
-  { answer: "ItemChanged", status: 409, traceId: "00-mock-trace-02" },
   { answer: "NotFound", status: 404, traceId: "00-mock-trace-02" },
   { answer: "RateLimited", status: 429, traceId: "00-mock-trace-02" },
   { answer: "failed", status: 500, traceId: "00-mock-trace-01" },

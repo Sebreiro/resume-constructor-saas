@@ -9,6 +9,9 @@ const addText = "Add your profile";
 const firstName = "Олена Ковальчук 🚀";
 const laterName = "Олена Ковальчук-Лінн 🧭";
 const firstLocation = "Łódź";
+const changedText =
+  "This was changed in another tab or on another device after you opened it. " +
+  "Your text is not saved yet. Choose which one to keep.";
 const finishFirst = "This text is not saved yet. Save it or press Cancel first.";
 
 /**
@@ -75,4 +78,49 @@ test("a changed form holds the link to the account page and the Back of the brow
   await page.goBack();
   await expect(page).toHaveURL("/account");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your account");
+});
+
+/**
+ * Opens the form of the stored profile and types another name. Nothing is saved.
+ *
+ * @param page - The page of the test.
+ * @param name - The name.
+ */
+const typeName = async (page: Page, name: string): Promise<void> => {
+  await itemNamed(page, libraryTexts.profile).button(libraryTexts.edit).press("Enter");
+  await expectFocusOn(page, { landmark: "main", role: "textbox", name: fullNameLabel });
+  await page.getByLabel(fullNameLabel, { exact: true }).fill(name);
+};
+
+test("two tabs that edit one profile never go over each other unseen", async ({ page, context }) => {
+  await openNewLibrary(page);
+  await page.getByRole("button", { name: addText, exact: true }).press("Enter");
+  await expectFocusOn(page, { landmark: "main", role: "textbox", name: fullNameLabel });
+  await page.getByLabel(fullNameLabel, { exact: true }).fill(firstName);
+  await saveForm(page);
+  const otherPage = await context.newPage();
+  await openLibrary(otherPage);
+  const definitionsOf = (tab: Page) => partOf(tab, libraryTexts.profile).getByRole("definition");
+  const form = page.getByRole("main").getByRole("form");
+  const savedNow = form.getByRole("group", { name: libraryTexts.savedNow, exact: true });
+
+  for (const { button, theirs, mine, kept } of [
+    { button: libraryTexts.useSaved, theirs: "Марія Гук", mine: "Марія Лінн", kept: "Марія Гук" },
+    { button: libraryTexts.saveMine, theirs: "Ірина Гук", mine: "Ірина Лінн", kept: "Ірина Лінн" },
+  ] as const) {
+    await typeName(page, mine);
+    await typeName(otherPage, theirs);
+    await saveForm(otherPage);
+    await page.keyboard.press("Enter");
+
+    await expect(form.getByRole("alert")).toHaveText(changedText);
+    await expect(savedNow.getByRole("definition")).toHaveText([theirs]);
+    await expect(page.getByLabel(fullNameLabel, { exact: true })).toHaveValue(mine);
+    await savedNow.getByRole("button", { name: button, exact: true }).press("Enter");
+
+    await expectFocusOn(page, { landmark: "main", role: "button", name: "Edit Profile" });
+    await expect(definitionsOf(page)).toHaveText([kept]);
+    await otherPage.reload();
+    await expect(definitionsOf(otherPage)).toHaveText([kept]);
+  }
 });

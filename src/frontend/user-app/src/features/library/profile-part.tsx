@@ -31,12 +31,17 @@ interface ProfileFormProps extends ProfilePartProps {
 }
 
 /**
- * The props of {@link ProfileText}.
+ * The props of {@link ProfileValues}.
  */
-interface ProfileTextProps extends ProfilePartProps {
+interface ProfileValuesProps {
   /** The stored profile. */
   readonly profile: ProfileResponseDto;
 }
+
+/**
+ * The props of {@link ProfileText}.
+ */
+type ProfileTextProps = ProfilePartProps & ProfileValuesProps;
 
 const addProfile: OpenPart = { spot: "add", kind: "profile" };
 
@@ -45,6 +50,35 @@ const editProfile: OpenPart = { spot: "edit", kind: "profile" };
 const isSameProfile = (values: ProfileFormValues, profile: ProfileResponseDto | undefined): boolean => {
   const { fullName, location } = profileFormValues(profile);
   return values.fullName === fullName && values.location === location;
+};
+
+/**
+ * The stored name and location as a description list. A location that is not entered is left out with its label.
+ *
+ * @param props - The profile.
+ * @returns The list.
+ */
+const ProfileValues = ({ profile: { fullName, location } }: ProfileValuesProps) => {
+  const { t } = useTranslation("library");
+
+  return (
+    <dl className={styles["text"]}>
+      <div>
+        <dt className={styles["label"]}>{t("field.fullName")}</dt>
+        <dd className={styles["value"]} dir="auto">
+          {fullName}
+        </dd>
+      </div>
+      {location ? (
+        <div>
+          <dt className={styles["label"]}>{t("field.location")}</dt>
+          <dd className={styles["value"]} dir="auto">
+            {location}
+          </dd>
+        </div>
+      ) : null}
+    </dl>
+  );
 };
 
 /**
@@ -68,6 +102,8 @@ const ProfileForm = ({ page, part }: ProfileFormProps) => {
     find: ({ profile }) => profile ?? undefined,
     valuesOf: profileFormValues,
     isSame: isSameProfile,
+    requestOf: toProfileRequest,
+    savedText: (profile) => <ProfileValues profile={profile} />,
     check: checkProfile,
     errorText: (field, error) => fieldErrorText(field, error),
     save: (values, version) =>
@@ -89,33 +125,17 @@ const ProfileForm = ({ page, part }: ProfileFormProps) => {
 };
 
 /**
- * The stored profile: the name and the location as a description list, with "Edit". A location that is not entered is
- * left out with its label.
+ * The stored profile with "Edit".
  *
  * @param props - The page and the profile.
  * @returns The list and the button.
  */
-const ProfileText = ({ page, profile: { fullName, location } }: ProfileTextProps) => {
+const ProfileText = ({ page, profile }: ProfileTextProps) => {
   const { t } = useTranslation("library");
 
   return (
     <div className={styles["row"]}>
-      <dl className={styles["text"]}>
-        <div>
-          <dt className={styles["label"]}>{t("field.fullName")}</dt>
-          <dd className={styles["value"]} dir="auto">
-            {fullName}
-          </dd>
-        </div>
-        {location ? (
-          <div>
-            <dt className={styles["label"]}>{t("field.location")}</dt>
-            <dd className={styles["value"]} dir="auto">
-              {location}
-            </dd>
-          </div>
-        ) : null}
-      </dl>
+      <ProfileValues profile={profile} />
       <div className={styles["actions"]}>
         <PageButton
           page={page}

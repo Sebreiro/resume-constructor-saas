@@ -48,6 +48,8 @@ const TestForm = ({ page: libraryPage, part, save }: TestFormProps) => {
     find: () => ({ version: 1 }),
     valuesOf: () => ({ text: part.id ?? "" }),
     isSame: ({ text }) => text === part.id,
+    requestOf: (typed) => typed,
+    savedText: () => null,
     check: () => ({}),
     errorText: () => "",
     save: ({ text }) => save(text),
