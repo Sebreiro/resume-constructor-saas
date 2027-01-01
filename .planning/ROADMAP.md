@@ -393,7 +393,7 @@ with PostgreSQL in Phase 33.
      or no query filter.
   5. Every change to the library is written to the change log in the same save, and an item keeps its identity
      when it is edited or moved. The screen that shows the history comes with the history and undo phase.
-**Plans**: 8/24 plans executed
+**Plans**: 11/24 plans executed
 
 Plans:
 **Wave 1**
@@ -409,9 +409,9 @@ Plans:
 - [x] 04-08-PLAN.md — The privacy policy texts and their new version name (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
-- [ ] 04-09-PLAN.md — The owned tables, the owner filter, the check on save and the check over the whole model (wave 3)
-- [ ] 04-10-PLAN.md — The use cases of the library for every kind of item (wave 3)
-- [ ] 04-11-PLAN.md — The fields of the five library forms, their checks and their texts (wave 3)
+- [x] 04-09-PLAN.md — The owned tables, the owner filter, the check on save and the check over the whole model (wave 3)
+- [x] 04-10-PLAN.md — The use cases of the library for every kind of item (wave 3)
+- [x] 04-11-PLAN.md — The fields of the five library forms, their checks and their texts (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [ ] 04-12-PLAN.md — The change log inside the save, the store with its tries, record 0009 (wave 4)
@@ -1048,7 +1048,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
 | 2. Accounts | 35/35 | Complete    | 2026-12-31 |
 | 3. Google sign-in | 25/25 | Complete    | 2027-01-01 |
-| 4. Library core | 8/24 | In Progress | - |
+| 4. Library core | 11/24 | In Progress | - |
 | 5. Library sections | 0/TBD | Not started | - |
 | 6. Resume selection | 0/TBD | Not started | - |
 | 7. PDF and live preview | 0/TBD | Not started | - |
