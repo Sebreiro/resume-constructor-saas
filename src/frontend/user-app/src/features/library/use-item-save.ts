@@ -135,15 +135,14 @@ export interface ItemSaveOptions<Item, Values, Field extends string> extends Ope
   /** Gives the finished text of an error on a field, in the active language. */
   readonly errorText: (field: Field, error: FieldError, values: Values) => string;
 
+  /** Sends the checked values as a new item. A form that only edits leaves it out. */
+  readonly add?: (values: Values) => Promise<LibraryChange<Item>>;
+
   /**
-   * Sends the checked values with the version of the stored item the user was shown; for a new item there is none. A
-   * form that needs two requests hands over what the first one stored, before it sends the second one.
+   * Sends the checked values with the version of the stored item the user was shown. A form that needs two requests
+   * hands over what the first one stored, before it sends the second one.
    */
-  readonly save: (
-    values: Values,
-    shown: Item | undefined,
-    onStored: (item: Item) => void,
-  ) => Promise<LibraryChange<Item>>;
+  readonly edit: (values: Values, shown: Item, onStored: (item: Item) => void) => Promise<LibraryChange<Item>>;
 
   /** Names the place that takes focus after the save, from the answer of the server. */
   readonly savedPlace: (item: Item) => LibraryPlace;
@@ -230,6 +229,28 @@ const goneKeyOf = ({ spot, kind, id }: OpenPart): "gone.parent" | "gone.item" | 
 };
 
 /**
+ * Gives the one request a form can send. A form at the place of an add makes a new item until there is a stored one
+ * for it: the one it made, or the profile another tab made. A form at the place of an edit never adds, so it has a
+ * stored item, or it is a fault of the page.
+ *
+ * @param options - What the form tells of its kind of item.
+ * @param shown - The stored item the user was shown; nothing when there is none.
+ * @returns The function that sends the values, and hands over what was stored before the whole form is.
+ */
+const senderOf = <Item, Values, Field extends string>(
+  { part, add, edit }: ItemSaveOptions<Item, Values, Field>,
+  shown: Item | undefined,
+): ((values: Values, onStored: (item: Item) => void) => Promise<LibraryChange<Item>>) => {
+  if (shown !== undefined) {
+    return (values, onStored) => edit(values, shown, onStored);
+  }
+  if (part.spot !== "add" || add === undefined) {
+    throw new Error("An edit needs the stored item and its version.");
+  }
+  return add;
+};
+
+/**
  * What the fields of an open form hold.
  */
 interface TypedValues<Item, Values, Field extends string> {
@@ -254,7 +275,7 @@ interface TypedValues<Item, Values, Field extends string> {
 
 /**
  * Keeps what the fields of a form hold, from the item the form was opened with, and shows their errors. It puts focus
- * in the first field when the form opens.
+ * in the first field when the form opens. A form that could send nothing does not open: its page fails.
  *
  * @param options - What the form tells of its kind of item.
  * @returns The item, the values, their change handler and the error lines.
@@ -263,7 +284,11 @@ const useTypedValues = <Item, Values, Field extends string>(
   options: ItemSaveOptions<Item, Values, Field>,
 ): TypedValues<Item, Values, Field> => {
   const { page, fields, inputs } = options;
-  const [opened, setOpened] = useState(() => options.find(page.library, undefined));
+  const [opened, setOpened] = useState(() => {
+    const item = options.find(page.library, undefined);
+    senderOf(options, item);
+    return item;
+  });
   const [values, setValues] = useState(() => options.valuesOf(opened));
   const latestRef = useRef(values);
   const lines = useErrorLines(fields, inputs, (field, error) => options.errorText(field, error, values));
@@ -333,8 +358,8 @@ const useSend = <Item, Values, Field extends string>(
 
   return (shown: Item | undefined, onStored: (item: Item) => void): Promise<SaveEnding<Item>> => {
     const sent = latest();
-    return options
-      .save(sent, shown, onStored)
+    const request = senderOf(options, shown);
+    return request(sent, onStored)
       .then((change): SaveEnding<Item> => {
         return { name: "stored", change, isTypedOn: textOf(latest()) !== textOf(sent) };
       })

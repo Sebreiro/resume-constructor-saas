@@ -22,6 +22,7 @@ import { ItemForm, PageButton } from "./item-form";
 import { itemFormCases, renderTypedForm } from "./item-form-cases";
 import type { ItemFormKind } from "./item-form-cases";
 import { LibraryLoad } from "./library-load";
+import { renderWithLibrary } from "./library-test-page";
 import { useItemSave } from "./use-item-save";
 import type { LibraryPage } from "./use-item-save";
 import type { LibraryPlace } from "./use-library-focus";
@@ -83,6 +84,11 @@ const contactAs = (version: number, value: string): LibraryResponseDto => ({
 
 const editPart: OpenPart = { spot: "edit", kind: "contact", id: contactId };
 
+/**
+ * The edit of a contact that no library of the test holds.
+ */
+const missingPart: OpenPart = { ...editPart, id: "01980000-0000-7000-8000-000000000019" };
+
 const addPart: OpenPart = { spot: "add", kind: "contact" };
 
 const addRolePart: OpenPart = { spot: "add", kind: "role", id: jobId };
@@ -109,6 +115,13 @@ interface TestFormProps {
  */
 const TestForm = ({ page: libraryPage, part }: TestFormProps) => {
   const saveProfile = useSaveProfile();
+  const save = async (values: { readonly fullName: string; readonly version?: number }) => {
+    const error = failSave();
+    if (error !== undefined) {
+      throw error;
+    }
+    return saveProfile({ data: { libraryId: libraryPage.library.libraryId, ...values } });
+  };
   const textRef: RefObject<HTMLInputElement | null> = useRef(null);
   const { values, form, lineOf, onChange } = useItemSave({
     page: libraryPage,
@@ -132,15 +145,8 @@ const TestForm = ({ page: libraryPage, part }: TestFormProps) => {
     },
     check: () => ({}),
     errorText: () => "",
-    save: async ({ fullName }, shown) => {
-      const error = failSave();
-      if (error !== undefined) {
-        throw error;
-      }
-      return saveProfile({
-        data: { libraryId: libraryPage.library.libraryId, fullName, ...(shown && { version: shown.version }) },
-      });
-    },
+    add: save,
+    edit: ({ fullName }, { version }) => save({ fullName, version }),
     savedPlace: () => part,
   });
 
@@ -191,6 +197,7 @@ const TestParts = ({ library }: { readonly library: LibraryResponseDto }) => {
   });
   const parts = [
     { part: editPart, text: "Edit contact" },
+    { part: missingPart, text: "Edit a missing contact" },
     { part: addPart, text: "Add contact" },
     { part: addRolePart, text: "Add role" },
   ];
@@ -531,4 +538,17 @@ test("a field that holds something apart hands it over before the save, and can 
 
   await expect.element(button("Edit contact")).toHaveFocus();
   expect(sentLibraryRequests()[1]?.body).toMatchObject({ fullName: "settled again", version: 5 });
+});
+
+test("the edit of an item without a stored one is a fault, and never an add", async () => {
+  const logged = vi.spyOn(console, "error").mockReturnValue();
+  onTestFinished(() => {
+    logged.mockRestore();
+  });
+  await renderWithLibrary(<TestPage />, { library: mockFilledLibrary });
+
+  await button("Edit a missing contact").click();
+
+  await expect.element(page.getByText("An edit needs the stored item and its version.", { exact: true })).toBeVisible();
+  await expect.element(form).not.toBeInTheDocument();
 });

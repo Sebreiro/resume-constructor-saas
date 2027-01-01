@@ -85,6 +85,7 @@ export const ProfileForm = ({ page, part }: OpenItemProps) => {
   const { t } = useTranslation("library");
   const { fieldErrorText } = useLibraryTexts();
   const saveProfile = useSaveProfile();
+  const { libraryId } = page.library;
   const fullNameRef: RefObject<HTMLInputElement | null> = useRef(null);
   const locationRef: RefObject<HTMLInputElement | null> = useRef(null);
   const inputs = { fullName: fullNameRef, location: locationRef };
@@ -100,14 +101,8 @@ export const ProfileForm = ({ page, part }: OpenItemProps) => {
     savedText: (profile) => <ProfileValues profile={profile} />,
     check: checkProfile,
     errorText: (field, error) => fieldErrorText(field, error),
-    save: (values, shown) =>
-      saveProfile({
-        data: {
-          libraryId: page.library.libraryId,
-          ...toProfileRequest(values),
-          ...(shown === undefined ? {} : { version: shown.version }),
-        },
-      }),
+    add: (values) => saveProfile({ data: { libraryId, ...toProfileRequest(values) } }),
+    edit: (values, { version }) => saveProfile({ data: { libraryId, ...toProfileRequest(values), version } }),
     savedPlace: () => editProfile,
   });
 

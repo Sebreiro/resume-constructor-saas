@@ -88,12 +88,7 @@ export const JobForm = ({ page, part }: OwnedItemProps) => {
     check: checkJob,
     errorText: (field, error) => fieldErrorText(field, error),
     savedPlace: () => part,
-    save: (values, shown) => {
-      if (shown === undefined) {
-        throw new Error("A stored job is saved with its version.");
-      }
-      return editJob({ jobId: part.id, data: { version: shown.version, ...toJobRequest(values) } });
-    },
+    edit: (values, { id, version }) => editJob({ jobId: id, data: { version, ...toJobRequest(values) } }),
   });
 
   return (
@@ -135,11 +130,14 @@ const withRoleFields = (error: unknown): unknown => {
 };
 
 /**
- * Gives the save of the form of a new job. The first one adds the job with its role. When the form stays after it, the
- * job and the role are two items with a version each, so the save is an edit of the one that was changed since. When
- * both were, the job is edited first and then the role, and the form knows of the stored job before the second request.
+ * Gives the two requests of the form of a new job. The add makes the job with its role. When the form stays after it,
+ * the job and the role are two items with a version each, so the save is an edit of the one that was changed since.
+ * When both were, the job is edited first and then the role, and the form knows of the stored job before the second
+ * request.
  */
-const useSaveMadeJob = ({ page }: OpenItemProps): ItemSaveOptions<MadeJob, NewJobFormValues, NewJobField>["save"] => {
+const useSaveMadeJob = ({
+  page,
+}: OpenItemProps): Pick<ItemSaveOptions<MadeJob, NewJobFormValues, NewJobField>, "add" | "edit"> => {
   const addJob = useAddJob();
   const editJob = useEditJob();
   const editRole = useEditRole();
@@ -160,10 +158,11 @@ const useSaveMadeJob = ({ page }: OpenItemProps): ItemSaveOptions<MadeJob, NewJo
     return { ...change, item: { ...job, role: change.item } };
   };
 
-  return async (values, shown, onStored) => {
-    if (shown === undefined) {
-      return add(values);
-    }
+  const edit = async (
+    values: NewJobFormValues,
+    shown: MadeJob,
+    onStored: (job: MadeJob) => void,
+  ): Promise<LibraryChange<MadeJob>> => {
     const [typed, stored] = [toNewJobRequest(values), toNewJobRequest(madeJobValues(shown))];
     const isRoleSame = isSameRequest(typed.role, stored.role);
     if (!isRoleSame && isSameRequest({ ...typed, role: stored.role }, stored)) {
@@ -177,6 +176,8 @@ const useSaveMadeJob = ({ page }: OpenItemProps): ItemSaveOptions<MadeJob, NewJo
     onStored(job);
     return saveRole(values.role, job);
   };
+
+  return { add, edit };
 };
 
 /**
@@ -190,7 +191,7 @@ const useSaveMadeJob = ({ page }: OpenItemProps): ItemSaveOptions<MadeJob, NewJo
 export const NewJobForm = ({ page, part }: OpenItemProps) => {
   const { t } = useTranslation("library");
   const { fieldErrorText } = useLibraryTexts();
-  const save = useSaveMadeJob({ page, part });
+  const requests = useSaveMadeJob({ page, part });
   const companyRef: RefObject<HTMLInputElement | null> = useRef(null);
   const descriptionRef: RefObject<HTMLInputElement | null> = useRef(null);
   const titleRef: RefObject<HTMLInputElement | null> = useRef(null);
@@ -231,7 +232,7 @@ export const NewJobForm = ({ page, part }: OpenItemProps) => {
     ),
     check: checkNewJob,
     errorText: (field, error, { role }) => fieldErrorText(field, error, role),
-    save,
+    ...requests,
     savedPlace: ({ id }) => (part.spot === "add" ? { spot: "heading", kind: "job", id } : part),
   });
 

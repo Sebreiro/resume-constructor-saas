@@ -54,10 +54,8 @@ export const BulletForm = ({ page, part }: OwnedItemProps) => {
     check: checkBullet,
     errorText: (field, error) => fieldErrorText(field, error),
     savedPlace: () => part,
-    save: (typed, shown) =>
-      shown === undefined
-        ? addBullet({ roleId: part.id, data: toBulletRequest(typed) })
-        : editBullet({ bulletId: part.id, data: { version: shown.version, ...toBulletRequest(typed) } }),
+    add: (typed) => addBullet({ roleId: part.id, data: toBulletRequest(typed) }),
+    edit: (typed, { id, version }) => editBullet({ bulletId: id, data: { version, ...toBulletRequest(typed) } }),
   });
 
   return (

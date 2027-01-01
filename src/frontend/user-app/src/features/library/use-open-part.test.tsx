@@ -56,7 +56,7 @@ const TestForm = ({ page: libraryPage, part, save }: TestFormProps) => {
     savedText: () => null,
     check: () => ({}),
     errorText: () => "",
-    save: ({ text }) => save(text),
+    edit: ({ text }) => save(text),
     savedPlace: () => part,
   });
 

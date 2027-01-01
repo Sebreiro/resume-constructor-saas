@@ -95,10 +95,8 @@ export const RoleForm = ({ page, part }: OwnedItemProps) => {
     check: checkRole,
     errorText: fieldErrorText,
     savedPlace: ({ id }) => (isNew ? { spot: "heading", kind: "role", id } : part),
-    save: (values, shown) =>
-      shown === undefined
-        ? addRole({ jobId: part.id, data: toRoleRequest(values) })
-        : editRole({ roleId: part.id, data: { version: shown.version, ...toRoleRequest(values) } }),
+    add: (values) => addRole({ jobId: part.id, data: toRoleRequest(values) }),
+    edit: (values, { id, version }) => editRole({ roleId: id, data: { version, ...toRoleRequest(values) } }),
   });
 
   return (
