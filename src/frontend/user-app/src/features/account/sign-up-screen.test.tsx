@@ -419,7 +419,7 @@ test("a field error for a field the form does not have shows the failed text in 
   await expect.element(alert).toHaveTextContent(texts.failed);
   await expectTypedKept(parts);
   expect(screen.container.querySelectorAll("[aria-invalid='true']")).toHaveLength(0);
-  expect(screen.container.textContent).not.toContain("Trace ID");
+  expect(screen.container.textContent).toContain("Trace ID: 00-mock-trace-02");
 });
 
 test.for([

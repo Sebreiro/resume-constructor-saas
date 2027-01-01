@@ -458,10 +458,10 @@ test.for(["email", "accountId"] as const)(
   async (field) => {
     const { screen, blockAlert, retry } = await openWithAnswer([{ field, code: "Invalid" }]);
 
-    await expect.poll(() => blockAlert()?.textContent).toBe(english.failed);
+    await expect.poll(() => blockAlert()?.textContent).toContain(english.failed);
     await expect.element(retry).toHaveAttribute("aria-disabled", "false");
     expect(screen.container.querySelector("form")).toBeNull();
-    expect(document.body.textContent).not.toMatch(/Trace ID/u);
+    expect(document.body.textContent).toContain("Trace ID: 00-mock-trace-02");
   },
 );
 

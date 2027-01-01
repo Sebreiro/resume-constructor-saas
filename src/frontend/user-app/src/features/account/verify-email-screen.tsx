@@ -38,6 +38,9 @@ interface Verification {
   /** The problem of the last request, as the form message shows it; absent when the last request had none. */
   readonly problem: FormMessageProps["problem"];
 
+  /** The trace id of a request the server refused for a value of the link; absent otherwise. */
+  readonly refusedTraceId: string | undefined;
+
   /** Sends the same request again. */
   readonly tryAgain: () => Promise<void>;
 }
@@ -74,6 +77,7 @@ const useVerification = (link: AddressLink): Verification => {
   const { mutateAsync } = useVerifyEmail();
   const { send, isSending, message } = useFormRequest("verify");
   const [state, setState] = useState<VerifyState>(link === undefined ? "link-invalid" : "checking");
+  const [refusedTraceId, setRefusedTraceId] = useState<string>();
   const hasStartedRef = useRef(false);
 
   const verify = async (): Promise<VerifyState | undefined> => {
@@ -83,6 +87,7 @@ const useVerification = (link: AddressLink): Verification => {
     const { accountId, token } = link;
     const outcome = await send(() => mutateAsync({ data: { accountId, token } }));
     const next = outcome === undefined ? undefined : stateOf(outcome);
+    setRefusedTraceId(outcome?.kind === "fieldErrors" ? outcome.traceId : undefined);
     if (next !== undefined) {
       setState(next);
     }
@@ -107,19 +112,20 @@ const useVerification = (link: AddressLink): Verification => {
     }
   };
 
-  return { state, isRunning: isSending || state === "checking", problem: message.problem, tryAgain };
+  return { state, isRunning: isSending || state === "checking", problem: message.problem, refusedTraceId, tryAgain };
 };
 
 /**
  * Builds the two props of the status block, in the active language: the progress text while the page waits, the
  * success text for a verified address, the text of a link that does not work as a problem, and otherwise the
  * problem of the last request, which is the shared text of its kind with the trace id line when the server sent a
- * trace id. A failed request with no problem of its own shows the failed text.
+ * trace id. A failed request with no problem of its own shows the failed text, with the trace id line when the
+ * server refused a value of the link and sent a trace id.
  *
  * @param verification - The verification as the page shows it.
  * @returns The props of the form message.
  */
-const useStatusMessage = ({ state, isRunning, problem }: Verification): FormMessageProps => {
+const useStatusMessage = ({ state, isRunning, problem, refusedTraceId }: Verification): FormMessageProps => {
   const { t } = useTranslation("account");
   const problemProps = useProblemProps();
   const alertKey = problem?.alertKey ?? 0;
@@ -133,7 +139,9 @@ const useStatusMessage = ({ state, isRunning, problem }: Verification): FormMess
   if (state === "link-invalid") {
     return { problem: problemProps(linkInvalidProblem, alertKey) };
   }
-  return { problem: problem ?? problemProps(failedProblem, alertKey) };
+  const failed =
+    refusedTraceId === undefined ? failedProblem : { ...failedProblem, traceIdLine: { traceId: refusedTraceId } };
+  return { problem: problem ?? problemProps(failed, alertKey) };
 };
 
 /**

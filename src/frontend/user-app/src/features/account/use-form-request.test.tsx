@@ -320,7 +320,7 @@ test("a new send removes the old problem", async () => {
   probe.call.reject(refusal("ValidationFailed", [{ field: "email", code: "InvalidEmail" }]));
   await expect
     .poll(() => probe.outcomes)
-    .toEqual([{ kind: "fieldErrors", errors: { email: { code: "InvalidEmail" } } }]);
+    .toEqual([{ kind: "fieldErrors", errors: { email: { code: "InvalidEmail" } }, traceId }]);
 
   await probe.send();
   probe.call.reject(refusal("RateLimited"));
@@ -367,6 +367,7 @@ test("field errors of the server are in the outcome, with no message when every 
       {
         kind: "fieldErrors",
         errors: { password: { code: "TooShort", limit: 14 }, email: { code: "Required" } },
+        traceId,
       },
     ]);
   expect(probe.state()).toEqual({ isSending: false, alertKey: null });
@@ -389,7 +390,7 @@ const refusedCases: readonly {
       { field: "email", code: "InvalidEmail" },
       { field: "language", code: "Invalid" },
     ],
-    outcome: { kind: "fieldErrors", errors: { email: { code: "InvalidEmail" } } },
+    outcome: { kind: "fieldErrors", errors: { email: { code: "InvalidEmail" } }, traceId },
   },
   { name: "no field of the page", errors: [{ field: "password", code: "Required" }], outcome: { kind: "failed" } },
   { name: "no field error at all", errors: [], outcome: { kind: "failed" } },

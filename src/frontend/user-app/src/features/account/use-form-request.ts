@@ -16,7 +16,7 @@ import type { AccountPage, FormProblem, PageFieldErrors } from "./form-texts";
  */
 export type FormRequestOutcome<Data> =
   | { readonly kind: "ok"; readonly data: Data }
-  | { readonly kind: "fieldErrors"; readonly errors: PageFieldErrors["errors"] }
+  | { readonly kind: "fieldErrors"; readonly errors: PageFieldErrors["errors"]; readonly traceId?: string }
   | { readonly kind: "problem"; readonly code: ProblemCode }
   | { readonly kind: "failed" };
 
@@ -98,7 +98,12 @@ const outcomeOf = (display: RequestDisplayState, page: AccountPage): FormRequest
     return { kind: "problem", code: display.code };
   }
   const { errors } = fieldErrorsOfPage(display, page);
-  return Object.keys(errors).length > 0 ? { kind: "fieldErrors", errors } : { kind: "failed" };
+  if (Object.keys(errors).length === 0) {
+    return { kind: "failed" };
+  }
+  return display.traceId === undefined
+    ? { kind: "fieldErrors", errors }
+    : { kind: "fieldErrors", errors, traceId: display.traceId };
 };
 
 /**
