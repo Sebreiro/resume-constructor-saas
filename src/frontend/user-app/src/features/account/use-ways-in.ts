@@ -13,14 +13,14 @@ import {
 import type { LeaveForProvider, ProblemCode, SignInMethodsResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import type { FormMessageProps } from "@/shared/ui";
-import { useGoogleTrip } from "./google-block";
-import { afterNextPaint, useNoticeMessage } from "./google-notice";
 import { readGoogleResult } from "./google-result";
 import type { GoogleResultCode } from "./google-result";
 import { useKeptFailure } from "./use-asked-request";
 import type { AskedRequest } from "./use-asked-request";
 import { useFormRequest } from "./use-form-request";
 import type { FormRequestOutcome, ProgressKey } from "./use-form-request";
+import { useGoogleTrip } from "./use-google-trip";
+import { afterNextPaint, useNoticeMessage } from "./use-notice-message";
 
 /**
  * What the section "Ways to sign in" gives its Password row: the message of the row and its two changes.

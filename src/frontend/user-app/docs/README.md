@@ -82,9 +82,10 @@ imports only that file.
     password form and outside it. It shows no logo and loads nothing of the provider. A press asks the server to
     start the trip (`useGoogleStart`), with the return address of the sign-in page when it has one, and hands the
     answered address to the function of `useLeaveForProvider`, and to nothing else. The block keeps its waiting
-    look until the page is gone, and is at rest again when the browser shows the page again from its history. A
-    page sends one request at a time: while the start runs the controls of the password form wait, and while the
-    password form sends the Google button waits. The consent box of the sign-up form is not needed for a press.
+    look until the page is gone, and is at rest again when the browser shows the page again from its history. The
+    trip is one hook (`use-google-trip.ts`), which the account page uses too. A page sends one request at a time:
+    while the start runs the controls of the password form wait, and while the password form sends the Google
+    button waits. The consent box of the sign-up form is not needed for a press.
   - The result of a trip to Google comes back in the address of the page, in the search value `google`, which the
     callback of the server writes. `google-result.ts` holds the six result codes, the codes each page shows, and
     the text key and the look of each code. The route of the callback is outside the published contract, so the
@@ -93,7 +94,8 @@ imports only that file.
     (`google-notice.tsx`), between the title and the form: a cancel at the provider in a status element with the
     muted dot, and a failed sign-in, an address Google does not call verified and an account that exists and is
     not connected each as an alert. The notice is written after the page is on the screen, moves no focus, and
-    stays until the page is left. When it has read the value, the route removes the value from the address with a
+    stays until the page is left; the wait for the screen and the text of a code are in `use-notice-message.ts`,
+    which the account page uses too. When it has read the value, the route removes the value from the address with a
     replacing move that keeps the return address, so a reload and "Back" do not show the text again. A value that
     is no code of the page shows nothing and is removed the same way. A signed-in user is moved on by the guard
     of the page and sees no result text. The account page is the second page that reads the value, so `/sign-in`
@@ -114,7 +116,7 @@ imports only that file.
     "Connect Google". A way in that is the only one of the account cannot be removed: its button is unavailable
     through `aria-disabled`, stays a tab stop, and a sentence under it says what to do first; the server refuses
     such a removal too. "Connect Google" starts the same trip as the Google block, with the purpose "connect"
-    and no return address (`useGoogleTrip` of `google-block.tsx`), and "Disconnect Google" sends one call, with
+    and no return address (`useGoogleTrip` of `use-google-trip.ts`), and "Disconnect Google" sends one call, with
     no confirmation. The state of the section (`use-ways-in.ts`) sends one request at a time, so while one runs
     every button of the section waits. It asks for the ways in again after a change and after a refusal that says
     the page is old, writes the result of a change into the message of its row, and moves focus to the heading
