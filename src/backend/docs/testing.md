@@ -22,9 +22,9 @@ assembly of the application layer, which arrives with the host.
 
 ## Writing an integration test
 
-- Tests are grouped by feature in folders. `Account/`, `Health/`, `Hosting/`, `Json/`, `Mail/`, `OpenApi/`,
-  `Outbox/`, `Persistence/`, `Protection/`, `ServiceStatus/` and `Session/` match the production folders of the
-  same names, `Google/` holds the tests of Google sign-in through every layer, with its client and its stand-in,
+- Tests are grouped by feature in folders. `Account/`, `Health/`, `Hosting/`, `Json/`, `Library/`, `Mail/`,
+  `OpenApi/`, `Outbox/`, `Persistence/`, `Protection/`, `ServiceStatus/` and `Session/` match the production folders of
+  the same names, `Google/` holds the tests of Google sign-in through every layer, with its client and its stand-in,
   `Http/` holds the tests of the pipeline as a whole, and `Infrastructure/` holds what the tests share. The
   [test project's document](../resume-constructor-core/ResumeConstructor.Core.IntegrationTests/docs/README.md)
   says what each folder proves.
@@ -154,6 +154,15 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
   what the keys of the database refuse. `OwnedModelTests` walk the model of the host with `OwnedModelCheck` and fail
   on a table that has no owner and is not on the list in that check; small models with one mistake each prove the
   check itself. [User data](user-data.md#in-a-test) says how a test reads the rows of every owner.
+- Two classes in `Library/` prove that a change of a library and its record are stored together. `ChangeLogTests` prove
+  what the record holds: one entry for each item that was touched, every stored field before and after, and nothing for
+  a change that changes nothing or is refused. `LibrarySaveTests` prove the saves that go wrong: a record that cannot be
+  written, another save in between, five saves at once, and a save that names no action or brings a row of the log of
+  its own. `LibraryFiller` fills a library with every kind of item through the port of the product, and
+  `FailingLogInterceptor` lets the write of a record fail in the middle of a save.
+- The tests of the use cases of the library run on `InMemoryLibraryStore`. `LibraryUseCaseStoreTests` make the same calls
+  on that store and on the one of the product and expect the same answers, so what the others prove holds for the
+  stored library too. A new use case joins that run.
 - A test that proves what a second host reads from the database of the first, as after a restart or with other
   settings, builds both hosts itself. It derives the second from the factory with `WithWebHostBuilder` and
   gives it the `Database:Path` of the first, or it gives two factories one `databasePath` in a folder it owns.

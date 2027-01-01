@@ -2,8 +2,9 @@
 
 User data is what a user enters and keeps: today the library with its profile, contacts, jobs, roles and bullets,
 and its change log. Every piece belongs to one account, and no other user may see it, change it or learn that it
-exists. [Record 0008](decisions/0008-user-data-belongs-to-one-account.md) says why it works this way. This page
-says what to do when you add a table, a use case, a port, a job or a test that touches user data.
+exists. [Record 0008](decisions/0008-user-data-belongs-to-one-account.md) says why it works this way, and
+[record 0009](decisions/0009-library-items-and-the-change-log.md) says why every change leaves a record. This page says
+what to do when you add a table, a use case, a port, a job or a test that touches user data.
 
 ## The guards
 
@@ -13,6 +14,7 @@ says what to do when you add a table, a use case, a port, a job or a test that t
 | The check on save | A new, changed or deleted row of another account, an owner that changes, and any such row in a context without an owner. The save throws and stores nothing | `OwnerCheck` in DAL | `OwnedSaveTests` |
 | The keys with the owner | A row that names a parent of another account. Its own owner is right, so the check lets it pass, and the database refuses it | The mapping classes and the migration | `OwnedSaveTests` |
 | The bans | A lifted filter and a bulk write, which go around the filter and the check | [`BannedSymbols.Isolation.txt`](../resume-constructor-core/build/README.md#the-ways-around-the-isolation) | The build (`RS0030`) and `IsolationBanTests` |
+| The record of a change | A change of a recorded row without an action, and a row of the change log that is added by hand, changed or deleted. The save throws and stores nothing | `ChangeCapture` in DAL | `LibrarySaveTests` |
 | The check over the model | A new table that lacks one of the above | `OwnedModelCheck` in the integration tests | `OwnedModelTests` |
 
 The guards catch mistakes. None of them replaces the right owner at the call: a context that is opened for the wrong
@@ -35,11 +37,38 @@ account reads and saves the data of that account.
    the interface. A filter of the table itself, such as `deleted` for marked items, gets its own name.
 7. **All kinds of one hierarchy share one table,** because the filter and the key to the account are on the first
    entity of the hierarchy.
-8. **Scaffold the migration.** `MigrationChainTests` fail until it matches the model.
+8. **The change log records it,** or a list says why not: see [Recording a change](#recording-a-change).
+9. **Scaffold the migration.** `MigrationChainTests` fail until it matches the model.
 
-`OwnedModelTests` walk the model and fail until the steps 1 to 5 and 7 are done, or when the filter is missing. A table that
-belongs to no single signed-in user joins the list in `OwnedModelCheck`, with a sentence that says why. Today the list
-holds the six tables of the accounts, the e-mail queue and the key ring. A table of user data never joins it.
+`OwnedModelTests` walk the model and fail until the steps 1 to 5, 7 and 8 are done, or when the filter is missing. A
+table that belongs to no single signed-in user joins the list in `OwnedModelCheck`, with a sentence that says why.
+Today the list holds the six tables of the accounts, the e-mail queue and the key ring. A table of user data never
+joins it.
+
+## Recording a change
+
+The save of `ResumeDbContext` writes the record: one row of `change_set` for the change, and one of `change_entry` for
+each item, with its state before and after. No feature writes one by itself.
+
+**A new kind of item or a new table of user data** is recorded when a class writes its state:
+
+1. Add a value to `ChangedItemKind`, and the actions of the user to `ChangeAction`. A number is never changed or used
+   again.
+2. Write a class that implements `IStateWriter`, beside the others in `ChangeLog/` of DAL. It writes each field of the
+   kind under the name of its column, also when the field is empty. What every item has is written for it.
+3. Add the class to the list in `StateWriters`.
+
+`ChangeLogTests` fail until `LibraryFiller` fills the new kind, and while the state of a kind lacks one of its
+columns. A table that is not recorded joins the list `NotRecorded` in `OwnedModelCheck`, with a sentence that says
+why. Today the list holds the counter of a library and the two tables of the log. What a user enters never joins it.
+
+**A new use case of the library** calls `ILibraryStore.ChangeAsync` with the action and a function that changes the
+loaded library. The function can run several times, each time on fresh rows, so it makes no id, reads no clock and sends
+nothing.
+
+**Another class of DAL that changes recorded rows** reads the `LibraryCounter` into its context before the other rows,
+names the action with `BeginChange` and saves once. One action counts for one save. A context whose save failed is thrown
+away, because it still holds the record of the lost change.
 
 ## Naming the owner
 
@@ -66,6 +95,9 @@ and never say that it belongs to somebody else.
 - A test that looks at the rows of every owner takes a context from the plain factory and calls
   `IgnoreQueryFilters()`. That lifts the filter `deleted` too. `IgnoreQueryFilters([OwnerFilter.Name])` lifts only
   the one on the owner. Both are allowed in test projects only.
+- A test that needs a stored library fills it with `LibraryFiller`, which goes through the library port, so every change
+  has its record. A test that saves rows of a library through a context of its own adds or reads the counter and names an
+  action with `BeginChange`, as the store does.
 - A test that deletes an account may use `ExecuteDeleteAsync` on the table `account`.
 - A test that stores rows for two accounts opens one context for each. A context that is open for one account
   cannot save a row of the other.

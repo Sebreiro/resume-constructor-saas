@@ -69,6 +69,8 @@ sit in `resume-constructor-core/`, reusable packages in `resume-constructor-core
   and a stored link decides which account a sign-in opens.
 - [0008 User data belongs to one account](docs/decisions/0008-user-data-belongs-to-one-account.md): every row of
   user data names its account, the context filters and checks the owner, and the ways around both do not compile.
+- [0009 Library items and the change log](docs/decisions/0009-library-items-and-the-change-log.md): every item is a row
+  of one table with an id that never changes, and each save writes the record of its change in the same transaction.
 
 ## Commands
 
