@@ -811,7 +811,7 @@ check is a function of `IModel`, so the samples and the real model go through th
 | `OpenApi/ApiContractTests.cs` | Compares the copy; at 391 of 500 lines, so library checks go into a class of their own |
 | `Persistence/TimeConventionTests.cs` | `_timeColumns` gets the new time columns |
 | `Persistence/MigrationChainTests.cs` | Where it lists tables |
-| `Account/AccountStoreTests.cs`, `Account/AccountRestartStoreTests.cs` | `CountRowsAsync` may stay; add that sign-up writes no library row |
+| `Account/AccountStoreTests.cs`, `Account/AccountRestartStoreTests.cs` | `AccountStoreTests` compares the number of entity types in the model with `CountedTables = 6`, so the first new mapping turns it red, and every class of the `library_item` hierarchy counts as one. Change the number and the rows `CountRowsAsync` adds up, in the plan that adds the mappings; the new counts need `IgnoreQueryFilters`. Add that sign-up writes no library row |
 | `Hosting/HostSettingsTests.cs`, `Infrastructure/TestAccounts.cs` | Name of the privacy policy |
 
 ### Backend: docs
