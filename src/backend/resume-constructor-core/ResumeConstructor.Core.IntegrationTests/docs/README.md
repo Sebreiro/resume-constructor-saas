@@ -3,17 +3,16 @@
 ## Responsibility
 
 The integration tests of the backend, an xUnit v3 test executable. They run the real host in process and prove the
-HTTP behaviour: the health endpoint, the service status endpoint, the seventeen account routes, the session, the
-request protection, the JSON contract, the published contract, the error responses and the request log. They
-also prove what the host does with its database: the start-up step, the migration chain, the ban on raw SQL, the
-stored key ring, the ports of the account, of the library and of the e-mail queue, and the user data that stays with
-its account. They prove the e-mail too: the worker that
-sends the queue, its retries, and the local mail catcher with the file it writes and the start it refuses when a
-host does not name it. They prove the Google stand-in as well, over HTTP only: the provider a Development host
-serves when its settings name it. They prove the client of the identity provider against that stand-in, in
-process: what it answers, every token it refuses and the cache of the provider's keys. They prove the flows with
-Google through the routes too: the sign-in with its linking rule, the sign-up, the connect and the disconnect.
-Their run also measures the coverage gate of the product assemblies.
+HTTP behaviour: the health endpoint, the service status endpoint, the seventeen account routes, the library routes,
+the session, the request protection, the JSON contract, the published contract, the error responses and the request
+log. They also prove what the host does with its database: the start-up step, the migration chain, the ban on raw SQL,
+the stored key ring, the ports of the account, of the library and of the e-mail queue, and the user data that stays
+with its account. They prove the e-mail too: the worker that sends the queue, its retries, and the local mail catcher
+with the file it writes and the start it refuses when a host does not name it. They prove the Google stand-in as well,
+over HTTP only: the provider a Development host serves when its settings name it. They prove the client of the
+identity provider against that stand-in, in process: what it answers, every token it refuses and the cache of the
+provider's keys. They prove the flows with Google through the routes too: the sign-in with its linking rule, the
+sign-up, the connect and the disconnect. Their run also measures the coverage gate of the product assemblies.
 
 | Folder | What its tests prove |
 |--------|----------------------|
@@ -24,12 +23,12 @@ Their run also measures the coverage gate of the product assemblies.
 | `Hosting/` | The host itself: the defaults of the settings files, the values of every test host with the four Google values that no machine can change, and the user secrets id of the host project (`HostSettingsTests`), a start on a new database without an error line (`FreshHostLogTests`), and the start that a host outside Development is refused when its session cookie is not always `Secure` (`SessionStartupTests`) |
 | `Http/` | The pipeline as a whole: the problem bodies, the codes of an error answer and the request log |
 | `Json/` | The JSON contract and the enum converter |
-| `Library/` | The use cases of the library on a store in memory, `InMemoryLibraryStore`: what every use case has in common (`LibraryUseCaseTests`), the profile and the contacts (`ProfileAndContactUseCaseTests`), and the jobs, the roles and the bullets (`WorkUseCaseTests`); that the store of the product answers the same calls alike (`LibraryUseCaseStoreTests`); what the change log holds after a change (`ChangeLogTests`); and the saves that fail, that another save beats, or that bring no record or one made by hand (`LibrarySaveTests`) |
+| `Library/` | The library routes, the read of the whole library (`LibraryReadTests`) and the save of the profile (`ProfileTests`); the use cases of the library on a store in memory, `InMemoryLibraryStore`: what every use case has in common (`LibraryUseCaseTests`), the profile and the contacts (`ProfileAndContactUseCaseTests`), and the jobs, the roles and the bullets (`WorkUseCaseTests`); that the store of the product answers the same calls alike (`LibraryUseCaseStoreTests`); what the change log holds after a change (`ChangeLogTests`); and the saves that fail, that another save beats, or that bring no record or one made by hand (`LibrarySaveTests`) |
 | `Mail/` | The e-mail: the mail worker that sends a queued e-mail (`OutboxWorkerTests`), the retries and the parking of a failed one (`OutboxRetryTests`), a failure of the account port while an e-mail is composed (`OutboxComposeFailureTests`), the signal between a use case and the worker (`OutboxSignalTests`), the settings an e-mail needs (`MailSettingsTests`) and the local mail catcher (`LocalMailCatcherTests`) |
 | `OpenApi/` | The published contract and its copy in the web app (`ApiContractTests`), how it describes error answers (`ProblemDocumentTests`), the search for comment texts in it (`DocumentTextTests`), and the routes it leaves out: the callback of Google sign-in and the routes of the stand-in (`UnpublishedRouteTests`) |
 | `Outbox/` | The queue port of the data access layer: which rows are due, one taker per row, and the end of a row (`OutboxStoreTests`) |
 | `Persistence/` | The database: the start-up step, the exit code of the real process, the migration chain, the ban on raw SQL (`RawSqlBanTests`), the ban on lifting a query filter and on bulk writes (`IsolationBanTests`), the key ring that is stored in the database (`KeyRingTests`), the time convention of every stored moment (`TimeConventionTests`), what a context of one account reads (`OwnedContextTests`) and saves (`OwnedSaveTests`), the check that every table has an owner or a reason (`OwnedModelTests` with `OwnedModelCheck` and its bad samples `SampleWithoutOwnerContext` and `SampleWithoutFilterContext`) and the table of the links to Google accounts with its two unique rules (`AccountLoginTableTests`) |
-| `Protection/` | The request protection: the request header check (`RequestHeaderTests`), the limits per client address (`RateLimitTests`), the redirect of a Google callback over its limit (`GoogleLimitTests`), the settings of the three Google limits (`GoogleLimitSettingsTests`) and the greatest size of a request body (`RequestBodyLimitTests`) |
+| `Protection/` | The request protection: the request header check (`RequestHeaderTests`), the limits per client address (`RateLimitTests`), the limit of library changes per account (`LibraryChangeLimitTests`), that a user gets nothing from the library of another user (`WrongUserTests`), the redirect of a Google callback over its limit (`GoogleLimitTests`), the settings of the three Google limits (`GoogleLimitSettingsTests`) and the greatest size of a request body (`RequestBodyLimitTests`) |
 | `ServiceStatus/` | The service status endpoint |
 | `Session/` | The life of a session on a test clock: the sliding lifetime of the cookie (`SessionLifetimeTests`) and the stamp check that ends a session after a password reset (`SessionStampTests`) and after a password is added or removed, while the browser that made the change stays signed in (`WayInStampTests`); and, with two browsers and a reset between them, that a session the reset ended changes no way in before its stamp check (`OutdatedSessionTests`) |
 | `Infrastructure/` | Nothing: it holds what the tests share |
@@ -93,10 +92,12 @@ The project file also copies two banned-API lists beside the test assembly, the 
   of the host without the environment variables of the machine (`HostSettingsFiles`), the login port that runs a step
   of a test inside a use case (`HookedLoginStore` with `LoginStoreHooks`), the gate at which two calls meet
   (`PairGate`), the step of a test before a transaction of the host (`WriteSeam` with `HeldTransactionInterceptor`),
-  the failing write of a record (`FailingLogInterceptor`), the full library of an account (`LibraryFiller`), the two
-  helpers of the Google sign-in, `GoogleFlow` and `StandInPage`, and the helpers of the account tests, `TestAccounts`,
-  `CaughtMail`, `MailLink`, `TestClock` and `ScriptedMailSender`.
-  [Account tests](../../../docs/testing.md#account-tests) says how each is used.
+  the failing write of a record (`FailingLogInterceptor`), the full library of an account (`LibraryFiller`), the calls
+  of the library routes with their answers (`LibraryCalls`, `LibraryAnswer`), every stored row of user data of an
+  account (`StoredLibraryRows`), a session that names no account (`SessionWithoutAccount`), the two helpers of the
+  Google sign-in, `GoogleFlow` and `StandInPage`, and the helpers of the account tests, `TestAccounts`, `CaughtMail`,
+  `MailLink`, `TestClock` and `ScriptedMailSender`. [Account tests](../../../docs/testing.md#account-tests) says how
+  each is used.
 - Every host of a `ResumeApiFactory` gets the test values of the settings, in every environment: a public
   address, the local mail catcher with a sender and the mail folder of the factory, a low password hash iteration
   count, no wait between two e-mails to one account, a mail poll time of one hour, rate limits that no test

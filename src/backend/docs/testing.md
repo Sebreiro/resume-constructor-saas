@@ -163,6 +163,14 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
 - The tests of the use cases of the library run on `InMemoryLibraryStore`. `LibraryUseCaseStoreTests` make the same calls
   on that store and on the one of the product and expect the same answers, so what the others prove holds for the
   stored library too. A new use case joins that run.
+- `LibraryAnswer` and `LibraryCalls` call the library routes as the app does. `LibraryAnswer.WithoutTheTraceId` gives
+  the status, the headers and the body of a problem answer, so a test can prove that two answers do not differ.
+- `LibraryChangeLimitTests` prove the limit per account on the route that saves the profile, on a host of their own with
+  a limit of one or two changes: what takes a permit and what does not, that two accounts count apart and two clients
+  of one account together, and that a refused change stores nothing. Two cases run on a route that exists only in the
+  tests: the one count over two routes, and an id in the path that is no id.
+- `WrongUserTests` prove that a second user gets nothing from the library of the first. Both have a full library, and
+  `StoredLibraryRows` compares every row of both before and after a call.
 - A test that proves what a second host reads from the database of the first, as after a restart or with other
   settings, builds both hosts itself. It derives the second from the factory with `WithWebHostBuilder` and
   gives it the `Database:Path` of the first, or it gives two factories one `databasePath` in a folder it owns.

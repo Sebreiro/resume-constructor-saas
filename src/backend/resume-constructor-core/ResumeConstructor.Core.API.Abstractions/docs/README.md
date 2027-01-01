@@ -46,6 +46,25 @@ states what each route answers.
 `GooglePurpose` says what a trip to Google is for: `SignIn`, which needs no session, or `Connect`, which links a
 Google account to the account of the session.
 
+The folder `Library/` holds the types of the library routes:
+
+| Route constant | Route | Operation | Contract types |
+|----------------|-------|-----------|----------------|
+| `ApiRoutes.Library` | `GET /api/library` | `getLibrary` | `LibraryResponseDto` with `ProfileResponseDto`, `ContactResponseDto` and the enum `ContactType`, `JobResponseDto`, `RoleResponseDto`, `BulletResponseDto` and `TextRunResponseDto` |
+| `ApiRoutes.LibraryProfile` | `PUT /api/library/profile` | `saveProfile` | `SaveProfileRequestDto` and `ProfileResponseDto` |
+
+Every stored item has an `id`, which never changes, and a `version`, which the next change of the item names; the
+profile has a version only, because an account has one. A list is in the order its user gave it. The text of a bullet
+is a list of runs, each with its marks: `text` is plain and holds no markup. A request that names no stored item
+carries the `libraryId` of the answer it was made from. `fullName` is not in the required list of
+`SaveProfileRequestDto`, so a body without it is answered with a field error and not with a `400` without a code.
+[Library routes](../../ResumeConstructor.Core.API/docs/README.md#library-routes) in the API project's document states
+what each route answers.
+
+| Enum | Values after `Unknown` |
+|------|------------------------|
+| `ContactType` | `Email`, `Phone`, `LinkedIn`, `GitHub`, `Website`, `Other` |
+
 The folder `Problems/` holds the types that the error answer of every route shares: the enum `ProblemCode`, the
 value of the member `code` of a problem body; and `FieldErrorResponseDto` with the enum `FieldErrorCode`, an item
 of its member `errors`. [Errors](../../../docs/code-architecture.md#errors) in the code architecture states the
@@ -56,9 +75,9 @@ rules of an error answer.
 | `ProblemCode` | `ValidationFailed`, `InvalidCredentials`, `NotSignedIn`, `EmailNotVerified`, `DocumentsChanged`, `LinkInvalid`, `RateLimited`, `RequestHeaderMissing`, `LastSignInMethod`, `PasswordAlreadySet`, `GoogleAlreadyConnected`, `GoogleSignUpExpired`, `NotFound`, `ItemChanged`, `OrderChanged`, `LastRole`, `ListFull`, `LibraryFull` |
 | `FieldErrorCode` | `Required`, `InvalidEmail`, `TooShort`, `TooLong`, `Invalid` |
 
-A `FieldErrorResponseDto` names the field as the request body names it, the code of the broken rule and, for a
-length rule, its limit. The web app knows both enums and shows a text of its own for each value, so no sentence
-of the service reaches a user.
+A `FieldErrorResponseDto` names the field as the request body names it, a nested one by its path with dots, the code
+of the broken rule and, for a length rule, its limit. The web app knows both enums and shows a text of its own for
+each value, so no sentence of the service reaches a user.
 
 Four problem codes belong to the ways to sign in, and each answers `409`: `LastSignInMethod` when the
 password or the Google link is the last way in and cannot be removed, `PasswordAlreadySet` when a password is

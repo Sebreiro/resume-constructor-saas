@@ -153,6 +153,8 @@ rules below, unless a rule says that it is a review item.
   value of the contract enum `ProblemCode`. `errors` is a list of `FieldErrorResponseDto`, each with `field`,
   `code`, a value of the contract enum `FieldErrorCode`, and `limit`. Every answer with a status from `400` on is
   described so. Enforced by `ProblemDocumentTests`.
+- A field error names a nested member by its path with dots: the JSON names from the body down, such as `role.start`. A
+  path through a list names the list and no position in it, such as `runs.link`. A review item.
 - Every operation declares its success answer, an answer whose status starts with `2`, so a generated call has
   the type of its answer. Enforced by `ProblemDocumentTests`.
 - A nullable member of a response DTO is not required in the document, because the JSON contract leaves a null
@@ -201,9 +203,9 @@ rules below, unless a rule says that it is a review item.
 - A client decides by the member `code` of an error answer, a value of the contract enum `ProblemCode`, and
   never by its `title` or its `detail`. The server sends no sentence for a user: an answer that an endpoint
   writes has no `detail`, and the client shows its own text for a code.
-- What is wrong with a field of a request travels in the member `errors`: one item for a field, with `field`,
-  the JSON name of the member of the request, `code`, a value of the contract enum `FieldErrorCode`, and an
-  optional `limit`, the least or the greatest length.
+- What is wrong with a field of a request travels in the member `errors`: one item for a field, with `field`, the JSON
+  name of the member of the request or [its path with dots](#published-contract), `code`, a value of the contract enum
+  `FieldErrorCode`, and an optional `limit`, the least or the greatest length.
 - An endpoint writes an error answer only through `ProblemResults`: `Problem` for a status with a code,
   `Validation` for `400` with the code `ValidationFailed` and the field errors, and `Unavailable` for `503`
   without a code, which only the start of a Google sign-in answers, when the identity provider cannot be
@@ -276,11 +278,11 @@ records the decision.
   count, because both cost one password hash. `PasswordWayInTests` enforce that it is limited. The two routes that
   remove a way in take no limit: each needs a session, sends nothing and checks no secret.
 - One limit counts the changes of one account: the changes of the library, 600 in ten minutes by
-  `RateLimits:LibraryChange`. Each change stores a record that is kept, so without a limit one signed-in account
-  could fill the database, and a person who types cannot reach the number. The limit is the endpoint filter
-  `LibraryChangeLimit`, and it belongs on the group of the routes that change something in the library, once for
-  the whole group. All routes under it share one count, whichever client of the account sends the change, and no
-  change is counted for another account.
+  `RateLimits:LibraryChange`. Each change stores a record that is kept, so without a limit one signed-in account could
+  fill the database, and a person who types cannot reach the number. The limit is the endpoint filter
+  `LibraryChangeLimit` on the group of the routes that change something in the library, once for the whole group. All
+  routes under it share one count, whichever client of the account sends the change, and no change is counted for
+  another account.
 - The limit per account stands at the endpoint and not at the rate limiter. The rate limiter runs before
   authentication, where no request has an account yet, so a policy there would count all accounts together and
   one account could lock out every other. An endpoint filter runs after authorization, when the account of the
@@ -289,7 +291,7 @@ records the decision.
   route takes no permit of an account. A body of another media type than JSON is one of those. A request that
   reaches the filter takes one, also when it is refused after that: a change that a rule refuses, an empty body,
   the JSON value `null`, and an id in the path that is no id.
-- `GET /api/library` takes no limit: a read stores nothing.
+- `GET /api/library` takes no limit: a read stores nothing. `LibraryChangeLimitTests` enforce it.
 - The client address is the remote address of the connection. An IPv4 address counts whole, also when it
   arrives in its IPv6-mapped form. An IPv6 address counts by its network, the first 64 bits: one subscriber
   holds a whole such network, so a client that changes the rest of its address stays one client. A host behind

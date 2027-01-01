@@ -14,7 +14,8 @@ verification e-mail, sign-in, sign-out, the session, the request for a reset e-m
 the language of the account, the start of a sign-in with Google or of a connect, the callback of both, the
 question whose sign-up with Google is pending, the sign-up with Google, the question which ways to sign in the
 account has, the two routes that add and remove the password of the account, and the route that disconnects
-Google) and, in the Development environment only, the OpenAPI document.
+Google), the two [library routes](#library-routes) (the whole library, and the save of the profile) and, in the
+Development environment only, the OpenAPI document.
 
 ## Folders
 
@@ -23,6 +24,7 @@ Google) and, in the Development environment only, the OpenAPI document.
 | `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each of the seventeen routes is one class (`SignUpEndpoint`, `VerifyEmailEndpoint`, `ResendVerificationEndpoint`, `SignInEndpoint`, `SignOutEndpoint`, `SessionEndpoint`, `ForgotPasswordEndpoint`, `ResetPasswordEndpoint`, `LanguageEndpoint`, `GoogleStartEndpoint`, `GoogleCallbackEndpoint`, `GooglePendingSignUpEndpoint`, `GoogleSignUpEndpoint`, `SignInMethodsEndpoint`, `SetPasswordEndpoint`, `RemovePasswordEndpoint`, `GoogleUnlinkEndpoint`), `FieldErrorMapping` maps the field errors of a use case to the contract, `WayInAnswers` maps the outcome of a change of the ways to sign in to its answer, `GoogleCallbackLog` holds the error line of a callback that failed, and the cookies of a sign-in with Google have their helper (`GoogleCookies`), the payloads of the flow cookie and of the cookie of a pending sign-up (`GoogleFlowState`, `GooglePendingSignUp`), the builder of the addresses a sign-in sends the browser to (`GoogleRedirects`) and their settings with their check (`GoogleFlowOptions`, `GoogleFlowOptionsValidator`) |
 | `Health/` | The writer of the health answer |
 | `Json/` | The shared JSON settings and the enum converter |
+| `Library/` | The library routes under `/api/library`: `LibraryEndpoints` maps them in one group, with the routes that change something in a group of their own inside it, each route is one class (`GetLibraryEndpoint`, `SaveProfileEndpoint`), `LibraryAnswers` maps the outcome of a use case to its answer, and `LibraryResponses` maps what a use case gives back to the contract |
 | `OpenApi/` | The shape of the published OpenAPI document |
 | `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer: with a code, with field errors, or the one answer `503` without a code |
 | `Protection/` | The request header check, the limit policies per client address and the limit of library changes per account with their settings, the answer of a request over a limit, and the greatest size of a request body |
@@ -543,6 +545,56 @@ account ends at its next stamp check. `SignInMethodsTests` and `PasswordWayInTes
 `IntegrationTests/Account/`, `GoogleUnlinkTests` in `IntegrationTests/Google/`, and `WayInStampTests` and
 `OutdatedSessionTests` in `IntegrationTests/Session/` prove this part.
 
+## Library routes
+
+`LibraryEndpoints.MapLibrary` maps the routes under `/api/library` in one group. The group gives each route the tag
+`library`, the need of a session, the header `Cache-Control: no-store`, and the declared answers `401` and `500`.
+Each route is one class of `Library/` and reaches its use case through a port of `Application.Abstractions`.
+
+| Route | Operation | Answers |
+|-------|-----------|---------|
+| `GET /api/library` | `getLibrary` | `200` with the id of the library, the profile, the contacts and the jobs with their roles and bullets, each list in its order; a user who saved nothing gets two empty lists and no profile; `401` `NotSignedIn` |
+| `PUT /api/library/profile` | `saveProfile` | `200` with the stored profile and its version; `400` `ValidationFailed` with field errors on `fullName` and `location`; `401` `NotSignedIn`; `404` `NotFound` for a library that is not the one of the session; `409` `ItemChanged` for a version that is not the stored one; `429` `RateLimited` |
+
+**Whose library it is** comes from the session alone. `GET /api/library` takes no id. The `libraryId` in the body of a
+save is only compared with the library of the session. So a form that was opened for one account saves nothing after
+another user signed in on the same browser.
+
+**The routes that change something** stand in a group of their own inside the first one. That group has the limit
+[`LibraryChangeLimit`](#request-protection) and declares its `429`. No endpoint class names the limit, so a new route is
+added to that group and has it. The read stands outside and has no limit.
+
+**The order of the checks.** The first one that refuses gives the answer, and nothing is stored:
+
+1. The [request header](#request-protection): `400` `RequestHeaderMissing`. A `GET` needs none.
+2. The session: `401` `NotSignedIn`.
+3. A body that can be read as the JSON of the route: `400` without a code, or `415` for another media type. A body
+   without `libraryId`, a number in place of a text and half of a surrogate pair end here.
+4. The limit: `429` `RateLimited`.
+5. The rules of the values: `400` `ValidationFailed` with every broken rule. A name that is missing ends here, as a
+   blank one does.
+6. The library of the body: `404` `NotFound`.
+7. The account still exists: `401` `NotSignedIn`, and the answer ends the session.
+8. The version: `409` `ItemChanged`.
+
+An empty body and the JSON value `null` pass the third step and are refused after the limit, with `400` without a code.
+The rules come before the library, so wrong values get one answer, whoever owns the library the body names.
+
+**One mapping of the refusals.** `LibraryAnswers` turns the outcome of every library use case into its answer, so all
+routes refuse alike. Something that does not exist, that is deleted or that belongs to another account has the one
+outcome `NotFound` and so one answer, which differs in its `traceId` only. Only an account that is gone ends the
+session. An outcome that the mapping does not know throws, which answers `500` and ends no session.
+
+**No cache keeps an answer.** A filter of the group sets `Cache-Control: no-store` before the limit and the endpoint
+run, so every answer from the fourth step on carries it. An answer of an earlier step, and the `500` of an unhandled
+exception, are not written by the group; they hold no data of a user.
+
+A session whose principal names no account passes the limit without a count, and the endpoint answers `401`
+`NotSignedIn` and ends it.
+
+`LibraryReadTests` and `ProfileTests` in `IntegrationTests/Library/`, and `LibraryChangeLimitTests` and
+`WrongUserTests` in `IntegrationTests/Protection/`, prove this part.
+
 ## Request protection
 
 `Protection/` holds what stands between a request and an endpoint. The
@@ -581,13 +633,13 @@ states the rules in full and names what enforces each.
   is, so the answer is not `429`: the browser is sent to the sign-in page with the result `failed`, and the
   flow cookie is deleted (`GoogleCookies.DeleteFlow`). The policy reads nothing of the request. Every other
   policy keeps the answer of `RateLimitRejection`.
-- `LibraryChangeLimit` is the limit of library changes, an endpoint filter that counts the changes of one account
-  with the numbers of `RateLimits:LibraryChange`. It is made for the group of the routes that change something in
-  the library, which takes it with `AddEndpointFilter<LibraryChangeLimit>()`. It reads the account through
-  `SessionAuthentication.TryGetAccountId`. A request whose principal names no account passes without a count, and
-  the endpoint ends its session. The framework makes the filter anew for each request, so the filter keeps no state:
-  the count is `LibraryChangeCount`, one instance for the host, a fixed window for each account with no queue. The
-  count lives in the memory of the host, as that of every other limit does.
+- `LibraryChangeLimit` is the limit of library changes, an endpoint filter that counts the changes of one account with
+  the numbers of `RateLimits:LibraryChange`. The group of the [library routes](#library-routes) that change something
+  takes it with `AddEndpointFilter<LibraryChangeLimit>()`. It reads the account through
+  `SessionAuthentication.TryGetAccountId`. A request whose principal names no account passes without a count, and the
+  endpoint ends its session. The framework makes the filter anew for each request, so the filter keeps no state: the
+  count is `LibraryChangeCount`, one instance for the host, a fixed window for each account with no queue. The count
+  lives in the memory of the host, as that of every other limit does.
 - `RateLimitRejection` writes the answer of a request over a limit: `429` as a problem body, which gets the code
   `RateLimited` by its status, with a `Retry-After` header in whole seconds. The header holds the time the
   limiter names; the limiter of a sliding window names none, so the header then holds the window of the limit.
