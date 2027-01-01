@@ -134,9 +134,8 @@ What a host outside the Development environment has to be given, and what it mus
   integration tests prove it.
 - `Google:ClientId` and `Google:ClientSecret`, the two values of the product's client at Google. No settings
   file holds them. They come from the environment variables `Google__ClientId` and `Google__ClientSecret`, or,
-  on a local run that asks Google itself, from the user secrets of the host project, which are kept outside the
-  repository and need a user secrets id in the project. They are never committed. `Google:Provider` stays
-  `Google` and `Google:Authority` stays the `https` address of the base file.
+  on a local run that asks Google itself, from the user secrets of the host project. They are never committed.
+  `Google:Provider` stays `Google` and `Google:Authority` stays the `https` address of the base file.
 
 The section `Google` holds the settings of the Google sign-in. The stand-in of the local run and the adapter
 that asks the identity provider read `Provider`, `Authority`, `ClientId` and `ClientSecret`; API reads the two
@@ -148,6 +147,20 @@ lifetimes.
 - The authority of the Development file names the address of the launch profile, `http://localhost:5080`. A
   backend that listens on another address is given its own address in the environment variable
   `Google__Authority`.
+- The project file declares the user secrets id `resume-constructor-core-host` (`UserSecretsId`). With it a
+  host in the Development environment, and no other host, also reads the user secrets of its machine: a file
+  of the user's profile, outside the repository. A user secret wins over both settings files, and an
+  environment variable wins over a user secret.
+- A local run that asks Google itself is given four settings through the user secrets: `Google:Provider`,
+  `Google:Authority` and the two client values. The Development file names the stand-in in the first two, so
+  the two client values alone change nothing. The [README](../../../../../README.md#google-sign-in) of the
+  repository has the commands and the redirect address to register at Google.
+- No test takes a Google value from the machine it runs on. The integration tests set the provider, the
+  authority, the client id and the client secret on every test host through `UseSetting`, and the browser
+  tests give the same four to the backend they start as environment variables. Both win over a user secret, so
+  the values a developer keeps for Google never reach a test. `HostSettingsTests` in the integration tests
+  prove the id of the project file, the four values of a test host, and that no settings file but the
+  Development one holds a client id or a client secret.
 
 Which class reads a section, and what it refuses when the host starts:
 

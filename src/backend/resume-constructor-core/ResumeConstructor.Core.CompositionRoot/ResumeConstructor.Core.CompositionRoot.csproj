@@ -1,4 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <!-- The id of the user secrets of the host. In Development the host reads the values a developer keeps there,
+         outside the repository, such as the client id and the client secret of Google. -->
+    <UserSecretsId>resume-constructor-core-host</UserSecretsId>
+  </PropertyGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\ResumeConstructor.Core.API\ResumeConstructor.Core.API.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.API.Abstractions\ResumeConstructor.Core.API.Abstractions.csproj" />

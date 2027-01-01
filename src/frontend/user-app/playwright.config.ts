@@ -36,13 +36,20 @@ const accountSettings = {
  * The Google settings of the backend of a run. The backend serves the stand-in of Google itself and asks it at its
  * own listening address of the run, so the authority names that address and not the one of a local run. The page
  * of the stand-in that a browser sees opens under `App__PublicAddress`, which is the address of the app under test,
- * so the guard of the tests against requests to a foreign origin sees no foreign request. No limit of the Google
- * sign-in by client address is reached: every test of every engine calls from one address. The high limits are fit
- * only for a test, as the weak account settings above are: they exist only here, as environment variables of the
- * backend this run starts, and in no settings file of the backend.
+ * so the guard of the tests against requests to a foreign origin sees no foreign request. The run also names the
+ * stand-in as the provider and gives its two fixed client values, which are no secrets and are the values of the
+ * Development settings file of the backend. They are repeated here because a backend in Development reads the user
+ * secrets of the machine too, where a developer may keep the values of a real Google client: an environment
+ * variable wins over a user secret, so the backend of a run never reads a developer's own values and no test
+ * reaches Google. No limit of the Google sign-in by client address is reached: every test of every engine calls from
+ * one address. The high limits are fit only for a test, as the weak account settings above are: they exist only
+ * here, as environment variables of the backend this run starts, and in no settings file of the backend.
  */
 const googleSettings = {
+  Google__Provider: "StandIn",
   Google__Authority: `${backendUrl}/dev/google-stand-in`,
+  Google__ClientId: "resume-constructor-local",
+  Google__ClientSecret: "local-stand-in-not-a-secret",
   RateLimits__GoogleStart__PermitLimit: "100000",
   RateLimits__GoogleCallback__PermitLimit: "100000",
   RateLimits__GoogleSignUp__PermitLimit: "100000",

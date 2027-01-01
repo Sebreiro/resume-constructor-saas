@@ -26,8 +26,11 @@ namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 /// and owns that place. Every host also gets the test values of the settings, in every environment: a public
 /// address, the local mail catcher with a sender and the mail folder of the factory, a low hash iteration count,
 /// no wait between e-mails, a mail poll time of one hour and rate limits that no test reaches. Every host also
-/// gets the Google settings its environment lacks: in Development the address of the stand-in on the in-process
-/// server, in every other environment test client values. A derived host changes one of them with
+/// gets all four Google settings from the factory, the provider, the authority, the client id and the client
+/// secret: in Development the stand-in with its fixed client values at the address of the in-process server, in
+/// every other environment Google itself with test client values. A Development host reads the user secrets of
+/// the machine too, and every host its environment variables; a setting of the factory wins over both, so the
+/// real values of a developer never reach a test. A derived host changes one of them with
 /// <c>UseSetting</c>. Every client of the factory sends the request header of <see cref="ApiHeaders"/>; a test
 /// that proves the header check removes it from its own request. In every environment the HTTP client of the
 /// identity adapter gets the handler of the in-process server, so a call of the adapter to its provider reaches
@@ -124,15 +127,22 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
     private const string PermitLimit = "100000";
 
     /// <summary>
-    /// The address of the stand-in of Google on a test host in Development: the base address of the in-process
-    /// server, where the host reaches itself. The other values of the stand-in come from the Development file.
+    /// The Google values of a test host in Development: the stand-in, at the base address of the in-process
+    /// server, where the host reaches itself, with the fixed client values of the stand-in, which the
+    /// Development file holds too and which are no secrets.
     /// </summary>
+    private const string StandInProvider = "StandIn";
     private const string StandInAuthority = "http://localhost/dev/google-stand-in";
+    private const string StandInClientId = "resume-constructor-local";
+    private const string StandInClientSecret = "local-stand-in-not-a-secret";
 
     /// <summary>
-    /// The client values of a test host outside Development, where the settings files hold none. They are no
-    /// values of a real client and open nothing.
+    /// The Google values of a test host outside Development: the provider and the authority of the base
+    /// settings file, and client values, of which the settings files hold none. They are no values of a real
+    /// client and open nothing.
     /// </summary>
+    private const string GoogleProvider = "Google";
+    private const string GoogleAuthority = "https://accounts.google.com";
     private const string GoogleClientId = "test-client-id";
     private const string GoogleClientSecret = "test-client-secret";
 
@@ -190,15 +200,21 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
         UseGoogleSettings(builder: builder);
     }
 
+    /// <summary>
+    /// Gives the host all four Google values, in every environment, so that none of them is left to a settings
+    /// file, to the user secrets or to an environment variable of the machine the tests run on.
+    /// </summary>
     private void UseGoogleSettings(IWebHostBuilder builder)
     {
-        if (string.Equals(a: _environment, b: Environments.Development, comparisonType: StringComparison.Ordinal))
-        {
-            builder.UseSetting(key: "Google:Authority", value: StandInAuthority);
-            return;
-        }
-
-        builder.UseSetting(key: "Google:ClientId", value: GoogleClientId);
-        builder.UseSetting(key: "Google:ClientSecret", value: GoogleClientSecret);
+        bool isDevelopment = string.Equals(
+                a: _environment,
+                b: Environments.Development,
+                comparisonType: StringComparison.Ordinal);
+        builder.UseSetting(key: "Google:Provider", value: isDevelopment ? StandInProvider : GoogleProvider);
+        builder.UseSetting(key: "Google:Authority", value: isDevelopment ? StandInAuthority : GoogleAuthority);
+        builder.UseSetting(key: "Google:ClientId", value: isDevelopment ? StandInClientId : GoogleClientId);
+        builder.UseSetting(
+                key: "Google:ClientSecret",
+                value: isDevelopment ? StandInClientSecret : GoogleClientSecret);
     }
 }
