@@ -197,7 +197,7 @@ by `src/app/user-data-rule.test.tsx`. Both files were put back after the runs.
 
 **Cause, read from the traces:** the browsers got too little processor time. No request to the API was without an answer.
 The server answered within 0.3 s, and the slowest request took 3 s because its body was read late. One load of the app
-took 2 to 5 s, and up to 16 s in run 3. Another project ran its own tests on the machine; it was there in every sample of
+took 2 to 8 s, and up to 16 s in run 3. Another project ran its own tests on the machine; it was there in every sample of
 run 3. Both failures of run 3 fell in stretches of 100 % load while one worker of this run was left.
 
 Run 1 and 2 had no record of the load, so for them the other project is likely and not proved. **With 8 workers all
