@@ -1,15 +1,22 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
-import { useEffect, useId, useRef } from "react";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { libraryQueryOptions, sessionQueryOptions } from "@/api";
+import { dropUserData, libraryQueryOptions, markSessionStale, sessionQueryOptions } from "@/api";
 import type { LibraryResponseDto } from "@/api";
 import { loadFormattedTextEditor } from "@/shared/formatted-text";
 import { useKeptFailure } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
 import { PageTitle, focusPageTitle } from "@/shared/ui";
+import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
+import type { Announcement } from "./announcement-region";
 import { LibraryLoad } from "./library-load";
 import type { LibraryLoadProps } from "./library-load";
 import styles from "./library-screen.module.css";
+import { ProfilePart } from "./profile-part";
+import type { LibraryPage } from "./use-item-save";
+import { useLeavingGuard } from "./use-leaving-guard";
+import { useLibraryFocus } from "./use-library-focus";
+import { useOpenPart } from "./use-open-part";
 
 /**
  * The props of {@link LibraryPart}.
@@ -17,6 +24,9 @@ import styles from "./library-screen.module.css";
 interface LibraryPartProps {
   /** The level of the heading: 2 for a part of the page, 3 for a part inside another one. */
   readonly level: 2 | 3;
+
+  /** The id of the heading, by which a name can be joined from it. */
+  readonly headingId: string;
 
   /** The text of the heading, which names the part. */
   readonly heading: string;
@@ -34,16 +44,18 @@ interface LibraryPartProps {
 interface LibraryPartsProps {
   /** The library of the signed-in user. */
   readonly library: LibraryResponseDto;
+
+  /** Puts a text into the announcement region. */
+  readonly announce: Announcement["announce"];
 }
 
 /**
  * One part of the library page: a section named by its heading, with the text of an empty part 16 px under it.
  *
- * @param props - The level and the text of the heading, the text of an empty part, and what the part holds.
+ * @param props - The level, the id and the text of the heading, the text of an empty part, and what the part holds.
  * @returns The section.
  */
-const LibraryPart = ({ level, heading, empty, children }: LibraryPartProps) => {
-  const headingId = useId();
+const LibraryPart = ({ level, headingId, heading, empty, children }: LibraryPartProps) => {
   const Heading = level === 2 ? "h2" : "h3";
 
   return (
@@ -59,26 +71,46 @@ const LibraryPart = ({ level, heading, empty, children }: LibraryPartProps) => {
 
 /**
  * The parts of a library that was loaded: the profile with the contacts inside it, and the work experience. Each part
- * with nothing in it says so under its heading.
+ * with nothing in it says so under its heading. What is open on the page is kept here, so it leaves with the library,
+ * and the announcement region is emptied then.
  *
- * @param props - The library.
+ * @param props - The library and the function of the announcement region.
  * @returns The two parts.
  */
-const LibraryParts = ({ library }: LibraryPartsProps) => {
+const LibraryParts = ({ library, announce }: LibraryPartsProps) => {
   const { t } = useTranslation("library");
+  const openPart = useOpenPart();
+  const focus = useLibraryFocus();
+  useLeavingGuard(openPart);
+  const page: LibraryPage = { library, openPart, focus, announce };
   const hasProfile = library.profile !== undefined && library.profile !== null;
+
+  useEffect(
+    () => () => {
+      announce("");
+    },
+    [announce],
+  );
 
   return (
     <>
-      <LibraryPart level={2} heading={t("profile.heading")} empty={hasProfile ? undefined : t("profile.empty")}>
+      <LibraryPart
+        level={2}
+        headingId={focus.idOf({ spot: "heading", kind: "profile" })}
+        heading={t("profile.heading")}
+        empty={hasProfile ? undefined : t("profile.empty")}
+      >
+        <ProfilePart page={page} />
         <LibraryPart
           level={3}
+          headingId={focus.idOf({ spot: "heading", kind: "contact" })}
           heading={t("contacts.heading")}
           empty={library.contacts.length > 0 ? undefined : t("contacts.empty")}
         />
       </LibraryPart>
       <LibraryPart
         level={2}
+        headingId={focus.idOf({ spot: "heading", kind: "job" })}
         heading={t("work.heading")}
         empty={library.jobs.length > 0 ? undefined : t("work.empty")}
       />
@@ -112,35 +144,73 @@ interface LibraryLoadState {
 }
 
 /**
+ * Asks the session and then the library of the signed-in user, and keeps the library of one account from the page of
+ * another one. The page belongs to the library it got first. An answer with another `libraryId` means that another tab
+ * of the browser signed in to another account. Then every answer with data of a user is dropped, and the session is
+ * asked again; until it has answered, the page counts as not signed in and asks for no library. After that the page
+ * belongs to the library it gets next.
+ *
+ * The library is asked only when the session answer says signed in, so a visitor never triggers a request for one.
+ *
+ * @returns The two queries, whether a library may be asked, and the library when it is the one of the page.
+ */
+const useOwnLibrary = () => {
+  const queryClient = useQueryClient();
+  const session = useQuery(sessionQueryOptions());
+  const [libraryId, setLibraryId] = useState<string>();
+  const [oldAnswerAt, setOldAnswerAt] = useState<number>();
+  const isSignedIn = session.data?.state === "SignedIn" && session.dataUpdatedAt !== oldAnswerAt;
+  const library = useQuery({ ...libraryQueryOptions(), enabled: isSignedIn });
+  const answeredId = isSignedIn ? library.data?.libraryId : undefined;
+  const isAnother = libraryId !== undefined && answeredId !== undefined && answeredId !== libraryId;
+
+  if (isAnother) {
+    setOldAnswerAt(session.dataUpdatedAt);
+    setLibraryId(undefined);
+  } else if (libraryId === undefined && answeredId !== undefined) {
+    setLibraryId(answeredId);
+  }
+
+  useEffect(() => {
+    if (oldAnswerAt !== undefined) {
+      dropUserData(queryClient);
+      void markSessionStale(queryClient);
+    }
+  }, [oldAnswerAt, queryClient]);
+
+  return { session, library, isSignedIn, own: library.isSuccess && !isAnother ? library.data : undefined };
+};
+
+/**
  * Loads what the library page needs: the session, and for a signed-in answer the library together with the code of
- * the editor, so a form opens without a wait. The library is asked only when the session answer says signed in, so a
- * visitor never triggers a request for one. Everything counts as one load, with one failure: the failure stays while
+ * the editor, so a form opens without a wait. Everything counts as one load, with one failure: the failure stays while
  * it is asked again, through a wait for the session and the one for the library after it. A library whose last read
  * failed is not given out, because its rows may be old.
  *
  * "Try again" asks only what failed. When everything is there after it, keyboard focus goes to the title of the page,
- * because the button has left; a first load moves no focus.
+ * because the button has left; a first load moves no focus. Focus also goes to the title when a library leaves the
+ * page, because an open form or a button that had it is gone.
  *
  * @returns The library and what the load block gets.
  */
 const useLibraryLoad = (): LibraryLoadState => {
-  const session = useQuery(sessionQueryOptions());
-  const isSignedIn = session.data?.state === "SignedIn";
-  const library = useQuery({ ...libraryQueryOptions(), enabled: isSignedIn });
+  const { session, library, isSignedIn, own } = useOwnLibrary();
   const editor = useQuery({ ...editorQueryOptions, enabled: isSignedIn });
   const waitsForTitleRef = useRef(false);
+  const wasShownRef = useRef(false);
 
   const requests = isSignedIn ? [library, editor] : [session];
   const isAsking = requests.some(({ fetchStatus }) => fetchStatus !== "idle");
   const failure = useKeptFailure(requests.find(({ error }) => error !== null)?.error ?? null, isAsking);
-  const shown = isSignedIn && library.isSuccess && editor.isSuccess ? library.data : undefined;
+  const shown = isSignedIn && editor.isSuccess ? own : undefined;
   const isShown = shown !== undefined;
 
   useEffect(() => {
-    if (isShown && waitsForTitleRef.current) {
-      waitsForTitleRef.current = false;
+    if (isShown ? waitsForTitleRef.current : wasShownRef.current) {
       focusPageTitle();
     }
+    waitsForTitleRef.current &&= !isShown;
+    wasShownRef.current = isShown;
   }, [isShown]);
 
   const onTryAgain = (): void => {
@@ -165,19 +235,22 @@ const useLibraryLoad = (): LibraryLoadState => {
  * stands in the place of the parts: an empty part always means that the library is empty. With a signed-out answer
  * the page shows the title and the sentence only, and the guard of the route moves a visitor to the sign-in page.
  *
- * The parts are keyed by the id of the library, so another library never gets what a part of the last one holds.
+ * The parts are keyed by the id of the library, so another library never gets what a part of the last one holds. The
+ * announcement region stands directly after the title in every state of the page.
  *
  * @returns The section with the title, the sentence, and the parts or the load block.
  */
 export const LibraryScreen = () => {
   const { t } = useTranslation("library");
   const { library, load } = useLibraryLoad();
+  const { text, announce } = useAnnouncement();
 
   return (
     <section>
       <PageTitle>{t("page.title")}</PageTitle>
+      <AnnouncementRegion text={text} />
       <p className={styles["sentence"]}>{t("page.sentence")}</p>
-      {library === undefined ? null : <LibraryParts key={library.libraryId} library={library} />}
+      {library === undefined ? null : <LibraryParts key={library.libraryId} library={library} announce={announce} />}
       {library !== undefined || load === undefined ? null : <LibraryLoad {...load} />}
     </section>
   );

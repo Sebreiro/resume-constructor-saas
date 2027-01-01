@@ -61,13 +61,31 @@ imports only that file.
   and the privacy policy at `/privacy`; they make no request.
   - `src/features/library/` holds the library page at `/library`, which the router shows only to a signed-in user. It
     is the title, a sentence and three headings, Profile with Contacts inside it and Work experience, each with a
-    text of its own while the library has nothing for it.
+    text of its own while the library has nothing for it. A user adds and edits the profile in place.
     - `library-screen.tsx` loads what the page needs: the session, and for a signed-in user the library
       (`libraryQueryOptions`) together with the code of the editor, so a form opens without a wait. The parts are on
       the page only when all of it is there, so an empty text always means an empty library, and a library whose last
-      read failed is not shown. The parts are keyed by the id of the library.
+      read failed is not shown. The parts are keyed by the id of the library. When an answer carries the id of another
+      library, another account signed in elsewhere in the browser: the page drops everything of the first one, asks the
+      session again and then loads the library of that account.
     - `library-load.tsx` is the one block that stands in their place until then: one loading text for every wait, and
       after a failure the text of its kind, the trace id line and "Try again", which asks only what failed.
+    - One thing is open on the page at a time, a form or a question (`use-open-part.ts`). Every button of the page is a
+      `PageButton`, so every press goes through its `press`: it closes an unchanged form and does what was pressed, and
+      a changed form stays, says that its text is not saved, and gets focus on its "Save". While a request runs every
+      button waits.
+    - `use-leaving-guard.ts` does the same for a link and for "Back", and lets the browser ask before a reload, each
+      only while the form is changed. It holds nothing once the session is not signed in, so "Sign out" and the move of
+      a guard always work, and the typed text is gone then.
+    - `item-form.tsx` is the frame of every form and `use-item-save.ts` its save, for any kind of item. A form passes its
+      fields, how to find its item in a library, its check, its call and the place that gets focus after the save. The
+      form keeps the values and the version it was opened with, and closes only when the change is stored and the
+      library was read again. No refusal and no failure takes a typed text away. After a save
+      that got no answer the library is read again behind the form, because the change may be stored all the same.
+    - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings, and moves focus
+      after the next drawing. `announcement-region.tsx` is the one hidden text after the title that says how a change
+      ended; the next press of a button empties it.
+    - `profile-part.tsx` is the profile, as its text or its form.
   - `src/features/account/` holds the seven account pages, one screen per file: sign-up at `/sign-up`, the
     consent page of a Google sign-up at `/sign-up/google`, sign-in at `/sign-in`, forgot-password at
     `/forgot-password`, reset-password at `/reset-password`, e-mail verification at `/verify-email` and the
@@ -233,6 +251,11 @@ imports only that file.
   - The library query (`libraryQueryOptions`) asks for the whole library. It is asked each time its page opens, never on
     window focus or on reconnect, and its answer is dropped when the page is left, so no visit shows the answer of an
     earlier one.
+  - The calls that change the library (`library-calls.ts`) are one hook per route, `useSaveProfile` so far. A call is sent
+    once, and after the server stored the change the library is read again. It answers `saved` with that library, or
+    `savedNotRead`, and rejects only when the change was not stored. `readLibraryAside` reads the library for a form and
+    leaves the one on the page alone, and `showStoredLibrary` puts that answer on the page after a change that got no
+    answer. `sent-once.ts` holds the options every call of the module shares.
   - The account calls are thirteen hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
     `useSetLanguage`, `useGoogleStart`, `useGoogleSignUp`, `useSetPassword`, `useRemovePassword` and
@@ -268,7 +291,9 @@ imports only that file.
   - The library mock works the same way: `applyLibraryMock` sets what the route of the library answers a signed-in
     session, an empty library, a library of the test, a held request, a late answer or a failure. With no mock applied
     it is an empty library, and a signed-out session always gets the refusal of the server. `libraryReads` counts the
-    requests, and `releaseHeldLibraryRequests` answers the held ones.
+    requests, and `releaseHeldLibraryRequests` answers the held ones. The mock also sets what each call that changes the
+    library answers (`calls`), `sentLibraryRequests` lists those calls with their bodies, and an accepted one is in the
+    next library.
   - `leave-for-provider.ts` holds the one function of the app that assigns the window's location:
     `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. It
     follows only an absolute `https` address or an address of the app's own origin, which the local stand-in has, and
@@ -315,6 +340,8 @@ imports only that file.
     password (`addPassword`), the step of a whole connect, which presses "Connect Google" in the Google row and
     answers the stand-in (`connectGoogle`), and the texts the Google row shows after that trip
     (`connectResultTexts`).
+  - `library.ts` holds the steps the library tests share: the page opened by its address (`openLibrary`), a part by its
+    heading (`partOf`), the buttons of an item by its name (`itemNamed`) and the save with the Enter key (`saveForm`).
   - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
     `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link,
     and what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the
@@ -342,7 +369,9 @@ imports only that file.
     submit button, Enter in a field never starts a trip, a whole Google sign-up, the consent page and the section
     "Ways to sign in" with their tab order and where focus goes; a result of a trip moves no focus; and no page with
     a Google part scrolls sideways at 320 px, in English and in Spanish), `keyboard.spec.ts` (the forms with an
-    address, the header and the footer with the keyboard alone: the tab order and where focus goes) and
+    address, the header and the footer with the keyboard alone: the tab order and where focus goes),
+    `library-profile.spec.ts` (a profile that is added, edited and read after a reload, and a changed form that holds a
+    link and "Back") and
     `foreign-origin-guard.spec.ts` (the guard of `fixtures.ts` itself).
   - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a
     setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the

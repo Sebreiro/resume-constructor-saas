@@ -97,11 +97,12 @@ test("stands on the spacing of the page: 8, 32, 16, 24 and 48 pixels", async () 
     boxOf(sentence).top - title.element().getBoundingClientRect().bottom,
     boxOf("Profile").top - boxOf(sentence).bottom,
     boxOf(emptyTexts.profile).top - boxOf("Profile").bottom,
-    boxOf("Contacts").top - boxOf(emptyTexts.profile).bottom,
+    boxOf("Add your profile").top - boxOf(emptyTexts.profile).bottom,
+    boxOf("Contacts").top - boxOf("Add your profile").bottom,
     boxOf("Work experience").top - boxOf(emptyTexts.contacts).bottom,
   ];
 
-  expect(gaps.map(Math.round)).toEqual([8, 32, 16, 24, 48]);
+  expect(gaps.map(Math.round)).toEqual([8, 32, 16, 16, 24, 48]);
 });
 
 test("asks once when it opens and again on the next visit, and shows nothing of the first answer", async () => {

@@ -44,13 +44,22 @@ export { googlePendingSignUpQueryOptions } from "./google-sign-up-query";
 export type { GooglePendingSignUpResponseDto } from "./google-sign-up-query";
 export { leaveForProvider, LeaveForProviderContext, useLeaveForProvider } from "./leave-for-provider";
 export type { LeaveForProvider } from "./leave-for-provider";
+export { readLibraryAside, showStoredLibrary, useSaveProfile } from "./library-calls";
+export type { LibraryChange, ProfileResponseDto, SaveProfileRequestDto } from "./library-calls";
 export {
   libraryReads,
   mockEmptyLibrary,
   mockFilledLibrary,
   releaseHeldLibraryRequests,
+  sentLibraryRequests,
 } from "./library-mock-scenarios";
-export type { LibraryMock, LibraryMockAnswer } from "./library-mock-scenarios";
+export type {
+  LibraryCallAnswer,
+  LibraryMock,
+  LibraryMockAnswer,
+  LibraryOperationName,
+  SentLibraryRequest,
+} from "./library-mock-scenarios";
 export { libraryQueryOptions } from "./library-query";
 export type { LibraryResponseDto } from "./library-query";
 export {
