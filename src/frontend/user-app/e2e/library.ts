@@ -305,3 +305,105 @@ export const expectText = async (paragraph: Locator, expected: ReadText): Promis
 
   await expect.poll(read, `the text "${expected.text}"`).toEqual(expected);
 };
+
+/**
+ * A part of a bullet in {@link LibraryContent}, as the API takes it.
+ */
+export interface FilledRun {
+  /** The words. */
+  readonly text: string;
+
+  /** Whether they are bold. */
+  readonly bold: boolean;
+
+  /** The address they link to. */
+  readonly link?: string;
+}
+
+/**
+ * A role in {@link LibraryContent}.
+ */
+export interface FilledRole {
+  /** The title. */
+  readonly title: string;
+
+  /** The start, a year or a year with its month such as "2021-03". */
+  readonly start: string;
+
+  /** The end; the person still works there when absent. */
+  readonly end?: string;
+
+  /** The location. */
+  readonly location?: string;
+
+  /** The bullets. */
+  readonly bullets?: readonly (readonly FilledRun[])[];
+}
+
+/**
+ * What {@link openFilledLibrary} puts into a library, in the order of the page.
+ */
+export interface LibraryContent {
+  /** The profile. */
+  readonly profile?: { readonly fullName: string; readonly location?: string };
+
+  /** The contacts, each with its kind by the name the API has for it. */
+  readonly contacts?: readonly { readonly type: string; readonly value: string; readonly label?: string }[];
+
+  /** The jobs, each with at least one role. */
+  readonly jobs?: readonly {
+    readonly company: string;
+    readonly description?: string;
+    readonly roles: readonly [FilledRole, ...FilledRole[]];
+  }[];
+}
+
+/**
+ * Makes an account of its own, signs it in, fills its library and opens it. The items are sent by the page with the
+ * requests of the app, because a test that looks at a full library does not prove how it was typed.
+ *
+ * @param page - The page of the test.
+ * @param content - What the library holds.
+ */
+export const openFilledLibrary = async (page: Page, content: LibraryContent): Promise<void> => {
+  await signIn(page, await makeVerifiedAccount(page), testPassword);
+  await page.evaluate(async ({ profile, contacts = [], jobs = [] }) => {
+    const send = async <Answer>(method: string, path: string, body?: object): Promise<Answer> => {
+      const answer = await fetch(`/api/library${path}`, {
+        method,
+        headers: { "Content-Type": "application/json", "X-RC-Request": "1" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      if (!answer.ok) {
+        throw new Error(`${method} ${path} answered ${String(answer.status)}: ${await answer.text()}`);
+      }
+      return (await answer.json()) as Answer;
+    };
+    const { libraryId } = await send<{ readonly libraryId: string }>("GET", "");
+    if (profile !== undefined) {
+      await send("PUT", "/profile", { libraryId, ...profile });
+    }
+    for (const contact of contacts) {
+      await send("POST", "/contacts", { libraryId, ...contact });
+    }
+    for (const { roles, ...job } of jobs) {
+      const [{ bullets: firstBullets = [], ...firstRole }, ...laterRoles] = roles;
+      const added = await send<{ readonly id: string; readonly roles: readonly { readonly id: string }[] }>(
+        "POST",
+        "/jobs",
+        { libraryId, ...job, role: firstRole },
+      );
+      const filled = [{ id: added.roles[0]?.id ?? "", bullets: firstBullets }];
+      for (const { bullets = [], ...role } of laterRoles) {
+        const { id } = await send<{ readonly id: string }>("POST", `/jobs/${added.id}/roles`, role);
+        filled.push({ id, bullets });
+      }
+      for (const { id, bullets } of filled) {
+        for (const runs of bullets) {
+          await send("POST", `/roles/${id}/bullets`, { runs });
+        }
+      }
+    }
+  }, content);
+  await openLibrary(page);
+};
