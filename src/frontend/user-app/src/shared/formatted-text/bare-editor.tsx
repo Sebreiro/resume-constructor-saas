@@ -1,4 +1,6 @@
 import { EditorContent, useEditor } from "@tiptap/react";
+import type { Editor } from "@tiptap/react";
+import type { ReactNode } from "react";
 import styles from "./bare-editor.module.css";
 import { formattedTextExtensions } from "./editor-schema";
 import { joinBlocks } from "./join-blocks";
@@ -20,18 +22,36 @@ export interface BareEditorProps {
 
   /** The ids of the lines that describe the editor, separated by blanks; no line describes it when undefined. */
   readonly lineIds: string | undefined;
+
+  /** Whether the text has an error; it has none when absent. */
+  readonly isInvalid?: boolean | undefined;
+
+  /** Called for Enter in the editor, which adds no line; nothing happens when absent. */
+  readonly onEnter?: (() => void) | undefined;
+
+  /** Puts parts that work on the editor around its area; the area stands alone when absent. */
+  readonly children?: ((editor: Editor, area: ReactNode) => ReactNode) | undefined;
 }
 
 /**
+ * Keeps a press on a link in the area from opening the page of the link: it only places the cursor.
+ */
+const openNothing = (_view: unknown, event: Event): void => {
+  event.preventDefault();
+};
+
+/**
  * The text area of a formatted text, without a label, buttons or a border: it edits one paragraph with bold text and
- * links. A paste keeps only text, bold and allowed links, as one line. No typed or pasted sign is interpreted. The
- * editor writes no style element and no style attribute into the page, so a page policy that forbids inline styles
- * does not break it.
+ * links. A paste keeps only text, bold and allowed links, as one line. No typed or pasted sign is interpreted. Enter
+ * is given to the form, and the Enter that ends a composed character is not. The editor writes no style element and
+ * no style attribute into the page, so a page policy that forbids inline styles does not break it. The types of the
+ * package leave out that it can give no editor for a moment, when it destroyed one that waited for its page.
  *
- * @param props - The start runs, the change function and the ids of the label and the lines.
+ * @param props - The start runs, the change function, the ids of the label and the lines, and what is around the area.
  * @returns The element with the editor.
  */
-export const BareEditor = ({ initialRuns, onChange, labelId, lineIds }: BareEditorProps) => {
+export const BareEditor = (props: BareEditorProps) => {
+  const { initialRuns, onChange, labelId, lineIds, isInvalid = false, onEnter, children } = props;
   const editor = useEditor({
     extensions: formattedTextExtensions,
     content: toDocument(initialRuns),
@@ -40,18 +60,29 @@ export const BareEditor = ({ initialRuns, onChange, labelId, lineIds }: BareEdit
     enablePasteRules: false,
     editorProps: {
       transformPasted: joinBlocks,
+      handleDOMEvents: { click: openNothing },
+      handleKeyDown: (_view, event) => {
+        const isEnter = event.key === "Enter" && !event.isComposing;
+        if (isEnter) {
+          onEnter?.();
+        }
+        return isEnter;
+      },
       attributes: {
         role: "textbox",
+        dir: "auto",
         "aria-multiline": "false",
         "aria-labelledby": labelId,
         ...(lineIds === undefined ? {} : { "aria-describedby": lineIds }),
+        ...(isInvalid ? { "aria-invalid": "true" } : {}),
         class: styles["area"] ?? "",
       },
     },
     onUpdate: ({ editor: changed }) => {
       onChange(toRuns(changed.getJSON()));
     },
-  });
+  }) as Editor | null;
+  const area = <EditorContent editor={editor} />;
 
-  return <EditorContent editor={editor} />;
+  return children === undefined || editor === null ? area : children(editor, area);
 };

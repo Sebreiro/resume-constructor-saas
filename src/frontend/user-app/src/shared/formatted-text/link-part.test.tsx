@@ -18,9 +18,9 @@ const workAddress = "https://example.test/work";
 
 const linkRun = (text: string, link = workAddress): TextRun => ({ text, isBold: false, link });
 
-const onChange = vi.fn<(runs: TextRun[]) => void>();
-const onEnter = vi.fn<() => void>();
 const onLinkTyped = vi.fn<(isTyped: boolean) => void>();
+const onEnter = vi.fn<() => void>();
+const onChange = vi.fn<(runs: TextRun[]) => void>();
 
 /**
  * Called by a submit of the form with what the link part answered: whether the save may go on.
@@ -32,13 +32,13 @@ beforeEach(() => {
 });
 
 const TestForm = ({ runs }: { readonly runs: readonly TextRun[] }) => {
-  const field = useRef<FormattedTextHandle>(null);
+  const fieldRef = useRef<FormattedTextHandle>(null);
   return (
     <I18nProvider>
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          onSave(field.current?.settleLink());
+          onSave(fieldRef.current?.settleLink());
         }}
       >
         <FormattedTextField
@@ -49,7 +49,7 @@ const TestForm = ({ runs }: { readonly runs: readonly TextRun[] }) => {
           onEnter={onEnter}
           onLinkTyped={onLinkTyped}
           areaRef={useRef(null)}
-          ref={field}
+          ref={fieldRef}
         />
         <button type="submit">Save</button>
       </form>
@@ -57,13 +57,16 @@ const TestForm = ({ runs }: { readonly runs: readonly TextRun[] }) => {
   );
 };
 
+const left = (count: number): string => "{ArrowLeft}".repeat(count);
+
 /**
  * Shows the field in a form and selects words of it, with the pointer and the keyboard.
  *
  * @param runs - The runs the field starts with.
  * @param start - The number of characters before the selection.
  * @param length - The number of selected characters; only the cursor is placed for 0.
- * @returns The render result, the parts of the field, and a function that opens the link part.
+ * @returns The render result, the parts of the field, a function that opens the link part, and one
+ * that also types an address and presses "Set the link".
  */
 const renderSelected = async (runs: readonly TextRun[], start: number, length: number) => {
   const screen = await render(<TestForm runs={runs} />);
@@ -71,21 +74,26 @@ const renderSelected = async (runs: readonly TextRun[], start: number, length: n
   const button = (name: string): Locator => screen.getByRole("button", { name, exact: true });
   const address = screen.getByRole("textbox", { name: "Link address" });
   await userEvent.click(area);
-  await userEvent.keyboard(`{Home}${"{ArrowRight}".repeat(start)}`);
+  await userEvent.keyboard(`{End}${left(runs.map(({ text }) => text).join("").length - start - length)}`);
   if (length > 0) {
-    await userEvent.keyboard(`{Shift>}${"{ArrowRight}".repeat(length)}{/Shift}`);
+    await userEvent.keyboard(`{Shift>}${left(length)}{/Shift}`);
   }
   const open = async (): Promise<void> => {
     await userEvent.click(button("Link"));
     await expect.element(address).toHaveFocus();
   };
-  return { screen, area, button, address, open };
+  const setLink = async (typed: string): Promise<void> => {
+    await open();
+    await userEvent.fill(address, typed);
+    await userEvent.click(button("Set the link"));
+  };
+  return { screen, area, button, address, open, setLink };
 };
 
 const selectedText = (): string => window.getSelection()?.toString() ?? "";
 
 test("opens with the address of the link the cursor is in", async () => {
-  const { screen, address, open, button } = await renderSelected([plainRun("See "), linkRun("the work")], 6, 0);
+  const { screen, address, button, open } = await renderSelected([plainRun("See "), linkRun("the work")], 6, 0);
 
   await open();
 
@@ -96,7 +104,7 @@ test("opens with the address of the link the cursor is in", async () => {
 });
 
 test("opens with an empty field for words outside a link", async () => {
-  const { address, open, button } = await renderSelected([plainRun("See the work")], 4, 8);
+  const { address, button, open } = await renderSelected([plainRun("See the work")], 4, 8);
 
   await open();
 
@@ -127,11 +135,8 @@ test("is available and has no description with words selected", async () => {
 });
 
 test("sets the link on the selected words", async () => {
-  const { area, address, button, open } = await renderSelected([plainRun("See the work now")], 4, 8);
-  await open();
-  await userEvent.fill(address, workAddress);
-
-  await userEvent.click(button("Set the link"));
+  const { area, address, setLink } = await renderSelected([plainRun("See the work now")], 4, 8);
+  await setLink(workAddress);
 
   expect(onChange).toHaveBeenLastCalledWith([plainRun("See "), linkRun("the work"), plainRun(" now")]);
   await expect.element(area).toHaveFocus();
@@ -141,21 +146,15 @@ test("sets the link on the selected words", async () => {
 });
 
 test("leaves the blanks around the selected words out of the link", async () => {
-  const { address, button, open } = await renderSelected([plainRun("See the work now")], 3, 10);
-  await open();
-  await userEvent.fill(address, workAddress);
-
-  await userEvent.click(button("Set the link"));
+  const { setLink } = await renderSelected([plainRun("See the work now")], 3, 10);
+  await setLink(workAddress);
 
   expect(onChange).toHaveBeenLastCalledWith([plainRun("See "), linkRun("the work"), plainRun(" now")]);
 });
 
 test("keeps bold words bold inside a link", async () => {
-  const { address, button, open } = await renderSelected([plainRun("See "), boldRun("the work")], 4, 8);
-  await open();
-  await userEvent.fill(address, "mailto:ana@example.test");
-
-  await userEvent.click(button("Set the link"));
+  const { setLink } = await renderSelected([plainRun("See "), boldRun("the work")], 4, 8);
+  await setLink("mailto:ana@example.test");
 
   const link = { text: "the work", isBold: true, link: "mailto:ana@example.test" };
   expect(onChange).toHaveBeenLastCalledWith([plainRun("See "), link]);
@@ -166,11 +165,11 @@ test("puts the link on the words that were selected when the part opened", async
   await open();
   await userEvent.fill(address, workAddress);
   await userEvent.click(area);
-  await userEvent.keyboard("{Home}Now: ");
+  await userEvent.keyboard(`{End}${left(9)} now`);
 
   await userEvent.click(button("Set the link"));
 
-  expect(onChange).toHaveBeenLastCalledWith([plainRun("Now: See "), linkRun("the work")]);
+  expect(onChange).toHaveBeenLastCalledWith([plainRun("See now "), linkRun("the work")]);
 });
 
 test("changes nothing when the words of the link were deleted meanwhile", async () => {
@@ -183,16 +182,13 @@ test("changes nothing when the words of the link were deleted meanwhile", async 
 
   await userEvent.click(button("Set the link"));
 
-  expect(onChange).not.toHaveBeenCalled();
   await expect.element(address).not.toBeInTheDocument();
+  expect(onChange).not.toHaveBeenCalled();
 });
 
 test("changes the whole link when a part of it is selected", async () => {
-  const { address, button, open } = await renderSelected([plainRun("See "), linkRun("the work")], 4, 3);
-  await open();
-  await userEvent.fill(address, "https://example.test/other");
-
-  await userEvent.click(button("Set the link"));
+  const { setLink } = await renderSelected([plainRun("See "), linkRun("the work")], 4, 3);
+  await setLink("https://example.test/other");
 
   expect(onChange).toHaveBeenLastCalledWith([plainRun("See "), linkRun("the work", "https://example.test/other")]);
 });
@@ -202,7 +198,7 @@ test("starts again for other words when Link is pressed while the part is open",
   await open();
   await userEvent.fill(address, "typed");
   await userEvent.click(area);
-  await userEvent.keyboard("{Home}{Shift>}{ArrowRight}{ArrowRight}{ArrowRight}{/Shift}");
+  await userEvent.keyboard(`{End}${left(9)}{Shift>}${left(3)}{/Shift}`);
 
   await open();
   await expect.element(address).toHaveValue("");
@@ -218,11 +214,8 @@ test.each([
   ["http://example.test", "http://example.test"],
   ["mailto:ana@example.test", "mailto:ana@example.test"],
 ])("adds https:// to an address without a scheme: %s", async (typed, link) => {
-  const { address, button, open } = await renderSelected([plainRun("work")], 0, 4);
-  await open();
-  await userEvent.fill(address, typed);
-
-  await userEvent.click(button("Set the link"));
+  const { setLink } = await renderSelected([plainRun("work")], 0, 4);
+  await setLink(typed);
 
   expect(onChange).toHaveBeenLastCalledWith([linkRun("work", link)]);
 });
@@ -235,11 +228,8 @@ test.each([
   ["with a blank", "example.test/a b", invalidError],
   ["too long with its scheme", `example.test/${"w".repeat(980)}`, tooLongError],
 ])("shows the error of a wrong, an empty and a too long address and stays open: %s", async (_name, typed, error) => {
-  const { screen, address, button, open } = await renderSelected([plainRun("work")], 0, 4);
-  await open();
-  await userEvent.fill(address, typed);
-
-  await userEvent.click(button("Set the link"));
+  const { screen, address, setLink } = await renderSelected([plainRun("work")], 0, 4);
+  await setLink(typed);
 
   await expect.element(address).toHaveAttribute("aria-invalid", "true");
   await expect.element(address).toHaveFocus();
@@ -250,11 +240,8 @@ test.each([
 
 test("takes an address of 1,000 characters", async () => {
   const longest = `https://example.test/${"w".repeat(979)}`;
-  const { address, button, open } = await renderSelected([plainRun("work")], 0, 4);
-  await open();
-  await userEvent.fill(address, longest);
-
-  await userEvent.click(button("Set the link"));
+  const { setLink } = await renderSelected([plainRun("work")], 0, 4);
+  await setLink(longest);
 
   expect(longest).toHaveLength(1000);
   expect(onChange).toHaveBeenLastCalledWith([linkRun("work", longest)]);

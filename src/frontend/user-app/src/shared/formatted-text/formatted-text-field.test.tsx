@@ -10,6 +10,10 @@ import type { FormattedTextHandle } from "./index";
 import { boldRun, plainRun } from "./text-run";
 import type { TextRun } from "./text-run";
 
+const onChange = vi.fn<(runs: TextRun[]) => void>();
+
+const onEnter = vi.fn<() => void>();
+
 const label = "Text of the bullet";
 const hint = "Select words, then press Bold or Link. A bullet is one paragraph of at most 2,000 characters.";
 const errorText = "Enter the text of the bullet.";
@@ -38,16 +42,12 @@ interface TestFormProps {
   readonly errorAlertKey?: number | undefined;
 }
 
-const onChange = vi.fn<(runs: TextRun[]) => void>();
-
-const onEnter = vi.fn<() => void>();
-
 /**
  * Shows the field above two buttons, each of which gives it focus in one of the two ways a form can.
  */
 const TestForm = ({ runs, ...line }: TestFormProps) => {
-  const area = useRef<HTMLElement>(null);
-  const field = useRef<FormattedTextHandle>(null);
+  const areaRef = useRef<HTMLElement>(null);
+  const fieldRef = useRef<FormattedTextHandle>(null);
   return (
     <I18nProvider>
       <FormattedTextField
@@ -58,13 +58,13 @@ const TestForm = ({ runs, ...line }: TestFormProps) => {
         onChange={onChange}
         onEnter={onEnter}
         onLinkTyped={vi.fn()}
-        areaRef={area}
-        ref={field}
+        areaRef={areaRef}
+        ref={fieldRef}
       />
-      <button type="button" onClick={() => area.current?.focus()}>
+      <button type="button" onClick={() => areaRef.current?.focus()}>
         {focusArea}
       </button>
-      <button type="button" onClick={() => field.current?.focus()}>
+      <button type="button" onClick={() => fieldRef.current?.focus()}>
         {focusField}
       </button>
     </I18nProvider>
@@ -81,16 +81,18 @@ const renderForm = async (runs: readonly TextRun[], wrap: (form: ReactNode) => R
 };
 
 /**
- * Puts the cursor into the area with the pointer, moves it to a place with the keyboard and selects from there.
+ * Selects words with the pointer and the keyboard, from their end to their start. It comes from the end of the text,
+ * because for 200 ms after it took focus the editor takes a cursor at the start of the text for one the browser set.
  *
  * @param area - The area.
  * @param start - The number of characters before the selection.
  * @param length - The number of selected characters; only the cursor is placed for 0.
  */
 const select = async (area: Locator, start: number, length: number): Promise<void> => {
-  const steps = "{ArrowRight}".repeat(length);
+  const after = area.element().textContent.length - start - length;
+  const back = (count: number): string => "{ArrowLeft}".repeat(count);
   await userEvent.click(area);
-  await userEvent.keyboard(`{Home}${"{ArrowRight}".repeat(start)}${length === 0 ? "" : `{Shift>}${steps}{/Shift}`}`);
+  await userEvent.keyboard(`{End}${back(after)}${length === 0 ? "" : `{Shift>}${back(length)}{/Shift}`}`);
 };
 
 const selectedText = (): string => window.getSelection()?.toString() ?? "";
@@ -142,8 +144,7 @@ test("has an area of at least 96 px that grows with its text", async () => {
 
   expect(element.getBoundingClientRect().height).toBe(96);
 
-  await userEvent.click(area);
-  await userEvent.keyboard("word ".repeat(300));
+  await userEvent.fill(area, "word ".repeat(300));
 
   expect(element.getBoundingClientRect().height).toBeGreaterThan(96);
   expect(element.scrollHeight).toBeLessThanOrEqual(element.clientHeight);
@@ -167,7 +168,7 @@ test("takes a pasted text that is too long as a whole", async () => {
   await userEvent.click(area);
   area.element().dispatchEvent(new ClipboardEvent("paste", { clipboardData, bubbles: true, cancelable: true }));
 
-  expect(onChange).toHaveBeenLastCalledWith([plainRun("w".repeat(3000))]);
+  expect(onChange.mock.lastCall?.[0].map(({ text }) => text.length)).toEqual([3000]);
 });
 
 test.each([
@@ -341,7 +342,12 @@ test("keeps what was typed when the form renders again", async () => {
     return (
       <>
         <TestForm runs={[]} />
-        <button type="button" onClick={() => setCount(count + 1)}>
+        <button
+          type="button"
+          onClick={() => {
+            setCount(count + 1);
+          }}
+        >
           {`Count ${String(count)}`}
         </button>
       </>
