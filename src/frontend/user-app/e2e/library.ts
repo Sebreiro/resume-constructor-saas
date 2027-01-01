@@ -189,3 +189,119 @@ export const saveForm = async (page: Page): Promise<void> => {
 
   await expect(page.getByRole("main").getByRole("form")).toHaveCount(0);
 };
+
+/**
+ * The three stops of the field of a bullet, in the order of the Tab key.
+ */
+export const bulletField = {
+  bold: { landmark: "main", role: "button", name: "Bold" },
+  link: { landmark: "main", role: "button", name: "Link" },
+  area: { landmark: "main", role: "textbox", name: "Text of the bullet" },
+} as const satisfies Readonly<Record<string, FocusStop>>;
+
+/**
+ * Finds the area in which the text of a bullet is written.
+ *
+ * @param page - The page of the test, with the form of a bullet open.
+ * @returns The area.
+ */
+export const bulletArea = (page: Page): Locator =>
+  page.getByRole("main").getByRole("textbox", { name: bulletField.area.name, exact: true });
+
+/**
+ * Finds the bullets of the work experience.
+ *
+ * @param page - The page of the test.
+ * @returns The list items.
+ */
+export const bulletsOf = (page: Page): Locator => partOf(page, libraryTexts.work).getByRole("listitem");
+
+/**
+ * Opens the form of a new bullet with the keyboard. It ends when the area has focus.
+ *
+ * @param page - The page of the test.
+ * @param title - The title of the role.
+ */
+export const openNewBullet = async (page: Page, title: string): Promise<void> => {
+  await itemNamed(page, title).button(libraryTexts.addBullet).press("Enter");
+
+  await expectFocusOn(page, bulletField.area);
+};
+
+/**
+ * Adds a bullet of plain text with the keyboard. It ends when the bullet is saved and the add button has focus again.
+ *
+ * @param page - The page of the test.
+ * @param title - The title of the role.
+ * @param text - What is typed.
+ */
+export const addBullet = async (page: Page, title: string, text: string): Promise<void> => {
+  await openNewBullet(page, title);
+  await page.keyboard.type(text);
+  await saveForm(page);
+
+  await expectFocusOn(page, { landmark: "main", role: "button", name: `${libraryTexts.addBullet} ${title}` });
+};
+
+/**
+ * Selects characters with the keyboard, from the end of the text to its start.
+ *
+ * @param page - The page of the test. Keyboard focus is in the text of a bullet, which is one line long.
+ * @param after - How many characters stand after the selection.
+ * @param length - How many characters are selected.
+ */
+export const selectBack = async ({ keyboard }: Page, after: number, length: number): Promise<void> => {
+  await keyboard.press("End");
+  for (let left = after; left > 0; left -= 1) {
+    await keyboard.press("ArrowLeft");
+  }
+  for (let left = length; left > 0; left -= 1) {
+    await keyboard.press("Shift+ArrowLeft");
+  }
+};
+
+/**
+ * Presses a key of the editor together with its command key, which is Cmd on a Mac and Ctrl everywhere else. The editor
+ * asks the browser for its platform, and a browser of a test may call itself a Mac on another system, so the test asks
+ * the same.
+ *
+ * @param page - The page of the test. Keyboard focus is in the text of a bullet.
+ * @param key - The key, such as "b" for bold.
+ */
+export const pressCommand = async (page: Page, key: string): Promise<void> => {
+  const isMac = await page.evaluate(() => navigator.platform.startsWith("Mac"));
+
+  await page.keyboard.press(`${isMac ? "Meta" : "Control"}+${key}`);
+};
+
+/**
+ * What a person reads in a formatted text: its words, which of them are bold, and where its links lead.
+ */
+export interface ReadText {
+  /** The whole text. */
+  readonly text: string;
+
+  /** The bold parts, in order. */
+  readonly bold: readonly string[];
+
+  /** The text and the address of each link, in order. */
+  readonly links: readonly (readonly [text: string, address: string])[];
+}
+
+/**
+ * Sees that an element shows one formatted text, a stored bullet or the area it is written in, whatever its markup is.
+ * The text is compared as it is, with every blank.
+ *
+ * @param paragraph - The element that holds the text and nothing else.
+ * @param expected - The words, the bold parts and the links.
+ */
+export const expectText = async (paragraph: Locator, expected: ReadText): Promise<void> => {
+  const read = (): Promise<ReadText> =>
+    paragraph.evaluate((element) => ({
+      text: element.textContent,
+      bold: [...element.querySelectorAll("strong")].map(({ textContent }) => textContent),
+      links: [...element.querySelectorAll("a")].map((link) => [link.textContent, link.getAttribute("href") ?? ""]),
+    }));
+
+  await expect.poll(read, `the text "${expected.text}"`).toEqual(expected);
+};
