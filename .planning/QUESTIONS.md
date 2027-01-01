@@ -94,6 +94,8 @@ How to read an entry:
 | 76 | 3 | decision | A second sign-up for an unverified address inside the mail interval removes the password and ends the first link, while no new e-mail goes out, so the first e-mail's link stops working until the visitor asks for the e-mail again. Accepted? | Yes: the other choice lets somebody who signed up first keep their password on the account | medium |
 | 77 | 34 | check | Google's pages read for this phase do not say whether PKCE is enforced for a web-server client, nor which of the two forms of `iss` the real tokens carry. Both forms are accepted and PKCE is always sent; the first run against the real Google client has to prove it | Both handled in code; unproved until a real client exists | small |
 | 78 | 3 | decision | When the identity provider cannot be reached, what does the start of a Google sign-in answer? | `503` as a problem body without a code; the page shows the general failed text | small |
+| 79 | 3 | decision | A password reset ends every session and sets a new password, but a Google account that was linked before the reset still opens the account, also when somebody else linked it. Should a reset remove the link, or should the page that confirms a reset point to "Ways to sign in"? | The link stays; the owner of the account disconnects it under "Ways to sign in" | medium |
+| 80 | 34 | deployment | The access log of a proxy in front of the product would hold the query of the Google callback, with its code and state value. The product's own log rule cannot prevent that. | The deployment document tells to log no query of `/api/account/google/callback` | small |
 
 ## Answered
 
