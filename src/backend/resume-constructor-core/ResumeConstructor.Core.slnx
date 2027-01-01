@@ -8,6 +8,8 @@
   <Project Path="ResumeConstructor.Core.DAL/ResumeConstructor.Core.DAL.csproj" />
   <Project Path="ResumeConstructor.Core.DAL.Abstractions/ResumeConstructor.Core.DAL.Abstractions.csproj" />
   <Project Path="ResumeConstructor.Core.Integration.Abstractions/ResumeConstructor.Core.Integration.Abstractions.csproj" />
+  <Project Path="ResumeConstructor.Core.Integration.Google/ResumeConstructor.Core.Integration.Google.csproj" />
+  <Project Path="ResumeConstructor.Core.Integration.GoogleStandIn/ResumeConstructor.Core.Integration.GoogleStandIn.csproj" />
   <Project Path="ResumeConstructor.Core.Integration.MailCatcher/ResumeConstructor.Core.Integration.MailCatcher.csproj" />
   <Project Path="ResumeConstructor.Core.IntegrationTests/ResumeConstructor.Core.IntegrationTests.csproj" />
   <Project Path="packages/Sebreiro.CodeRules.Analyzers/Sebreiro.CodeRules.Analyzers.csproj" />

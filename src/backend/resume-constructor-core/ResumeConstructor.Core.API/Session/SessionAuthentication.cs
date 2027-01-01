@@ -46,7 +46,7 @@ internal static class SessionAuthentication
 
     /// <summary>
     /// Reads the id of the account from the principal of a request. It is the one place that reads it: every
-    /// handler that needs the account of a request asks here.
+    /// handler that needs the account of a request asks here or through <see cref="TryGetSession"/>.
     /// </summary>
     /// <param name="principal">The principal of the request.</param>
     /// <param name="accountId">The id of the account when the method answers true.</param>
@@ -62,6 +62,25 @@ internal static class SessionAuthentication
                         input: principal.FindFirst(type: AccountIdClaim)?.Value,
                         format: AccountIdFormat,
                         result: out accountId);
+    }
+
+    /// <summary>
+    /// Reads the id of the account and the security stamp from the principal of a request. Every handler that
+    /// changes a way in asks here and passes the stamp on, so the change is stored only while the stamp is the
+    /// one of the account.
+    /// </summary>
+    /// <param name="principal">The principal of the request.</param>
+    /// <param name="accountId">The id of the account when the method answers true.</param>
+    /// <param name="securityStamp">The security stamp of the session when the method answers true.</param>
+    /// <returns>
+    /// True when <see cref="TryGetAccountId"/> is true and the principal holds the claim
+    /// <see cref="StampClaim"/>.
+    /// </returns>
+    internal static bool TryGetSession(ClaimsPrincipal principal, out Guid accountId, out string securityStamp)
+    {
+        string? stamp = principal.FindFirst(type: StampClaim)?.Value;
+        securityStamp = stamp ?? string.Empty;
+        return TryGetAccountId(principal: principal, accountId: out accountId) && stamp is not null;
     }
 
     private const string AccountIdFormat = "D";

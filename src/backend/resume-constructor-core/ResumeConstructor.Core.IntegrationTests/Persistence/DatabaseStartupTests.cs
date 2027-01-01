@@ -5,7 +5,6 @@ using System.IO;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -190,27 +189,22 @@ public sealed class DatabaseStartupTests
     }
 
     /// <summary>
-    /// In the Development environment the settings of the host name the database file of the local run. From the
-    /// project folder of the host, which is the content root of <c>dotnet run</c>, the path is the file
-    /// <c>.local/data/resume-constructor.db</c> under the repository root. The builder is never built, so no
-    /// host starts and no file is made.
+    /// In the Development environment the settings of the host name the database file of the local run. From
+    /// the project folder of the host, which is the content root of <c>dotnet run</c>, the path is the file
+    /// <c>.local/data/resume-constructor.db</c> under the repository root. The files are read without the
+    /// environment variables of the machine and without building a host, so no host starts and no file is made.
     /// </summary>
     [Fact]
     public void CreateBuilder_Development_NamesTheLocalDatabaseFile()
     {
-        WebApplicationBuilder builder = WebApplication.CreateBuilder(options: new WebApplicationOptions
-        {
-            EnvironmentName = Environments.Development,
-            ContentRootPath = RepositoryRoot.PathOf(relativePath: HostProjectPath),
-        });
-        using ConfigurationManager configuration = builder.Configuration;
+        using ConfigurationManager configuration = HostSettingsFiles.Read(environment: Environments.Development);
 
         string? configuredPath = configuration[key: "Database:Path"];
 
         configuredPath.ShouldNotBeNull();
         var file = DatabaseFile.Resolve(
                 configuredPath: configuredPath,
-                contentRootPath: builder.Environment.ContentRootPath);
+                contentRootPath: RepositoryRoot.PathOf(relativePath: HostSettingsFiles.HostProjectPath));
         file.FullPath.ShouldBe(expected: RepositoryRoot.PathOf(relativePath: LocalDatabasePath));
     }
 
@@ -239,7 +233,6 @@ public sealed class DatabaseStartupTests
     }
 
     private const string DalNamespace = "ResumeConstructor.Core.DAL";
-    private const string HostProjectPath = "src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot";
     private const string LocalDatabasePath = ".local/data/resume-constructor.db";
     private const int DatabaseUnavailableEventId = 2000;
 

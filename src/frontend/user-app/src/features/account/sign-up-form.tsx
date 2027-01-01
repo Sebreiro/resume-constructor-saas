@@ -1,13 +1,16 @@
 import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
-import type { RefObject } from "react";
+import type { RefObject, SubmitEventHandler } from "react";
 import { useSignUp } from "@/api";
 import { RichText, useTranslation } from "@/shared/i18n";
 import { documentVersions } from "@/shared/legal";
-import { CheckboxField, FormMessage, PasswordField, PrimaryButton, TextLink, textLinkClassName } from "@/shared/ui";
+import { CheckboxField, FormMessage, PrimaryButton, textLinkClassName } from "@/shared/ui";
 import styles from "./account-pages.module.css";
+import { ConsentLabel } from "./consent-label";
 import { EmailField } from "./email-field";
-import { checkConsent, checkEmail, checkNewPassword, passwordMinLength } from "./field-checks";
+import { checkConsent, checkEmail, checkNewPassword } from "./field-checks";
+import { GoogleBlock } from "./google-block";
+import { NewPasswordField } from "./new-password-field";
 import ownStyles from "./sign-up-screen.module.css";
 import { useErrorLines } from "./use-error-lines";
 import type { ErrorLines, FieldErrorsOf } from "./use-error-lines";
@@ -120,21 +123,7 @@ const useSignUpRequest = () => {
 };
 
 /**
- * The label of the consent box: the sentence with a link to each document. Each link opens a new tab, so the form
- * keeps what was typed, and a click on a link follows it without ticking the box.
- *
- * @returns The sentence with its two links.
- */
-const ConsentLabel = () => (
-  <RichText
-    ns="account"
-    i18nKey="signUp.consent"
-    marks={{ terms: <TextLink href="/terms" newTab />, privacy: <TextLink href="/privacy" newTab /> }}
-  />
-);
-
-/**
- * The line under the form message, for a visitor who has an account: a sentence with a link to the sign-in page,
+ * The line under the Google block, for a visitor who has an account: a sentence with a link to the sign-in page,
  * which stays in the tab.
  *
  * @returns The line.
@@ -197,13 +186,9 @@ const SignUpFields = ({ values, lineOf, emailRef, passwordRef, consentRef, onCha
             onChange("email", event.target.value);
           }}
         />
-        <PasswordField
+        <NewPasswordField
           ref={passwordRef}
           label={t("field.password")}
-          showLabel={t("field.showPassword")}
-          hint={t("field.passwordHint", { min: passwordMinLength })}
-          autoComplete="new-password"
-          required
           value={values.password}
           {...lineOf("password")}
           onChange={(event) => {
@@ -229,24 +214,20 @@ const SignUpFields = ({ values, lineOf, emailRef, passwordRef, consentRef, onCha
 };
 
 /**
- * The form of the sign-up page: the e-mail address, the password, the consent box, the submit button, the form
- * message, and the line with the link to the sign-in page.
+ * The state and the actions of the sign-up form: what the three fields hold, their error lines, the request, and the
+ * handlers of the form.
  *
- * A submit, by Enter in a field or by the button, runs the browser's checks. A failed check sends nothing, removes
- * the old message, marks each failed field with its error line and moves focus to the first of them. So no request
- * is sent while the consent box is not ticked. When every check passes, the form sends the address without the
- * blanks around it, the password as it was typed, the acceptance, the two version names of the app's documents and
- * the interface language. While the request runs the form is marked with `aria-busy` and the button with
- * `aria-disabled`, so focus stays on it, a second submit sends nothing, and the fields stay editable. After it,
- * `onSent` is called when it went well; a field error of the server shows on its field, with focus on the first;
- * every other problem shows in the form message. The fields keep what was typed after every failure, and no
- * message holds the password.
+ * A submit runs the browser's checks. A failed check sends nothing, removes the old message, marks each failed field
+ * with its error line and moves focus to the first of them. When every check passes, the request is sent; after it,
+ * `onSent` is called when it went well, and a field error of the server shows on its field. A submit while the
+ * other request of the page runs, which is the start of a trip to Google, does nothing.
  *
  * @param props - The address and the consent the form holds at first, and the callback of a request that went well.
- * @returns The form.
+ * @param isOtherSending - Whether the other request of the page runs.
+ * @returns The values, `lineOf` for the error line of a field, the refs of the inputs, the request's state and
+ * message, and the handlers of the form.
  */
-export const SignUpForm = ({ initialAddress, initialConsent, onSent }: SignUpFormProps) => {
-  const { t } = useTranslation("account");
+const useSignUpForm = ({ initialAddress, initialConsent, onSent }: SignUpFormProps, isOtherSending: boolean) => {
   const { sendValues, isSending, message, submit } = useSignUpRequest();
   const [values, setValues] = useState<SignUpValues>({
     email: initialAddress,
@@ -263,7 +244,11 @@ export const SignUpForm = ({ initialAddress, initialConsent, onSent }: SignUpFor
     }
   };
 
-  const submitForm = (): void => {
+  const submitForm: SubmitEventHandler<HTMLFormElement> = (event) => {
+    event.preventDefault();
+    if (isOtherSending) {
+      return;
+    }
     submit(
       () => show(checkValues(values)),
       () => {
@@ -277,22 +262,50 @@ export const SignUpForm = ({ initialAddress, initialConsent, onSent }: SignUpFor
     hide(field);
   };
 
+  return { values, lineOf, inputRefs, isSending, message, submitForm, change };
+};
+
+/**
+ * The form view of the sign-up page: the form with the e-mail address, the password, the consent box, the submit
+ * button and the form message, and under the form the Google block and the line with the link to the sign-in page.
+ *
+ * A submit, by Enter in a field or by the button, runs the browser's checks. A failed check sends nothing, removes
+ * the old message, marks each failed field with its error line and moves focus to the first of them. So no request
+ * is sent while the consent box is not ticked. When every check passes, the form sends the address without the
+ * blanks around it, the password as it was typed, the acceptance, the two version names of the app's documents and
+ * the interface language. While the request runs the form is marked with `aria-busy` and the button with
+ * `aria-disabled`, so focus stays on it, a second submit sends nothing, and the fields stay editable. After it,
+ * `onSent` is called when it went well; a field error of the server shows on its field, with focus on the first;
+ * every other problem shows in the form message. The fields keep what was typed after every failure, and no
+ * message holds the password.
+ *
+ * The page sends one request at a time. While the start of a trip to Google runs, the submit button is marked with
+ * `aria-disabled` and a submit sends nothing, and while the request of the form runs the Google button waits. Enter
+ * in a field submits the form and never presses the Google button. The consent box belongs to the form only: the
+ * Google button works whether it is ticked or not, because a sign-up with Google asks for the acceptance on a page
+ * of its own. Each message belongs to its own button.
+ *
+ * @param props - The address and the consent the form holds at first, and the callback of a request that went well.
+ * @returns The form, the Google block and the line.
+ */
+export const SignUpForm = (props: SignUpFormProps) => {
+  const { t } = useTranslation("account");
+  const [isGoogleSending, setIsGoogleSending] = useState(false);
+  const { values, lineOf, inputRefs, isSending, message, submitForm, change } = useSignUpForm(props, isGoogleSending);
+
   return (
-    <form
-      className={styles["form"]}
-      noValidate
-      aria-busy={isSending}
-      onSubmit={(event) => {
-        event.preventDefault();
-        submitForm();
-      }}
-    >
-      <SignUpFields values={values} lineOf={lineOf} {...inputRefs} onChange={change} />
-      <PrimaryButton type="submit" className={styles["submit"]} aria-disabled={isSending}>
-        {t("signUp.submit")}
-      </PrimaryButton>
-      <FormMessage {...message} />
+    <>
+      <form className={styles["form"]} noValidate aria-busy={isSending} onSubmit={submitForm}>
+        <SignUpFields values={values} lineOf={lineOf} {...inputRefs} onChange={change} />
+        <PrimaryButton type="submit" className={styles["submit"]} aria-disabled={isSending || isGoogleSending}>
+          {t("signUp.submit")}
+        </PrimaryButton>
+        <FormMessage {...message} />
+      </form>
+      <div className={styles["links"]}>
+        <GoogleBlock page="signUp" isOtherSending={isSending} onSendingChange={setIsGoogleSending} />
+      </div>
       <SignInLine />
-    </form>
+    </>
   );
 };

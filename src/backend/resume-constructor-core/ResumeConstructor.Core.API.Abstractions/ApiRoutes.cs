@@ -54,4 +54,52 @@ public static class ApiRoutes
 
     /// <summary>The route of the endpoint that changes the interface language of the signed-in account.</summary>
     public const string AccountLanguage = "/api/account/language";
+
+    /// <summary>
+    /// The route of the endpoint that starts a sign-in with Google: it answers the address of the identity
+    /// provider the browser goes to.
+    /// </summary>
+    public const string AccountGoogleStart = "/api/account/google/start";
+
+    /// <summary>
+    /// The route of the callback of a sign-in with Google, the address the identity provider sends the browser
+    /// back to. The redirect address that is registered at the provider is the public address of the app
+    /// followed by this route.
+    /// </summary>
+    public const string AccountGoogleCallback = "/api/account/google/callback";
+
+    /// <summary>
+    /// The route of the endpoint that tells whose sign-up with Google is pending in the browser that asks: the
+    /// e-mail address Google reported, or that there is none.
+    /// </summary>
+    public const string AccountGooglePendingSignUp = "/api/account/google/pending-sign-up";
+
+    /// <summary>
+    /// The route of the endpoint that finishes a sign-up with Google: it makes the account when the visitor
+    /// accepts the terms of service and the privacy policy.
+    /// </summary>
+    public const string AccountGoogleSignUp = "/api/account/google/sign-up";
+
+    /// <summary>
+    /// The route of the endpoint that tells which ways to sign in the signed-in account has: a password, a
+    /// Google link, or both.
+    /// </summary>
+    public const string AccountSignInMethods = "/api/account/sign-in-methods";
+
+    /// <summary>
+    /// The route of the endpoint that gives a password to the signed-in account, which has none.
+    /// </summary>
+    public const string AccountSetPassword = "/api/account/set-password";
+
+    /// <summary>
+    /// The route of the endpoint that removes the password of the signed-in account, which keeps another way to
+    /// sign in.
+    /// </summary>
+    public const string AccountRemovePassword = "/api/account/remove-password";
+
+    /// <summary>
+    /// The route of the endpoint that disconnects the Google account of the signed-in account, which keeps its
+    /// password as the way to sign in.
+    /// </summary>
+    public const string AccountGoogleUnlink = "/api/account/google/unlink";
 }

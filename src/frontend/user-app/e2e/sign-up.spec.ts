@@ -27,7 +27,10 @@ const english = {
   submit: "Create account",
   signUpTitle: "Create your account",
   inboxTitle: "Check your inbox",
-  verified: "Your e-mail address is verified. You can sign in now.",
+  verified: [
+    "Your e-mail address is verified. You can sign in now.",
+    "If a second e-mail from us has arrived, open its link first to set your password.",
+  ].join(" "),
   notVerified:
     "This e-mail address is not verified yet. Open the link in the e-mail we sent you, or send the e-mail again.",
   sendAgain: "Send the e-mail again",
@@ -35,7 +38,6 @@ const english = {
     "Done. If the address still needs verifying, a new e-mail is on its way. E-mails are sent at most once a minute.",
   accountTitle: "Your account",
   draftNote: "This text is a draft. It is not the final legal text, and it will be replaced before the public launch.",
-  versionLine: "Version 2026-12-draft",
 } as const;
 
 const spanish = {
@@ -51,8 +53,8 @@ const spanish = {
 } as const;
 
 const legalDocuments = [
-  { name: "Terms of Service", path: "/terms" },
-  { name: "Privacy Policy", path: "/privacy" },
+  { name: "Terms of Service", path: "/terms", versionLine: "Version 2026-12-draft" },
+  { name: "Privacy Policy", path: "/privacy", versionLine: "Version 2026-12-draft-2" },
 ] as const;
 
 const inboxText = (address: string): string => `We sent an e-mail to ${address}. Open the link in it to continue.`;
@@ -97,7 +99,7 @@ test("both documents open from the sign-up form in a new tab", async ({ page }) 
     await expect(tab).toHaveURL(legalDocument.path);
     await expect(titleOf(tab)).toHaveText(legalDocument.name);
     await expect(tab.getByRole("note")).toHaveText(english.draftNote);
-    await expect(tab.getByText(english.versionLine, { exact: true })).toBeVisible();
+    await expect(tab.getByText(legalDocument.versionLine, { exact: true })).toBeVisible();
     await tab.close();
   }
 
@@ -151,7 +153,7 @@ test("before the verification, sign-in says the address is not verified and can 
 
   await page.getByRole("button", { name: english.sendAgain, exact: true }).click();
 
-  await expect(statusOf(page)).toHaveText(english.sentAgain);
+  await expect(page.getByRole("main").getByText(english.sentAgain, { exact: true })).toBeVisible();
   const second = await openMailLink(page, address, mailSubjects.verifyEmail, { newerThan: first.fileName });
   expect(second.fileName > first.fileName).toBe(true);
   await expect(statusOf(page)).toHaveText(english.verified);

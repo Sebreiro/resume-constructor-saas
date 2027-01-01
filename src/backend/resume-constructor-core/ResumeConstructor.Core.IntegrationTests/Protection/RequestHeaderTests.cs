@@ -114,11 +114,12 @@ public sealed class RequestHeaderTests
                 testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: logs));
         using HttpClient client = CreateClientWithoutTheHeader(factory: factory);
         using HttpRequestMessage request = SignUpRequest();
+        logs.ForgetTheStart();
 
         Answer answer = await SendAsync(client: client, request: request);
 
         answer.StatusCode.ShouldBe(expected: HttpStatusCode.BadRequest);
-        CapturedLogEntry line = logs.InCategory(category: RequestLogCategory).ShouldHaveSingleItem();
+        CapturedLogEntry line = logs.RequestLines().ShouldHaveSingleItem();
         line.Value(name: "StatusCode").ShouldBe(expected: "400");
         line.Value(name: "Method").ShouldBe(expected: "POST");
         line.Value(name: "Path").ShouldBe(expected: ApiRoutes.AccountSignUp);
@@ -199,7 +200,6 @@ public sealed class RequestHeaderTests
     }
 
     private const string ProblemMediaType = "application/problem+json";
-    private const string RequestLogCategory = "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware";
     private const string ApiPrefix = "/api/";
     private const string PathWithoutARoute = "/api/no-such-route";
     private const string AnotherHeaderValue = "2";

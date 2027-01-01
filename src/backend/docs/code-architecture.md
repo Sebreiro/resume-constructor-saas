@@ -7,8 +7,11 @@ what enforces it; the rules that no tool checks are listed once more under [Revi
 
 A project is created by the first feature that needs it, with its `docs/README.md`. Today the solution holds the
 host, the HTTP layer, the application layer, the data access layer and the integrations, each layer with its
-abstractions project. The first integration project is the local mail catcher, `Integration.MailCatcher`; the
-adapter of a later vendor is a project of its own with the same rule. The domain project does not exist yet.
+abstractions project. The integration projects are the local mail catcher, `Integration.MailCatcher`, the
+client of the identity provider, `Integration.Google`, and the identity provider of local runs and tests,
+`Integration.GoogleStandIn`; the adapter of a later vendor is a project of its own with the same rule. Like
+every implementation project, an integration project is referenced only by CompositionRoot and the test
+projects. The domain project does not exist yet.
 
 | Project | May reference |
 |---------|---------------|
@@ -22,6 +25,8 @@ adapter of a later vendor is a project of its own with the same rule. The domain
 | `ResumeConstructor.Core.DAL.Abstractions` | `Domain` |
 | `ResumeConstructor.Core.Integration.Abstractions` | Nothing |
 | `ResumeConstructor.Core.Integration.MailCatcher` | `Integration.Abstractions` |
+| `ResumeConstructor.Core.Integration.Google` | `Integration.Abstractions` |
+| `ResumeConstructor.Core.Integration.GoogleStandIn` | `Integration.Abstractions` |
 | `ResumeConstructor.Core.Integration.<Vendor>`, each later adapter | `Integration.Abstractions` |
 | `ResumeConstructor.Core.IntegrationTests` | CompositionRoot and any other product project |
 | `ResumeConstructor.Core.ArchitectureTests` | Any product project it inspects |
@@ -80,10 +85,11 @@ into the compiler and adds no assembly reference, so no project lists it.
   derives from the user type of ASP.NET Core Identity and so has public setters; it is `internal`, and
   [0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records why. An
   options class has private setters and is bound with `BindNonPublicProperties`, and its validator runs when the
-  host starts, so a host with a missing or wrong setting does not start. `SessionOptions` and `RateLimitOptions`
-  in API, `AccountOptions`, `DocumentOptions`, `MailOptions` and `PublicAddressOptions` in Application,
-  `AccountStoreOptions` in DAL and `MailCatcherOptions` in the mail catcher are the classes that are bound
-  from the settings; the
+  host starts, so a host with a missing or wrong setting does not start. `SessionOptions`, `RateLimitOptions`
+  and `GoogleFlowOptions` in API, `AccountOptions`, `DocumentOptions`, `MailOptions` and `PublicAddressOptions`
+  in Application, `AccountStoreOptions` in DAL, `MailCatcherOptions` in the mail catcher, `GoogleOptions` in the
+  client of the identity provider and `GoogleStandInOptions` in the Google stand-in are the classes that are
+  bound from the settings; the
   [host's document](../resume-constructor-core/ResumeConstructor.Core.CompositionRoot/docs/README.md#settings)
   lists their settings.
 - Mapping between entities, application DTOs and HTTP DTOs is written by hand, with constructors. There is no
@@ -146,6 +152,12 @@ rules below, unless a rule says that it is a review item.
 - A response carries codes and values, never a sentence for a person to read: an enum of the contract, or
   `ProblemDetails` with a `traceId`, a `code` and `errors`. The client turns them into text. That no DTO holds
   such a sentence is a review item.
+- Two kinds of routes are mapped and left out of the document, each with `ExcludeFromDescription`. The callback
+  of a sign-in with Google, `GET /api/account/google/callback`, is no request of the web app: the identity
+  provider sends a browser to it, and its answer is a redirect that a client cannot read, so a generated call of
+  it would be of no use. The routes of the Google stand-in under `/dev/google-stand-in/` are no part of the
+  product: they stand in for the identity provider in local runs and tests. The committed copy of the document
+  therefore holds neither. Enforced by `UnpublishedRouteTests`.
 
 ## Enums
 
@@ -181,8 +193,10 @@ rules below, unless a rule says that it is a review item.
 - What is wrong with a field of a request travels in the member `errors`: one item for a field, with `field`,
   the JSON name of the member of the request, `code`, a value of the contract enum `FieldErrorCode`, and an
   optional `limit`, the least or the greatest length.
-- An endpoint writes an error answer only through `ProblemResults`: `Problem` for a status with a code, and
-  `Validation` for `400` with the code `ValidationFailed` and the field errors. A review item.
+- An endpoint writes an error answer only through `ProblemResults`: `Problem` for a status with a code,
+  `Validation` for `400` with the code `ValidationFailed` and the field errors, and `Unavailable` for `503`
+  without a code, which only the start of a Google sign-in answers, when the identity provider cannot be
+  reached. A review item.
 - An answer the framework writes gets a code by its status only for `401` (`NotSignedIn`) and for `429`
   (`RateLimited`), and only when it has no code yet. No other status gets a code.
 - A JSON body that cannot be bound answers `400` as a problem body in every environment, never `500`.
@@ -214,21 +228,41 @@ records the decision.
   too. `RequestHeaderTests` reads the mapped routes of the host, so a new route is tested without a change of
   the test.
 - A route with the method `GET`, `HEAD` or `OPTIONS` needs no header, so it changes nothing. A review item.
+- The one exception is the callback of a sign-in with Google, `GET /api/account/google/callback`, which signs an
+  account in. The identity provider sends the browser to it, and a browser that comes from another site can send
+  neither another method nor the header. The state value protects it instead: the start of a sign-in keeps a
+  random state in the flow cookie of the browser and gives it to the provider, and the callback goes on only
+  when the state of its address equals the one of the cookie. It compares the two in fixed time, before it reads
+  or changes anything else. The cookie is used once, so a callback cannot be sent twice, and a page of another
+  site cannot make a browser finish a sign-in that this browser did not start. The callback reads the state, the
+  error value and the code of its address and nothing else of the request, and every answer of it is a redirect
+  to a page of the web app under `App:PublicAddress`, never to an address a request names, also when the work of
+  the callback fails with an exception, which `GoogleCallbackErrorTests` prove. A reviewer of a new `GET` route
+  checks that it is not a second exception. `GoogleCallbackRefusalTests` and `GoogleSignInFlowTests` in
+  `IntegrationTests/Google/` and `UnpublishedRouteTests` in `IntegrationTests/OpenApi/` enforce it, and
+  [0007 Google sign-in through an identity port](decisions/0007-google-sign-in-through-an-identity-port.md)
+  records the decision.
 - A request body is JSON only. A body that a plain HTML form can send, such as a form body, answers `415`.
 - The check stands after request logging, so a request it refuses writes its request log line, and before the
   rate limiter, so a request it refuses takes no permit of a limit. Otherwise a page of another site, which
   can make a browser send a request without the header, could use up the permits of a visitor's address. The
   [API project's document](../resume-constructor-core/ResumeConstructor.Core.API/docs/README.md#pipeline-order)
   lists the whole order of the pipeline.
-- Six limits count the requests of one client address: sign-up, sign-in, send-again, forgot-password and the two
-  routes that use a link, verify-email and reset-password. Each is a policy class with a `Name` constant
+- Nine limits count the requests of one client address: sign-up, sign-in, send-again, forgot-password, the two
+  routes that use a link, verify-email and reset-password, and the three routes of Google sign-in that cost
+  something, the start, the callback and the sign-up. Each is a policy class with a `Name` constant
   (`SignInLimitPolicy.Name`), with a permit limit and a window from the section `RateLimits` of the settings.
-  The section has four entries: the limit of a route that uses a link takes the numbers of the route that
+  The section has seven entries: the limit of a route that uses a link takes the numbers of the route that
   sends that link, `ResendVerification` for verify-email and `ForgotPassword` for reset-password, and counts on
   its own, so the two routes do not share their permits. A route takes a limit with `RequireRateLimiting` and
   the name of the policy. A limit counts every request that passed the header check, whether it succeeds or
   not, and has no queue. `VerifyEmailTests` and `ResetPasswordTests` in `IntegrationTests/Account/` enforce the
-  limits of the two routes that use a link.
+  limits of the two routes that use a link, and `GoogleStartTests`, `GoogleSignUpTests` and `GoogleLimitTests`
+  those of Google sign-in. `GoogleLimitSettingsTests` enforce that none of the three is switched off by a
+  setting.
+- The route that adds a password takes the limit of reset-password, `ResetPasswordLimitPolicy`, and shares its
+  count, because both cost one password hash. `PasswordWayInTests` enforce that it is limited. The two routes that
+  remove a way in take no limit: each needs a session, sends nothing and checks no secret.
 - The client address is the remote address of the connection. An IPv4 address counts whole, also when it
   arrives in its IPv6-mapped form. An IPv6 address counts by its network, the first 64 bits: one subscriber
   holds a whole such network, so a client that changes the rest of its address stays one client. A host behind
@@ -236,6 +270,12 @@ records the decision.
   the forwarded address, which comes with the proxy.
 - A request over a limit answers `429` as a problem body with the code `RateLimited` and a `Retry-After` header
   in whole seconds, which is never longer than the window of the limit.
+- The callback of a sign-in with Google is the one route whose limit answers otherwise. Its caller is a browser
+  that shows whatever the answer is, so a callback over its limit (`GoogleCallbackLimitPolicy`, with the
+  numbers of `RateLimits:GoogleCallback`) is sent to the sign-in page of the web app with the result `failed`,
+  as after every other refusal of the callback: the status `302`, no body and no `Retry-After`. The answer
+  deletes the flow cookie, so the sign-in the callback carried has ended, and reads nothing of the request.
+  `GoogleLimitTests` in `IntegrationTests/Protection/` enforce it.
 - Every limit but that of sign-in counts in a fixed window. Sign-in counts in a sliding window of ten
   segments (`SignInLimitPolicy.Segments`): a spent permit comes back when its segment leaves the window, which
   is nine tenths of the window after the request at the earliest.
@@ -269,12 +309,12 @@ records the decision.
 
 ## Sessions
 
-A signed-in browser holds one cookie, and the service keeps no list of sessions. `SessionTests`, `LanguageTests`,
-`SignInTests` and `ResetPasswordTests` in `IntegrationTests/Account/`, `SessionLifetimeTests` and
-`SessionStampTests` in `IntegrationTests/Session/` and `SessionStartupTests` in `IntegrationTests/Hosting/`
-enforce the rules below, unless a rule says that it is a review item.
-[0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records why the session
-is built this way.
+A signed-in browser holds one cookie, and the service keeps no list of sessions. `SessionTests`,
+`LanguageTests`, `SignInTests` and `ResetPasswordTests` in `IntegrationTests/Account/`, `SessionLifetimeTests`,
+`SessionStampTests`, `WayInStampTests` and `OutdatedSessionTests` in `IntegrationTests/Session/` and
+`SessionStartupTests` in `IntegrationTests/Hosting/` enforce the rules below, unless a rule says that it is a
+review item. [0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records
+why the session is built this way.
 
 - The session is one cookie, `rc_session`: `HttpOnly`, `SameSite=Lax`, the path `/`, and an expiry, so it
   outlives the browser session. The section `Session` of the settings gives its lifetime
@@ -305,10 +345,12 @@ is built this way.
   the lifetime gets the cookie again, and the session lives a full lifetime from then; a request in the first
   half gets no cookie. `SessionLifetimeTests` prove it on a test clock, and they prove that a second host on
   the same database accepts the cookie and a host on another database does not.
-- A session ends in three ways: by sign-out, by a password reset and by the lifetime. Sign-out ends the session
-  of one browser. A successful password reset, `POST /api/account/reset-password` with the answer `204`, ends
-  every session of the account: the session of the browser that did the reset at once, by the answer, and
-  every other session through the security stamp, at its stamp check.
+- A session ends in four ways: by sign-out, by a password reset, by a change of a way in and by the lifetime.
+  Sign-out ends the session of one browser. A change of a way in ends every session of the account but the one
+  of the browser that made it, as a rule below says. A successful password reset,
+  `POST /api/account/reset-password` with the answer `204`, ends every session of the account: the session of
+  the browser that did the reset at once, by the answer, and every other session through the security stamp,
+  at its stamp check.
 - The answer of a successful password reset deletes the cookie of the browser that did it, as the answer of
   sign-out does, whether that browser was signed in or not. So the browser that did the reset reads as signed
   out with its next call and does not wait for a stamp check. An answer that sets no password, `400` for a new
@@ -324,22 +366,119 @@ is built this way.
   with the code `NotSignedIn`, and the answer deletes the cookie. `SessionStampTests` prove the check, and
   `ResetPasswordTests` prove it after a reset through the route, on a test clock.
 - The stamp check leaves a window: between a password reset and the next check, at most one interval, a session
-  of another browser still works. A shorter interval narrows the window and reads the account more often.
+  of another browser still works. A shorter interval narrows the window and reads the account more often. In
+  that window the session reads, and it changes the language, but it changes no way in, as the next rule says.
+- A session that has ended changes no way in, also before its next stamp check. Adding or removing a password,
+  and storing or removing a link to a Google account, is asked for with the security stamp of the session, and
+  the data access layer compares it with the stored stamp in the try that makes the change, right before the
+  write. The write holds only for the version of the account row that was read, so a password reset that commits
+  in between makes the try repeat and then fail the comparison. Nothing is stored, and the answer is the one of
+  a session whose account is gone: `401` with the code `NotSignedIn` and the end of the session, and the result
+  `failed` with no new cookie at the callback of a connect. The start of a connect compares the stamp too. So
+  whoever holds a session that a reset should have ended cannot turn it into a lasting way into the account. A
+  change that the ways in themselves refuse, such as the removal of the last one, is answered with that refusal,
+  whatever the stamp. `OutdatedSessionTests` prove it with two browsers and a reset between them. A new route
+  that changes a way in reads the stamp with `SessionAuthentication.TryGetSession` and passes it on. A review
+  item.
+- A change of a way in renews the security stamp. A way in is a password or a link to a Google account, and
+  adding or removing one gives the account a new stamp, which outdates every session of the account. The route
+  that made the change issues the cookie of this browser again, with the new stamp, so the browser that made
+  the change stays signed in. The routes that add a password, remove a password and disconnect Google do so
+  through `WayInAnswers`; a connect ends at the callback, which issues the cookie itself before it redirects.
+  Every other session of the account ends at its next stamp check. An answer that changes nothing sets no cookie
+  and ends no session. `WayInStampTests` prove it on a test clock for the two routes of the password,
+  `GoogleUnlinkTests` for the disconnect and `GoogleConnectTests` for the connect. A new route that changes a
+  way in answers through `WayInAnswers`. A review item.
+- Two requests of one browser at the same moment are the accepted exception to "the browser that made the change
+  stays signed in". A request that is due for a stamp check can find the earlier stamp current and renew the
+  cookie while the other request changes a way in. When the renewed cookie arrives last, the browser keeps the
+  earlier stamp: it is refused at its next change of a way in, signed out at its next stamp check at the latest,
+  and the user signs in again. Of two changes at the same moment, the second can find the stamp of its session
+  outdated by the first, which ends the session in the same way. Nobody gains access by it, and the change that
+  was made stays. A review item.
 - A host outside the Development environment refuses to start when `Session:CookieSecure` is not `Always`, and
   the error names the setting. So no such host issues a session cookie that a browser would send over plain
   HTTP. Only the Development settings file lets the cookie follow the request, because the local run is on
   plain HTTP. `SessionStartupTests` prove it.
 - A new route that reads or changes something of one account requires authorization. A review item.
 
+## The linking rule
+
+A sign-in with Google opens an account only when that account stores a link to this Google account, and a
+Google account is known by its subject, the identifier Google gives it, never by its e-mail address. So an
+address of Google that equals the address of an account opens nothing and links nothing. The rule is one
+method, `GoogleSignInService.CompleteAsync` in `Application/Account/`, which reads from top to bottom. The
+tests are in `IntegrationTests/Google/`: `LinkingRuleTests` holds one test per case, and the two cases that
+end well are also tested in `GoogleSignInFlowTests`.
+[0007 Google sign-in through an identity port](decisions/0007-google-sign-in-through-an-identity-port.md)
+records the decision.
+
+| Case | What happens | Test |
+|------|--------------|------|
+| An account stores a link to the Google account | The account is signed in, whatever address Google reports for its account and whether or not Google calls that address verified | `Callback_LinkedAccount_SetsTheSessionCookieAndRedirectsToSignIn`, `Callback_SameSubjectWithAnotherAddressAtGoogle_OpensTheSameAccountAndKeepsItsAddress`, `Callback_LinkExistsAndGoogleDoesNotVerifyTheAddress_SignsIn` |
+| No link, and Google does not call the address verified | Nothing is made and nothing is opened. The result is `email-not-verified` | `Callback_NoLinkAndGoogleDoesNotVerifyTheAddress_MakesAndOpensNothing` |
+| No link, and an account whose address is verified holds the address | The account is neither opened nor linked, also when it is linked to another Google account. The result is `account-exists` | `Callback_NoLinkAndAVerifiedAccountOfTheAddress_OpensAndLinksNothing`, `Callback_VerifiedAccountLinkedToAnotherGoogleAccountOfTheSameAddress_OpensNothing` |
+| No link, and no account holds the address, or only one that never verified it | A sign-up with Google starts: the browser gets the cookie of a pending sign-up and goes to the page that finishes the sign-up. No account is made yet, and an unverified account is neither opened nor changed | `Callback_NewAddress_SetsThePendingSignUpCookieAndRedirectsToTheConsentPage`, `Callback_NoLinkAndAnUnverifiedAccountOfTheAddress_StartsASignUpAndOpensNothing` |
+| A link leads to an account whose address is not verified | The product stores no such link, and the rule does not rely on that: nothing is opened. The result is `failed` | `Callback_LinkedAccountWhoseAddressIsNotVerified_OpensNothing` |
+
+- A disconnect wins over a sign-in that runs at the same moment. The use case looks the link up again after it
+  read the security stamp, and a link that is gone ends the sign-in as `failed`, so no session with the new
+  stamp outlives the link. `Callback_DisconnectCommitsDuringTheLookUp_OpensNothing` enforces it.
+- An account whose address is not verified is never opened, by a password or by Google: it belongs to nobody
+  yet.
+- The lockout after wrong passwords belongs to the password. A sign-in with Google neither asks for it nor
+  resets the count of wrong passwords, so a locked account is opened through its link, and wrong passwords
+  before and after a sign-in with Google count together. `Callback_LockedAccountWithALink_SignsIn` and
+  `Callback_GoogleSignIn_DoesNotResetTheCountOfWrongPasswords` enforce it.
+- The use case makes no account, links nothing and signs nobody in: it reports the outcome, and the HTTP layer
+  sets the cookies. It writes no log line, so no code, no state value and no subject reaches a log through it;
+  `Callback_AnyOutcome_WritesNoSecretToALog` reads every log line of a sign-in and of a sign-up that starts.
+
+A link is stored at two places only, and neither compares an address to find an account to link:
+
+- **The acceptance of a sign-up with Google.** When the visitor accepts the two documents, `GoogleSignUpService`
+  makes the account through `IAccountRestartStore.CreateLinkedAsync`: the account with its verified address and
+  no password, its consent rows and its link, in one transaction. Who signs up comes from the cookie of the
+  pending sign-up, never from the body. An account that holds the address and never verified it is deleted
+  whole in the same transaction, and the new account gets a new id, so a password or a link of an e-mail from
+  before opens nothing. An account that verified the address since the callback, or a Google account that was
+  linked since, ends the sign-up with the code `GoogleSignUpExpired` and changes nothing. `GoogleSignUpTests`
+  and `UnverifiedReplacementTests` enforce it.
+- **The connect on the account page.** A signed-in user links a Google account to the account of the session.
+  The link is stored by the subject. The address of the Google account is not compared, need not be verified
+  and is not stored, so it may differ from the address of the account, which stays. A Google account that is
+  linked to another account is refused with `google-in-use`, and an account has one Google link at most.
+  `GoogleConnectTests` enforce it.
+
 ## Request log
 
 - Each request writes one log line with the method, the path, the duration and the status code that the client
   gets, also when an endpoint throws. The health endpoint writes none. Enforced by the tests in
   `IntegrationTests/Http/`.
+- The query of a request is never logged. The line of the request log holds the path without the query, and
+  no header and no body. The reason is the callback of a Google sign-in: its query carries the code and the
+  state value, and the query of the page of the stand-in carries the state value and the nonce.
+- The web host has request lines of its own, "Request starting" and "Request finished" in the category
+  `Microsoft.AspNetCore.Hosting.Diagnostics`, and both hold the query. The host keeps them out with a floor that
+  is set in code, `AddRequestLineFloor` of `Hosting/HostLogging` in CompositionRoot: nothing of that category is
+  written below `Warning`, whatever level a setting asks for, under `Logging:LogLevel` or under the name of a
+  log provider. The
+  [host document](../resume-constructor-core/ResumeConstructor.Core.CompositionRoot/docs/README.md#rules)
+  describes the floor.
+- A route that sends a browser to an address with a secret in it, as the page of the stand-in does with the
+  code and the state value, writes the redirect to the response itself. A redirect result of the framework
+  logs its destination.
+- Enforced by `GoogleSecretLogTests` in `IntegrationTests/Google/`. Every flow with Google runs on a host that
+  is asked for every level of every category, and no entry holds a code, a state value, a nonce, a Google
+  subject, the client secret, a cookie value or a password.
+  `Host_RequestLineCategorySetToTheLowestLevel_WritesNoLineOfThatCategoryBelowWarning` proves the floor and
+  `Callback_AnyRequest_IsLoggedWithItsPathAndWithoutItsQuery` the line of the callback. `SecretLogTests` in
+  `IntegrationTests/Account/` is the same proof for the account flow with a password.
 
 ## Health checks
 
 The tests in `IntegrationTests/Health/` enforce the rules below, unless a rule says that it is a review item.
+The check of the identity provider has its tests in `GoogleHealthTests`, in `IntegrationTests/Google/`.
 
 - `GET /health` reports the registered health checks. Only the statuses and the durations reach a client: no
   description, exception, data or tag of a check.
@@ -349,11 +488,19 @@ The tests in `IntegrationTests/Health/` enforce the rules below, unless a rule s
   file opens and holds every committed migration, and Unhealthy otherwise. The mail adapter is the second one:
   its own project, `Integration.MailCatcher`, registers `MailCatcherHealthCheck` under the name `mail`. The
   check is Healthy when the folder of the catcher is there or can be made, and Unhealthy when the file system
-  refuses. That a new external dependency comes with its check is a review item.
+  refuses. The identity provider is the third one: the project of its client, `Integration.Google`, registers
+  `GoogleHealthCheck` under the name `google`. The check reads one flag of the client, whether a configuration
+  of the provider is held, and asks the provider nothing: it is Healthy when a configuration is held and
+  Degraded when none was loaded yet. A request to `/health` never causes a call to the provider. The warm-up of
+  the client, `GoogleWarmUp`, loads the configuration once right after the host started, bounded to five
+  seconds; a later sign-in that needs the configuration loads it too. A host that cannot reach its provider
+  still starts, writes one warning and reads Degraded until a load succeeds. That a new external dependency
+  comes with its check is a review item.
 - A health check has exactly one of the tags `critical` and `non-critical`. The database check is `critical`:
   the service cannot work without its database. The mail check is `non-critical`: signed-in users can work
   while e-mail is down, so a failing mail adapter degrades `/health` and never takes the product out of a load
-  balancer. A test reads the registrations of the product host and fails on a check with neither tag or with
+  balancer. The check of the identity provider is `non-critical` too: sign-in with a password works while the
+  provider is away. A test reads the registrations of the product host and fails on a check with neither tag or with
   both.
 - The HTTP layer reads the tags. `HealthResponseWriter` is the one place that decides the overall status and the
   status code, from the status and the tags of each check:
@@ -383,7 +530,8 @@ No tool checks these rules yet, so a reviewer does:
 - an endpoint writes an error answer only through `ProblemResults`;
 - a new code of an error answer is a new value of a contract enum, `ProblemCode` or `FieldErrorCode`, so the
   copy of the document is written again in the same pull request;
-- a route with the method `GET`, `HEAD` or `OPTIONS` changes nothing;
+- a route with the method `GET`, `HEAD` or `OPTIONS` changes nothing; the callback of Google sign-in is the one
+  exception;
 - a new route that sends an e-mail or checks a secret takes a limit policy;
 - no type of ASP.NET Core Identity is named above DAL;
 - a new route that reads or changes something of one account requires authorization;

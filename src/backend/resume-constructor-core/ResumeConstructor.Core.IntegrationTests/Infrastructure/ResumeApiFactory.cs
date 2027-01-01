@@ -1,13 +1,16 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Net.Http;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using ResumeConstructor.Core.API.Abstractions;
+using ResumeConstructor.Core.Integration.Google;
 
 namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 
@@ -22,9 +25,17 @@ namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 /// disposed. A test that proves where the file is made, or that it cannot be made, gives the database path itself
 /// and owns that place. Every host also gets the test values of the settings, in every environment: a public
 /// address, the local mail catcher with a sender and the mail folder of the factory, a low hash iteration count,
-/// no wait between e-mails, a mail poll time of one hour and rate limits that no test reaches. A derived host
-/// changes one of them with <c>UseSetting</c>. Every client of the factory sends the request header of
-/// <see cref="ApiHeaders"/>; a test that proves the header check removes it from its own request.
+/// no wait between e-mails, a mail poll time of one hour and rate limits that no test reaches. Every host also
+/// gets all four Google settings from the factory, the provider, the authority, the client id and the client
+/// secret: in Development the stand-in with its fixed client values at the address of the in-process server, in
+/// every other environment Google itself with test client values. A Development host reads the user secrets of
+/// the machine too, and every host its environment variables; a setting of the factory wins over both, so the
+/// real values of a developer never reach a test. A derived host changes one of them with
+/// <c>UseSetting</c>. Every client of the factory sends the request header of <see cref="ApiHeaders"/>; a test
+/// that proves the header check removes it from its own request. In every environment the HTTP client of the
+/// identity adapter gets the handler of the in-process server, so a call of the adapter to its provider reaches
+/// the host itself and never leaves the process: in Development it finds the stand-in, and elsewhere an unknown
+/// path. One method hands that handler over, and it is the one exemption of the ban on the test server.
 /// </summary>
 internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
 {
@@ -71,6 +82,7 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
                 key: DatabasePathKey,
                 value: _databasePath ?? Path.Combine(path1: _databaseFolder, path2: $"{Guid.NewGuid():N}.db"));
         UseTestSettings(builder: builder);
+        builder.ConfigureTestServices(servicesConfiguration: KeepTheIdentityAdapterInProcess);
         if (_testServices is not null)
         {
             builder.ConfigureTestServices(servicesConfiguration: _testServices);
@@ -114,12 +126,61 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
     private const string NoMailInterval = "00:00:00";
     private const string PermitLimit = "100000";
 
-    private static readonly string[] _rateLimits = ["SignUp", "SignIn", "ResendVerification", "ForgotPassword"];
+    /// <summary>
+    /// The Google values of a test host in Development: the stand-in, at the base address of the in-process
+    /// server, where the host reaches itself, with the fixed client values of the stand-in, which the
+    /// Development file holds too and which are no secrets.
+    /// </summary>
+    private const string StandInProvider = "StandIn";
+    private const string StandInAuthority = "http://localhost/dev/google-stand-in";
+    private const string StandInClientId = "resume-constructor-local";
+    private const string StandInClientSecret = "local-stand-in-not-a-secret";
+
+    /// <summary>
+    /// The Google values of a test host outside Development: the provider and the authority of the base
+    /// settings file, and client values, of which the settings files hold none. They are no values of a real
+    /// client and open nothing.
+    /// </summary>
+    private const string GoogleProvider = "Google";
+    private const string GoogleAuthority = "https://accounts.google.com";
+    private const string GoogleClientId = "test-client-id";
+    private const string GoogleClientSecret = "test-client-secret";
+
+    private static readonly string[] _rateLimits =
+    [
+        "SignUp",
+        "SignIn",
+        "ResendVerification",
+        "ForgotPassword",
+        "GoogleStart",
+        "GoogleCallback",
+        "GoogleSignUp",
+    ];
 
     private readonly string _environment;
     private readonly Action<IServiceCollection>? _testServices;
     private readonly string? _databasePath;
     private readonly string _databaseFolder;
+
+    private static void KeepTheIdentityAdapterInProcess(IServiceCollection services)
+    {
+        services.AddHttpClient(name: GoogleRegistration.HttpClientName)
+                .ConfigurePrimaryHttpMessageHandler(configureHandler: InProcessHandler);
+    }
+
+    /// <summary>
+    /// Makes a handler that sends a request to the in-process server of the host. The server is read from the
+    /// services of the host, because the adapter may call its provider while the factory is still starting the
+    /// host.
+    /// </summary>
+    [SuppressMessage(
+            category: "ApiDesign",
+            checkId: "RS0030:Do not use banned APIs",
+            Justification = "The one place that hands the in-process handler to the identity adapter (record 0007).")]
+    private static HttpMessageHandler InProcessHandler(IServiceProvider services)
+    {
+        return ((TestServer)services.GetRequiredService<IServer>()).CreateHandler();
+    }
 
     private void UseTestSettings(IWebHostBuilder builder)
     {
@@ -135,5 +196,25 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
         {
             builder.UseSetting(key: $"RateLimits:{limit}:PermitLimit", value: PermitLimit);
         }
+
+        UseGoogleSettings(builder: builder);
+    }
+
+    /// <summary>
+    /// Gives the host all four Google values, in every environment, so that none of them is left to a settings
+    /// file, to the user secrets or to an environment variable of the machine the tests run on.
+    /// </summary>
+    private void UseGoogleSettings(IWebHostBuilder builder)
+    {
+        bool isDevelopment = string.Equals(
+                a: _environment,
+                b: Environments.Development,
+                comparisonType: StringComparison.Ordinal);
+        builder.UseSetting(key: "Google:Provider", value: isDevelopment ? StandInProvider : GoogleProvider);
+        builder.UseSetting(key: "Google:Authority", value: isDevelopment ? StandInAuthority : GoogleAuthority);
+        builder.UseSetting(key: "Google:ClientId", value: isDevelopment ? StandInClientId : GoogleClientId);
+        builder.UseSetting(
+                key: "Google:ClientSecret",
+                value: isDevelopment ? StandInClientSecret : GoogleClientSecret);
     }
 }

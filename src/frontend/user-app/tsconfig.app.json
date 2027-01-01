@@ -28,6 +28,7 @@
   "exclude": [
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
+    "src/app/app-harness.tsx",
     "src/features/account/screen-harness.tsx",
     "src/features/account/screen-cases.tsx"
   ]

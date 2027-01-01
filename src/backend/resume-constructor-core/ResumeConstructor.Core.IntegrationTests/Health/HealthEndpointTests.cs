@@ -22,9 +22,10 @@ using Xunit;
 namespace ResumeConstructor.Core.IntegrationTests.Health;
 
 /// <summary>
-/// Proofs of the health endpoint on the real host: the database and the mail adapter are its checks, the status
-/// code and the overall status follow the status and the tags of the registered health checks, a failing mail
-/// adapter degrades the answer and never fails it, and the body holds only statuses and durations.
+/// Proofs of the health endpoint on the real host: the database, the mail adapter and the identity provider are
+/// its checks, the status code and the overall status follow the status and the tags of the registered health
+/// checks, a failing mail adapter degrades the answer and never fails it, and the body holds only statuses and
+/// durations. The check of the identity provider has its own proofs in <c>GoogleHealthTests</c>.
 /// </summary>
 public sealed class HealthEndpointTests
 {
@@ -214,7 +215,7 @@ public sealed class HealthEndpointTests
                 ignoreOrder: true,
                 customMessage: result.Body);
         MemberNames(element: checks).ShouldBe(
-                expected: [DatabaseCheckName, MailCheckName, SampleCheckName],
+                expected: [DatabaseCheckName, MailCheckName, GoogleCheckName, SampleCheckName],
                 comparer: StringComparer.Ordinal,
                 ignoreOrder: true,
                 customMessage: result.Body);
@@ -237,7 +238,8 @@ public sealed class HealthEndpointTests
 
     /// <summary>
     /// Every health check that the product host registers has exactly one of the tags <c>critical</c> and
-    /// <c>non-critical</c>. The host registers exactly two checks, <c>database</c> and <c>mail</c>.
+    /// <c>non-critical</c>. The host registers exactly three checks: <c>database</c>, <c>mail</c> and
+    /// <c>google</c>.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -249,7 +251,7 @@ public sealed class HealthEndpointTests
                 .GetRequiredService<IOptions<HealthCheckServiceOptions>>().Value.Registrations;
 
         registrations.Select(selector: registration => registration.Name).ShouldBe(
-                expected: [DatabaseCheckName, MailCheckName],
+                expected: [DatabaseCheckName, MailCheckName, GoogleCheckName],
                 comparer: StringComparer.Ordinal,
                 ignoreOrder: true);
         foreach (HealthCheckRegistration registration in registrations)
@@ -261,6 +263,7 @@ public sealed class HealthEndpointTests
 
     private const string DatabaseCheckName = "database";
     private const string MailCheckName = "mail";
+    private const string GoogleCheckName = "google";
     private const string MailFolderKey = "MailCatcher:Folder";
     private const string BlockingFileName = "a-file-where-the-mail-folder-should-be";
     private const string SampleCheckName = "sample";

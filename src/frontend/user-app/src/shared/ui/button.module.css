@@ -10,6 +10,7 @@
   font: inherit;
   font-size: 15px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -54,8 +55,8 @@
 .button:disabled:hover,
 .button[aria-disabled="true"],
 .button[aria-disabled="true"]:hover {
-  border-color: var(--line-strong);
-  background: var(--line-strong);
-  color: var(--text);
+  border-color: var(--line);
+  background: var(--surface-2);
+  color: var(--muted);
   cursor: not-allowed;
 }

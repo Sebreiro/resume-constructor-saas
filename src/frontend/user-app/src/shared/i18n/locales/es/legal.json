@@ -15,13 +15,13 @@
   "privacy": {
     "title": "Política de privacidad",
     "s1Heading": "Qué guardamos",
-    "s1Text": "Tu correo electrónico, una forma protegida de tu contraseña (nunca la contraseña misma), el idioma de la interfaz que elegiste, qué versión de cada documento aceptaste y cuándo, y un recuento de los inicios de sesión fallidos recientes.",
+    "s1Text": "Tu correo electrónico, una forma protegida de tu contraseña si tienes una (nunca la contraseña misma), el identificador de tu cuenta de Google conectada si tienes una (ningún nombre ni foto de Google), el idioma de la interfaz que elegiste, qué versión de cada documento aceptaste y cuándo, y un recuento de los inicios de sesión fallidos recientes.",
     "s2Heading": "Para qué lo guardamos",
     "s2Text": "Para que puedas iniciar sesión, para enviarte los correos de tu cuenta y para dejar constancia de que aceptaste estos documentos.",
     "s3Heading": "Cookies y almacenamiento del navegador",
-    "s3Text": "La aplicación usa una sola cookie, que mantiene tu sesión iniciada. Tu elección de idioma se guarda en el almacenamiento de tu navegador. No hay cookies de publicidad ni de seguimiento.",
+    "s3Text": "La aplicación usa una cookie que mantiene tu sesión iniciada. Durante un inicio de sesión con Google usa dos cookies más, que duran unos minutos y guardan el estado de ese inicio de sesión. Tu elección de idioma se guarda en el almacenamiento de tu navegador. No hay cookies de publicidad ni de seguimiento.",
     "s4Heading": "Quién recibe tus datos",
-    "s4Text": "Este borrador no nombra ningún servicio externo. El texto definitivo nombrará cada servicio que trate tus datos, como el que entrega el correo.",
+    "s4Text": "Cuando inicias sesión con Google, tu navegador va a Google, y Google nos dice el identificador de tu cuenta de Google, su correo electrónico y si Google ha verificado ese correo. Este borrador no nombra ningún otro servicio externo. El texto definitivo nombrará cada servicio que trate tus datos, como el que entrega el correo.",
     "s5Heading": "Tus derechos",
     "s5Text": "Puedes preguntar qué se guarda sobre ti y pedir que se elimine. El texto definitivo dirá cómo."
   },

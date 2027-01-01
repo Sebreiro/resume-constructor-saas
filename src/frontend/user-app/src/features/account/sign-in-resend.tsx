@@ -42,7 +42,7 @@ export const SignInResend = ({ address, send, isSending }: SignInResendProps) =>
   }
 
   const sendAgain = (): void => {
-    void send(() => resend.mutateAsync({ data: { email: address } }), t("inbox.verifySent"));
+    void send(() => resend.mutateAsync({ data: { email: address } }), "inbox.verifySent");
   };
 
   return (

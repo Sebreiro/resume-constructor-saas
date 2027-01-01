@@ -6,6 +6,14 @@
  */
 import type { ForgotPasswordRequestDto } from "../model/forgot-password-request-dto";
 
+import type { GooglePendingSignUpResponseDto } from "../model/google-pending-sign-up-response-dto";
+
+import type { GoogleSignUpRequestDto } from "../model/google-sign-up-request-dto";
+
+import type { GoogleStartRequestDto } from "../model/google-start-request-dto";
+
+import type { GoogleStartResponseDto } from "../model/google-start-response-dto";
+
 import type { ProblemDetails } from "../model/problem-details";
 
 import type { ResendVerificationRequestDto } from "../model/resend-verification-request-dto";
@@ -15,6 +23,10 @@ import type { ResetPasswordRequestDto } from "../model/reset-password-request-dt
 import type { SessionResponseDto } from "../model/session-response-dto";
 
 import type { SetLanguageRequestDto } from "../model/set-language-request-dto";
+
+import type { SetPasswordRequestDto } from "../model/set-password-request-dto";
+
+import type { SignInMethodsResponseDto } from "../model/sign-in-methods-response-dto";
 
 import type { SignInRequestDto } from "../model/sign-in-request-dto";
 
@@ -548,4 +560,411 @@ export const setLanguage = async (
 
   const data: setLanguageResponse["data"] = body ? JSON.parse(body) : undefined;
   return { data, status: res.status, headers: res.headers } as setLanguageResponse;
+};
+
+export type googleStartResponse200 = {
+  data: GoogleStartResponseDto;
+  status: 200;
+};
+
+export type googleStartResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type googleStartResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type googleStartResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type googleStartResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type googleStartResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type googleStartResponse503 = {
+  data: ProblemDetails;
+  status: 503;
+};
+
+export type googleStartResponseSuccess = googleStartResponse200 & {
+  headers: Headers;
+};
+export type googleStartResponseError = (
+  | googleStartResponse400
+  | googleStartResponse401
+  | googleStartResponse409
+  | googleStartResponse429
+  | googleStartResponse500
+  | googleStartResponse503
+) & {
+  headers: Headers;
+};
+
+export type googleStartResponse = googleStartResponseSuccess | googleStartResponseError;
+
+export const getGoogleStartUrl = () => {
+  return `/api/account/google/start`;
+};
+
+export const googleStart = async (
+  googleStartRequestDto: GoogleStartRequestDto,
+  options?: RequestInit,
+): Promise<googleStartResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getGoogleStartUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(googleStartRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: googleStartResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as googleStartResponse;
+};
+
+export type getGooglePendingSignUpResponse200 = {
+  data: GooglePendingSignUpResponseDto;
+  status: 200;
+};
+
+export type getGooglePendingSignUpResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type getGooglePendingSignUpResponseSuccess = getGooglePendingSignUpResponse200 & {
+  headers: Headers;
+};
+export type getGooglePendingSignUpResponseError = getGooglePendingSignUpResponse500 & {
+  headers: Headers;
+};
+
+export type getGooglePendingSignUpResponse =
+  getGooglePendingSignUpResponseSuccess | getGooglePendingSignUpResponseError;
+
+export const getGetGooglePendingSignUpUrl = () => {
+  return `/api/account/google/pending-sign-up`;
+};
+
+export const getGooglePendingSignUp = async (options?: RequestInit): Promise<getGooglePendingSignUpResponse> => {
+  const res = await fetch(getGetGooglePendingSignUpUrl(), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getGooglePendingSignUpResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as getGooglePendingSignUpResponse;
+};
+
+export type googleSignUpResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type googleSignUpResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type googleSignUpResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type googleSignUpResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type googleSignUpResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type googleSignUpResponseSuccess = googleSignUpResponse204 & {
+  headers: Headers;
+};
+export type googleSignUpResponseError = (
+  googleSignUpResponse400 | googleSignUpResponse409 | googleSignUpResponse429 | googleSignUpResponse500
+) & {
+  headers: Headers;
+};
+
+export type googleSignUpResponse = googleSignUpResponseSuccess | googleSignUpResponseError;
+
+export const getGoogleSignUpUrl = () => {
+  return `/api/account/google/sign-up`;
+};
+
+export const googleSignUp = async (
+  googleSignUpRequestDto: GoogleSignUpRequestDto,
+  options?: RequestInit,
+): Promise<googleSignUpResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getGoogleSignUpUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(googleSignUpRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: googleSignUpResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as googleSignUpResponse;
+};
+
+export type getSignInMethodsResponse200 = {
+  data: SignInMethodsResponseDto;
+  status: 200;
+};
+
+export type getSignInMethodsResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type getSignInMethodsResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type getSignInMethodsResponseSuccess = getSignInMethodsResponse200 & {
+  headers: Headers;
+};
+export type getSignInMethodsResponseError = (getSignInMethodsResponse401 | getSignInMethodsResponse500) & {
+  headers: Headers;
+};
+
+export type getSignInMethodsResponse = getSignInMethodsResponseSuccess | getSignInMethodsResponseError;
+
+export const getGetSignInMethodsUrl = () => {
+  return `/api/account/sign-in-methods`;
+};
+
+export const getSignInMethods = async (options?: RequestInit): Promise<getSignInMethodsResponse> => {
+  const res = await fetch(getGetSignInMethodsUrl(), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getSignInMethodsResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as getSignInMethodsResponse;
+};
+
+export type setPasswordResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type setPasswordResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type setPasswordResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type setPasswordResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type setPasswordResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type setPasswordResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type setPasswordResponseSuccess = setPasswordResponse204 & {
+  headers: Headers;
+};
+export type setPasswordResponseError = (
+  | setPasswordResponse400
+  | setPasswordResponse401
+  | setPasswordResponse409
+  | setPasswordResponse429
+  | setPasswordResponse500
+) & {
+  headers: Headers;
+};
+
+export type setPasswordResponse = setPasswordResponseSuccess | setPasswordResponseError;
+
+export const getSetPasswordUrl = () => {
+  return `/api/account/set-password`;
+};
+
+export const setPassword = async (
+  setPasswordRequestDto: SetPasswordRequestDto,
+  options?: RequestInit,
+): Promise<setPasswordResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getSetPasswordUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(setPasswordRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setPasswordResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as setPasswordResponse;
+};
+
+export type removePasswordResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type removePasswordResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type removePasswordResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type removePasswordResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type removePasswordResponseSuccess = removePasswordResponse204 & {
+  headers: Headers;
+};
+export type removePasswordResponseError = (
+  removePasswordResponse401 | removePasswordResponse409 | removePasswordResponse500
+) & {
+  headers: Headers;
+};
+
+export type removePasswordResponse = removePasswordResponseSuccess | removePasswordResponseError;
+
+export const getRemovePasswordUrl = () => {
+  return `/api/account/remove-password`;
+};
+
+export const removePassword = async (options?: RequestInit): Promise<removePasswordResponse> => {
+  const res = await fetch(getRemovePasswordUrl(), {
+    ...options,
+    method: "POST",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: removePasswordResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as removePasswordResponse;
+};
+
+export type googleUnlinkResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type googleUnlinkResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type googleUnlinkResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type googleUnlinkResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type googleUnlinkResponseSuccess = googleUnlinkResponse204 & {
+  headers: Headers;
+};
+export type googleUnlinkResponseError = (
+  googleUnlinkResponse401 | googleUnlinkResponse409 | googleUnlinkResponse500
+) & {
+  headers: Headers;
+};
+
+export type googleUnlinkResponse = googleUnlinkResponseSuccess | googleUnlinkResponseError;
+
+export const getGoogleUnlinkUrl = () => {
+  return `/api/account/google/unlink`;
+};
+
+export const googleUnlink = async (options?: RequestInit): Promise<googleUnlinkResponse> => {
+  const res = await fetch(getGoogleUnlinkUrl(), {
+    ...options,
+    method: "POST",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: googleUnlinkResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as googleUnlinkResponse;
 };

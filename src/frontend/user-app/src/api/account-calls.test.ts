@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { UseMutationResult } from "@tanstack/react-query";
 import { createElement } from "react";
 import type { ReactNode } from "react";
@@ -6,7 +6,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
 import * as calls from "./account-calls";
 import { ApiHttpError, ApiValidationError } from "./errors";
-import { sessionQueryOptions } from "./session-query";
+import { isSessionLostError, sessionQueryOptions } from "./session-query";
 
 type Answer = () => Response | Promise<Response>;
 
@@ -83,7 +83,7 @@ const sessionOf = (client: QueryClient): unknown => client.getQueryData(sessionQ
  * @param client - The query client the hook reads.
  * @returns The rendered hook.
  */
-const rendered = <TVariables>(useCall: () => UseMutationResult<void, Error, TVariables>, client: QueryClient) =>
+const rendered = <TData, TVariables>(useCall: () => UseMutationResult<TData, Error, TVariables>, client: QueryClient) =>
   renderHook(useCall, {
     wrapper: ({ children }: { readonly children: ReactNode }) =>
       createElement(QueryClientProvider, { client }, children),
@@ -95,15 +95,15 @@ const rendered = <TVariables>(useCall: () => UseMutationResult<void, Error, TVar
  * @param useCall - The hook of the call.
  * @param client - The query client the hook reads.
  * @param variables - What the call sends.
- * @returns A promise that settles as the call does.
+ * @returns A promise that settles as the call does, with the answer of the call.
  */
-const call = async <TVariables>(
-  useCall: () => UseMutationResult<void, Error, TVariables>,
+const call = async <TData, TVariables>(
+  useCall: () => UseMutationResult<TData, Error, TVariables>,
   client: QueryClient,
   variables: TVariables,
-): Promise<void> => {
+): Promise<TData> => {
   const { result } = await rendered(useCall, client);
-  await result.current.mutateAsync(variables);
+  return result.current.mutateAsync(variables);
 };
 
 const failureOf = (running: Promise<void>): Promise<unknown> =>
@@ -114,7 +114,7 @@ const failureOf = (running: Promise<void>): Promise<unknown> =>
 
 const signUpData = {
   language: "es",
-  privacyVersion: "2026-12-draft",
+  privacyVersion: "2026-12-draft-2",
   termsVersion: "2026-12-draft",
   acceptsDocuments: true,
   password: secret,
@@ -144,7 +144,79 @@ const reset: CallCase = [
   (client) => call(calls.useResetPassword, client, { data: { ...link, newPassword: secret } }),
 ];
 
+const startRoute = "/api/account/google/start";
+
+const providerAddress = "https://provider.example.test/authorize?state=a-state-value";
+
+const start: CallCase = [
+  "Google start",
+  "POST",
+  startRoute,
+  async (client) => {
+    await call(calls.useGoogleStart, client, { data: { purpose: "SignIn" } });
+  },
+];
+
+const googleSignUpRoute = "/api/account/google/sign-up";
+
+/**
+ * What the consent page sends: the acceptance, the two version names and the language, and nothing of the Google
+ * account, which the server reads from its own cookie.
+ */
+const acceptance = {
+  acceptsDocuments: true,
+  termsVersion: "2026-12-draft",
+  privacyVersion: "2026-12-draft-2",
+  language: "es",
+} as const;
+
+const googleSignUp: CallCase = [
+  "Google sign-up",
+  "POST",
+  googleSignUpRoute,
+  (client) => call(calls.useGoogleSignUp, client, { data: acceptance }),
+];
+
+/**
+ * The two calls that sign a visitor in, so each asks the session again before it reports success.
+ */
+const signingIn: readonly CallCase[] = [signIn, googleSignUp];
+
+const setPasswordRoute = "/api/account/set-password";
+
+const removePasswordRoute = "/api/account/remove-password";
+
+const setPassword: CallCase = [
+  "set-password",
+  "POST",
+  setPasswordRoute,
+  (client) => call(calls.useSetPassword, client, { data: { newPassword: secret } }),
+];
+
+const removePassword: CallCase = [
+  "remove-password",
+  "POST",
+  removePasswordRoute,
+  (client) => call(calls.useRemovePassword, client, undefined),
+];
+
+const unlinkRoute = "/api/account/google/unlink";
+
+const unlink: CallCase = [
+  "Google unlink",
+  "POST",
+  unlinkRoute,
+  (client) => call(calls.useGoogleUnlink, client, undefined),
+];
+
+/**
+ * The three calls that change a way in. None asks for the ways in or for the session: the section of the account
+ * page asks for the ways in itself.
+ */
+const wayInCalls: readonly CallCase[] = [setPassword, removePassword, unlink];
+
 const quietCalls: readonly CallCase[] = [
+  ...wayInCalls,
   ["sign-up", "POST", "/api/account/sign-up", (client) => call(calls.useSignUp, client, { data: signUpData })],
   ["verify", "POST", "/api/account/verify-email", (client) => call(calls.useVerifyEmail, client, { data: link })],
   [
@@ -181,7 +253,7 @@ test.each(quietCalls)("%s sends its one request and does not touch the session",
   expect(sessionOf(client)).toEqual(grace);
 });
 
-test.each([...quietCalls, signIn, signOut, reset])(
+test.each([...quietCalls, signIn, signOut, reset, start, googleSignUp])(
   "%s that fails is not retried, rejects with the error of the api module and leaves the session as it was",
   async (_name, method, path, run) => {
     const sent = serve({ [path]: serverFault });
@@ -209,21 +281,57 @@ test("a call rejects with the api module's error, with its code and field errors
   expect(failure).toMatchObject({ status: 400, code: "ValidationFailed", fieldErrors: errors });
 });
 
-test("sign-in asks the session again before it reports success", async () => {
-  const sent = serve({ [signIn[2]]: noContent, [sessionRoute]: body(grace) });
-  const client = clientWith(visitor);
+test("the Google start sends its one request, resolves with the address and does not touch the session", async () => {
+  const sent = serve({ [startRoute]: body({ address: providerAddress }) });
+  const client = clientWith(grace);
 
-  await signIn[3](client);
+  const answer = await call(calls.useGoogleStart, client, { data: { purpose: "SignIn" } });
 
+  expect(answer).toStrictEqual({ address: providerAddress });
+  expect(sent).toEqual([`POST ${startRoute}`]);
   expect(sessionOf(client)).toEqual(grace);
-  expect(sent).toEqual(["POST /api/account/sign-in", `GET ${sessionRoute}`]);
 });
 
-test("sign-in asks the session when the cache holds no answer yet", async () => {
-  serve({ [signIn[2]]: noContent, [sessionRoute]: body(grace) });
+test.each([
+  ["the purpose and the return path", { purpose: "SignIn", returnTo: "/account" }],
+  ["the purpose alone when no return path is given", { purpose: "SignIn" }],
+] as const)("the Google start sends %s, with the request header of the transport", async (_name, data) => {
+  const sent: Request[] = [];
+  vi.stubGlobal("fetch", (request: Request): Promise<Response> => {
+    sent.push(request.clone());
+    return Promise.resolve(body({ address: providerAddress })());
+  });
+
+  await call(calls.useGoogleStart, clientWith(), { data });
+
+  expect(sent).toHaveLength(1);
+  expect(sent[0]?.headers.get("X-RC-Request")).toBe("1");
+  await expect(sent[0]?.json()).resolves.toStrictEqual(data);
+});
+
+test("a Google start whose answer holds no address rejects with the validation error", async () => {
+  serve({ [startRoute]: body({ location: providerAddress }) });
+
+  const failure = await failureOf(start[3](clientWith()));
+
+  expect(failure).toBeInstanceOf(ApiValidationError);
+});
+
+test.each(signingIn)("%s asks the session again before it reports success", async (_name, method, path, run) => {
+  const sent = serve({ [path]: noContent, [sessionRoute]: body(grace) });
+  const client = clientWith(visitor);
+
+  await run(client);
+
+  expect(sessionOf(client)).toEqual(grace);
+  expect(sent).toEqual([`${method} ${path}`, `GET ${sessionRoute}`]);
+});
+
+test.each(signingIn)("%s asks the session when the cache holds no answer yet", async (_name, _method, path, run) => {
+  serve({ [path]: noContent, [sessionRoute]: body(grace) });
   const client = clientWith();
 
-  await signIn[3](client);
+  await run(client);
 
   expect(sessionOf(client)).toEqual(grace);
 });
@@ -239,29 +347,249 @@ test("a refused sign-in leaves the session as it was and asks nothing", async ()
   expect(sessionOf(client)).toEqual(visitor);
 });
 
-test("a sign-in whose session request fails rejects with that failure and leaves the session stale", async () => {
-  const sent = serve({ [signIn[2]]: noContent, [sessionRoute]: brokenSession });
-  const client = clientWith(visitor);
+test.each(signingIn)(
+  "a %s whose session request fails rejects with that failure and leaves the session stale",
+  async (_name, method, path, run) => {
+    const sent = serve({ [path]: noContent, [sessionRoute]: brokenSession });
+    const client = clientWith(visitor);
 
-  const failure = await failureOf(signIn[3](client));
-  const state = client.getQueryState(sessionQueryOptions().queryKey);
+    const failure = await failureOf(run(client));
+    const state = client.getQueryState(sessionQueryOptions().queryKey);
 
-  expect(failure).toBeInstanceOf(ApiValidationError);
-  expect(failure).toBe(state?.error);
-  expect(sent).toEqual(["POST /api/account/sign-in", `GET ${sessionRoute}`]);
-  expect(state).toMatchObject({ status: "error", data: visitor, isInvalidated: true });
+    expect(failure).toBeInstanceOf(ApiValidationError);
+    expect(failure).toBe(state?.error);
+    expect(sent).toEqual([`${method} ${path}`, `GET ${sessionRoute}`]);
+    expect(state).toMatchObject({ status: "error", data: visitor, isInvalidated: true });
+  },
+);
+
+test.each(signingIn)(
+  "a %s whose session request the server fails rejects with the server's trace id",
+  async (_name, method, path, run) => {
+    const sent = serve({ [path]: noContent, [sessionRoute]: serverFault });
+    const client = clientWith(visitor);
+
+    const failure: unknown = await run(client).catch((reason: unknown) => reason);
+
+    expect(failure).toBeInstanceOf(ApiHttpError);
+    expect(failure).toHaveProperty("status", 500);
+    expect(failure).toHaveProperty("traceId", traceId);
+    expect(sent.filter((request) => request.startsWith("POST"))).toEqual([`${method} ${path}`]);
+    expect(sessionOf(client)).toEqual(visitor);
+  },
+);
+
+test("the Google sign-up sends what it was given and nothing else, with the request header", async () => {
+  const sent: Request[] = [];
+  vi.stubGlobal("fetch", (request: Request): Promise<Response> => {
+    sent.push(request.clone());
+    return Promise.resolve(request.method === "POST" ? noContent() : body(grace)());
+  });
+
+  await googleSignUp[3](clientWith(visitor));
+  const [signUpRequest] = sent;
+
+  expect(sent.map(({ method }) => method)).toEqual(["POST", "GET"]);
+  expect(signUpRequest?.headers.get("X-RC-Request")).toBe("1");
+  await expect(signUpRequest?.json()).resolves.toStrictEqual(acceptance);
 });
 
-test("a sign-in whose session request the server fails rejects with the server's trace id", async () => {
-  const sent = serve({ [signIn[2]]: noContent, [sessionRoute]: serverFault });
+test.each(["DocumentsChanged", "GoogleSignUpExpired"] as const)(
+  "a Google sign-up refused with %s keeps the code, asks nothing and leaves the session as it was",
+  async (code) => {
+    const sent = serve({ [googleSignUpRoute]: body({ status: 409, code, traceId }, 409) });
+    const client = clientWith(visitor);
+
+    const failure = await failureOf(googleSignUp[3](client));
+
+    expect(failure).toMatchObject({ status: 409, code });
+    expect(sent).toEqual([`POST ${googleSignUpRoute}`]);
+    expect(sessionOf(client)).toEqual(visitor);
+  },
+);
+
+test("a second Google sign-up while the first runs is not sent and ends as the first does", async () => {
+  let accept: (answer: Response) => void = () => undefined;
+  const held = new Promise<Response>((resolve) => {
+    accept = resolve;
+  });
+  const sent = serve({ [googleSignUpRoute]: () => held, [sessionRoute]: body(grace) });
+  const client = clientWith(visitor);
+  const { result } = await rendered(calls.useGoogleSignUp, client);
+
+  const first = result.current.mutateAsync({ data: acceptance });
+  const second = result.current.mutateAsync({ data: acceptance });
+  await vi.waitFor(() => {
+    expect(sent).toHaveLength(1);
+  });
+  accept(new Response(null, { status: 204 }));
+  await Promise.all([first, second]);
+
+  expect(sent).toEqual([`POST ${googleSignUpRoute}`, `GET ${sessionRoute}`]);
+  expect(sessionOf(client)).toEqual(grace);
+});
+
+/**
+ * Makes the Google sign-up call twice from one mounted hook, as two presses on one page do. The first call is
+ * expected to fail and the second to go well.
+ *
+ * @param client - The query client the hook reads.
+ * @returns What the first call rejected with.
+ */
+const signUpTwice = async (client: QueryClient): Promise<unknown> => {
+  const { result } = await rendered(calls.useGoogleSignUp, client);
+  const failure = await failureOf(result.current.mutateAsync({ data: acceptance }));
+  await result.current.mutateAsync({ data: acceptance });
+  return failure;
+};
+
+test("an accepted Google sign-up is never sent again: the next call only asks the session again", async () => {
+  const sessionAnswers = [brokenSession, body(grace)];
+  const sent = serve({
+    [googleSignUpRoute]: noContent,
+    [sessionRoute]: () => (sessionAnswers.shift() ?? brokenSession)(),
+  });
   const client = clientWith(visitor);
 
-  const failure = await failureOf(signIn[3](client));
+  const failure = await signUpTwice(client);
+
+  expect(failure).toBeInstanceOf(ApiValidationError);
+  expect(sent).toEqual([`POST ${googleSignUpRoute}`, `GET ${sessionRoute}`, `GET ${sessionRoute}`]);
+  expect(sessionOf(client)).toEqual(grace);
+});
+
+test("a refused Google sign-up is sent again by the next call", async () => {
+  const answers = [body({ status: 409, code: "DocumentsChanged" }, 409), noContent];
+  const sent = serve({
+    [googleSignUpRoute]: () => (answers.shift() ?? noContent)(),
+    [sessionRoute]: body(grace),
+  });
+
+  const failure = await signUpTwice(clientWith(visitor));
+
+  expect(failure).toMatchObject({ status: 409, code: "DocumentsChanged" });
+  expect(sent).toEqual([`POST ${googleSignUpRoute}`, `POST ${googleSignUpRoute}`, `GET ${sessionRoute}`]);
+});
+
+test("set-password sends the new password and nothing else, and the two removals send no body", async () => {
+  const sent: Request[] = [];
+  vi.stubGlobal("fetch", (request: Request): Promise<Response> => {
+    sent.push(request.clone());
+    return Promise.resolve(noContent());
+  });
+
+  await setPassword[3](clientWith(grace));
+  await removePassword[3](clientWith(grace));
+  await unlink[3](clientWith(grace));
+  const [adding, ...removing] = sent;
+
+  expect(sent.map(({ method, url }) => `${method} ${new URL(url).pathname}`)).toEqual([
+    `POST ${setPasswordRoute}`,
+    `POST ${removePasswordRoute}`,
+    `POST ${unlinkRoute}`,
+  ]);
+  expect(sent.map(({ headers }) => headers.get("X-RC-Request"))).toEqual(["1", "1", "1"]);
+  await expect(adding?.json()).resolves.toStrictEqual({ newPassword: secret });
+  await expect(Promise.all(removing.map((request) => request.text()))).resolves.toEqual(["", ""]);
+});
+
+/**
+ * Makes one call twice from one mounted hook before the server answers, as two fast presses on one button do, and
+ * then lets the server accept every request it got.
+ *
+ * @param useCall - The hook of the call.
+ * @param variables - What the call sends.
+ * @param route - The path of the call.
+ * @returns The requests the page sent.
+ */
+const pressTwice = async <TVariables>(
+  useCall: () => UseMutationResult<void, Error, TVariables>,
+  variables: TVariables,
+  route: string,
+): Promise<readonly string[]> => {
+  const waiting: ((answer: Response) => void)[] = [];
+  const sent = serve({
+    [route]: () =>
+      new Promise<Response>((resolve) => {
+        waiting.push(resolve);
+      }),
+  });
+  const { result } = await rendered(useCall, clientWith(grace));
+
+  const presses = [result.current.mutateAsync(variables), result.current.mutateAsync(variables)];
+  await new Promise((resolve) => {
+    setTimeout(resolve, 50);
+  });
+  waiting.forEach((answer) => {
+    answer(new Response(null, { status: 204 }));
+  });
+  await Promise.all(presses);
+  return sent;
+};
+
+test("a second set-password while the first runs is not sent and ends as the first does", async () => {
+  const sent = await pressTwice(calls.useSetPassword, { data: { newPassword: secret } }, setPasswordRoute);
+
+  expect(sent).toEqual([`POST ${setPasswordRoute}`]);
+});
+
+test("a second remove-password while the first runs is not sent and ends as the first does", async () => {
+  const sent = await pressTwice(calls.useRemovePassword, undefined, removePasswordRoute);
+
+  expect(sent).toEqual([`POST ${removePasswordRoute}`]);
+});
+
+test("a second Google unlink while the first runs is not sent and ends as the first does", async () => {
+  const sent = await pressTwice(calls.useGoogleUnlink, undefined, unlinkRoute);
+
+  expect(sent).toEqual([`POST ${unlinkRoute}`]);
+});
+
+test.each([
+  [...setPassword, "PasswordAlreadySet"],
+  [...removePassword, "LastSignInMethod"],
+  [...unlink, "LastSignInMethod"],
+] as const)("a %s the server refuses rejects with the code of the refusal", async (_name, method, path, run, code) => {
+  const sent = serve({ [path]: body({ status: 409, code, traceId }, 409) });
+
+  const failure = await failureOf(run(clientWith(grace)));
 
   expect(failure).toBeInstanceOf(ApiHttpError);
-  expect(failure).toMatchObject({ status: 500, traceId });
-  expect(sent.filter((request) => request.startsWith("POST"))).toEqual(["POST /api/account/sign-in"]);
-  expect(sessionOf(client)).toEqual(visitor);
+  expect(failure).toMatchObject({ status: 409, code, traceId });
+  expect(sent).toEqual([`${method} ${path}`]);
+});
+
+test.each(wayInCalls)(
+  "a %s refused with a 401 and no known code reaches the mutation cache as a lost session",
+  async (_name, _method, path, run) => {
+    serve({ [path]: body({ status: 401, title: "Unauthorized" }, 401) });
+    const seen: unknown[] = [];
+    const client = new QueryClient({
+      mutationCache: new MutationCache({
+        onError: (error) => {
+          seen.push(error);
+        },
+      }),
+    });
+
+    const failure = await failureOf(run(client));
+
+    expect(isSessionLostError(failure)).toBe(true);
+    expect(seen).toEqual([failure]);
+  },
+);
+
+test("a settled set-password keeps the password in no cache once no screen reads it", async () => {
+  serve({ [setPasswordRoute]: noContent });
+  const client = clientWith(grace);
+  const { result, unmount } = await rendered(calls.useSetPassword, client);
+
+  await result.current.mutateAsync({ data: { newPassword: secret } });
+  await unmount();
+
+  await vi.waitFor(() => {
+    expect(client.getMutationCache().findAll()).toHaveLength(0);
+  });
 });
 
 test("sign-out sets the session to signed out and sends no session request", async () => {
@@ -273,6 +601,42 @@ test("sign-out sets the session to signed out and sends no session request", asy
   expect(sessionOf(client)).toEqual(visitor);
   expect(sent).toEqual(["POST /api/account/sign-out"]);
 });
+
+test.each([
+  ["a set-password", "the sign-out", setPassword, signOut, 204],
+  ["a remove-password", "the sign-out", removePassword, signOut, 204],
+  ["a Google unlink", "the sign-out", unlink, signOut, 204],
+  ["a Google unlink the server refuses", "the sign-out", unlink, signOut, 409],
+  ["a sign-out", "a remove-password", signOut, removePassword, 204],
+] as const)(
+  "while %s runs, %s waits for its answer, which may write the session cookie",
+  async (_running, _waiting, [, , firstPath, runFirst], [, , secondPath, runSecond], status) => {
+    let answerFirst: (answer: Response) => void = () => undefined;
+    const sent = serve({
+      [firstPath]: () =>
+        new Promise<Response>((resolve) => {
+          answerFirst = resolve;
+        }),
+      [secondPath]: noContent,
+    });
+    const client = clientWith(grace);
+
+    const first = failureOf(runFirst(client));
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    const second = runSecond(client);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    expect(sent).toEqual([`POST ${firstPath}`]);
+
+    answerFirst(new Response(null, { status }));
+    await Promise.all([first, second]);
+
+    expect(sent).toEqual([`POST ${firstPath}`, `POST ${secondPath}`]);
+  },
+);
 
 test("sign-out ends a session request that still runs, so a late answer does not bring the session back", async () => {
   let giveLate: (answer: Response) => void = () => undefined;

@@ -8,6 +8,12 @@ const vitestPath = join(appDirectory, "node_modules", "vitest", "vitest.mjs");
 const coverageRunTimeout = 180_000;
 
 /**
+ * How many characters of the end of the error output a failed assertion shows: the failed tests of the child run and
+ * their errors stand there.
+ */
+const shownOutputLength = 6_000;
+
+/**
  * Runs the component project with coverage in a child Vitest, as `pnpm run test:component` does.
  *
  * @param extraArgs - The arguments after `run --project component --coverage`.
@@ -34,7 +40,7 @@ test(
     const run = runComponentCoverage(["--coverage.reportsDirectory", ".vitest/coverage-clean"]);
 
     expect(run.stderr).not.toContain("does not meet global threshold");
-    expect(run.exitCode).toBe(0);
+    expect(run.exitCode, run.stderr.slice(-shownOutputLength)).toBe(0);
   },
   coverageRunTimeout,
 );

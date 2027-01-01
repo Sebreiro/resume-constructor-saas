@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyAccountMock, sentAccountRequests, sessionQueryOptions } from "@/api";
 import type { AccountCallAnswer, ApiFieldError } from "@/api";
@@ -15,6 +15,7 @@ const sendAgainLabel = "Send the e-mail again";
 const forgotLabel = "Forgot your password?";
 const signUpLabel = "Sign up";
 const signUpLine = "No account yet? Sign up";
+const orWord = "or";
 
 const emailRequiredText = "Enter your e-mail address.";
 const emailInvalidText = "Enter a valid e-mail address, such as name@example.com.";
@@ -27,6 +28,13 @@ const notVerifiedText =
 const sentAgainText =
   "Done. If the address still needs verifying, a new e-mail is on its way. E-mails are sent at most once a minute.";
 
+const cancelledText = "The Google sign-in was cancelled. Nothing was changed.";
+const accountExistsText = [
+  "An account with the e-mail address of this Google account already exists,",
+  "and this Google account is not connected to it.",
+  "Sign in with your password, or reset it, and then connect Google on the account page.",
+].join(" ");
+
 const address = "ada@example.test";
 const adaPassword = "the password of Ada";
 
@@ -34,6 +42,12 @@ const adaPassword = "the password of Ada";
  * The room the UI contract leaves between the form message, the button under it and the first link, in pixels.
  */
 const gapPx = 16;
+
+/**
+ * The room the UI contract leaves between the page notice and the form, and between the title and the form of a
+ * page with no notice, in pixels.
+ */
+const formGapPx = 24;
 
 /**
  * How long a test waits before it counts the requests that arrived, so a request that should not have been sent
@@ -70,7 +84,7 @@ const waitForArrival = (): Promise<void> =>
  * Renders the sign-in page and gives a test its parts.
  *
  * @returns The page, the query client, the two fields, the two buttons, the form, and the readers of the status
- * element, of the alerts and of the whole text of the page.
+ * element of the form, of the alerts and of the whole text of the page.
  */
 const renderSignIn = async () => {
   const { screen, queryClient } = await renderScreen(<SignInScreen />, { path: "/sign-in" });
@@ -84,7 +98,7 @@ const renderSignIn = async () => {
     submit: screen.getByRole("button", { name: submitLabel }),
     sendAgain: screen.getByRole("button", { name: sendAgainLabel }),
     form: page.elementLocator(container.querySelector("form") ?? container),
-    statusElement: () => container.querySelector("[role='status']"),
+    statusElement: () => container.querySelector("form [role='status']"),
     alertTexts: () => [...container.querySelectorAll("[role='alert']")].map((alert) => alert.textContent),
     pageText: () => container.textContent,
   };
@@ -345,10 +359,29 @@ test.for([
   expect(screen.getByText(/Trace ID/u).elements()).toHaveLength(0);
 });
 
-test("'address not verified' shows its text and the button, under the form message and above the links", async () => {
+test("a refusal the page has no text for shows the failed text, and the trace id line under the alert", async () => {
+  await applyAccountMock({ calls: { signIn: "RequestHeaderMissing" } });
+  const { screen, form, email, password, sendAgain, alertTexts } = await signIn();
+  const line = form.getByText("Trace ID: 00-mock-trace-02", { exact: true });
+
+  await expect.element(form.getByRole("alert")).toHaveTextContent(failedText);
+  await expect.element(line).toBeVisible();
+  await expect.element(sendAgain).not.toBeInTheDocument();
+  await expect.element(email).not.toHaveAttribute("aria-invalid");
+  await expect.element(password).not.toHaveAttribute("aria-invalid");
+  const alert = form.getByRole("alert").element();
+
+  expect(alertTexts()).toEqual([failedText]);
+  expect(alert.compareDocumentPosition(line.element())).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(line.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(alert.getBoundingClientRect().bottom);
+  expect(screen.getByText(/Trace ID/u).elements()).toHaveLength(1);
+});
+
+test("'address not verified' shows its text and the button, under the form message and above the word or", async () => {
   const { screen, sendAgain, alertTexts } = await signInUnverified();
   const messageBlock = screen.getByRole("alert").element().parentElement;
   const button = sendAgain.element();
+  const word = screen.getByText(orWord, { exact: true }).element();
   const firstLink = screen.getByRole("link", { name: forgotLabel }).element();
   const follows = (later: Element, earlier: Element | null | undefined): boolean =>
     earlier !== null &&
@@ -358,12 +391,13 @@ test("'address not verified' shows its text and the button, under the form messa
   expect(alertTexts()).toEqual([notVerifiedText]);
   expect(screen.getByText(/Trace ID/u).elements()).toHaveLength(0);
   expect(follows(button, messageBlock)).toBe(true);
-  expect(follows(firstLink, button)).toBe(true);
+  expect(follows(word, button)).toBe(true);
+  expect(follows(firstLink, word)).toBe(true);
   expect(button.getBoundingClientRect().top - (messageBlock?.getBoundingClientRect().bottom ?? 0)).toBeCloseTo(
     gapPx,
     1,
   );
-  expect(firstLink.getBoundingClientRect().top - button.getBoundingClientRect().bottom).toBeCloseTo(gapPx, 1);
+  expect(word.getBoundingClientRect().top - button.getBoundingClientRect().bottom).toBeCloseTo(gapPx, 1);
   expect(button.getAttribute("type")).toBe("button");
 });
 
@@ -378,12 +412,12 @@ test("the button sends the address of the answered submit, and the field is not 
 });
 
 test("the result of the button is written into the same status element, and the button keeps focus", async () => {
-  const { screen, sendAgain, statusElement, alertTexts } = await signInUnverified();
+  const { form, sendAgain, statusElement, alertTexts } = await signInUnverified();
   const statusBefore = statusElement();
 
   await sendAgain.click();
 
-  await expect.element(screen.getByRole("status")).toHaveTextContent(sentAgainText);
+  await expect.element(form.getByRole("status")).toHaveTextContent(sentAgainText);
   await expect.element(sendAgain).toHaveFocus();
   await expect.element(sendAgain).toHaveAttribute("aria-disabled", "false");
   expect(statusElement()).toBe(statusBefore);
@@ -482,4 +516,109 @@ test.for([
 
   await expect.element(screen.getByText(path, { exact: true })).toBeVisible();
   expect(router.state.location.pathname).toBe(path);
+});
+
+/**
+ * Renders the sign-in page as its route renders it after a trip to Google: with the `google` value of the address
+ * and the callback that removes the value.
+ *
+ * @param google - The value of the address; nothing for an address with no value.
+ * @returns The page, the callback, the form, and the readers of the title, of the status elements and of the alerts.
+ */
+const renderAfterTrip = async (google: string | undefined) => {
+  const onGoogleRead = vi.fn<() => void>();
+  const { screen } = await renderScreen(<SignInScreen google={google} onGoogleRead={onGoogleRead} />, {
+    path: "/sign-in",
+  });
+  const formElement = screen.container.querySelector("form") ?? screen.container;
+  const textsOf = (role: string): readonly string[] =>
+    screen
+      .getByRole(role)
+      .elements()
+      .map((element) => element.textContent);
+
+  return {
+    screen,
+    onGoogleRead,
+    formElement,
+    form: page.elementLocator(formElement),
+    underTitlePx: (part: Element): number =>
+      part.getBoundingClientRect().top -
+      screen.getByRole("heading", { level: 1 }).element().getBoundingClientRect().bottom,
+    statusTexts: () => textsOf("status"),
+    alertTexts: () => textsOf("alert"),
+  };
+};
+
+test("without a result of a trip the page holds no notice: the form is 24 px under the title", async () => {
+  const { onGoogleRead, formElement, underTitlePx, statusTexts, alertTexts } = await renderAfterTrip(undefined);
+
+  await waitForArrival();
+
+  expect(statusTexts()).toEqual(["", ""]);
+  expect(alertTexts()).toEqual([]);
+  expect(underTitlePx(formElement)).toBeCloseTo(formGapPx, 1);
+  expect(onGoogleRead).not.toHaveBeenCalled();
+});
+
+test("a refused trip is an alert outside the form, 16 px under the title and 24 px above the form", async () => {
+  const { screen, onGoogleRead, formElement, underTitlePx, statusTexts } = await renderAfterTrip("account-exists");
+
+  await expect.element(screen.getByRole("alert")).toHaveTextContent(accountExistsText);
+  const alert = screen.getByRole("alert").element();
+
+  expect(formElement.contains(alert)).toBe(false);
+  expect(alert.compareDocumentPosition(formElement)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  expect(underTitlePx(alert)).toBeCloseTo(gapPx, 1);
+  expect(formElement.getBoundingClientRect().top - alert.getBoundingClientRect().bottom).toBeCloseTo(formGapPx, 1);
+  expect(statusTexts()).toEqual(["", "", ""]);
+  expect(screen.getByText(/Trace ID/u).elements()).toHaveLength(0);
+  expect(document.activeElement).toBe(document.body);
+  expect(onGoogleRead).toHaveBeenCalledOnce();
+});
+
+test("a cancelled trip is written into the status element of the notice, above the form, and is no alert", async () => {
+  const { screen, formElement, statusTexts, alertTexts } = await renderAfterTrip("cancelled");
+  const notice = screen.getByText(cancelledText, { exact: true });
+
+  await expect.element(notice).toHaveAttribute("role", "status");
+  await expect.element(notice).toHaveAttribute("data-tone", "progress");
+  expect(formElement.contains(notice.element())).toBe(false);
+  expect(statusTexts()).toEqual([cancelledText, "", ""]);
+  expect(alertTexts()).toEqual([]);
+});
+
+test("a value that is no code of the page shows nothing, takes no room and is reported as read", async () => {
+  const { onGoogleRead, formElement, underTitlePx, statusTexts, alertTexts } = await renderAfterTrip("connected");
+
+  await expect.poll(() => onGoogleRead.mock.calls).toHaveLength(1);
+  await waitForArrival();
+
+  expect(statusTexts()).toEqual(["", "", ""]);
+  expect(alertTexts()).toEqual([]);
+  expect(underTitlePx(formElement)).toBeCloseTo(formGapPx, 1);
+});
+
+test("the notice stays while the visitor types and is refused, and the form's message is in the form", async () => {
+  await applyAccountMock({ calls: { signIn: "InvalidCredentials" } });
+  const { screen, form, alertTexts } = await renderAfterTrip("account-exists");
+  const notice = screen.getByText(accountExistsText, { exact: true });
+  await expect.element(notice).toBeVisible();
+  const noticeElement = notice.element();
+
+  await screen.getByRole("textbox", { name: emailLabel }).fill(address);
+  await screen.getByLabelText(passwordLabel, { exact: true }).fill(adaPassword);
+  expect(alertTexts()).toEqual([accountExistsText]);
+  await userEvent.keyboard("{Enter}");
+
+  await expect.element(form.getByRole("alert")).toHaveTextContent(wrongText);
+  expect(alertTexts()).toEqual([accountExistsText, wrongText]);
+  expect(noticeElement.isConnected).toBe(true);
+  expect(sentOf("signIn")).toEqual([{ email: address, password: adaPassword }]);
+});
+
+test("a page that is given a value and no callback writes the text all the same", async () => {
+  const { screen } = await renderScreen(<SignInScreen google="failed" />, { path: "/sign-in" });
+
+  await expect.element(screen.getByRole("alert")).toHaveTextContent("The sign-in with Google did not work. Try again.");
 });

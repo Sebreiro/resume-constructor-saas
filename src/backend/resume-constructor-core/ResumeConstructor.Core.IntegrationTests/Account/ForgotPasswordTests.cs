@@ -349,7 +349,7 @@ public sealed class ForgotPasswordTests
             ["password"] = TestAccounts.Password,
             ["acceptsDocuments"] = true,
             ["termsVersion"] = TestAccounts.DocumentVersion,
-            ["privacyVersion"] = TestAccounts.DocumentVersion,
+            ["privacyVersion"] = TestAccounts.PrivacyVersion,
             ["language"] = language,
         };
     }

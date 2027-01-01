@@ -1,22 +1,39 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import {
   getForgotPasswordMutationOptions,
+  getGoogleSignUpMutationOptions,
+  getGoogleStartMutationOptions,
+  getGoogleUnlinkMutationOptions,
+  getRemovePasswordMutationOptions,
   getResendVerificationMutationOptions,
   getResetPasswordMutationOptions,
   getSetLanguageMutationOptions,
+  getSetPasswordMutationOptions,
   getSignInMutationOptions,
   getSignOutMutationOptions,
   getSignUpMutationOptions,
   getVerifyEmailMutationOptions,
+  googleSignUp,
+  googleUnlink,
+  removePassword,
+  setPassword,
+  signOut,
 } from "./generated/endpoints/account/account";
+import type { GoogleSignUpRequestDto } from "./generated/model/google-sign-up-request-dto.zod";
+import type { SetPasswordRequestDto } from "./generated/model/set-password-request-dto.zod";
 import { sessionQueryOptions } from "./session-query";
 import type { SessionResponseDto } from "./session-query";
 
 export type { ForgotPasswordRequestDto } from "./generated/model/forgot-password-request-dto.zod";
+export type { GoogleSignUpRequestDto } from "./generated/model/google-sign-up-request-dto.zod";
+export type { GoogleStartRequestDto } from "./generated/model/google-start-request-dto.zod";
+export type { GoogleStartResponseDto } from "./generated/model/google-start-response-dto.zod";
 export type { ResendVerificationRequestDto } from "./generated/model/resend-verification-request-dto.zod";
 export type { ResetPasswordRequestDto } from "./generated/model/reset-password-request-dto.zod";
 export type { SetLanguageRequestDto } from "./generated/model/set-language-request-dto.zod";
+export type { SetPasswordRequestDto } from "./generated/model/set-password-request-dto.zod";
 export type { SignInRequestDto } from "./generated/model/sign-in-request-dto.zod";
 export type { SignUpRequestDto } from "./generated/model/sign-up-request-dto.zod";
 export type { VerifyEmailRequestDto } from "./generated/model/verify-email-request-dto.zod";
@@ -57,6 +74,32 @@ const setSignedOut = async (queryClient: QueryClient): Promise<void> => {
   const { queryKey } = sessionQueryOptions();
   await queryClient.cancelQueries({ queryKey, exact: true });
   queryClient.setQueryData(queryKey, signedOutSession);
+};
+
+/**
+ * The last call of each query client whose answer writes or deletes the session cookie; it settles with the call
+ * and never rejects.
+ */
+const lastCookieCalls = new WeakMap<QueryClient, Promise<unknown>>();
+
+/**
+ * Sends a call whose answer writes or deletes the session cookie once every such call before it has its answer. The
+ * server writes the cookie again after a change of a way in, and a sign-out deletes it. Were the two sent together,
+ * the answer of the change could arrive last and leave the browser signed in after the app said signed out. So the
+ * sign-out and the three changes of a way in go through here, one after another, whatever screen sends them.
+ *
+ * @param queryClient - The query client of the app.
+ * @param send - Sends the request.
+ * @returns A promise that settles as the request does.
+ */
+const sendInTurn = (queryClient: QueryClient, send: () => Promise<void>): Promise<void> => {
+  const turn = lastCookieCalls.get(queryClient) ?? Promise.resolve();
+  const sent = turn.then(send);
+  lastCookieCalls.set(
+    queryClient,
+    sent.catch(() => undefined),
+  );
+  return sent;
 };
 
 /**
@@ -112,7 +155,8 @@ export const useSignIn = () => {
 /**
  * The call of the `signOut` operation, as a mutation with no variables. After the server ended the session, the
  * call sets the cached session answer to signed out, with no further request. A sign-out that fails rejects with
- * one of the api module's errors and leaves the session as it was. The call is not retried.
+ * one of the api module's errors and leaves the session as it was. The call is not retried. While a change of a way
+ * in runs, the sign-out is sent after the answer of the change, because that answer writes the session cookie.
  *
  * @returns The mutation.
  */
@@ -121,6 +165,7 @@ export const useSignOut = () => {
   return useMutation({
     ...getSignOutMutationOptions<Error>(),
     ...sentOnce,
+    mutationFn: () => sendInTurn(queryClient, () => signOut()),
     onSuccess: () => setSignedOut(queryClient),
   });
 };
@@ -161,3 +206,162 @@ export const useResetPassword = () => {
  * @returns The mutation.
  */
 export const useSetLanguage = () => useMutation({ ...getSetLanguageMutationOptions<Error>(), ...sentOnce });
+
+/**
+ * The call of the `googleStart` operation, as a mutation whose variables are `{ data }` with the purpose of the trip
+ * and, when the page holds one, the path to return to. It resolves with the answer of the server, whose `address`
+ * is the page of the sign-in provider, and rejects with one of the api module's errors. The caller hands that
+ * address to the function of `useLeaveForProvider` and to nothing else. The call is not retried and changes nothing
+ * the app caches: the session changes only when the browser comes back from the provider.
+ *
+ * @returns The mutation.
+ */
+export const useGoogleStart = () => useMutation({ ...getGoogleStartMutationOptions<Error>(), ...sentOnce });
+
+/**
+ * How far one Google sign-up of a page has come.
+ */
+interface GoogleSignUpProgress {
+  /** Whether the server accepted the sign-up, so the account exists and the sign-up is never sent again. */
+  isAccepted: boolean;
+
+  /** The call that runs now, which a second call joins; nothing while none runs. */
+  running: Promise<void> | undefined;
+}
+
+/**
+ * Runs what is left of a Google sign-up: the sign-up request, unless the server accepted it before, and then the
+ * session request.
+ *
+ * @param progress - How far the sign-up has come; it is marked as accepted when the server accepts it.
+ * @param queryClient - The query client that holds the session answer.
+ * @param data - What the sign-up request carries.
+ * @returns A promise that settles when the session answer is in the cache, and rejects with the error of the
+ * request that failed.
+ */
+const finishGoogleSignUp = async (
+  progress: GoogleSignUpProgress,
+  queryClient: QueryClient,
+  data: GoogleSignUpRequestDto,
+): Promise<void> => {
+  if (!progress.isAccepted) {
+    await googleSignUp(data);
+    progress.isAccepted = true;
+  }
+  await askSessionAgain(queryClient);
+};
+
+/**
+ * The call of the `googleSignUp` operation, as a mutation whose variables are `{ data }` with the acceptance of the
+ * documents, their two version names and the interface language. It carries no address and nothing of the Google
+ * account: the server reads both from its own cookie. The server makes the account and signs the visitor in, so
+ * after it the call asks the session again and waits for the answer before it reports success, as the sign-in does.
+ * A refused sign-up rejects with one of the api module's errors, asks nothing and leaves the session as it was. The
+ * call is not retried.
+ *
+ * A sign-up is sent once. A second call while the first runs sends nothing and ends as the first does. When the
+ * server accepted the sign-up and the session request after it failed, the call rejects with the error of the
+ * session request, and the cached session answer stays as it was and stale. The account exists by then, so every
+ * later call of the same page sends no sign-up and only asks the session again. The hook keeps that for as long as
+ * the part that called it is mounted; a sign-up the server refused is sent again by the next call.
+ *
+ * @returns The mutation.
+ */
+export const useGoogleSignUp = () => {
+  const queryClient = useQueryClient();
+  const progressRef = useRef<GoogleSignUpProgress>({ isAccepted: false, running: undefined });
+
+  return useMutation({
+    ...getGoogleSignUpMutationOptions<Error>(),
+    ...sentOnce,
+    mutationFn: ({ data }: { readonly data: GoogleSignUpRequestDto }): Promise<void> => {
+      const progress = progressRef.current;
+      progress.running ??= finishGoogleSignUp(progress, queryClient, data).finally(() => {
+        progress.running = undefined;
+      });
+      return progress.running;
+    },
+  });
+};
+
+/**
+ * Sends a call, unless the same call of the same hook still runs: then nothing is sent, and the caller gets the
+ * promise of the running call.
+ *
+ * @param runningRef - The ref of the hook that holds the running call, or nothing while none runs.
+ * @param send - Sends the request.
+ * @returns A promise that settles as the request does.
+ */
+const sendUnlessRunning = (
+  runningRef: { current: Promise<void> | undefined },
+  send: () => Promise<void>,
+): Promise<void> => {
+  runningRef.current ??= send().finally(() => {
+    runningRef.current = undefined;
+  });
+  return runningRef.current;
+};
+
+/**
+ * The call of the `setPassword` operation, as a mutation whose variables are `{ data }` with the new password and
+ * nothing else. It needs a session and gives the account a password when it has none. It resolves with nothing and
+ * rejects with one of the api module's errors: the field errors of the new password, the code
+ * `PasswordAlreadySet` when the account has a password by now, or the code of a reached limit. A second call while
+ * the first runs sends nothing and ends as the first does. The call is not retried. While a sign-out or another
+ * change of a way in runs, it is sent after the answer of that call.
+ *
+ * The call touches neither the session nor the ways in. The server keeps this browser signed in, and the section
+ * of the account page asks for the ways in again itself, with `askSignInMethodsAgain`, so it can show its failed
+ * state when that request fails.
+ *
+ * @returns The mutation.
+ */
+export const useSetPassword = () => {
+  const queryClient = useQueryClient();
+  const runningRef = useRef<Promise<void> | undefined>(undefined);
+  return useMutation({
+    ...getSetPasswordMutationOptions<Error>(),
+    ...sentOnce,
+    mutationFn: ({ data }: { readonly data: SetPasswordRequestDto }): Promise<void> =>
+      sendUnlessRunning(runningRef, () => sendInTurn(queryClient, () => setPassword(data))),
+  });
+};
+
+/**
+ * The call of the `removePassword` operation, as a mutation with no variables and no request body. It needs a
+ * session and takes the password from the account. It resolves with nothing and rejects with one of the api
+ * module's errors, with the code `LastSignInMethod` when the password is the only way into the account. A second
+ * call while the first runs sends nothing and ends as the first does. The call is not retried, it waits for its turn
+ * as {@link useSetPassword} does, and like that call it touches neither the session nor the ways in.
+ *
+ * @returns The mutation.
+ */
+export const useRemovePassword = () => {
+  const queryClient = useQueryClient();
+  const runningRef = useRef<Promise<void> | undefined>(undefined);
+  return useMutation({
+    ...getRemovePasswordMutationOptions<Error>(),
+    ...sentOnce,
+    mutationFn: (): Promise<void> =>
+      sendUnlessRunning(runningRef, () => sendInTurn(queryClient, () => removePassword())),
+  });
+};
+
+/**
+ * The call of the `googleUnlink` operation, as a mutation with no variables and no request body. It needs a session
+ * and takes the Google account from the account. It resolves with nothing and rejects with one of the api module's
+ * errors, with the code `LastSignInMethod` when Google is the only way into the account. A second call while the
+ * first runs sends nothing and ends as the first does. The call is not retried, it waits for its turn as
+ * {@link useSetPassword} does, and like that call it touches neither the session nor the ways in.
+ *
+ * @returns The mutation.
+ */
+export const useGoogleUnlink = () => {
+  const queryClient = useQueryClient();
+  const runningRef = useRef<Promise<void> | undefined>(undefined);
+  return useMutation({
+    ...getGoogleUnlinkMutationOptions<Error>(),
+    ...sentOnce,
+    mutationFn: (): Promise<void> => sendUnlessRunning(runningRef, () => sendInTurn(queryClient, () => googleUnlink())),
+  });
+};

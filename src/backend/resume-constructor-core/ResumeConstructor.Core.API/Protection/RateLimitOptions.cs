@@ -3,7 +3,7 @@ using System;
 namespace ResumeConstructor.Core.API.Protection;
 
 /// <summary>
-/// The numbers of the four limits per client address, bound from the section <c>RateLimits</c> of the settings,
+/// The numbers of the seven limits per client address, bound from the section <c>RateLimits</c> of the settings,
 /// and the time an account stays locked, bound from the setting <c>Account:LockoutDuration</c>: the sign-in
 /// window is checked against it when the host starts. The setters are private; the binder writes them.
 /// <see cref="RateLimitOptionsValidator"/> refuses a host whose numbers are not positive, or whose sign-in window
@@ -29,6 +29,18 @@ internal sealed class RateLimitOptions
     /// </summary>
     public RateLimitEntryOptions ForgotPassword { get; private set; } = new();
 
+    /// <summary>Gets the limit of the route that starts a Google sign-in.</summary>
+    public RateLimitEntryOptions GoogleStart { get; private set; } = new();
+
+    /// <summary>
+    /// Gets the limit of the callback of a Google sign-in, the route the identity provider sends the browser
+    /// back to.
+    /// </summary>
+    public RateLimitEntryOptions GoogleCallback { get; private set; } = new();
+
+    /// <summary>Gets the limit of the sign-up with Google.</summary>
+    public RateLimitEntryOptions GoogleSignUp { get; private set; } = new();
+
     /// <summary>
     /// Gets how long an account stays locked after too many wrong passwords, from the setting
     /// <c>Account:LockoutDuration</c>. The data access layer owns the lockout; this layer reads the time only to
@@ -36,7 +48,7 @@ internal sealed class RateLimitOptions
     /// </summary>
     public TimeSpan LockoutDuration { get; private set; }
 
-    /// <summary>The name of the section of the settings that holds the four limits.</summary>
+    /// <summary>The name of the section of the settings that holds the seven limits.</summary>
     internal const string SectionName = "RateLimits";
 
     /// <summary>The name of the section of the settings that holds the lockout time.</summary>

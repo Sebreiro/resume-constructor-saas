@@ -7,10 +7,11 @@ in TypeScript and React. It calls the backend only through the generated API cli
 
 The app's first screen is the start screen at `/`. The page header holds the product name, which is a link to the
 start screen, the account items and the language select. The screen holds its title, one sentence that says what
-the product is, and one status line that reads the backend's service status. The app also has the six account
-pages (sign-up, e-mail verification, sign-in, forgot-password, reset-password and the account page) and the two
-document pages, the terms and the privacy policy. In development and in the browser tests the real backend answers
-the API calls, through the app's own origin. In the component tests mocks answer them.
+the product is, and one status line that reads the backend's service status. The app also has the seven account
+pages (sign-up, the consent page of a Google sign-up, e-mail verification, sign-in, forgot-password,
+reset-password and the account page) and the two document pages, the terms and the privacy policy. In development
+and in the browser tests the real backend answers the API calls, through the app's own origin. In the component
+tests mocks answer them.
 
 ## Structure
 
@@ -40,28 +41,103 @@ imports only that file.
     saved choice, and a language a signed-in user chooses is also saved to the account.
   - `focus-after-move.ts` holds the focus rule: after a move the user started, focus goes to the title of the
     screen, and a first load moves no focus.
+  - `fresh-after-return.ts` holds the rule for a page the browser kept: when "Back" shows a page of the app without
+    loading it, as it can after a trip to Google, every answer of the query cache is dropped first and then asked
+    again. So nothing of the old answers, such as the session and the ways in of before the trip, stays on the page
+    while the new ones are awaited or when a request fails.
+  - `app-harness.tsx` is for the component tests only: it opens the whole app at an address.
 - `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
   reads data only through the api module. `src/features/legal/` holds the document pages, the terms at `/terms`
   and the privacy policy at `/privacy`; they make no request.
-  - `src/features/account/` holds the six account pages, one screen per file: sign-up at `/sign-up`, sign-in at
-    `/sign-in`, forgot-password at `/forgot-password`, reset-password at `/reset-password`, e-mail verification at
-    `/verify-email` and the account page at `/account`. The router of the shell shows the sign-up page and the
-    sign-in page only to a visitor and the account page only to a signed-in user; the other three are open to
-    both.
+  - `src/features/account/` holds the seven account pages, one screen per file: sign-up at `/sign-up`, the
+    consent page of a Google sign-up at `/sign-up/google`, sign-in at `/sign-in`, forgot-password at
+    `/forgot-password`, reset-password at `/reset-password`, e-mail verification at `/verify-email` and the
+    account page at `/account`. The router of the shell shows the sign-up page, the consent page and the sign-in
+    page only to a visitor and the account page only to a signed-in user; the other three are open to both.
   - Every account form shares the feature's helpers: the browser's field checks (`field-checks.ts`), the maps from
     the server's field codes and problem codes to texts (`form-texts.ts`), the hook of a running request, its
     message and the submit of a form (`use-form-request.ts`), the hook of the error lines of the fields
-    (`use-error-lines.ts`), the e-mail field (`email-field.tsx`) and the one-field form with an e-mail address
-    (`email-request-form.tsx`). A request the server refuses for a value of a field carries the server's field
-    errors in its outcome, and every form shows them through the hook of the error lines, which also holds the
-    one rule of when a line is an alert. `screen-harness.tsx` and `screen-cases.tsx` are for the component tests
-    only: the first renders a screen inside a router and a query client, the second holds the cases every screen
-    test shares, the kinds of a failed request and the check of a running request.
+    (`use-error-lines.ts`), the e-mail field (`email-field.tsx`), the field for a new password
+    (`new-password-field.tsx`), which the sign-up form, the reset form and the add-password form share, and the
+    one-field form with an e-mail address (`email-request-form.tsx`). A request the server refuses for a value of a
+    field carries the server's field errors in its outcome, and every form shows them through the hook of the error
+    lines, which also holds the one rule of when a line is an alert. `screen-harness.tsx` and `screen-cases.tsx` are
+    for the component tests only: the first renders a screen inside a router and a query client, the second holds
+    the cases every screen test shares, the kinds of a failed request and the check of a running request. The first
+    also checks that "Try again" keeps its place while its request runs.
+  - A request goes on after its page was left. An answer that would move keyboard focus or the browser first asks
+    whether its part is still on the page (`use-is-on-page.ts`), so it never acts on the page the user went to.
   - The parts of a page sit beside its screen: the sign-up form (`sign-up-form.tsx`), the view that tells a user to
     open the e-mail, with "Send the e-mail again" (`inbox-view.tsx`), the blocks that send the verification
     e-mail again from the sign-in page and from the verification page (`sign-in-resend.tsx`,
-    `verify-email-resend.tsx`), and the button "Try again" of the account page and the verification page
-    (`try-again-button.tsx`).
+    `verify-email-resend.tsx`), the button "Try again" of the account page, the verification page and the
+    consent page (`try-again-button.tsx`), and the label of the consent box with its two document links
+    (`consent-label.tsx`), which the sign-up form and the consent page share.
+  - The consent page (`google-sign-up-screen.tsx`) finishes a Google sign-up. The server opens it after a trip
+    to Google for an address that has no account yet, and keeps the pending sign-up in a cookie of its own. The
+    page has one title in every state and shows one of four views under it. While it asks the server once for the
+    pending sign-up, a status line says so. With a pending sign-up it shows the form: the address that came from
+    Google, which cannot be edited, the consent box, which is never ticked at first, the button "Create account"
+    and the link "Back to sign up". A submit without the tick sends nothing and shows the consent error on the
+    box. With the tick the page sends the acceptance, the two version names of the documents and the interface
+    language, and nothing of the address. After a sign-up that went well the session is asked again and the guard
+    of the route moves the user to the account page. With no pending sign-up, and when the server answers that
+    it is gone, the page shows its ended text as an alert with the link back. When the request for the pending
+    sign-up fails, the page shows the text of the failure, the trace id line and "Try again". A sign-up the
+    server accepted is never sent a second time: when the session request after it fails, the form shows that
+    failure, and the next press asks only for the session again.
+  - The Google block (`google-block.tsx`) is the second way in on the sign-in page and on the sign-up page: the
+    word "or", the tonal button "Continue with Google" with text only, and a message of its own, under the
+    password form and outside it. It shows no logo and loads nothing of the provider. A press asks the server to
+    start the trip (`useGoogleStart`), with the return address of the sign-in page when it has one, and hands the
+    answered address to the function of `useLeaveForProvider`, and to nothing else. The block keeps its waiting
+    look until the page is gone, and is at rest again when the browser shows the page again from its history. A
+    move the user gives up, with Escape or the stop button of the browser, leaves the page where it was: the wait
+    ends 15 seconds after the move began, with no text, and the button is the retry. The trip is one hook
+    (`use-google-trip.ts`), which the account page uses too. It ends without a move when the user has left the page
+    before the server answered (`use-is-on-page.ts`). A page sends one request at a time: while the start runs the
+    controls of the password form wait, and while the password form sends the Google button waits. The consent box
+    of the sign-up form is not needed for a press.
+  - The result of a trip to Google comes back in the address of the page, in the search value `google`, which the
+    callback of the server writes. `google-result.ts` holds the six result codes, the codes each page shows, and
+    the text key and the look of each code. The route of the callback is outside the published contract, so the
+    list is kept by hand and holds the same names as the contract project of the backend. The value is only
+    compared with the fixed names and never shown. The sign-in page shows four of the codes in its page notice
+    (`google-notice.tsx`), between the title and the form: a cancel at the provider in a status element with the
+    muted dot, and a failed sign-in, an address Google does not call verified and an account that exists and is
+    not connected each as an alert. The notice is written after the page is on the screen, moves no focus, and
+    stays until the page is left; the wait for the screen and the text of a code are in `use-notice-message.ts`,
+    which the account page uses too. When it has read the value, the route removes the value from the address with a
+    replacing move that keeps the return address, so a reload and "Back" do not show the text again. A value that
+    is no code of the page shows nothing and is removed the same way. The page reads the value only when the
+    session answer says signed out or the session request has failed, so a signed-in user is moved on by the guard
+    of the page and sees no result text. The account page is the second page that reads the value, so `/sign-in`
+    and `/account` are the two routes with a `google` value: after a trip that started on "Connect Google" the
+    section "Ways to sign in" shows the four codes of a connect in the message of its Google row, a connect that
+    went well and a cancel in the status element, and a failed trip and a Google account that is connected to
+    another account each as an alert. The section reads the value once its rows are on the page and writes the
+    text after that, and it writes the text of a connect that went well only when the answer about the ways in
+    holds a Google account, so an address alone never makes the page say that Google is connected. The route of
+    `/account` then removes the value with a replacing move, whatever it holds. A visitor who opens `/account`
+    with a value is moved to the sign-in page by the guard, whose move carries no `google` value.
+  - The section "Ways to sign in" of the account page (`ways-in-section.tsx`) shows how the account can be opened
+    and lets its user change that. It asks the server for the ways in (`signInMethodsQueryOptions`) when it is put
+    on the page and again after every change, and shows two rows, Password and then Google. Each row is a group
+    with its name, its state, one control and a message of its own. The Password row (`password-row.tsx`) shows
+    "Set" with the button "Remove password", or "Not set" with the add-password form. The Google row
+    (`google-row.tsx`) shows "Connected" with the button "Disconnect Google", or "Not connected" with the button
+    "Connect Google". A way in that is the only one of the account cannot be removed: its button is unavailable
+    through `aria-disabled`, stays a tab stop, and a sentence under it says what to do first; the server refuses
+    such a removal too. "Connect Google" starts the same trip as the Google block, with the purpose "connect"
+    and no return address (`useGoogleTrip` of `use-google-trip.ts`), and "Disconnect Google" sends one call, with
+    no confirmation. The state of the section (`use-ways-in.ts`) sends one request at a time, so while one runs
+    every button of the section waits. It asks for the ways in again after a change and after a refusal that says
+    the page is old, writes the result of a change into the message of its row, and moves focus to the heading
+    of the section after a change.
+  - A part that asks the server on its own, with no press of the user, shows that request in a status block: the
+    account page does so for the session, its section for the ways in, and the consent page for the pending
+    sign-up. The hooks of `use-asked-request.ts` build the message of each block, which is the checking text or the
+    text of the failure, and keep the error of the last request while the request is sent again.
   - `link-fragment.ts` reads the account id and the token of an e-mail link from the fragment of the address,
     after `#`, and removes the fragment from the address at once, with a replacing move, so the token is in no
     address the address bar or "Back" shows. The history list of the browser has by then recorded the address the
@@ -91,19 +167,49 @@ imports only that file.
     problem code and the field errors of the backend's answer, each a value of the contract's enums `ProblemCode`
     and `FieldErrorCode`.
   - The session query (`sessionQueryOptions`) is the app's one query for who is signed in: it is asked once, never
-    again on window focus or on reconnect, and again only after `markSessionStale` or after an account call that
-    changes the session. The query client of the shell runs `markSessionStale` for an error that
-    `isSessionLostError` accepts.
-  - The account calls are eight hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
-    `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword` and
-    `useSetLanguage`): each is sent once, a sign-in and a password reset ask the session again before they report
-    success, and a sign-out sets the session to signed out. An accepted sign-in whose session request fails is
-    reported as that failure, so the sign-in form shows it; the cached session answer stays as it was and stale.
+    again on window focus or on reconnect, and again only after `markSessionStale`, after an account call that
+    changes the session, and when the browser shows a page it kept. The query client of the shell runs
+    `markSessionStale` for an error that `isSessionLostError` accepts.
+  - The account calls are thirteen hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
+    `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
+    `useSetLanguage`, `useGoogleStart`, `useGoogleSignUp`, `useSetPassword`, `useRemovePassword` and
+    `useGoogleUnlink`): each is sent once, a sign-in, a Google sign-up and
+    a password reset ask the session again before they report success, and a sign-out sets the session to signed
+    out. An accepted sign-in whose session request fails is reported as that failure, so the sign-in form shows
+    it; the cached session answer stays as it was and stale. The Google sign-up does the same, and it remembers
+    that the server accepted it for as long as the page that called it is mounted: a later call sends no sign-up
+    and only asks the session again. The Google start is the one call whose success has a body, the address of
+    the provider's page, and it leaves the session as it was. The three calls that change a way in
+    (`useSetPassword`, `useRemovePassword` and `useGoogleUnlink`) touch neither the session nor the ways in: the
+    section "Ways to sign in" asks for the ways in again itself. A second call of one of them while the first
+    runs sends nothing and ends as the first does. The answers of these three write the session cookie again and the
+    answer of a sign-out deletes it, so the four are sent one after another: a sign-out that is pressed during a
+    change waits for the answer of the change, which could otherwise bring the cookie back.
+  - The query of the pending Google sign-up (`googlePendingSignUpQueryOptions`) asks the server whose sign-up
+    waits in this browser: the answer is "pending" with the address that came from Google, or "none". It is asked
+    once by the consent page, also when the development build mounts the page twice, is not repeated by the
+    query on window focus, on reconnect or after a failure, and is dropped when the page is left.
   - The account mocks are for the component tests only: `applyAccountMock` sets what the session route and each
     account call answer, `sentAccountRequests` lists the calls the app sent with their bodies, and with no mock
-    applied the session is signed out and every call answers success. The session route follows the calls as the
-    server does: an accepted sign-in makes it answer signed in, and an accepted sign-out or password reset makes it
-    answer signed out. So a test of a sign-in sets no session answer after the page is on the screen.
+    applied the session is signed out and every call answers success; the Google start answers the fixed address
+    `mockProviderAddress`, which no test opens. The session route follows the calls as the
+    server does: an accepted sign-in or Google sign-up makes it answer signed in, and an accepted sign-out or
+    password reset makes it answer signed out. So a test of a sign-in sets no session answer after the page is on
+    the screen. The mock also sets what the route of the pending Google sign-up answers (`pendingSignUp`): a
+    pending sign-up with the fixed address `mockPendingSignUpAddress`, none, a held request, or one of the three
+    failures. With no mock applied it answers none, and an accepted Google sign-up turns a pending answer into
+    none, as the server does. The mock sets what the route of the ways in answers too (`waysIn`): a password
+    alone, which it answers with no mock applied, a Google account alone, both, a held request, or one of the
+    three failures. An accepted call that changes a way in changes that answer as the server does, and the mock
+    refuses no call by itself.
+  - `leave-for-provider.ts` holds the one function of the app that assigns the window's location:
+    `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. It
+    follows only an absolute `https` address or an address of the app's own origin, which the local stand-in has, and
+    throws for every other one, so the screen shows the text of a failed request. A screen
+    reads the function from `useLeaveForProvider`, and a component test wraps the screen in
+    `LeaveForProviderContext` with a stand-in as its value, because a real move would unload the test page. The
+    stand-in comes through a context because a test cannot replace a module of the api module: the setup of the
+    component tests loads the api module before any test file.
 - `contract/`: the OpenAPI contract the client and the mocks are generated from. It holds `api.json`, the committed
   copy of the contract the backend publishes, written by `pnpm run contract:write`.
 - `public-dev/`: the MSW service worker script, served only to the component tests. The dev server and the
@@ -113,25 +219,64 @@ imports only that file.
   folder of that file and removes it when the run ends. A run also gives the backend its own mail folder, the folder
   `mail` beside the database file (`mail-folder.ts`), the app's address on port 5174 as the public address of the
   links, a poll time of 200 ms for the e-mail worker, a low password hash iteration count, no wait between two
-  e-mails to one account, high rate limits and a stamp check interval of one second, so a password reset ends the
-  session of another browser within the test. These values are fit only for a test and are set only in
-  `playwright.config.ts`, as environment variables of the backend the run starts, never in a settings file of the
-  backend. `caught-mail.ts` reads the e-mails the backend caught: `waitForMail` waits for the newest e-mail for an
-  address and `linkOf` gives the link in it.
+  e-mails to one account, high rate limits and a stamp check interval of one second, so a password reset and a
+  change of the ways in end the session of another browser within the test. It also names the local stand-in as the
+  provider of Google sign-in, at the address of that backend, with the two fixed client values of the stand-in, so
+  a developer's own Google values never reach a run and no run asks Google. These values are fit only for a test
+  and are set only in `playwright.config.ts`, as environment variables of the backend the run starts; of them, the
+  provider and the two client values are also in the Development settings file of the backend. `caught-mail.ts` reads the e-mails the backend caught: `waitForMail` waits for the
+  newest e-mail for an address and `linkOf` gives the link in it.
   - `account.ts` holds the steps the account tests share: a new address under `example.test` (`newAddress`), the
     sign-up form (`fillSignUpForm`, `signUp`), the link of a caught e-mail opened in the page (`openMailLink`), the
     sign-in form (`submitSignInForm`, `sendSignInForm`, `signIn`), sign-out from the header (`signOut`), the
     forgot-password form (`askForReset`), what the session route answers for the page (`sessionStateOf`), a
     verified account with nobody signed in (`makeVerifiedAccount`), the requests of a page to one path
-    (`requestsTo`) and the helpers of the keyboard tests (`focusedStop`, `tabReachesLinks`).
+    (`requestsTo`) and the helpers of the keyboard tests: what has focus (`focusedStop`, `expectFocusOn`), whether
+    Tab stops on links (`tabReachesLinks`), the stops a test expects (`reachableStops`, `stopsThrough`) and the walk
+    over them (`tabThrough`). It also holds the step
+    that answers the page of the local stand-in for Google sign-in (`passStandIn`): it waits for the page by its
+    title, types the address, sets the box of the verified address and the subject when the test gives them, and
+    presses "Continue" or "Cancel". The texts of that page and the start of its path are constants of the file
+    (`standInPage`), as is the name of the Google button (`continueWithGoogle`). The step of a whole trip
+    (`continueWithGoogleAs`) presses that button in the main part of the page and answers the stand-in, and the
+    texts the sign-in page shows after a trip that signed nobody in are constants too (`googleResultTexts`). The
+    step of a whole Google sign-up (`signUpWithGoogle`) makes the trip from the sign-up page, ticks the consent
+    box of the consent page and presses "Create account"; it ends on the account page, which a shared check sees
+    (`expectAccountPage`). The path and the texts of the consent page are constants of the file
+    (`googleSignUpPage`). For the section "Ways to sign in" the file holds its texts (`waysInSection`), the
+    finders of its heading and of the group of a row (`waysInHeading`, `wayInGroup`), the step that adds a
+    password (`addPassword`), the step of a whole connect, which presses "Connect Google" in the Google row and
+    answers the stand-in (`connectGoogle`), and the texts the Google row shows after that trip
+    (`connectResultTexts`).
   - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
     `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link,
     and what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the
     browser was closed and opened again, the session cookie, and sign-out from the account page and from a public
     page), `password-reset.spec.ts` (the reset link of the caught e-mail, the new password, a link that works
-    once, and the reset that ends the sessions of the account), `keyboard.spec.ts` (the pages with the keyboard
-    alone: the tab order and where focus goes) and `foreign-origin-guard.spec.ts` (the guard of
-    `fixtures.ts` itself).
+    once, and the reset that ends the sessions of the account), `google-start.spec.ts` (a press on "Continue with
+    Google" on the sign-in page and on the sign-up page opens the page of the stand-in under the app's own
+    origin, with no request to another origin, and "Back" from there shows the sign-in page at rest with a button
+    that works), `google-sign-in.spec.ts` (the trips to Google that sign nobody in: a Google sign-in with the
+    address of an existing account does not open the account, and the password still does; an address Google does
+    not call verified makes no account; a cancel shows its notice; a reload does not show a result again; and the
+    return address survives a refused trip), `google-sign-up.spec.ts` (a
+    visitor signs up with Google and has to accept the two documents on the consent page before the account
+    exists; a later Google sign-in with the same address opens the same account every time, and lands on the
+    return address when the sign-in page has one; a Google sign-up replaces an account of the address that was
+    never verified, so its password opens nothing afterwards; the consent page with no pending sign-up shows the
+    way back; and a signed-in user is sent from the consent page to the account page), `google-ways-in.spec.ts`
+    (the ways into an account on the account page, which proves two things. A user with a password connects
+    Google and signs in with it, and a user who came through Google adds a password and signs in with it. And
+    with both ways a user removes either one while the other stays, and cannot remove the last one: its button is
+    unavailable with its sentence, also after a reload, and a press sends nothing. The spec also holds that a
+    Google account of another account cannot be connected, that a cancelled connect shows its notice, that the
+    browser that made a change stays signed in, and that another browser of the account is signed out),
+    `google-keyboard.spec.ts` (the Google parts with the keyboard alone: "Continue with Google" comes after the
+    submit button, Enter in a field never starts a trip, a whole Google sign-up, the consent page and the section
+    "Ways to sign in" with their tab order and where focus goes; a result of a trip moves no focus; and no page with
+    a Google part scrolls sideways at 320 px, in English and in Spanish), `keyboard.spec.ts` (the forms with an
+    address, the header and the footer with the keyboard alone: the tab order and where focus goes) and
+    `foreign-origin-guard.spec.ts` (the guard of `fixtures.ts` itself).
   - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a
     setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the
     test leaves the link stops out of the tab order it expects, and its report carries the annotation "Tab stops
@@ -148,29 +293,38 @@ Tests live in two places. A component test sits beside the file it tests (`butto
 `button.test.tsx`). A browser test that opens the whole app lives in `e2e/`, and every e2e test imports `test`
 and `expect` from `e2e/fixtures.ts`, which fails the test on any request to an origin other than the app's. A test
 that needs one more browser context, for a second browser or for the same browser opened again from a saved storage
-state, opens it only with `openGuardedContext` of the same file, so that context is guarded too.
+state, opens it only with `openGuardedContext` of the same file, so that context is guarded too. The Firefox of a run
+remembers no form entries: with that memory on, Firefox sometimes keeps a press of a test for itself
+(`playwright.config.ts` has the numbers).
+
+`tooling/vitest-browser-setup.ts` gives every component test the same start: the mocks answer as at the start, the
+browser's storage is empty, the interface is English, and the mouse pointer stands in the last corner of the window.
+The browser keeps one pointer for all tests, and a control that is drawn under it takes its hover look.
 
 ## Commands
 
 Run each command in `src/frontend/user-app/`.
 
-| Command                          | What it does                                                                                      |
-| -------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `pnpm install --frozen-lockfile` | Installs exactly the packages in the committed lockfile                                           |
-| `pnpm run browsers`              | Downloads Chromium, Firefox and WebKit with their system libraries                                |
-| `pnpm dev`                       | Starts the dev server on port 5173; it forwards `/api/` to the backend                            |
-| `pnpm run contract:write`        | Run while the backend runs in Development: writes the published contract into `contract/api.json` |
-| `pnpm run generate`              | Regenerates the client and mocks from `contract/`, and the MSW worker                             |
-| `pnpm run check:static`          | `pnpm check` without the component tests; the CI `static` job runs it                             |
-| `pnpm check`                     | Every check except the e2e tests, from the toolchain pins to the production bundle                |
-| `pnpm run test:e2e`              | The e2e tests on the three engines; the run starts the backend and the dev server itself          |
-| `pnpm check:full`                | `pnpm check`, then the e2e tests on the three engines                                             |
+| Command                          | What it does                                                                                       |
+| -------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `pnpm install --frozen-lockfile` | Installs exactly the packages in the committed lockfile                                            |
+| `pnpm run browsers`              | Downloads Chromium, Firefox and WebKit with their system libraries                                 |
+| `pnpm dev`                       | Starts the dev server on port 5173; it forwards `/api/` and `/dev/google-stand-in/` to the backend |
+| `pnpm run contract:write`        | Run while the backend runs in Development: writes the published contract into `contract/api.json`  |
+| `pnpm run generate`              | Regenerates the client and mocks from `contract/`, and the MSW worker                              |
+| `pnpm run check:static`          | `pnpm check` without the component tests; the CI `static` job runs it                              |
+| `pnpm check`                     | Every check except the e2e tests, from the toolchain pins to the production bundle                 |
+| `pnpm run test:e2e`              | The e2e tests on the three engines; the run starts the backend and the dev server itself           |
+| `pnpm check:full`                | `pnpm check`, then the e2e tests on the three engines                                              |
 
 `pnpm dev` needs the backend on `http://localhost:5080`: the dev server forwards every request under `/api/` to
-it, so the page calls only its own origin, `http://localhost:5173`. To forward to another address, set the
-environment variable `BACKEND_URL` before `pnpm dev`. The [root README](../../../../README.md) has the command that
-starts the backend. A browser that opened the app while the dev server still served the mock worker can still hold
-that service worker: unregister it once in the browser's developer tools.
+it, so the page calls only its own origin, `http://localhost:5173`. It forwards one more path,
+`/dev/google-stand-in/`: the backend serves the local stand-in for Google sign-in there, in development only, and
+its page has to open on the app's own origin. `tooling/dev-server-forward.test.ts` pins the two paths, and nothing
+else is forwarded. To forward to another address, set the environment variable `BACKEND_URL` before `pnpm dev`.
+The [root README](../../../../README.md) has the command that starts the backend. A browser that opened the app
+while the dev server still served the mock worker can still hold that service worker: unregister it once in the
+browser's developer tools.
 
 The e2e tests do not use that backend. A run starts its own backend on port 5081 and its own dev server on port
 5174, with a new SQLite file in a temp folder of its own, so it needs the .NET SDK and both ports free, and it never
@@ -202,6 +356,7 @@ Each job installs the browser it needs with `playwright install --with-deps`. Th
 `setup-dotnet` action, before the `setup-frontend` action: it installs the .NET SDK of `global.json`, restores the
 backend in locked mode and builds it in Release, so the browser tests can start the backend. No job uses a container
 or Docker.
+A failed browser test leaves its trace, the record of every step, page and request, among the results the job uploads.
 
 `pnpm check` runs `check:static` and then `test:component`, so a local run checks what the `static` and `component`
 jobs check, and `pnpm check:full` adds the e2e tests. `WorkflowTests` in the backend ArchitectureTests check the
@@ -223,7 +378,8 @@ Each record states its context, the decision and its consequences.
 - [0001 Frontend stack](decisions/0001-frontend-stack.md): TypeScript, a Vite static SPA and React, with pnpm,
   orval, ky, TanStack Query, Zod, MSW, TanStack Router and CSS Modules, taken as one set from the LangProj frontend.
 - [0002 Development and browser tests use the real backend](decisions/0002-dev-and-e2e-use-the-real-backend.md):
-  the dev server forwards `/api/` to the backend, the browser tests start the backend and the dev server themselves
+  the dev server forwards `/api/` and `/dev/google-stand-in/` to the backend, the browser tests start the backend
+  and the dev server themselves
   with a new SQLite file, and the mock worker runs only in the component tests.
 - [0003 Interface translations](decisions/0003-interface-translations.md): `i18next` with `react-i18next` behind the
   one module `src/shared/i18n/`, bundled JSON files with keys typed from English, and the language saved in the

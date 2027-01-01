@@ -98,7 +98,7 @@ export const AccountNav = ({ failurePlace }: AccountNavProps) => {
           <Link to="/sign-in" className={styles["item"]}>
             {t("header.signIn")}
           </Link>
-          <Link to="/sign-up" className={styles["item"]}>
+          <Link to="/sign-up" className={styles["item"]} activeOptions={{ exact: true }}>
             {t("header.signUp")}
           </Link>
         </>

@@ -1,18 +1,37 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { applyAccountMock, markSessionStale, sessionQueryOptions } from "@/api";
+import { applyAccountMock, markSessionStale, resetMockScenarios, sessionQueryOptions } from "@/api";
 import type { AccountSessionMock, SessionResponseDto } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { AccountScreen } from "./account-screen";
+import type { AccountScreenProps } from "./account-screen";
 import { expectRequestProblem, expectRunningRequest, requestKindCases } from "./screen-cases";
-import { renderScreen } from "./screen-harness";
+import { expectRetryStaysInPlace, renderScreen } from "./screen-harness";
 
 const titleText = "Your account";
 const checkingText = "Checking your session…";
 const emailLabel = "E-mail address";
 const tryAgainLabel = "Try again";
 const failedText = "The server failed to answer. Try again.";
+const waysInTitle = "Ways to sign in";
+const waysInCheckingText = "Checking your ways to sign in…";
+const sendingText = "Sending…";
+
+/**
+ * The English text of each result of a connect, by the `google` value of the address that names it.
+ */
+const connectTexts = {
+  connected: "Google is connected. You can now sign in with Google. Your other devices are signed out.",
+  cancelled: "The Google sign-in was cancelled. Nothing was changed.",
+  failed: "Google could not be connected. Try again.",
+  "google-in-use":
+    "This Google account is already connected to another Resume Constructor account. " +
+    "Disconnect it there first, or choose another Google account.",
+} as const;
+
+const spanishConnectedText =
+  "Google está conectado. Ya puedes iniciar sesión con Google. Se cerró la sesión en tus otros dispositivos.";
 
 /**
  * The address of the `signed-in` session mock.
@@ -34,6 +53,11 @@ const columnPx = 560;
 const underTitlePx = 24;
 
 /**
+ * The room between the e-mail line and the section "Ways to sign in", in pixels.
+ */
+const aboveSectionPx = 32;
+
+/**
  * How long a test waits before it counts the requests that arrived, so a request that should not have been sent
  * would have reached the mock worker.
  */
@@ -45,25 +69,31 @@ const signedIn = (email: string): SessionResponseDto => ({ state: "SignedIn", em
  * Renders the account page and gives a test its parts.
  *
  * @param session - What the session route answers; signed out, the default of the mock worker, when absent.
- * @returns The page, the query client, the title, the button "Try again", and the readers of the busy block, of the
- * alert, of the elements of the pair and of the whole text of the page.
+ * @param props - The props of the screen: the `google` value of the address and its callback; none when absent.
+ * @returns The page, the query client, the title, the button "Try again", the section "Ways to sign in" and its
+ * Google row, and the readers of the busy block, of the alert, of the elements of the pair, of the whole text of
+ * the page and of the texts of its status elements.
  */
-const renderAccount = async (session?: AccountSessionMock) => {
+const renderAccount = async (session?: AccountSessionMock, props: AccountScreenProps = {}) => {
   if (session !== undefined) {
     await applyAccountMock({ session });
   }
-  const { screen, queryClient } = await renderScreen(<AccountScreen />, { path: "/account" });
+  const { screen, queryClient } = await renderScreen(<AccountScreen {...props} />, { path: "/account" });
   const { container } = screen;
+  const waysIn = screen.getByRole("region", { name: waysInTitle });
 
   return {
     screen,
     queryClient,
     title: screen.getByRole("heading", { level: 1, name: titleText }),
     tryAgain: screen.getByRole("button", { name: tryAgainLabel }),
+    waysIn,
+    googleRow: waysIn.getByRole("group", { name: "Google" }),
     busyBlock: () => page.elementLocator(container.querySelector("[aria-busy]") ?? container),
     alertElement: () => container.querySelector("[role='alert']"),
     pairParts: () => [...container.querySelectorAll("dl, dt, dd")].map((part) => [part.tagName, part.textContent]),
     pageText: () => container.querySelector("section")?.textContent,
+    statusTexts: () => [...container.querySelectorAll("[role='status']")].map((status) => status.textContent),
   };
 };
 
@@ -115,6 +145,74 @@ const renderFailed = async () => {
 };
 
 /**
+ * Renders the account page of a signed-in user whose address holds a `google` value, as the page is after a trip
+ * to Google that started on it.
+ *
+ * @param google - The value of the address.
+ * @returns The parts of the page, and the callback the page gets for a value it has read.
+ */
+const renderAfterTrip = async (google: string) => {
+  const onRead = vi.fn<() => void>();
+  const parts = await renderAccount("signed-in", { google, onGoogleRead: onRead });
+
+  return { ...parts, onRead };
+};
+
+/**
+ * Waits long enough for a text that should not be written to have been written, and for a callback that should not
+ * be called to have been called.
+ *
+ * @returns A promise that settles after the wait.
+ */
+const waitForArrival = (): Promise<void> =>
+  new Promise<void>((resolve) => {
+    window.setTimeout(resolve, arrivalMs);
+  });
+
+/**
+ * Expects a page that read the `google` value once and wrote nothing for it: after a short wait both rows still
+ * hold an empty status element, the page holds no alert, and the callback was called once.
+ *
+ * @param parts - The callback of the page, and the readers of its status texts and of its alert.
+ * @returns A promise that settles when the page was read.
+ */
+const expectReadAndNothingWritten = async ({
+  onRead,
+  statusTexts,
+  alertElement,
+}: Pick<Awaited<ReturnType<typeof renderAfterTrip>>, "onRead" | "statusTexts" | "alertElement">): Promise<void> => {
+  await expect.poll(() => onRead.mock.calls).toHaveLength(1);
+  await waitForArrival();
+
+  expect(statusTexts()).toEqual(["", ""]);
+  expect(alertElement()).toBeNull();
+  expect(onRead).toHaveBeenCalledOnce();
+};
+
+/**
+ * Notes what the status element of the Google row holds, from now on: one entry for each text it held, in order,
+ * with the element that held it. The Google row is the second group of the section.
+ *
+ * @param container - The element the page is rendered in.
+ * @returns The list, which grows while the test runs.
+ */
+const noteGoogleStatus = (container: Element) => {
+  const held: { readonly element: Element; readonly text: string }[] = [];
+  const observer = new MutationObserver(() => {
+    const element = container.querySelectorAll("[role='group']")[1]?.querySelector("[role='status']");
+    if (element !== null && element !== undefined && held.at(-1)?.text !== element.textContent) {
+      held.push({ element, text: element.textContent });
+    }
+  });
+  observer.observe(container, { childList: true, subtree: true, characterData: true });
+  onTestFinished(() => {
+    observer.disconnect();
+  });
+
+  return held;
+};
+
+/**
  * Counts the session requests the page sends from now on.
  *
  * @returns A function that reads the count.
@@ -132,7 +230,7 @@ const countSessionRequests = (): (() => number) => {
 };
 
 test("while the session is not known the page shows its title and one status line with the checking text", async () => {
-  const { screen, title, tryAgain, busyBlock, alertElement } = await renderAccount("loading");
+  const { screen, title, tryAgain, waysIn, busyBlock, alertElement } = await renderAccount("loading");
   const status = screen.getByRole("status");
 
   await expect.element(title).toBeVisible();
@@ -146,10 +244,11 @@ test("while the session is not known the page shows its title and one status lin
     1,
   );
   expect(alertElement()).toBeNull();
+  expect(waysIn.elements()).toHaveLength(0);
 });
 
-test("signed in: the title and one pair, the label and the address in a description list, nothing else", async () => {
-  const { screen, title, tryAgain, pairParts, pageText } = await renderAccount("signed-in");
+test("signed in: the title, one pair of the label and the address in a description list, the ways in", async () => {
+  const { screen, title, tryAgain, waysIn, pairParts, pageText } = await renderAccount("signed-in");
   const address = screen.getByText(mockAddress, { exact: true });
   const term = screen.getByText(emailLabel, { exact: true });
 
@@ -161,8 +260,13 @@ test("signed in: the title and one pair, the label and the address in a descript
     ["DT", emailLabel],
     ["DD", mockAddress],
   ]);
-  expect(pageText()).toBe(`${titleText}${emailLabel}${mockAddress}`);
-  expect(screen.getByRole("status").elements()).toHaveLength(0);
+  await expect.element(waysIn.getByRole("group", { name: "Password" }).getByText("Set", { exact: true })).toBeVisible();
+  expect(pageText()?.startsWith(`${titleText}${emailLabel}${mockAddress}${waysInTitle}`)).toBe(true);
+  expect(waysIn.element().parentElement).toBe(title.element().parentElement);
+  expect(waysIn.element().getBoundingClientRect().top - address.element().getBoundingClientRect().bottom).toBeCloseTo(
+    aboveSectionPx,
+    1,
+  );
   expect(getComputedStyle(term.element()).fontSize).toBe("13px");
   expect(getComputedStyle(address.element()).fontSize).toBe("15px");
   expect(address.element().getBoundingClientRect().top - term.element().getBoundingClientRect().bottom).toBeCloseTo(
@@ -196,6 +300,19 @@ test("a long address breaks inside 560 px and the page does not scroll sideways 
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
 });
 
+test("the section of the ways in gets the address of the account", async () => {
+  await applyAccountMock({ waysIn: "google-only" });
+  const { screen, waysIn, statusTexts } = await renderAccount("signed-in");
+
+  await expect
+    .element(waysIn.getByRole("group", { name: "Google" }).getByText("Connected", { exact: true }))
+    .toBeVisible();
+  await expect.element(waysIn.getByRole("button", { name: "Add a password" })).toBeVisible();
+  expect(screen.container.querySelector<HTMLInputElement>("input[autocomplete='username']")?.value).toBe(mockAddress);
+  expect(screen.getByText(waysInCheckingText).elements()).toHaveLength(0);
+  expect(statusTexts()).toEqual(["", ""]);
+});
+
 test("an address with markup is shown as text", async () => {
   const markupAddress = '<img src="x" onerror="alert(1)">@example.test';
   const { screen, queryClient, pairParts } = await renderAccount();
@@ -211,7 +328,7 @@ test.for(requestKindCases)(
   "the session request failed with the kind $kind: its shared text as an alert, the trace id line when there is " +
     "one, and 'Try again'",
   async (row) => {
-    const { screen, queryClient, title, tryAgain, busyBlock, pairParts } = await renderAccount();
+    const { screen, queryClient, title, tryAgain, waysIn, busyBlock, pairParts } = await renderAccount();
 
     await failSession(queryClient, row.error);
 
@@ -222,6 +339,7 @@ test.for(requestKindCases)(
     expect(screen.getByRole("status").element().textContent).toBe("");
     expect(screen.getByRole("alert").elements()).toHaveLength(1);
     expect(pairParts()).toEqual([]);
+    expect(waysIn.elements()).toHaveLength(0);
   },
 );
 
@@ -256,14 +374,19 @@ test("'Try again' asks the session again: the block is busy and a second press s
   await expect.poll(sessionRequests).toBe(1);
   await tryAgain.click({ force: true });
   await userEvent.keyboard("{Enter}");
-  await new Promise((resolve) => {
-    setTimeout(resolve, arrivalMs);
-  });
+  await waitForArrival();
 
   await expectRunningRequest({ block: busyBlock(), button: tryAgain, text: checkingText });
   await expect.element(tryAgain).toHaveFocus();
   expect(sessionRequests()).toBe(1);
   expect(alertElement()).toBeNull();
+});
+
+test("'Try again' stays in its place while the session is asked again: the trace id line stays above it", async () => {
+  const { tryAgain } = await renderFailed();
+  await applyAccountMock({ session: "loading" });
+
+  await expectRetryStaysInPlace(tryAgain, checkingText);
 });
 
 test("when 'Try again' succeeds, the pair is shown and the title has focus", async () => {
@@ -292,18 +415,20 @@ test("when 'Try again' fails again, a new alert element is shown", async () => {
   expect(firstAlert?.isConnected).toBe(false);
 });
 
-test("while the session is asked again with data on the page, the pair stays with no checking line", async () => {
-  const { screen, queryClient, pairParts } = await renderAccount("signed-in");
+test("while the session is asked again with data on the page, the page stays with no checking line", async () => {
+  const { screen, queryClient, waysIn, pairParts, statusTexts } = await renderAccount("signed-in");
   await expect.element(screen.getByText(mockAddress, { exact: true })).toBeVisible();
+  await expect.element(waysIn.getByRole("button", { name: "Remove password" })).toBeVisible();
   await applyAccountMock({ session: "loading" });
 
   void markSessionStale(queryClient);
 
   await expect.poll(() => queryClient.getQueryState(sessionKey)?.fetchStatus).toBe("fetching");
   await expect.element(screen.getByText(mockAddress, { exact: true })).toBeVisible();
+  await expect.element(waysIn.getByRole("button", { name: "Remove password" })).toBeVisible();
   expect(pairParts()).toHaveLength(3);
   expect(screen.getByText(/Checking/u).elements()).toHaveLength(0);
-  expect(screen.getByRole("status").elements()).toHaveLength(0);
+  expect(statusTexts()).toEqual(["", ""]);
 });
 
 test("signed out: the title only", async () => {
@@ -331,4 +456,151 @@ test("the page shows its texts in Spanish too", async () => {
   queryClient.setQueryData(sessionKey, signedIn(mockAddress));
   await expect.element(screen.getByText("Correo electrónico", { exact: true })).toBeVisible();
   await expect.element(screen.getByText(mockAddress, { exact: true })).toBeVisible();
+});
+
+test("a connect that went well: the text is written into the Google row after the row was on the page", async () => {
+  await applyAccountMock({ waysIn: "both" });
+  const onRead = vi.fn<() => void>();
+  const { screen, queryClient, googleRow } = await renderAccount(undefined, {
+    google: "connected",
+    onGoogleRead: onRead,
+  });
+  await sessionAtRest(queryClient);
+  const held = noteGoogleStatus(screen.container);
+  const status = googleRow.getByRole("status");
+
+  queryClient.setQueryData(sessionKey, signedIn(mockAddress));
+
+  await expect.element(status).toHaveTextContent(connectTexts.connected);
+  await expect.element(status).toHaveAttribute("data-tone", "success");
+  await expect.poll(() => onRead.mock.calls).toHaveLength(1);
+  expect(held.map(({ text }) => text)).toEqual(["", connectTexts.connected]);
+  expect(new Set(held.map(({ element }) => element)).size).toBe(1);
+  expect(googleRow.getByRole("alert").elements()).toHaveLength(0);
+  expect(document.activeElement).toBe(document.body);
+});
+
+test("'connected' with ways in that hold no Google writes nothing, and the value is read once", async () => {
+  await applyAccountMock({ waysIn: "password-only" });
+  const parts = await renderAfterTrip("connected");
+
+  await expect.element(parts.googleRow.getByText("Not connected", { exact: true })).toBeVisible();
+  await expectReadAndNothingWritten(parts);
+});
+
+test("a cancelled connect is written into the status element of the Google row, with the muted dot", async () => {
+  const { googleRow, onRead, alertElement } = await renderAfterTrip("cancelled");
+  const status = googleRow.getByRole("status");
+
+  await expect.element(status).toHaveTextContent(connectTexts.cancelled);
+  await expect.element(status).toHaveAttribute("data-tone", "progress");
+  await expect.poll(() => onRead.mock.calls).toHaveLength(1);
+  expect(alertElement()).toBeNull();
+});
+
+test.for(["failed", "google-in-use"] as const)(
+  "the result %s of a connect is an alert in the Google row, with no trace id line",
+  async (code) => {
+    const { screen, googleRow, onRead, statusTexts } = await renderAfterTrip(code);
+
+    await expect.element(googleRow.getByRole("alert")).toHaveTextContent(connectTexts[code]);
+    await expect.poll(() => onRead.mock.calls).toHaveLength(1);
+    expect(googleRow.getByRole("alert").element().textContent).toBe(connectTexts[code]);
+    expect(screen.getByRole("alert").elements()).toHaveLength(1);
+    expect(screen.getByText(/Trace ID/u).elements()).toHaveLength(0);
+    expect(statusTexts()).toEqual(["", ""]);
+  },
+);
+
+test.for(["nonsense", "email-not-verified", "account-exists", "Connected", "<b>connected</b>", ""])(
+  "the value '%s' is no result of the account page: nothing is written, and the value is read once",
+  async (value) => {
+    await applyAccountMock({ waysIn: "both" });
+    const parts = await renderAfterTrip(value);
+
+    await expect.element(parts.googleRow.getByRole("button", { name: "Disconnect Google" })).toBeVisible();
+    await expectReadAndNothingWritten(parts);
+    expect(parts.screen.container.querySelector("b")).toBeNull();
+  },
+);
+
+test("the result stays when the Password row starts a request, and leaves when the Google row starts one", async () => {
+  await applyAccountMock({ waysIn: "google-only" });
+  const { waysIn, googleRow } = await renderAfterTrip("connected");
+  const status = googleRow.getByRole("status");
+  await expect.element(status).toHaveTextContent(connectTexts.connected);
+
+  await waysIn.getByLabelText("New password", { exact: true }).fill("a password of the account test");
+  await waysIn.getByRole("button", { name: "Add a password" }).click();
+
+  await expect.element(waysIn.getByRole("button", { name: "Remove password" })).toBeVisible();
+  expect(status.element().textContent).toBe(connectTexts.connected);
+
+  await applyAccountMock({ calls: { googleUnlink: "loading" } });
+  await googleRow.getByRole("button", { name: "Disconnect Google" }).click();
+
+  await expect.element(status).toHaveTextContent(sendingText);
+  expect(status.element().textContent).toBe(sendingText);
+});
+
+test("while the ways in are checked the value is not read; the text is written when the rows show", async () => {
+  await applyAccountMock({ waysIn: "loading" });
+  const { screen, googleRow, onRead } = await renderAfterTrip("cancelled");
+
+  await expect.element(screen.getByText(waysInCheckingText)).toBeVisible();
+  await waitForArrival();
+  expect(onRead).not.toHaveBeenCalled();
+  expect(screen.getByText(connectTexts.cancelled).elements()).toHaveLength(0);
+
+  resetMockScenarios();
+
+  await expect.element(googleRow.getByRole("status")).toHaveTextContent(connectTexts.cancelled);
+  await expect.poll(() => onRead.mock.calls).toHaveLength(1);
+});
+
+test("after the ways in could not be read, the text is written when 'Try again' succeeds", async () => {
+  await applyAccountMock({ waysIn: "failed" });
+  const { waysIn, googleRow, onRead } = await renderAfterTrip("connected");
+  await expect.element(waysIn.getByRole("alert")).toHaveTextContent(failedText);
+  await waitForArrival();
+  expect(onRead).not.toHaveBeenCalled();
+  await applyAccountMock({ waysIn: "both" });
+
+  await waysIn.getByRole("button", { name: tryAgainLabel }).click();
+
+  await expect.element(googleRow.getByRole("status")).toHaveTextContent(connectTexts.connected);
+  await expect.poll(() => onRead.mock.calls).toHaveLength(1);
+  expect(waysIn.getByRole("alert").elements()).toHaveLength(0);
+});
+
+test("the text of a failed connect has a Spanish version of its own", async () => {
+  const { googleRow } = await renderAfterTrip("failed");
+  await expect.element(googleRow.getByRole("alert")).toHaveTextContent(connectTexts.failed);
+
+  await setLanguage("es");
+
+  await expect
+    .element(page.getByRole("group", { name: "Google" }).getByRole("alert"))
+    .toHaveTextContent("No se pudo conectar Google. Vuelve a intentarlo.");
+});
+
+test("a failed connect writes nothing when the account has Google by now, and the value is read once", async () => {
+  await applyAccountMock({ waysIn: "both" });
+  const parts = await renderAfterTrip("failed");
+
+  await expect.element(parts.googleRow.getByText("Connected", { exact: true })).toBeVisible();
+  await expectReadAndNothingWritten(parts);
+});
+
+test("the result of a connect follows the language", async () => {
+  await applyAccountMock({ waysIn: "both" });
+  const { googleRow } = await renderAfterTrip("connected");
+  const status = googleRow.getByRole("status");
+  await expect.element(status).toHaveTextContent(connectTexts.connected);
+
+  const statusElement = status.element();
+
+  await setLanguage("es");
+
+  await expect.poll(() => statusElement.textContent).toBe(spanishConnectedText);
 });

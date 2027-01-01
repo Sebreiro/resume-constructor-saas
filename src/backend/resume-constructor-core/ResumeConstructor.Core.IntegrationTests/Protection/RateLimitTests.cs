@@ -328,20 +328,20 @@ public sealed class RateLimitTests
                 shared: shared,
                 Setting(key: SignInPermitLimitKey, value: "1"));
         using HttpClient client = factory.CreateClient();
+        logs.ForgetTheStart();
 
         Answer first = await GetAsync(client: client, path: LimitedRoutes.SignInPath);
         Answer second = await GetAsync(client: client, path: LimitedRoutes.SignInPath);
 
         first.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
         second.StatusCode.ShouldBe(expected: HttpStatusCode.TooManyRequests);
-        IReadOnlyList<CapturedLogEntry> lines = logs.InCategory(category: RequestLogCategory);
+        IReadOnlyList<CapturedLogEntry> lines = logs.RequestLines();
         lines.Count.ShouldBe(expected: 2);
         lines[1].Value(name: "StatusCode").ShouldBe(expected: "429");
         lines[1].Value(name: "Path").ShouldBe(expected: LimitedRoutes.SignInPath);
     }
 
     private const string ProblemMediaType = "application/problem+json";
-    private const string RequestLogCategory = "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware";
     private const string RetryAfterHeader = "Retry-After";
     private const string SignInPermitLimitKey = "RateLimits:SignIn:PermitLimit";
     private const string SignUpPermitLimitKey = "RateLimits:SignUp:PermitLimit";

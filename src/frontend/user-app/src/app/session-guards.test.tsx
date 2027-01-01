@@ -1,6 +1,7 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import type { Locator } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { ApiHttpError, applyAccountMock, resetMockScenarios, sessionQueryOptions } from "@/api";
 import type { AccountSessionMock } from "@/api";
@@ -53,6 +54,27 @@ const openApp = async (session: AccountSessionMock, ...entries: readonly string[
 const titleOf = (name: string) => page.getByRole("main").getByRole("heading", { level: 1, name, exact: true });
 
 const pathNow = (): string => router.state.location.pathname;
+
+/**
+ * Finds the button of the Password row of the account page, which is there once the ways in of an account with a
+ * password are read.
+ *
+ * @param main - The `main` landmark of the page.
+ * @returns The button "Remove password".
+ */
+const removePassword = (main: Locator): Locator => main.getByRole("button", { name: "Remove password" });
+
+/**
+ * Reads the text of every status element of the page.
+ *
+ * @param main - The `main` landmark of the page.
+ * @returns The texts, in the order of the page.
+ */
+const statusTextsOf = (main: Locator): readonly (string | null)[] =>
+  main
+    .getByRole("status")
+    .elements()
+    .map((status) => status.textContent);
 
 /**
  * Reads the path of the page the app shows after a short wait, for a test that expects the app to stay.
@@ -213,15 +235,32 @@ test.for(
 test("while a lost session is asked again, the account page keeps the address and shows no checking line", async () => {
   const main = await openApp("signed-in", "/account");
   await expect.element(main.getByText(mockAddress, { exact: true })).toBeVisible();
+  await expect.element(removePassword(main)).toBeVisible();
   await applyAccountMock({ session: "loading" });
 
   await loseSession();
 
   await expect.poll(() => queryClient.getQueryState(sessionKey)?.fetchStatus).toBe("fetching");
   await expect.element(main.getByText(mockAddress, { exact: true })).toBeVisible();
+  await expect.element(removePassword(main)).toBeVisible();
   expect(main.getByText(/Checking/u).elements()).toHaveLength(0);
-  expect(main.getByRole("status").elements()).toHaveLength(0);
+  expect(statusTextsOf(main)).toEqual(["", ""]);
   expect(pathNow()).toBe("/account");
+});
+
+test("a change of the ways in that is answered with a 401 ends on the sign-in page, with no message", async () => {
+  await applyAccountMock({ waysIn: "both" });
+  const main = await openApp("signed-in", "/account");
+  await expect.element(removePassword(main)).toHaveAttribute("aria-disabled", "false");
+  await applyAccountMock({ session: "signed-out", calls: { removePassword: "NotSignedIn" } });
+
+  await removePassword(main).click();
+
+  await expect.element(titleOf(signInTitle)).toBeVisible();
+  expect(pathNow()).toBe("/sign-in");
+  expect(router.state.location.search).toEqual({ returnTo: "/account" });
+  expect(main.getByRole("alert").elements()).toHaveLength(0);
+  expect(statusTextsOf(main)).toEqual(["", ""]);
 });
 
 test("when the new answer says signed out on /account, the sign-in page shows, and no message", async () => {
@@ -235,5 +274,5 @@ test("when the new answer says signed out on /account, the sign-in page shows, a
   expect(pathNow()).toBe("/sign-in");
   expect(router.state.location.search).toEqual({ returnTo: "/account" });
   expect(main.getByRole("alert").elements()).toHaveLength(0);
-  expect(main.getByRole("status").element().textContent).toBe("");
+  expect(statusTextsOf(main)).toEqual(["", ""]);
 });

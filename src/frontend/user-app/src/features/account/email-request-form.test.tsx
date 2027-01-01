@@ -21,7 +21,14 @@ import { renderScreen } from "./screen-harness";
 
 const fieldLabel = "E-mail address";
 const submitLabel = "Send the link";
-const successText = "The e-mail is on its way.";
+const successKey = "inbox.verifySent";
+
+/**
+ * The English text of {@link successKey}.
+ */
+const successText =
+  "Done. If the address still needs verifying, a new e-mail is on its way. E-mails are sent at most once a minute.";
+
 const requiredText = "Enter your e-mail address.";
 const invalidText = "Enter a valid e-mail address, such as name@example.com.";
 const rateLimitedText = "Too many attempts. Wait a few minutes and try again.";
@@ -235,7 +242,7 @@ test("the call gets the address without the blanks around it", async () => {
 
 test("the success text, when one is given, is written into the status element", async () => {
   const onSent = vi.fn<(email: string) => void>();
-  const { screen, field, alerts } = await renderForm({ successText, onSent, initialAddress: ` ${address} ` });
+  const { screen, field, alerts } = await renderForm({ successKey, onSent, initialAddress: ` ${address} ` });
 
   await enter(field);
 
@@ -258,7 +265,7 @@ test("without a success text the status element stays empty, and onSent is still
 test("onSent is not called for a call that went wrong", async () => {
   const onSent = vi.fn<(email: string) => void>();
   const request = vi.fn<EmailRequestFormProps["request"]>(() => Promise.reject(refusal("RateLimited")));
-  const { screen, field } = await renderForm({ request, onSent, successText });
+  const { screen, field } = await renderForm({ request, onSent, successKey });
 
   await enter(field, address);
 
@@ -356,7 +363,7 @@ test("while the request runs the field stays editable, and a submit of a bad val
 
 test.for(requestKindCases)("the request kind $kind shows its text in the form message", async (row) => {
   const request = vi.fn<EmailRequestFormProps["request"]>(() => Promise.reject(row.error));
-  const { screen, field, form } = await renderForm({ request, successText });
+  const { screen, field, form } = await renderForm({ request, successKey });
 
   await enter(field, address);
 

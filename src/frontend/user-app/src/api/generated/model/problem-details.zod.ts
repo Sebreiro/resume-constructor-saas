@@ -23,6 +23,10 @@ export const ProblemDetails = /*#__PURE__*/ zod.object({
       "LinkInvalid",
       "RateLimited",
       "RequestHeaderMissing",
+      "LastSignInMethod",
+      "PasswordAlreadySet",
+      "GoogleAlreadyConnected",
+      "GoogleSignUpExpired",
     ]),
   ),
   errors: /*#__PURE__*/ zod.optional(

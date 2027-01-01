@@ -10,7 +10,7 @@ export type AccountField = "email" | "password" | "newPassword" | "acceptsDocume
 /**
  * A page of the account feature, as the texts name it: the first part of the keys of its own texts.
  */
-export type AccountPage = "signUp" | "signIn" | "forgot" | "reset" | "verify" | "account";
+export type AccountPage = "signUp" | "signIn" | "forgot" | "reset" | "verify" | "account" | "googleSignUp" | "waysIn";
 
 /**
  * The key of the text of a field error, in the `account` translation files.
@@ -33,7 +33,10 @@ export type ProblemKey =
   | "problem.invalidCredentials"
   | "problem.emailNotVerified"
   | "problem.resetLinkInvalid"
-  | "problem.verifyLinkInvalid";
+  | "problem.verifyLinkInvalid"
+  | "problem.lastSignInMethod"
+  | "problem.passwordAlreadySet"
+  | "problem.googleAlreadyConnected";
 
 /**
  * The key of the text of a request that failed, in the shared (`common`) translation files.
@@ -111,8 +114,11 @@ const fieldErrorKeys: Readonly<Record<AccountField, Readonly<Record<FieldErrorCo
 
 /**
  * The text of each problem code but the link code, on every page. Every code of the contract has an entry, so a new
- * code fails the type check here until it is decided. A code with `undefined` has no text of its own: a refused
- * request shows its field errors, and a form never meets the other two.
+ * code fails the type check here until it is decided. A code with `undefined` has no text of its own. A refused
+ * request (`ValidationFailed`) shows its field errors, and a form never meets `NotSignedIn` or
+ * `RequestHeaderMissing`. The last four codes belong to the ways to sign in. The first three have their texts,
+ * which a row of the section "Ways to sign in" of the account page shows. The consent page of a Google sign-up
+ * shows its ended view for `GoogleSignUpExpired` and no text of the code.
  */
 const problemKeys: Readonly<Record<Exclude<ProblemCode, "LinkInvalid">, ProblemKey | undefined>> = {
   ValidationFailed: undefined,
@@ -122,6 +128,10 @@ const problemKeys: Readonly<Record<Exclude<ProblemCode, "LinkInvalid">, ProblemK
   DocumentsChanged: "problem.documentsChanged",
   RateLimited: "problem.rateLimited",
   RequestHeaderMissing: undefined,
+  LastSignInMethod: "problem.lastSignInMethod",
+  PasswordAlreadySet: "problem.passwordAlreadySet",
+  GoogleAlreadyConnected: "problem.googleAlreadyConnected",
+  GoogleSignUpExpired: undefined,
 };
 
 /**
@@ -135,6 +145,8 @@ const linkProblemKeys: Readonly<Record<AccountPage, ProblemKey | undefined>> = {
   reset: "problem.resetLinkInvalid",
   verify: "problem.verifyLinkInvalid",
   account: undefined,
+  googleSignUp: undefined,
+  waysIn: undefined,
 };
 
 const requestKeys: Readonly<Record<"failed" | "offline" | "timed-out" | "invalid-response", RequestKey>> = {
@@ -154,11 +166,39 @@ const pageFields: Readonly<Record<AccountPage, readonly AccountField[]>> = {
   reset: ["newPassword"],
   verify: ["email"],
   account: [],
+  googleSignUp: ["acceptsDocuments"],
+  waysIn: ["newPassword"],
 };
 
 const noFieldErrors: PageFieldErrors = { errors: {}, hasOtherField: false };
 
-const failedProblem: FormProblem = { text: { namespace: "common", key: "request.failed" } };
+/**
+ * A display state that holds an error: every kind but `none`.
+ */
+type ErrorState = Exclude<RequestDisplayState, { readonly kind: "none" }>;
+
+/**
+ * Builds the problem of a shared request text: the text, and the trace id line when the state holds a trace id.
+ * It is the one place of the feature that builds a trace id line.
+ *
+ * @param key - The key of the request text.
+ * @param state - The display state of the request's error.
+ * @returns The keys of the problem.
+ */
+const requestProblem = (key: RequestKey, { traceId }: ErrorState): FormProblem => {
+  const text = { namespace: "common", key } as const;
+  return traceId === undefined ? { text } : { text, traceIdLine: { traceId } };
+};
+
+/**
+ * Builds the failed text for a request the page has no text of its own for: a problem code with no text on the
+ * page, a refused request with no field error, and a field error for a field the page does not have. The trace id
+ * line is under it when the server sent a trace id.
+ *
+ * @param state - The display state of the request's error.
+ * @returns The keys of the problem.
+ */
+const failedProblem = (state: ErrorState): FormProblem => requestProblem("request.failed", state);
 
 const lengthValues = ({ code, limit }: FieldError): FieldErrorText["values"] => {
   if (code === "TooShort") {
@@ -218,18 +258,20 @@ export const fieldErrorsOfPage = (state: RequestDisplayState, page: AccountPage)
   return { errors, hasOtherField: named.some(({ own }) => own === undefined) };
 };
 
-const refusedProblem = (state: RequestDisplayState, page: AccountPage): FormProblem | undefined => {
+const refusedProblem = (state: ErrorState, page: AccountPage): FormProblem | undefined => {
   const { errors, hasOtherField } = fieldErrorsOfPage(state, page);
-  return hasOtherField || Object.keys(errors).length === 0 ? failedProblem : undefined;
+  return hasOtherField || Object.keys(errors).length === 0 ? failedProblem(state) : undefined;
 };
 
 /**
  * Turns the display state of a request's error into what the form message shows, as keys. A problem code the page
- * has a text for gives that text and no trace id line. A refused request gives nothing when every field error
- * belongs to a field of the page, because the fields show them, and the failed text otherwise. Each of the four
- * request kinds gives its shared text, with the trace id line when the state holds a trace id; a problem code the
- * app does not know arrives as the failed kind and is shown so. A problem code with no text on the page gives the
- * failed text. The result never holds the title or the detail of a problem: the display state holds neither.
+ * has a text for gives that text and never a trace id line. A refused request gives nothing when every field error
+ * belongs to a field of the page, because the fields show them, and the failed text otherwise: with no field error
+ * at all, and with a field error for a field the page does not have. A problem code with no text on the page gives
+ * the failed text too. Each of the four request kinds gives its shared text; a problem code the app does not know
+ * arrives as the failed kind and is shown so. Wherever the result is one of the four request texts, the failed text
+ * of a problem among them, it has the trace id line when the state holds a trace id, and no line otherwise. The
+ * result never holds the title or the detail of a problem: the display state holds neither.
  *
  * @param state - The display state of the request's error.
  * @param page - The page that shows the message.
@@ -240,12 +282,11 @@ export const toFormProblem = (state: RequestDisplayState, page: AccountPage): Fo
     return undefined;
   }
   if (state.kind !== "problem") {
-    const text = { namespace: "common", key: requestKeys[state.kind] } as const;
-    return state.traceId === undefined ? { text } : { text, traceIdLine: { traceId: state.traceId } };
+    return requestProblem(requestKeys[state.kind], state);
   }
   if (state.code === "ValidationFailed") {
     return refusedProblem(state, page);
   }
   const key = problemTextKey(state.code, page);
-  return key === undefined ? failedProblem : { text: { namespace: "account", key } };
+  return key === undefined ? failedProblem(state) : { text: { namespace: "account", key } };
 };

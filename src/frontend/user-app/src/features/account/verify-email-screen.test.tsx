@@ -1,12 +1,12 @@
 import { StrictMode, useEffect, useState } from "react";
 import type { ReactElement } from "react";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyAccountMock, sentAccountRequests } from "@/api";
 import type { AccountCallAnswer } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases, requestTests } from "./screen-cases";
-import { renderScreen } from "./screen-harness";
+import { expectRetryStaysInPlace, renderScreen } from "./screen-harness";
 import { VerifyEmailScreen } from "./verify-email-screen";
 
 const accountId = "0b9d7e52-4a1f-4f6e-9c38-5d2a7e1b6f04";
@@ -31,7 +31,10 @@ const laterRequest = { operation: "verifyEmail", body: laterLink } as const;
 const english = {
   title: "E-mail verification",
   checking: "Verifying your e-mail address…",
-  verified: "Your e-mail address is verified. You can sign in now.",
+  verified: [
+    "Your e-mail address is verified. You can sign in now.",
+    "If a second e-mail from us has arrived, open its link first to set your password.",
+  ].join(" "),
   linkInvalid: [
     "This link does not work: it was already used, is too old, or is incomplete.",
     "If your address is already verified, sign in. If not, ask for a new e-mail below.",
@@ -50,6 +53,10 @@ const english = {
 } as const;
 
 const spanish = {
+  verified: [
+    "Tu correo electrónico está verificado. Ya puedes iniciar sesión.",
+    "Si te llegó un segundo correo nuestro, abre primero su enlace para crear tu contraseña.",
+  ].join(" "),
   linkInvalid: [
     "Este enlace no funciona: ya se usó, es demasiado antiguo o está incompleto.",
     "Si tu correo ya está verificado, inicia sesión. Si no, pide un nuevo correo aquí abajo.",
@@ -57,6 +64,11 @@ const spanish = {
   goToSignIn: "Ir a iniciar sesión",
   sendAgain: "Volver a enviar el correo",
 } as const;
+
+/**
+ * The width of the text column of the page, in CSS pixels: the verified text is at most this wide.
+ */
+const columnPx = 560;
 
 /**
  * The space between the status block and the small form under it, in CSS pixels.
@@ -446,10 +458,10 @@ test.for(["email", "accountId"] as const)(
   async (field) => {
     const { screen, blockAlert, retry } = await openWithAnswer([{ field, code: "Invalid" }]);
 
-    await expect.poll(() => blockAlert()?.textContent).toBe(english.failed);
+    await expect.poll(() => blockAlert()?.textContent).toContain(english.failed);
     await expect.element(retry).toHaveAttribute("aria-disabled", "false");
     expect(screen.container.querySelector("form")).toBeNull();
-    expect(document.body.textContent).not.toMatch(/Trace ID/u);
+    expect(document.body.textContent).toContain("Trace ID: 00-mock-trace-02");
   },
 );
 
@@ -460,7 +472,6 @@ test("'Try again' sends the same request again, and a second press sends nothing
   await expectRunningRequest({ block, button: retry, text: english.checking });
   await expect.poll(() => sentAccountRequests()).toEqual([verifyRequest, verifyRequest]);
   expect(screen.getByRole("alert").elements()).toHaveLength(0);
-  expect(document.body.textContent).not.toMatch(/Trace ID/u);
 
   await retry.click({ force: true });
   await userEvent.keyboard("{Enter}");
@@ -469,6 +480,21 @@ test("'Try again' sends the same request again, and a second press sends nothing
   await expectRunningRequest({ block, button: retry, text: english.checking });
   await expect.element(retry).toHaveFocus();
 });
+
+test.for([
+  { name: "a request that failed", answer: "failed" },
+  { name: "a refused value of the link", answer: [{ field: "accountId", code: "Invalid" }] },
+] as const)(
+  "after $name 'Try again' stays in its place while its request runs, under the trace id line",
+  async (row) => {
+    const { retry } = await openWithAnswer(row.answer);
+    await expect.element(retry).toBeVisible();
+    await applyAccountMock({ calls: { verifyEmail: "loading" } });
+
+    await expectRetryStaysInPlace(retry, english.checking);
+    expect(await arrivedRequests()).toEqual([verifyRequest, verifyRequest]);
+  },
+);
 
 test("when 'Try again' succeeds, the verified view shows and the title has focus", async () => {
   const { status, title, retry, signInLink } = await openAndTryAgain("ok");
@@ -575,6 +601,32 @@ test.for([
   await expect.poll(() => opened.status.element().textContent).not.toBe(english.checking);
 
   expectLinkValuesGone(opened);
+});
+
+test("the verified text follows the language", async () => {
+  const { status } = await openPage();
+
+  await expect.element(status).toHaveTextContent(english.verified);
+
+  await setLanguage("es");
+
+  await expect.element(status).toHaveTextContent(spanish.verified);
+});
+
+test("in a wide window the verified text is at most 560 px wide and wraps", async () => {
+  onTestFinished(async () => {
+    await page.viewport(414, 896);
+  });
+  await page.viewport(1280, 800);
+  const { status } = await openPage();
+
+  await expect.element(status).toHaveTextContent(english.verified);
+  const text = status.element().getBoundingClientRect();
+  const oneLine = Number.parseFloat(getComputedStyle(status.element()).lineHeight);
+
+  expect(text.width).toBeLessThanOrEqual(columnPx);
+  expect(text.height).toBeGreaterThan(oneLine * 1.5);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(document.documentElement.clientWidth);
 });
 
 test("the texts of the link view follow the language", async () => {

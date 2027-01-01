@@ -51,7 +51,8 @@ const workerOrThrow = (): SetupWorker => {
 
 /**
  * For component tests only. Starts the MSW service worker with the `ready` scenario of the status route and the
- * default account mock, in which the session is signed out and every account call answers success. It reads nothing
+ * default account mock, in which the session is signed out, no Google sign-up is pending, the account has a password
+ * and no Google account, and every account call answers success. It reads nothing
  * from the page's address; a test picks another scenario with {@link applyMockScenario} and another state of the
  * account API with {@link applyAccountMock}. An API request or a request to another origin that no handler answers
  * fails, so no component test reaches a real backend. The app's entry never calls this: the dev server and the
@@ -94,12 +95,13 @@ export const applyMockScenario = async (name: MockScenarioName): Promise<void> =
 /**
  * For component tests only. Makes the running mock worker answer the account API as the mock says, until
  * {@link resetMockScenarios} runs. The mock names the answer of the session route (`signed-in`, `signed-out`,
- * `loading` or `failed`) and the answer of any of the eight account calls (`ok`, `loading`, `failed`, `offline`,
- * `invalid-response`, a problem code with an optional retry time, or a list of field errors). A second mock
- * replaces the first for the session and the calls it names and keeps the rest. The session follows the calls as
- * it does on the server: an accepted sign-in makes a signed-out session route answer signed in, and an accepted
- * sign-out or password reset makes a signed-in one answer signed out, so a test sets no session answer between the
- * mount of a page and a press on it.
+ * `loading` or `failed`), of the route of the pending Google sign-up, of the route of the ways in, and of any of the
+ * account calls (`ok`, `loading`, `failed`, `offline`, `invalid-response`, a problem code with an optional retry
+ * time, or a list of field errors). A second mock replaces the first for the routes and the calls it names and keeps
+ * the rest. The three routes follow the calls as they do on the server: an accepted sign-in or Google sign-up makes a
+ * signed-out session route answer signed in, and an accepted sign-out or password reset makes a signed-in one answer
+ * signed out; an accepted Google sign-up ends the pending one; and an accepted change of a way in changes the ways
+ * in. So a test sets no such answer between the mount of a page and a press on it.
  *
  * @param mock - The state of the account API.
  * @returns A promise that settles when the mock is in place.
@@ -112,7 +114,8 @@ export const applyAccountMock = async (mock: AccountMock): Promise<void> => {
 /**
  * For component tests only. Lists the account calls the app sent to the mock worker since the last
  * {@link resetMockScenarios}, each with its operation name and its JSON body, in the order they arrived. A call is
- * in the list as soon as the worker took it, before its answer. The session request is not in the list.
+ * in the list as soon as the worker took it, before its answer. The requests for the session, for the pending Google
+ * sign-up and for the ways in are not in the list.
  *
  * @returns The sent calls.
  */
@@ -120,7 +123,7 @@ export const sentAccountRequests = (): readonly SentAccountRequest[] => recorded
 
 /**
  * For component tests only. Drops every applied scenario and account mock, so the running mock worker answers with
- * the `ready` scenario and the default account mock again, with the session signed out. It answers every request
+ * the `ready` scenario and the default account mock again, as {@link startMockWorker} says. It answers every request
  * that a `loading` scenario or a `loading` account mock still holds, and empties the list of the sent account calls.
  */
 export const resetMockScenarios = (): void => {

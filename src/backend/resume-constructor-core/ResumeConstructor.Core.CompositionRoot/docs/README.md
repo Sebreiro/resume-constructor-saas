@@ -16,6 +16,8 @@ starts the API on `http://localhost:5080` in the Development environment.
 - `ResumeConstructor.Core.DAL`
 - `ResumeConstructor.Core.DAL.Abstractions`
 - `ResumeConstructor.Core.Integration.Abstractions`
+- `ResumeConstructor.Core.Integration.Google`
+- `ResumeConstructor.Core.Integration.GoogleStandIn`
 - `ResumeConstructor.Core.Integration.MailCatcher`
 
 It is the one project that references every layer. A new product project joins this list in the change that
@@ -25,11 +27,14 @@ creates it.
 
 - It holds no product logic: only hosting, configuration and the order of the registrations.
 - `Program.cs` registers the layers in this order: `AddDal`, `AddApplication`, `AddMailCatcher` of the
-  [local mail catcher](../../ResumeConstructor.Core.Integration.MailCatcher/docs/README.md), `AddApi`. Hosted
-  services start in the order of their registration, and DAL registers the step that migrates the database. A
-  hosted service that reads the database, such as the key ring of Data Protection that sign-in brings to the HTTP
-  layer and the e-mail worker of the application layer, is therefore registered after DAL and starts on a
-  migrated database.
+  [local mail catcher](../../ResumeConstructor.Core.Integration.MailCatcher/docs/README.md), `AddGoogleStandIn`
+  of the [Google stand-in](../../ResumeConstructor.Core.Integration.GoogleStandIn/docs/README.md), `AddGoogle`
+  of the [client of the identity provider](../../ResumeConstructor.Core.Integration.Google/docs/README.md),
+  `AddApi`. After `UseApi` it calls `MapGoogleStandIn`, which maps the routes of the stand-in on a host that
+  uses it and nothing elsewhere. Hosted services start in the order of their registration, and DAL registers
+  the step that migrates the database. A hosted service that reads the database, such as the key ring of Data
+  Protection that sign-in brings to the HTTP layer and the e-mail worker of the application layer, is therefore
+  registered after DAL and starts on a migrated database.
 - The local mail catcher is the only mail adapter, and a host uses it only by name. A host whose setting
   `Mail:Adapter` is not `LocalCatcher`, or whose setting `MailCatcher:Folder` is missing or blank, does not
   start, and the error names the setting. Both settings have a default in the Development environment only.
@@ -37,6 +42,18 @@ creates it.
 - It is the only production project that may resolve services from `IServiceProvider`; the layer ban list is not
   applied to it.
 - Its log messages are source-generated in `Hosting/HostingLog` with fixed event ids.
+- The request lines of the web host are closed in code. The category `Microsoft.AspNetCore.Hosting.Diagnostics`
+  writes "Request starting" and "Request finished" with the path and the query of a request, and the query of
+  the callback of a Google sign-in holds the code and the state value. `Program.cs` calls `AddRequestLineFloor`
+  of `Hosting/HostLogging` right after the builder is made, before the layers are registered. It adds its filter
+  rules after all the other rules are read: nothing of that category is written below `Warning`. The floor wins
+  over every level that a settings file, an environment variable or a command-line argument sets for the
+  category, by its name or by a pattern with a star, under `Logging:LogLevel` and under the name of a log
+  provider, such as `Logging:Console:LogLevel:Default` or the environment variable
+  `Logging__Console__LogLevel__Default`, so no level setting brings the lines back. It silences no other
+  category, and the [request log](../../../docs/code-architecture.md#request-log) of the product is unchanged.
+  `GoogleSecretLogTests` in the integration tests prove the floor for both kinds of rule, and that no settings
+  file of the host holds a rule under a log provider: the levels of the host have one place, `Logging:LogLevel`.
 - A setting has one home: `appsettings.json` when it holds in every environment, `appsettings.Development.json`
   when it is a default of the local run only, or an environment variable in deployment. Secrets are never
   committed.
@@ -65,14 +82,14 @@ Development has to be given the value. `HostSettingsTests` in the integration te
 split.
 
 In the table, "base" is `appsettings.json` and "Development" is `appsettings.Development.json`. A time is written
-as `days.hours:minutes:seconds`. Each of the four entries of `RateLimits` has the members `PermitLimit` and
+as `days.hours:minutes:seconds`. Each of the seven entries of `RateLimits` has the members `PermitLimit` and
 `Window`. The last column says what a host outside the Development environment has to do: "given" means that
 the setting has no default there and the host does not start without it.
 
 | Section | Member | Default | File | Read by | What it sets | Outside Development |
 |---------|--------|---------|------|---------|--------------|---------------------|
 | `Database` | `Path` | `../../../../.local/data/resume-constructor.db` | Development | DAL | The database file | Given |
-| `App` | `PublicAddress` | `http://localhost:5173` | Development | Application | The address every link of an e-mail starts with | Given |
+| `App` | `PublicAddress` | `http://localhost:5173` | Development | Application, API, the Google stand-in | The address every link of an e-mail starts with, and every page and redirect address of a Google sign-in | Given |
 | `Session` | `CookieSecure` | `Always` | base | API | Whether the session cookie is `Secure` on every answer | Stays `Always` |
 | `Session` | `CookieSecure` | `SameAsRequest` | Development | API | The same, for the local run on plain HTTP | Refused: the host does not start |
 | `Session` | `Lifetime` | `30.00:00:00` | base | API | How long a session lasts after its last renewal | Default |
@@ -86,11 +103,22 @@ the setting has no default there and the host does not start without it.
 | `Account` | `ResetLinkLifetime` | `01:00:00` | base | DAL | How long a reset link can be used | Default |
 | `Account` | `MailInterval` | `00:01:00` | base | Application | The least time between two e-mails of one kind to one account | Default |
 | `Documents` | `TermsVersion` | `2026-12-draft` | base | Application | The version name of the terms a sign-up has to carry | Default |
-| `Documents` | `PrivacyVersion` | `2026-12-draft` | base | Application | The version name of the privacy policy a sign-up has to carry | Default |
+| `Documents` | `PrivacyVersion` | `2026-12-draft-2` | base | Application | The version name of the privacy policy a sign-up has to carry | Default |
+| `Google` | `Provider` | `Google` | base | The Google sign-in | Which identity provider a Google sign-in asks: Google itself | Stays `Google` |
+| `Google` | `Provider` | `StandIn` | Development | The Google sign-in | The same, for the local run: the stand-in that the backend serves itself | Never `StandIn` |
+| `Google` | `Authority` | `https://accounts.google.com` | base | The Google sign-in | The address of the identity provider, under which its discovery document is read | Default |
+| `Google` | `Authority` | `http://localhost:5080/dev/google-stand-in` | Development | The Google sign-in | The same, for the local run: the stand-in on the local address of the backend | Stays the `https` address |
+| `Google` | `ClientId` | `resume-constructor-local` | Development | The Google sign-in | The id under which the product is known to the identity provider | Given |
+| `Google` | `ClientSecret` | `local-stand-in-not-a-secret` | Development | The Google sign-in | The secret that belongs to the client id | Given |
+| `Google` | `FlowLifetime` | `00:10:00` | base | API | How long a started Google sign-in can be finished: the lifetime of its cookie | Default |
+| `Google` | `SignUpLifetime` | `00:15:00` | base | API | How long a sign-up with Google can be finished after Google answered: the lifetime of its cookie | Default |
 | `RateLimits` | `SignUp` | `5` in `00:10:00` | base | API | The sign-ups of one client address | Default |
 | `RateLimits` | `SignIn` | `5` in `00:10:00` | base | API | The sign-ins of one client address | Default |
 | `RateLimits` | `ResendVerification` | `5` in `00:10:00` | base | API | The requests of one client address for the verification e-mail again, and, counted on their own, its uses of a verification link | Default |
-| `RateLimits` | `ForgotPassword` | `5` in `00:10:00` | base | API | The requests of one client address for a reset link, and, counted on their own, its uses of a reset link | Default |
+| `RateLimits` | `ForgotPassword` | `5` in `00:10:00` | base | API | The requests of one client address for a reset link, and, counted on their own, its uses of a reset link together with the passwords it adds on the account page | Default |
+| `RateLimits` | `GoogleStart` | `20` in `00:10:00` | base | API | The starts of a Google sign-in by one client address | Default |
+| `RateLimits` | `GoogleCallback` | `20` in `00:10:00` | base | API | The returns of one client address from the identity provider to the callback of a Google sign-in | Default |
+| `RateLimits` | `GoogleSignUp` | `5` in `00:10:00` | base | API | The sign-ups with Google of one client address | Default |
 | `Mail` | `Adapter` | `LocalCatcher` | Development | The mail catcher | Which mail adapter the host uses | Given |
 | `Mail` | `SenderName` | `Resume Constructor` | Development | Application | The name the e-mails are sent under | Given |
 | `Mail` | `SenderAddress` | `no-reply@resume-constructor.localhost` | Development | Application | The address the e-mails are sent from | Given |
@@ -100,13 +128,16 @@ the setting has no default there and the host does not start without it.
 | `Mail` | `TakeTimeout` | `00:05:00` | base | Application | How long a taken row of the queue belongs to its taker | Default |
 | `MailCatcher` | `Folder` | `../../../../.local/mail` | Development | The mail catcher | The folder the local mail catcher writes the e-mails into | Given |
 
-The base file also holds two sections of the framework, `Logging` and `AllowedHosts`.
+The base file also holds two sections of the framework, `Logging` and `AllowedHosts`. The level that `Logging`
+sets for the category `Microsoft.AspNetCore.Hosting.Diagnostics` is the same as the floor the host sets in
+code; the rule above says why a setting cannot lower it.
 
 What a host outside the Development environment has to be given, and what it must not weaken:
 
 - `Database:Path`, the database file. The rules above say how a path is resolved.
 - `App:PublicAddress`, the address the web app is opened at: an absolute `https` address with no path, no query
-  and no fragment. The links of the e-mails are built from it and from nothing of a request. An `http` address
+  and no fragment. The links of the e-mails, the redirect address of a Google sign-in and every page the
+  callback sends the browser to are built from it and from nothing of a request. An `http` address
   is taken in the Development environment only: the link of an e-mail opens the page that reads the token of
   the link, and a page that comes over `http` can be changed on the way.
 - `Mail:Adapter` with `Mail:SenderName` and `Mail:SenderAddress`. The local mail catcher is the only adapter
@@ -116,6 +147,38 @@ What a host outside the Development environment has to be given, and what it mus
   so no such host issues a session cookie that a browser would send over plain HTTP. Only the Development file
   lets the cookie follow the request, because the local run is on plain HTTP. `SessionStartupTests` in the
   integration tests prove it.
+- `Google:ClientId` and `Google:ClientSecret`, the two values of the product's client at Google. No settings
+  file holds them. They come from the environment variables `Google__ClientId` and `Google__ClientSecret`, or,
+  on a local run that asks Google itself, from the user secrets of the host project. They are never committed.
+  `Google:Provider` stays `Google` and `Google:Authority` stays the `https` address of the base file. Such a
+  host does not start without either client value, with the provider `StandIn` or with an authority that is no
+  absolute `https` address, and the error names the setting: `Google:ClientId`, `Google:ClientSecret`,
+  `Google:Provider` or `Google:Authority`. `GoogleStartRuleTests` in the integration tests prove each.
+
+The section `Google` holds the settings of the Google sign-in. The stand-in of the local run and the adapter
+that asks the identity provider read `Provider`, `Authority`, `ClientId` and `ClientSecret`; API reads the two
+lifetimes.
+
+- The client values of the Development file are the fixed values of the stand-in. They are not secrets: they
+  open nothing outside a host in the Development environment, where the backend serves the stand-in itself, so
+  they are committed.
+- The authority of the Development file names the address of the launch profile, `http://localhost:5080`. A
+  backend that listens on another address is given its own address in the environment variable
+  `Google__Authority`.
+- The project file declares the user secrets id `resume-constructor-core-host` (`UserSecretsId`). With it a
+  host in the Development environment, and no other host, also reads the user secrets of its machine: a file
+  of the user's profile, outside the repository. A user secret wins over both settings files, and an
+  environment variable wins over a user secret.
+- A local run that asks Google itself is given four settings through the user secrets: `Google:Provider`,
+  `Google:Authority` and the two client values. The Development file names the stand-in in the first two, so
+  the two client values alone change nothing. The [README](../../../../../README.md#google-sign-in) of the
+  repository has the commands and the redirect address to register at Google.
+- No test takes a Google value from the machine it runs on. The integration tests set the provider, the
+  authority, the client id and the client secret on every test host through `UseSetting`, and the browser
+  tests give the same four to the backend they start as environment variables. Both win over a user secret, so
+  the values a developer keeps for Google never reach a test. `HostSettingsTests` in the integration tests
+  prove the id of the project file, the four values of a test host, and that no settings file but the
+  Development one holds a client id or a client secret.
 
 Which class reads a section, and what it refuses when the host starts:
 
@@ -129,6 +192,9 @@ Which class reads a section, and what it refuses when the host starts:
 | `App` | `PublicAddressOptions` in Application | `PublicAddress` is missing, has another form than the one above, or is an `http` address outside the Development environment |
 | `Mail` | `MailOptions` in Application | A sender value is missing or blank, or a time or the count is not greater than zero |
 | `Mail:Adapter`, `MailCatcher` | `MailCatcherOptions` in the mail catcher | `Adapter` is not `LocalCatcher`, or `Folder` is missing or blank |
+| `Google`, with `App:PublicAddress` | `GoogleFlowOptions` in API | `FlowLifetime` or `SignUpLifetime` is not greater than zero; the public address is checked by `PublicAddressOptions` |
+| `Google` | `GoogleOptions` in the client of the identity provider | `Provider` is neither `Google` nor `StandIn`, or is `StandIn` outside Development; `ClientId` or `ClientSecret` is missing or blank; or `Authority` is missing or blank, or, outside Development, not an absolute `https` address |
+| `Google`, with `App:PublicAddress` | `GoogleStandInOptions` in the Google stand-in | Only on a Development host whose `Provider` is `StandIn`: `Authority`, `ClientId`, `ClientSecret` or `PublicAddress` is missing or blank |
 
 - A setting is overridden by an environment variable with the name of the setting and two underscores in place
   of each colon: `Session__Lifetime`, `RateLimits__SignIn__Window`, `MailCatcher__Folder`.
@@ -136,8 +202,9 @@ Which class reads a section, and what it refuses when the host starts:
   starts. Nine tenths of `RateLimits:SignIn:Window` are longer than `Account:LockoutDuration`, so the sign-in limit
   holds a client address longer than an account stays locked.
 - `Session:StampCheckInterval` is the longest time a session of another browser still works after a password
-  reset. A shorter interval narrows that window and reads the account more often.
-  [Sessions](../../../docs/code-architecture.md#sessions) in the code architecture states the rules of a session.
+  reset. In that time it changes no way in. A shorter interval narrows that window and reads the account more
+  often. [Sessions](../../../docs/code-architecture.md#sessions) in the code architecture states the rules of a
+  session.
 - The mail worker runs a pass at once when a use case queued an e-mail, so `Mail:PollInterval` is only the
   fallback: the time after which a row that nobody announced, such as one whose retry is due, is found.
 - `MailCatcher:Folder` is resolved against the content root, as `Database:Path` is: from the project folder it is

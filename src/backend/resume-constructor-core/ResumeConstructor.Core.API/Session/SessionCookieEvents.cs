@@ -12,13 +12,13 @@ namespace ResumeConstructor.Core.API.Session;
 
 /// <summary>
 /// The events of the session scheme. The service is an API for an app, not a site with pages, so it never sends
-/// a caller to another address: a request that needs a session and has none is answered 401, and a request
-/// that is not allowed 403, each with no <c>Location</c> header. The events also compare the security stamp of
-/// a session with the stored stamp of its account, once the cookie is as old as
+/// a caller to another address: a request that needs a session and has none is answered 401, and a request that
+/// is not allowed 403, each with no <c>Location</c> header. The events also compare the security stamp of a
+/// session with the stored stamp of its account, once the cookie is as old as
 /// <c>Session:StampCheckInterval</c>: a session whose stamp is current gets its cookie again, and a session
 /// whose stamp is outdated, or whose account is gone, ends. Until that check, at most one interval after the
-/// stamp of an account changed, an older session still works. The scheme makes one instance per request, and
-/// the class writes no log line.
+/// stamp of an account changed, an older session still works, but it changes no way in: a route that does so
+/// compares the stamp itself. The scheme makes one instance per request, and the class writes no log line.
 /// </summary>
 internal sealed class SessionCookieEvents : CookieAuthenticationEvents
 {
@@ -96,14 +96,11 @@ internal sealed class SessionCookieEvents : CookieAuthenticationEvents
 
     private async Task<bool> IsStampCurrentAsync(ClaimsPrincipal? principal, CancellationToken cancellationToken)
     {
-        if (principal is null
-                || !SessionAuthentication.TryGetAccountId(principal: principal, accountId: out Guid accountId))
-        {
-            return false;
-        }
-
-        string? stamp = principal.FindFirst(type: SessionAuthentication.StampClaim)?.Value;
-        return stamp is not null
+        return principal is not null
+                && SessionAuthentication.TryGetSession(
+                        principal: principal,
+                        accountId: out Guid accountId,
+                        securityStamp: out string stamp)
                 && await _sessions.IsStampCurrentAsync(
                         accountId: accountId,
                         securityStamp: stamp,

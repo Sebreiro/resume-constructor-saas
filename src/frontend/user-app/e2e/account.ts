@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { linkOf, waitForMail } from "./caught-mail.ts";
 import type { CaughtMail } from "./caught-mail.ts";
 import { expect, test } from "./fixtures.ts";
@@ -27,20 +27,135 @@ export interface OpenMailLinkOptions {
 }
 
 /**
+ * The name of the button of the Google block, on the sign-in page and on the sign-up page, in English.
+ */
+export const continueWithGoogle = "Continue with Google";
+
+/**
+ * The page of the local stand-in for Google sign-in, which the backend of a run serves and the dev server forwards,
+ * so it opens on the app's own origin: the start of its path, and its texts, which are in English only.
+ */
+export const standInPage = {
+  pathStart: "/dev/google-stand-in/",
+  title: "Google stand-in (development only)",
+  email: "E-mail address",
+  verified: "The provider says this address is verified",
+  subject: "Subject (optional)",
+  continue: "Continue",
+  cancel: "Cancel",
+} as const;
+
+/**
+ * The English texts the sign-in page shows after a trip to Google that signed nobody in, one for each result code
+ * of the page: a cancel at the provider, a trip that failed, an address the provider does not call verified, and an
+ * address that has an account the Google account is not connected to.
+ */
+export const googleResultTexts = {
+  cancelled: "The Google sign-in was cancelled. Nothing was changed.",
+  failed: "The sign-in with Google did not work. Try again.",
+  emailNotVerified: [
+    "Google does not confirm the e-mail address of this Google account, so it cannot be used here.",
+    "Verify the address at Google, or use an e-mail address and a password.",
+  ].join(" "),
+  accountExists: [
+    "An account with the e-mail address of this Google account already exists,",
+    "and this Google account is not connected to it.",
+    "Sign in with your password, or reset it, and then connect Google on the account page.",
+  ].join(" "),
+} as const;
+
+/**
+ * The English texts the Google row of the account page shows after a trip to Google that started on "Connect
+ * Google", one for each result code of the page: a connect that went well, a cancel at the provider, a trip that
+ * failed, and a Google account that is connected to another account.
+ */
+export const connectResultTexts = {
+  connected: "Google is connected. You can now sign in with Google. Your other devices are signed out.",
+  cancelled: googleResultTexts.cancelled,
+  failed: "Google could not be connected. Try again.",
+  googleInUse: [
+    "This Google account is already connected to another Resume Constructor account.",
+    "Disconnect it there first, or choose another Google account.",
+  ].join(" "),
+} as const;
+
+/**
+ * The consent page of a Google sign-up: its path and the English texts a test looks for. The label of the consent
+ * box and the name of the button are the ones of the sign-up form.
+ */
+export const googleSignUpPage = {
+  path: "/sign-up/google",
+  title: "Sign up with Google",
+  consent: "I accept the Terms of Service and the Privacy Policy. Both open in a new tab.",
+  createAccount: "Create account",
+  consentRequired: "Accept the terms and the privacy policy to create an account.",
+  ended: [
+    "There is no Google sign-up to finish here: it was already finished, or it waited too long.",
+    "Start again from the sign-up page.",
+  ].join(" "),
+  back: "Back to sign up",
+} as const;
+
+/**
+ * The section "Ways to sign in" of the account page: the English texts a test looks for. `password` and `google`
+ * are the names of its two rows.
+ */
+export const waysInSection = {
+  title: "Ways to sign in",
+  password: "Password",
+  google: "Google",
+  passwordSet: "Set",
+  passwordNotSet: "Not set",
+  googleConnected: "Connected",
+  googleNotConnected: "Not connected",
+  newPassword: "New password",
+  addPassword: "Add a password",
+  removePassword: "Remove password",
+  passwordOnly: "The password is your only way to sign in. Connect Google first, and then you can remove it.",
+  passwordAdded: "Your password is saved. You can now sign in with it. Your other devices are signed out.",
+  passwordRemoved: "Your password is removed. From now on, sign in with Google. Your other devices are signed out.",
+  connectGoogle: "Connect Google",
+  disconnectGoogle: "Disconnect Google",
+  googleOnly: "Google is your only way to sign in. Add a password first, and then you can disconnect it.",
+  googleDisconnected:
+    "Google is disconnected. From now on, sign in with your password. Your other devices are signed out.",
+} as const;
+
+/**
+ * What a test answers on the page of the stand-in, in {@link passStandIn}.
+ */
+export interface StandInAnswer {
+  /** The e-mail address the provider reports. */
+  readonly email: string;
+
+  /** Whether the provider says the address is verified. The page has the box ticked; it is left so when absent. */
+  readonly verified?: boolean;
+
+  /** The subject, which is the id of the Google account. The stand-in makes one of its own when absent. */
+  readonly subject?: string;
+
+  /** The button to press: "continue" when absent. */
+  readonly action?: "continue" | "cancel";
+}
+
+/**
  * The English texts of the account pages the steps look for.
  */
 const texts = {
   email: "E-mail address",
   password: "Password",
-  consent: "I accept the Terms of Service and the Privacy Policy. Both open in a new tab.",
-  createAccount: "Create account",
+  consent: googleSignUpPage.consent,
+  createAccount: googleSignUpPage.createAccount,
   inboxTitle: "Check your inbox",
   signIn: "Sign in",
   signUp: "Sign up",
   signOut: "Sign out",
   sendLink: "Send the link",
   accountTitle: "Your account",
-  verified: "Your e-mail address is verified. You can sign in now.",
+  verified: [
+    "Your e-mail address is verified. You can sign in now.",
+    "If a second e-mail from us has arrived, open its link first to set your password.",
+  ].join(" "),
 } as const;
 
 const signUpPath = "/sign-up";
@@ -56,7 +171,7 @@ const mailTimeoutMs = 15_000;
  * @returns The origin.
  * @throws When the Playwright config sets no `baseURL`.
  */
-const appOrigin = (): string => {
+export const appOrigin = (): string => {
   const { baseURL } = test.info().project.use;
   if (baseURL === undefined) {
     throw new Error("The Playwright config sets no baseURL, so the app's origin is unknown.");
@@ -214,6 +329,19 @@ export const signOut = async (page: Page): Promise<void> => {
 };
 
 /**
+ * Sees that the page is the account page of an account: the address of the page, its title, and the e-mail address
+ * of the account in the main part of the page.
+ *
+ * @param page - The page of the test.
+ * @param address - The e-mail address of the account.
+ */
+export const expectAccountPage = async (page: Page, address: string): Promise<void> => {
+  await expect(page).toHaveURL(`${appOrigin()}${accountPath}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(texts.accountTitle);
+  await expect(page.getByRole("main").getByText(address, { exact: true })).toBeVisible();
+};
+
+/**
  * Signs in through the sign-in page. It ends when the account page shows the address.
  *
  * @param page - The page of the test.
@@ -223,9 +351,7 @@ export const signOut = async (page: Page): Promise<void> => {
 export const signIn = async (page: Page, address: string, password: string): Promise<void> => {
   await sendSignInForm(page, address, password);
 
-  await expect(page).toHaveURL(`${appOrigin()}${accountPath}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(texts.accountTitle);
-  await expect(page.getByRole("main").getByText(address, { exact: true })).toBeVisible();
+  await expectAccountPage(page, address);
 };
 
 /**
@@ -242,6 +368,118 @@ export const makeVerifiedAccount = async (page: Page): Promise<string> => {
 
   await expect(page.getByRole("main").getByRole("status")).toHaveText(texts.verified);
   return address;
+};
+
+/**
+ * Answers the page of the stand-in for Google sign-in, which a press on "Continue with Google" opens. It waits for
+ * the page by its title, types the address into the field by its label, sets the box of the verified address and
+ * the subject when the test gives them, and presses "Continue" or "Cancel". It ends with the press: the test waits
+ * for the page the app shows next.
+ *
+ * @param page - The page of the test, which is on its way to the page of the stand-in or already shows it.
+ * @param answer - The address, and when the test sets them the verified box, the subject and the button.
+ */
+export const passStandIn = async (page: Page, answer: StandInAnswer): Promise<void> => {
+  await expect(page.getByRole("heading", { level: 1, name: standInPage.title, exact: true })).toBeVisible();
+  await page.getByLabel(standInPage.email, { exact: true }).fill(answer.email);
+  if (answer.verified !== undefined) {
+    await page.getByRole("checkbox", { name: standInPage.verified, exact: true }).setChecked(answer.verified);
+  }
+  if (answer.subject !== undefined) {
+    await page.getByLabel(standInPage.subject, { exact: true }).fill(answer.subject);
+  }
+  const button = answer.action === "cancel" ? standInPage.cancel : standInPage.continue;
+
+  await page.getByRole("button", { name: button, exact: true }).click();
+};
+
+/**
+ * Makes a whole trip to Google from the open page: it presses "Continue with Google" in the main part of the page
+ * and answers the page of the stand-in with {@link passStandIn}. It ends with the press on the stand-in's button:
+ * the test waits for the page the app shows next, and asserts on it.
+ *
+ * @param page - A page that shows the sign-in page or the sign-up page.
+ * @param answer - The address, and when the test sets them the verified box, the subject and the button.
+ */
+export const continueWithGoogleAs = async (page: Page, answer: StandInAnswer): Promise<void> => {
+  await page.getByRole("main").getByRole("button", { name: continueWithGoogle, exact: true }).click();
+
+  await passStandIn(page, answer);
+};
+
+/**
+ * Signs up with Google as a visitor does: on the sign-up page it makes the trip to Google with the address, which
+ * the provider calls verified, and on the consent page it ticks the consent box and presses "Create account". The
+ * address must have no account with a verified address and no Google account of another subject. It ends when the
+ * account page shows the address, so the browser is signed in after it.
+ *
+ * @param page - The page of the test.
+ * @param address - The e-mail address the provider reports, which becomes the address of the account.
+ */
+export const signUpWithGoogle = async (page: Page, address: string): Promise<void> => {
+  await page.goto(signUpPath);
+  await continueWithGoogleAs(page, { email: address });
+  await expect(page).toHaveURL(`${appOrigin()}${googleSignUpPage.path}`);
+  const main = page.getByRole("main");
+  await expect(main.getByText(address, { exact: true })).toBeVisible();
+  await main.getByRole("checkbox", { name: googleSignUpPage.consent, exact: true }).check();
+  await main.getByRole("button", { name: googleSignUpPage.createAccount, exact: true }).click();
+
+  await expectAccountPage(page, address);
+};
+
+/**
+ * Finds the heading of the section "Ways to sign in" of the account page, which takes focus after a change.
+ *
+ * @param page - A page that shows the account page.
+ * @returns The heading of level 2.
+ */
+export const waysInHeading = (page: Page): Locator =>
+  page.getByRole("heading", { level: 2, name: waysInSection.title, exact: true });
+
+/**
+ * Finds the group of one row of the section "Ways to sign in" of the account page. A test finds the state value,
+ * the control and the message of a row inside its group, because the page holds one message for each row.
+ *
+ * @param page - A page that shows the account page.
+ * @param row - The row: the password or Google.
+ * @returns The group named by the name of the row, inside the section.
+ */
+export const wayInGroup = (page: Page, row: "password" | "google"): Locator =>
+  page
+    .getByRole("region", { name: waysInSection.title, exact: true })
+    .getByRole("group", { name: waysInSection[row], exact: true });
+
+/**
+ * Gives the account of the open account page a password, as its user does: the password in the field of the
+ * Password row, and the button "Add a password". The account must have no password. It ends when the row shows
+ * "Set" and its message holds the result.
+ *
+ * @param page - A page that shows the account page of a signed-in user.
+ * @param password - The password to add.
+ */
+export const addPassword = async (page: Page, password: string): Promise<void> => {
+  const group = wayInGroup(page, "password");
+  await group.getByLabel(waysInSection.newPassword, { exact: true }).fill(password);
+  await group.getByRole("button", { name: waysInSection.addPassword, exact: true }).click();
+
+  await expect(group.getByText(waysInSection.passwordSet, { exact: true })).toBeVisible();
+  await expect(group.getByRole("status")).toHaveText(waysInSection.passwordAdded);
+};
+
+/**
+ * Makes a whole trip to Google from the account page, as a user who connects a Google account does: it presses
+ * "Connect Google" in the Google row and answers the page of the stand-in with {@link passStandIn}. The account
+ * must have no Google account. It ends with the press on the stand-in's button: the test waits for the account
+ * page the server sends the browser back to, and asserts on what its Google row shows.
+ *
+ * @param page - A page that shows the account page of a signed-in user.
+ * @param answer - The address, and when the test sets them the verified box, the subject and the button.
+ */
+export const connectGoogle = async (page: Page, answer: StandInAnswer): Promise<void> => {
+  await wayInGroup(page, "google").getByRole("button", { name: waysInSection.connectGoogle, exact: true }).click();
+
+  await passStandIn(page, answer);
 };
 
 /**
@@ -363,6 +601,59 @@ export const tabReachesLinks = async (page: Page): Promise<boolean> => {
   await probe.close();
   test.info().annotations.push({ type: "Tab stops on links", description: reachesLink ? "yes" : "no" });
   return reachesLink;
+};
+
+/**
+ * Gives the stops the Tab key reaches in a browser.
+ *
+ * @param stops - Every stop of the Tab key, in order.
+ * @param reachesLinks - Whether the Tab key of the browser stops on links, as {@link tabReachesLinks} answers.
+ * @returns All the stops, or all but the links in a browser whose Tab key does not stop on links.
+ */
+export const reachableStops = (stops: readonly FocusStop[], reachesLinks: boolean): readonly FocusStop[] =>
+  reachesLinks ? stops : stops.filter(({ role }) => role !== "link");
+
+/**
+ * Gives a part of the stops of a page: the stops after one stop, up to and with another.
+ *
+ * @param stops - The stops of the page, in order.
+ * @param last - The last stop of the part.
+ * @param after - The stop the part starts after; the part starts at the first stop when it is left out.
+ * @returns The part.
+ * @throws When the page has no such stop, so a walk over a part never passes by walking nothing.
+ */
+export const stopsThrough = (stops: readonly FocusStop[], last: FocusStop, after?: FocusStop): readonly FocusStop[] => {
+  const start = after === undefined ? 0 : stops.indexOf(after) + 1;
+  const part = stops.slice(start, stops.indexOf(last) + 1);
+  if (part.length === 0 || (after !== undefined && start === 0)) {
+    throw new Error(`The stops hold no part that ends on the ${last.role} "${last.name}".`);
+  }
+  return part;
+};
+
+/**
+ * Sees that keyboard focus is on one element, read from the focused element by its landmark, role and name.
+ *
+ * @param page - The page of the test.
+ * @param stop - The element that must have focus.
+ */
+export const expectFocusOn = async (page: Page, stop: FocusStop): Promise<void> => {
+  await expect.poll(() => focusedStop(page), `focus on the ${stop.role} "${stop.name}"`).toEqual(stop);
+};
+
+/**
+ * Presses Tab once for each stop and sees focus arrive on it.
+ *
+ * @param page - The page of the test.
+ * @param stops - The stops to walk, in order, from where focus is; only those the browser reaches, as
+ *   {@link reachableStops} gives them.
+ */
+export const tabThrough = async (page: Page, stops: readonly FocusStop[]): Promise<void> => {
+  for (const stop of stops) {
+    await page.keyboard.press("Tab");
+
+    await expectFocusOn(page, stop);
+  }
 };
 
 /**

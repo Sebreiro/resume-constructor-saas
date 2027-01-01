@@ -1,13 +1,19 @@
 import type { Page } from "@playwright/test";
 import {
-  focusedStop,
+  continueWithGoogle,
+  expectFocusOn,
   mailSubjects,
   makeVerifiedAccount,
   newAddress,
+  reachableStops,
   requestsTo,
   signIn,
+  stopsThrough,
   tabReachesLinks,
+  tabThrough,
   testPassword,
+  wayInGroup,
+  waysInSection,
 } from "./account.ts";
 import type { FocusStop } from "./account.ts";
 import { waitForMail } from "./caught-mail.ts";
@@ -15,6 +21,7 @@ import { expect, test } from "./fixtures.ts";
 
 const startPath = "/";
 const signUpPath = "/sign-up";
+const signInPath = "/sign-in";
 const accountPath = "/account";
 const termsPath = "/terms";
 const forgotPasswordPath = "/forgot-password";
@@ -57,7 +64,9 @@ const consentBox: FocusStop = {
   role: "checkbox",
   name: "I accept the Terms of Service and the Privacy Policy. Both open in a new tab.",
 };
+const showPassword: FocusStop = { landmark: "main", role: "checkbox", name: "Show password" };
 const createAccount: FocusStop = { landmark: "main", role: "button", name: "Create account" };
+const googleButton: FocusStop = { landmark: "main", role: "button", name: continueWithGoogle };
 const sendAgain: FocusStop = { landmark: "main", role: "button", name: "Send the e-mail again" };
 const inboxTitle: FocusStop = { landmark: "main", role: "heading", name: "Check your inbox" };
 
@@ -65,16 +74,42 @@ const signUpStops: readonly FocusStop[] = [
   ...headerStops,
   emailField,
   passwordField,
-  { landmark: "main", role: "checkbox", name: "Show password" },
+  showPassword,
   consentBox,
   { landmark: "main", role: "link", name: "Terms of Service" },
   { landmark: "main", role: "link", name: "Privacy Policy" },
   createAccount,
+  googleButton,
   { landmark: "main", role: "link", name: "Sign in" },
   ...footerStops,
 ];
 
-const accountStops: readonly FocusStop[] = [...signedInHeaderStops, ...footerStops];
+const signInStops: readonly FocusStop[] = [
+  ...headerStops,
+  emailField,
+  passwordField,
+  showPassword,
+  { landmark: "main", role: "button", name: "Sign in" },
+  googleButton,
+  { landmark: "main", role: "link", name: "Forgot your password?" },
+  { landmark: "main", role: "link", name: "Sign up" },
+  ...footerStops,
+];
+
+const removePassword: FocusStop = { landmark: "main", role: "button", name: waysInSection.removePassword };
+
+const connectGoogleButton: FocusStop = { landmark: "main", role: "button", name: waysInSection.connectGoogle };
+
+/**
+ * The stops of the account page of an account whose only way in is its password: the button of the Password row is
+ * unavailable there, and stays a stop. The button of the Google row, "Connect Google", comes after it.
+ */
+const accountStops: readonly FocusStop[] = [
+  ...signedInHeaderStops,
+  removePassword,
+  connectGoogleButton,
+  ...footerStops,
+];
 
 const forgotPasswordStops: readonly FocusStop[] = [
   ...headerStops,
@@ -83,16 +118,6 @@ const forgotPasswordStops: readonly FocusStop[] = [
   { landmark: "main", role: "link", name: "Back to sign in" },
   ...footerStops,
 ];
-
-/**
- * Gives the stops the Tab key reaches in a browser.
- *
- * @param stops - Every stop of the Tab key, in order.
- * @param reachesLinks - Whether the Tab key of the browser stops on links.
- * @returns All the stops, or all but the links in a browser whose Tab key does not stop on links.
- */
-const reachableStops = (stops: readonly FocusStop[], reachesLinks: boolean): readonly FocusStop[] =>
-  reachesLinks ? stops : stops.filter(({ role }) => role !== "link");
 
 /**
  * Opens a page of the app and waits for every stop of the header the test expects. The account items of the header
@@ -131,41 +156,6 @@ const openForKeyboard = async (
 };
 
 /**
- * Sees that keyboard focus is on one element, read from the focused element by its landmark, role and name.
- *
- * @param page - The page of the test.
- * @param stop - The element that must have focus.
- */
-const expectFocusOn = async (page: Page, stop: FocusStop): Promise<void> => {
-  await expect.poll(() => focusedStop(page), `focus on the ${stop.role} "${stop.name}"`).toEqual(stop);
-};
-
-/**
- * Presses Tab once for each stop and sees focus arrive on it.
- *
- * @param page - The page of the test.
- * @param stops - The stops to walk, in order, from where focus is.
- */
-const tabThrough = async (page: Page, stops: readonly FocusStop[]): Promise<void> => {
-  for (const stop of stops) {
-    await page.keyboard.press("Tab");
-
-    await expectFocusOn(page, stop);
-  }
-};
-
-/**
- * Gives a part of the stops of a page: the stops after one stop, up to and with another.
- *
- * @param stops - The stops of the page, in order.
- * @param last - The last stop of the part.
- * @param after - The stop the part starts after; the part starts at the first stop when it is left out.
- * @returns The part.
- */
-const stopsThrough = (stops: readonly FocusStop[], last: FocusStop, after?: FocusStop): readonly FocusStop[] =>
-  stops.slice(after === undefined ? 0 : stops.indexOf(after) + 1, stops.indexOf(last) + 1);
-
-/**
  * Puts keyboard focus on a link from code in a browser whose Tab key does not stop on links, where no key of the
  * test reaches the link; it does nothing in a browser whose Tab key stops on links, where the walk before it has
  * already arrived on the link by Tab. So what follows the link, such as Enter on it, is proved in every browser,
@@ -202,6 +192,12 @@ test("a sign-up with the keyboard alone", async ({ page }) => {
 
 test("the tab order of the sign-up page", async ({ page }) => {
   const stops = await openForKeyboard(page, signUpPath, signUpStops);
+
+  await tabThrough(page, stops);
+});
+
+test("the tab order of the sign-in page", async ({ page }) => {
+  const stops = await openForKeyboard(page, signInPath, signInStops);
 
   await tabThrough(page, stops);
 });
@@ -289,6 +285,9 @@ test("a signed-in user reaches a footer link by Tab, and Enter opens the documen
   const reachesLinks = await tabReachesLinks(page);
   await openSettled(page, accountPath, accountStops);
   await expect(page.getByRole("main").getByText(address, { exact: true })).toBeVisible();
+  await expect(
+    wayInGroup(page, "password").getByRole(removePassword.role, { name: removePassword.name }),
+  ).toBeVisible();
   const pageLoad = await page.evaluate(() => performance.timeOrigin);
 
   await tabThrough(page, reachableStops(stopsThrough(accountStops, termsLink), reachesLinks));

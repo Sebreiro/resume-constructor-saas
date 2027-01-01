@@ -261,7 +261,7 @@ public sealed class OutboxSignalTests
         return shared.WithWebHostBuilder(configuration: builder =>
         {
             builder.UseSetting(key: "Documents:TermsVersion", value: TestAccounts.DocumentVersion);
-            builder.UseSetting(key: "Documents:PrivacyVersion", value: TestAccounts.DocumentVersion);
+            builder.UseSetting(key: "Documents:PrivacyVersion", value: TestAccounts.PrivacyVersion);
         });
     }
 

@@ -84,7 +84,7 @@ public sealed class AccountStoreTests
         madeFirst.ShouldBeTrue();
         made.ShouldBeFalse();
         after.ShouldBe(expected: before);
-        before.ShouldBe(expected: [1, 2, 1, 1, 1]);
+        before.ShouldBe(expected: [1, 2, 1, 1, 1, 0]);
     }
 
     /// <summary>
@@ -140,9 +140,9 @@ public sealed class AccountStoreTests
         exception.ToString().ShouldNotContain(expected: Email, caseSensitivity: Case.Insensitive);
         exception.ToString().ShouldNotContain(expected: TestAccounts.Password, caseSensitivity: Case.Insensitive);
         afterFailure.ShouldBe(expected: before);
-        before.ShouldBe(expected: [0, 0, 0, 0, 1]);
+        before.ShouldBe(expected: [0, 0, 0, 0, 1, 0]);
         madeNext.ShouldBeTrue();
-        afterNext.ShouldBe(expected: [1, 2, 1, 1, 1]);
+        afterNext.ShouldBe(expected: [1, 2, 1, 1, 1, 0]);
         (await ReadAsync<StoredAccount>(factory: factory)).ShouldHaveSingleItem().Email.ShouldBe(expected: OtherEmail);
     }
 
@@ -174,7 +174,7 @@ public sealed class AccountStoreTests
 
         exception.Message.ShouldBe(expected: $"Identity did not make the account: {codes}.");
         after.ShouldBe(expected: before);
-        before.ShouldBe(expected: [0, 0, 0, 0, 1]);
+        before.ShouldBe(expected: [0, 0, 0, 0, 1, 0]);
     }
 
     /// <summary>
@@ -199,7 +199,7 @@ public sealed class AccountStoreTests
         int[] rows = await CountRowsAsync(factory: factory);
 
         made.Count(predicate: answer => answer).ShouldBe(expected: 1);
-        rows.ShouldBe(expected: [1, 2, 1, 1, 1]);
+        rows.ShouldBe(expected: [1, 2, 1, 1, 1, 0]);
     }
 
     /// <summary>
@@ -663,7 +663,7 @@ public sealed class AccountStoreTests
     private const string UrlSafePattern = "^[A-Za-z0-9_-]+$";
     private const string TermsVersion = "terms-of-the-test";
     private const string PrivacyVersion = "privacy-of-the-test";
-    private const int CountedTables = 5;
+    private const int CountedTables = 6;
 
     private static readonly DateTimeOffset _createdAt = new(
             year: 2027,
@@ -830,6 +830,7 @@ public sealed class AccountStoreTests
             await context.Set<OutboxMessage>().CountAsync(cancellationToken: Token),
             await context.Set<AccountMailStamp>().CountAsync(cancellationToken: Token),
             await context.Set<DataProtectionKey>().CountAsync(cancellationToken: Token),
+            await context.Set<IdentityUserLogin<Guid>>().CountAsync(cancellationToken: Token),
         ];
     }
 

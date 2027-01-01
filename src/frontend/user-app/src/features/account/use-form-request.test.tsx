@@ -7,10 +7,17 @@ import { FormMessage } from "@/shared/ui";
 import type { AccountPage } from "./form-texts";
 import { expectRequestProblem, requestKindCases } from "./screen-cases";
 import { useFormRequest } from "./use-form-request";
-import type { FormRequestOutcome } from "./use-form-request";
+import type { FormRequestOutcome, ProgressKey, SuccessKey } from "./use-form-request";
 
 const sendingText = "Sending…";
-const successText = "The e-mail is on its way.";
+const successKey = "inbox.verifySent";
+
+/**
+ * The English text of {@link successKey}.
+ */
+const successText =
+  "Done. If the address still needs verifying, a new e-mail is on its way. E-mails are sent at most once a minute.";
+
 const failedText = "The server failed to answer. Try again.";
 const rateLimitedText = "Too many attempts. Wait a few minutes and try again.";
 
@@ -48,8 +55,9 @@ interface ProbeState {
 
 interface ProbeProps {
   readonly page: AccountPage;
+  readonly progressKey: ProgressKey | undefined;
   readonly run: () => Promise<unknown>;
-  readonly successText: string | undefined;
+  readonly successKey: SuccessKey | undefined;
   readonly onOutcome: (outcome: Outcome) => void;
   readonly onCheck: () => boolean;
   readonly onStart: () => void;
@@ -59,12 +67,12 @@ interface ProbeProps {
  * A form reduced to the hook: one button sends, one clears, one submits, and the page shows the form message and
  * the rest of what the hook answers.
  *
- * @param props - The page of the texts, the call, the success text, the receiver of each outcome, and the check
- * and the start of a submit.
+ * @param props - The page of the texts, the key of the progress text when the form names one, the call, the
+ * key of the success text, the receiver of each outcome, and the check and the start of a submit.
  * @returns The three buttons, the form message and the state line.
  */
-const Probe = ({ page, run, successText: doneText, onOutcome, onCheck, onStart }: ProbeProps) => {
-  const { send, clear, submit, isSending, message } = useFormRequest(page);
+const Probe = ({ page, progressKey, run, successKey: doneKey, onOutcome, onCheck, onStart }: ProbeProps) => {
+  const { send, clear, submit, isSending, message } = useFormRequest(page, progressKey);
   const state: ProbeState = { isSending, alertKey: message.problem?.alertKey ?? null };
 
   return (
@@ -72,7 +80,7 @@ const Probe = ({ page, run, successText: doneText, onOutcome, onCheck, onStart }
       <button
         type="button"
         onClick={() => {
-          void send(run, doneText).then(onOutcome);
+          void send(run, doneKey).then(onOutcome);
         }}
       >
         Send
@@ -118,18 +126,20 @@ const heldCall = () => {
 interface ProbeOptions {
   readonly run?: () => Promise<unknown>;
   readonly page?: AccountPage;
-  readonly successText?: string;
+  readonly progressKey?: ProgressKey;
+  readonly successKey?: SuccessKey;
 }
 
 /**
  * Renders the probe and gives a test what it reads and clicks. Without a call of its own the probe sends a held
  * call, which the test ends through `call`.
  *
- * @param options - The call, the page and the success text, each when the test needs it.
+ * @param options - The call, the page, the keys of the progress text and of the success text, each when the test needs
+ * it.
  * @returns The page, the held call, the outcomes so far, the two clicks, and the readers of the status element, the
  * alerts, the state line and the whole text of the page.
  */
-const renderProbe = async ({ run, page = "signIn", successText: doneText }: ProbeOptions = {}) => {
+const renderProbe = async ({ run, page = "signIn", progressKey, successKey: doneKey }: ProbeOptions = {}) => {
   const outcomes: Outcome[] = [];
   const call = heldCall();
   const check = vi.fn<() => boolean>(() => false);
@@ -137,8 +147,9 @@ const renderProbe = async ({ run, page = "signIn", successText: doneText }: Prob
   const screen = await render(
     <Probe
       page={page}
+      progressKey={progressKey}
       run={run ?? call.run}
-      successText={doneText}
+      successKey={doneKey}
       onOutcome={(outcome) => outcomes.push(outcome)}
       onCheck={check}
       onStart={start}
@@ -162,6 +173,15 @@ const renderProbe = async ({ run, page = "signIn", successText: doneText }: Prob
   };
 };
 
+/**
+ * Finds the trace id line of a refused request: the shared text with the trace id of {@link refusal}.
+ *
+ * @param probe - The rendered probe.
+ * @returns The locator of the line.
+ */
+const traceIdLineOf = ({ screen }: Awaited<ReturnType<typeof renderProbe>>) =>
+  screen.getByText(`Trace ID: ${traceId}`, { exact: true });
+
 test("at rest the hook shows nothing", async () => {
   const probe = await renderProbe({ run: () => Promise.resolve() });
 
@@ -172,7 +192,7 @@ test("at rest the hook shows nothing", async () => {
 });
 
 test("the status element holds the sending text while the call runs and the success text after it", async () => {
-  const probe = await renderProbe({ successText });
+  const probe = await renderProbe({ successKey });
 
   await probe.send();
 
@@ -232,13 +252,27 @@ test("a problem the app knows shows its text with no trace id line and no text o
   expect(probe.shownText()).not.toContain("Trace ID");
 });
 
-test("a problem code with no text of its own shows the failed text, and the outcome still names the code", async () => {
+test("a problem code with no text of its own shows the failed text and the trace id line", async () => {
   const probe = await renderProbe({ run: () => Promise.reject(refusal("NotSignedIn")) });
 
   await probe.send();
 
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
-  expect(probe.shownText()).not.toContain(traceId);
+  await expect.element(traceIdLineOf(probe)).toBeVisible();
+  expect(probe.alerts()[0]?.textContent).toBe(failedText);
+  expect(probe.shownText()).not.toContain(serverTexts.title);
+  expect(probe.shownText()).not.toContain(serverTexts.detail);
+  expect(probe.outcomes).toEqual([{ kind: "problem", code: "NotSignedIn" }]);
+});
+
+test("a problem code with no text of its own and no trace id shows the failed text alone", async () => {
+  const error = new ApiHttpError(401, { ...serverTexts, code: "NotSignedIn" });
+  const probe = await renderProbe({ run: () => Promise.reject(error) });
+
+  await probe.send();
+
+  await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
+  expect(probe.shownText()).not.toContain("Trace ID");
   expect(probe.outcomes).toEqual([{ kind: "problem", code: "NotSignedIn" }]);
 });
 
@@ -293,7 +327,7 @@ test("a new send removes the old problem", async () => {
   probe.call.reject(refusal("ValidationFailed", [{ field: "email", code: "InvalidEmail" }]));
   await expect
     .poll(() => probe.outcomes)
-    .toEqual([{ kind: "fieldErrors", errors: { email: { code: "InvalidEmail" } } }]);
+    .toEqual([{ kind: "fieldErrors", errors: { email: { code: "InvalidEmail" } }, traceId }]);
 
   await probe.send();
   probe.call.reject(refusal("RateLimited"));
@@ -308,7 +342,7 @@ test("a new send removes the old problem", async () => {
 });
 
 test("a send while one runs starts nothing", async () => {
-  const probe = await renderProbe({ successText });
+  const probe = await renderProbe({ successKey });
 
   await probe.send();
   await probe.send();
@@ -340,6 +374,7 @@ test("field errors of the server are in the outcome, with no message when every 
       {
         kind: "fieldErrors",
         errors: { password: { code: "TooShort", limit: 14 }, email: { code: "Required" } },
+        traceId,
       },
     ]);
   expect(probe.state()).toEqual({ isSending: false, alertKey: null });
@@ -347,42 +382,55 @@ test("field errors of the server are in the outcome, with no message when every 
   expect(probe.statusText()).toBe("");
 });
 
-test("an error for a field the page does not have becomes the failed text", async () => {
-  const errors: readonly ApiFieldError[] = [
-    { field: "email", code: "InvalidEmail" },
-    { field: "language", code: "Invalid" },
-  ];
-  const probe = await renderProbe({ run: () => Promise.reject(refusal("ValidationFailed", errors)), page: "forgot" });
+/**
+ * The refused requests the forgot page, whose one field is the e-mail field, has no field for: each with the field
+ * errors of the answer and the outcome of the call.
+ */
+const refusedCases: readonly {
+  readonly name: string;
+  readonly errors: readonly ApiFieldError[];
+  readonly outcome: Outcome;
+}[] = [
+  {
+    name: "an error for a field the page does not have",
+    errors: [
+      { field: "email", code: "InvalidEmail" },
+      { field: "language", code: "Invalid" },
+    ],
+    outcome: { kind: "fieldErrors", errors: { email: { code: "InvalidEmail" } }, traceId },
+  },
+  { name: "no field of the page", errors: [{ field: "password", code: "Required" }], outcome: { kind: "failed" } },
+  { name: "no field error at all", errors: [], outcome: { kind: "failed" } },
+];
 
-  await probe.send();
+test.for(refusedCases)(
+  "a refused request with $name shows the failed text with the trace id line",
+  async ({ errors, outcome }) => {
+    const probe = await renderProbe({ run: () => Promise.reject(refusal("ValidationFailed", errors)), page: "forgot" });
 
-  await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
-  expect(probe.outcomes).toEqual([{ kind: "fieldErrors", errors: { email: { code: "InvalidEmail" } } }]);
-});
+    await probe.send();
 
-test("a refused request with no field of the page is a failed request", async () => {
-  const errors: readonly ApiFieldError[] = [{ field: "password", code: "Required" }];
-  const probe = await renderProbe({ run: () => Promise.reject(refusal("ValidationFailed", errors)), page: "forgot" });
-
-  await probe.send();
-
-  await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
-  expect(probe.outcomes).toEqual([{ kind: "failed" }]);
-});
+    await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
+    await expect.element(traceIdLineOf(probe)).toBeVisible();
+    expect(probe.outcomes).toEqual([outcome]);
+  },
+);
 
 test("clear removes the message", async () => {
   const errors: readonly ApiFieldError[] = [
     { field: "email", code: "InvalidEmail" },
     { field: "language", code: "Invalid" },
   ];
-  const probe = await renderProbe({ page: "forgot", successText });
+  const probe = await renderProbe({ page: "forgot", successKey });
 
   await probe.send();
   probe.call.reject(refusal("ValidationFailed", errors));
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
+  await expect.element(traceIdLineOf(probe)).toBeVisible();
   await probe.clear();
 
   await expect.poll(() => probe.alerts()).toHaveLength(0);
+  expect(probe.shownText()).not.toContain(traceId);
   expect(probe.state()).toEqual({ isSending: false, alertKey: null });
 
   await probe.send();
@@ -460,4 +508,48 @@ test("the sending text and a problem follow the language", async () => {
 
   await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
   expect(probe.alerts()[0]).toBe(alert);
+});
+
+test("the success text follows the language", async () => {
+  const spanish =
+    "Listo. Si el correo aún no está verificado, un nuevo mensaje va en camino. " +
+    "Se envía como máximo un mensaje por minuto.";
+  const probe = await renderProbe({ run: () => Promise.resolve(), successKey });
+  await probe.send();
+  await expect.element(probe.screen.getByRole("status")).toHaveTextContent(successText);
+
+  await setLanguage("es");
+
+  await expect.poll(() => probe.statusText()).toBe(spanish);
+});
+
+test("a form that names a progress text of its own shows it while its call runs", async () => {
+  const probe = await renderProbe({ progressKey: "google.opening", successKey });
+
+  await probe.send();
+
+  await expect.element(probe.screen.getByRole("status")).toHaveTextContent("Opening Google…");
+  expect(probe.statusText()).toBe("Opening Google…");
+  expect(probe.state().isSending).toBe(true);
+
+  await probe.clear();
+
+  expect(probe.statusText()).toBe("Opening Google…");
+
+  probe.call.resolve(undefined);
+
+  await expect.element(probe.screen.getByRole("status")).toHaveTextContent(successText);
+});
+
+test("a progress text of the form's own follows the language", async () => {
+  const probe = await renderProbe({ progressKey: "google.opening" });
+
+  await probe.send();
+  await setLanguage("es");
+
+  await expect.element(probe.screen.getByRole("status")).toHaveTextContent("Abriendo Google…");
+
+  await setLanguage("en");
+
+  await expect.element(probe.screen.getByRole("status")).toHaveTextContent("Opening Google…");
 });

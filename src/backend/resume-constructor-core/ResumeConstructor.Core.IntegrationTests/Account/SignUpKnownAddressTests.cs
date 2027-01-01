@@ -28,10 +28,13 @@ namespace ResumeConstructor.Core.IntegrationTests.Account;
 /// <summary>
 /// Proofs of a sign-up for an address that already has an account, and of the limit of the sign-up route, on the
 /// real host. The answer is the one of a new address, 204 with no body, so it does not tell that the address is
-/// known; the account is not changed; and its owner is told by an e-mail: "you already have an account" for a
-/// verified address, the verification e-mail again for an unverified one, each at most once in the mail interval.
-/// A queued e-mail is proved by the mail stamp of the account and the kind, which stays when the e-mail is sent,
-/// and never by the row of the queue, which a mail worker may send and delete at any moment.
+/// known, and the owner of the address is told by an e-mail, at most once in the mail interval. An account whose
+/// address is verified is not changed and gets "you already have an account". An account whose address is not
+/// verified belongs to nobody yet, so its sign-up starts again: its password is removed and the password of the
+/// request is not stored, its security stamp is new, its consents and its language are those of the request, and
+/// it gets the verification e-mail again. A queued e-mail is proved by the mail stamp of the account and the
+/// kind, which stays when the e-mail is sent, and never by the row of the queue, which a mail worker may send
+/// and delete at any moment.
 /// </summary>
 public sealed class SignUpKnownAddressTests
 {
@@ -136,32 +139,68 @@ public sealed class SignUpKnownAddressTests
     }
 
     /// <summary>
-    /// A sign-up for a known address with another password changes nothing of the account: the stored password
-    /// hash and the security stamp are the ones of the first sign-up, so nobody takes an account over by signing
-    /// up again.
+    /// A sign-up for the address of a verified account, with another password and another language, changes
+    /// nothing of the account: the stored password hash, the security stamp and the language are the ones of the
+    /// first sign-up, and the two consent rows still hold the time of the first sign-up. So nobody takes a
+    /// verified account over by signing up again.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task PostSignUp_KnownAddressWithAnotherPassword_DoesNotChangeTheStoredHash()
+    public async Task PostSignUp_KnownVerifiedAddressWithAnotherPassword_ChangesNothing()
     {
-        await using var factory = new ResumeApiFactory();
+        var clock = new TestClock(now: _start);
+        await using ResumeApiFactory factory = CreateFactory(clock: clock);
         await PostAsync(factory: factory, body: TestAccounts.ValidSignUp(email: Email));
+        await MarkVerifiedAsync(services: factory.Services);
         StoredAccount before = (await ReadAsync<StoredAccount>(services: factory.Services)).ShouldHaveSingleItem();
-        var body = new SignUpRequestDto(
-                email: Email,
-                password: AnotherPassword,
-                acceptsDocuments: true,
-                termsVersion: TestAccounts.DocumentVersion,
-                privacyVersion: TestAccounts.DocumentVersion,
-                language: TestAccounts.Language);
+        clock.Advance(by: _oneSecond);
 
-        Answer answer = await PostAsync(factory: factory, body: body);
+        Answer answer = await PostAsync(factory: factory, body: SecondSignUp());
 
         answer.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
         StoredAccount after = (await ReadAsync<StoredAccount>(services: factory.Services)).ShouldHaveSingleItem();
         before.PasswordHash.ShouldNotBeNullOrWhiteSpace();
         after.PasswordHash.ShouldBe(expected: before.PasswordHash);
         after.SecurityStamp.ShouldBe(expected: before.SecurityStamp);
+        after.Language.ShouldBe(expected: TestAccounts.Language);
+        after.EmailConfirmed.ShouldBeTrue();
+        AccountConsent[] consents = await ReadAsync<AccountConsent>(services: factory.Services);
+        consents.Length.ShouldBe(expected: 2);
+        consents.ShouldAllBe(elementPredicate: consent => consent.AcceptedAt == _start);
+    }
+
+    /// <summary>
+    /// A sign-up for the address of an account that is not verified, with another password and another
+    /// language, starts the sign-up of that account again: the account has no password hash, so neither the
+    /// first password nor the one of this request is stored, its security stamp is new, its language is the one
+    /// of this request, and its two consent rows hold the time of this request. There is still one account,
+    /// with the id and the address it had.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostSignUp_KnownUnverifiedAddress_RemovesTheHashAndRenewsTheStamp()
+    {
+        var clock = new TestClock(now: _start);
+        await using ResumeApiFactory factory = CreateFactory(clock: clock);
+        await PostAsync(factory: factory, body: TestAccounts.ValidSignUp(email: Email));
+        StoredAccount before = (await ReadAsync<StoredAccount>(services: factory.Services)).ShouldHaveSingleItem();
+        clock.Advance(by: _oneSecond);
+
+        Answer answer = await PostAsync(factory: factory, body: SecondSignUp());
+
+        answer.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+        StoredAccount after = (await ReadAsync<StoredAccount>(services: factory.Services)).ShouldHaveSingleItem();
+        before.PasswordHash.ShouldNotBeNullOrWhiteSpace();
+        after.PasswordHash.ShouldBeNull();
+        after.SecurityStamp.ShouldNotBeNullOrWhiteSpace();
+        after.SecurityStamp.ShouldNotBe(expected: before.SecurityStamp, comparer: StringComparer.Ordinal);
+        after.Language.ShouldBe(expected: AnotherLanguage);
+        after.Id.ShouldBe(expected: before.Id);
+        after.Email.ShouldBe(expected: Email);
+        after.EmailConfirmed.ShouldBeFalse();
+        AccountConsent[] consents = await ReadAsync<AccountConsent>(services: factory.Services);
+        consents.Length.ShouldBe(expected: 2);
+        consents.ShouldAllBe(elementPredicate: consent => consent.AcceptedAt == _start + _oneSecond);
     }
 
     /// <summary>
@@ -228,6 +267,7 @@ public sealed class SignUpKnownAddressTests
     private const string EmailInAnotherCase = "ADA.Lovelace@Example.TEST";
     private const string OtherEmail = "grace.hopper@example.test";
     private const string AnotherPassword = "Another-Password-No-002";
+    private const string AnotherLanguage = "es";
     private const string ProblemMediaType = "application/problem+json";
     private const string RetryAfterHeader = "Retry-After";
 
@@ -246,6 +286,17 @@ public sealed class SignUpKnownAddressTests
     {
         return new ResumeApiFactory(
                 testServices: services => services.AddSingleton<TimeProvider>(implementationInstance: clock));
+    }
+
+    private static SignUpRequestDto SecondSignUp()
+    {
+        return new SignUpRequestDto(
+                email: Email,
+                password: AnotherPassword,
+                acceptsDocuments: true,
+                termsVersion: TestAccounts.DocumentVersion,
+                privacyVersion: TestAccounts.PrivacyVersion,
+                language: AnotherLanguage);
     }
 
     private static WebApplicationFactory<Program> WithSetting(ResumeApiFactory shared, string key, string value)

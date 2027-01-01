@@ -15,13 +15,13 @@
   "privacy": {
     "title": "Privacy Policy",
     "s1Heading": "What we store",
-    "s1Text": "Your e-mail address, a protected form of your password (never the password itself), the interface language you chose, which version of each document you accepted and when, and a count of recent failed sign-ins.",
+    "s1Text": "Your e-mail address, a protected form of your password when you have one (never the password itself), the identifier of your connected Google account when you have one (no name and no picture from Google), the interface language you chose, which version of each document you accepted and when, and a count of recent failed sign-ins.",
     "s2Heading": "Why we store it",
     "s2Text": "To let you sign in, to send you the e-mails of your account, and to keep a record that you accepted these documents.",
     "s3Heading": "Cookies and browser storage",
-    "s3Text": "The app sets one cookie, which keeps you signed in. Your language choice is kept in the storage of your browser. There is no advertising cookie and no tracking cookie.",
+    "s3Text": "The app sets one cookie that keeps you signed in. During a sign-in with Google it sets two more cookies, which last a few minutes and hold the state of that sign-in. Your language choice is kept in the storage of your browser. There is no advertising cookie and no tracking cookie.",
     "s4Heading": "Who receives your data",
-    "s4Text": "This draft names no outside service. The final text will name each service that handles your data, such as the one that delivers e-mail.",
+    "s4Text": "When you sign in with Google, your browser goes to Google, and Google tells us the identifier of your Google account, its e-mail address and whether Google has verified that address. This draft names no other outside service. The final text will name each service that handles your data, such as the one that delivers e-mail.",
     "s5Heading": "Your rights",
     "s5Text": "You can ask what is stored about you, and you can ask to have it deleted. The final text will say how."
   },

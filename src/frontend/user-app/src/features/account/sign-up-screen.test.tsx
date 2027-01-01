@@ -66,18 +66,23 @@ const inboxText = (email: string): string => `We sent an e-mail to ${email}. Ope
  * Finds the parts of the sign-up form on a rendered page.
  *
  * @param screen - The rendered page.
- * @returns The two fields, the two checkboxes, the button, the status element, the alerts and the form.
+ * @returns The two fields, the two checkboxes, the button, the alerts, the form, and the status element of the
+ * form, which is the one status element of the page while the page shows no form.
  */
-const partsOf = (screen: Screen) => ({
-  email: screen.getByRole("textbox", { name: texts.emailLabel, exact: true }),
-  password: screen.getByLabelText(texts.passwordLabel, { exact: true }),
-  showPassword: screen.getByRole("checkbox", { name: texts.showLabel, exact: true }),
-  consent: screen.getByRole("checkbox", { name: texts.consent, exact: true }),
-  button: screen.getByRole("button", { name: texts.submit, exact: true }),
-  status: screen.getByRole("status"),
-  alert: screen.getByRole("alert"),
-  form: () => page.elementLocator(screen.container.querySelector("form") ?? screen.container),
-});
+const partsOf = (screen: Screen) => {
+  const form = () => page.elementLocator(screen.container.querySelector("form") ?? screen.container);
+
+  return {
+    email: screen.getByRole("textbox", { name: texts.emailLabel, exact: true }),
+    password: screen.getByLabelText(texts.passwordLabel, { exact: true }),
+    showPassword: screen.getByRole("checkbox", { name: texts.showLabel, exact: true }),
+    consent: screen.getByRole("checkbox", { name: texts.consent, exact: true }),
+    button: screen.getByRole("button", { name: texts.submit, exact: true }),
+    status: () => form().getByRole("status"),
+    alert: screen.getByRole("alert"),
+    form,
+  };
+};
 
 type Parts = ReturnType<typeof partsOf>;
 
@@ -188,7 +193,7 @@ test("first paint: empty fields, the box not ticked, no error line, an empty mes
   await expect.element(form()).toHaveAttribute("novalidate");
   await expect.element(form()).toHaveAttribute("aria-busy", "false");
   expect(form().element().querySelectorAll("[aria-invalid]")).toHaveLength(0);
-  expect(status.element().textContent).toBe("");
+  expect(status().element().textContent).toBe("");
   expect(alert.elements()).toHaveLength(0);
   expect(document.activeElement).toBe(document.body);
   expect(sentAccountRequests()).toEqual([]);
@@ -393,7 +398,7 @@ test("field errors of the server show on their fields with the server's limit, a
   await expect.element(consent).not.toHaveAttribute("aria-invalid");
   await expectTypedKept(parts);
   expect(alert.elements()).toHaveLength(0);
-  expect(status.element().textContent).toBe("");
+  expect(status().element().textContent).toBe("");
   expect(screen.container.textContent).not.toContain("Trace ID");
 });
 
@@ -419,7 +424,7 @@ test("a field error for a field the form does not have shows the failed text in 
   await expect.element(alert).toHaveTextContent(texts.failed);
   await expectTypedKept(parts);
   expect(screen.container.querySelectorAll("[aria-invalid='true']")).toHaveLength(0);
-  expect(screen.container.textContent).not.toContain("Trace ID");
+  expect(screen.container.textContent).toContain("Trace ID: 00-mock-trace-02");
 });
 
 test.for([
@@ -438,7 +443,7 @@ test.for([
   await expect.element(button).toHaveFocus();
   await expectTypedKept(parts);
   expect(alert.elements()).toHaveLength(1);
-  expect(status.element().textContent).toBe("");
+  expect(status().element().textContent).toBe("");
   expect(screen.container.textContent).not.toContain("Trace ID");
   expect(screen.container.textContent).not.toContain("00-mock-trace-02");
 });
@@ -496,7 +501,7 @@ test("in the inbox view, 'Send the e-mail again' asks for the verification e-mai
 
   await screen.getByRole("button", { name: texts.sendAgain, exact: true }).click();
 
-  await expect.poll(() => status.element().textContent).toBe(texts.verifySent);
+  await expect.poll(() => status().element().textContent).toBe(texts.verifySent);
   expect(sentAccountRequests().map(({ operation }) => operation)).toEqual(["signUp", "resendVerification"]);
   expect(sentAccountRequests()[1]?.body).toEqual({ email: good.email });
 });
@@ -510,7 +515,7 @@ test("'Use another address' brings the form back with the address kept and the p
   await expect.element(email).toHaveValue(good.email);
   await expect.element(password).toHaveValue("");
   await expect.element(consent).toBeChecked();
-  expect(status.element().textContent).toBe("");
+  expect(status().element().textContent).toBe("");
   expect(alert.elements()).toHaveLength(0);
   expect(sentAccountRequests()).toHaveLength(1);
 });

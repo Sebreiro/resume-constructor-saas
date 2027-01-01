@@ -2,18 +2,20 @@
 
 ## Responsibility
 
-The HTTP contract of the service: the request and response DTOs, their enums, the route constants in `ApiRoutes`
-and the request header constants in `ApiHeaders`. It is what a client of the API depends on, and the source the
-frontend's generated client follows.
+The HTTP contract of the service: the request and response DTOs, their enums, the route constants in `ApiRoutes`,
+the request header constants in `ApiHeaders` and the result codes of the Google callback in `GoogleResultCodes`.
+It is what a client of the API depends on, and the source the frontend's generated client follows.
 
 | Route constant | Route | Contract types |
 |----------------|-------|----------------|
 | `ApiRoutes.Health` | `GET /health` | `HealthResponseDto`, `HealthCheckEntryResponseDto` and the enum `HealthCheckStatus`, in `Health/` |
 | `ApiRoutes.ServiceStatus` | `GET /api/service-status` | `ServiceStatusResponseDto` and the enum `ServiceReadiness`, in `ServiceStatus/` |
 
-The folder `Account/` holds the types of the nine account routes: one request DTO for each route that takes a
-body, and the one response DTO of the session route with its enum. The operation name is the name of the route in
-the published contract and in the generated client.
+The folder `Account/` holds the types of the seventeen account routes: one request DTO for each route that takes
+a body, and one response DTO, with its enum where it has one, for each route whose answer has a body. The
+operation name is the name of the route in the published contract and in the generated client. The published
+contract holds sixteen of them: the callback is left out, because the identity provider sends the browser to it
+and the app never calls it.
 
 | Route constant | Route | Operation | Contract types |
 |----------------|-------|-----------|----------------|
@@ -26,10 +28,23 @@ the published contract and in the generated client.
 | `ApiRoutes.AccountForgotPassword` | `POST /api/account/forgot-password` | `forgotPassword` | `ForgotPasswordRequestDto` |
 | `ApiRoutes.AccountResetPassword` | `POST /api/account/reset-password` | `resetPassword` | `ResetPasswordRequestDto` |
 | `ApiRoutes.AccountLanguage` | `PUT /api/account/language` | `setLanguage` | `SetLanguageRequestDto` |
+| `ApiRoutes.AccountGoogleStart` | `POST /api/account/google/start` | `googleStart` | `GoogleStartRequestDto` with the enum `GooglePurpose`, and `GoogleStartResponseDto` |
+| `ApiRoutes.AccountGoogleCallback` | `GET /api/account/google/callback` | None: not in the published contract | None: the answer is a redirect with a code of `GoogleResultCodes` |
+| `ApiRoutes.AccountGooglePendingSignUp` | `GET /api/account/google/pending-sign-up` | `getGooglePendingSignUp` | `GooglePendingSignUpResponseDto` and the enum `GooglePendingSignUpState` |
+| `ApiRoutes.AccountGoogleSignUp` | `POST /api/account/google/sign-up` | `googleSignUp` | `GoogleSignUpRequestDto` |
+| `ApiRoutes.AccountGoogleUnlink` | `POST /api/account/google/unlink` | `googleUnlink` | None: no body in the request or the answer |
+| `ApiRoutes.AccountSignInMethods` | `GET /api/account/sign-in-methods` | `getSignInMethods` | `SignInMethodsResponseDto` |
+| `ApiRoutes.AccountSetPassword` | `POST /api/account/set-password` | `setPassword` | `SetPasswordRequestDto` |
+| `ApiRoutes.AccountRemovePassword` | `POST /api/account/remove-password` | `removePassword` | None: no body in the request or the answer |
 
-Every account route but the session route answers `204` with no body when it succeeds, so the contract has no
-response DTO for it. [Account routes](../../ResumeConstructor.Core.API/docs/README.md#account-routes) in the API project's document
+Four account routes answer `200` with a body when they succeed: `getSession`, `googleStart`,
+`getGooglePendingSignUp` and `getSignInMethods`. The callback answers `302`. Every other account route answers
+`204` with no body, so the contract has no response DTO for it.
+[Account routes](../../ResumeConstructor.Core.API/docs/README.md#account-routes) in the API project's document
 states what each route answers.
+
+`GooglePurpose` says what a trip to Google is for: `SignIn`, which needs no session, or `Connect`, which links a
+Google account to the account of the session.
 
 The folder `Problems/` holds the types that the error answer of every route shares: the enum `ProblemCode`, the
 value of the member `code` of a problem body; and `FieldErrorResponseDto` with the enum `FieldErrorCode`, an item
@@ -38,12 +53,27 @@ rules of an error answer.
 
 | Enum | Values after `Unknown` |
 |------|------------------------|
-| `ProblemCode` | `ValidationFailed`, `InvalidCredentials`, `NotSignedIn`, `EmailNotVerified`, `DocumentsChanged`, `LinkInvalid`, `RateLimited`, `RequestHeaderMissing` |
+| `ProblemCode` | `ValidationFailed`, `InvalidCredentials`, `NotSignedIn`, `EmailNotVerified`, `DocumentsChanged`, `LinkInvalid`, `RateLimited`, `RequestHeaderMissing`, `LastSignInMethod`, `PasswordAlreadySet`, `GoogleAlreadyConnected`, `GoogleSignUpExpired` |
 | `FieldErrorCode` | `Required`, `InvalidEmail`, `TooShort`, `TooLong`, `Invalid` |
 
 A `FieldErrorResponseDto` names the field as the request body names it, the code of the broken rule and, for a
 length rule, its limit. The web app knows both enums and shows a text of its own for each value, so no sentence
 of the service reaches a user.
+
+The last four problem codes belong to the ways to sign in, and each answers `409`: `LastSignInMethod` when the
+password or the Google link is the last way in and cannot be removed, `PasswordAlreadySet` when a password is
+added to an account that has one, `GoogleAlreadyConnected` when a Google account is connected to an account that
+has a Google link, and `GoogleSignUpExpired` when a Google sign-up is finished without a pending sign-up, with
+one that is too old, or after the address or the Google account was taken by an account meanwhile.
+
+`GoogleResultCodes` in `Account/` holds the result codes of the Google callback. The callback answers with a
+redirect to a page of the web app and adds one code to that address as the query value
+`GoogleResultCodes.QueryName` (`google`): `Cancelled` (`cancelled`), `Failed` (`failed`), `EmailNotVerified`
+(`email-not-verified`), `AccountExists` (`account-exists`), `GoogleInUse` (`google-in-use`) and `Connected`
+(`connected`). The web app holds the same names in one place of its own. `GoogleResultCodeTests` of the
+integration tests pins the list, so both sides change together.
+[0007 Google sign-in through an identity port](../../../docs/decisions/0007-google-sign-in-through-an-identity-port.md)
+records the callback.
 
 `ApiHeaders` holds the name and the value of the request header that every request under `/api` carries unless
 its method is `GET`, `HEAD` or `OPTIONS`: `ApiHeaders.Request` and `ApiHeaders.RequestValue`.

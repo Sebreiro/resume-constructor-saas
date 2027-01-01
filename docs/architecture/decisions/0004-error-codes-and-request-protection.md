@@ -45,6 +45,14 @@ code `ValidationFailed`.
 | `LinkInvalid` | The link of an e-mail is used up, too old or broken; the answer does not say which |
 | `RateLimited` | The caller sent too many requests, or tried too often, and has to wait |
 | `RequestHeaderMissing` | A request that changes something came without the request header that every call of the web app carries |
+| `LastSignInMethod` | The password or the Google link cannot be removed, because it is the last way to sign in to the account |
+| `PasswordAlreadySet` | A password cannot be added, because the account already has one |
+| `GoogleAlreadyConnected` | A Google account cannot be connected, because the account already has a Google link |
+| `GoogleSignUpExpired` | A Google sign-up cannot be finished, because the pending sign-up is missing or too old |
+
+The last four codes were added with Google sign-in, as values are only added. The backend record
+[0007 Google sign-in through an identity port](../../../src/backend/docs/decisions/0007-google-sign-in-through-an-identity-port.md)
+records that decision.
 
 | Field error code | What it means |
 |------------------|---------------|
@@ -92,6 +100,11 @@ tell a call of the web app from such a request. These rules do that together.
   origin.
 - **Reading requests change nothing.** A `GET`, a `HEAD` and an `OPTIONS` need no header, so no route with one of
   these methods changes anything.
+  Amended by the backend's record
+  [0007 Google sign-in through an identity port](../../../src/backend/docs/decisions/0007-google-sign-in-through-an-identity-port.md):
+  the callback of Google sign-in is the one exception. It is a `GET` that signs an account in, because the
+  identity provider sends the browser to it, and it is protected by a state value that must equal the one in a
+  cookie of that browser.
 - **JSON only.** A route reads its body as JSON. A body that a plain HTML form can send answers `415`.
 - **The cookie is `SameSite=Lax`.** The browser then leaves the cookie out of a request of another site, except
   when the user follows a link to the service. The cookie is built with the session, after this part was
@@ -102,7 +115,10 @@ tell a call of the web app from such a request. These rules do that together.
 
 Six routes cost something for each call or let a caller guess: sign-up, send-again and forgot-password send an
 e-mail, sign-in checks a password, and the two routes that use a link from an e-mail check a token. Each of the
-six has a limit of its own; a route that uses a link takes the numbers of the route that sends that link.
+six has a limit of its own; a route that uses a link takes the numbers of the route that sends that link. Google
+sign-in added four limited routes later, and the callback among them answers a request over its limit with a
+redirect; the [request protection](../../../src/backend/docs/code-architecture.md#request-protection) rules of
+the backend list every limit.
 
 - A limit counts the requests of one client address, whether they succeed or not: a number of requests in a
   window, both from the settings of the service. The client address is the address of the connection; an IPv6
@@ -139,8 +155,9 @@ without a change of the test, and `RateLimitTests`. Detail: the backend's code a
 - The web app's rule on request failures (F-14 of the
   [frontend code rules](../../../src/frontend/user-app/docs/rules.md)) changes with the client code that carries
   the codes to a screen, and the text of that rule links this record.
-- All eight problem codes are in the contract from the start, also the ones that no route sends yet, so the copy
-  does not change for a new code with every route of the accounts.
+- The first eight problem codes were in the contract from the start, before every route that sends them, so the
+  copy did not change for a new code with every route of the accounts. The four codes of Google sign-in were
+  added later, as new values.
 - A client that decides by `title` or `detail` breaks without notice, because neither is part of the contract.
 - The shape is carried by every later endpoint and every later form. Renaming a member or a code later touches
   the backend, the copy, the generated client and the translation files at once.
@@ -148,6 +165,10 @@ without a change of the test, and `RateLimitTests`. Detail: the backend's code a
   without it fails with `400` and `RequestHeaderMissing`, whatever its body.
 - A new route that changes something needs no code for the header check. A new route that reads never changes
   anything, because nothing asks it for the header.
+  Amended by the backend's record
+  [0007 Google sign-in through an identity port](../../../src/backend/docs/decisions/0007-google-sign-in-through-an-identity-port.md):
+  the callback of Google sign-in is the one reading route that changes something, and a reviewer of a new `GET`
+  route checks that it is not a second one.
 - A new route that sends an e-mail or checks a secret takes a limit, and a reviewer checks that it does.
 - `Retry-After` is the longest wait, not the exact one: a client that waits that long is let in, and one that
   comes back earlier may be let in too.

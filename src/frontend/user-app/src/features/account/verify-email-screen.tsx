@@ -10,6 +10,7 @@ import { useLinkFragment } from "./link-fragment";
 import { TryAgainButton } from "./try-again-button";
 import { useFormRequest, useProblemProps } from "./use-form-request";
 import type { FormRequestOutcome } from "./use-form-request";
+import { useIsOnPage } from "./use-is-on-page";
 import { VerifyEmailResend } from "./verify-email-resend";
 
 /**
@@ -35,8 +36,11 @@ interface Verification {
   /** Whether the page waits for an answer: before the first one, and while "Try again" runs. */
   readonly isRunning: boolean;
 
-  /** The problem of the last request, as the form message shows it; absent when the last request had none. */
+  /** The problem of the last request that ended, as the form message shows it; absent when that request had none. */
   readonly problem: FormMessageProps["problem"];
+
+  /** The trace id of a request the server refused for a value of the link; absent otherwise. */
+  readonly refusedTraceId: string | undefined;
 
   /** Sends the same request again. */
   readonly tryAgain: () => Promise<void>;
@@ -65,16 +69,19 @@ const stateOf = (outcome: FormRequestOutcome<unknown>): VerifyState => {
  * Verifies the address of the account of a link. With a link the request is sent by the page itself when the part
  * is mounted: once per link, also when the development build mounts the page twice, because a ref marks that it was
  * started. With no link nothing is sent. `tryAgain` sends the same request again; when the button that started it
- * leaves the page with the answer, keyboard focus goes to the title. The first request moves no focus.
+ * leaves the page with the answer, keyboard focus goes to the title, unless the user has left the page by then. The
+ * first request moves no focus.
  *
  * @param link - The account id and the token of the link; nothing for an address with no link.
  * @returns The state, whether the page waits, the problem of the last request, and `tryAgain`.
  */
 const useVerification = (link: AddressLink): Verification => {
   const { mutateAsync } = useVerifyEmail();
-  const { send, isSending, message } = useFormRequest("verify");
+  const { send, isSending, lastProblem } = useFormRequest("verify");
   const [state, setState] = useState<VerifyState>(link === undefined ? "link-invalid" : "checking");
+  const [refusedTraceId, setRefusedTraceId] = useState<string>();
   const hasStartedRef = useRef(false);
+  const isOnPage = useIsOnPage();
 
   const verify = async (): Promise<VerifyState | undefined> => {
     if (link === undefined) {
@@ -83,6 +90,7 @@ const useVerification = (link: AddressLink): Verification => {
     const { accountId, token } = link;
     const outcome = await send(() => mutateAsync({ data: { accountId, token } }));
     const next = outcome === undefined ? undefined : stateOf(outcome);
+    setRefusedTraceId(outcome?.kind === "fieldErrors" ? outcome.traceId : undefined);
     if (next !== undefined) {
       setState(next);
     }
@@ -102,30 +110,36 @@ const useVerification = (link: AddressLink): Verification => {
 
   const tryAgain = async (): Promise<void> => {
     const next = await verify();
-    if (next === "verified" || next === "link-invalid") {
+    if ((next === "verified" || next === "link-invalid") && isOnPage()) {
       focusPageTitle();
     }
   };
 
-  return { state, isRunning: isSending || state === "checking", problem: message.problem, tryAgain };
+  return { state, isRunning: isSending || state === "checking", problem: lastProblem, refusedTraceId, tryAgain };
 };
 
 /**
  * Builds the two props of the status block, in the active language: the progress text while the page waits, the
  * success text for a verified address, the text of a link that does not work as a problem, and otherwise the
  * problem of the last request, which is the shared text of its kind with the trace id line when the server sent a
- * trace id. A failed request with no problem of its own shows the failed text.
+ * trace id. A failed request with no problem of its own shows the failed text, with the trace id line when the
+ * server refused a value of the link and sent a trace id. While "Try again" runs, the trace id line of the failure
+ * stays under the progress text, so the button under the message keeps its place.
  *
  * @param verification - The verification as the page shows it.
  * @returns The props of the form message.
  */
-const useStatusMessage = ({ state, isRunning, problem }: Verification): FormMessageProps => {
+const useStatusMessage = ({ state, isRunning, problem, refusedTraceId }: Verification): FormMessageProps => {
   const { t } = useTranslation("account");
   const problemProps = useProblemProps();
   const alertKey = problem?.alertKey ?? 0;
+  const failed =
+    refusedTraceId === undefined ? failedProblem : { ...failedProblem, traceIdLine: { traceId: refusedTraceId } };
+  const failure = problem ?? problemProps(failed, alertKey);
 
   if (isRunning) {
-    return { status: { tone: "progress", text: t("verify.checking") } };
+    const traceIdLine = state === "failed" ? failure.traceIdLine : undefined;
+    return { status: { tone: "progress", text: t("verify.checking"), traceIdLine } };
   }
   if (state === "verified") {
     return { status: { tone: "success", text: t("verify.verified") } };
@@ -133,7 +147,7 @@ const useStatusMessage = ({ state, isRunning, problem }: Verification): FormMess
   if (state === "link-invalid") {
     return { problem: problemProps(linkInvalidProblem, alertKey) };
   }
-  return { problem: problem ?? problemProps(failedProblem, alertKey) };
+  return { problem: failure };
 };
 
 /**

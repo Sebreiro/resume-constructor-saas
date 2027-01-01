@@ -29,14 +29,20 @@ internal static class TestAccounts
     /// <summary>The language of every account a test makes.</summary>
     internal const string Language = "en";
 
-    /// <summary>
-    /// The version name of the terms of service and of the privacy policy that a sign-up of a test carries.
-    /// </summary>
+    /// <summary>The version name of the terms of service that a sign-up of a test carries.</summary>
     internal const string DocumentVersion = "2026-12-draft";
 
     /// <summary>
+    /// The version name of the privacy policy that a sign-up of a test carries. It is newer than
+    /// <see cref="DocumentVersion"/>: the privacy policy changed when Google sign-in arrived, and the terms of
+    /// service did not.
+    /// </summary>
+    internal const string PrivacyVersion = "2026-12-draft-2";
+
+    /// <summary>
     /// Makes the body of a sign-up that the product accepts: the given address, <see cref="Password"/>, the
-    /// acceptance of both documents with <see cref="DocumentVersion"/> for each, and <see cref="Language"/>.
+    /// acceptance of both documents with <see cref="DocumentVersion"/> for the terms of service and
+    /// <see cref="PrivacyVersion"/> for the privacy policy, and <see cref="Language"/>.
     /// </summary>
     /// <param name="email">The e-mail address of the new account.</param>
     /// <returns>The body of the sign-up request.</returns>
@@ -47,7 +53,7 @@ internal static class TestAccounts
                 password: Password,
                 acceptsDocuments: true,
                 termsVersion: DocumentVersion,
-                privacyVersion: DocumentVersion,
+                privacyVersion: PrivacyVersion,
                 language: Language);
     }
 
@@ -122,6 +128,23 @@ internal static class TestAccounts
                 cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
+    }
+
+    /// <summary>
+    /// Reads the security stamp an account has now, through the sign-in port. A change of a way in is asked for
+    /// with the stamp of a session, so a test that makes such a change through the login port gives this one.
+    /// </summary>
+    /// <param name="factory">The host under test: the factory itself, or a host derived from it.</param>
+    /// <param name="accountId">The id of the account.</param>
+    /// <returns>A task whose result is the stamp, or an empty text when no account has the id.</returns>
+    internal static async Task<string> SecurityStampOfAsync(WebApplicationFactory<Program> factory, Guid accountId)
+    {
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        IAccountSignInStore store = scope.ServiceProvider.GetRequiredService<IAccountSignInStore>();
+        string? stamp = await store.GetSecurityStampAsync(
+                accountId: accountId,
+                cancellationToken: TestContext.Current.CancellationToken);
+        return stamp ?? string.Empty;
     }
 
     /// <summary>

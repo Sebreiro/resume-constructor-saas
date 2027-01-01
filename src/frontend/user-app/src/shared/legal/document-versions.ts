@@ -6,5 +6,5 @@
  */
 export const documentVersions = {
   terms: "2026-12-draft",
-  privacy: "2026-12-draft",
+  privacy: "2026-12-draft-2",
 } as const;

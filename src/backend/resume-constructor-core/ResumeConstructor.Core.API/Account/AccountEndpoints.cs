@@ -14,8 +14,12 @@ internal static class AccountEndpoints
     /// <summary>
     /// Maps the routes of the account: the sign-up route, the route that verifies an address, the route that
     /// sends the verification e-mail again, the sign-in route, the session route, the sign-out route, the route
-    /// that sends the e-mail with a reset link, the route that sets a new password with the link and the
-    /// language route.
+    /// that sends the e-mail with a reset link, the route that sets a new password with the link, the
+    /// language route, the route that starts a sign-in with Google, the callback the identity provider sends
+    /// the browser back to, the route that tells whose sign-up with Google is pending, the route that
+    /// finishes a sign-up with Google, the route that tells which ways to sign in the account has, the
+    /// route that gives the account a password, the route that removes the password of the account and the
+    /// route that disconnects the Google account of the account.
     /// </summary>
     /// <param name="app">The route builder to map the routes on.</param>
     /// <returns>The same route builder, so that calls can be chained.</returns>
@@ -30,6 +34,14 @@ internal static class AccountEndpoints
         ForgotPasswordEndpoint.Map(app: app);
         ResetPasswordEndpoint.Map(app: app);
         LanguageEndpoint.Map(app: app);
+        GoogleStartEndpoint.Map(app: app);
+        GoogleCallbackEndpoint.Map(app: app);
+        GooglePendingSignUpEndpoint.Map(app: app);
+        GoogleSignUpEndpoint.Map(app: app);
+        SignInMethodsEndpoint.Map(app: app);
+        SetPasswordEndpoint.Map(app: app);
+        RemovePasswordEndpoint.Map(app: app);
+        GoogleUnlinkEndpoint.Map(app: app);
         return app;
     }
 }
