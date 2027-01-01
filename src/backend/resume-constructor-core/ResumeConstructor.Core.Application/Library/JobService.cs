@@ -62,14 +62,26 @@ internal sealed class JobService : IJobService
     }
 
     /// <inheritdoc />
-    public Task<LibraryResultDto<JobDto>> EditAsync(
+    public async Task<LibraryResultDto<JobDto>> EditAsync(
             Guid accountId,
             Guid jobId,
             int version,
             JobValuesDto values,
             CancellationToken cancellationToken)
     {
-        return Task.FromResult(result: LibraryChangeRunner.Ended<JobDto>(outcome: LibraryOutcome.Unknown));
+        Checked<JobValues> job = JobValues.Check(company: values.Company, description: values.Description);
+        if (job.Values is not JobValues jobValues)
+        {
+            return LibraryChangeRunner.Invalid<JobDto>(
+                    errors: LibraryFieldPaths.ErrorsOf(violations: job.Violations));
+        }
+
+        return await _runner.ChangeItemAsync<Job, JobDto>(
+                accountId: accountId,
+                action: ChangeAction.JobEdited,
+                change: library => library.EditJob(id: jobId, version: version, values: jobValues),
+                answer: LibraryMapping.JobOf,
+                cancellationToken: cancellationToken);
     }
 
     /// <inheritdoc />
@@ -79,7 +91,12 @@ internal sealed class JobService : IJobService
             int version,
             CancellationToken cancellationToken)
     {
-        return Task.FromResult(result: LibraryChangeRunner.Ended<JobDto>(outcome: LibraryOutcome.Unknown));
+        return _runner.DeleteAsync<Job, JobDto>(
+                accountId: accountId,
+                action: ChangeAction.JobDeleted,
+                id: jobId,
+                version: version,
+                cancellationToken: cancellationToken);
     }
 
     /// <inheritdoc />
@@ -88,7 +105,12 @@ internal sealed class JobService : IJobService
             IReadOnlyList<Guid> ids,
             CancellationToken cancellationToken)
     {
-        return Task.FromResult(result: LibraryChangeRunner.Ended<JobDto>(outcome: LibraryOutcome.Unknown));
+        return _runner.ReorderAsync<Job, JobDto>(
+                accountId: accountId,
+                action: ChangeAction.JobsReordered,
+                parentId: null,
+                ids: ids,
+                cancellationToken: cancellationToken);
     }
 
     private readonly LibraryChangeRunner _runner;

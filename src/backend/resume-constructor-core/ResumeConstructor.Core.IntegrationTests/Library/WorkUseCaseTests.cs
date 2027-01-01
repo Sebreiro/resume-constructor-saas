@@ -414,8 +414,8 @@ public sealed class WorkUseCaseTests : IAsyncDisposable
     }
 
     /// <summary>
-    /// No name, no contact and no text reaches a log, whether it is stored or refused, when the host writes every
-    /// level.
+    /// No name, no contact and no text reaches a log, whether it is stored or refused, when every level is kept. Only
+    /// the capture of the test gets every level; the other logs of the host keep their settings.
     /// </summary>
     /// <returns>A task that completes when the proof is done.</returns>
     [Fact]
@@ -429,11 +429,12 @@ public sealed class WorkUseCaseTests : IAsyncDisposable
         await using ResumeApiFactory host = _store.CreateHost(testServices: services =>
         {
             services.AddSingleton<ILoggerProvider>(implementationInstance: logs);
-            services.PostConfigure<LoggerFilterOptions>(configureOptions: options =>
-            {
-                options.Rules.Clear();
-                options.MinLevel = LogLevel.Trace;
-            });
+            services.PostConfigure<LoggerFilterOptions>(configureOptions: options => options.Rules.Add(
+                    item: new LoggerFilterRule(
+                            providerName: typeof(EveryLogEntry).FullName,
+                            categoryName: null,
+                            logLevel: LogLevel.Trace,
+                            filter: null)));
         });
         object profile = InMemoryLibraryStore.Dto(name: "ProfileValuesDto", values: [FullName, null]);
         object contact = InMemoryLibraryStore.Dto(name: "ContactValuesDto", values: ["Email", Address, null]);
@@ -466,6 +467,7 @@ public sealed class WorkUseCaseTests : IAsyncDisposable
         }
 
         outcomes.ShouldBe(expected: ["Done", "Done", "Done", "Invalid", "Done"]);
+        logs.Entries.ShouldContain(elementPredicate: entry => entry.Level < LogLevel.Information);
         EveryLogEntry.ShouldHoldNone(
                 entries: logs.Entries,
                 secrets:

@@ -9,6 +9,7 @@ return. It is what the HTTP layer depends on to reach a use case. A port sits in
 |--------|---------------|
 | `ServiceStatus/` | The port `IServiceStatusService` and its enum `ServiceState` |
 | `Account/` | The nine ports of the account use cases, each with its result DTOs and the enums of its outcomes, and the types of a broken field rule that they share |
+| `Library/` | The five ports of the library use cases, the DTOs of what a library holds, the DTOs of the values a user typed, and the result with its outcomes |
 
 The ports of `Account/`:
 
@@ -35,6 +36,35 @@ security stamp too, for the session the HTTP layer makes. A change that stored s
 `WayInChangeOutcome.Done`, carries the new security stamp, with which the HTTP layer issues the session cookie
 again. `SessionOutdated` says that the stamp of the session is no longer the one of the account, so nothing was
 changed.
+
+The ports of `Library/`. Each use case takes the id of the account first. "Library id" says that it also takes the
+id of the library the form was opened for:
+
+| Port | Use cases | Item of the result |
+|------|-----------|--------------------|
+| `ILibraryService` | `ReadAsync` reads the whole library; `SaveProfileAsync` (library id) makes or changes the profile | `LibraryDto`; `ProfileDto` |
+| `IContactService` | `AddAsync` (library id), `EditAsync`, `DeleteAsync`, `ReorderAsync` | `ContactDto` |
+| `IJobService` | `AddAsync` (library id) makes a job with its first role; `EditAsync`, `DeleteAsync`, `ReorderAsync` | `JobDto` with its roles and their bullets |
+| `IRoleService` | `AddAsync` under a job, `EditAsync`, `DeleteAsync`, `ReorderAsync` under a job | `RoleDto` with its bullets |
+| `IBulletService` | `AddAsync` under a role, `EditAsync`, `DeleteAsync`, `ReorderAsync` under a role | `BulletDto` |
+
+Every one answers a `LibraryResultDto<T>`. It holds an item only when a read, an addition or an edit is `Done`; a
+deletion and an order hold none. `LibraryOutcome` says how the use case ended:
+
+| Outcome | Meaning |
+|---------|---------|
+| `Done` | The library is as the caller asked for, also when it was so before |
+| `AccountGone` | No account has the id |
+| `Invalid` | A value breaks a rule; nothing was looked up |
+| `NotFound` | The account has no such item or parent, or the named library is another one |
+| `ItemChanged` | The item or the profile has another version than the one the user saw |
+| `OrderChanged` | The new order leaves out an item of the list |
+| `LastRole` | The role is the only one of its job |
+| `ListFull`, `LibraryFull` | The list, or the whole library, takes no more items |
+
+An `Invalid` result carries a `LibraryFieldErrorDto` for each broken rule: the path of the field in the request,
+such as `value`, `role.start` or `runs.link`, the `FieldErrorKind` it shares with `Account/`, and the limit of a
+length rule. It never holds the value of the field.
 
 ## Allowed dependencies
 
