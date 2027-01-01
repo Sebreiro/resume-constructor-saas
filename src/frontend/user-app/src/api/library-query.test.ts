@@ -69,11 +69,11 @@ test("the answer is dropped when its last reader leaves", async () => {
 });
 
 test.for([
-  { library: "invalid-response", kind: ApiValidationError },
-  { library: "offline", kind: ApiNetworkError },
-  { library: "failed", kind: ApiHttpError },
+  { library: "invalid-response", kind: ApiValidationError, requests: 1 },
+  { library: "offline", kind: ApiNetworkError, requests: 3 },
+  { library: "failed", kind: ApiHttpError, requests: 3 },
 ] as const)(
-  "a request that answers $library rejects with the error of the api module, and is sent once",
+  "a request that answers $library rejects with the error of the api module after $requests request(s)",
   async (row) => {
     await applyAccountMock({ session: "signed-in" });
     await applyLibraryMock({ library: row.library });
@@ -81,6 +81,7 @@ test.for([
     const failure = await rejectionOf(new QueryClient().query(libraryQueryOptions()));
 
     expect(failure).toBeInstanceOf(row.kind);
+    expect(libraryReads()).toBe(row.requests);
   },
 );
 
