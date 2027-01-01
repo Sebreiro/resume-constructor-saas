@@ -2,9 +2,11 @@ export {
   useForgotPassword,
   useGoogleSignUp,
   useGoogleStart,
+  useRemovePassword,
   useResendVerification,
   useResetPassword,
   useSetLanguage,
+  useSetPassword,
   useSignIn,
   useSignOut,
   useSignUp,
@@ -18,6 +20,7 @@ export type {
   ResendVerificationRequestDto,
   ResetPasswordRequestDto,
   SetLanguageRequestDto,
+  SetPasswordRequestDto,
   SignInRequestDto,
   SignUpRequestDto,
   VerifyEmailRequestDto,
@@ -29,6 +32,7 @@ export type {
   AccountOperationName,
   AccountPendingSignUpMock,
   AccountSessionMock,
+  AccountWaysInMock,
   SentAccountRequest,
 } from "./account-mock-scenarios";
 export { ApiHttpError, ApiNetworkError, ApiTimeoutError, ApiValidationError } from "./errors";
@@ -53,3 +57,5 @@ export type { AbortDisplay, RequestDisplayState } from "./request-display-state"
 export { serviceStatusQueryOptions } from "./service-status-query";
 export { isSessionLostError, markSessionStale, SessionState, sessionQueryOptions } from "./session-query";
 export type { SessionResponseDto } from "./session-query";
+export { askSignInMethodsAgain, signInMethodsQueryOptions } from "./sign-in-methods-query";
+export type { SignInMethodsResponseDto } from "./sign-in-methods-query";

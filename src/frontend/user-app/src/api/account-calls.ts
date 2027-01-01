@@ -5,14 +5,18 @@ import {
   getForgotPasswordMutationOptions,
   getGoogleSignUpMutationOptions,
   getGoogleStartMutationOptions,
+  getRemovePasswordMutationOptions,
   getResendVerificationMutationOptions,
   getResetPasswordMutationOptions,
   getSetLanguageMutationOptions,
+  getSetPasswordMutationOptions,
   getSignInMutationOptions,
   getSignOutMutationOptions,
   getSignUpMutationOptions,
   getVerifyEmailMutationOptions,
   googleSignUp,
+  removePassword,
+  setPassword,
 } from "./generated/endpoints/account/account";
 import type { GoogleSignUpRequestDto } from "./generated/model/google-sign-up-request-dto.zod";
 import type { SetPasswordRequestDto } from "./generated/model/set-password-request-dto.zod";
@@ -26,6 +30,7 @@ export type { GoogleStartResponseDto } from "./generated/model/google-start-resp
 export type { ResendVerificationRequestDto } from "./generated/model/resend-verification-request-dto.zod";
 export type { ResetPasswordRequestDto } from "./generated/model/reset-password-request-dto.zod";
 export type { SetLanguageRequestDto } from "./generated/model/set-language-request-dto.zod";
+export type { SetPasswordRequestDto } from "./generated/model/set-password-request-dto.zod";
 export type { SignInRequestDto } from "./generated/model/sign-in-request-dto.zod";
 export type { SignUpRequestDto } from "./generated/model/sign-up-request-dto.zod";
 export type { VerifyEmailRequestDto } from "./generated/model/verify-email-request-dto.zod";
@@ -249,21 +254,60 @@ export const useGoogleSignUp = () => {
 };
 
 /**
- * A stand-in that sends nothing yet.
+ * Sends a call, unless the same call of the same hook still runs: then nothing is sent, and the caller gets the
+ * promise of the running call.
  *
- * @returns A mutation that resolves at once.
+ * @param runningRef - The ref of the hook that holds the running call, or nothing while none runs.
+ * @param send - Sends the request.
+ * @returns A promise that settles as the request does.
  */
-export const useSetPassword = () =>
-  useMutation({
-    mutationFn: (variables: { readonly data: SetPasswordRequestDto }): Promise<void> => {
-      void variables;
-      return Promise.resolve();
-    },
+const sendUnlessRunning = (
+  runningRef: { current: Promise<void> | undefined },
+  send: () => Promise<void>,
+): Promise<void> => {
+  runningRef.current ??= send().finally(() => {
+    runningRef.current = undefined;
   });
+  return runningRef.current;
+};
 
 /**
- * A stand-in that sends nothing yet.
+ * The call of the `setPassword` operation, as a mutation whose variables are `{ data }` with the new password and
+ * nothing else. It needs a session and gives the account a password when it has none. It resolves with nothing and
+ * rejects with one of the api module's errors: the field errors of the new password, the code
+ * `PasswordAlreadySet` when the account has a password by now, or the code of a reached limit. A second call while
+ * the first runs sends nothing and ends as the first does. The call is not retried.
  *
- * @returns A mutation that resolves at once.
+ * The call touches neither the session nor the ways in. The server keeps this browser signed in, and the section
+ * of the account page asks for the ways in again itself, with `askSignInMethodsAgain`, so it can show its failed
+ * state when that request fails.
+ *
+ * @returns The mutation.
  */
-export const useRemovePassword = () => useMutation({ mutationFn: (): Promise<void> => Promise.resolve() });
+export const useSetPassword = () => {
+  const runningRef = useRef<Promise<void> | undefined>(undefined);
+  return useMutation({
+    ...getSetPasswordMutationOptions<Error>(),
+    ...sentOnce,
+    mutationFn: ({ data }: { readonly data: SetPasswordRequestDto }): Promise<void> =>
+      sendUnlessRunning(runningRef, () => setPassword(data)),
+  });
+};
+
+/**
+ * The call of the `removePassword` operation, as a mutation with no variables and no request body. It needs a
+ * session and takes the password from the account. It resolves with nothing and rejects with one of the api
+ * module's errors, with the code `LastSignInMethod` when the password is the only way into the account. A second
+ * call while the first runs sends nothing and ends as the first does. The call is not retried, and it touches
+ * neither the session nor the ways in, as {@link useSetPassword} does not.
+ *
+ * @returns The mutation.
+ */
+export const useRemovePassword = () => {
+  const runningRef = useRef<Promise<void> | undefined>(undefined);
+  return useMutation({
+    ...getRemovePasswordMutationOptions<Error>(),
+    ...sentOnce,
+    mutationFn: (): Promise<void> => sendUnlessRunning(runningRef, () => removePassword()),
+  });
+};
