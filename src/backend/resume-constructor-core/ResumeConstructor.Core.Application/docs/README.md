@@ -9,7 +9,7 @@ The application layer: the use cases of the product. A use case is a class that 
 | Folder | What it holds |
 |--------|---------------|
 | `ServiceStatus/` | `ServiceStatusService`, which tells whether the service can read its database |
-| `Account/` | The use cases of the account, one class per port: `SignUpService`, `EmailVerificationService`, `SignInService`, `SessionService`, `PasswordResetService`, `GoogleSignInService` and `GoogleSignUpService`. With them the rules of the values of an account request (`AccountRules`), the settings of those rules and of the document versions (`AccountOptions`, `DocumentOptions`, each with its validator), and `AccountMailRequest`, through which a use case queues an e-mail a user asks for |
+| `Account/` | The use cases of the account, one class per port: `SignUpService`, `EmailVerificationService`, `SignInService`, `SessionService`, `PasswordResetService`, `GoogleSignInService`, `GoogleSignUpService` and `SignInMethodsService`. With them the rules of the values of an account request (`AccountRules`), the settings of those rules and of the document versions (`AccountOptions`, `DocumentOptions`, each with its validator), and `AccountMailRequest`, through which a use case queues an e-mail a user asks for |
 | `Mail/` | What turns a row of the e-mail queue into a sent e-mail: the settings of the sender and of the public address of the app, the texts of the e-mails, the builder of their links, the composer of an e-mail, the sender that runs one pass over the queue, the delay between two tries of a failed e-mail, the signal by which a use case tells the worker of a queued e-mail, and the hosted worker that runs a pass after each wait on the signal |
 
 The use cases of the account answer what happened and nothing more. They make no session and end none: the HTTP
@@ -75,6 +75,25 @@ password and no token reaches a log through them.
   `Created`. It sends no e-mail, queues none and does not tell the mail worker: Google vouches for the
   address, so there is nothing to verify. It writes no log line, so the subject of a Google account reaches no
   log.
+- `SignInMethodsService` tells which ways to sign in an account has, and changes them. A way in is a password
+  or a link to a Google account; the link of a reset e-mail is not one. It reads the ways in through
+  `IAccountLoginStore` of `DAL.Abstractions` and decides first, so the caller gets a clear outcome, and then
+  asks that port to make the change.
+  - `SetPasswordAsync` checks the new password with `AccountRules.CheckPassword` and the lengths of
+    `AccountOptions`, the rule of a sign-up, before it reads anything: a password that breaks the rule is the
+    outcome `Invalid` with one field error. It judges nothing else of the password and changes none of its
+    characters. Only an account without a password gets one: an account that has a password keeps it, and the
+    outcome is `PasswordAlreadySet`, so a password that exists changes only through a reset link.
+  - `RemovePasswordAsync` leaves an account without a password as it is, with the outcome `NothingToRemove`,
+    and refuses to remove a password that is the last way in, with the outcome `LastWayIn`.
+  - The last-way-in rule is checked twice. The use case checks it on the ways in it read, and
+    `IAccountLoginStore.RemovePasswordAsync` checks it again on the stored row at the moment of the change.
+    The outcome of the port wins: `WouldLeaveNoWayIn` becomes `LastWayIn`, `PasswordNotSet` becomes
+    `NothingToRemove`, and `PasswordAlreadySet` of `AddPasswordAsync` stays `PasswordAlreadySet`. So two
+    changes that arrive at the same moment cannot leave an account without a way in.
+  - A change that is made is the outcome `Done` with the new security stamp of the account, which ended every
+    session of the account. The HTTP layer issues the session of the caller again with that stamp. Every other
+    outcome stored nothing. The use case sends no e-mail and queues none.
 
 A request for an e-mail ends alike for an address with an account and for one without, and an account gets an
 e-mail of one kind at most once in `Account:MailInterval`.

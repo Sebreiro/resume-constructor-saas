@@ -16,6 +16,8 @@ import type { SessionResponseDto } from "../model/session-response-dto";
 
 import { SessionState } from "../model/session-state";
 
+import type { SignInMethodsResponseDto } from "../model/sign-in-methods-response-dto";
+
 export const getGetSessionResponseMock = (
   overrideResponse: Partial<Extract<SessionResponseDto, object>> = {},
 ): SessionResponseDto => ({
@@ -34,5 +36,13 @@ export const getGetGooglePendingSignUpResponseMock = (
 ): GooglePendingSignUpResponseDto => ({
   state: faker.helpers.arrayElement(Object.values(GooglePendingSignUpState)),
   email: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  ...overrideResponse,
+});
+
+export const getGetSignInMethodsResponseMock = (
+  overrideResponse: Partial<Extract<SignInMethodsResponseDto, object>> = {},
+): SignInMethodsResponseDto => ({
+  hasPassword: faker.datatype.boolean(),
+  hasGoogle: faker.datatype.boolean(),
   ...overrideResponse,
 });

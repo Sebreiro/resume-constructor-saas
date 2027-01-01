@@ -301,8 +301,9 @@ records the decision.
 ## Sessions
 
 A signed-in browser holds one cookie, and the service keeps no list of sessions. `SessionTests`, `LanguageTests`,
-`SignInTests` and `ResetPasswordTests` in `IntegrationTests/Account/`, `SessionLifetimeTests` and
-`SessionStampTests` in `IntegrationTests/Session/` and `SessionStartupTests` in `IntegrationTests/Hosting/`
+`SignInTests` and `ResetPasswordTests` in `IntegrationTests/Account/`, `SessionLifetimeTests`,
+`SessionStampTests` and `WayInStampTests` in `IntegrationTests/Session/` and `SessionStartupTests` in
+`IntegrationTests/Hosting/`
 enforce the rules below, unless a rule says that it is a review item.
 [0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records why the session
 is built this way.
@@ -336,10 +337,12 @@ is built this way.
   the lifetime gets the cookie again, and the session lives a full lifetime from then; a request in the first
   half gets no cookie. `SessionLifetimeTests` prove it on a test clock, and they prove that a second host on
   the same database accepts the cookie and a host on another database does not.
-- A session ends in three ways: by sign-out, by a password reset and by the lifetime. Sign-out ends the session
-  of one browser. A successful password reset, `POST /api/account/reset-password` with the answer `204`, ends
-  every session of the account: the session of the browser that did the reset at once, by the answer, and
-  every other session through the security stamp, at its stamp check.
+- A session ends in four ways: by sign-out, by a password reset, by a change of a way in and by the lifetime.
+  Sign-out ends the session of one browser. A change of a way in ends every session of the account but the one
+  of the browser that made it, as a rule below says. A successful password reset,
+  `POST /api/account/reset-password` with the answer `204`, ends every session of the account: the session of
+  the browser that did the reset at once, by the answer, and every other session through the security stamp,
+  at its stamp check.
 - The answer of a successful password reset deletes the cookie of the browser that did it, as the answer of
   sign-out does, whether that browser was signed in or not. So the browser that did the reset reads as signed
   out with its next call and does not wait for a stamp check. An answer that sets no password, `400` for a new
@@ -356,6 +359,13 @@ is built this way.
   `ResetPasswordTests` prove it after a reset through the route, on a test clock.
 - The stamp check leaves a window: between a password reset and the next check, at most one interval, a session
   of another browser still works. A shorter interval narrows the window and reads the account more often.
+- A change of a way in renews the security stamp. A way in is a password or a link to a Google account, and
+  adding or removing one gives the account a new stamp, which outdates every session of the account. The route
+  that made the change issues the cookie of this browser again, with the new stamp, through `WayInAnswers`, so
+  the browser that made the change stays signed in. Every other session of the account ends at its next stamp
+  check. An answer that changes nothing sets no cookie and ends no session. `WayInStampTests` prove it on a
+  test clock, for the two routes that add and remove a password. A new route that changes a way in answers
+  through `WayInAnswers`. A review item.
 - A host outside the Development environment refuses to start when `Session:CookieSecure` is not `Always`, and
   the error names the setting. So no such host issues a session cookie that a browser would send over plain
   HTTP. Only the Development settings file lets the cookie follow the request, because the local run is on

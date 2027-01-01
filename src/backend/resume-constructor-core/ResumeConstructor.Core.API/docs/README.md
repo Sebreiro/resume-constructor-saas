@@ -9,17 +9,18 @@ document, the limits per client address, the [session](#session) and the
 middleware in the [pipeline order](#pipeline-order) and maps the endpoints. Endpoints answer with
 the DTOs of `API.Abstractions`, and a product endpoint reaches its use case through a port of
 `Application.Abstractions`. Today the endpoints are the health endpoint, the service status endpoint, the
-thirteen [account routes](#account-routes) (sign-up, the verification of an address, the request for a new
+sixteen [account routes](#account-routes) (sign-up, the verification of an address, the request for a new
 verification e-mail, sign-in, sign-out, the session, the request for a reset e-mail, the reset of a password,
 the language of the account, the start of a sign-in with Google, the callback of that sign-in, the question
-whose sign-up with Google is pending and the sign-up with Google) and, in the Development environment only,
-the OpenAPI document.
+whose sign-up with Google is pending, the sign-up with Google, the question which ways to sign in the account
+has, and the two routes that add and remove the password of the account) and, in the Development environment
+only, the OpenAPI document.
 
 ## Folders
 
 | Folder | What it holds |
 |--------|---------------|
-| `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each of the thirteen routes is one class (`SignUpEndpoint`, `VerifyEmailEndpoint`, `ResendVerificationEndpoint`, `SignInEndpoint`, `SignOutEndpoint`, `SessionEndpoint`, `ForgotPasswordEndpoint`, `ResetPasswordEndpoint`, `LanguageEndpoint`, `GoogleStartEndpoint`, `GoogleCallbackEndpoint`, `GooglePendingSignUpEndpoint`, `GoogleSignUpEndpoint`), `FieldErrorMapping` maps the field errors of a use case to the contract, and the cookies of a sign-in with Google have their helper (`GoogleCookies`), the payloads of the flow cookie and of the cookie of a pending sign-up (`GoogleFlowState`, `GooglePendingSignUp`), the builder of the addresses a sign-in sends the browser to (`GoogleRedirects`) and their settings with their check (`GoogleFlowOptions`, `GoogleFlowOptionsValidator`) |
+| `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each of the sixteen routes is one class (`SignUpEndpoint`, `VerifyEmailEndpoint`, `ResendVerificationEndpoint`, `SignInEndpoint`, `SignOutEndpoint`, `SessionEndpoint`, `ForgotPasswordEndpoint`, `ResetPasswordEndpoint`, `LanguageEndpoint`, `GoogleStartEndpoint`, `GoogleCallbackEndpoint`, `GooglePendingSignUpEndpoint`, `GoogleSignUpEndpoint`, `SignInMethodsEndpoint`, `SetPasswordEndpoint`, `RemovePasswordEndpoint`), `FieldErrorMapping` maps the field errors of a use case to the contract, `WayInAnswers` maps the outcome of a change of the ways to sign in to its answer, and the cookies of a sign-in with Google have their helper (`GoogleCookies`), the payloads of the flow cookie and of the cookie of a pending sign-up (`GoogleFlowState`, `GooglePendingSignUp`), the builder of the addresses a sign-in sends the browser to (`GoogleRedirects`) and their settings with their check (`GoogleFlowOptions`, `GoogleFlowOptionsValidator`) |
 | `Health/` | The writer of the health answer |
 | `Json/` | The shared JSON settings and the enum converter |
 | `OpenApi/` | The shape of the published OpenAPI document |
@@ -165,6 +166,13 @@ records why the session is built this way.
   again for a current stamp, and ends the session and deletes the cookie for an outdated stamp or a missing
   account, which leaves the sessions of other browsers a window of at most one interval after a password reset
   and which `SessionStampTests` in `IntegrationTests/Session/` prove.
+- **A change of a way in**: adding or removing the password of an account gives the account a new security
+  stamp, which outdates every session of the account, the session of the request included. So the route that
+  made the change issues the cookie of this browser again: `WayInAnswers` signs the principal of the new stamp
+  in with the session scheme, persistent, as `SignInEndpoint` does, and the browser that made the change stays
+  signed in. Every other session of the account ends at its next stamp check, at most one interval later. An
+  answer that changes nothing sets no cookie and ends no session. `WayInStampTests` in
+  `IntegrationTests/Session/` prove it on a test clock. See [the ways to sign in](#the-ways-to-sign-in).
 
 `SignInEndpoint` issues the cookie: `POST /api/account/sign-in` (`ApiRoutes.AccountSignIn`, the operation
 `signIn`) asks `ISignInService` of `Application.Abstractions` and, for a sign-in that is accepted, signs the
@@ -310,9 +318,9 @@ destination holds the return path, a text a browser gave. `GoogleSignInFlowTests
 
 ## Account routes
 
-`AccountEndpoints.MapAccount` maps thirteen routes under `/api/account/`. Each is one class of `Account/` and
+`AccountEndpoints.MapAccount` maps sixteen routes under `/api/account/`. Each is one class of `Account/` and
 reaches its use case through a port of `Application.Abstractions`, but the question whose sign-up with Google
-is pending, which only reads a cookie. Twelve are part of the published contract,
+is pending, which only reads a cookie. Fifteen are part of the published contract,
 with the tag `account` and an operation name each; [the callback](#the-callback) of a sign-in with Google is
 not, and has neither. An answer that is not `200` or `204` is a problem body with the code of the table; the
 one answer without a code is the `503` of `googleStart`, and the callback answers with a redirect only.
@@ -332,6 +340,9 @@ one answer without a code is the `503` of `googleStart`, and the callback answer
 | `GET /api/account/google/callback` | none: the route is not in the published contract | `302` to a page of the app, always: see [the callback](#the-callback) |
 | `GET /api/account/google/pending-sign-up` | `getGooglePendingSignUp` | `200` with the state `Pending` and the address Google reported, or with the state `None`: see [the sign-up with Google](#the-sign-up-with-google) |
 | `POST /api/account/google/sign-up` | `googleSignUp` | `204` with the session cookie; `400` `ValidationFailed` with field errors; `409` `DocumentsChanged`; `409` `GoogleSignUpExpired`; `429` `RateLimited`: see [the sign-up with Google](#the-sign-up-with-google) |
+| `GET /api/account/sign-in-methods` | `getSignInMethods` | `200` with `hasPassword` and `hasGoogle`; `401` `NotSignedIn`: see [the ways to sign in](#the-ways-to-sign-in) |
+| `POST /api/account/set-password` | `setPassword` | `204` with the session cookie, issued again; `400` `ValidationFailed` with a field error on `newPassword`; `401` `NotSignedIn`; `409` `PasswordAlreadySet`; `429` `RateLimited`: see [the ways to sign in](#the-ways-to-sign-in) |
+| `POST /api/account/remove-password` | `removePassword` | `204` with the session cookie, issued again, or `204` without a cookie for an account that has no password; `401` `NotSignedIn`; `409` `LastSignInMethod`: see [the ways to sign in](#the-ways-to-sign-in) |
 
 Every other session of an account whose password was reset ends at its first call after the stamp check
 interval, as the [session](#session) section says of the stamp check.
@@ -402,6 +413,52 @@ signed in already is not refused: the new session replaces the old one. After `G
 visitor starts again with a sign-in at Google, which tells what holds now. `GoogleSignUpTests` and
 `UnverifiedReplacementTests` in `IntegrationTests/Google/` prove this part.
 
+### The ways to sign in
+
+An account has up to two ways in: a password, and a link to a Google account. The link of a reset e-mail is not
+one. Three routes serve the part "Ways to sign in" of the account page. Each requires a session, reads the
+account from the session and from nowhere else, and asks `ISignInMethodsService` of `Application.Abstractions`.
+No body names an account or an address. A request without a session answers `401` `NotSignedIn` and sets no
+cookie. A session whose account is gone is ended: the answer is `401` `NotSignedIn` and deletes the session
+cookie. No answer is a redirect, and no route sends an e-mail.
+
+`SignInMethodsEndpoint`, `GET /api/account/sign-in-methods` (`ApiRoutes.AccountSignInMethods`, the operation
+`getSignInMethods`), answers `200` with `SignInMethodsResponseDto`: `hasPassword` and `hasGoogle`, and nothing
+else, so no password hash and nothing of the Google account. The session answer does not hold the two values,
+so it keeps the members it had. Every answer carries `Cache-Control: no-store`. The route takes no limit.
+
+`SetPasswordEndpoint`, `POST /api/account/set-password` (`ApiRoutes.AccountSetPassword`, the operation
+`setPassword`), gives a password to an account that has none. Its body, `SetPasswordRequestDto`, holds
+`newPassword` alone: the route asks for no present password, because it serves only an account without one.
+It takes `ResetPasswordLimitPolicy`, the limit of `resetPassword`, per client address, because it hashes one
+password as that route does.
+
+| Outcome | Answer | The session cookie | What is stored |
+|---------|--------|--------------------|----------------|
+| The client address is over the limit | `429` `RateLimited` with `Retry-After` | Not set | Nothing |
+| The password is empty, shorter than `Account:PasswordMinLength` or longer than `Account:PasswordMaxLength` | `400` `ValidationFailed` with one field error on `newPassword`: `Required`, `TooShort` or `TooLong`, with the limit | Not set | Nothing |
+| The account has a password | `409` `PasswordAlreadySet` | Not set | Nothing: the password the account has is kept |
+| Anything else | `204` with no body | Set again, with the new security stamp | The password, as it was typed, and a new security stamp |
+
+`RemovePasswordEndpoint`, `POST /api/account/remove-password` (`ApiRoutes.AccountRemovePassword`, the
+operation `removePassword`), removes the password of the account. The request has no body, and the route
+takes no limit: it checks no secret, hashes no password and sends no e-mail.
+
+| Outcome | Answer | The session cookie | What is stored |
+|---------|--------|--------------------|----------------|
+| The account has no password | `204` with no body | Not set | Nothing: the account keeps its security stamp, and no session ends |
+| The account has a password and no Google link | `409` `LastSignInMethod` | Not set | Nothing: the password still signs in |
+| Anything else | `204` with no body | Set again, with the new security stamp | The account without a password, and a new security stamp |
+
+After a removal, a sign-in with the removed password is answered exactly as a wrong password is. A removed
+password can be added again, with any value the length rule allows.
+
+`WayInAnswers` makes the answer of both changes from the outcome of the use case, so the two routes answer
+alike. An answer that made a change sets the session cookie again, as the [session](#session) section says of
+a change of a way in: the browser that made the change stays signed in, and every other session of the account
+ends at its next stamp check. `SignInMethodsTests` and `PasswordWayInTests` in `IntegrationTests/Account/`
+and `WayInStampTests` in `IntegrationTests/Session/` prove this part.
+
 ## Request protection
 
 `Protection/` holds what stands between a request and an endpoint. The
@@ -423,7 +480,9 @@ states the rules in full and names what enforces each.
   `SignInLimitPolicy.Segments` segments. `VerifyEmailLimitPolicy` takes the numbers of
   `RateLimits:ResendVerification` and `ResetPasswordLimitPolicy` those of `RateLimits:ForgotPassword`: the route
   that uses a link has the numbers of the route that sends it, and a count of its own. A route takes a limit
-  with `RequireRateLimiting(policyName: SignInLimitPolicy.Name)`.
+  with `RequireRateLimiting(policyName: SignInLimitPolicy.Name)`. Two routes that take the same policy count
+  together: `setPassword` takes `ResetPasswordLimitPolicy` too, so one client address has one count for the two
+  routes that set a password.
 - `GoogleStartLimitPolicy`, `GoogleCallbackLimitPolicy` and `GoogleSignUpLimitPolicy` are the three limits of
   the Google sign-in, each a fixed window per client address: the route that starts a sign-in with the numbers
   of `RateLimits:GoogleStart`, the callback the identity provider sends the browser back to with those of
@@ -447,10 +506,10 @@ states the rules in full and names what enforces each.
   read; the body of a request that says no length is read up to one byte over the limit. No request of the
   product needs more; a route that does gets a bound of its own when it is added.
 
-Nine of the [account routes](#account-routes) take a limit policy: the sign-up route, the sign-in route, the
+Ten of the [account routes](#account-routes) take a limit policy: the sign-up route, the sign-in route, the
 route that sends the verification e-mail again, the route that sends the e-mail with a reset link, the two
 routes that use a link, `verifyEmail` and `resetPassword`, the route that starts a sign-in with Google, the
-callback of that sign-in and the sign-up with Google. A
+callback of that sign-in, the sign-up with Google and the route that adds a password, `setPassword`. A
 token cannot be guessed, so the limit of the two routes that use a link does not stand against guessing: it
 bounds the work one client address can ask for, since each use of a link reads the account and checks the
 token, and a reset also hashes a password. The limits of the start and of the callback bound the calls one
