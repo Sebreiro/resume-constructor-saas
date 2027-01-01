@@ -23,6 +23,7 @@ import {
 } from "./generated/endpoints/account/account";
 import type { GoogleSignUpRequestDto } from "./generated/model/google-sign-up-request-dto.zod";
 import type { SetPasswordRequestDto } from "./generated/model/set-password-request-dto.zod";
+import { sentOnce } from "./sent-once";
 import { sessionQueryOptions } from "./session-query";
 import type { SessionResponseDto } from "./session-query";
 
@@ -37,13 +38,6 @@ export type { SetPasswordRequestDto } from "./generated/model/set-password-reque
 export type { SignInRequestDto } from "./generated/model/sign-in-request-dto.zod";
 export type { SignUpRequestDto } from "./generated/model/sign-up-request-dto.zod";
 export type { VerifyEmailRequestDto } from "./generated/model/verify-email-request-dto.zod";
-
-/**
- * What every account call has in common. A call is sent once: a request that changes something is never repeated by
- * itself. A settled call is dropped from the mutation cache as soon as no screen reads it, so the password, the
- * token or the address of its request stays in no cache.
- */
-const sentOnce = { retry: false, gcTime: 0 } as const;
 
 const signedOutSession: SessionResponseDto = { state: "SignedOut" };
 

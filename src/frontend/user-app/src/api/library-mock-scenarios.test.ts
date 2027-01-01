@@ -5,6 +5,7 @@ import {
   mockEmptyLibrary,
   mockFilledLibrary,
   releaseHeldLibraryRequests,
+  sentLibraryRequests,
 } from "./library-mock-scenarios";
 import type { LibraryMockAnswer } from "./library-mock-scenarios";
 import { applyAccountMock, applyLibraryMock, resetMockScenarios } from "./mock-worker";
@@ -122,4 +123,53 @@ test("a reset answers a held request, counts from zero and answers an empty libr
   expect(libraryReads()).toBe(0);
   await applyAccountMock({ session: "signed-in" });
   await expect(ask(libraryRoute)).resolves.toEqual({ status: 200, body: mockEmptyLibrary });
+});
+
+const profileRoute = "/api/library/profile";
+
+/**
+ * Sends a profile to the mock worker.
+ *
+ * @param body - The body of the request.
+ * @returns The status and the body of the answer.
+ */
+const saveProfile = async (body: object): Promise<{ readonly status: number; readonly body: unknown }> => {
+  const headers = { "Content-Type": "application/json" };
+  const response = await fetch(profileRoute, { method: "PUT", headers, body: JSON.stringify(body) });
+  return { status: response.status, body: (await response.json()) as unknown };
+};
+
+const sentProfile = { libraryId: mockEmptyLibrary.libraryId, fullName: "Ada Pérez" };
+
+test("an accepted profile is in the next library, with a version that grows", async () => {
+  await applyAccountMock({ session: "signed-in" });
+
+  const first = await saveProfile(sentProfile);
+  const second = await saveProfile({ ...sentProfile, location: "Lisbon", version: 1 });
+  const { body } = await ask(libraryRoute);
+
+  expect(first).toEqual({ status: 200, body: { version: 1, fullName: "Ada Pérez", location: null } });
+  expect(second.body).toEqual({ version: 2, fullName: "Ada Pérez", location: "Lisbon" });
+  expect(body).toEqual({ ...mockEmptyLibrary, profile: second.body });
+  expect(sentLibraryRequests().map(({ body: sent }) => sent)).toEqual([
+    sentProfile,
+    { ...sentProfile, location: "Lisbon", version: 1 },
+  ]);
+});
+
+test("a refused profile, a late refusal and the call of a visitor store nothing", async () => {
+  await applyAccountMock({ session: "signed-in" });
+  await applyLibraryMock({ calls: { saveProfile: "ItemChanged" } });
+  const refused = await saveProfile(sentProfile);
+  await applyLibraryMock({ calls: { saveProfile: { late: "NotFound" } } });
+  const held = saveProfile(sentProfile);
+  await expect.poll(() => sentLibraryRequests().length).toBe(2);
+  releaseHeldLibraryRequests();
+  const late = await held;
+  await applyAccountMock({ session: "signed-out" });
+  const ofVisitor = await saveProfile(sentProfile);
+  await applyAccountMock({ session: "signed-in" });
+
+  expect([refused.status, late.status, ofVisitor.status]).toEqual([409, 404, 401]);
+  expect((await ask(libraryRoute)).body).toEqual(mockEmptyLibrary);
 });
