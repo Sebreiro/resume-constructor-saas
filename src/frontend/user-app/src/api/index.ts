@@ -70,4 +70,4 @@ export { isSessionLostError, markSessionStale, SessionState, sessionQueryOptions
 export type { SessionResponseDto } from "./session-query";
 export { askSignInMethodsAgain, signInMethodsQueryOptions } from "./sign-in-methods-query";
 export type { SignInMethodsResponseDto } from "./sign-in-methods-query";
-export { userDataKey } from "./user-data";
+export { dropUserData, userDataKey } from "./user-data";

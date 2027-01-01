@@ -1,6 +1,7 @@
 import { queryOptions } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import { getGetSignInMethodsQueryKey, getSignInMethods } from "./generated/endpoints/account/account";
+import { getSignInMethods } from "./generated/endpoints/account/account";
+import { userDataKey } from "./user-data";
 
 export type { SignInMethodsResponseDto } from "./generated/model/sign-in-methods-response-dto.zod";
 
@@ -16,14 +17,15 @@ export type { SignInMethodsResponseDto } from "./generated/model/sign-in-methods
  * way in, and by the app shell when the browser shows a page it kept. The query function does not hand the query's
  * abort signal to the request, so a part the development build mounts twice sends one request and its second mount
  * reads the answer of the first. The answer is dropped as soon as no part of the page reads it, so a later open of
- * the account page asks again and never shows the ways in of an earlier account.
+ * the account page asks again and never shows the ways in of an earlier account. The key starts with
+ * {@link userDataKey}, so the answer also leaves the cache when the account of the session changes.
  *
  * @returns The query key, the query function, the stale time without end, the two refetch settings, no time in the
  * cache after the last reader and no retry.
  */
 export const signInMethodsQueryOptions = () =>
   queryOptions({
-    queryKey: getGetSignInMethodsQueryKey(),
+    queryKey: [...userDataKey, "sign-in-methods"] as const,
     queryFn: () => getSignInMethods(),
     staleTime: Infinity,
     refetchOnWindowFocus: false,
