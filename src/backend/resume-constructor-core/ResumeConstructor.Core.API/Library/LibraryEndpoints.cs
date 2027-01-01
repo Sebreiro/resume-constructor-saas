@@ -2,6 +2,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
+using ResumeConstructor.Core.API.Protection;
 
 namespace ResumeConstructor.Core.API.Library;
 
@@ -16,7 +17,8 @@ internal static class LibraryEndpoints
 
     /// <summary>
     /// Maps the routes of the library in one group, which gives each of them the tag, the need of a session, the
-    /// header that keeps an answer out of every cache, and a ProblemDetails answer for 401 and 500.
+    /// header that keeps an answer out of every cache, and a ProblemDetails answer for 401 and 500. The routes that
+    /// change something stand in a group of their own inside it, which has the limit of library changes.
     /// </summary>
     /// <param name="app">The route builder to map the routes on.</param>
     /// <returns>The same route builder, so that calls can be chained.</returns>
@@ -29,11 +31,23 @@ internal static class LibraryEndpoints
                 .ProducesProblem(statusCode: StatusCodes.Status401Unauthorized)
                 .ProducesProblem(statusCode: StatusCodes.Status500InternalServerError);
         GetLibraryEndpoint.Map(app: library);
-        SaveProfileEndpoint.Map(app: library);
+        MapChanges(library: library);
         return app;
     }
 
     private const string NoStore = "no-store";
+
+    /// <summary>
+    /// Maps every route that changes the library. The group has the limit, so a route cannot be added here without it,
+    /// and no endpoint names it.
+    /// </summary>
+    private static void MapChanges(RouteGroupBuilder library)
+    {
+        RouteGroupBuilder changes = library.MapGroup(prefix: string.Empty);
+        changes.AddEndpointFilter<LibraryChangeLimit>()
+                .ProducesProblem(statusCode: StatusCodes.Status429TooManyRequests);
+        SaveProfileEndpoint.Map(app: changes);
+    }
 
     private static ValueTask<object?> ForbidStoring(
             EndpointFilterInvocationContext context,
