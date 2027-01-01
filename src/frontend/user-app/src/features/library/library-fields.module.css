@@ -1,0 +1,21 @@
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.date {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 8px;
+}
+
+.month {
+  flex: 1 1 144px;
+  min-width: 0;
+}
+
+.year {
+  flex: 0 0 96px;
+  min-width: 0;
+}
