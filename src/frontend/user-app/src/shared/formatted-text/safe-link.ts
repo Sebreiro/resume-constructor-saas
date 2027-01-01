@@ -1,3 +1,5 @@
+import { isEmailAddress } from "@/shared/forms";
+
 const refusedSign = /[\p{White_Space}\p{Cc}\\]/u;
 
 const webStart = /^https?:\/\/([^/?#]+)/i;
@@ -7,14 +9,6 @@ const mailStart = /^mailto:([^?]*)/i;
 const schemeStart = /^[a-z][a-z0-9+.-]*:/i;
 
 const hostWithPort = /^[^/?#:]+\.[^/?#:]+:\d/;
-
-const maxMailAddressLength = 254;
-
-const isMailAddress = (text: string): boolean => {
-  const [name = "", host = "", ...rest] = text.split("@");
-  const dot = host.slice(1, -1).indexOf(".");
-  return text.length <= maxMailAddressLength && rest.length === 0 && name !== "" && dot >= 0;
-};
 
 /**
  * Tells whether an address may be the address of a web page: an absolute `https` or `http` address with a host. An
@@ -39,7 +33,7 @@ export const isSafeWebLink = (address: string): boolean => {
  */
 export const isSafeLink = (address: string): boolean => {
   const mailbox = mailStart.exec(address)?.[1];
-  return mailbox === undefined ? isSafeWebLink(address) : isMailAddress(mailbox) && !refusedSign.test(address);
+  return mailbox === undefined ? isSafeWebLink(address) : isEmailAddress(mailbox) && !refusedSign.test(address);
 };
 
 /**

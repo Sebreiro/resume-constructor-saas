@@ -34,7 +34,15 @@ const maxEmailLength = 254;
  */
 const whiteSpace = /[\s\u0085]/u;
 
-const isAddress = (email: string): boolean => {
+/**
+ * Tells whether a text is an e-mail address by the server's rule: at most 254 characters and no white space, exactly
+ * one `@` with text on both sides, and a dot in the part after the `@` that is neither its first nor its last
+ * character. Nothing else is judged.
+ *
+ * @param email - The text, without blanks around it.
+ * @returns Whether the text is an e-mail address.
+ */
+export const isEmailAddress = (email: string): boolean => {
   const [name, host, ...rest] = email.split("@");
   if (email.length > maxEmailLength || whiteSpace.test(email)) {
     return false;
@@ -60,5 +68,5 @@ export const checkEmail = (value: string): FieldError | undefined => {
   if (email === "") {
     return requiredError;
   }
-  return isAddress(email) ? undefined : { code: "InvalidEmail" };
+  return isEmailAddress(email) ? undefined : { code: "InvalidEmail" };
 };

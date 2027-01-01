@@ -44,6 +44,8 @@ const refusedAddresses = [
   "mailto:ada@example",
   "mailto:ada@.test",
   "mailto:ada@example.",
+  "mailto:ada@.mail.example.test",
+  "mailto:ada@mail.example.test.",
   "mailto:ada@grace@example.test",
   `mailto:${"a".repeat(254)}@example.test`,
   "",
