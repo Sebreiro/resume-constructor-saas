@@ -14,9 +14,9 @@ import type { ContactFormValues } from "./item-values";
 import { ItemView } from "./item-view";
 import { checkContact } from "./library-field-checks";
 import { useLibraryTexts } from "./library-texts";
-import type { ItemMoves } from "./use-item-order";
+import type { ListedItemProps } from "./use-item-order";
 import { useItemSave } from "./use-item-save";
-import type { LibraryPage, OpenItemProps } from "./use-item-save";
+import type { OpenItemProps } from "./use-item-save";
 
 /**
  * The props of {@link ContactText}.
@@ -29,13 +29,7 @@ interface ContactTextProps {
 /**
  * The props of {@link ContactItem}.
  */
-export interface ContactItemProps extends ContactTextProps {
-  /** The library page. */
-  readonly page: LibraryPage;
-
-  /** What its move buttons do; nothing for the only contact, which has none. */
-  readonly moves: ItemMoves | undefined;
-}
+export type ContactItemProps = ContactTextProps & ListedItemProps;
 
 const isSameContact = (values: ContactFormValues, contact: ContactResponseDto | undefined): boolean => {
   const { type, label, value } = contactFormValues(contact);

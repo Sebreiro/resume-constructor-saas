@@ -21,20 +21,25 @@ export interface AddItemProps {
   /** The form of the new item. */
   readonly children: ReactNode;
 
-  /** Whether the list stands in a card, which then gives the distance to the list; left out for a list of the page. */
-  readonly isInCard?: boolean;
+  /**
+   * The id of the heading of the item the list belongs to, which the name of the button ends with; left out for a list
+   * of the page.
+   */
+  readonly ownerNameId?: string;
 }
 
 /**
  * What stands after every list, where the new item will be: the add button, or the form of the new item in its place. A
- * list of the page has a tonal button 16 px under it and the form in a card of its own; a list inside a card has a
- * compact outlined one.
+ * list of the page has a tonal button 16 px under it and the form in a card of its own. The list of an item stands in
+ * the card of that item: it has a compact outlined button, named by its text and then by the item, and the card gives
+ * the distance.
  *
  * @param props - The page, the place, the text of the button and the form.
  * @returns The button or the form.
  */
-export const AddItem = ({ page, part, text, children, isInCard = false }: AddItemProps) => {
+export const AddItem = ({ page, part, text, children, ownerNameId }: AddItemProps) => {
   const { openPart } = page;
+  const isInCard = ownerNameId !== undefined;
 
   if (isSamePlace(openPart.part, part)) {
     return isInCard ? children : <div className={styles["card"]}>{children}</div>;
@@ -46,6 +51,7 @@ export const AddItem = ({ page, part, text, children, isInCard = false }: AddIte
       <PageButton
         page={page}
         place={part}
+        itemNameId={ownerNameId}
         {...look}
         onPress={() => {
           openPart.open(part);

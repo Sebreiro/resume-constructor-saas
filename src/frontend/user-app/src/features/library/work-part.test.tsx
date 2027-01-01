@@ -12,6 +12,7 @@ import { itemFormCases } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 import {
   button,
+  gapBetween,
   heading,
   listChangedText,
   renderLibraryScreen,
@@ -218,8 +219,7 @@ test("says under the heading that the list changed when the moved job is gone", 
   releaseHeldLibraryRequests();
 
   await expect.element(page.getByRole("alert")).toHaveTextContent(listChangedText);
-  const gap = page.getByRole("alert").element().getBoundingClientRect().top;
-  expect(Math.round(gap - workHeading.element().getBoundingClientRect().bottom)).toBe(16);
+  expect(gapBetween(workHeading, page.getByRole("alert"))).toBe(16);
   await expect.element(workHeading).toHaveFocus();
   expect(jobsNow()).toEqual(["Sample Labs"]);
 });
@@ -256,7 +256,7 @@ test("each job is a card of its own, 16 pixels apart, with the add button under 
   const cardOf = (name: string) => page.getByRole("group", { name, exact: true });
   const column = [workHeading, cardOf("Example Works"), cardOf("Sample Labs"), addButton];
 
-  const boxes = column.map((part) => part.element().getBoundingClientRect());
+  const gaps = column.slice(1).map((part, index) => gapBetween(column[index] ?? part, part));
 
-  expect(boxes.slice(1).map(({ top }, index) => Math.round(top - (boxes[index]?.bottom ?? 0)))).toEqual([16, 16, 16]);
+  expect(gaps).toEqual([16, 16, 16]);
 });

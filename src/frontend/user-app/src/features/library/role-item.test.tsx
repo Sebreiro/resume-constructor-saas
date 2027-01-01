@@ -3,7 +3,16 @@ import { page } from "vitest/browser";
 import { applyLibraryMock, sentLibraryRequests } from "@/api";
 import type { RoleResponseDto } from "@/api";
 import { setLanguage } from "@/shared/i18n";
-import { button, heading, renderLibraryScreen, testBullet, testJob, testRole, withJobs } from "./library-test-page";
+import {
+  button,
+  heading,
+  lastRoleText,
+  renderLibraryScreen,
+  testBullet,
+  testJob,
+  testRole,
+  withJobs,
+} from "./library-test-page";
 
 const senior = testRole(1, "Senior engineer", { location: "Lisbon" });
 
@@ -74,7 +83,7 @@ test.for([
   await button(isEnglish ? "Delete the role" : "Eliminar el puesto").click();
 
   await expect.element(heading("Example Works")).toHaveFocus();
-  await expect.poll(announced).toBe(isEnglish ? "Deleted." : "Eliminado.");
+  await expect.poll(announced).toBe(isEnglish ? "Deleted." : "Se eliminó.");
   const left = title === "Engineer" ? senior : junior;
   expect(rolesNow()).toEqual([left.title]);
   const deleted = title === "Engineer" ? junior : senior;
@@ -102,11 +111,7 @@ test("shows that the role is the only one when another tab deleted the others, a
 
   await confirm.click();
 
-  await expect
-    .element(question.getByRole("alert"))
-    .toHaveTextContent(
-      "This is the only role of the job, so it cannot be deleted. Delete the whole job, or add another role first.",
-    );
+  await expect.element(question.getByRole("alert")).toHaveTextContent(lastRoleText);
   await expect.element(confirm).toHaveAttribute("aria-disabled", "true");
   await expect.element(confirm).toHaveFocus();
   expect(buttonsOf("Senior engineer")).toEqual(["Edit"]);

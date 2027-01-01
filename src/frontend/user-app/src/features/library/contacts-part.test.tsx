@@ -14,7 +14,7 @@ import { setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import { itemFormCases } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
-import { button, listChangedText, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
+import { button, languageRows, listChangedText, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
 
 const emptyText = "No contacts yet. Add an e-mail address, a phone number or a link.";
 
@@ -332,27 +332,27 @@ test("a contact that is gone keeps the text, and Cancel takes the item off the p
   expect(items()).toEqual([]);
 });
 
-test.for([
-  { language: "en", edit: "Edit" },
-  { language: "es", edit: "Editar" },
-] as const)("an address of 1,000 characters breaks inside the card at 320 pixels: $language", async (row) => {
-  onTestFinished(() => page.viewport(414, 896));
-  await setLanguage(row.language);
-  await page.viewport(320, 800);
-  const value = `https://ada.example.test/${"a".repeat(975)}`;
-  const long: ContactResponseDto = { id: testEmail.id, version: 1, type: "Other", value, label: "L".repeat(200) };
-  const { items } = await renderContacts({ library: withContacts([long]) });
-  await expect.element(page.getByText(row.edit, { exact: true }).first()).toBeVisible();
+test.for(languageRows)(
+  "an address of 1,000 characters breaks inside the card at 320 pixels: $language",
+  async (row) => {
+    onTestFinished(() => page.viewport(414, 896));
+    await setLanguage(row.language);
+    await page.viewport(320, 800);
+    const value = `https://ada.example.test/${"a".repeat(975)}`;
+    const long: ContactResponseDto = { id: testEmail.id, version: 1, type: "Other", value, label: "L".repeat(200) };
+    const { items } = await renderContacts({ library: withContacts([long]) });
+    await expect.element(page.getByText(row.edit, { exact: true }).first()).toBeVisible();
 
-  const [item] = items();
-  const card = item?.parentElement?.getBoundingClientRect();
-  const right = Math.max(
-    ...[...(item?.querySelectorAll("*") ?? [])].map((element) => element.getBoundingClientRect().right),
-  );
+    const [item] = items();
+    const card = item?.parentElement?.getBoundingClientRect();
+    const right = Math.max(
+      ...[...(item?.querySelectorAll("*") ?? [])].map((element) => element.getBoundingClientRect().right),
+    );
 
-  expect(right).toBeLessThanOrEqual((card?.right ?? 0) - 16);
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
-});
+    expect(right).toBeLessThanOrEqual((card?.right ?? 0) - 16);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+  },
+);
 
 test("shows 200 contacts on the page, in their order and with no paging", async () => {
   const many = Array.from({ length: 200 }, (_, index): ContactResponseDto => {

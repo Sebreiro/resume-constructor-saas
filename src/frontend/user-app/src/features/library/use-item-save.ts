@@ -66,6 +66,14 @@ export interface OpenItemProps extends PagePartProps {
 }
 
 /**
+ * What the form of an item that belongs to another one is given: a role of a job, a bullet of a role.
+ */
+export interface OwnedItemProps extends OpenItemProps {
+  /** The form, with the id of the item, or for a new item with the one of what it belongs to. */
+  readonly part: OpenPart & { readonly id: string };
+}
+
+/**
  * What a form tells {@link useItemSave} of its kind of item.
  *
  * @typeParam Item - A stored item, and what the server answers to its save.

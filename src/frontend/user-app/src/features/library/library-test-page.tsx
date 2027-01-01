@@ -108,6 +108,30 @@ export const listChangedText =
   "Move the item again if you still want to.";
 
 /**
+ * The text of the delete of a role that is the only one of its job.
+ */
+export const lastRoleText =
+  "This is the only role of the job, so it cannot be deleted. Delete the whole job, or add another role first.";
+
+/**
+ * The languages of the app, each with the text of "Edit", which tells a test that the page is in the language.
+ */
+export const languageRows = [
+  { language: "en", edit: "Edit" },
+  { language: "es", edit: "Editar" },
+] as const;
+
+/**
+ * Measures the free space between two parts of the page that stand one under the other.
+ *
+ * @param upper - The upper part.
+ * @param lower - The lower part.
+ * @returns The distance in whole pixels.
+ */
+export const gapBetween = (upper: Locator, lower: Locator): number =>
+  Math.round(lower.element().getBoundingClientRect().top - upper.element().getBoundingClientRect().bottom);
+
+/**
  * Finds a heading by its whole text.
  *
  * @param name - The text.

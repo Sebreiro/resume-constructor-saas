@@ -47,7 +47,7 @@ export interface PageButtonProps extends Pick<ButtonProps, "variant" | "size" | 
   readonly place: LibraryPlace;
 
   /** The id of the element with the name of the item, for a button the page has more than once. */
-  readonly itemNameId?: string;
+  readonly itemNameId?: string | undefined;
 
   /** Does what the button says; nothing for a button that is unavailable. */
   readonly onPress: (() => void) | undefined;

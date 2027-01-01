@@ -5,7 +5,9 @@ import { setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import {
   button,
+  gapBetween,
   heading,
+  languageRows,
   listChangedText,
   renderLibraryScreen,
   testBullet,
@@ -171,58 +173,58 @@ test("a role of a job can be moved, and keeps focus on its button", async () => 
   ]);
 });
 
-test("the alert of a moved role stands under the company when the role is gone", async () => {
-  const { rolesNow } = await renderLibraryScreen({
+/**
+ * Renders the job, moves its first role, and lets the move be refused once another tab has deleted that role.
+ */
+const moveRoleThatGoes = async (meanwhile: () => Promise<void>) => {
+  const rendered = await renderLibraryScreen({
     library: withJobs(works),
     calls: { orderRoles: { late: "OrderChanged" } },
   });
   await button("Move down Senior engineer").click();
   await expect.poll(sentLibraryRequests).toHaveLength(1);
+  await meanwhile();
   await applyLibraryMock({ library: withJobs({ ...works, roles: [junior] }) });
-
   releaseHeldLibraryRequests();
+  await expect.element(card.getByRole("alert")).toHaveTextContent(listChangedText);
+  return rendered;
+};
 
-  const alert = card.getByRole("alert");
-  await expect.element(alert).toHaveTextContent(listChangedText);
+test("the alert of a moved role stands under the company when the role is gone", async () => {
   const company = heading("Example Works");
-  const gap = alert.element().getBoundingClientRect().top - company.element().getBoundingClientRect().bottom;
-  expect(Math.round(gap)).toBe(16);
+
+  const { rolesNow } = await moveRoleThatGoes(() => Promise.resolve());
+
+  expect(gapBetween(company, card.getByRole("alert"))).toBe(16);
   await expect.element(company).toHaveFocus();
   expect(rolesNow()).toEqual(["Engineer"]);
 });
 
 test("puts the text of a move of a role that is gone under the open form of its job", async () => {
-  await renderLibraryScreen({ library: withJobs(works), calls: { orderRoles: { late: "OrderChanged" } } });
-  await button("Move down Senior engineer").click();
-  await expect.poll(sentLibraryRequests).toHaveLength(1);
-  await button("Edit Example Works").click();
-  await expect.element(field("Company")).toHaveFocus();
-  await applyLibraryMock({ library: withJobs({ ...works, roles: [junior] }) });
+  await moveRoleThatGoes(async () => {
+    await button("Edit Example Works").click();
+    await expect.element(field("Company")).toHaveFocus();
+  });
 
-  releaseHeldLibraryRequests();
-
-  const alert = card.getByRole("alert");
-  await expect.element(alert).toHaveTextContent(listChangedText);
-  const gap = alert.element().getBoundingClientRect().top - form.element().getBoundingClientRect().bottom;
-  expect(Math.round(gap)).toBe(16);
+  expect(gapBetween(form, card.getByRole("alert"))).toBe(16);
   await expect.element(field("Company")).toHaveFocus();
 });
 
-test.for([
-  { language: "en", edit: "Edit" },
-  { language: "es", edit: "Editar" },
-] as const)("a company of 200 characters with no space wraps in the card at 320 pixels: $language", async (row) => {
-  onTestFinished(() => page.viewport(414, 896));
-  await page.viewport(320, 800);
-  const long = "W".repeat(200);
-  const job = { ...testJob(1, long, testRole(1, long, { location: long })), description: "D".repeat(300) };
-  await renderLibraryScreen({ library: withJobs(job) });
-  await setLanguage(row.language);
-  await expect.element(page.getByText(row.edit, { exact: true }).first()).toBeVisible();
+test.for(languageRows)(
+  "a company of 200 characters with no space wraps in the card at 320 pixels: $language",
+  async (row) => {
+    onTestFinished(() => page.viewport(414, 896));
+    await page.viewport(320, 800);
+    const long = "W".repeat(200);
+    const job = { ...testJob(1, long, testRole(1, long, { location: long })), description: "D".repeat(300) };
+    await renderLibraryScreen({ library: withJobs(job) });
+    await setLanguage(row.language);
+    await expect.element(page.getByText(row.edit, { exact: true }).first()).toBeVisible();
 
-  const box = page.getByRole("group", { name: long, exact: true }).first().element();
-  const right = Math.max(...[...box.querySelectorAll("*")].map((part) => part.getBoundingClientRect().right));
+    const box = page.getByRole("group", { name: long, exact: true }).first().element();
+    const right = Math.max(...[...box.querySelectorAll("*")].map((part) => part.getBoundingClientRect().right));
 
-  expect(right).toBeLessThanOrEqual(box.getBoundingClientRect().right - 16);
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
-});
+    expect(right).toBeLessThanOrEqual(box.getBoundingClientRect().right - 16);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+  },
+);

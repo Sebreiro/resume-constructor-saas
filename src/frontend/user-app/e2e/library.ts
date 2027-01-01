@@ -18,6 +18,7 @@ export const libraryTexts = {
   work: "Work experience",
   addContact: "Add a contact",
   addJob: "Add a job",
+  addRole: "Add a role",
   noName: "No name yet. Your name and your location stand at the top of every resume.",
   noContacts: "No contacts yet. Add an e-mail address, a phone number or a link.",
   noJobs: "No jobs yet. Add a job with its first role, and then the bullets that say what you did.",
