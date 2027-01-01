@@ -12,7 +12,7 @@ import { useOpenPart } from "./use-open-part";
  *
  * A library that no longer holds the item of the open form, or the job or the role its new item belongs to, is not
  * shown while that form is open: the page keeps the last one that held it, so the form keeps its place, and the form is
- * told. A question before a delete holds nothing back.
+ * told. A question before a delete holds nothing back: it closes with the item it is about.
  *
  * @param library - The library that was read last.
  * @param answers - The two functions that take what a change of the library ended with.
@@ -31,6 +31,9 @@ export const useLibraryPage = (
 
   if (shown !== last) {
     setLast(shown);
+  }
+  if (part?.spot === "delete" && !isIn(library, part)) {
+    openPart.close();
   }
   const moves = useListMoves({ library, shown, isPartGone, openPart, focus, announce });
 

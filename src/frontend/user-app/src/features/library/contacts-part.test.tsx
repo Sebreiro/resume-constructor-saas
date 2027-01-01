@@ -748,3 +748,36 @@ test.for(["ok", "OrderChanged"] as const)(
     await expect.element(page.getByRole("heading", { level: 1 })).toHaveFocus();
   },
 );
+
+test("keeps an open question in its place when the text of a move comes above it", async () => {
+  await makeRoomToScroll();
+  await startMove({ late: "failed" });
+  await button(`Delete ${names.phone}`).click();
+  const question = page.getByRole("group");
+  await expect.element(question).toHaveFocus();
+  const topNow = () => Math.round(question.element().getBoundingClientRect().top);
+  const top = topNow();
+
+  releaseHeldLibraryRequests();
+
+  await expect.element(alert).toHaveTextContent(failedText);
+  expect(topNow()).toBe(top);
+  await expect.element(question).toHaveFocus();
+});
+
+test("puts the text of a move under the question on the moved item, where a second Delete leaves it", async () => {
+  await startMove({ late: "failed" });
+  await button(`Delete ${names.email}`).click();
+  const question = page.getByRole("group");
+  await expect.element(question).toHaveFocus();
+
+  releaseHeldLibraryRequests();
+
+  await expect.element(alert).toHaveTextContent(failedText);
+  expect(gapUnder(question)).toBe(16);
+  await button(`Delete ${names.email}`).click();
+  await expect.element(question).toHaveFocus();
+  await expect.element(alert).toBeVisible();
+  await button("Keep it").click();
+  await expect.element(alert).not.toBeInTheDocument();
+});

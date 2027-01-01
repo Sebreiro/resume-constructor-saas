@@ -7,12 +7,13 @@ import { focusPageTitle } from "@/shared/ui";
 export type LibraryItemKind = "profile" | "contact" | "job" | "role" | "bullet";
 
 /**
- * A place of the library page that can take keyboard focus: an add button, a button of the action row of an item, or a
- * heading. Its three members are its name, which stays the same while the page is drawn again.
+ * A place of the library page that can take keyboard focus: an add button, a button of the action row of an item, the
+ * question before a delete, or a heading. Its three members are its name, which stays the same while the page is drawn
+ * again.
  */
 export interface LibraryPlace {
   /** What stands there. */
-  readonly spot: "add" | "edit" | "moveUp" | "moveDown" | "delete" | "heading";
+  readonly spot: "add" | "edit" | "moveUp" | "moveDown" | "delete" | "question" | "heading";
 
   /** The kind of the item. */
   readonly kind: LibraryItemKind;
@@ -36,8 +37,14 @@ export interface LibraryFocus {
   /** Gives the element id of a place. The element that stands there carries it, and a name can be joined from it. */
   readonly idOf: (place: LibraryPlace) => string;
 
-  /** Moves keyboard focus to a place once the page was drawn again, so the place may come with that drawing. */
-  readonly moveTo: (place: LibraryPlace) => void;
+  /**
+   * Moves keyboard focus once the page was drawn again, so a place may come with that drawing. It goes to the first of
+   * the places that is on the page.
+   */
+  readonly moveTo: (...places: readonly LibraryPlace[]) => void;
+
+  /** Does what `moveTo` does, but only when focus is nowhere by then: for a part that left while it had focus. */
+  readonly rescue: (places: readonly LibraryPlace[]) => void;
 
   /**
    * Remembers where keyboard focus is before a step that moves and removes parts of the page, and gives the function
@@ -46,6 +53,17 @@ export interface LibraryFocus {
    * that is on the page. In every other case focus stays as it is: React keeps it on an element it moves.
    */
   readonly keep: (button: LibraryPlace, near: readonly LibraryPlace[]) => () => void;
+}
+
+/**
+ * Where keyboard focus goes after the next drawing.
+ */
+interface FocusTarget {
+  /** The ids of the places, the first choice first. */
+  readonly ids: readonly string[];
+
+  /** Whether it goes there only when it is nowhere. */
+  readonly isRescue: boolean;
 }
 
 const focusFirst = (ids: readonly string[]): void => {
@@ -59,27 +77,30 @@ const focusFirst = (ids: readonly string[]): void => {
 
 /**
  * Names the places of the library page and moves keyboard focus between them, so a part of the page never holds an
- * element of another part. When the place is not on the page, focus goes to the title of the page and is not lost.
+ * element of another part. When no place is on the page, focus goes to the title of the page and is not lost.
  *
- * @returns The id of a place, the move, and the way to keep focus through a step.
+ * @returns The id of a place, the two moves, and the way to keep focus through a step.
  */
 export const useLibraryFocus = (): LibraryFocus => {
   const pageId = useId();
-  const [target, setTarget] = useState<{ readonly id: string }>();
+  const [target, setTarget] = useState<FocusTarget>();
 
   const idOf = ({ spot, kind, id }: LibraryPlace): string =>
     [pageId, spot, kind, id].filter((part) => part !== undefined).join("-");
 
   useEffect(() => {
-    if (target !== undefined) {
-      focusFirst([target.id]);
+    if (target !== undefined && !(target.isRescue && document.activeElement !== document.body)) {
+      focusFirst(target.ids);
     }
   }, [target]);
 
   return {
     idOf,
-    moveTo: (place) => {
-      setTarget({ id: idOf(place) });
+    moveTo: (...places) => {
+      setTarget({ ids: places.map(idOf), isRescue: false });
+    },
+    rescue: (places) => {
+      setTarget({ ids: places.map(idOf), isRescue: true });
     },
     keep: (button, near) => {
       const focused = document.activeElement;

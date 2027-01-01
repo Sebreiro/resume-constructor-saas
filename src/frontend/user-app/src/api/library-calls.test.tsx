@@ -7,6 +7,7 @@ import {
   readStoredLibrary,
   showStoredLibrary,
   useAddContact,
+  useDeleteContact,
   useEditContact,
   useOrderContacts,
   useSaveProfile,
@@ -156,6 +157,16 @@ test("counts a library that left the cache during the read as not read", async (
   releaseHeldLibraryRequests();
 
   await expect(running).resolves.toMatchObject({ kind: "savedNotRead" });
+});
+
+test("deletes a contact with the version the user saw, and reads the library again", async () => {
+  const { call } = await renderCallOf(useDeleteContact, { library: mockFilledLibrary });
+  const [first, ...rest] = mockFilledLibrary.contacts;
+
+  const change = await call({ contactId: first?.id ?? "", params: { version: 1 } });
+
+  expect(change).toMatchObject({ kind: "saved", library: { ...mockFilledLibrary, contacts: rest } });
+  expect(sentLibraryRequests()).toEqual([{ operation: "deleteContact", id: first?.id, version: 1 }]);
 });
 
 test("sends the order of the contacts and reads nothing after it", async () => {

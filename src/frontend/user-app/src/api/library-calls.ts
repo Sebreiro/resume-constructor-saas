@@ -2,6 +2,7 @@ import { notifyManager, useMutation, useQueryClient } from "@tanstack/react-quer
 import type { QueryClient, UseMutationOptions } from "@tanstack/react-query";
 import {
   getAddContactMutationOptions,
+  getDeleteContactMutationOptions,
   getEditContactMutationOptions,
   getLibrary,
   getOrderContactsMutationOptions,
@@ -140,6 +141,14 @@ export const useAddContact = libraryCall(() => getAddContactMutationOptions<Erro
  * @returns The function.
  */
 export const useEditContact = libraryCall(() => getEditContactMutationOptions<Error>());
+
+/**
+ * The call of the `deleteContact` operation, as a function whose argument is `{ contactId, params }` with the version
+ * the user saw. It ends as {@link useSaveProfile} does, with no stored item.
+ *
+ * @returns The function.
+ */
+export const useDeleteContact = libraryCall(() => getDeleteContactMutationOptions<Error>());
 
 /**
  * The call of the `orderContacts` operation, as a function whose argument is `{ data }` with the ids of every contact

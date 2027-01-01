@@ -49,6 +49,7 @@ export {
   readStoredLibrary,
   showStoredLibrary,
   useAddContact,
+  useDeleteContact,
   useEditContact,
   useOrderContacts,
   useSaveProfile,

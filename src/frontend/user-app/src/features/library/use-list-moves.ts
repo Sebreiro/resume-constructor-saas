@@ -6,7 +6,7 @@ import { useIsOnPage } from "@/shared/forms";
 import { keepFormInPlace } from "./keep-form-in-place";
 import { headingNear, headingsAround, isIn } from "./library-rows";
 import type { ItemPlace, LibraryFocus, LibraryPlace } from "./use-library-focus";
-import type { OpenPart, OpenPartState } from "./use-open-part";
+import type { OpenPartState } from "./use-open-part";
 
 /**
  * One press on a move button: what it asks for, and what the kind of the item gives for it.
@@ -126,7 +126,8 @@ interface MovesState {
   readonly running: ReadonlySet<string>;
   readonly endings: readonly MoveEnding[];
   readonly problem: KeptProblem | undefined;
-  readonly part: OpenPart | undefined;
+  /** What is open, by the id of its place; a question that is asked for again stays the same one. */
+  readonly part: string | undefined;
   readonly settle: () => void;
 }
 
@@ -158,14 +159,14 @@ const atRest: MovesState = {
  * @param state - What the page kept until now.
  * @param library - The library that was read last.
  * @param isKept - Whether the page shows an older one.
- * @param part - What is open.
+ * @param part - What is open, by the id of its place.
  * @returns The state for this render: the same one when nothing is new.
  */
 const upToDate = (
   state: MovesState,
   library: LibraryResponseDto,
   isKept: boolean,
-  part: OpenPart | undefined,
+  part: string | undefined,
 ): MovesState => {
   const isReady = ({ after, isStored }: MoveEnding): boolean => library !== after && !(isStored && isKept);
   const ready = state.endings.filter(isReady);
@@ -307,7 +308,7 @@ export const useListMoves = (options: ListMovesOptions): ListMoves => {
   const [kept, setKept] = useState<MovesState>(atRest);
   const runningRef = useRef(new Set<string>());
   const run = useMoveRun(options, setKept);
-  const state = upToDate(kept, library, isPartGone, openPart.part);
+  const state = upToDate(kept, library, isPartGone, openPart.part && focus.idOf(openPart.part));
   const { held, running, problem, settle } = state;
 
   if (state !== kept) {
