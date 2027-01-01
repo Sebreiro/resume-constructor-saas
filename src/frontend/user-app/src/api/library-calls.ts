@@ -1,5 +1,5 @@
 import { notifyManager, useMutation, useQueryClient } from "@tanstack/react-query";
-import type { QueryClient, UseMutationOptions } from "@tanstack/react-query";
+import type { QueryClient, QueryState, UseMutationOptions } from "@tanstack/react-query";
 import {
   getAddBulletMutationOptions,
   getAddContactMutationOptions,
@@ -297,11 +297,17 @@ const readLibraryAside = (queryClient: QueryClient): Promise<LibraryResponseDto>
   });
 
 /**
+ * Counts the reads of a query that ended, with an answer or without one.
+ */
+const endedReads = (state?: QueryState): number => (state?.dataUpdateCount ?? 0) + (state?.errorUpdateCount ?? 0);
+
+/**
  * Reads the library after a change that was refused, or that the page shows already, and puts it on the page. The read
  * goes aside first, so one that fails takes nothing from the page. A page that was left gets nothing.
  *
- * The page never goes back to an older library: a read of the page itself that runs is waited for, and when the page
- * got another library meanwhile, this one is read once more.
+ * The page never goes back to an older library: a read of the page itself that runs is waited for, and when one ended
+ * meanwhile, this one is read once more. A read that failed counts too: the page reads after each change that was
+ * stored, so this library may be older than that change.
  *
  * @param queryClient - The query client of the app.
  * @param onRead - Runs when the library was read and the page does not show it yet, so the caller can make its own
@@ -319,7 +325,7 @@ export const readStoredLibrary = async (
   if (shown?.state.fetchStatus === "fetching") {
     await queryClient.query(options).catch(() => undefined);
   }
-  const before = shown?.state.dataUpdateCount;
+  const readsBefore = endedReads(shown?.state);
   const library = await readLibraryAside(queryClient).catch(async (error: unknown) => {
     await sessionAnsweredAfter(queryClient, error);
     throw error;
@@ -327,7 +333,7 @@ export const readStoredLibrary = async (
   if (shown?.isActive() !== true) {
     return library;
   }
-  if (shown.state.fetchStatus === "fetching" || shown.state.dataUpdateCount !== before) {
+  if (shown.state.fetchStatus === "fetching" || endedReads(shown.state) !== readsBefore) {
     return readStoredLibrary(queryClient, onRead);
   }
   onRead();

@@ -382,3 +382,19 @@ test("a read that is not sent, because the browser says that it has no connectio
   await expect(running).resolves.toMatchObject({ kind: "savedNotRead", item: { version: 2 } });
   expect(client.getQueryData(libraryKey)).toEqual(mockEmptyLibrary);
 });
+
+test("never puts a library on the page that is older than a read of the page that failed", async () => {
+  const { client, readsAgain } = await renderCall();
+  await applyLibraryMock({ library: { late: mockEmptyLibrary } });
+
+  const running = readStoredLibrary(client);
+  await expect.poll(readsAgain).toBe(1);
+  await applyLibraryMock({ library: "NotFound" });
+  await client.refetchQueries({ queryKey: libraryKey, exact: true });
+  await applyLibraryMock({ library: mockFilledLibrary });
+  releaseHeldLibraryRequests();
+
+  await expect(running).resolves.toEqual(mockFilledLibrary);
+  expect(client.getQueryData(libraryKey)).toEqual(mockFilledLibrary);
+  expect(readsAgain()).toBe(3);
+});
