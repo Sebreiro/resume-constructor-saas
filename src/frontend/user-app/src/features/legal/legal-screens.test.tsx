@@ -22,6 +22,33 @@ const [termsCase, privacyCase] = documentCases;
 const sectionNumbers = ["1", "2", "3", "4", "5"] as const;
 
 /**
+ * What the privacy policy says about a Google account: the words that state each fact in each language. They are
+ * the core of a fact and not a whole paragraph, so the rest of a paragraph can change without this list.
+ */
+const googleFacts = [
+  {
+    fact: "the product stores the identifier of the connected Google account",
+    en: "the identifier of your connected Google account",
+    es: "el identificador de tu cuenta de Google conectada",
+  },
+  {
+    fact: "a sign-in with Google sets two short-lived cookies",
+    en: "two more cookies, which last a few minutes",
+    es: "dos cookies más, que duran unos minutos",
+  },
+  {
+    fact: "the product exchanges sign-in data with Google",
+    en: "Google tells us the identifier of your Google account",
+    es: "Google nos dice el identificador de tu cuenta de Google",
+  },
+] as const;
+
+/**
+ * The version name of the privacy policy that states the facts of {@link googleFacts}.
+ */
+const privacyVersionWithGoogle = "2026-12-draft-2";
+
+/**
  * A word with no place to break, longer than a narrow window is wide.
  */
 const longWord = "W".repeat(120);
@@ -107,6 +134,26 @@ test("the terms page shows its title, the draft note and its version", async () 
 
 test("the privacy page shows its title, the draft note and its version", async () => {
   await expectTitleNoteAndVersion(privacyCase);
+});
+
+test("the privacy page says what the product does with a Google account, in both languages", async () => {
+  const { screen, texts } = await renderDocument(privacyCase);
+
+  for (const language of languages) {
+    await setLanguage(language);
+    const title = texts.current.t("privacy.title");
+    await expect.element(screen.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+
+    const paragraphs = partsOf(screen).paragraphs.map((paragraph) => paragraph.textContent);
+    for (const googleFact of googleFacts) {
+      expect(
+        paragraphs.filter((paragraph) => paragraph.includes(googleFact[language])),
+        `${language}: ${googleFact.fact}`,
+      ).toHaveLength(1);
+    }
+    const versionLine = texts.current.t("version", { version: privacyVersionWithGoogle });
+    await expect.element(screen.getByText(versionLine, { exact: true })).toBeVisible();
+  }
 });
 
 test("a document page has five sections", async () => {
