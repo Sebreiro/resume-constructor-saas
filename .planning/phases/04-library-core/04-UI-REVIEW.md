@@ -198,3 +198,24 @@ Under `src/frontend/user-app/src/`:
 
 Context read: `04-UI-SPEC.md`, `03-UI-REVIEW.md`, the notes of the run, and the headings, the results and the fixes of
 the two frontend reviews; of `04-CONTEXT.md` the lines added after the reviews.
+
+## Fixes
+
+- **Major, a result outside the window** — fixed in `27fd5c3`. One function (`answer-in-sight.ts`) serves the form, the
+  delete question and the message of a move. While a form or a question is open, the message of a move does not scroll
+  the page: what is open keeps its place, as the contract decided before.
+- **Major, the cursor of a long bullet** — fixed in `05c54e3`. The form opens through the handle of the field, which
+  scrolls the cursor into the window.
+- **Minor, "Save" above the window after `form.finishFirst` (WebKit)** — fixed in `27fd5c3` with the first one: the
+  message and "Save" come into the window together.
+- **Minor, the heading after a delete far down (WebKit)** — fixed in `ca90c61`. The cause is the browser's own: it
+  scrolls to a focused element only after the running step, and drops that scroll when the page gets shorter in the same
+  step. So the page asks for the scroll itself.
+- **Minor, contrast themes** — fixed in `f1b8b73`. A button has a transparent border, which the system paints, and a
+  pressed "Bold" has a border of 3 px in the color `Highlight`. No size changed. "Link" has no pressed state.
+- **Minor, the box of the page title** — fixed in `f7f80be`.
+- **Minor, the place of the action column** — decided otherwise: the contract follows the code now.
+- **Minor, no focus on a button pressed with the mouse in WebKit** — left: a known limit of that browser.
+- **The three matters of taste** (two rows of buttons at 320 px, three equal headings, the focus after the last of many
+  bullets) — left for the owner's design or as decided in the contract.
+- `d9de6f9` adds a browser test for the cursor, the message of a far press and the heading, in a window of a phone.
