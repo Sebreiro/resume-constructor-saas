@@ -107,7 +107,14 @@ export { requestDefaults } from "./request-defaults";
 export { toRequestDisplayState } from "./request-display-state";
 export type { AbortDisplay, RequestDisplayState } from "./request-display-state";
 export { serviceStatusQueryOptions } from "./service-status-query";
-export { isSessionLostError, markSessionStale, SessionState, sessionQueryOptions } from "./session-query";
+export {
+  askSessionAnew,
+  isSessionLostError,
+  lastSessionOf,
+  markSessionStale,
+  SessionState,
+  sessionQueryOptions,
+} from "./session-query";
 export type { SessionResponseDto } from "./session-query";
 export { askSignInMethodsAgain, signInMethodsQueryOptions } from "./sign-in-methods-query";
 export type { SignInMethodsResponseDto } from "./sign-in-methods-query";

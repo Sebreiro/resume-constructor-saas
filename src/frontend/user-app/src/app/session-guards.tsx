@@ -1,15 +1,16 @@
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, useMatch } from "@tanstack/react-router";
 import { Fragment } from "react";
-import type { ReactNode } from "react";
-import { sessionQueryOptions } from "@/api";
+import type { ComponentType, ReactNode } from "react";
+import { askSessionAnew, sessionQueryOptions } from "@/api";
+import { queryClient } from "./query-client";
 import { safeReturnPath } from "./return-path";
 import { usePageOfAccount } from "./user-data-rule";
 
 /**
  * The props of {@link RequireSession}.
  */
-export interface RequireSessionProps {
+interface RequireSessionProps {
   /** The screen of a page that needs a session. */
   readonly children: ReactNode;
 }
@@ -48,7 +49,7 @@ export interface VisitorOnlyProps {
  * @param props - The screen.
  * @returns The screen, or the move to the sign-in page.
  */
-export const RequireSession = ({ children }: RequireSessionProps) => {
+const RequireSession = ({ children }: RequireSessionProps) => {
   const { data: session } = useQuery(sessionQueryOptions());
   const returnTo = useMatch({ strict: false, select: (match) => match.pathname });
   const pageOfAccount = usePageOfAccount();
@@ -59,6 +60,30 @@ export const RequireSession = ({ children }: RequireSessionProps) => {
     <Fragment key={pageOfAccount}>{children}</Fragment>
   );
 };
+
+/**
+ * Puts a page behind the guard {@link RequireSession}, for the options of its route. It is the one way to do that, so
+ * no page can have the guard without the other half of it: each time the router opens the page, the session is asked
+ * anew, just before the page is drawn for the first time. Another tab may have signed in to another account since the
+ * last answer, so the page reads the new answer and no earlier one, and never shows the data of one account under the
+ * name of another. The title of the page is there at once.
+ *
+ * A change of the fragment or of a search value does not open the page, and neither does a page that is drawn again.
+ * On a first load there is no earlier answer, and the session is asked once.
+ *
+ * @param Page - The page.
+ * @returns The component and the `onEnter` function of the route.
+ */
+export const behindSession = (Page: ComponentType) => ({
+  component: () => (
+    <RequireSession>
+      <Page />
+    </RequireSession>
+  ),
+  onEnter: () => {
+    askSessionAnew(queryClient);
+  },
+});
 
 /**
  * The guard of a page for visitors, the sign-in page and the sign-up page. It reads the app's one session query and
