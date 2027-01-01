@@ -5,7 +5,6 @@ using System.Linq;
 using System.Net.Http;
 using System.Reflection;
 using System.Xml.Linq;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Configuration.EnvironmentVariables;
 using Microsoft.Extensions.Configuration.UserSecrets;
@@ -21,12 +20,12 @@ namespace ResumeConstructor.Core.IntegrationTests.Hosting;
 
 /// <summary>
 /// Proofs of the settings of the host: which defaults every environment gets from <c>appsettings.json</c>, and
-/// which exist in the Development environment only, because they are safe only on a local run. Those settings are
-/// read from the files of the host project without building a host, so nothing starts and no file is made. The
-/// class also proves what every test host gets from the factory: a mail folder of its own, the test values of the
-/// settings and the request header on every client. And it proves the two sides of the real client values of
-/// Google: the host can read them from the user secrets of a machine, and no test host takes a Google value from
-/// the machine it runs on.
+/// which exist in the Development environment only, because they are safe only on a local run. Those settings
+/// are read from the files of the host project without building a host, so nothing starts and no file is made,
+/// and no environment variable of the machine takes part. The class also proves what every test host gets from
+/// the factory: a mail folder of its own, the test values of the settings and the request header on every
+/// client. And it proves the two sides of the real client values of Google: the host can read them from the
+/// user secrets of a machine, and no test host takes a Google value from the machine it runs on.
 /// </summary>
 public sealed class HostSettingsTests
 {
@@ -38,7 +37,7 @@ public sealed class HostSettingsTests
     [Fact]
     public void CreateBuilder_Production_HasNoDefaultForTheLocalOnlySettings()
     {
-        using ConfigurationManager settings = SettingsOf(environment: Environments.Production);
+        using ConfigurationManager settings = HostSettingsFiles.Read(environment: Environments.Production);
 
         foreach (string key in _localOnlyKeys)
         {
@@ -49,11 +48,28 @@ public sealed class HostSettingsTests
         settings.GetSection(key: "MailCatcher").Exists().ShouldBeFalse();
     }
 
+    /// <summary>
+    /// The settings these tests read come from the files alone: no source of them reads the environment
+    /// variables of the process, where a developer may have set a real client value of Google. So no such value
+    /// decides a test or reaches its failure text.
+    /// </summary>
+    /// <param name="environment">The environment whose settings are read.</param>
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public void HostSettingsFiles_AnyEnvironment_ReadNoEnvironmentVariable(string environment)
+    {
+        using ConfigurationManager settings = HostSettingsFiles.Read(environment: environment);
+
+        ((IConfigurationRoot)settings).Providers.OfType<EnvironmentVariablesConfigurationProvider>().ShouldBeEmpty();
+        settings[key: "Google:Provider"].ShouldNotBeNull();
+    }
+
     /// <summary>Outside Development the session cookie is always sent over HTTPS only.</summary>
     [Fact]
     public void CreateBuilder_Production_AlwaysSendsTheCookieOverHttpsOnly()
     {
-        using ConfigurationManager settings = SettingsOf(environment: Environments.Production);
+        using ConfigurationManager settings = HostSettingsFiles.Read(environment: Environments.Production);
 
         settings[key: "Session:CookieSecure"].ShouldBe(expected: "Always");
     }
@@ -65,7 +81,7 @@ public sealed class HostSettingsTests
     [Fact]
     public void CreateBuilder_Production_NamesGoogleAsTheProvider()
     {
-        using ConfigurationManager settings = SettingsOf(environment: Environments.Production);
+        using ConfigurationManager settings = HostSettingsFiles.Read(environment: Environments.Production);
 
         settings[key: "Google:Provider"].ShouldBe(expected: "Google");
         settings[key: "Google:Authority"].ShouldBe(expected: GoogleAuthority);
@@ -84,7 +100,7 @@ public sealed class HostSettingsTests
     [Fact]
     public void CreateBuilder_Development_NamesTheLocalValues()
     {
-        using ConfigurationManager settings = SettingsOf(environment: Environments.Development);
+        using ConfigurationManager settings = HostSettingsFiles.Read(environment: Environments.Development);
 
         settings[key: "App:PublicAddress"].ShouldBe(expected: "http://localhost:5173");
         settings[key: "Session:CookieSecure"].ShouldBe(expected: "SameAsRequest");
@@ -94,7 +110,7 @@ public sealed class HostSettingsTests
         string? folder = settings[key: "MailCatcher:Folder"];
         folder.ShouldNotBeNull();
         folder.ShouldEndWith(expected: LocalMailFolder, caseSensitivity: Case.Sensitive);
-        Path.GetFullPath(path: folder, basePath: RepositoryRoot.PathOf(relativePath: HostProjectPath))
+        Path.GetFullPath(path: folder, basePath: RepositoryRoot.PathOf(relativePath: HostSettingsFiles.HostProjectPath))
                 .ShouldBe(expected: RepositoryRoot.PathOf(relativePath: LocalMailFolder));
         settings[key: "Google:Provider"].ShouldBe(expected: StandInProvider);
         settings[key: "Google:Authority"].ShouldBe(expected: "http://localhost:5080/dev/google-stand-in");
@@ -112,7 +128,7 @@ public sealed class HostSettingsTests
     [InlineData("Production")]
     public void CreateBuilder_AnyEnvironment_HoldsTheAccountDefaults(string environment)
     {
-        using ConfigurationManager settings = SettingsOf(environment: environment);
+        using ConfigurationManager settings = HostSettingsFiles.Read(environment: environment);
 
         ShouldHoldTheAccountRules(settings: settings);
         ShouldHoldTheSessionAndTheDocuments(settings: settings);
@@ -130,7 +146,7 @@ public sealed class HostSettingsTests
     [InlineData("Production")]
     public void CreateBuilder_AnyEnvironment_HoldsTheGoogleLimits(string environment)
     {
-        using ConfigurationManager settings = SettingsOf(environment: environment);
+        using ConfigurationManager settings = HostSettingsFiles.Read(environment: environment);
 
         ShouldHoldTheLimit(settings: settings, limit: "GoogleStart", permitLimit: 20);
         ShouldHoldTheLimit(settings: settings, limit: "GoogleCallback", permitLimit: 20);
@@ -147,7 +163,7 @@ public sealed class HostSettingsTests
     [InlineData("Production")]
     public void CreateBuilder_AnyEnvironment_SignInWindowOutlastsTheLockout(string environment)
     {
-        using ConfigurationManager settings = SettingsOf(environment: environment);
+        using ConfigurationManager settings = HostSettingsFiles.Read(environment: environment);
 
         TimeSpan window = settings.GetValue<TimeSpan>(key: "RateLimits:SignIn:Window");
         TimeSpan lockout = settings.GetValue<TimeSpan>(key: "Account:LockoutDuration");
@@ -249,7 +265,7 @@ public sealed class HostSettingsTests
     public void SettingsFiles_OfTheHost_HoldNoGoogleClientIdOrSecretOutsideDevelopment()
     {
         string[] files = Directory.GetFiles(
-                path: RepositoryRoot.PathOf(relativePath: HostProjectPath),
+                path: RepositoryRoot.PathOf(relativePath: HostSettingsFiles.HostProjectPath),
                 searchPattern: "appsettings*.json");
 
         string?[] names = [.. files.Select(selector: Path.GetFileName)];
@@ -296,8 +312,8 @@ public sealed class HostSettingsTests
         ShouldTakeEveryGoogleValueFromTheFactory(factory: factory);
     }
 
-    private const string HostProjectPath = "src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot";
-    private const string HostProjectFile = HostProjectPath + "/ResumeConstructor.Core.CompositionRoot.csproj";
+    private const string HostProjectFile =
+            HostSettingsFiles.HostProjectPath + "/ResumeConstructor.Core.CompositionRoot.csproj";
     private const string BaseSettingsFile = "appsettings.json";
     private const string DevelopmentSettingsFile = "appsettings.Development.json";
     private const string UserSecretsId = "resume-constructor-core-host";
@@ -339,16 +355,6 @@ public sealed class HostSettingsTests
         "Google:ClientId",
         "Google:ClientSecret",
     ];
-
-    private static ConfigurationManager SettingsOf(string environment)
-    {
-        WebApplicationBuilder builder = WebApplication.CreateBuilder(options: new WebApplicationOptions
-        {
-            EnvironmentName = environment,
-            ContentRootPath = RepositoryRoot.PathOf(relativePath: HostProjectPath),
-        });
-        return builder.Configuration;
-    }
 
     private static void ShouldUseItsMailFolder(ResumeApiFactory factory)
     {

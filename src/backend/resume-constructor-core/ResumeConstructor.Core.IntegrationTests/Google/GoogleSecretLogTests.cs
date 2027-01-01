@@ -240,7 +240,7 @@ public sealed class GoogleSecretLogTests
     public void SettingsFiles_OfTheHost_HoldNoRuleOfALogProvider()
     {
         string[] files = Directory.GetFiles(
-                path: RepositoryRoot.PathOf(relativePath: HostProjectPath),
+                path: RepositoryRoot.PathOf(relativePath: HostSettingsFiles.HostProjectPath),
                 searchPattern: "appsettings*.json");
 
         files.Length.ShouldBeGreaterThan(expected: 1);
@@ -283,9 +283,6 @@ public sealed class GoogleSecretLogTests
     private const string RequestLineCategory = "Microsoft.AspNetCore.Hosting.Diagnostics";
     private const string RequestLogCategory = "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware";
     private const string ProductNamespace = "ResumeConstructor.";
-    private const string HostProjectPath =
-            "src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot";
-
     private const string ClientSecretSetting = "Google:ClientSecret";
 
     private static readonly string[] _levelSettings =

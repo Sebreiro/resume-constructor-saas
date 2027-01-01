@@ -80,9 +80,11 @@ The project file also copies the shared banned-API list, `build/BannedSymbols.tx
   (`CapturedLogs`), the capture of the secrecy tests, which keeps every entry whole at every level
   (`EveryLogEntry`, with its entry `LoggedEntry` and the value that no entry may hold, `LoggedSecret`), the
   test-only route that throws (`ThrowingRoute`), the test-only middleware that gives a request a client address
-  (`ClientAddress`), the repository root (`RepositoryRoot`) and the helpers of the account tests,
-  `TestAccounts`, `CaughtMail`, `MailLink`, `TestClock` and `ScriptedMailSender`.
-  [Account tests](../../../docs/testing.md#account-tests) says how each is used.
+  (`ClientAddress`), the repository root (`RepositoryRoot`), the settings files of the host without the
+  environment variables of the machine (`HostSettingsFiles`), the login port that runs a step of a test inside a
+  use case (`HookedLoginStore` with `LoginStoreHooks`) and the helpers of the account tests, `TestAccounts`,
+  `CaughtMail`, `MailLink`, `TestClock` and `ScriptedMailSender`. [Account
+  tests](../../../docs/testing.md#account-tests) says how each is used.
 - Every host of a `ResumeApiFactory` gets the test values of the settings, in every environment: a public
   address, the local mail catcher with a sender and the mail folder of the factory, a low password hash iteration
   count, no wait between two e-mails to one account, a mail poll time of one hour and rate limits that no test
@@ -110,7 +112,8 @@ The project file also copies the shared banned-API list, `build/BannedSymbols.tx
 - Test methods are named `Method_State_Expected`, in exactly three parts.
 - Assertions use Shouldly; `Xunit.Assert` is banned.
 - Settings reach a host only through `UseSetting`. A test never changes the environment variables of the test
-  process.
+  process, and a test of the settings files reads them with `HostSettingsFiles`, so a real client value that a
+  developer set on the machine neither fails it nor reaches its failure text.
 - Never enable xUnit's `ParallelMode.All`.
 - Its run must cover at least 90% of the lines and 80% of the branches of the product assemblies.
 - Every rule in [code style](../../../docs/code-style.md) and [testing](../../../docs/testing.md) applies.
