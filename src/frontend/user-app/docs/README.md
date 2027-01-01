@@ -143,11 +143,27 @@ imports only that file.
     the link before it, and the page starts anew with it. The reset-password page and the verification page use
     it.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.
-- `src/shared/ui/`: the shared controls: the buttons (`Button`, `PrimaryButton`), the form fields (`TextField`,
-  `PasswordField` with "Show password", `CheckboxField`), the message of a form (`FormMessage`), the link
-  (`TextLink`) and the title of a page (`PageTitle`, which the focus rule of the shell moves focus to). The error
-  line of a field is one part inside the module (`field-error-line.tsx`), so the text field and the checkbox field
-  follow the same alert rule: the line is an alert only when the screen passes an alert key.
+- `src/shared/ui/`: the shared controls: the buttons (`Button`, which is red with `variant="danger"` for a deletion,
+  and `PrimaryButton`), the form fields (`TextField`, `PasswordField` with "Show password", `SelectField`,
+  `CheckboxField`), the message of a form (`FormMessage`), the link (`TextLink`), the text that only a screen reader
+  reads (`ScreenReaderText`) and the title of a page (`PageTitle`, which the focus rule of the shell moves focus to).
+  Two parts stay inside the module. The frame of a field (`field-frame.tsx`) is the label, the error line and the hint
+  line around the control of the text field and of the select field. The error line (`field-error-line.tsx`) is one
+  part, so these fields and the checkbox field follow the same alert rule: the line is an alert only when the screen
+  passes an alert key.
+- `src/shared/formatted-text/`: a text with bold words and links, as a list of runs. It is the only module that
+  imports the packages of the editor. Record
+  [0004](decisions/0004-formatted-text.md) says why.
+  - `formatted-text.tsx` shows the runs (`FormattedText`), with a link only for an address that passes the check of
+    `safe-link.ts`.
+  - `formatted-text-field.tsx` is the field of a form (`FormattedTextField`): the label, the error line and the hint
+    line. It loads the code of the editor, which is a file of its own, and a page calls `loadFormattedTextEditor`
+    before it shows a form, so the field is there at once.
+  - `formatted-text-editor.tsx` holds the buttons "Bold" and "Link" around the area (`bare-editor.tsx`), and
+    `link-part.tsx` the part in which the address of a link is typed. A form calls `settleLink` of the field before it
+    checks its fields for a save, so a typed address is not lost.
+  - `canonical-runs.ts` gives the one form of a text, which tells whether a text was changed, and `run-document.ts`
+    turns runs into a document of the editor and back.
 - `src/shared/forms/`: the parts every form and every block that loads its data share. They name no feature and hold
   no text of one: a feature passes its fields and its texts as arguments, as a finished text or as a function from a
   code to one. The parts keep codes only and read a text at every render, so a shown message follows a language
@@ -173,7 +189,8 @@ imports only that file.
   shares: the kinds of a failed request and the check of a running request.
 - `src/shared/i18n/`: the interface texts. It holds the translation files
   (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
-  module that imports the translation library.
+  module that imports the translation library. The namespace `common` holds the texts of every screen and of the
+  header. The namespace `library` holds the texts of the library and of the formatted text field.
 - `src/shared/legal/`: the version names of the two documents, the terms and the privacy policy. The document pages
   show them and the sign-up request carries them. They equal the version names in the settings file of the backend
   host, which `tooling/document-versions.test.ts` checks.
@@ -403,3 +420,6 @@ Each record states its context, the decision and its consequences.
 - [0003 Interface translations](decisions/0003-interface-translations.md): `i18next` with `react-i18next` behind the
   one module `src/shared/i18n/`, bundled JSON files with keys typed from English, and the language saved in the
   browser and kept out of the address.
+- [0004 Formatted text](decisions/0004-formatted-text.md): bold words and links as a list of runs and not as HTML or
+  Markdown, an editor on Tiptap with a closed schema behind the one module `src/shared/formatted-text/`, and no raw
+  HTML in the app.
