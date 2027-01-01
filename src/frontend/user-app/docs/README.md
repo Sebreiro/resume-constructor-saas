@@ -199,8 +199,8 @@ imports only that file.
   e-mails to one account, high rate limits and a stamp check interval of one second, so a password reset and a
   change of the ways in end the session of another browser within the test. These values are fit only for a test
   and are set only in `playwright.config.ts`, as environment variables of the backend the run starts, never in a
-  settings file of the backend. `caught-mail.ts` reads the e-mails the backend caught: `waitForMail` waits for the newest e-mail for an
-  address and `linkOf` gives the link in it.
+  settings file of the backend. `caught-mail.ts` reads the e-mails the backend caught: `waitForMail` waits for the
+  newest e-mail for an address and `linkOf` gives the link in it.
   - `account.ts` holds the steps the account tests share: a new address under `example.test` (`newAddress`), the
     sign-up form (`fillSignUpForm`, `signUp`), the link of a caught e-mail opened in the page (`openMailLink`), the
     sign-in form (`submitSignInForm`, `sendSignInForm`, `signIn`), sign-out from the header (`signOut`), the
