@@ -208,6 +208,30 @@ internal static class RouteSamples
             Action = ChangeAction.JobsReordered,
             Body = ids => LibraryCalls.OrderBody(ids: [ids[SecondJobId], ids[JobId]]),
         },
+        new RouteSample(method: HttpMethod.Post, pattern: ApiRoutes.LibraryRoleBullets)
+        {
+            Ids = [RoleId],
+            Action = ChangeAction.BulletAdded,
+            Body = _ => LibraryCalls.AddBulletBody(runs: LibraryCalls.Run(text: "Added it")),
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryBullet)
+        {
+            Ids = [BulletId],
+            Action = ChangeAction.BulletEdited,
+            Body = _ => LibraryCalls.EditBulletBody(version: 1, runs: LibraryCalls.Run(text: "Changed it")),
+        },
+        new RouteSample(method: HttpMethod.Delete, pattern: ApiRoutes.LibraryBullet)
+        {
+            Ids = [BulletId],
+            Action = ChangeAction.BulletDeleted,
+            Query = SeenVersion,
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryRoleBulletsOrder)
+        {
+            Ids = [RoleId, BulletId, SecondBulletId],
+            Action = ChangeAction.BulletsReordered,
+            Body = ids => LibraryCalls.OrderBody(ids: [ids[SecondBulletId], ids[BulletId]]),
+        },
     ];
 
     private static bool IsOf(RouteSample sample, string route)
