@@ -15,7 +15,10 @@ import type { LinkPartHandle, LinkTarget } from "./link-part";
  * What a form can ask of the field of a formatted text.
  */
 export interface FormattedTextHandle {
-  /** Moves keyboard focus to the area, with the selection it had, and shows the area. */
+  /**
+   * Moves keyboard focus to the area, with the selection it had. An area that is not whole in the window comes to its
+   * middle, as a browser does with a field. Of an area higher than the window the part with the cursor is shown.
+   */
   readonly focus: () => void;
 
   /**
@@ -183,8 +186,15 @@ const EditorParts = ({ editor, area, field: { hintId, onLinkTyped, areaRef, ref 
   useImperativeHandle<AreaElement, AreaElement>(areaRef, () => (editor.isDestroyed ? null : editor.view.dom), [editor]);
   useImperativeHandle(ref, () => ({
     focus: () => {
+      if (editor.isDestroyed) {
+        return;
+      }
+      const { top, bottom } = editor.view.dom.getBoundingClientRect();
       editor.view.focus();
-      editor.view.dom.scrollIntoView({ block: "nearest" });
+      if (top < 0 || bottom > window.innerHeight) {
+        editor.view.dom.scrollIntoView({ block: "center" });
+      }
+      editor.commands.scrollIntoView();
     },
     settleLink: () => linkPartRef.current?.settle() ?? true,
   }));
