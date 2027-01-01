@@ -67,4 +67,16 @@ public static class ApiRoutes
     /// followed by this route.
     /// </summary>
     public const string AccountGoogleCallback = "/api/account/google/callback";
+
+    /// <summary>
+    /// The route of the endpoint that tells whose sign-up with Google is pending in the browser that asks: the
+    /// e-mail address Google reported, or that there is none.
+    /// </summary>
+    public const string AccountGooglePendingSignUp = "/api/account/google/pending-sign-up";
+
+    /// <summary>
+    /// The route of the endpoint that finishes a sign-up with Google: it makes the account when the visitor
+    /// accepts the terms of service and the privacy policy.
+    /// </summary>
+    public const string AccountGoogleSignUp = "/api/account/google/sign-up";
 }

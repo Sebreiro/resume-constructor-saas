@@ -22,6 +22,10 @@ import type {
 
 import type { ForgotPasswordRequestDto } from "../../model/forgot-password-request-dto.zod";
 
+import { GooglePendingSignUpResponseDto } from "../../model/google-pending-sign-up-response-dto.zod";
+
+import type { GoogleSignUpRequestDto } from "../../model/google-sign-up-request-dto.zod";
+
 import type { GoogleStartRequestDto } from "../../model/google-start-request-dto.zod";
 
 import { GoogleStartResponseDto } from "../../model/google-start-response-dto.zod";
@@ -816,4 +820,191 @@ export const useGoogleStart = <TError = ProblemDetails, TContext = unknown>(
   queryClient?: QueryClient,
 ): UseMutationResult<Awaited<ReturnType<typeof googleStart>>, TError, GoogleStartMutationVariables, TContext> => {
   return useMutation(getGoogleStartMutationOptions(options), queryClient);
+};
+export const getGetGooglePendingSignUpUrl = () => {
+  return `/api/account/google/pending-sign-up`;
+};
+
+export const getGooglePendingSignUp = async (
+  options?: Parameters<typeof httpClient>[1],
+): Promise<GooglePendingSignUpResponseDto> => {
+  return httpClient<GooglePendingSignUpResponseDto>(getGetGooglePendingSignUpUrl(), {
+    ...options,
+    method: "GET",
+
+    schema: GooglePendingSignUpResponseDto,
+  });
+};
+
+export const getGetGooglePendingSignUpQueryKey = () => {
+  return [`/api/account/google/pending-sign-up`] as const;
+};
+
+export const getGetGooglePendingSignUpQueryOptions = <
+  TData = Awaited<ReturnType<typeof getGooglePendingSignUp>>,
+  TError = ProblemDetails,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getGooglePendingSignUp>>, TError, TData>>;
+  request?: SecondParameter<typeof httpClient>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetGooglePendingSignUpQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getGooglePendingSignUp>>> = ({ signal }) =>
+    getGooglePendingSignUp({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getGooglePendingSignUp>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetGooglePendingSignUpQueryResult = NonNullable<Awaited<ReturnType<typeof getGooglePendingSignUp>>>;
+export type GetGooglePendingSignUpQueryError = ProblemDetails;
+
+export function useGetGooglePendingSignUp<
+  TData = Awaited<ReturnType<typeof getGooglePendingSignUp>>,
+  TError = ProblemDetails,
+>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getGooglePendingSignUp>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGooglePendingSignUp>>,
+          TError,
+          Awaited<ReturnType<typeof getGooglePendingSignUp>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetGooglePendingSignUp<
+  TData = Awaited<ReturnType<typeof getGooglePendingSignUp>>,
+  TError = ProblemDetails,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getGooglePendingSignUp>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getGooglePendingSignUp>>,
+          TError,
+          Awaited<ReturnType<typeof getGooglePendingSignUp>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetGooglePendingSignUp<
+  TData = Awaited<ReturnType<typeof getGooglePendingSignUp>>,
+  TError = ProblemDetails,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getGooglePendingSignUp>>, TError, TData>>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+export function useGetGooglePendingSignUp<
+  TData = Awaited<ReturnType<typeof getGooglePendingSignUp>>,
+  TError = ProblemDetails,
+>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getGooglePendingSignUp>>, TError, TData>>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetGooglePendingSignUpQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getGoogleSignUpUrl = () => {
+  return `/api/account/google/sign-up`;
+};
+
+export const googleSignUp = async (
+  googleSignUpRequestDto: GoogleSignUpRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<void>(getGoogleSignUpUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(googleSignUpRequestDto),
+  });
+};
+
+export const getGoogleSignUpMutationKey = () => ["googleSignUp"] as const;
+
+export const getGoogleSignUpMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof googleSignUp>>,
+    TError,
+    GoogleSignUpMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof googleSignUp>>, TError, GoogleSignUpMutationVariables, TContext> => {
+  const mutationKey = getGoogleSignUpMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof googleSignUp>>, GoogleSignUpMutationVariables> = (
+    props,
+  ) => {
+    const { data } = props ?? {};
+
+    return googleSignUp(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GoogleSignUpMutationResult = NonNullable<Awaited<ReturnType<typeof googleSignUp>>>;
+export type GoogleSignUpMutationBody = GoogleSignUpRequestDto;
+export type GoogleSignUpMutationError = ProblemDetails;
+export type GoogleSignUpMutationVariables = { data: GoogleSignUpRequestDto };
+
+export const useGoogleSignUp = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof googleSignUp>>,
+      TError,
+      GoogleSignUpMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof googleSignUp>>, TError, GoogleSignUpMutationVariables, TContext> => {
+  return useMutation(getGoogleSignUpMutationOptions(options), queryClient);
 };

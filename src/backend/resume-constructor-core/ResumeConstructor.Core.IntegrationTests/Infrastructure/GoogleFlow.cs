@@ -180,6 +180,66 @@ internal static class GoogleFlow
     }
 
     /// <summary>
+    /// Takes a browser to the page that finishes a sign-up with Google: the start, the form of the page of the
+    /// stand-in with the button continue, and the callback, which has to send the browser to that page and to
+    /// give it the cookie of a pending sign-up. The address must be one no verified account holds, and the
+    /// Google account one no account is linked to. A client of <see cref="CreateClient"/> keeps the cookie.
+    /// </summary>
+    /// <param name="client">A client of <see cref="CreateClient"/>.</param>
+    /// <param name="email">The e-mail address typed into the page of the stand-in.</param>
+    /// <param name="subject">The subject of the Google account, or nothing to let the stand-in derive one.</param>
+    /// <returns>A task that completes when the browser holds the cookie of a pending sign-up.</returns>
+    internal static async Task ReachConsentPageAsync(HttpClient client, string email, string? subject = null)
+    {
+        using HttpResponseMessage answer = await SignInAsync(client: client, email: email, subject: subject);
+
+        LocationOf(response: answer).ShouldBe(expected: SignUpPage);
+        Sets(response: answer, name: PendingSignUpCookie).ShouldBeTrue();
+    }
+
+    /// <summary>
+    /// Makes the body of the route that finishes a sign-up with Google: the acceptance of the two documents,
+    /// their version names and the language. Without arguments it is a body the product accepts: the
+    /// acceptance, <see cref="TestAccounts.DocumentVersion"/> for the terms of service,
+    /// <see cref="TestAccounts.PrivacyVersion"/> for the privacy policy and <see cref="TestAccounts.Language"/>.
+    /// </summary>
+    /// <param name="acceptsDocuments">Whether the visitor accepts the two documents.</param>
+    /// <param name="termsVersion">The version name of the terms of service the visitor saw.</param>
+    /// <param name="privacyVersion">The version name of the privacy policy the visitor saw.</param>
+    /// <param name="language">The code of the language the visitor uses the app in.</param>
+    /// <returns>The body of the request.</returns>
+    internal static JsonObject SignUpBody(
+            bool acceptsDocuments = true,
+            string termsVersion = TestAccounts.DocumentVersion,
+            string privacyVersion = TestAccounts.PrivacyVersion,
+            string language = TestAccounts.Language)
+    {
+        return new JsonObject
+        {
+            [AcceptsDocumentsMember] = acceptsDocuments,
+            [TermsVersionMember] = termsVersion,
+            [PrivacyVersionMember] = privacyVersion,
+            [LanguageMember] = language,
+        };
+    }
+
+    /// <summary>
+    /// Finishes a sign-up with Google as the page of the app does: it posts a body to the route that makes the
+    /// account, with the cookies the client keeps. Without a body it posts the one of <see cref="SignUpBody"/>
+    /// that the product accepts.
+    /// </summary>
+    /// <param name="client">A client of the host under test.</param>
+    /// <param name="body">The body of the request, or nothing for a body the product accepts.</param>
+    /// <returns>A task whose result is the answer of the route, which the test disposes.</returns>
+    internal static async Task<HttpResponseMessage> AcceptAsync(HttpClient client, JsonObject? body = null)
+    {
+        return await client.PostAsJsonAsync(
+                requestUri: ApiRoutes.AccountGoogleSignUp,
+                value: body ?? SignUpBody(),
+                cancellationToken: TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
     /// Requests the callback as a browser does that an identity provider sent there: the path and the query of
     /// the given address, at the host under test, with the cookies the client keeps.
     /// </summary>
@@ -329,6 +389,10 @@ internal static class GoogleFlow
     }
 
     private const string AddressMember = "address";
+    private const string AcceptsDocumentsMember = "acceptsDocuments";
+    private const string TermsVersionMember = "termsVersion";
+    private const string PrivacyVersionMember = "privacyVersion";
+    private const string LanguageMember = "language";
     private const string StateMember = "state";
     private const string EmailMember = "email";
     private const string SignedIn = "SignedIn";

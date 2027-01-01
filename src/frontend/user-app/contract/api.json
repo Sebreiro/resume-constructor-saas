@@ -526,6 +526,95 @@
           }
         }
       }
+    },
+    "/api/account/google/pending-sign-up": {
+      "get": {
+        "tags": ["account"],
+        "operationId": "getGooglePendingSignUp",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GooglePendingSignUpResponseDto"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/account/google/sign-up": {
+      "post": {
+        "tags": ["account"],
+        "operationId": "googleSignUp",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleSignUpRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -559,9 +648,43 @@
           }
         }
       },
+      "GooglePendingSignUpResponseDto": {
+        "required": ["state"],
+        "type": "object",
+        "properties": {
+          "state": {
+            "$ref": "#/components/schemas/GooglePendingSignUpState"
+          },
+          "email": {
+            "type": ["null", "string"]
+          }
+        }
+      },
+      "GooglePendingSignUpState": {
+        "enum": ["Pending", "None"],
+        "type": "string"
+      },
       "GooglePurpose": {
         "enum": ["SignIn"],
         "type": "string"
+      },
+      "GoogleSignUpRequestDto": {
+        "required": ["acceptsDocuments", "termsVersion", "privacyVersion", "language"],
+        "type": "object",
+        "properties": {
+          "acceptsDocuments": {
+            "type": "boolean"
+          },
+          "termsVersion": {
+            "type": "string"
+          },
+          "privacyVersion": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          }
+        }
       },
       "GoogleStartRequestDto": {
         "required": ["purpose"],
