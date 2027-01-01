@@ -73,7 +73,18 @@ public sealed class UserLibrary
     /// <returns>That the profile has the values, or why it has not.</returns>
     public LibraryChangeResult SaveProfile(int? version, ProfileValues values)
     {
-        return Refuse(outcome: LibraryChangeOutcome.Unknown);
+        if (version != Profile?.Version)
+        {
+            return Refuse(outcome: LibraryChangeOutcome.VersionChanged);
+        }
+
+        if (Profile is not null)
+        {
+            return Done(hasChanged: Profile.Edit(values: values), item: null);
+        }
+
+        Profile = new Profile(accountId: AccountId, values: values);
+        return Done(hasChanged: true, item: null);
     }
 
     /// <summary>Adds a contact at the end of the contacts.</summary>
@@ -82,7 +93,9 @@ public sealed class UserLibrary
     /// <returns>The contact, or why it was not added.</returns>
     public LibraryChangeResult AddContact(ItemSeed seed, ContactValues values)
     {
-        return Refuse(outcome: LibraryChangeOutcome.Unknown);
+        return AddTo(
+                parentId: null,
+                make: position => new Contact(seed: seed, accountId: AccountId, position: position, values: values));
     }
 
     /// <summary>Adds a job with its first role at the end of the jobs.</summary>
@@ -135,7 +148,11 @@ public sealed class UserLibrary
     /// <returns>The bullet, or why it was not added.</returns>
     public LibraryChangeResult AddBullet(Guid roleId, ItemSeed seed, FormattedText text)
     {
-        return Refuse(outcome: LibraryChangeOutcome.Unknown);
+        return _list.Find<Role>(id: roleId) is Role role
+                ? AddTo(
+                        parentId: roleId,
+                        make: position => new Bullet(seed: seed, role: role, position: position, text: text))
+                : Refuse(outcome: LibraryChangeOutcome.NotFound);
     }
 
     /// <summary>Gives a contact other values.</summary>
@@ -145,7 +162,7 @@ public sealed class UserLibrary
     /// <returns>The contact, or why it was not changed.</returns>
     public LibraryChangeResult EditContact(Guid id, int version, ContactValues values)
     {
-        return Refuse(outcome: LibraryChangeOutcome.Unknown);
+        return Edit<Contact>(id: id, version: version, edit: contact => contact.Edit(values: values));
     }
 
     /// <summary>Gives a job other values.</summary>
@@ -175,7 +192,7 @@ public sealed class UserLibrary
     /// <returns>The bullet, or why it was not changed.</returns>
     public LibraryChangeResult EditBullet(Guid id, int version, FormattedText text)
     {
-        return Refuse(outcome: LibraryChangeOutcome.Unknown);
+        return Edit<Bullet>(id: id, version: version, edit: bullet => bullet.Edit(text: text));
     }
 
     /// <summary>

@@ -15,9 +15,17 @@ public sealed class ProfileValues
     /// <returns>The values, or every rule they broke.</returns>
     public static Checked<ProfileValues> Check(string? fullName, string? location)
     {
-        return new Checked<ProfileValues>(values: new ProfileValues(
-                fullName: fullName ?? string.Empty,
-                location: location));
+        var reader = new ValueReader();
+        var values = new ProfileValues(
+                fullName: reader.ReadRequired(
+                        field: LibraryField.FullName,
+                        value: fullName,
+                        limit: LibraryLimits.MaxNameLength),
+                location: reader.ReadOptional(
+                        field: LibraryField.Location,
+                        value: location,
+                        limit: LibraryLimits.MaxNameLength));
+        return reader.Answer(values: values);
     }
 
     private ProfileValues(string fullName, string? location)
