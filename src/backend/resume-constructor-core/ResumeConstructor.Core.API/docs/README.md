@@ -233,6 +233,10 @@ that browser, and `GoogleCookies` in `Account/` is the one class that writes, re
   request carries. A request without the cookie, a value that was changed or made by a client and a cookie that
   is too old all read as none, and no read throws. A second start of the same browser replaces the cookie, so
   the earlier sign-in of that browser has ended.
+- **A callback with a wrong state ends the trip that is running**, because the cookie is deleted before the
+  state values are compared. So a visitor who starts in two tabs and finishes the first one gets `failed` in
+  both, and a link on another site to the callback with any state ends a sign-in or a connect that is under way.
+  This is accepted: nothing is opened and nothing is linked, and the visitor starts again.
 - **The return path** is kept as the app gave it when it has at most 512 characters
   (`GoogleStartEndpoint.MaxReturnToLength`) and takes at most 2000 bytes in the payload
   (`GoogleStartEndpoint.MaxReturnToBytes`), and is not kept otherwise. The second limit is for a path with many

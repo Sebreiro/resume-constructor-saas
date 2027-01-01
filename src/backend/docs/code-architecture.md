@@ -378,6 +378,13 @@ why the session is built this way.
   check. An answer that changes nothing sets no cookie and ends no session. `WayInStampTests` prove it on a
   test clock, for the two routes that add and remove a password. A new route that changes a way in answers
   through `WayInAnswers`. A review item.
+- Two requests of one browser at the same moment are the accepted exception to "the browser that made the change
+  stays signed in". A request that is due for a stamp check can find the earlier stamp current and renew the
+  cookie while the other request changes a way in. When the renewed cookie arrives last, the browser keeps the
+  earlier stamp: it is refused at its next change of a way in, signed out at its next stamp check at the latest,
+  and the user signs in again. Of two changes at the same moment, the second can find the stamp of its session
+  outdated by the first, which ends the session in the same way. Nobody gains access by it, and the change that
+  was made stays. A review item.
 - A host outside the Development environment refuses to start when `Session:CookieSecure` is not `Always`, and
   the error names the setting. So no such host issues a session cookie that a browser would send over plain
   HTTP. Only the Development settings file lets the cookie follow the request, because the local run is on
