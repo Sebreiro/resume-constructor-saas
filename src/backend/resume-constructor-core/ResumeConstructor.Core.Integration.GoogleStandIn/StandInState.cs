@@ -11,28 +11,29 @@ namespace ResumeConstructor.Core.Integration.GoogleStandIn;
 
 /// <summary>
 /// What the stand-in keeps in memory, one for the whole host: the RSA key that signs its ID tokens, the id of
-/// that key, and the codes it gave out. The key is made when the state is first used and lives as long as the
-/// host, so every start has a new key. A code is kept with what its token needs and is removed when it is read,
-/// so it is answered once, and it is good for 60 seconds on the clock of the host. Codes that nobody read are
-/// dropped when a new one is made after their lifetime. Nothing is written to a disk, and two hosts of one
-/// process share nothing.
+/// that key, the codes it gave out, and the switches a test turns on to make it misbehave. The key is made when
+/// the state is first used and lives as long as the host, so every start has a new key. A second key, which the
+/// keys route never serves, is made only when a test asks for a token that is signed by it. A code is kept with
+/// what its token needs and is removed when it is read, so it is answered once, and it is good for 60 seconds on
+/// the clock of the host. Codes that nobody read are dropped when a new one is made after their lifetime.
+/// Nothing is written to a disk, and two hosts of one process share nothing.
 /// </summary>
 internal sealed class StandInState : IDisposable
 {
     /// <summary>Initializes a new instance of the <see cref="StandInState"/> class with a new signing key.</summary>
     public StandInState()
     {
-        _key = RSA.Create(keySizeInBits: KeyBits);
-        RSAParameters parameters = _key.ExportParameters(includePrivateParameters: false);
-        Modulus = parameters.Modulus ?? [];
-        Exponent = parameters.Exponent ?? [];
-        KeyId = NewRandomText(byteCount: KeyIdBytes);
+        _published = NewKey();
+        _unpublished = new Lazy<SigningKey>(valueFactory: NewKey);
     }
 
-    /// <summary>Releases the signing key.</summary>
+    /// <summary>Releases every key the state made.</summary>
     public void Dispose()
     {
-        _key.Dispose();
+        foreach (SigningKey key in _keys.Values)
+        {
+            key.Dispose();
+        }
     }
 
     /// <summary>
@@ -42,26 +43,46 @@ internal sealed class StandInState : IDisposable
     internal StandInSwitches Switches { get; } = new();
 
     /// <summary>Gets the id of the signing key, a random value made with the key.</summary>
-    internal string KeyId { get; }
+    internal string KeyId
+    {
+        get { return _published.KeyId; }
+    }
 
     /// <summary>Gets the modulus of the public half of the signing key, as big-endian bytes.</summary>
-    internal ReadOnlyMemory<byte> Modulus { get; }
+    internal ReadOnlyMemory<byte> Modulus
+    {
+        get { return _published.Modulus; }
+    }
 
     /// <summary>Gets the exponent of the public half of the signing key, as big-endian bytes.</summary>
-    internal ReadOnlyMemory<byte> Exponent { get; }
-
-    /// <summary>Signs data with the key of the stand-in: RSA with PKCS#1 v1.5 padding over SHA-256.</summary>
-    /// <param name="data">The bytes to sign.</param>
-    /// <returns>The signature.</returns>
-    internal byte[] Sign(byte[] data)
+    internal ReadOnlyMemory<byte> Exponent
     {
-        lock (_signing)
-        {
-            return _key.SignData(
-                    data: data,
-                    hashAlgorithm: HashAlgorithmName.SHA256,
-                    padding: RSASignaturePadding.Pkcs1);
-        }
+        get { return _published.Exponent; }
+    }
+
+    /// <summary>
+    /// Gets the id of the second key of the state, which the keys route never serves. The key is made when its
+    /// id is first read, so a host whose tests never ask for it makes one key only.
+    /// </summary>
+    internal string UnpublishedKeyId
+    {
+        get { return _unpublished.Value.KeyId; }
+    }
+
+    /// <summary>
+    /// Signs data with one key of the state, named by its id: RSA with PKCS#1 v1.5 padding over SHA-256. The
+    /// caller reads the id first and writes it into what it signs, so a token is always signed by the key its
+    /// header names.
+    /// </summary>
+    /// <param name="data">The bytes to sign.</param>
+    /// <param name="keyId">The id of the key to sign with, one the state gave out.</param>
+    /// <returns>The signature.</returns>
+    /// <exception cref="InvalidOperationException">The state made no key with this id.</exception>
+    internal byte[] Sign(byte[] data, string keyId)
+    {
+        return _keys.TryGetValue(key: keyId, value: out SigningKey? key)
+                ? key.Sign(data: data)
+                : throw new InvalidOperationException(message: UnknownKey);
     }
 
     /// <summary>Makes a new code and keeps it with what the token of the code needs.</summary>
@@ -121,15 +142,67 @@ internal sealed class StandInState : IDisposable
     private const int KeyIdBytes = 16;
     private const int CodeBytes = 32;
 
+    private const string UnknownKey = "The state of the Google stand-in made no key with this id.";
+
     private static readonly TimeSpan _codeLifetime = TimeSpan.FromSeconds(seconds: 60);
 
-    private readonly RSA _key;
-    private readonly Lock _signing = new();
+    private readonly ConcurrentDictionary<string, SigningKey> _keys = new(comparer: StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Grant> _grants = new(comparer: StringComparer.Ordinal);
+    private readonly SigningKey _published;
+    private readonly Lazy<SigningKey> _unpublished;
 
     private static string NewRandomText(int byteCount)
     {
         return Base64Url.EncodeToString(source: RandomNumberGenerator.GetBytes(count: byteCount));
+    }
+
+    /// <summary>Makes a key with a new id and keeps it, so that it can sign and is released with the state.</summary>
+    private SigningKey NewKey()
+    {
+        var key = new SigningKey();
+        _keys[key.KeyId] = key;
+        return key;
+    }
+
+    /// <summary>
+    /// One RSA key of the stand-in with its random id and the public half that a keys document holds. One
+    /// signature is made at a time.
+    /// </summary>
+    private sealed class SigningKey : IDisposable
+    {
+        public void Dispose()
+        {
+            _key.Dispose();
+        }
+
+        internal SigningKey()
+        {
+            _key = RSA.Create(keySizeInBits: KeyBits);
+            RSAParameters parameters = _key.ExportParameters(includePrivateParameters: false);
+            Modulus = parameters.Modulus ?? [];
+            Exponent = parameters.Exponent ?? [];
+            KeyId = NewRandomText(byteCount: KeyIdBytes);
+        }
+
+        internal string KeyId { get; }
+
+        internal ReadOnlyMemory<byte> Modulus { get; }
+
+        internal ReadOnlyMemory<byte> Exponent { get; }
+
+        internal byte[] Sign(byte[] data)
+        {
+            lock (_signing)
+            {
+                return _key.SignData(
+                        data: data,
+                        hashAlgorithm: HashAlgorithmName.SHA256,
+                        padding: RSASignaturePadding.Pkcs1);
+            }
+        }
+
+        private readonly RSA _key;
+        private readonly Lock _signing = new();
     }
 
     private sealed class Grant

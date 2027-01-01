@@ -204,9 +204,10 @@ public sealed class ClientRefusalTests
 
     /// <summary>
     /// Every refusal writes one warning of the adapter, which names the type of the exception that ended the
-    /// check and nothing else. The host writes every level, and no entry of its whole log, from its start to
-    /// the refusal, holds the code, the verifier, a nonce, the state value, the subject, the address, the client
-    /// secret, the access token or a part of the ID token.
+    /// check and nothing else. The host writes every level of every category but the request line of the
+    /// framework, which stays where the settings file of the host holds it. No entry of its whole log, from its
+    /// start to the refusal, holds the code, the verifier, a nonce, the state value, the subject, the address,
+    /// the client secret, the access token or a part of the ID token.
     /// </summary>
     /// <param name="switchName">The name of the switch that makes the stand-in break one rule.</param>
     /// <param name="exceptionType">The full name of the type of the exception the warning names.</param>
@@ -296,8 +297,8 @@ public sealed class ClientRefusalTests
     /// the action continue the code too. The host writes every level of every category but one, and no entry of
     /// its whole log holds the code, a state value or the nonce. The one category is the request line of the
     /// framework, <c>Microsoft.AspNetCore.Hosting.Diagnostics</c>: it writes the whole query of every request at
-    /// <c>Information</c>, so the settings file of the host holds it at <c>Warning</c>, and this host keeps it
-    /// there.
+    /// <c>Information</c>, also the query of the page with its state value, so the settings file of the host
+    /// holds it at <c>Warning</c>, and this host keeps it there.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]

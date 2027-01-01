@@ -43,7 +43,9 @@ internal static class StandInTokenEndpoint
     /// client id or a client secret that is not the configured one answers 401 with <c>invalid_client</c>; a
     /// grant type other than <c>authorization_code</c> answers 400 with <c>unsupported_grant_type</c>; and a
     /// code that is unknown, used or older than its lifetime, another redirect address, or a verifier whose
-    /// S256 hash is not the challenge of the code answers 400 with <c>invalid_grant</c>.
+    /// S256 hash is not the challenge of the code answers 400 with <c>invalid_grant</c>. The switches of the
+    /// state, which a test turns on through the services of its host, are handed to the signer and change the ID
+    /// token only; nothing of the request is read as a switch, and the refusals stay as they are.
     /// </summary>
     /// <param name="request">The request, whose body is the form of the client.</param>
     /// <param name="options">The settings of the stand-in, which hold the client id and the client secret.</param>
@@ -86,9 +88,10 @@ internal static class StandInTokenEndpoint
             return Error(statusCode: StatusCodes.Status400BadRequest, error: UnsupportedGrantType);
         }
 
+        StandInSwitches switches = state.Switches;
         return claims is null
                 ? Error(statusCode: StatusCodes.Status400BadRequest, error: InvalidGrant)
-                : Tokens(claims: claims, signer: signer, now: now);
+                : Tokens(claims: claims, signer: signer, now: now, switches: switches);
     }
 
     private const string CodeField = "code";
@@ -133,13 +136,22 @@ internal static class StandInTokenEndpoint
                 right: Encoding.UTF8.GetBytes(s: right));
     }
 
-    private static ContentHttpResult Tokens(JsonObject claims, StandInTokenSigner signer, DateTimeOffset now)
+    private static ContentHttpResult Tokens(
+            JsonObject claims,
+            StandInTokenSigner signer,
+            DateTimeOffset now,
+            StandInSwitches switches)
     {
         string accessToken = Base64Url.EncodeToString(
                 source: RandomNumberGenerator.GetBytes(count: AccessTokenBytes));
+        string idToken = signer.CreateIdToken(
+                claims: claims,
+                accessToken: accessToken,
+                now: now,
+                switches: switches);
         var answer = new JsonObject
         {
-            ["id_token"] = signer.CreateIdToken(claims: claims, accessToken: accessToken, now: now),
+            ["id_token"] = idToken,
             ["access_token"] = accessToken,
             ["token_type"] = "Bearer",
             ["expires_in"] = StandInTokenSigner.LifetimeSeconds,
