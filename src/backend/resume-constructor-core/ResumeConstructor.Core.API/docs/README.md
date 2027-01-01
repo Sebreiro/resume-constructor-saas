@@ -25,7 +25,7 @@ Google) and, in the Development environment only, the OpenAPI document.
 | `Json/` | The shared JSON settings and the enum converter |
 | `OpenApi/` | The shape of the published OpenAPI document |
 | `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer: with a code, with field errors, or the one answer `503` without a code |
-| `Protection/` | The request header check, the limit policies per client address with their settings, the answer of a request over a limit, and the greatest size of a request body |
+| `Protection/` | The request header check, the limit policies per client address and the limit of library changes per account with their settings, the answer of a request over a limit, and the greatest size of a request body |
 | `ServiceStatus/` | The service status endpoint |
 | `Session/` | The session: the names of the scheme, the cookie and the claims with the maker of the principal (`SessionAuthentication`), the settings with their check (`SessionOptions`, `SessionOptionsValidator`), the attributes of the cookie (`SessionCookieSetup`) and the events that answer `401` and `403` in place of a redirect and check the security stamp at an interval (`SessionCookieEvents`) |
 
@@ -123,7 +123,8 @@ Some error answers carry no code, and the app shows its general failure text for
    check, the rate limiter and the body limit, so a request they refuse never has its cookie read.
 10. `UseAuthorization`: answers a request to a route that needs a session and has none; it needs the user that
     authentication set.
-11. The endpoints.
+11. The endpoints. An endpoint filter runs here, so `LibraryChangeLimit` knows the account of the session: it
+    counts the library changes of one account, which the rate limiter of step 7 could not tell apart.
 
 Request logging follows routing and precedes every step that can refuse a request: the request header check,
 the rate limiter, the body limit and authorization. So a request refused for the missing header, for a limit,
@@ -552,9 +553,10 @@ states the rules in full and names what enforces each.
   unless it carries the header `ApiHeaders.Request` with the value `ApiHeaders.RequestValue`. The answer is
   `400` with the code `RequestHeaderMissing`. The check reads the path and the method only, and compares the
   path without regard to letter case, as routing does.
-- `RateLimitOptions` holds the numbers of the seven limits from the section `RateLimits`, each a
-  `RateLimitEntryOptions` with `PermitLimit` and `Window`, and the lockout time from the setting
-  `Account:LockoutDuration`. `RateLimitOptionsValidator` checks them when the host starts.
+- `RateLimitOptions` holds the numbers of the limits from the section `RateLimits`, and the lockout time from the
+  setting `Account:LockoutDuration`. The section has eight entries, seven for the limits per client address and
+  one for the limit per account, each a `RateLimitEntryOptions` with `PermitLimit` and `Window`.
+  `RateLimitOptionsValidator` checks them when the host starts.
 - `ClientAddressLimitPolicy` is the base of a limit per client address, a fixed window with no queue. It counts
   an IPv4 client by its whole address, also in the IPv6-mapped form, and an IPv6 client by the first 64 bits of
   its address, the network one subscriber holds.
@@ -579,10 +581,18 @@ states the rules in full and names what enforces each.
   is, so the answer is not `429`: the browser is sent to the sign-in page with the result `failed`, and the
   flow cookie is deleted (`GoogleCookies.DeleteFlow`). The policy reads nothing of the request. Every other
   policy keeps the answer of `RateLimitRejection`.
+- `LibraryChangeLimit` is the limit of library changes, an endpoint filter that counts the changes of one account
+  with the numbers of `RateLimits:LibraryChange`. It is made for the group of the routes that change something in
+  the library, which takes it with `AddEndpointFilter<LibraryChangeLimit>()`. It reads the account through
+  `SessionAuthentication.TryGetAccountId`. A request whose principal names no account passes without a count, and
+  the endpoint ends its session. The framework makes the filter anew for each request, so the filter keeps no state:
+  the count is `LibraryChangeCount`, one instance for the host, a fixed window for each account with no queue. The
+  count lives in the memory of the host, as that of every other limit does.
 - `RateLimitRejection` writes the answer of a request over a limit: `429` as a problem body, which gets the code
   `RateLimited` by its status, with a `Retry-After` header in whole seconds. The header holds the time the
   limiter names; the limiter of a sliding window names none, so the header then holds the window of the limit.
-  Each policy passes its window, so the answer does not depend on the kind of limiter.
+  Each policy passes its window, so the answer does not depend on the kind of limiter. `LibraryChangeLimit` writes
+  its answer through it too, so a change over the limit is answered as a request over any other limit.
 - `RequestBodyLimitMiddleware` refuses a request whose body has more than
   `RequestBodyLimitMiddleware.MaxBodyBytes` bytes, 16384, with `413`, which the status-code pages turn into a
   problem body without a code. A request that says a greater length is refused before anything of its body is

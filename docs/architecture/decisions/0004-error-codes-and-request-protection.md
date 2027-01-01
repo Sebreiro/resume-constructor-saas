@@ -125,6 +125,10 @@ the backend list every limit.
   client counts by its /64 network, because one client holds a whole network of such addresses. A service
   behind a reverse proxy sees the address of the proxy, so there every client shares one limit until the service
   reads the forwarded address; that is accepted for the local run and comes with the proxy.
+  Amended with the library: a limit on what a signed-in account stores counts the requests of that account, from
+  every client address together, and is taken after the session is known. The changes of the library have the one
+  such limit. The [request protection](../../../src/backend/docs/code-architecture.md#request-protection) rules
+  of the backend say what it counts.
 - A request over a limit answers `429` with the code `RateLimited` and a `Retry-After` header in whole seconds,
   which is never longer than the window.
 - Sign-up, send-again and forgot-password count in a fixed window. Sign-in counts in a sliding window of ten

@@ -222,10 +222,10 @@ rules below, unless a rule says that it is a review item.
 
 The browser sends the session cookie by itself, so a page of another site can make a signed-in browser call the
 service. The request header and the JSON-only rule stand against that, the limits per client address stand
-against guessing a password and flooding an inbox, and the greatest size of a request body stands against a
-request that makes the service read and keep more than it needs. `RequestHeaderTests`, `RateLimitTests` and
-`RequestBodyLimitTests` in `IntegrationTests/Protection/` enforce the rules below, unless a rule says that it
-is a review item.
+against guessing a password and flooding an inbox, the limit per account stands against filling the database, and
+the greatest size of a request body stands against a request that makes the service read and keep more than it
+needs. `RequestHeaderTests`, `RateLimitTests`, `LibraryChangeLimitTests` and `RequestBodyLimitTests` in
+`IntegrationTests/Protection/` enforce the rules below, unless a rule says that it is a review item.
 [0004 Error codes and request protection](../../../docs/architecture/decisions/0004-error-codes-and-request-protection.md)
 records the decision.
 
@@ -263,8 +263,9 @@ records the decision.
   routes that use a link, verify-email and reset-password, and the three routes of Google sign-in that cost
   something, the start, the callback and the sign-up. Each is a policy class with a `Name` constant
   (`SignInLimitPolicy.Name`), with a permit limit and a window from the section `RateLimits` of the settings.
-  The section has seven entries: the limit of a route that uses a link takes the numbers of the route that
-  sends that link, `ResendVerification` for verify-email and `ForgotPassword` for reset-password, and counts on
+  The section has eight entries, and seven of them belong to these nine limits; the eighth, `LibraryChange`, is
+  the limit per account below. The limit of a route that uses a link takes the numbers of the route that sends
+  that link, `ResendVerification` for verify-email and `ForgotPassword` for reset-password, and counts on
   its own, so the two routes do not share their permits. A route takes a limit with `RequireRateLimiting` and
   the name of the policy. A limit counts every request that passed the header check, whether it succeeds or
   not, and has no queue. `VerifyEmailTests` and `ResetPasswordTests` in `IntegrationTests/Account/` enforce the
@@ -274,6 +275,21 @@ records the decision.
 - The route that adds a password takes the limit of reset-password, `ResetPasswordLimitPolicy`, and shares its
   count, because both cost one password hash. `PasswordWayInTests` enforce that it is limited. The two routes that
   remove a way in take no limit: each needs a session, sends nothing and checks no secret.
+- One limit counts the changes of one account: the changes of the library, 600 in ten minutes by
+  `RateLimits:LibraryChange`. Each change stores a record that is kept, so without a limit one signed-in account
+  could fill the database, and a person who types cannot reach the number. The limit is the endpoint filter
+  `LibraryChangeLimit`, and it belongs on the group of the routes that change something in the library, once for
+  the whole group. All routes under it share one count, whichever client of the account sends the change, and no
+  change is counted for another account.
+- The limit per account stands at the endpoint and not at the rate limiter. The rate limiter runs before
+  authentication, where no request has an account yet, so a policy there would count all accounts together and
+  one account could lock out every other. An endpoint filter runs after authorization, when the account of the
+  session is known.
+- A request that is refused for its header, its missing session or a body that cannot be read as the JSON of the
+  route takes no permit of an account. A body of another media type than JSON is one of those. A request that
+  reaches the filter takes one, also when it is refused after that: a change that a rule refuses, an empty body,
+  the JSON value `null`, and an id in the path that is no id.
+- `GET /api/library` takes no limit: a read stores nothing.
 - The client address is the remote address of the connection. An IPv4 address counts whole, also when it
   arrives in its IPv6-mapped form. An IPv6 address counts by its network, the first 64 bits: one subscriber
   holds a whole such network, so a client that changes the rest of its address stays one client. A host behind
@@ -305,6 +321,7 @@ records the decision.
   so no limit is switched off by a setting. A test raises or lowers a limit with a setting of its own host.
 - A new route that sends an e-mail or checks a secret, such as a password or the token of a link, takes a limit
   policy: one of the existing ones, or a new class that derives from `ClientAddressLimitPolicy`. A review item.
+- A new route that changes something in the library stands in the group with `LibraryChangeLimit`. A review item.
 - A request body has at most 16384 bytes (`RequestBodyLimitMiddleware.MaxBodyBytes`). A larger one answers
   `413` as a problem body without a code and reaches no route, whether the request says its length or not. The
   check stands after the header check and the rate limiter, so no body of a request they refuse is read. A new
