@@ -1,5 +1,5 @@
 import { QueryCache, QueryClient, QueryObserver, focusManager, onlineManager } from "@tanstack/react-query";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, expect, onTestFinished, test, vi } from "vitest";
 import { ApiHttpError, ApiNetworkError, ApiValidationError } from "./errors";
 import { libraryReads, mockFilledLibrary } from "./library-mock-scenarios";
 import { libraryQueryOptions } from "./library-query";
@@ -15,7 +15,8 @@ import { userDataKey } from "./user-data";
 const settled = () => new Promise<void>((resolve) => void setTimeout(resolve, 100));
 
 /**
- * Starts to read a library as its page does, and waits for the answer.
+ * Starts to read a library as its page does, and waits for the answer. The client is mounted, as the provider of the
+ * app does it: only then it hears of the focus and of the network.
  *
  * @returns The query client and the function that ends the reading.
  */
@@ -23,6 +24,8 @@ const readLibrary = async () => {
   await applyAccountMock({ session: "signed-in" });
   await applyLibraryMock({ library: mockFilledLibrary });
   const client = new QueryClient();
+  client.mount();
+  onTestFinished(client.unmount.bind(client));
   const leave = new QueryObserver(client, libraryQueryOptions()).subscribe(() => undefined);
   await expect.poll(() => client.getQueryData(libraryQueryOptions().queryKey)).toEqual(mockFilledLibrary);
   return { client, leave };
@@ -64,11 +67,11 @@ test("the answer is dropped when its last reader leaves", async () => {
 });
 
 test.for([
-  { library: "invalid-response", kind: ApiValidationError },
-  { library: "offline", kind: ApiNetworkError },
-  { library: "failed", kind: ApiHttpError },
+  { library: "invalid-response", kind: ApiValidationError, requests: 1 },
+  { library: "offline", kind: ApiNetworkError, requests: 3 },
+  { library: "failed", kind: ApiHttpError, requests: 3 },
 ] as const)(
-  "a request that answers $library rejects with the error of the api module, and is sent once",
+  "a request that answers $library rejects with the error of the api module after $requests request(s)",
   async (row) => {
     await applyAccountMock({ session: "signed-in" });
     await applyLibraryMock({ library: row.library });
@@ -76,6 +79,7 @@ test.for([
     const failure = await rejectionOf(new QueryClient().query(libraryQueryOptions()));
 
     expect(failure).toBeInstanceOf(row.kind);
+    expect(libraryReads()).toBe(row.requests);
   },
 );
 

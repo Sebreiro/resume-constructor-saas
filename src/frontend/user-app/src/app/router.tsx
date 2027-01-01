@@ -15,7 +15,7 @@ import { LibraryScreen } from "@/features/library";
 import { StartScreen } from "@/features/start";
 import { ErrorScreen, NotFoundScreen } from "./fallback-screens";
 import { RootLayout } from "./root-layout";
-import { RequireSession, VisitorOnly } from "./session-guards";
+import { VisitorOnly, behindSession } from "./session-guards";
 
 /**
  * The search value of a page that shows the result of a trip to Google: the account page has this one value, and
@@ -122,15 +122,15 @@ const SignInPage = () => {
 };
 
 /**
- * The account page inside the guard for a session: a visitor is sent to `/sign-in`, by a move that carries the
- * path of the page as the return address and no `google` value.
+ * The account page. Its route puts it behind the guard for a session: a visitor is sent to `/sign-in`, by a move that
+ * carries the path of the page as the return address and no `google` value.
  *
  * The screen gets the `google` value of the address, the result of a trip to Google that connects a Google
  * account, and shows its text in the Google row of the section "Ways to sign in". When the screen has read the
  * value, the page moves to `/account` without the value. The move replaces the entry in the browser's history, so
  * a reload and "Back" do not show the text again, and it changes no path, so it moves no focus.
  *
- * @returns The guard around the account screen.
+ * @returns The account screen.
  */
 const AccountPage = () => {
   const { google } = accountRouteApi.useSearch();
@@ -140,24 +140,8 @@ const AccountPage = () => {
     void navigate({ to: "/account", search: {}, replace: true });
   };
 
-  return (
-    <RequireSession>
-      <AccountScreen google={google} onGoogleRead={removeGoogle} />
-    </RequireSession>
-  );
+  return <AccountScreen google={google} onGoogleRead={removeGoogle} />;
 };
-
-/**
- * The library page inside the guard for a session: a visitor is sent to `/sign-in`, by a move that carries the path of
- * the page as the return address.
- *
- * @returns The guard around the library screen.
- */
-const LibraryPage = () => (
-  <RequireSession>
-    <LibraryScreen />
-  </RequireSession>
-);
 
 const rootRoute = createRootRoute({
   component: RootLayout,
@@ -222,13 +206,13 @@ const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/account",
   validateSearch: readGoogleSearch,
-  component: AccountPage,
+  ...behindSession(AccountPage),
 });
 
 const libraryRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/library",
-  component: LibraryPage,
+  ...behindSession(LibraryScreen),
 });
 
 const routeTree = rootRoute.addChildren([
@@ -255,11 +239,12 @@ const routeTree = rootRoute.addChildren([
  * `/account` (`AccountScreen`). The `/library` route renders `LibraryScreen` of the `library` feature.
  *
  * Five routes render their screen inside a guard of `session-guards.tsx`, and both guards read the app's one
- * session query. `/account` and `/library` are inside `RequireSession`: a visitor is sent to `/sign-in`. `/sign-up`,
- * `/sign-up/google` and `/sign-in` are inside `VisitorOnly`: they show at once, and a signed-in user is sent on,
- * from `/sign-up` and from `/sign-up/google` to `/account` and from `/sign-in` to its return address. Every other
- * page is shown to a visitor and to a signed-in user alike. `/sign-up/google` is the consent page of a Google
- * sign-up: the server opens it after a trip to Google, and it has no search values.
+ * session query. `behindSession` puts `/account` and `/library` behind `RequireSession`: a visitor is sent to
+ * `/sign-in`, and each opening of the page asks the session anew. `/sign-up`, `/sign-up/google` and `/sign-in` are
+ * inside `VisitorOnly`: they show at once, and a signed-in user is sent on, from `/sign-up` and from
+ * `/sign-up/google` to `/account` and from `/sign-in` to its return address. Every other page is shown to a visitor
+ * and to a signed-in user alike. `/sign-up/google` is the consent page of a Google sign-up: the server opens it after
+ * a trip to Google, and it has no search values.
  * Two routes have search values, `/sign-in` and `/account`. The optional text `returnTo` of `/sign-in` is the
  * return address, which the guard uses only when it is a page of `returnPaths`. The optional text `google` of both
  * routes is the result of a trip to Google: `/sign-in` shows the text of a result code of a sign-in, `/account`

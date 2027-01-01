@@ -40,7 +40,15 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/**/*.{ts,tsx}"],
-      exclude: ["src/api/generated/**", "src/**/*.test.{ts,tsx}", "src/app/main.tsx"],
+      exclude: [
+        "src/api/generated/**",
+        "src/**/*.test.{ts,tsx}",
+        "src/app/app-harness.tsx",
+        "src/features/library/item-form-cases.tsx",
+        "src/features/library/library-test-page.tsx",
+        "src/shared/testing/**",
+        "src/app/main.tsx",
+      ],
       thresholds: {
         lines: 90,
         branches: 80,

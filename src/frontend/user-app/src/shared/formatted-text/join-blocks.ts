@@ -3,8 +3,8 @@ import type { Node } from "@tiptap/pm/model";
 
 /**
  * Makes one line of pasted contents, because a formatted text is one paragraph: the blocks of the paste, such as
- * paragraphs and list items, are joined with a space. Without this step the editor keeps only the first block. The
- * marks of the text stay, and an empty block adds no space.
+ * paragraphs, list items and the cells of a table, are joined with a space. Without this step the editor keeps only the
+ * first block. The marks of the text stay, and an empty block adds no space.
  *
  * @param slice - The pasted contents, already in the schema of the editor.
  * @returns The same text without blocks.
