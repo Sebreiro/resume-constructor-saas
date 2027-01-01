@@ -1,6 +1,5 @@
 using System;
 using System.Buffers.Text;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -191,14 +190,14 @@ public sealed class GoogleStartTests
 
     /// <summary>
     /// No value of the sign-in reaches a log. After a start, no log entry of the host, in its message, its
-    /// named values or its exception, holds the state value, the nonce, the PKCE verifier or the value of the
-    /// flow cookie.
+    /// named values, its exception or the scopes around it, holds the state value, the nonce, the PKCE verifier
+    /// or the value of the flow cookie.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task PostGoogleStart_SignIn_WritesNoValueOfTheFlowToALog()
     {
-        using var logs = new EveryLogLine();
+        using var logs = new EveryLogEntry();
         await using var host = new ResumeApiFactory(
                 testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: logs));
         using HttpClient client = GoogleFlow.CreateClient(factory: host);
@@ -206,12 +205,14 @@ public sealed class GoogleStartTests
         Answer answer = await PostAsync(client: client, body: GoogleFlow.SignInBody(returnTo: ReturnPath));
         GoogleFlowState flow = Take(host: host, cookieValue: answer.Cookie().Value).ShouldNotBeNull();
 
-        logs.Lines.ShouldNotBeEmpty();
-        string[] secrets = [flow.State, flow.Nonce, flow.CodeVerifier, answer.Cookie().Value];
-        foreach (string secret in secrets)
-        {
-            logs.Lines.Where(predicate: line => Holds(text: line, value: secret)).ShouldBeEmpty();
-        }
+        LoggedSecret[] secrets =
+        [
+            new(name: "the state value", value: flow.State),
+            new(name: "the nonce", value: flow.Nonce),
+            new(name: "the verifier", value: flow.CodeVerifier),
+            new(name: "the flow cookie", value: answer.Cookie().Value),
+        ];
+        EveryLogEntry.ShouldHoldNone(entries: logs.Entries, secrets: secrets);
     }
 
     /// <summary>
@@ -258,6 +259,52 @@ public sealed class GoogleStartTests
         dropped.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
         Take(host: host, cookieValue: kept.Cookie().Value).ShouldNotBeNull().ReturnTo.ShouldBe(expected: longest);
         Take(host: host, cookieValue: dropped.Cookie().Value).ShouldNotBeNull().ReturnTo.ShouldBeNull();
+    }
+
+    /// <summary>
+    /// The flow cookie always fits into a browser, which drops a cookie of more than 4096 bytes. A character
+    /// outside ASCII, an ampersand and a plus sign take six bytes each in the payload, so a path of 512 of them
+    /// is not kept although it has no more characters than the limit, and one of 333 is. The whole header of
+    /// each start is small enough, and a sign-in that was started with the long path ends well.
+    /// </summary>
+    /// <param name="character">The character the path is made of.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData('\u044f')]
+    [InlineData('&')]
+    [InlineData('+')]
+    public async Task PostGoogleStart_ReturnToOfWideCharacters_SetsACookieABrowserKeeps(char character)
+    {
+        await using var host = new ResumeApiFactory();
+        using HttpClient client = GoogleFlow.CreateClient(factory: host);
+        string shorter = "/" + new string(c: character, count: LongestWideReturnPath - 1);
+        string longest = "/" + new string(c: character, count: LongestReturnPath - 1);
+
+        using HttpResponseMessage kept = await client.PostAsJsonAsync(
+                requestUri: ApiRoutes.AccountGoogleStart,
+                value: GoogleFlow.SignInBody(returnTo: shorter),
+                cancellationToken: Token);
+        using HttpResponseMessage dropped = await client.PostAsJsonAsync(
+                requestUri: ApiRoutes.AccountGoogleStart,
+                value: GoogleFlow.SignInBody(returnTo: longest),
+                cancellationToken: Token);
+        using HttpResponseMessage answer = await GoogleFlow.SignInAsync(
+                client: client,
+                email: Email,
+                returnTo: longest);
+
+        string keptCookie = GoogleFlow.SetCookieOf(response: kept, name: GoogleFlow.FlowCookie).ShouldNotBeNull();
+        string droppedCookie = GoogleFlow.SetCookieOf(response: dropped, name: GoogleFlow.FlowCookie)
+                .ShouldNotBeNull();
+        keptCookie.Length.ShouldBeLessThanOrEqualTo(expected: GreatestCookie);
+        droppedCookie.Length.ShouldBeLessThanOrEqualTo(expected: GreatestCookie);
+        Take(host: host, cookieValue: GoogleFlow.CookieValueOf(setCookie: keptCookie))
+                .ShouldNotBeNull()
+                .ReturnTo.ShouldBe(expected: shorter);
+        Take(host: host, cookieValue: GoogleFlow.CookieValueOf(setCookie: droppedCookie))
+                .ShouldNotBeNull()
+                .ReturnTo.ShouldBeNull();
+        GoogleFlow.LocationOf(response: answer).ShouldBe(expected: GoogleFlow.SignUpPage);
     }
 
     /// <summary>
@@ -559,6 +606,10 @@ public sealed class GoogleStartTests
     private const string CookieSecureKey = "Session:CookieSecure";
     private const string PublicAddressKey = "App:PublicAddress";
     private const int LongestReturnPath = 512;
+    private const int LongestWideReturnPath = 333;
+
+    /// <summary>The greatest size of a cookie, with its name and attributes, that every browser keeps.</summary>
+    private const int GreatestCookie = 4096;
 
     private static readonly DateTimeOffset _start = new(
             year: 2027,
@@ -777,68 +828,6 @@ public sealed class GoogleStartTests
             return equals < 0
                     ? (Name: part, Value: string.Empty)
                     : (Name: part[..equals], Value: part[(equals + 1)..]);
-        }
-    }
-
-    /// <summary>
-    /// A logger provider that keeps every entry of a host as one line: the written message, every named value
-    /// and the exception. A test looks in the lines for a value that no log may hold.
-    /// </summary>
-    private sealed class EveryLogLine : ILoggerProvider
-    {
-        /// <inheritdoc />
-        public ILogger CreateLogger(string categoryName)
-        {
-            return new LineLogger(lines: _lines);
-        }
-
-        /// <inheritdoc />
-        public void Dispose()
-        {
-            _lines.Clear();
-        }
-
-        /// <summary>Gets every line the host wrote so far, oldest first.</summary>
-        internal IReadOnlyList<string> Lines
-        {
-            get { return [.. _lines]; }
-        }
-
-        private readonly ConcurrentQueue<string> _lines = new();
-
-        private sealed class LineLogger : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state)
-                    where TState : notnull
-            {
-                return null;
-            }
-
-            public bool IsEnabled(LogLevel logLevel)
-            {
-                return true;
-            }
-
-            public void Log<TState>(
-                    LogLevel logLevel,
-                    EventId eventId,
-                    TState state,
-                    Exception? exception,
-                    Func<TState, Exception?, string> formatter)
-            {
-                IEnumerable<string> values = state is IEnumerable<KeyValuePair<string, object?>> pairs
-                        ? pairs.Select(selector: pair => $"{pair.Key}={pair.Value}")
-                        : [];
-                string[] parts = [formatter(state, exception), .. values, exception?.ToString() ?? string.Empty];
-                _lines.Enqueue(item: string.Join(separator: " | ", value: parts));
-            }
-
-            internal LineLogger(ConcurrentQueue<string> lines)
-            {
-                _lines = lines;
-            }
-
-            private readonly ConcurrentQueue<string> _lines;
         }
     }
 }

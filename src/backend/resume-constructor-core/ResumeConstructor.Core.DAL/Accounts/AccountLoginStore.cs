@@ -17,8 +17,11 @@ namespace ResumeConstructor.Core.DAL.Accounts;
 /// the ways into an account is one try that is repeated: the account is read, the change is judged on what was
 /// read, and the user manager stores it only on the version of the account row that was read. A try that
 /// another request beat leaves nothing behind, and the next try reads and judges again, so two changes of one
-/// account at the same moment never both pass on what they read before. The class writes no log entry, so no
-/// subject and no password can reach a log through it.
+/// account at the same moment never both pass on what they read before. Each try compares the security stamp of
+/// the caller with the one that was read, after the change was judged and right before the write. A password
+/// reset that commits in between changes the version of the row, so the write is refused and the next try finds
+/// the caller outdated: no session a reset ended can change a way in. The class writes no log entry, so no
+/// subject, no stamp and no password can reach a log through it.
 /// </summary>
 internal sealed class AccountLoginStore : IAccountLoginStore
 {
@@ -83,6 +86,7 @@ internal sealed class AccountLoginStore : IAccountLoginStore
             Guid accountId,
             string provider,
             string providerKey,
+            string securityStamp,
             CancellationToken cancellationToken)
     {
         return await ChangeAsync(
@@ -91,6 +95,7 @@ internal sealed class AccountLoginStore : IAccountLoginStore
                         account: account,
                         provider: provider,
                         providerKey: providerKey,
+                        securityStamp: securityStamp,
                         cancellationToken: cancellationToken),
                 action: LinkAction,
                 cancellationToken: cancellationToken);
@@ -108,34 +113,41 @@ internal sealed class AccountLoginStore : IAccountLoginStore
     public async Task<LoginChangeResultDto> RemoveLoginAsync(
             Guid accountId,
             string provider,
+            string securityStamp,
             CancellationToken cancellationToken)
     {
         return await ChangeAsync(
                 accountId: accountId,
-                attempt: account => UnlinkAsync(account: account, provider: provider),
+                attempt: account => UnlinkAsync(
+                        account: account,
+                        provider: provider,
+                        securityStamp: securityStamp),
                 action: UnlinkAction,
                 cancellationToken: cancellationToken);
     }
 
     /// <inheritdoc />
     /// <remarks>
-    /// The user manager refuses a second password itself, and stores the hash and a new security stamp in one
-    /// write. Identity checks no rule of a password here, because the caller does; it refuses only a password
-    /// that is empty or white space.
+    /// The user manager stores the hash and a new security stamp in one write. Identity checks no rule of a
+    /// password here, because the caller does; it refuses only a password that is empty or white space.
     /// </remarks>
     /// <exception cref="InvalidOperationException">
-    /// Identity did not store the password for a reason other than a password the account already has, such as
-    /// an empty password, or five tries in a row were beaten by other requests. The message holds the error
-    /// codes of Identity and nothing of the account or the password.
+    /// Identity did not store the password, such as an empty password, or five tries in a row were beaten by
+    /// other requests. The message holds the error codes of Identity and nothing of the account or the
+    /// password.
     /// </exception>
     public async Task<LoginChangeResultDto> AddPasswordAsync(
             Guid accountId,
             string password,
+            string securityStamp,
             CancellationToken cancellationToken)
     {
         return await ChangeAsync(
                 accountId: accountId,
-                attempt: account => SetPasswordAsync(account: account, password: password),
+                attempt: account => SetPasswordAsync(
+                        account: account,
+                        password: password,
+                        securityStamp: securityStamp),
                 action: SetPasswordAction,
                 cancellationToken: cancellationToken);
     }
@@ -150,11 +162,14 @@ internal sealed class AccountLoginStore : IAccountLoginStore
     /// Identity did not store the removal, or five tries in a row were beaten by other requests. The message
     /// holds the error codes of Identity and nothing of the account.
     /// </exception>
-    public async Task<LoginChangeResultDto> RemovePasswordAsync(Guid accountId, CancellationToken cancellationToken)
+    public async Task<LoginChangeResultDto> RemovePasswordAsync(
+            Guid accountId,
+            string securityStamp,
+            CancellationToken cancellationToken)
     {
         return await ChangeAsync(
                 accountId: accountId,
-                attempt: ClearPasswordAsync,
+                attempt: account => ClearPasswordAsync(account: account, securityStamp: securityStamp),
                 action: ClearPasswordAction,
                 cancellationToken: cancellationToken);
     }
@@ -175,6 +190,15 @@ internal sealed class AccountLoginStore : IAccountLoginStore
     private static LoginChangeResultDto Answer(LoginChangeOutcome outcome)
     {
         return new LoginChangeResultDto(outcome: outcome, securityStamp: null);
+    }
+
+    /// <summary>
+    /// Tells whether the security stamp of the caller is no longer the one of the account, as it was read: the
+    /// session that asks for the change has ended.
+    /// </summary>
+    private static bool IsOutdated(Account account, string securityStamp)
+    {
+        return !string.Equals(a: account.SecurityStamp, b: securityStamp, comparisonType: StringComparison.Ordinal);
     }
 
     private static bool IsConcurrencyFailure(IdentityError error)
@@ -218,11 +242,6 @@ internal sealed class AccountLoginStore : IAccountLoginStore
             return LoginChangeOutcome.KeyInUse;
         }
 
-        if (HasError(result: result, code: nameof(IdentityErrorDescriber.UserAlreadyHasPassword)))
-        {
-            return LoginChangeOutcome.PasswordAlreadySet;
-        }
-
         throw Refused(action: action, result: result);
     }
 
@@ -242,19 +261,25 @@ internal sealed class AccountLoginStore : IAccountLoginStore
     }
 
     /// <summary>
-    /// One try to link an account: refused when the account, as it was read, has a link of the provider;
-    /// otherwise the link and a new security stamp are stored in one transaction. A try that does not commit
-    /// rolls the transaction back.
+    /// One try to link an account: refused when the account, as it was read, has a link of the provider, and
+    /// when the caller's stamp is outdated; otherwise the link and a new security stamp are stored in one
+    /// transaction. A try that does not commit rolls the transaction back.
     /// </summary>
     private async Task<LoginChangeOutcome?> LinkAsync(
             Account account,
             string provider,
             string providerKey,
+            string securityStamp,
             CancellationToken cancellationToken)
     {
         if (await FindProviderKeyAsync(account: account, provider: provider) is not null)
         {
             return LoginChangeOutcome.AlreadyLinked;
+        }
+
+        if (IsOutdated(account: account, securityStamp: securityStamp))
+        {
+            return LoginChangeOutcome.SessionOutdated;
         }
 
         await using IDbContextTransaction transaction = await _context.Database.BeginTransactionAsync(
@@ -276,9 +301,10 @@ internal sealed class AccountLoginStore : IAccountLoginStore
 
     /// <summary>
     /// One try to remove the link of an account: refused when the account, as it was read, has no link of the
-    /// provider or no password; otherwise the user manager removes the row and renews the security stamp.
+    /// provider or no password, and when the caller's stamp is outdated; otherwise the user manager removes the
+    /// row and renews the security stamp.
     /// </summary>
-    private async Task<LoginChangeOutcome?> UnlinkAsync(Account account, string provider)
+    private async Task<LoginChangeOutcome?> UnlinkAsync(Account account, string provider, string securityStamp)
     {
         string? providerKey = await FindProviderKeyAsync(account: account, provider: provider);
         if (providerKey is null)
@@ -291,6 +317,11 @@ internal sealed class AccountLoginStore : IAccountLoginStore
             return LoginChangeOutcome.WouldLeaveNoWayIn;
         }
 
+        if (IsOutdated(account: account, securityStamp: securityStamp))
+        {
+            return LoginChangeOutcome.SessionOutdated;
+        }
+
         IdentityResult result = await _userManager.RemoveLoginAsync(
                 user: account,
                 loginProvider: provider,
@@ -299,20 +330,32 @@ internal sealed class AccountLoginStore : IAccountLoginStore
     }
 
     /// <summary>
-    /// One try to give an account a password. The user manager judges it: it refuses an account that has a
-    /// password, and a password that is empty or white space.
+    /// One try to give an account a password: refused when the account, as it was read, has a password, and
+    /// when the caller's stamp is outdated; otherwise the user manager stores the hash and renews the security
+    /// stamp. It refuses a password that is empty or white space.
     /// </summary>
-    private async Task<LoginChangeOutcome?> SetPasswordAsync(Account account, string password)
+    private async Task<LoginChangeOutcome?> SetPasswordAsync(Account account, string password, string securityStamp)
     {
+        if (await _userManager.HasPasswordAsync(user: account))
+        {
+            return LoginChangeOutcome.PasswordAlreadySet;
+        }
+
+        if (IsOutdated(account: account, securityStamp: securityStamp))
+        {
+            return LoginChangeOutcome.SessionOutdated;
+        }
+
         IdentityResult result = await _userManager.AddPasswordAsync(user: account, password: password);
         return ToOutcome(result: result, action: SetPasswordAction);
     }
 
     /// <summary>
     /// One try to remove the password of an account: refused when the account, as it was read, has no password
-    /// or no link of Google; otherwise the user manager removes the hash and renews the security stamp.
+    /// or no link of Google, and when the caller's stamp is outdated; otherwise the user manager removes the
+    /// hash and renews the security stamp.
     /// </summary>
-    private async Task<LoginChangeOutcome?> ClearPasswordAsync(Account account)
+    private async Task<LoginChangeOutcome?> ClearPasswordAsync(Account account, string securityStamp)
     {
         if (!await _userManager.HasPasswordAsync(user: account))
         {
@@ -322,6 +365,11 @@ internal sealed class AccountLoginStore : IAccountLoginStore
         if (await FindProviderKeyAsync(account: account, provider: AccountLoginProviders.Google) is null)
         {
             return LoginChangeOutcome.WouldLeaveNoWayIn;
+        }
+
+        if (IsOutdated(account: account, securityStamp: securityStamp))
+        {
+            return LoginChangeOutcome.SessionOutdated;
         }
 
         IdentityResult result = await _userManager.RemovePasswordAsync(user: account);

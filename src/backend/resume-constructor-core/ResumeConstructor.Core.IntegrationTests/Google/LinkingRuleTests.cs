@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Data.Common;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -8,12 +9,14 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.API.Abstractions.Account;
 using ResumeConstructor.Core.API.Account;
 using ResumeConstructor.Core.DAL.Abstractions.Account;
+using ResumeConstructor.Core.DAL.Persistence;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
 using Xunit;
@@ -235,6 +238,34 @@ public sealed class LinkingRuleTests
         rightPassword.ShouldBe(expected: HttpStatusCode.Unauthorized);
     }
 
+    /// <summary>
+    /// A disconnect that commits while a sign-in looks its link up wins. The look-up reads the link first and
+    /// the account after it; the disconnect commits between the two, so the sign-in holds the account of a link
+    /// that is gone, with the new security stamp. It ends as failed: no session outlives the removed link, and
+    /// the account keeps its password.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Callback_DisconnectCommitsDuringTheLookUp_OpensNothing()
+    {
+        var seam = new LookUpSeam();
+        await using var host = new ResumeApiFactory(testServices: seam.AddTo);
+        using HttpClient client = GoogleFlow.CreateClient(factory: host);
+        Guid accountId = await TestAccounts.CreateVerifiedAsync(factory: host, client: client, email: Email);
+        await AddLinkAsync(host: host, accountId: accountId, subject: Subject);
+        seam.Arm(step: () => RemoveLinkAsync(host: host, accountId: accountId));
+
+        using HttpResponseMessage answer = await GoogleFlow.SignInAsync(client: client, email: Email, subject: Subject);
+
+        seam.HasRun.ShouldBeTrue();
+        ShouldReturnToSignIn(answer: answer, code: GoogleResultCodes.Failed);
+        ShouldOpenAndStartNothing(answer: answer);
+        (await GoogleFlow.SignedInEmailAsync(client: client)).ShouldBeNull();
+        SignInMethodsDto methods = await MethodsOfAsync(host: host, accountId: accountId);
+        methods.HasPassword.ShouldBeTrue();
+        methods.HasLogin.ShouldBeFalse();
+    }
+
     private const string Email = "ada.lovelace@example.test";
     private const string Subject = "google-subject-of-ada-000000000001";
     private const string OtherSubject = "google-subject-of-another-00000002";
@@ -300,6 +331,19 @@ public sealed class LinkingRuleTests
                 accountId: accountId,
                 provider: AccountLoginProviders.Google,
                 providerKey: subject,
+                securityStamp: await TestAccounts.SecurityStampOfAsync(factory: host, accountId: accountId),
+                cancellationToken: Token);
+        result.Outcome.ShouldBe(expected: LoginChangeOutcome.Done);
+    }
+
+    private static async Task RemoveLinkAsync(WebApplicationFactory<Program> host, Guid accountId)
+    {
+        await using AsyncServiceScope scope = host.Services.CreateAsyncScope();
+        IAccountLoginStore store = scope.ServiceProvider.GetRequiredService<IAccountLoginStore>();
+        LoginChangeResultDto result = await store.RemoveLoginAsync(
+                accountId: accountId,
+                provider: AccountLoginProviders.Google,
+                securityStamp: await TestAccounts.SecurityStampOfAsync(factory: host, accountId: accountId),
                 cancellationToken: Token);
         result.Outcome.ShouldBe(expected: LoginChangeOutcome.Done);
     }
@@ -322,5 +366,58 @@ public sealed class LinkingRuleTests
         }
 
         return [.. statuses];
+    }
+
+    /// <summary>
+    /// An interceptor of the context of the host that runs a step of the test once, between the two reads by
+    /// which an account is found by its link: after the link was read, and before the account is. It changes
+    /// nothing else.
+    /// </summary>
+    private sealed class LookUpSeam : DbCommandInterceptor
+    {
+        /// <inheritdoc />
+        public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+                DbCommand command,
+                CommandEventData eventData,
+                InterceptionResult<DbDataReader> result,
+                CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains(value: LinkTable, comparisonType: StringComparison.Ordinal))
+            {
+                _linkWasRead = true;
+            }
+            else if (_linkWasRead
+                    && command.CommandText.Contains(value: AccountTable, comparisonType: StringComparison.Ordinal)
+                    && Interlocked.Exchange(location1: ref _step, value: null) is Func<Task> step)
+            {
+                await step();
+                HasRun = true;
+            }
+
+            return result;
+        }
+
+        /// <summary>Gets a value indicating whether the step has run.</summary>
+        internal bool HasRun { get; private set; }
+
+        /// <summary>Sets the step for the next look-up, which takes it away.</summary>
+        internal void Arm(Func<Task> step)
+        {
+            _linkWasRead = false;
+            _step = step;
+        }
+
+        internal void AddTo(IServiceCollection services)
+        {
+            services.ConfigureDbContext<ResumeDbContext>(
+                    optionsAction: options => options.AddInterceptors(this),
+                    optionsLifetime: ServiceLifetime.Singleton);
+        }
+
+        private const string LinkTable = "FROM \"account_login\"";
+        private const string AccountTable = "FROM \"account\"";
+
+        private Func<Task>? _step;
+        private bool _linkWasRead;
     }
 }

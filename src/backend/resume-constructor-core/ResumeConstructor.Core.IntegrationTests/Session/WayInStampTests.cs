@@ -317,6 +317,7 @@ public sealed class WayInStampTests
         LoginChangeResultDto added = await logins.AddPasswordAsync(
                 accountId: accountId,
                 password: TestAccounts.Password,
+                securityStamp: await TestAccounts.SecurityStampOfAsync(factory: host, accountId: accountId),
                 cancellationToken: Token);
         added.Outcome.ShouldBe(expected: LoginChangeOutcome.Done);
     }

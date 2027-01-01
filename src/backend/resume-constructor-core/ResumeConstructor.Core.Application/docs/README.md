@@ -44,14 +44,15 @@ password and no token reaches a log through them.
   sent to, with the state, the nonce and the PKCE verifier the caller keeps for that browser. `CompleteAsync`
   redeems the code the browser came back with and applies the
   [linking rule](../../../docs/code-architecture.md#the-linking-rule), which reads from top to bottom in that
-  one method. An account that stores a link to the subject of the Google account is the account of the
-  sign-in: it is found by the subject, never by an e-mail address, and it is opened whatever Google says about
-  the address, but never while its own address is not verified. Without a link, an address that Google does not
-  call verified makes nothing, an account whose address is verified and equals the address of Google is neither
-  opened nor linked, and anything else starts a sign-up. The use case only reports that: it makes no account
-  and links nothing. It neither asks nor changes the lockout after wrong passwords, which belongs to the
-  password, and it takes the security stamp of the account from the sign-in port for the session the HTTP layer
-  makes.
+  one method. An account that stores a link to the subject of the Google account is the account of the sign-in:
+  it is found by the subject, never by an e-mail address, and it is opened whatever Google says about the
+  address, but never while its own address is not verified. Without a link, an address that Google does not call
+  verified makes nothing, an account whose address is verified and equals the address of Google is neither
+  opened nor linked, and anything else starts a sign-up. The use case only reports that: it makes no account and
+  links nothing. It neither asks nor changes the lockout after wrong passwords, which belongs to the password,
+  and it takes the security stamp of the account from the sign-in port for the session the HTTP layer makes. It
+  then looks the link up once more and ends as `Failed` when the link is gone, so a disconnect that commits
+  while the sign-in runs leaves no session behind.
 - `GoogleSignUpService` finishes a sign-up with Google: it makes the account once the visitor accepts the two
   documents. Who signs up reaches it from the caller, which kept what Google said for the browser; nothing of
   it comes from a request body. Its checks run in this order, and the first that fails ends the sign-up with
@@ -76,9 +77,9 @@ password and no token reaches a log through them.
   address, so there is nothing to verify. It writes no log line, so the subject of a Google account reaches no
   log.
 - `GoogleConnectService` links a Google account to the account of a signed-in user, as a second way in. The
-  caller passes the id of the account of the session, and the link goes to that account and to no other.
-  `CheckAsync` tells, before the browser is sent to the identity provider, whether the account may start a
-  connect: an account that has a Google link may not (`AlreadyConnected`), and it stores nothing.
+  caller passes the id of the account and the security stamp of the session, and the link goes to that account
+  and to no other. `CheckAsync` tells, before the browser is sent to the identity provider, whether the account
+  may start a connect: an account that has a Google link may not (`AlreadyConnected`), and it stores nothing.
   `ConnectAsync` redeems the code through the identity port and asks `IAccountLoginStore.AddLoginAsync` to store
   the link by the subject of the Google account. The
   [linking rule](../../../docs/code-architecture.md#the-linking-rule) of a sign-in is not applied: a connect
@@ -90,9 +91,10 @@ password and no token reaches a log through them.
   - A stored link is the outcome `Connected` with the new security stamp of the account, with which the HTTP
     layer issues the session of the caller again.
   - The login port judges on the stored rows at the moment of the change, and its outcome is the outcome of the
-    connect: a Google account that another account holds is `GoogleInUse`, and an account that got a Google
-    link since the start is `Connected` without a stamp and without a change when that link is to this same
-    Google account, and `Failed` otherwise.
+    connect: a Google account that another account holds is `GoogleInUse`, and an account that got a Google link
+    since the start is `Connected` without a stamp and without a change when that link is to this same Google
+    account, and `Failed` otherwise. A session whose security stamp is outdated at that moment, as after a
+    password reset during the trip, is `SessionOutdated`, and nothing is stored.
   - The use case signs nobody in, makes no account, sends no e-mail and writes no log line, so no subject and
     no value of a connect reaches a log.
 - `SignInMethodsService` tells which ways to sign in an account has, and changes them. A way in is a password
@@ -115,6 +117,8 @@ password and no token reaches a log through them.
     `PasswordNotSet` and `NotLinked` become `NothingToRemove`, and `PasswordAlreadySet` of `AddPasswordAsync`
     stays `PasswordAlreadySet`. So two changes that arrive at the same moment, also the removal of the password
     and the disconnect, cannot leave an account without a way in.
+  - Each change passes the security stamp of the session to the port. A stamp that is outdated at the moment of
+    the change, as after a password reset, is the outcome `SessionOutdated`, and nothing is stored.
   - A change that is made is the outcome `Done` with the new security stamp of the account, which ended every
     session of the account. The HTTP layer issues the session of the caller again with that stamp. Every other
     outcome stored nothing. The use case sends no e-mail and queues none.

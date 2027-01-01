@@ -25,7 +25,7 @@ namespace ResumeConstructor.Core.IntegrationTests.Google;
 /// through the state it takes from the services of its host, and reads from the same state how many discovery
 /// documents and keys documents the stand-in served. The cache loads again for a key id it does not hold, once
 /// the last load is older than thirty seconds, and again after twelve hours; inside thirty seconds it asks
-/// nothing; and a load that fails keeps what it had.
+/// nothing; and a load that fails keeps what it had, and holds for thirty seconds also when it had nothing.
 /// </summary>
 public sealed class KeyRolloverTests
 {
@@ -199,6 +199,37 @@ public sealed class KeyRolloverTests
         state.KeySetsServed.ShouldBe(expected: 1);
     }
 
+    /// <summary>
+    /// While no document was ever loaded, a failed load holds for thirty seconds too: many starts of a sign-in
+    /// at the same moment, and more of them some seconds later, all answer nothing at once. The provider is
+    /// asked once, when the host starts, and the log holds one warning. Past thirty seconds the next start asks
+    /// again.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task StartAsync_ManyStartsAfterAFailedFirstLoad_AskTheProviderOnce()
+    {
+        using var state = new StandInState();
+        state.Switches.DiscoveryUnavailable = true;
+        await using var harness = new Harness(state: state);
+
+        IdentityRequestDto?[] together =
+                await Task.WhenAll(
+                        tasks: Enumerable.Range(start: 0, count: ManyStarts)
+                                .Select(selector: _ => harness.StartAsync()));
+        harness.Clock.Advance(by: _justInsideTheLeastReloadTime);
+        IdentityRequestDto? inside = await harness.StartAsync();
+        int failedLoadsInside = harness.FailedLoads;
+        harness.Clock.Advance(by: _pastTheLeastReloadTime);
+        IdentityRequestDto? after = await harness.StartAsync();
+
+        together.ShouldAllBe(elementPredicate: request => request == null);
+        inside.ShouldBeNull();
+        after.ShouldBeNull();
+        failedLoadsInside.ShouldBe(expected: 1);
+        harness.FailedLoads.ShouldBe(expected: 2);
+    }
+
     private const string PublicAddress = "https://app.test";
     private const string RedirectAddress = PublicAddress + "/api/account/google/callback";
     private const string AuthorizeEndpoint = PublicAddress + GoogleStandInRegistration.BasePath + "/authorize";
@@ -207,6 +238,7 @@ public sealed class KeyRolloverTests
     private const string AdapterNamespace = "ResumeConstructor.Core.Integration.Google";
     private const int ConfigurationLoadFailedEventId = 6000;
     private const int ManyTokens = 5;
+    private const int ManyStarts = 10;
 
     private static readonly DateTimeOffset _start = new(
             year: 2026,
@@ -278,6 +310,16 @@ public sealed class KeyRolloverTests
         internal TestClock Clock { get; } = new(now: _start);
 
         internal CapturedLogs Logs { get; } = new();
+
+        /// <summary>Gets the number of warnings of the client about a load that failed.</summary>
+        internal int FailedLoads
+        {
+            get
+            {
+                return Logs.InNamespace(rootNamespace: AdapterNamespace)
+                        .Count(predicate: entry => entry.EventId == ConfigurationLoadFailedEventId);
+            }
+        }
 
         /// <summary>Gets the state of the stand-in of the host, which holds its switches and its counters.</summary>
         internal StandInState State

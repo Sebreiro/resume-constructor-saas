@@ -81,9 +81,9 @@ parts below it are built by the same phase, each with its tests and its document
 - **The callback.** The route the provider sends the browser to is the one `GET` of the product that changes
   something. It is kept out of the published document, because the web app never calls it. It is protected by
   the state value, which must equal the one in the flow cookie of this browser; the cookie is used once. It
-  always answers with a redirect to a page of the web app under `App:PublicAddress`, with one result code from
-  a fixed list of the HTTP contract when something was refused or failed. It answers so also when it is rate
-  limited, then with the code for "failed".
+  always answers with a redirect to a page of the web app under `App:PublicAddress`, with one result code from a
+  fixed list of the HTTP contract when something was refused or failed, also by an unexpected error in its work.
+  It answers so also when it is rate limited, then with the code for "failed".
 - **The test server exemption.** Tests host the product only through the one test host, and using the test
   server directly is banned, as the [build policy files](../../resume-constructor-core/build/README.md) list. One
   method of the test host hands the handler of the in-process server to the adapter's HTTP client, so that no

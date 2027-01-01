@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
@@ -37,6 +38,13 @@ internal static class GoogleStartEndpoint
     internal const int MaxReturnToLength = 512;
 
     /// <summary>
+    /// The greatest size, in bytes, of a return path as the payload of the flow cookie holds it. JSON writes a
+    /// character outside ASCII, an ampersand and a plus sign as six bytes, so a path inside
+    /// <see cref="MaxReturnToLength"/> could make the cookie larger than the 4096 bytes a browser keeps.
+    /// </summary>
+    internal const int MaxReturnToBytes = 2000;
+
+    /// <summary>
     /// Maps the start route at <see cref="ApiRoutes.AccountGoogleStart"/>, with its operation name, the tag of
     /// the account routes, the limit of starts per client address, <see cref="GoogleStartLimitPolicy"/>, the
     /// answer 200 and a ProblemDetails answer for 400, 401, 409, 429, 500 and 503. A request over the limit is
@@ -73,18 +81,20 @@ internal static class GoogleStartEndpoint
     }
 
     /// <summary>
-    /// Starts a trip to Google. A start answers 200 with one value, the address of the identity provider,
-    /// and sets the flow cookie with the state value, the nonce and the PKCE verifier of the trip, its
-    /// purpose and, for a sign-in, the return path of the body; a return path of more than
-    /// <see cref="MaxReturnToLength"/> characters is not kept, and none is ever read. The answer carries
-    /// <c>Cache-Control: no-store</c>. A caller who is signed in may start a sign-in too.
+    /// Starts a trip to Google. A start answers 200 with one value, the address of the identity provider, and
+    /// sets the flow cookie with the state value, the nonce and the PKCE verifier of the trip, its purpose and,
+    /// for a sign-in, the return path of the body; a return path of more than <see cref="MaxReturnToLength"/>
+    /// characters, or of more than <see cref="MaxReturnToBytes"/> bytes in the cookie, is not kept, and none is
+    /// ever read. The answer carries <c>Cache-Control: no-store</c>. A caller who is signed in may start a
+    /// sign-in too.
     /// <para>
     /// A start with the purpose of a connect is judged before the provider is asked. Without a session the
     /// answer is 401 with the code <see cref="ProblemCode.NotSignedIn"/>. An account that has a Google link
     /// answers 409 with the code <see cref="ProblemCode.GoogleAlreadyConnected"/>. A session whose account is
-    /// gone is ended and answers 401. None of these sets a flow cookie. Otherwise the flow cookie holds the
-    /// purpose and the id of the account of the session, which the callback compares with its own session, and
-    /// no return path, whatever the body holds: a connect ends on the account page.
+    /// gone, or whose security stamp is outdated, as after a password reset, is ended and answers 401. None of
+    /// these sets a flow cookie. Otherwise the flow cookie holds the purpose and the id of the account of the
+    /// session, which the callback compares with its own session, and no return path, whatever the body holds:
+    /// a connect ends on the account page.
     /// </para>
     /// <para>
     /// When the identity provider cannot be reached the answer is <see cref="ProblemResults.Unavailable"/>, 503
@@ -96,6 +106,7 @@ internal static class GoogleStartEndpoint
     /// <param name="request">The body of the request.</param>
     /// <param name="googleSignInService">The application service that starts a trip to the provider.</param>
     /// <param name="googleConnectService">The application service that tells whether an account may connect.</param>
+    /// <param name="sessionService">The application service that tells whether a session is current.</param>
     /// <param name="cookies">The helper that writes the flow cookie.</param>
     /// <param name="options">The settings that hold the public address of the app.</param>
     /// <param name="authenticationService">The service that signs a request out of a scheme.</param>
@@ -106,6 +117,7 @@ internal static class GoogleStartEndpoint
             GoogleStartRequestDto request,
             IGoogleSignInService googleSignInService,
             IGoogleConnectService googleConnectService,
+            ISessionService sessionService,
             GoogleCookies cookies,
             IOptions<GoogleFlowOptions> options,
             IAuthenticationService authenticationService,
@@ -115,7 +127,10 @@ internal static class GoogleStartEndpoint
         Guid? connectingAccountId = null;
         if (request.Purpose == GooglePurpose.Connect)
         {
-            if (!SessionAuthentication.TryGetAccountId(principal: httpContext.User, accountId: out Guid accountId))
+            if (!SessionAuthentication.TryGetSession(
+                    principal: httpContext.User,
+                    accountId: out Guid accountId,
+                    securityStamp: out string securityStamp))
             {
                 return ProblemResults.Problem(
                         statusCode: StatusCodes.Status401Unauthorized,
@@ -124,7 +139,9 @@ internal static class GoogleStartEndpoint
 
             ProblemHttpResult? refusal = await RefusalOfAConnectAsync(
                     accountId: accountId,
+                    securityStamp: securityStamp,
                     googleConnectService: googleConnectService,
+                    sessionService: sessionService,
                     authenticationService: authenticationService,
                     httpContext: httpContext,
                     cancellationToken: cancellationToken);
@@ -158,26 +175,44 @@ internal static class GoogleStartEndpoint
                 codeVerifier: codeVerifier,
                 purpose: request.Purpose,
                 accountId: connectingAccountId,
-                returnTo: connectingAccountId is null && request.ReturnTo is { Length: <= MaxReturnToLength } returnTo
-                        ? returnTo
-                        : null);
+                returnTo: connectingAccountId is null && IsKept(returnTo: request.ReturnTo) ? request.ReturnTo : null);
         httpContext.Response.Headers.CacheControl = NoStore;
         return TypedResults.Ok(value: new GoogleStartResponseDto(address: address));
     }
 
     private const string NoStore = "no-store";
 
+    /// <summary>Tells whether a return path is short enough for the flow cookie, in characters and in bytes.</summary>
+    private static bool IsKept(string? returnTo)
+    {
+        return returnTo is { Length: <= MaxReturnToLength }
+                && JsonSerializer.SerializeToUtf8Bytes(value: returnTo).Length <= MaxReturnToBytes;
+    }
+
     /// <summary>
     /// Tells why an account may not start a connect, or nothing when it may: 409 for an account that has a
-    /// Google link, and the end of the session with 401 for a session whose account is gone.
+    /// Google link, and the end of the session with 401 for a session whose security stamp is outdated or whose
+    /// account is gone.
     /// </summary>
     private static async Task<ProblemHttpResult?> RefusalOfAConnectAsync(
             Guid accountId,
+            string securityStamp,
             IGoogleConnectService googleConnectService,
+            ISessionService sessionService,
             IAuthenticationService authenticationService,
             HttpContext httpContext,
             CancellationToken cancellationToken)
     {
+        if (!await sessionService.IsStampCurrentAsync(
+                accountId: accountId,
+                securityStamp: securityStamp,
+                cancellationToken: cancellationToken))
+        {
+            return await WayInAnswers.EndTheSessionAsync(
+                    authenticationService: authenticationService,
+                    httpContext: httpContext);
+        }
+
         GoogleConnectOutcome outcome = await googleConnectService.CheckAsync(
                 accountId: accountId,
                 cancellationToken: cancellationToken);

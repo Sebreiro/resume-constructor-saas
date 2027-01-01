@@ -80,7 +80,11 @@ so the advisory decided. A new version of either package is taken on purpose, wi
   - for a token whose key id the configuration does not hold it is loaded once more, and only when the last
     load, or the last try of one, is older than thirty seconds, so a stream of forged tokens cannot make the
     host call the provider for each one; the token is then validated once more, against the new keys;
-  - a reload that fails keeps the old configuration and is tried again after thirty seconds at the earliest;
+  - a load that fails keeps the old configuration, or nothing when none was ever loaded, and is tried again
+    after thirty seconds at the earliest. Inside that time a start of a sign-in on a host without a
+    configuration is answered at once, without a call, so the visitors of a host whose provider does not answer
+    wait for one load together and not for one each. A load that its caller cancels, as the warm-up does after
+    its five seconds, is no failed load, and the next sign-in tries again at once;
   - one load runs at a time;
   - `IsLoaded` says whether a configuration is held, and makes no call.
 - `StartAsync` builds the address from the authorization endpoint of the configuration with the code flow:

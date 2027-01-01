@@ -225,18 +225,18 @@ records the decision.
   too. `RequestHeaderTests` reads the mapped routes of the host, so a new route is tested without a change of
   the test.
 - A route with the method `GET`, `HEAD` or `OPTIONS` needs no header, so it changes nothing. A review item.
-- The one exception is the callback of a sign-in with Google, `GET /api/account/google/callback`, which signs
-  an account in. The identity provider sends the browser to it, and a browser that comes from another site can
-  send neither another method nor the header. The state value protects it instead: the start of a sign-in keeps
-  a random state in the flow cookie of the browser and gives it to the provider, and the callback goes on only
-  when the state of its address equals the one of the cookie. It compares the two in fixed time, before it
-  reads or changes anything else. The cookie is used once, so a callback cannot be sent twice, and a page of
-  another site cannot make a browser finish a sign-in that this browser did not start. The callback reads the
-  state, the error value and the code of its address and nothing else of the request, and every answer of it is
-  a redirect to a page of the web app under `App:PublicAddress`, never to an address a request names. A
-  reviewer of a new `GET` route checks that it is not a second exception. `GoogleCallbackRefusalTests` and
-  `GoogleSignInFlowTests` in `IntegrationTests/Google/` and `UnpublishedRouteTests` in
-  `IntegrationTests/OpenApi/` enforce it, and
+- The one exception is the callback of a sign-in with Google, `GET /api/account/google/callback`, which signs an
+  account in. The identity provider sends the browser to it, and a browser that comes from another site can send
+  neither another method nor the header. The state value protects it instead: the start of a sign-in keeps a
+  random state in the flow cookie of the browser and gives it to the provider, and the callback goes on only
+  when the state of its address equals the one of the cookie. It compares the two in fixed time, before it reads
+  or changes anything else. The cookie is used once, so a callback cannot be sent twice, and a page of another
+  site cannot make a browser finish a sign-in that this browser did not start. The callback reads the state, the
+  error value and the code of its address and nothing else of the request, and every answer of it is a redirect
+  to a page of the web app under `App:PublicAddress`, never to an address a request names, also when the work of
+  the callback fails with an exception, which `GoogleCallbackErrorTests` prove. A reviewer of a new `GET` route
+  checks that it is not a second exception. `GoogleCallbackRefusalTests` and `GoogleSignInFlowTests` in
+  `IntegrationTests/Google/` and `UnpublishedRouteTests` in `IntegrationTests/OpenApi/` enforce it, and
   [0007 Google sign-in through an identity port](decisions/0007-google-sign-in-through-an-identity-port.md)
   records the decision.
 - A request body is JSON only. A body that a plain HTML form can send, such as a form body, answers `415`.
@@ -300,13 +300,12 @@ records the decision.
 
 ## Sessions
 
-A signed-in browser holds one cookie, and the service keeps no list of sessions. `SessionTests`, `LanguageTests`,
-`SignInTests` and `ResetPasswordTests` in `IntegrationTests/Account/`, `SessionLifetimeTests`,
-`SessionStampTests` and `WayInStampTests` in `IntegrationTests/Session/` and `SessionStartupTests` in
-`IntegrationTests/Hosting/`
-enforce the rules below, unless a rule says that it is a review item.
-[0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records why the session
-is built this way.
+A signed-in browser holds one cookie, and the service keeps no list of sessions. `SessionTests`,
+`LanguageTests`, `SignInTests` and `ResetPasswordTests` in `IntegrationTests/Account/`, `SessionLifetimeTests`,
+`SessionStampTests`, `WayInStampTests` and `OutdatedSessionTests` in `IntegrationTests/Session/` and
+`SessionStartupTests` in `IntegrationTests/Hosting/` enforce the rules below, unless a rule says that it is a
+review item. [0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records
+why the session is built this way.
 
 - The session is one cookie, `rc_session`: `HttpOnly`, `SameSite=Lax`, the path `/`, and an expiry, so it
   outlives the browser session. The section `Session` of the settings gives its lifetime
@@ -358,7 +357,20 @@ is built this way.
   with the code `NotSignedIn`, and the answer deletes the cookie. `SessionStampTests` prove the check, and
   `ResetPasswordTests` prove it after a reset through the route, on a test clock.
 - The stamp check leaves a window: between a password reset and the next check, at most one interval, a session
-  of another browser still works. A shorter interval narrows the window and reads the account more often.
+  of another browser still works. A shorter interval narrows the window and reads the account more often. In
+  that window the session reads, and it changes the language, but it changes no way in, as the next rule says.
+- A session that has ended changes no way in, also before its next stamp check. Adding or removing a password,
+  and storing or removing a link to a Google account, is asked for with the security stamp of the session, and
+  the data access layer compares it with the stored stamp in the try that makes the change, right before the
+  write. The write holds only for the version of the account row that was read, so a password reset that commits
+  in between makes the try repeat and then fail the comparison. Nothing is stored, and the answer is the one of
+  a session whose account is gone: `401` with the code `NotSignedIn` and the end of the session, and the result
+  `failed` with no new cookie at the callback of a connect. The start of a connect compares the stamp too. So
+  whoever holds a session that a reset should have ended cannot turn it into a lasting way into the account. A
+  change that the ways in themselves refuse, such as the removal of the last one, is answered with that refusal,
+  whatever the stamp. `OutdatedSessionTests` prove it with two browsers and a reset between them. A new route
+  that changes a way in reads the stamp with `SessionAuthentication.TryGetSession` and passes it on. A review
+  item.
 - A change of a way in renews the security stamp. A way in is a password or a link to a Google account, and
   adding or removing one gives the account a new stamp, which outdates every session of the account. The route
   that made the change issues the cookie of this browser again, with the new stamp, through `WayInAnswers`, so
@@ -366,6 +378,13 @@ is built this way.
   check. An answer that changes nothing sets no cookie and ends no session. `WayInStampTests` prove it on a
   test clock, for the two routes that add and remove a password. A new route that changes a way in answers
   through `WayInAnswers`. A review item.
+- Two requests of one browser at the same moment are the accepted exception to "the browser that made the change
+  stays signed in". A request that is due for a stamp check can find the earlier stamp current and renew the
+  cookie while the other request changes a way in. When the renewed cookie arrives last, the browser keeps the
+  earlier stamp: it is refused at its next change of a way in, signed out at its next stamp check at the latest,
+  and the user signs in again. Of two changes at the same moment, the second can find the stamp of its session
+  outdated by the first, which ends the session in the same way. Nobody gains access by it, and the change that
+  was made stays. A review item.
 - A host outside the Development environment refuses to start when `Session:CookieSecure` is not `Always`, and
   the error names the setting. So no such host issues a session cookie that a browser would send over plain
   HTTP. Only the Development settings file lets the cookie follow the request, because the local run is on
@@ -391,6 +410,9 @@ records the decision.
 | No link, and no account holds the address, or only one that never verified it | A sign-up with Google starts: the browser gets the cookie of a pending sign-up and goes to the page that finishes the sign-up. No account is made yet, and an unverified account is neither opened nor changed | `Callback_NewAddress_SetsThePendingSignUpCookieAndRedirectsToTheConsentPage`, `Callback_NoLinkAndAnUnverifiedAccountOfTheAddress_StartsASignUpAndOpensNothing` |
 | A link leads to an account whose address is not verified | The product stores no such link, and the rule does not rely on that: nothing is opened. The result is `failed` | `Callback_LinkedAccountWhoseAddressIsNotVerified_OpensNothing` |
 
+- A disconnect wins over a sign-in that runs at the same moment. The use case looks the link up again after it
+  read the security stamp, and a link that is gone ends the sign-in as `failed`, so no session with the new
+  stamp outlives the link. `Callback_DisconnectCommitsDuringTheLookUp_OpensNothing` enforces it.
 - An account whose address is not verified is never opened, by a password or by Google: it belongs to nobody
   yet.
 - The lockout after wrong passwords belongs to the password. A sign-in with Google neither asks for it nor
@@ -410,11 +432,12 @@ records the decision.
   no header and no body. The reason is the callback of a Google sign-in: its query carries the code and the
   state value, and the query of the page of the stand-in carries the state value and the nonce.
 - The web host has request lines of its own, "Request starting" and "Request finished" in the category
-  `Microsoft.AspNetCore.Hosting.Diagnostics`, and both hold the query. The host keeps them out with a floor
-  that is set in code, `AddRequestLineFloor` of `Hosting/HostLogging` in CompositionRoot: nothing of that
-  category is written below `Warning`, whatever level a setting under `Logging:LogLevel` asks for. The
+  `Microsoft.AspNetCore.Hosting.Diagnostics`, and both hold the query. The host keeps them out with a floor that
+  is set in code, `AddRequestLineFloor` of `Hosting/HostLogging` in CompositionRoot: nothing of that category is
+  written below `Warning`, whatever level a setting asks for, under `Logging:LogLevel` or under the name of a
+  log provider. The
   [host document](../resume-constructor-core/ResumeConstructor.Core.CompositionRoot/docs/README.md#rules)
-  states the one limit of the floor, a level rule under a named log provider.
+  describes the floor.
 - A route that sends a browser to an address with a secret in it, as the page of the stand-in does with the
   code and the state value, writes the redirect to the response itself. A redirect result of the framework
   logs its destination.

@@ -8,15 +8,16 @@ using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 namespace ResumeConstructor.Core.Integration.Google;
 
 /// <summary>
-/// The configuration of the identity provider, one for the whole host: the endpoints, the issuer and the signing
-/// keys that the token library reads from the discovery document and the key set. The cache keeps one
+/// The configuration of the identity provider, one for the whole host: the endpoints, the issuer and the
+/// signing keys that the token library reads from the discovery document and the key set. The cache keeps one
 /// configuration and the time it was loaded on the clock of the host. It loads the configuration when it is
 /// first needed and again when it is older than twelve hours. For a token whose key id the configuration does
 /// not hold it loads once more, and only when the last load, or the last try of one, is older than thirty
-/// seconds, so a stream of forged tokens cannot make the host call the provider for each one. A reload that
-/// fails keeps the old configuration and is tried again after thirty seconds at the earliest. One load runs at
-/// a time. A configuration is kept only when it names its endpoints, its issuer and a signing key, and when
-/// every endpoint the client calls is allowed under the authority.
+/// seconds, so a stream of forged tokens cannot make the host call the provider for each one. A load that fails
+/// keeps the old configuration, or nothing when none was ever loaded, and is tried again after thirty seconds
+/// at the earliest, so the sign-ins that wait for a provider that does not answer make one load and not one
+/// each. One load runs at a time. A configuration is kept only when it names its endpoints, its issuer and a
+/// signing key, and when every endpoint the client calls is allowed under the authority.
 /// </summary>
 internal sealed class ProviderConfigurationCache : IDisposable
 {
@@ -49,13 +50,14 @@ internal sealed class ProviderConfigurationCache : IDisposable
     /// </summary>
     internal bool IsLoaded
     {
-        get { return _kept is not null; }
+        get { return _kept?.Configuration is not null; }
     }
 
     /// <summary>
     /// Gets the configuration of the provider: the kept one while it is younger than twelve hours, or else a
     /// newly loaded one. When the load fails, the answer is the old configuration, or nothing when none was
-    /// ever loaded; the failure is logged as one warning that names the type of the exception.
+    /// ever loaded, and it stays the answer for thirty seconds; the failure is logged as one warning that names
+    /// the type of the exception.
     /// </summary>
     /// <param name="cancellationToken">A token that cancels the call; a cancelled call is not a failed load.</param>
     /// <returns>The configuration, or <see langword="null"/> when the provider could not be reached yet.</returns>
@@ -115,9 +117,9 @@ internal sealed class ProviderConfigurationCache : IDisposable
     }
 
     /// <summary>
-    /// Says whether the kept configuration is the answer without a load. A load or a try of one in the last
-    /// thirty seconds always is enough. Beyond that a configuration younger than twelve hours is enough, unless
-    /// a token named a key id it does not hold.
+    /// Says whether what is kept is the answer without a load. A load or a try of one in the last thirty
+    /// seconds always is enough. Beyond that a configuration younger than twelve hours is enough, unless a
+    /// token named a key id it does not hold.
     /// </summary>
     private bool IsFresh(Kept? kept, bool unknownKey)
     {
@@ -150,16 +152,11 @@ internal sealed class ProviderConfigurationCache : IDisposable
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
             GoogleLog.ConfigurationLoadFailed(logger: _logger, exception: exception);
-            if (kept is null)
-            {
-                return null;
-            }
-
             _kept = new Kept(
-                    configuration: kept.Configuration,
-                    loadedAt: kept.LoadedAt,
+                    configuration: kept?.Configuration,
+                    loadedAt: kept?.LoadedAt ?? DateTimeOffset.MinValue,
                     triedAt: _timeProvider.GetUtcNow());
-            return kept.Configuration;
+            return kept?.Configuration;
         }
     }
 
@@ -175,19 +172,21 @@ internal sealed class ProviderConfigurationCache : IDisposable
     }
 
     /// <summary>
-    /// One kept configuration with the time it was loaded and the time of the last try to load one, which is the
-    /// same time until a reload fails. It never changes, so a reader sees the three values of one moment.
+    /// One kept configuration with the time it was loaded and the time of the last try to load one, which is
+    /// the same time until a reload fails. While no load succeeded yet it holds no configuration, the time of
+    /// the last try and the least time there is as the time of the load. It never changes, so a reader sees the
+    /// three values of one moment.
     /// </summary>
     private sealed class Kept
     {
-        internal Kept(OpenIdConnectConfiguration configuration, DateTimeOffset loadedAt, DateTimeOffset triedAt)
+        internal Kept(OpenIdConnectConfiguration? configuration, DateTimeOffset loadedAt, DateTimeOffset triedAt)
         {
             Configuration = configuration;
             LoadedAt = loadedAt;
             TriedAt = triedAt;
         }
 
-        internal OpenIdConnectConfiguration Configuration { get; }
+        internal OpenIdConnectConfiguration? Configuration { get; }
 
         internal DateTimeOffset LoadedAt { get; }
 

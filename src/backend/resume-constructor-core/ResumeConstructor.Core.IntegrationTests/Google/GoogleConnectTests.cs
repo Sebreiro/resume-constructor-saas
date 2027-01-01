@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -602,7 +601,7 @@ public sealed class GoogleConnectTests
     [Fact]
     public async Task Callback_ConnectAnyOutcome_WritesNoSecretToALog()
     {
-        using var logs = new EveryLogLine();
+        using var logs = new EveryLogEntry();
         await using var shared = new ResumeApiFactory(
                 testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: logs));
         await using WebApplicationFactory<Program> host = shared.WithWebHostBuilder(
@@ -621,17 +620,13 @@ public sealed class GoogleConnectTests
                 client: otherBrowser,
                 code: GoogleResultCodes.GoogleInUse);
 
-        logs.Lines.ShouldNotBeEmpty();
         string[] secrets = [Subject, .. ofTheConnect, .. ofTheRefusal];
-        foreach (string secret in secrets)
-        {
-            secret.ShouldNotBeNullOrWhiteSpace();
-            logs.Lines
-                    .Where(predicate: line => line.Contains(value: secret, comparisonType: StringComparison.Ordinal))
-                    .ShouldBeEmpty();
-        }
+        EveryLogEntry.ShouldHoldNone(
+                entries: logs.Entries,
+                secrets: [.. secrets.Select(selector: secret => new LoggedSecret(name: SecretName, value: secret))]);
     }
 
+    private const string SecretName = "a value of the connect";
     private const string Email = "ada.lovelace@example.test";
     private const string OtherEmail = "grace.hopper@example.test";
     private const string GoogleEmail = "ada.at.google@example.test";
@@ -865,6 +860,7 @@ public sealed class GoogleConnectTests
                 accountId: accountId,
                 provider: AccountLoginProviders.Google,
                 providerKey: subject,
+                securityStamp: await TestAccounts.SecurityStampOfAsync(factory: host, accountId: accountId),
                 cancellationToken: Token);
         linked.Outcome.ShouldBe(expected: LoginChangeOutcome.Done);
     }
@@ -877,10 +873,12 @@ public sealed class GoogleConnectTests
         LoginChangeResultDto added = await logins.AddPasswordAsync(
                 accountId: accountId,
                 password: TestAccounts.Password,
+                securityStamp: await TestAccounts.SecurityStampOfAsync(factory: host, accountId: accountId),
                 cancellationToken: Token);
         LoginChangeResultDto unlinked = await logins.RemoveLoginAsync(
                 accountId: accountId,
                 provider: AccountLoginProviders.Google,
+                securityStamp: added.SecurityStamp.ShouldNotBeNull(),
                 cancellationToken: Token);
         added.Outcome.ShouldBe(expected: LoginChangeOutcome.Done);
         unlinked.Outcome.ShouldBe(expected: LoginChangeOutcome.Done);
@@ -934,60 +932,5 @@ public sealed class GoogleConnectTests
         internal string Code { get; }
 
         internal string State { get; }
-    }
-
-    private sealed class EveryLogLine : ILoggerProvider
-    {
-        public ILogger CreateLogger(string categoryName)
-        {
-            return new LineLogger(lines: _lines);
-        }
-
-        public void Dispose()
-        {
-            _lines.Clear();
-        }
-
-        internal IReadOnlyList<string> Lines
-        {
-            get { return [.. _lines]; }
-        }
-
-        private readonly ConcurrentQueue<string> _lines = new();
-
-        private sealed class LineLogger : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state)
-                    where TState : notnull
-            {
-                return null;
-            }
-
-            public bool IsEnabled(LogLevel logLevel)
-            {
-                return true;
-            }
-
-            public void Log<TState>(
-                    LogLevel logLevel,
-                    EventId eventId,
-                    TState state,
-                    Exception? exception,
-                    Func<TState, Exception?, string> formatter)
-            {
-                IEnumerable<string> values = state is IEnumerable<KeyValuePair<string, object?>> pairs
-                        ? pairs.Select(selector: pair => $"{pair.Key}={pair.Value}")
-                        : [];
-                string[] parts = [formatter(state, exception), .. values, exception?.ToString() ?? string.Empty];
-                _lines.Enqueue(item: string.Join(separator: " | ", value: parts));
-            }
-
-            internal LineLogger(ConcurrentQueue<string> lines)
-            {
-                _lines = lines;
-            }
-
-            private readonly ConcurrentQueue<string> _lines;
-        }
     }
 }

@@ -7,9 +7,12 @@ namespace ResumeConstructor.Core.Application.Abstractions.Account;
 /// <summary>
 /// The use cases of the ways to sign in to an account: which ways an account has, and the changes of them. A
 /// way in is a password or a link to a Google account; the link of a reset e-mail is not one. The caller reads
-/// the id of the account from the session and passes it in. No change leaves an account without a way in, no
-/// change replaces a password the account has, and every change that is made gives the account a new security
-/// stamp. The port makes no session, ends none and sends no e-mail.
+/// the id of the account and the security stamp from the session and passes both in. A change that a session
+/// with an outdated stamp asks for stores nothing and ends as <see cref="WayInChangeOutcome.SessionOutdated"/>,
+/// so a session that a password reset ended changes no way in; a change that the ways in themselves refuse ends
+/// with that reason, whatever the stamp. No change leaves an account without a way in, no change replaces a
+/// password the account has, and every change that is made gives the account a new security stamp. The port
+/// makes no session, ends none and sends no e-mail.
 /// </summary>
 public interface ISignInMethodsService
 {
@@ -33,11 +36,13 @@ public interface ISignInMethodsService
     /// stamp of the account.
     /// </summary>
     /// <param name="accountId">The id of the account.</param>
+    /// <param name="securityStamp">The security stamp the session of the caller was made with.</param>
     /// <param name="newPassword">The password the account gets.</param>
     /// <param name="cancellationToken">A token that cancels the call before the password is stored.</param>
     /// <returns>A task whose result says how the change ended, with what belongs to that outcome.</returns>
     Task<WayInChangeResultDto> SetPasswordAsync(
             Guid accountId,
+            string securityStamp,
             string newPassword,
             CancellationToken cancellationToken);
 
@@ -51,9 +56,13 @@ public interface ISignInMethodsService
     /// security stamp of the account.
     /// </summary>
     /// <param name="accountId">The id of the account.</param>
+    /// <param name="securityStamp">The security stamp the session of the caller was made with.</param>
     /// <param name="cancellationToken">A token that cancels the call before the password is removed.</param>
     /// <returns>A task whose result says how the change ended, with what belongs to that outcome.</returns>
-    Task<WayInChangeResultDto> RemovePasswordAsync(Guid accountId, CancellationToken cancellationToken);
+    Task<WayInChangeResultDto> RemovePasswordAsync(
+            Guid accountId,
+            string securityStamp,
+            CancellationToken cancellationToken);
 
     /// <summary>
     /// Removes the link of an account to its Google account, so that it opens only through its password. An
@@ -66,7 +75,11 @@ public interface ISignInMethodsService
     /// Google account is then linked to no account, so it can be connected again, to this account or to another.
     /// </summary>
     /// <param name="accountId">The id of the account.</param>
+    /// <param name="securityStamp">The security stamp the session of the caller was made with.</param>
     /// <param name="cancellationToken">A token that cancels the call before the link is removed.</param>
     /// <returns>A task whose result says how the change ended, with what belongs to that outcome.</returns>
-    Task<WayInChangeResultDto> DisconnectGoogleAsync(Guid accountId, CancellationToken cancellationToken);
+    Task<WayInChangeResultDto> DisconnectGoogleAsync(
+            Guid accountId,
+            string securityStamp,
+            CancellationToken cancellationToken);
 }

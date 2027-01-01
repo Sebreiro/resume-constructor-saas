@@ -41,7 +41,7 @@ The account has five ports, and each promises its own thing:
   anybody in.
 - `IAccountLoginStore` stores the link of an account to an identity provider and changes the ways into an
   account. A link is a provider name of `AccountLoginProviders` with the subject, which is the identifier the
-  provider gives the person. The port promises four things:
+  provider gives the person. The port promises five things:
   - An account is found by the provider name and the subject only, both compared exactly. An e-mail address is
     never a key: no member finds an account by an address.
   - An account has at most one link of a provider, and a subject belongs to at most one account.
@@ -50,8 +50,11 @@ The account has five ports, and each promises its own thing:
     also when two requests change one account at the same moment.
   - Every change that is made gives the account a new security stamp and answers with it, so the caller can end
     the other sessions and keep its own. A change that is not made stores nothing and answers with no stamp.
+  - Every change is asked for with the security stamp of the session that wants it. An account that has another
+    stamp at the moment of the write, as after a password reset, is left as it is, and the answer is
+    `SessionOutdated`. The other refusals are judged first.
 
-What each member of `IAccountLoginStore` answers:
+What each member of `IAccountLoginStore` answers; each of the four changes can also answer `SessionOutdated`:
 
 | Member | Answer |
 |--------|--------|

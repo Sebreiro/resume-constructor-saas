@@ -29,8 +29,8 @@ internal static class WayInAnswers
     /// <see cref="ProblemCode.ValidationFailed"/> and its field errors. The last way in of an account answers
     /// 409 with the code <see cref="ProblemCode.LastSignInMethod"/>, and a password for an account that has one
     /// answers 409 with the code <see cref="ProblemCode.PasswordAlreadySet"/>. Every other outcome means that
-    /// the account of the session cannot be changed, because it is gone: the session is ended, as
-    /// <see cref="EndTheSessionAsync"/> ends it.
+    /// the session may not change the account, because the account is gone or the security stamp of the session
+    /// is outdated: the session is ended, as <see cref="EndTheSessionAsync"/> ends it.
     /// </summary>
     /// <param name="result">How the change ended, with what belongs to that outcome.</param>
     /// <param name="accountId">The id of the account of the session, which the change was made for.</param>
@@ -69,9 +69,9 @@ internal static class WayInAnswers
     }
 
     /// <summary>
-    /// Ends the session of a request whose account is gone, or whose principal names no account: the request is
-    /// signed out of the session scheme, so the answer deletes the cookie, and the answer is 401 with the code
-    /// <see cref="ProblemCode.NotSignedIn"/>.
+    /// Ends the session of a request whose account is gone, whose security stamp is outdated or whose principal
+    /// names no account: the request is signed out of the session scheme, so the answer deletes the cookie, and
+    /// the answer is 401 with the code <see cref="ProblemCode.NotSignedIn"/>.
     /// </summary>
     /// <param name="authenticationService">The service that signs a request out of a scheme.</param>
     /// <param name="httpContext">The request, whose answer deletes the cookie.</param>

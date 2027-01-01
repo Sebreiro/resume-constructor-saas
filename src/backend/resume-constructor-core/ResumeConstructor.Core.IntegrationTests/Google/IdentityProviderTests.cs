@@ -111,27 +111,40 @@ public sealed class IdentityProviderTests
     /// <summary>
     /// A host whose provider cannot be reached answers no address. A Production host asks its own process for
     /// the discovery document of its authority and gets <c>404</c>. The host asked once already, right after
-    /// its start, and holds no configuration, so the call of the port asks again: the port answers
-    /// <see langword="null"/>, the request log holds one request of the call, so the call stayed in the
-    /// process, and the adapter writes one warning for it, which names the type of the exception and nothing
-    /// of the request. The load at the start wrote the same two entries, one warning and one request line, so
-    /// every load that fails writes one warning.
+    /// its start, and holds no configuration. Inside the next thirty seconds the port answers
+    /// <see langword="null"/> without a call and without a log entry. Past them the call of the port asks
+    /// again: the port answers <see langword="null"/>, the request log holds one request of the call, so the
+    /// call stayed in the process, and the adapter writes one warning for it, which names the type of the
+    /// exception and nothing of the request. The load at the start wrote the same two entries, one warning and
+    /// one request line, so every load that fails writes one warning.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task StartAsync_ProviderNotReachable_ReturnsNull()
     {
-        using var logs = new WholeLog();
+        using var logs = new EveryLogEntry();
+        var clock = new TestClock(now: _start);
         await using var host = new ResumeApiFactory(
                 environment: Environments.Production,
-                testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: logs));
+                testServices: services =>
+                {
+                    services.AddSingleton<TimeProvider>(implementationInstance: clock);
+                    services.AddSingleton<ILoggerProvider>(implementationInstance: logs);
+                });
         IIdentityProvider provider = PortOf(host: host);
         int started = logs.Entries.Count;
 
+        IdentityRequestDto? inside = await provider.StartAsync(
+                redirectAddress: RedirectAddress,
+                cancellationToken: Token);
+        int writtenInside = logs.Entries.Count - started;
+        clock.Advance(by: _pastTheLeastReloadTime);
         IdentityRequestDto? request = await provider.StartAsync(
                 redirectAddress: RedirectAddress,
                 cancellationToken: Token);
 
+        inside.ShouldBeNull();
+        writtenInside.ShouldBe(expected: 0);
         request.ShouldBeNull();
         IReadOnlyList<LoggedEntry> entries = logs.Entries;
         ShouldBeOneFailedLoad(entries: [.. entries.Take(count: started)]);
@@ -208,7 +221,7 @@ public sealed class IdentityProviderTests
     [Fact]
     public async Task RedeemAsync_CodeUsedTwice_FailsTheSecondTime()
     {
-        using var logs = new WholeLog();
+        using var logs = new EveryLogEntry();
         await using ResumeApiFactory host = HostWith(logs: logs);
         IIdentityProvider provider = PortOf(host: host);
         SignIn signIn = await SignInAtTheStandInAsync(host: host, provider: provider);
@@ -230,7 +243,7 @@ public sealed class IdentityProviderTests
     [Fact]
     public async Task RedeemAsync_AnotherVerifier_Fails()
     {
-        using var logs = new WholeLog();
+        using var logs = new EveryLogEntry();
         await using ResumeApiFactory host = HostWith(logs: logs);
         IIdentityProvider provider = PortOf(host: host);
         SignIn signIn = await SignInAtTheStandInAsync(host: host, provider: provider);
@@ -251,7 +264,7 @@ public sealed class IdentityProviderTests
     [Fact]
     public async Task RedeemAsync_AnotherRedirectAddress_Fails()
     {
-        using var logs = new WholeLog();
+        using var logs = new EveryLogEntry();
         await using ResumeApiFactory host = HostWith(logs: logs);
         IIdentityProvider provider = PortOf(host: host);
         SignIn signIn = await SignInAtTheStandInAsync(host: host, provider: provider);
@@ -273,7 +286,7 @@ public sealed class IdentityProviderTests
     [Fact]
     public async Task RedeemAsync_AnotherNonce_Fails()
     {
-        using var logs = new WholeLog();
+        using var logs = new EveryLogEntry();
         await using ResumeApiFactory host = HostWith(logs: logs);
         IIdentityProvider provider = PortOf(host: host);
         SignIn signIn = await SignInAtTheStandInAsync(host: host, provider: provider);
@@ -283,7 +296,7 @@ public sealed class IdentityProviderTests
                 redemption: signIn.Redemption(nonce: OtherNonce));
 
         ShouldHaveFailed(outcome: outcome);
-        LoggedEntry warning = logs.OfTheAdapter().ShouldHaveSingleItem();
+        LoggedEntry warning = logs.InNamespace(rootNamespace: AdapterNamespace).ShouldHaveSingleItem();
         warning.Level.ShouldBe(expected: LogLevel.Warning);
         warning.EventId.ShouldBe(expected: RedeemFailedEventId);
         warning.Text.ShouldContain(expected: NonceException);
@@ -294,7 +307,7 @@ public sealed class IdentityProviderTests
     [Fact]
     public async Task RedeemAsync_UnknownCode_Fails()
     {
-        using var logs = new WholeLog();
+        using var logs = new EveryLogEntry();
         await using ResumeApiFactory host = HostWith(logs: logs);
         IIdentityProvider provider = PortOf(host: host);
         SignIn signIn = await SignInAtTheStandInAsync(host: host, provider: provider);
@@ -320,7 +333,7 @@ public sealed class IdentityProviderTests
     [Fact]
     public async Task RedeemAsync_AnyFailure_LogsNoCodeAndNoToken()
     {
-        using var logs = new WholeLog();
+        using var logs = new EveryLogEntry();
         var calls = new ProviderCalls();
         await using ResumeApiFactory shared = HostWith(logs: logs, calls: calls);
         await using WebApplicationFactory<Program> host = shared.WithWebHostBuilder(
@@ -341,14 +354,14 @@ public sealed class IdentityProviderTests
         done.Succeeded.ShouldBeTrue();
         ShouldHaveFailed(outcome: wrongNonce);
         ShouldHaveFailed(outcome: wrongCode);
-        IReadOnlyList<LoggedEntry> warnings = logs.OfTheAdapter();
+        IReadOnlyList<LoggedEntry> warnings = logs.InNamespace(rootNamespace: AdapterNamespace);
         warnings.Select(selector: entry => entry.EventId)
                 .ShouldBe(expected: [RedeemFailedEventId, ExchangeRefusedEventId]);
         warnings[0].Text.ShouldContain(expected: NonceException);
         warnings[1].Text.ShouldContain(expected: "StatusCode=400");
         IReadOnlyList<LoggedEntry> written = [.. logs.Entries.Skip(count: arranged)];
         written.Any(predicate: entry => entry.Level < LogLevel.Information).ShouldBeTrue();
-        ShouldHoldNone(entries: written, secrets: SecretsOf(signIns: [redeemed, refused], calls: calls));
+        EveryLogEntry.ShouldHoldNone(entries: written, secrets: SecretsOf(signIns: [redeemed, refused], calls: calls));
     }
 
     private const string PublicAddress = "https://app.test";
@@ -379,6 +392,18 @@ public sealed class IdentityProviderTests
     private const int ExchangeRefusedEventId = 6002;
     private const int RandomLength = 43;
     private const int ManyCalls = 5;
+
+    private static readonly DateTimeOffset _start = new(
+            year: 2026,
+            month: 12,
+            day: 31,
+            hour: 12,
+            minute: 0,
+            second: 0,
+            offset: TimeSpan.Zero);
+
+    /// <summary>A load that failed is tried again after thirty seconds at the earliest.</summary>
+    private static readonly TimeSpan _pastTheLeastReloadTime = TimeSpan.FromSeconds(seconds: 31);
 
     private static readonly string[] _queryNames =
     [
@@ -420,7 +445,7 @@ public sealed class IdentityProviderTests
     /// <summary>
     /// A host that keeps its log whole for the test and, when asked, records the calls of the adapter.
     /// </summary>
-    private static ResumeApiFactory HostWith(WholeLog logs, ProviderCalls? calls = null)
+    private static ResumeApiFactory HostWith(EveryLogEntry logs, ProviderCalls? calls = null)
     {
         return new ResumeApiFactory(testServices: services =>
         {
@@ -494,9 +519,9 @@ public sealed class IdentityProviderTests
     /// <summary>
     /// The adapter wrote one warning, and it says that the token endpoint refused the code with the status 400.
     /// </summary>
-    private static void ShouldHaveRefusedTheExchange(WholeLog logs)
+    private static void ShouldHaveRefusedTheExchange(EveryLogEntry logs)
     {
-        LoggedEntry warning = logs.OfTheAdapter().ShouldHaveSingleItem();
+        LoggedEntry warning = logs.InNamespace(rootNamespace: AdapterNamespace).ShouldHaveSingleItem();
         warning.Level.ShouldBe(expected: LogLevel.Warning);
         warning.EventId.ShouldBe(expected: ExchangeRefusedEventId);
         warning.Text.ShouldContain(expected: "StatusCode=400");
@@ -506,21 +531,21 @@ public sealed class IdentityProviderTests
     /// The values no log entry may hold, each with the name a failed test calls it by: what the sign-ins of the
     /// test used, and the tokens the provider answered, the ID tokens in their three parts.
     /// </summary>
-    private static List<KeyValuePair<string, string>> SecretsOf(IReadOnlyList<SignIn> signIns, ProviderCalls calls)
+    private static List<LoggedSecret> SecretsOf(IReadOnlyList<SignIn> signIns, ProviderCalls calls)
     {
-        List<KeyValuePair<string, string>> secrets =
+        List<LoggedSecret> secrets =
         [
-            new(key: "the unknown code", value: UnknownCode),
-            new(key: "the other nonce", value: OtherNonce),
-            new(key: "the subject", value: Subject),
-            new(key: "the client secret", value: ClientSecret),
+            new(name: "the unknown code", value: UnknownCode),
+            new(name: "the other nonce", value: OtherNonce),
+            new(name: "the subject", value: Subject),
+            new(name: "the client secret", value: ClientSecret),
         ];
         foreach (SignIn signIn in signIns)
         {
-            secrets.Add(item: new(key: "a code", value: signIn.Code));
-            secrets.Add(item: new(key: "a verifier", value: signIn.Request.CodeVerifier));
-            secrets.Add(item: new(key: "a nonce", value: signIn.Request.Nonce));
-            secrets.Add(item: new(key: "a state value", value: signIn.Request.State));
+            secrets.Add(item: new(name: "a code", value: signIn.Code));
+            secrets.Add(item: new(name: "a verifier", value: signIn.Request.CodeVerifier));
+            secrets.Add(item: new(name: "a nonce", value: signIn.Request.Nonce));
+            secrets.Add(item: new(name: "a state value", value: signIn.Request.State));
         }
 
         int answersWithTokens = 0;
@@ -534,27 +559,13 @@ public sealed class IdentityProviderTests
 
             answersWithTokens++;
             string accessToken = tokens["access_token"].ShouldNotBeNull().GetValue<string>();
-            secrets.Add(item: new(key: "an access token", value: accessToken));
+            secrets.Add(item: new(name: "an access token", value: accessToken));
             secrets.AddRange(collection: idToken.GetValue<string>().Split(separator: '.')
-                    .Select(selector: part => KeyValuePair.Create(key: "a part of an ID token", value: part)));
+                    .Select(selector: part => new LoggedSecret(name: "a part of an ID token", value: part)));
         }
 
         answersWithTokens.ShouldBe(expected: signIns.Count);
         return secrets;
-    }
-
-    private static void ShouldHoldNone(IReadOnlyList<LoggedEntry> entries, List<KeyValuePair<string, string>> secrets)
-    {
-        secrets.ShouldAllBe(elementPredicate: secret => secret.Value.Length > 0);
-        string[] found =
-        [
-            .. secrets.SelectMany(selector: secret => entries
-                    .Where(predicate: entry => entry.Text.Contains(
-                            value: secret.Value,
-                            comparisonType: StringComparison.Ordinal))
-                    .Select(selector: entry => $"{secret.Key} in {entry.Category} (event {entry.EventId})")),
-        ];
-        found.ShouldBeEmpty();
     }
 
     private static Dictionary<string, StringValues> QueryOf(string address)
@@ -650,111 +661,6 @@ public sealed class IdentityProviderTests
             }
 
             private readonly ProviderCalls _calls;
-        }
-    }
-
-    /// <summary>
-    /// One log entry of a host, whole: its category, its level, its event id and one text that holds the
-    /// written message, every named value and the exception.
-    /// </summary>
-    private sealed class LoggedEntry
-    {
-        internal LoggedEntry(string category, LogLevel level, int eventId, string text)
-        {
-            Category = category;
-            Level = level;
-            EventId = eventId;
-            Text = text;
-        }
-
-        internal string Category { get; }
-
-        internal LogLevel Level { get; }
-
-        internal int EventId { get; }
-
-        internal string Text { get; }
-    }
-
-    /// <summary>
-    /// A logger provider that keeps every entry of a host whole, so a test can look for a value that no entry
-    /// may hold in the written message, in the named values and in the exception.
-    /// </summary>
-    private sealed class WholeLog : ILoggerProvider
-    {
-        /// <inheritdoc />
-        public ILogger CreateLogger(string categoryName)
-        {
-            return new CategoryLogger(entries: _entries, category: categoryName);
-        }
-
-        /// <inheritdoc />
-        public void Dispose()
-        {
-            _entries.Clear();
-        }
-
-        /// <summary>Gets every entry the host wrote so far, oldest first.</summary>
-        internal IReadOnlyList<LoggedEntry> Entries
-        {
-            get { return [.. _entries]; }
-        }
-
-        /// <summary>Finds the entries the projects of the identity adapter wrote so far, oldest first.</summary>
-        internal IReadOnlyList<LoggedEntry> OfTheAdapter()
-        {
-            return
-            [
-                .. _entries.Where(predicate: entry => entry.Category.StartsWith(
-                        value: AdapterNamespace + ".",
-                        comparisonType: StringComparison.Ordinal)),
-            ];
-        }
-
-        private const string Separator = " | ";
-
-        private readonly ConcurrentQueue<LoggedEntry> _entries = new();
-
-        private sealed class CategoryLogger : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state)
-                    where TState : notnull
-            {
-                return null;
-            }
-
-            public bool IsEnabled(LogLevel logLevel)
-            {
-                return true;
-            }
-
-            public void Log<TState>(
-                    LogLevel logLevel,
-                    EventId eventId,
-                    TState state,
-                    Exception? exception,
-                    Func<TState, Exception?, string> formatter)
-            {
-                IEnumerable<string> values = state is IEnumerable<KeyValuePair<string, object?>> pairs
-                        ? pairs.Select(selector: pair => $"{pair.Key}={pair.Value}")
-                        : [];
-                string[] parts = [formatter(state, exception), .. values, exception?.ToString() ?? string.Empty];
-                string text = string.Join(separator: Separator, value: parts);
-                _entries.Enqueue(item: new LoggedEntry(
-                        category: _category,
-                        level: logLevel,
-                        eventId: eventId.Id,
-                        text: text));
-            }
-
-            internal CategoryLogger(ConcurrentQueue<LoggedEntry> entries, string category)
-            {
-                _entries = entries;
-                _category = category;
-            }
-
-            private readonly ConcurrentQueue<LoggedEntry> _entries;
-            private readonly string _category;
         }
     }
 }

@@ -131,6 +131,23 @@ internal static class TestAccounts
     }
 
     /// <summary>
+    /// Reads the security stamp an account has now, through the sign-in port. A change of a way in is asked for
+    /// with the stamp of a session, so a test that makes such a change through the login port gives this one.
+    /// </summary>
+    /// <param name="factory">The host under test: the factory itself, or a host derived from it.</param>
+    /// <param name="accountId">The id of the account.</param>
+    /// <returns>A task whose result is the stamp, or an empty text when no account has the id.</returns>
+    internal static async Task<string> SecurityStampOfAsync(WebApplicationFactory<Program> factory, Guid accountId)
+    {
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        IAccountSignInStore store = scope.ServiceProvider.GetRequiredService<IAccountSignInStore>();
+        string? stamp = await store.GetSecurityStampAsync(
+                accountId: accountId,
+                cancellationToken: TestContext.Current.CancellationToken);
+        return stamp ?? string.Empty;
+    }
+
+    /// <summary>
     /// Puts one account into the database of the host of the factory, without a request: one row of the table
     /// <c>account</c>, added through an EF Core context of the host. The row is what the product stores for a new
     /// account, without a password: an id that is a version 7 Guid of the host's clock, the address as user name

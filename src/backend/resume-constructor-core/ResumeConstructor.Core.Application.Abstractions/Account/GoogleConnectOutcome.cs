@@ -37,4 +37,10 @@ public enum GoogleConnectOutcome
     /// another Google account by now. Nothing was stored.
     /// </summary>
     Failed = 6,
+
+    /// <summary>
+    /// The security stamp of the session that asked is not the one the account has now, so that session has
+    /// ended, as after a password reset. Nothing was stored.
+    /// </summary>
+    SessionOutdated = 7,
 }
