@@ -47,10 +47,11 @@ const pageCases = [
 
 const moveText = "Move to the sign-in page";
 
-test("the feature exports its six screens and nothing else", () => {
+test("the feature exports its seven screens and nothing else", () => {
   expect(Object.keys(accountFeature).sort()).toEqual([
     "AccountScreen",
     "ForgotPasswordScreen",
+    "GoogleSignUpScreen",
     "ResetPasswordScreen",
     "SignInScreen",
     "SignUpScreen",

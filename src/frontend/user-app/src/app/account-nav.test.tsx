@@ -181,6 +181,11 @@ test.for([
     links: [plain(productName), current("Sign in"), plain("Sign up")],
   },
   { address: "/sign-up", session: "signed-out", links: [plain(productName), plain("Sign in"), current("Sign up")] },
+  {
+    address: "/sign-up/google",
+    session: "signed-out",
+    links: [plain(productName), plain("Sign in"), plain("Sign up")],
+  },
   { address: "/account", session: "signed-in", links: [plain(productName), current("Account")] },
   { address: "/terms", session: "signed-in", links: [plain(productName), plain("Account")] },
 ] as const)(
