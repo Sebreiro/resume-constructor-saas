@@ -328,7 +328,8 @@ records the decision.
   so no limit is switched off by a setting. A test raises or lowers a limit with a setting of its own host.
 - A new route that sends an e-mail or checks a secret, such as a password or the token of a link, takes a limit
   policy: one of the existing ones, or a new class that derives from `ClientAddressLimitPolicy`. A review item.
-- A new route that changes something in the library stands in the group with `LibraryChangeLimit`. A review item.
+- A new route that changes something in the library stands in the group with `LibraryChangeLimit`. `ChangeLogRouteTests`
+  fail for such a route without a row in `RouteSamples`, and `LibraryChangeLimitTests` for a row without the limit.
 - A request body has at most 16384 bytes (`RequestBodyLimitMiddleware.MaxBodyBytes`). A larger one answers
   `413` as a problem body without a code and reaches no route, whether the request says its length or not. The
   check stands after the header check and the rate limiter, so no body of a request they refuse is read. A new
@@ -435,7 +436,9 @@ why the session is built this way.
   the error names the setting. So no such host issues a session cookie that a browser would send over plain
   HTTP. Only the Development settings file lets the cookie follow the request, because the local run is on
   plain HTTP. `SessionStartupTests` prove it.
-- A new route that reads or changes something of one account requires authorization. A review item.
+- A new route that reads or changes something of one account requires authorization. `WrongUserTests` fail for a route
+  under `/api/` that asks for no session and is not on their list of public routes. That the reason on the list is a
+  good one is a review item.
 
 ## The linking rule
 
@@ -571,7 +574,7 @@ No tool checks these rules yet, so a reviewer does:
   exception;
 - a new route that sends an e-mail or checks a secret takes a limit policy;
 - no type of ASP.NET Core Identity is named above DAL;
-- a new route that reads or changes something of one account requires authorization;
+- a route on the list of public routes in `WrongUserTests` has a good reason to ask for no session;
 - no code uses the `DateTime` type or the static `TimeProvider.System`;
 - mapping is written by hand;
 - a domain enum does not appear in the HTTP contract;

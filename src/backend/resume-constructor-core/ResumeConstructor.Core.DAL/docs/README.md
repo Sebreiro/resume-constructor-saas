@@ -12,18 +12,18 @@ tells whether the file opens and every committed migration is applied in it. Fiv
 account ports on Identity's user manager: `AccountStore` implements `IAccountStore`, `AccountSignInStore`
 implements the sign-in port `IAccountSignInStore`, `AccountLinkStore` implements the link port
 `IAccountLinkStore`, `AccountLoginStore` implements the login port `IAccountLoginStore`, and
-`AccountRestartStore` implements the restart port `IAccountRestartStore`. `LibraryStore` implements the port
-`ILibraryStore`, which reads and changes the library of one account. The model is the
-eleven tables that [Tables](#tables) lists. Five of them hold user data, and `OwnedContexts` opens a context on them
-for one account.
+`AccountRestartStore` implements the restart port `IAccountRestartStore`. `OutboxStore` implements the port of the
+e-mail queue, `IOutboxStore`. `LibraryStore` implements the port `ILibraryStore`, which reads and changes the library
+of one account. The model is the eleven tables that [Tables](#tables) lists. Five of them hold user data, and
+`OwnedContexts` opens a context on them for one account.
 
 | Folder | What it holds |
 |--------|---------------|
 | `Persistence/` | The context `ResumeDbContext`, the owner of user data with the opener `OwnedContexts`, the filter `OwnerFilter` and the check on save `OwnerCheck`, the time convention `UtcTicksConverter`, the converters of a formatted text and of a date, `FormattedTextConverter` and `PartialDateConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
-| `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the mapping `AccountLoginMapping` of Identity's login row, which is a type of Identity and no entity of the product; the implementations of the five account ports, `AccountStore`, `AccountSignInStore`, `AccountLinkStore`, `AccountLoginStore` and `AccountRestartStore`; the form of a token in a link `LinkToken`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
+| `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the mapping `AccountLoginMapping` of Identity's login row, which is a type of Identity and no entity of the product; the implementations of the five account ports, `AccountStore`, `AccountSignInStore`, `AccountLinkStore`, `AccountLoginStore` and `AccountRestartStore`; the step `AccountMailQueue`, which queues an e-mail of an account; the form of a token in a link `LinkToken`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
 | `Library/` | The store `LibraryStore`, and the mapping of the library: `ProfileMapping`, `LibraryItemMapping` for what every item has, `LibraryKindMapping` for what each kind adds, and the row `LibraryCounter` with its mapping. The profile and the items are entities of the domain |
 | `ChangeLog/` | The change log of user data: the change `ChangeSet` and its entries `ChangeEntry`, each with its mapping, and the two enums `ChangeScope` and `ChangedItemKind`. `ChangeCapture` makes these rows inside a save, from the action in a `ChangeStamp`. `StateWriters` writes the states, with one `IStateWriter` for the profile and for each kind of item |
-| `Outbox/` | The row of the e-mail queue `OutboxMessage`, its mapping `OutboxMessageMapping` and its state `OutboxState` |
+| `Outbox/` | The store of the e-mail queue `OutboxStore`, its row `OutboxMessage`, the mapping `OutboxMessageMapping` and the state `OutboxState` |
 | `Migrations/` | The migration files that EF Core scaffolds, and nothing else |
 
 ## Tables
@@ -181,7 +181,7 @@ hosted services and of health checks.
   `BeginChange`, when the context does not hold the counter of the library, when the save brings, changes or deletes
   a row of the log, and when other code changed the revision of the counter or deletes the counter. So a context whose
   save failed cannot be saved again. `ChangeLogTests` and `LibrarySaveTests` in the integration tests enforce this.
-  [User data](../../../docs/user-data.md#recording-a-change) says how a new kind is recorded.
+  [User data](../../../docs/user-data.md#adding-a-kind-of-library-item) says what a new kind of item needs.
 - `LibraryStore` is a singleton that opens one context for each call, and one for each try of a change. A try looks for
   the account, reads the counter and then the items, runs the change of the caller, and saves. The counter comes first,
   so a save between the two reads is noticed. A change that is refused or that changes nothing is not saved. When

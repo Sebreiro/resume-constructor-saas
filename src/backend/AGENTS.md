@@ -45,8 +45,8 @@ sit in `resume-constructor-core/`, reusable packages in `resume-constructor-core
   banned APIs and how to record an exemption.
 - [Code architecture](docs/code-architecture.md): the layer graph, the dependency rules, the type rules, the JSON
   contract, the published contract, enums, time and health checks.
-- [User data](docs/user-data.md): what a table, a use case, a port, a job and a test need so that the data of one
-  account stays with it.
+- [User data](docs/user-data.md): the steps for a new kind of library item, and what a table, a use case, a port, a job
+  and a test need so that the data of one account stays with it.
 - [Testing](docs/testing.md): the three test projects, how an integration test is written, the database tests,
   the account tests and the coverage gate.
 - [Build policy files](resume-constructor-core/build/README.md): the banned-API lists and where each applies.
