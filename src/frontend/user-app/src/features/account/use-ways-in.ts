@@ -79,6 +79,17 @@ export interface GoogleWayIn {
 }
 
 /**
+ * The result of a trip to Google in the address of the account page, as the section gets it.
+ */
+export interface GoogleTripResult {
+  /** The `google` value of the address of the page, as it is; nothing when the address holds none. */
+  readonly value?: string | undefined;
+
+  /** Called when the section has read a value, so the page takes the value out of its address. */
+  readonly onRead?: (() => void) | undefined;
+}
+
+/**
  * What {@link useWaysIn} gives the section "Ways to sign in".
  */
 export interface WaysIn {
@@ -297,6 +308,18 @@ const usePasswordWayIn = (section: SectionParts) => {
 };
 
 /**
+ * A stand-in for the part that reads the result of a trip to Google: it reads nothing and writes nothing yet.
+ *
+ * @param result - The value of the address and the callback.
+ * @returns Whether a value is there, an empty message, and `clear`, which does nothing.
+ */
+const useTripResult = (result: GoogleTripResult) => {
+  const message: FormMessageProps = {};
+
+  return { isHeld: result.value !== undefined, message, clear: (): void => undefined };
+};
+
+/**
  * Gives the Google row its message and its two actions.
  *
  * "Connect Google" starts the same trip as "Continue with Google", with the purpose "connect" and no return
@@ -309,29 +332,36 @@ const usePasswordWayIn = (section: SectionParts) => {
  * "Disconnect Google" sends a call with no body, with no confirmation, and writes its result text when the change
  * went well and the ways in were read again.
  *
- * The row has one message for both actions: the action that starts removes what the other one left.
+ * The row has one message for both actions and for the result of a trip that came back in the address: the action
+ * that starts removes what the other one left and the text of that result, and while neither action has a message
+ * the row shows the result.
  *
  * @param section - The heading of the section and the mark of its one running change.
+ * @param result - The message of the result of a trip, and the function that removes it.
  * @returns Whether a request of the row runs, and what the row gets.
  */
-const useGoogleWayIn = (section: SectionParts) => {
+const useGoogleWayIn = (section: SectionParts, result: Pick<ReturnType<typeof useTripResult>, "message" | "clear">) => {
   const { t } = useTranslation("account");
   const trip = useGoogleTrip();
   const { mutateAsync: sendUnlink } = useGoogleUnlink();
   const connecting = useWayChange("hasGoogle", section, "google.opening");
   const disconnecting = useWayChange("hasGoogle", section);
 
+  const ownMessage = [connecting.request.message, disconnecting.request.message].find((message) => !isEmpty(message));
+
   const row: GoogleWayIn = {
-    message: isEmpty(connecting.request.message) ? disconnecting.request.message : connecting.request.message,
+    message: ownMessage ?? result.message,
     connect: (leaveForProvider) => {
       void connecting.leave(() => {
         disconnecting.request.clear();
+        result.clear();
         return trip({ purpose: "Connect" }, leaveForProvider);
       });
     },
     disconnect: () => {
       void disconnecting.change(() => {
         connecting.request.clear();
+        result.clear();
         return sendUnlink();
       }, t("waysIn.googleDisconnected"));
     },
@@ -357,13 +387,13 @@ const useGoogleWayIn = (section: SectionParts) => {
  * @returns The ways in, what the status block knows, whether the section is busy, the ref of the heading, "Try
  * again", and what the Password row and the Google row get.
  */
-export const useWaysIn = (): WaysIn => {
+export const useWaysIn = (result: GoogleTripResult = {}): WaysIn => {
   const { data, error, errorUpdateCount, isFetching, refetch } = useQuery(signInMethodsQueryOptions());
   const failure = useKeptFailure(error, isFetching);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const isChangingRef = useRef(false);
   const password = usePasswordWayIn({ headingRef, isChangingRef });
-  const google = useGoogleWayIn({ headingRef, isChangingRef });
+  const google = useGoogleWayIn({ headingRef, isChangingRef }, useTripResult(result));
 
   const tryAgain = (): void => {
     if (isFetching) {

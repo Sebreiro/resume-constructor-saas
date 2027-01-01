@@ -14,6 +14,15 @@ import styles from "./ways-in-section.module.css";
 export interface WaysInSectionProps {
   /** The e-mail address of the account, as the session answer holds it. */
   readonly email: string;
+
+  /**
+   * The `google` value of the address of the account page, as it is: the result of a trip to Google that connects
+   * a Google account. Nothing when the address holds none.
+   */
+  readonly google?: string | undefined;
+
+  /** Called when the section has read the `google` value, so the page takes the value out of its address. */
+  readonly onGoogleRead?: (() => void) | undefined;
 }
 
 /**
@@ -62,13 +71,17 @@ const WaysInStatus = ({ asked, onTryAgain }: WaysInStatusProps) => {
  * While a request of the section runs the section is marked with `aria-busy`, and every button of it waits: the
  * section sends one request at a time.
  *
- * @param props - The address of the account.
+ * The section also shows how a trip to Google that started on "Connect Google" ended: it reads the `google` value
+ * of the address once its rows are on the page, and writes the text of the result into the message of the Google
+ * row.
+ *
+ * @param props - The address of the account, and the `google` value of the address of the page with its callback.
  * @returns The section.
  */
-export const WaysInSection = ({ email }: WaysInSectionProps) => {
+export const WaysInSection = ({ email, google: value, onGoogleRead: onRead }: WaysInSectionProps) => {
   const { t } = useTranslation("account");
   const headingId = useId();
-  const { ways, asked, isBusy, headingRef, tryAgain, password, google } = useWaysIn();
+  const { ways, asked, isBusy, headingRef, tryAgain, password, google } = useWaysIn({ value, onRead });
 
   return (
     <section className={styles["section"]} aria-labelledby={headingId} aria-busy={isBusy}>
