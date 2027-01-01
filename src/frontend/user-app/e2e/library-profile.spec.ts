@@ -9,10 +9,6 @@ const addText = "Add your profile";
 const firstName = "Олена Ковальчук 🚀";
 const laterName = "Олена Ковальчук-Лінн 🧭";
 const firstLocation = "Łódź";
-const changedText =
-  "This was changed in another tab or on another device after you opened it. " +
-  "Your text is not saved yet. Choose which one to keep.";
-const finishFirst = "This text is not saved yet. Save it or press Cancel first.";
 
 test("a new user adds a profile, edits it, and reads it after a reload", async ({ page }) => {
   await openNewLibrary(page);
@@ -52,7 +48,7 @@ test("a changed form holds the link to the account page and the Back of the brow
   await nameField.fill(firstName);
 
   await page.getByRole("banner").getByRole("link", { name: "Account", exact: true }).click();
-  await expect(message).toHaveText(finishFirst);
+  await expect(message).toHaveText(libraryTexts.finishFirst);
   await expectFocusOn(page, saveButton);
   await nameField.focus();
   await page.evaluate(() => {
@@ -102,7 +98,7 @@ test("two tabs that edit one profile never go over each other unseen", async ({ 
     await saveForm(otherPage);
     await page.keyboard.press("Enter");
 
-    await expect(form.getByRole("alert")).toHaveText(changedText);
+    await expect(form.getByRole("alert")).toHaveText(libraryTexts.changed);
     await expect(savedNow.getByRole("definition")).toHaveText([theirs]);
     await expect(page.getByLabel(fullNameLabel, { exact: true })).toHaveValue(mine);
     await savedNow.getByRole("button", { name: button, exact: true }).press("Enter");

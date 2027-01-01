@@ -32,6 +32,10 @@ export const libraryTexts = {
   savedNow: "Saved now",
   useSaved: "Use the saved text",
   saveMine: "Save mine over it",
+  changed:
+    "This was changed in another tab or on another device after you opened it. " +
+    "Your text is not saved yet. Choose which one to keep.",
+  finishFirst: "This text is not saved yet. Save it or press Cancel first.",
 } as const;
 
 /**
@@ -364,9 +368,11 @@ export interface LibraryContent {
  *
  * @param page - The page of the test.
  * @param content - What the library holds.
+ * @returns The address of the account.
  */
-export const openFilledLibrary = async (page: Page, content: LibraryContent): Promise<void> => {
-  await signIn(page, await makeVerifiedAccount(page), testPassword);
+export const openFilledLibrary = async (page: Page, content: LibraryContent): Promise<string> => {
+  const address = await makeVerifiedAccount(page);
+  await signIn(page, address, testPassword);
   await page.evaluate(async ({ profile, contacts = [], jobs = [] }) => {
     const send = async <Answer>(method: string, path: string, body?: object): Promise<Answer> => {
       const answer = await fetch(`/api/library${path}`, {
@@ -406,4 +412,6 @@ export const openFilledLibrary = async (page: Page, content: LibraryContent): Pr
     }
   }, content);
   await openLibrary(page);
+
+  return address;
 };

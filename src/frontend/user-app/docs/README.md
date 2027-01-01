@@ -131,7 +131,9 @@ imports only that file.
         (`headed-item.tsx`) in its place, which makes the name a heading that can take focus.
       - Its form, such as `role-form.tsx`: `ItemForm` with the group of its fields, and `useItemSave`.
       - Its list, such as `bullets-list.tsx`: `useItemOrder`, and `AddItem` (`add-item.tsx`) after the last item, which
-        is the add button or the form of a new item. `ItemHeading` (`item-heading.tsx`) is the heading of a list.
+        is the add button or the form of a new item. An add button inside a card also names the item it adds to
+        (`ownerName`), as in "Add a bullet Senior engineer", because a page has one for each role. `ItemHeading`
+        (`item-heading.tsx`) is the heading of a list.
     - Three parts act on a stored item, and none of them names a kind. A list of another kind uses them like this:
       - The action row (`ItemActions`) gets the kind and the id of the item and the id of the element with its name,
         which each button adds to its own text. It has "Edit", and the other buttons only when the item has them:
@@ -414,8 +416,12 @@ imports only that file.
     (`connectResultTexts`).
   - `library.ts` holds the steps the library tests share: the page opened by its address (`openLibrary`), a part by its
     heading (`partOf`), the buttons of an item by its name (`itemNamed`) and the save with the Enter key (`saveForm`).
-    `openNewLibrary` opens the page of a new account, and `addContact` and `addJob` add an item with the form of the
-    page.
+    `openNewLibrary` opens the page of a new account, and `addContact`, `addJob` and `addBullet` add an item with the
+    form of the page. `openFilledLibrary` opens the page of a new account with a library that the page sent with
+    requests of its own, for a test that looks at a full library and does not prove how it was typed. For the text of a
+    bullet the file holds the stops of its field (`bulletField`), its area (`bulletArea`), a selection made with keys
+    (`selectBack`), a key with the command key of the editor (`pressCommand`) and the comparison of a formatted text by
+    its words, its bold parts and its links (`expectText`).
   - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
     `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link,
     and what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the
@@ -449,9 +455,16 @@ imports only that file.
     that saves nothing into another one), `library-contacts.spec.ts` (a contact of each kind, and a contact that is
     edited, moved and deleted with the keyboard, each read after a reload), `library-jobs.spec.ts` (jobs, their roles
     and their bullets, one with a bold word and a link, that are added, edited, moved and deleted with the keyboard,
-    each read after a reload), `library-isolation.spec.ts` (two accounts
-    in one browser: the next user sees an empty library and no word of the one before, also in a page that stayed
-    open) and
+    each read after a reload), `library-bullets.spec.ts` (the editor of a bullet: bold by button and by key, a link,
+    undo and redo, a paste of another page, texts that look like code, and no style element in the page),
+    `library-keyboard.spec.ts` (the library with the keyboard alone: a job, a bullet, a move and a delete, the tab
+    order of the page and of each form, and where focus goes, each time with its ring in the window),
+    `library-narrow.spec.ts` (every state of a library with the longest texts at 320 px, in English and in Spanish:
+    nothing stands outside the window and each button label takes one line), `library-two-tabs.spec.ts` (a change, a
+    delete and a move that are refused because another tab was faster, a form of one account that saves nothing into
+    the library of another one, a session that ends with a form open, and the ways out that a changed form holds),
+    `library-isolation.spec.ts` (two accounts in one browser: the next user sees an empty library and no word of the
+    one before, also in a page that stayed open) and
     `foreign-origin-guard.spec.ts` (the guard of `fixtures.ts` itself).
   - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a
     setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the
