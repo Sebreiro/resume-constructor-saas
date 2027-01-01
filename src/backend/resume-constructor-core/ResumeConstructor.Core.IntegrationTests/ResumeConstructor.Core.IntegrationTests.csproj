@@ -18,6 +18,8 @@
     <ProjectReference Include="..\ResumeConstructor.Core.DAL\ResumeConstructor.Core.DAL.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.DAL.Abstractions\ResumeConstructor.Core.DAL.Abstractions.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.Integration.Abstractions\ResumeConstructor.Core.Integration.Abstractions.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.Integration.Google\ResumeConstructor.Core.Integration.Google.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.Integration.GoogleStandIn\ResumeConstructor.Core.Integration.GoogleStandIn.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.Integration.MailCatcher\ResumeConstructor.Core.Integration.MailCatcher.csproj" />
   </ItemGroup>
 
