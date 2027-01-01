@@ -9,6 +9,13 @@ export interface FormMessageStatus {
 
   /** The text, in the active language. */
   readonly text: string;
+
+  /**
+   * The finished text of the trace id line of the answer before this request, for a block whose button is under the
+   * message: the line keeps its place, so the button does not move while the request runs. There is no line when
+   * absent.
+   */
+  readonly traceIdLine?: string | undefined;
 }
 
 /**
@@ -45,7 +52,7 @@ export interface FormMessageProps {
  * with the green dot, so a screen reader announces both. A problem is shown in an `alert` beside it, with the red
  * dot, and the status element is empty then. The alert is a new element for every `alertKey`, so the same problem
  * twice in a row is announced twice. The trace id line sits under the alert and outside it, 4 px lower, and only
- * when the screen passes one.
+ * when the screen passes one. It may stay under the waiting text of the next request, outside the status element.
  *
  * At rest the status element is empty, and the block has no height and no margin, so it takes no room. With a
  * message the block sits 16 px under what is above it; the screen sets no gap of its own.
@@ -55,6 +62,7 @@ export interface FormMessageProps {
  */
 export const FormMessage = ({ status, problem }: FormMessageProps) => {
   const calm = problem === undefined ? status : undefined;
+  const traceIdLine = (problem ?? calm)?.traceIdLine;
 
   return (
     <div className={styles["message"]} data-filled={calm !== undefined || problem !== undefined}>
@@ -66,7 +74,7 @@ export const FormMessage = ({ status, problem }: FormMessageProps) => {
           {problem.text}
         </p>
       )}
-      {problem?.traceIdLine === undefined ? null : <p className={styles["trace"]}>{problem.traceIdLine}</p>}
+      {traceIdLine === undefined ? null : <p className={styles["trace"]}>{traceIdLine}</p>}
     </div>
   );
 };

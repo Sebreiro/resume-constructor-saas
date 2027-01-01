@@ -7,7 +7,7 @@ import { applyAccountMock, mockProviderAddress, resetMockScenarios, sentAccountR
 import type { AccountMock, AccountWaysInMock } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases, requestTests } from "./screen-cases";
-import { renderScreen, renderScreenOfTrip } from "./screen-harness";
+import { expectRetryStaysInPlace, renderScreen, renderScreenOfTrip } from "./screen-harness";
 import { WaysInSection } from "./ways-in-section";
 
 /**
@@ -404,6 +404,14 @@ test("'Try again' asks the ways in again: the button waits, and a second press s
   await expect.element(tryAgain).toHaveFocus();
   expect(waysInRequests()).toBe(1);
   expect(section.getByRole("alert").elements()).toHaveLength(0);
+});
+
+test("'Try again' stays in its place while the ways in are asked again: the trace id line stays above it", async () => {
+  const { tryAgain } = await renderSection("failed");
+  await expect.element(tryAgain).toBeVisible();
+  await applyAccountMock({ waysIn: "loading" });
+
+  await expectRetryStaysInPlace(tryAgain, texts.checking);
 });
 
 test("when 'Try again' succeeds the rows show, the heading has focus and no result text is written", async () => {

@@ -481,6 +481,7 @@ Stated openly, so nothing is changed by accident. Everything else of `02-UI-SPEC
 | The password field sets no guard for a shown password | A password shown as text carries `autoCapitalize="none"`, `autoCorrect="off"` and `spellCheck={false}`. The part is shared, so the fields of Phase 2 gain them too | Review, fix 4 |
 | The muted dot means "a request runs" or "the page checks something" | Also a notice that is neither good nor bad: a cancelled Google sign-in. The notice uses the existing muted tone of `FormMessage`: the tone `progress` of its `status` element, the one of its two tones (`progress`, `success`) that draws the muted dot. If the plan renames or adds a tone, it is a change to the shared part, not a new part | The cancel is the visitor's own choice, not a problem |
 | `Button` sets no rule for the wrapping of its label; the modules of the screens set `white-space: nowrap` on their own classes | Every button label of this phase stays on one line by CSS. The plan may put `white-space: nowrap` into `Button` itself and drop it from the modules; that is a change to the shared part, and the buttons of Phases 1 and 2 follow it | Review, fix 5 |
+| While "Try again" runs, the old problem text and its trace id line are gone | The problem text is gone; the trace id line stays under the checking text until the answer. This holds for every block that shows "Try again" under a problem: the consent page, the account page and its section, and `/verify-email` | Screen review: the button moved up by the height of the line when it was pressed, and back when the request failed again |
 | A button that waits or is disabled has a `--line-strong` background and `--text` | `--surface-2` and `--muted`, and the `outlined` variant a `--line` border. It is a change to the shared part, so the buttons of Phases 1 and 2 and the waiting look follow it | Screen review: beside a working tonal button the old look was the heavier of the two, and the two labels had almost the same color |
 | Focus goes to the title when the control that had it leaves | On `/account` it goes to the heading of the section after a change of the ways in | The heading is the nearest name of what changed |
 | "No screen says whether an address has an account" | Rows 86 and 87 say that an account exists, to a person for whom Google states that the address is verified, or who is signed in and has just signed in to that Google account. Every other text keeps the rule | The linking rule (CONTEXT) |
@@ -572,7 +573,10 @@ Rules for the texts:
   Every other problem code, and a refused request with no code, is the Phase 1 text `failed`, with the trace id
   line when the server sent one.
 - **Trace id line.** It is shown under the four request texts only, and always when the server sent a trace id
-  (review, fix 2). It is never shown under a known problem text or under a result of the callback.
+  (review, fix 2). One case is added after the screen review: while "Try again" runs, the line stays under the
+  checking text, so the button does not move by the height of the line. Known limit: where the problem text takes
+  more lines than the checking text, as the offline text does in a narrow window, the button still moves by the
+  difference. It is never shown under a known problem text or under a result of the callback.
 - **Who has an account.** Rows 86 and 87 are the two texts that say an account exists, and only to a person
   Google vouches for. Row 35 of Phase 2 stays one text for a wrong address, a wrong password and an account that
   has only a Google link.

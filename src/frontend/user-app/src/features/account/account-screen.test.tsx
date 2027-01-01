@@ -7,7 +7,7 @@ import { setLanguage } from "@/shared/i18n";
 import { AccountScreen } from "./account-screen";
 import type { AccountScreenProps } from "./account-screen";
 import { expectRequestProblem, expectRunningRequest, requestKindCases } from "./screen-cases";
-import { renderScreen } from "./screen-harness";
+import { expectRetryStaysInPlace, renderScreen } from "./screen-harness";
 
 const titleText = "Your account";
 const checkingText = "Checking your session…";
@@ -380,6 +380,13 @@ test("'Try again' asks the session again: the block is busy and a second press s
   await expect.element(tryAgain).toHaveFocus();
   expect(sessionRequests()).toBe(1);
   expect(alertElement()).toBeNull();
+});
+
+test("'Try again' stays in its place while the session is asked again: the trace id line stays above it", async () => {
+  const { tryAgain } = await renderFailed();
+  await applyAccountMock({ session: "loading" });
+
+  await expectRetryStaysInPlace(tryAgain, checkingText);
 });
 
 test("when 'Try again' succeeds, the pair is shown and the title has focus", async () => {

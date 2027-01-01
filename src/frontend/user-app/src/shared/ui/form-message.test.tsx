@@ -129,6 +129,24 @@ test("the trace id line shows only when it is passed", async () => {
   expect(topOf(line.element()) - bottomOf(alert)).toBeCloseTo(4, 1);
 });
 
+test("a waiting text keeps the trace id line of the answer before it in its place, outside the status", async () => {
+  const screen = await render(<FormMessage problem={{ text: problemText, alertKey: 1, traceIdLine }} />);
+  const line = screen.getByText(traceIdLine);
+  await expect.element(line).toBeVisible();
+  const before = { element: line.element(), top: topOf(line.element()) };
+
+  await screen.rerender(<FormMessage status={{ tone: "progress", text: problemText, traceIdLine }} />);
+
+  await expect.element(screen.getByRole("status")).toHaveTextContent(problemText);
+  expect(statusOf(screen).textContent).toBe(problemText);
+  expect(line.element()).toBe(before.element);
+  expect(topOf(line.element())).toBe(before.top);
+
+  await screen.rerender(<FormMessage status={done} />);
+
+  await expect.element(line).not.toBeInTheDocument();
+});
+
 test("at rest the form message takes no room", async () => {
   const screen = await render(
     <>

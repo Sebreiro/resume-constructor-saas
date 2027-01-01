@@ -58,6 +58,12 @@ export interface FormRequest {
   readonly message: FormMessageProps;
 
   /**
+   * The problem of the last call as the form message shows it, kept while the next call runs. Its trace id line may
+   * stay under the progress text, for a part whose button is under the message. Nothing when the call had none.
+   */
+  readonly lastProblem: FormMessageProps["problem"];
+
+  /**
    * What the message of the last call says: the key of its success text, or the code of the problem. Nothing at rest,
    * while a call runs and after a call that got no answer with a code.
    */
@@ -84,7 +90,7 @@ interface RequestState {
   /** The key of the success text of the last call that went well, when the screen passed one. */
   readonly successKey: SuccessKey | undefined;
 
-  /** The display state of the last call's error. */
+  /** The display state of the last call's error, kept while the next call runs. */
   readonly display: RequestDisplayState;
 
   /** How many calls have failed so far: the alert key of the problem. */
@@ -152,20 +158,28 @@ export const useProblemProps = (): ((
  * @param state - The hook's state.
  * @param page - The page of the texts.
  * @param progressKey - The key of the text shown while a call runs.
- * @returns The props of the form message; empty at rest.
+ * @returns The props of the form message, empty at rest, and the problem of the last call.
  */
-const useMessage = (state: RequestState, page: AccountPage, progressKey: ProgressKey): FormMessageProps => {
+const useMessage = (
+  state: RequestState,
+  page: AccountPage,
+  progressKey: ProgressKey,
+): Pick<FormRequest, "message" | "lastProblem"> => {
   const { t } = useTranslation("account");
   const problemProps = useProblemProps();
-  const problem = toFormProblem(state.display, page);
+  const formProblem = toFormProblem(state.display, page);
+  const lastProblem = formProblem === undefined ? undefined : problemProps(formProblem, state.alertKey);
 
   if (state.isSending) {
-    return { status: { tone: "progress", text: t(progressKey) } };
+    return { message: { status: { tone: "progress", text: t(progressKey) } }, lastProblem };
   }
-  if (problem !== undefined) {
-    return { problem: problemProps(problem, state.alertKey) };
+  if (lastProblem !== undefined) {
+    return { message: { problem: lastProblem }, lastProblem };
   }
-  return state.successKey === undefined ? {} : { status: { tone: "success", text: t(state.successKey) } };
+  if (state.successKey !== undefined) {
+    return { message: { status: { tone: "success", text: t(state.successKey) } }, lastProblem };
+  }
+  return { message: {}, lastProblem };
 };
 
 /**
@@ -183,20 +197,22 @@ const useMessage = (state: RequestState, page: AccountPage, progressKey: Progres
  *
  * @param page - The page of the form, which picks the texts and names the fields a field error may belong to.
  * @param progressKey - The key of the text shown while a call runs; the sending text when absent.
- * @returns `send`, whether a call runs, the props of the form message, what it says, `clear` and `submit`.
+ * @returns `send`, whether a call runs, the props of the form message, the last problem, what the message says,
+ * `clear` and `submit`.
  */
 export const useFormRequest = (page: AccountPage, progressKey: ProgressKey = "form.sending"): FormRequest => {
   const [state, setState] = useState(atRest);
   const isRunningRef = useRef(false);
-  const message = useMessage(state, page, progressKey);
-  const claim = state.display.kind === "problem" ? state.display.code : state.successKey;
+  const { message, lastProblem } = useMessage(state, page, progressKey);
+  const code = state.display.kind === "problem" ? state.display.code : undefined;
+  const claim = state.isSending ? undefined : (code ?? state.successKey);
 
   const send: FormRequest["send"] = async (run, successKey) => {
     if (isRunningRef.current) {
       return undefined;
     }
     isRunningRef.current = true;
-    setState(({ alertKey }) => ({ ...atRest, isSending: true, alertKey }));
+    setState(({ alertKey, display }) => ({ ...atRest, isSending: true, alertKey, display }));
     try {
       const data = await run();
       setState(({ alertKey }) => ({ ...atRest, successKey, alertKey }));
@@ -225,5 +241,5 @@ export const useFormRequest = (page: AccountPage, progressKey: ProgressKey = "fo
     start();
   };
 
-  return { send, isSending: state.isSending, message, claim, clear, submit };
+  return { send, isSending: state.isSending, message, lastProblem, claim, clear, submit };
 };
