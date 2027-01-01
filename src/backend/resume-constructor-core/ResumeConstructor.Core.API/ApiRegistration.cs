@@ -32,7 +32,8 @@ public static class ApiRegistration
     /// Adds the services the HTTP layer needs: health checks, RFC 9457 ProblemDetails for errors, the shared
     /// JSON contract settings, request logging that writes one line per request with the method, path,
     /// status code and duration, and no headers or bodies, the generator of the published OpenAPI document,
-    /// the limits per client address with their settings, and the session. A problem body that has no
+    /// the limits per client address with their settings, the session, and the cookies of a sign-in with
+    /// Google. A problem body that has no
     /// <c>code</c> yet gets one by its status: <see cref="ProblemCode.NotSignedIn"/> for 401 and
     /// <see cref="ProblemCode.RateLimited"/> for 429, and no other status gets a code. A request body that
     /// cannot be bound answers 400 in every environment: the route handlers do not throw for it, so the
@@ -53,6 +54,9 @@ public static class ApiRegistration
     /// with the stored one once in <c>Session:StampCheckInterval</c>.
     /// The principal of a session holds the id and the security stamp of the account; this layer names no type
     /// of the library that stores the accounts.
+    /// The cookies of a sign-in with Google are written and read by <see cref="GoogleCookies"/>, one instance
+    /// for the host, with the settings <see cref="GoogleFlowOptions"/>: the two lifetimes of the section
+    /// <c>Google</c> and the public address of the section <c>App</c>.
     /// </summary>
     /// <param name="services">The service collection to add the HTTP layer's services to.</param>
     /// <returns>The same service collection, so that calls can be chained.</returns>
@@ -66,6 +70,7 @@ public static class ApiRegistration
         services.AddOpenApi(documentName: OpenApiContract.DocumentName, configureOptions: OpenApiContract.Configure);
         AddRequestLimits(services: services);
         AddSession(services: services);
+        AddGoogleFlow(services: services);
         return services;
     }
 
@@ -206,6 +211,18 @@ public static class ApiRegistration
         services.AddAuthentication(defaultScheme: SessionAuthentication.Scheme)
                 .AddCookie(authenticationScheme: SessionAuthentication.Scheme);
         services.AddAuthorization();
+    }
+
+    private static void AddGoogleFlow(IServiceCollection services)
+    {
+        services.AddOptions<GoogleFlowOptions>()
+                .BindConfiguration(
+                        configSectionPath: GoogleFlowOptions.SectionName,
+                        configureBinder: BindPrivateSetters)
+                .BindConfiguration(
+                        configSectionPath: GoogleFlowOptions.AppSectionName,
+                        configureBinder: BindPrivateSetters);
+        services.AddSingleton<GoogleCookies>();
     }
 
     private static void BindPrivateSetters(BinderOptions options)
