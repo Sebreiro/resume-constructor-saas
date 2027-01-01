@@ -83,7 +83,7 @@ Development has to be given the value. `HostSettingsTests` in the integration te
 split.
 
 In the table, "base" is `appsettings.json` and "Development" is `appsettings.Development.json`. A time is written
-as `days.hours:minutes:seconds`. Each of the seven entries of `RateLimits` has the members `PermitLimit` and
+as `days.hours:minutes:seconds`. Each of the eight entries of `RateLimits` has the members `PermitLimit` and
 `Window`. The last column says what a host outside the Development environment has to do: "given" means that
 the setting has no default there and the host does not start without it.
 
@@ -120,6 +120,7 @@ the setting has no default there and the host does not start without it.
 | `RateLimits` | `GoogleStart` | `20` in `00:10:00` | base | API | The starts of a Google sign-in by one client address | Default |
 | `RateLimits` | `GoogleCallback` | `20` in `00:10:00` | base | API | The returns of one client address from the identity provider to the callback of a Google sign-in | Default |
 | `RateLimits` | `GoogleSignUp` | `5` in `00:10:00` | base | API | The sign-ups with Google of one client address | Default |
+| `RateLimits` | `LibraryChange` | `600` in `00:10:00` | base | API | The changes of the library by one account, from every client address together | Default |
 | `Mail` | `Adapter` | `LocalCatcher` | Development | The mail catcher | Which mail adapter the host uses | Given |
 | `Mail` | `SenderName` | `Resume Constructor` | Development | Application | The name the e-mails are sent under | Given |
 | `Mail` | `SenderAddress` | `no-reply@resume-constructor.localhost` | Development | Application | The address the e-mails are sent from | Given |
