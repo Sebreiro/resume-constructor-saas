@@ -43,9 +43,8 @@ const addProfile: OpenPart = { spot: "add", kind: "profile" };
 const editProfile: OpenPart = { spot: "edit", kind: "profile" };
 
 const isSameProfile = (values: ProfileFormValues, profile: ProfileResponseDto | undefined): boolean => {
-  const typed = toProfileRequest(values);
-  const stored = toProfileRequest(profileFormValues(profile));
-  return typed.fullName === stored.fullName && typed.location === stored.location;
+  const { fullName, location } = profileFormValues(profile);
+  return values.fullName === fullName && values.location === location;
 };
 
 /**

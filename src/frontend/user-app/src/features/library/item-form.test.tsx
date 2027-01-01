@@ -11,13 +11,17 @@ const button = (name: string) => form.getByRole("button", { name, exact: true })
 
 /**
  * Renders the library page and opens the form of the stored profile.
+ *
+ * @returns The router of the page.
  */
-const renderForm = async (): Promise<void> => {
+const renderForm = async () => {
   await applyAccountMock({ session: "signed-in" });
   await applyLibraryMock({ library: mockFilledLibrary });
-  await renderScreen(<LibraryScreen />, { path: "/library" });
+  const rendered = await renderScreen(<LibraryScreen />, { path: "/library" });
   await page.getByRole("button", { name: "Edit Profile", exact: true }).click();
   await expect.element(form.getByLabelText("Full name", { exact: true })).toHaveFocus();
+
+  return rendered;
 };
 
 test("changes the texts of an open form with the language and keeps what was typed", async () => {
@@ -67,4 +71,18 @@ test("Escape does not cancel a form, and nothing is sent while the user types", 
 
   await expect.element(form.getByLabelText("Full name", { exact: true })).toHaveValue("Ada Pérez Lovelace");
   expect(sentLibraryRequests()).toEqual([]);
+});
+
+test("scrolls the sentence of a held form into view", async () => {
+  onTestFinished(() => page.viewport(414, 896));
+  await page.viewport(414, 240);
+  const { router } = await renderForm();
+  await form.getByLabelText("Full name", { exact: true }).fill("Ada Lovelace");
+  button("Save").element().scrollIntoView({ block: "end" });
+
+  void router.navigate({ to: "/account" });
+
+  await expect.element(form.getByRole("alert")).toBeInTheDocument();
+  const bottom = () => form.getByRole("alert").element().getBoundingClientRect().bottom;
+  await expect.poll(() => Math.floor(bottom())).toBeLessThanOrEqual(240);
 });

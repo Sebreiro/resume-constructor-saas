@@ -18,10 +18,11 @@ const sessionRoute = "/api/account/session";
  * Asks a route of the mock worker and reads the status and the JSON body of its answer.
  *
  * @param route - The route.
+ * @param init - What the request is, when it is more than a read.
  * @returns The status and the body.
  */
-const ask = async (route: string): Promise<{ readonly status: number; readonly body: unknown }> => {
-  const response = await fetch(route);
+const ask = async (route: string, init?: RequestInit): Promise<{ readonly status: number; readonly body: unknown }> => {
+  const response = await fetch(route, init);
   return { status: response.status, body: (await response.json()) as unknown };
 };
 
@@ -133,11 +134,12 @@ const profileRoute = "/api/library/profile";
  * @param body - The body of the request.
  * @returns The status and the body of the answer.
  */
-const saveProfile = async (body: object): Promise<{ readonly status: number; readonly body: unknown }> => {
-  const headers = { "Content-Type": "application/json" };
-  const response = await fetch(profileRoute, { method: "PUT", headers, body: JSON.stringify(body) });
-  return { status: response.status, body: (await response.json()) as unknown };
-};
+const saveProfile = (body: object) =>
+  ask(profileRoute, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 
 const sentProfile = { libraryId: mockEmptyLibrary.libraryId, fullName: "Ada Pérez" };
 

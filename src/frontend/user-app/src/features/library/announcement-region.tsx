@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ScreenReaderText } from "@/shared/ui";
 
 /**
@@ -35,12 +35,26 @@ export const AnnouncementRegion = ({ text }: AnnouncementRegionProps) => (
 );
 
 /**
- * Keeps the text of the announcement region.
+ * Keeps the text of the announcement region. The next press of any button of the page, also one by Enter in a form,
+ * empties it, so a text that comes twice is read twice.
  *
  * @returns The text, and the function that changes it.
  */
 export const useAnnouncement = (): Announcement => {
   const [text, setText] = useState("");
+
+  useEffect(() => {
+    const emptyOnPress = ({ target }: MouseEvent): void => {
+      if (target instanceof Element && target.closest("button") !== null) {
+        setText("");
+      }
+    };
+
+    document.addEventListener("click", emptyOnPress, { capture: true });
+    return () => {
+      document.removeEventListener("click", emptyOnPress, { capture: true });
+    };
+  }, []);
 
   return { text, announce: setText };
 };

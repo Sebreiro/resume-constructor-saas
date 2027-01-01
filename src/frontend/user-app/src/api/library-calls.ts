@@ -113,3 +113,29 @@ export const readLibraryAside = (queryClient: QueryClient): Promise<LibraryRespo
     gcTime: 0,
     retry: false,
   });
+
+/**
+ * Brings the page up to date after a change that got no answer: the server may have stored it all the same. The library
+ * is read aside, so a read that fails takes nothing from the page. An answer that came too late is dropped: the page
+ * was left, or it got a newer library meanwhile.
+ *
+ * @param queryClient - The query client of the app.
+ * @param isWanted - Tells whether the page may show a library, for a form whose item must not leave under it.
+ * @returns A promise that settles when the page shows the library or keeps the one it has, and never rejects.
+ */
+export const showStoredLibrary = async (
+  queryClient: QueryClient,
+  isWanted: (library: LibraryResponseDto) => boolean,
+): Promise<void> => {
+  const { queryKey } = libraryQueryOptions();
+  const shownAt = () =>
+    queryClient.getQueryCache().find({ queryKey, exact: true, type: "active" })?.state.dataUpdatedAt;
+  const before = shownAt();
+  if (before === undefined) {
+    return;
+  }
+  const library = await readLibraryAside(queryClient).catch(() => undefined);
+  if (library !== undefined && shownAt() === before && isWanted(library)) {
+    queryClient.setQueryData(queryKey, library);
+  }
+};

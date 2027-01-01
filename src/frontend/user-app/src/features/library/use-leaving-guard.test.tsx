@@ -3,11 +3,11 @@ import {
   Link,
   Navigate,
   Outlet,
-  RouterProvider,
   createBrowserHistory,
   createRootRoute,
   createRoute,
   createRouter,
+  RouterProvider,
 } from "@tanstack/react-router";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -70,13 +70,18 @@ const TestShell = () => {
 };
 
 /**
- * The library page behind the guard of the app: a signed-out answer moves to the sign-in page.
+ * The library page behind a guard as the app has it: a signed-out answer moves to the sign-in page, and each account
+ * gets a page of its own.
  */
 const GuardedLibrary = () => {
   const { data: session } = useQuery(sessionQueryOptions());
   const returnTo = { returnTo: "/library" };
 
-  return session?.state === "SignedOut" ? <Navigate to="/sign-in" search={returnTo} replace /> : <LibraryScreen />;
+  return session?.state === "SignedOut" ? (
+    <Navigate to="/sign-in" search={returnTo} replace />
+  ) : (
+    <LibraryScreen key={session?.email} />
+  );
 };
 
 /**
@@ -126,11 +131,11 @@ const renderForm = async (typed?: string, answer: LibraryCallAnswer = "ok") => {
     }),
   });
   await render(
-    <QueryClientProvider client={queryClient}>
-      <I18nProvider>
+    <I18nProvider>
+      <QueryClientProvider client={queryClient}>
         <RouterProvider router={router} />
-      </I18nProvider>
-    </QueryClientProvider>,
+      </QueryClientProvider>
+    </I18nProvider>,
   );
   await expect.element(accountPage).toBeVisible();
   await router.navigate({ to: "/library" });
@@ -164,6 +169,20 @@ const holdSession = () => {
   });
 
   return { release };
+};
+
+/**
+ * Saves a typed name with a session the server no longer knows, while the answer about the session is held.
+ *
+ * @returns The function that lets the session answer.
+ */
+const saveWithLostSession = async () => {
+  await renderForm("Ada Lovelace", "NotSignedIn");
+  const held = holdSession();
+  await save.click();
+  await expect.poll(() => sentLibraryRequests().length).toBe(1);
+
+  return held;
 };
 
 const asksBeforeUnload = (): boolean => {
@@ -244,11 +263,7 @@ test("signs out with a changed form open, and holds nothing", async () => {
 });
 
 test("keeps the form while the session is asked again, and goes to the sign-in page when it has ended", async () => {
-  await renderForm("Ada Lovelace", "NotSignedIn");
-  const { release } = holdSession();
-
-  await save.click();
-  await expect.poll(() => sentLibraryRequests().length).toBe(1);
+  const { release } = await saveWithLostSession();
   await waitForArrival();
   await expect.element(page.getByText("Saving…", { exact: true })).toBeVisible();
   await expect.element(save).toHaveAttribute("aria-disabled", "true");
@@ -265,10 +280,7 @@ test.for([
   { session: "names the same account", answer: undefined },
   { session: "cannot be read", answer: new Response("{}", { headers: { "Content-Type": "application/json" } }) },
 ])("keeps the form and works on when the session that is asked again $session", async ({ answer }) => {
-  await renderForm("Ada Lovelace", "NotSignedIn");
-  const { release } = holdSession();
-  await save.click();
-  await expect.poll(() => sentLibraryRequests().length).toBe(1);
+  const { release } = await saveWithLostSession();
 
   release(answer);
 
@@ -289,4 +301,18 @@ test("keeps the typed text when the session is asked again and nothing is saved"
 
   await expect.element(nameField).toHaveValue("Ada Lovelace");
   expect(libraryReads()).toBe(1);
+});
+
+test("drops the form and its text when the session that is asked again names another account", async () => {
+  const { release } = await saveWithLostSession();
+  await applyLibraryMock({ library: "empty" });
+  await applyAccountMock({ session: "signed-in-as-another" });
+
+  release(undefined);
+
+  await expect.element(page.getByRole("button", { name: "Add your profile", exact: true })).toBeVisible();
+  await expect.element(page.getByRole("form")).not.toBeInTheDocument();
+  await expect.element(alert).not.toBeInTheDocument();
+  expect(document.body.textContent).not.toContain("Ada");
+  expect(sentLibraryRequests()).toHaveLength(1);
 });

@@ -86,6 +86,20 @@ const expectTyped = async (): Promise<void> => {
 
 const sentBodies = () => sentLibraryRequests().map(({ body }) => body);
 
+/**
+ * Saves the typed profile with an answer the mock holds, and waits until the save has been sent.
+ *
+ * @param answer - The held answer.
+ * @returns What {@link renderLibrary} returns.
+ */
+const renderHeldSave = async (answer: LibraryCallAnswer) => {
+  const rendered = await renderTyped(answer);
+  await save.click();
+  await expect.poll(() => sentBodies().length).toBe(1);
+
+  return rendered;
+};
+
 test("shows the empty text and the add button", async () => {
   const { listNow } = await renderLibrary();
 
@@ -210,7 +224,7 @@ test.for([
     await expectTyped();
     await expect.element(save).toHaveFocus();
     await expect.element(save).toHaveAttribute("aria-disabled", "false");
-    expect([announced(), libraryReads()]).toEqual(["", 1]);
+    expect(announced()).toBe("");
 
     await applyLibraryMock({ calls: { saveProfile: "ok" } });
     await save.click();
@@ -223,9 +237,7 @@ test.for([
 test.for([{ late: "ItemChanged" }, { late: "offline" }] as const)(
   "keeps what was typed while the save ran when its answer $late arrives late",
   async (answer) => {
-    await renderTyped(answer);
-    await save.click();
-    await expect.poll(() => sentBodies().length).toBe(1);
+    await renderHeldSave(answer);
 
     await nameField.fill("Ada King");
     releaseHeldLibraryRequests();
@@ -366,9 +378,7 @@ test("puts the actions beside the text on a wide page and under it on a narrow o
 });
 
 test("a save that is answered with the library of another account drops everything of the first one", async () => {
-  const { queryClient, listNow, announced } = await renderTyped("loading");
-  await save.click();
-  await expect.poll(() => sentBodies().length).toBe(1);
+  const { queryClient, listNow, announced } = await renderHeldSave("loading");
   await applyLibraryMock({ library: anotherLibrary });
   await applyAccountMock({ session: "loading" });
 
@@ -389,4 +399,49 @@ test("a save that is answered with the library of another account drops everythi
   });
   await expect.poll(listNow).toEqual(["Full name", "Lin Chen"]);
   expect([announced(), libraryReads()]).toEqual(["", 3]);
+});
+
+test.for(["failed", "offline"] as const)(
+  "reads the library again behind the form after a save that got no good answer: %s",
+  async (answer) => {
+    const { listNow } = await renderHeldSave({ late: answer });
+    await applyLibraryMock({
+      library: { ...mockFilledLibrary, profile: { version: 2, fullName: "Ada Lovelace", location: "London" } },
+    });
+    await nameField.fill("Ada King");
+
+    releaseHeldLibraryRequests();
+
+    await expect.poll(libraryReads).toBe(2);
+    await waitForArrival();
+    await expect.element(form.getByRole("alert")).toBeVisible();
+    await expect.element(nameField).toHaveValue("Ada King");
+    await expect.element(nameField).toHaveFocus();
+    await cancel.click();
+    await expect.poll(listNow).toEqual(["Full name", "Ada Lovelace", "Location", "London"]);
+  },
+);
+
+test("keeps the form when neither the save nor the read after it gets an answer", async () => {
+  await renderTyped("offline");
+  await applyLibraryMock({ library: "NotFound" });
+
+  await save.click();
+
+  await expect.element(form.getByRole("alert")).toBeVisible();
+  await expect.poll(libraryReads).toBe(2);
+  await waitForArrival();
+  await expectTyped();
+  await expect.element(form.getByRole("alert")).toBeVisible();
+});
+
+test("drops everything when the library that is read after a failed save is the one of another account", async () => {
+  const { listNow } = await renderTyped("failed");
+  await applyLibraryMock({ library: anotherLibrary });
+
+  await save.click();
+
+  await expect.poll(listNow).toEqual(["Full name", "Lin Chen"]);
+  await expect.element(form).not.toBeInTheDocument();
+  await expect.element(title).toHaveFocus();
 });

@@ -1,9 +1,9 @@
 import { MutationCache, QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import type { PropsWithChildren } from "react";
 import { expect, onTestFinished, test } from "vitest";
 import { renderHook } from "vitest-browser-react";
 import { ApiHttpError } from "./errors";
-import { readLibraryAside, useSaveProfile } from "./library-calls";
+import { readLibraryAside, showStoredLibrary, useSaveProfile } from "./library-calls";
 import {
   libraryReads,
   mockEmptyLibrary,
@@ -45,11 +45,8 @@ const renderCall = async (mock: LibraryMock = {}) => {
   onTestFinished(new QueryObserver(client, libraryQueryOptions()).subscribe(() => undefined));
   await expect.poll(() => client.getQueryData(libraryKey)).toBeDefined();
   const readsBefore = libraryReads();
-  const { result, unmount } = await renderHook(useSaveProfile, {
-    wrapper: ({ children }: { readonly children: ReactNode }) => (
-      <QueryClientProvider client={client}>{children}</QueryClientProvider>
-    ),
-  });
+  const wrapper = (props: PropsWithChildren) => <QueryClientProvider client={client} {...props} />;
+  const { result, unmount } = await renderHook(useSaveProfile, { wrapper });
 
   return { client, unmount, save: () => result.current({ data }), readsAgain: () => libraryReads() - readsBefore };
 };
@@ -130,4 +127,28 @@ test("reads the library aside and leaves the one on the page alone", async () =>
 
   expect(client.getQueryData(libraryKey)).toEqual(mockEmptyLibrary);
   await expect.poll(() => client.getQueryCache().getAll().length).toBe(2);
+});
+
+test.for([
+  { answer: "a wanted library", isWanted: true, newer: undefined, shown: mockFilledLibrary },
+  { answer: "a library the form does not want", isWanted: false, newer: undefined, shown: mockEmptyLibrary },
+  {
+    answer: "a library that is older than the one on the page",
+    isWanted: true,
+    newer: { ...mockEmptyLibrary, jobs: mockFilledLibrary.jobs },
+    shown: { ...mockEmptyLibrary, jobs: mockFilledLibrary.jobs },
+  },
+])("after a change without an answer the page shows the right library: $answer", async ({ isWanted, newer, shown }) => {
+  const { client, readsAgain } = await renderCall();
+  await applyLibraryMock({ library: { late: mockFilledLibrary } });
+
+  const running = showStoredLibrary(client, () => isWanted);
+  await expect.poll(readsAgain).toBe(1);
+  if (newer !== undefined) {
+    client.setQueryData(libraryKey, newer);
+  }
+  releaseHeldLibraryRequests();
+  await running;
+
+  expect(client.getQueryData(libraryKey)).toEqual(shown);
 });

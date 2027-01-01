@@ -14,6 +14,7 @@ import type { LibraryLoadProps } from "./library-load";
 import styles from "./library-screen.module.css";
 import { ProfilePart } from "./profile-part";
 import type { LibraryPage } from "./use-item-save";
+import { useLeavingGuard } from "./use-leaving-guard";
 import { useLibraryFocus } from "./use-library-focus";
 import { useOpenPart } from "./use-open-part";
 
@@ -80,6 +81,7 @@ const LibraryParts = ({ library, announce }: LibraryPartsProps) => {
   const { t } = useTranslation("library");
   const openPart = useOpenPart();
   const focus = useLibraryFocus();
+  useLeavingGuard(openPart);
   const page: LibraryPage = { library, openPart, focus, announce };
   const hasProfile = library.profile !== undefined && library.profile !== null;
 
