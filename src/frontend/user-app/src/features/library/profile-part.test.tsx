@@ -13,6 +13,7 @@ import {
 } from "@/api";
 import type { LibraryCallAnswer, LibraryMock } from "@/api";
 import { expectRunningRequest, renderScreen, waitForArrival } from "@/shared/testing";
+import { itemFormCases } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 
 const emptyText = "No name yet. Your name and your location stand at the top of every resume.";
@@ -99,6 +100,33 @@ const renderHeldSave = async (answer: LibraryCallAnswer) => {
 
   return rendered;
 };
+
+itemFormCases({
+  name: "an edit of the profile",
+  page: <LibraryScreen />,
+  operation: "saveProfile",
+  library: mockFilledLibrary,
+  open: () => editButton.click(),
+  field: nameField,
+  typed: "Ada Lovelace",
+  changed: {
+    library: { ...mockFilledLibrary, profile: { version: 4, fullName: "Ada Byron", location: null } },
+    savedText: "Ada Byron",
+    version: 4,
+    edit: editButton,
+  },
+});
+
+itemFormCases({
+  name: "the first profile",
+  page: <LibraryScreen />,
+  operation: "saveProfile",
+  library: mockEmptyLibrary,
+  open: () => addButton.click(),
+  field: nameField,
+  typed: "Ada Lovelace",
+  changed: { library: mockFilledLibrary, savedText: "Ada Pérez", version: 1, edit: editButton },
+});
 
 test("shows the empty text and the add button", async () => {
   const { listNow } = await renderLibrary();
@@ -410,6 +438,18 @@ test("a save that is answered with the library of another account drops everythi
   });
   await expect.poll(listNow).toEqual(["Full name", "Lin Chen"]);
   expect([announced(), libraryReads()]).toEqual(["", 3]);
+});
+
+test("drops everything when the library that is read after a 409 is the one of another account", async () => {
+  const { listNow, announced } = await renderTyped("ItemChanged");
+  await applyLibraryMock({ library: anotherLibrary });
+
+  await save.click();
+
+  await expect.poll(listNow).toEqual(["Full name", "Lin Chen"]);
+  await expect.element(form).not.toBeInTheDocument();
+  await expect.element(title).toHaveFocus();
+  expect([announced(), document.body.textContent.includes("Ada")]).toEqual(["", false]);
 });
 
 test.for(["failed", "offline"] as const)(

@@ -74,6 +74,13 @@ export interface ItemSaveOptions<Item, Values, Field extends string> {
   /** Shows a stored item as its normal text, without its actions, for the choice after a conflict. */
   readonly savedText: (item: Item) => ReactNode;
 
+  /**
+   * Finishes what a field still holds apart from the values, such as a typed link address, before they are checked. The
+   * field hands it over through `onChange` in the same step. `false` stops the save: the field says why. A form whose
+   * fields hold nothing apart leaves it out.
+   */
+  readonly settle?: () => boolean;
+
   /** Checks the values before they are sent, and gives the error of each field that failed. */
   readonly check: (values: Values) => FieldErrorsOf<Field>;
 
