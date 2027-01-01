@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ItemPlace } from "./use-library-focus";
-import type { LibraryPage, PagePartProps } from "./use-item-save";
+import type { LibraryPage, PagePartProps } from "./library-page";
 import type { MovableList } from "./use-list-moves";
 
 /**

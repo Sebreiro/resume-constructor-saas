@@ -1,4 +1,4 @@
-import type { LibraryPage } from "./use-item-save";
+import type { LibraryPage } from "./library-page";
 import type { ItemPlace } from "./use-library-focus";
 import { MoveProblem } from "./move-problem";
 import styles from "./item-heading.module.css";

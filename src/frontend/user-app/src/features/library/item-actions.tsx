@@ -2,7 +2,7 @@ import { useTranslation } from "@/shared/i18n";
 import { PageButton } from "./item-form";
 import styles from "./item-actions.module.css";
 import type { ItemMoves } from "./use-item-order";
-import type { LibraryPage } from "./use-item-save";
+import type { LibraryPage } from "./library-page";
 import type { ItemPlace } from "./use-library-focus";
 
 /**

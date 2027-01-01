@@ -6,7 +6,7 @@ import { useTranslation } from "@/shared/i18n";
 import { DeleteQuestion } from "./delete-question";
 import { ItemActions } from "./item-actions";
 import { button, lastRoleText, LibraryTestPage, refusalOf, renderWithLibrary } from "./library-test-page";
-import type { OpenItemProps } from "./use-item-save";
+import type { OpenItemProps } from "./library-page";
 
 type Role = LibraryResponseDto["jobs"][number]["roles"][number];
 

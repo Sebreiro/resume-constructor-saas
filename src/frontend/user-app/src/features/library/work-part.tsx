@@ -3,7 +3,7 @@ import { useTranslation } from "@/shared/i18n";
 import { AddItem } from "./add-item";
 import { JobCard } from "./job-card";
 import { useItemOrder } from "./use-item-order";
-import type { PagePartProps } from "./use-item-save";
+import type { PagePartProps } from "./library-page";
 import type { OpenPart } from "./use-open-part";
 
 const addJob: OpenPart = { spot: "add", kind: "job" };

@@ -1,7 +1,7 @@
 import { FormPlace } from "./form-place";
 import styles from "./item-card.module.css";
 import { PageButton } from "./item-form";
-import type { LibraryPage } from "./use-item-save";
+import type { LibraryPage } from "./library-page";
 import { isSamePlace } from "./use-library-focus";
 import type { OpenPart } from "./use-open-part";
 

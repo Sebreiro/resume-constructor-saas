@@ -8,7 +8,7 @@ import { renderScreen, waitForArrival } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
 import { ItemForm, PageButton } from "./item-form";
 import { useItemSave } from "./use-item-save";
-import type { LibraryPage } from "./use-item-save";
+import type { LibraryPage } from "./library-page";
 import { useLibraryPage } from "./use-library-page";
 import type { OpenPart } from "./use-open-part";
 

@@ -5,7 +5,7 @@ import { PlacedForm } from "./form-place";
 import { JobForm, NewJobForm } from "./job-form";
 import { ProfileForm } from "./profile-part";
 import { RoleForm } from "./role-form";
-import type { OpenItemProps, OwnedItemProps, PagePartProps } from "./use-item-save";
+import type { OpenItemProps, OwnedItemProps, PagePartProps } from "./library-page";
 import type { LibraryItemKind } from "./use-library-focus";
 
 const hasId = (props: OpenItemProps): props is OwnedItemProps => props.part.id !== undefined;

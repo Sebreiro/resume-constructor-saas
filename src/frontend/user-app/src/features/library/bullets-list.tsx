@@ -5,7 +5,7 @@ import { AddItem } from "./add-item";
 import { BulletItem } from "./bullet-item";
 import styles from "./bullets-list.module.css";
 import { useItemOrder } from "./use-item-order";
-import type { PagePartProps } from "./use-item-save";
+import type { PagePartProps } from "./library-page";
 
 /**
  * The props of {@link BulletsList}.

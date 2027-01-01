@@ -16,7 +16,7 @@ import { checkContact } from "./library-field-checks";
 import { useLibraryTexts } from "./library-texts";
 import type { ListedItemProps } from "./use-item-order";
 import { useItemSave } from "./use-item-save";
-import type { OpenItemProps } from "./use-item-save";
+import type { OpenItemProps } from "./library-page";
 
 /**
  * The props of {@link ContactText}.

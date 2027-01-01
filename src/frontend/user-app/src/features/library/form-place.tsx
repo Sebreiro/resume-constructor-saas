@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { PagePartProps } from "./use-item-save";
+import type { PagePartProps } from "./library-page";
 
 /**
  * The props of {@link PlacedForm}.

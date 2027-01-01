@@ -21,7 +21,8 @@ import { checkJob, checkNewJob } from "./library-field-checks";
 import { useLibraryTexts } from "./library-texts";
 import { RoleText } from "./role-form";
 import { useItemSave } from "./use-item-save";
-import type { ItemSaveOptions, OpenItemProps, OwnedItemProps } from "./use-item-save";
+import type { OpenItemProps, OwnedItemProps } from "./library-page";
+import type { ItemSaveOptions } from "./use-item-save";
 import styles from "./work-part.module.css";
 
 /**

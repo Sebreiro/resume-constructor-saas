@@ -13,7 +13,7 @@ import { checkProfile } from "./library-field-checks";
 import { useLibraryTexts } from "./library-texts";
 import { ProfileFields } from "./profile-fields";
 import { useItemSave } from "./use-item-save";
-import type { LibraryPage, OpenItemProps } from "./use-item-save";
+import type { LibraryPage, OpenItemProps } from "./library-page";
 import type { OpenPart } from "./use-open-part";
 
 /**

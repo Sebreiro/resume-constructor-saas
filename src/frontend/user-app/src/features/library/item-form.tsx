@@ -5,7 +5,8 @@ import { Button, FormMessage, PrimaryButton } from "@/shared/ui";
 import type { ButtonProps, FormMessageProps } from "@/shared/ui";
 import { ConflictBlock } from "./conflict-block";
 import styles from "./item-form.module.css";
-import type { ItemFormState, LibraryPage } from "./use-item-save";
+import type { LibraryPage } from "./library-page";
+import type { ItemFormState } from "./use-item-save";
 import type { LibraryPlace } from "./use-library-focus";
 
 /**

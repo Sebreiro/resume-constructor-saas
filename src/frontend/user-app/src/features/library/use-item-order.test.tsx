@@ -6,7 +6,7 @@ import { ItemActions } from "./item-actions";
 import { button, LibraryTestPage, refusalOf, renderWithLibrary } from "./library-test-page";
 import { MoveProblem } from "./move-problem";
 import { useItemOrder } from "./use-item-order";
-import type { LibraryPage } from "./use-item-save";
+import type { LibraryPage } from "./library-page";
 import type { LibraryPlace } from "./use-library-focus";
 
 type Job = LibraryResponseDto["jobs"][number];

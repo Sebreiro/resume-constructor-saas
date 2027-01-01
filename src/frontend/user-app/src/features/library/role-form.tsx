@@ -11,7 +11,7 @@ import { checkRole } from "./library-field-checks";
 import { useLibraryTexts } from "./library-texts";
 import { RoleFields } from "./role-fields";
 import { useItemSave } from "./use-item-save";
-import type { OwnedItemProps } from "./use-item-save";
+import type { OwnedItemProps } from "./library-page";
 import styles from "./work-part.module.css";
 
 /**

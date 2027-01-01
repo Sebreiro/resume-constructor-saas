@@ -19,7 +19,7 @@ import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
 import { itemFormCases } from "./item-form-cases";
 import type { ItemFormKind } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
-import type { LibraryPage } from "./use-item-save";
+import type { LibraryPage } from "./library-page";
 import { useLibraryPage } from "./use-library-page";
 
 /**

@@ -33,7 +33,7 @@ import type { ItemFormKind } from "./item-form-cases";
 import { LibraryLoad } from "./library-load";
 import { renderWithLibrary } from "./library-test-page";
 import { useItemSave } from "./use-item-save";
-import type { LibraryPage } from "./use-item-save";
+import type { LibraryPage } from "./library-page";
 import type { LibraryPlace } from "./use-library-focus";
 import { useLibraryPage } from "./use-library-page";
 import type { OpenPart } from "./use-open-part";

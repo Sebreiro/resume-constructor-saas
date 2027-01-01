@@ -12,7 +12,7 @@ import { libraryLimits } from "./library-limits";
 import { toTextRuns } from "./library-runs";
 import { useLibraryTexts } from "./library-texts";
 import { useItemSave } from "./use-item-save";
-import type { OwnedItemProps } from "./use-item-save";
+import type { OwnedItemProps } from "./library-page";
 
 const isSameBullet = ({ runs, isLinkTyped }: BulletFormValues, bullet: BulletResponseDto | undefined): boolean =>
   !isLinkTyped && haveSameText(runs, bulletFormValues(bullet).runs);

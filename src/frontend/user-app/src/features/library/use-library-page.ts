@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { libraryQueryOptions } from "@/api";
 import type { LibraryResponseDto } from "@/api";
-import type { LibraryPage } from "./use-item-save";
+import type { LibraryPage } from "./library-page";
 import { isIn } from "./library-rows";
 import { useLibraryFocus } from "./use-library-focus";
 import { useListMoves } from "./use-list-moves";

@@ -16,7 +16,7 @@ import type { LibraryLoadProps } from "./library-load";
 import styles from "./library-screen.module.css";
 import { ProfilePart } from "./profile-part";
 import { OpenForm } from "./open-form";
-import type { LibraryPage } from "./use-item-save";
+import type { LibraryPage } from "./library-page";
 import { useLeavingGuard } from "./use-leaving-guard";
 import type { LibraryItemKind } from "./use-library-focus";
 import { useLibraryPage } from "./use-library-page";

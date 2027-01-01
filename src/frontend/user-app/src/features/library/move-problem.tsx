@@ -3,7 +3,7 @@ import { toFormProblem, useProblemProps } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
 import { FormMessage } from "@/shared/ui";
 import { useLibraryTexts } from "./library-texts";
-import type { LibraryPage } from "./use-item-save";
+import type { LibraryPage } from "./library-page";
 import { isSamePlace } from "./use-library-focus";
 import type { LibraryPlace } from "./use-library-focus";
 import type { MoveProblem as KnownProblem } from "./use-list-moves";
