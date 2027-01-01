@@ -72,6 +72,9 @@ The project file also copies two banned-API lists beside the test assembly, the 
   factory does so for every host, in every environment, so a call of the adapter to its provider reaches the
   host itself: no test opens a port, and no test calls Google. In Development the call finds the stand-in;
   elsewhere it finds an unknown path, which reads as a provider that cannot be reached.
+- A host of the factory starts only when the factory listens for the outcome (`HeldHost` and `StartHold` in
+  `Infrastructure/`). A test of a refused start therefore gets the error of the host itself: without the hold, a fast
+  refusal on a busy machine arrived as "disposed".
 - A test of the Google sign-in uses the page of the stand-in through `StandInPage.SubmitAsync` from
   `Infrastructure/`: it sends what the form of the page sends for the address the product built, and returns
   the address the stand-in redirects to. The client of such a test follows no redirect by itself. A test of the
