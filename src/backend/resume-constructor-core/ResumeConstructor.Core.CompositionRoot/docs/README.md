@@ -89,7 +89,7 @@ the setting has no default there and the host does not start without it.
 | Section | Member | Default | File | Read by | What it sets | Outside Development |
 |---------|--------|---------|------|---------|--------------|---------------------|
 | `Database` | `Path` | `../../../../.local/data/resume-constructor.db` | Development | DAL | The database file | Given |
-| `App` | `PublicAddress` | `http://localhost:5173` | Development | Application | The address every link of an e-mail starts with | Given |
+| `App` | `PublicAddress` | `http://localhost:5173` | Development | Application, API, the Google stand-in | The address every link of an e-mail starts with, and every page and redirect address of a Google sign-in | Given |
 | `Session` | `CookieSecure` | `Always` | base | API | Whether the session cookie is `Secure` on every answer | Stays `Always` |
 | `Session` | `CookieSecure` | `SameAsRequest` | Development | API | The same, for the local run on plain HTTP | Refused: the host does not start |
 | `Session` | `Lifetime` | `30.00:00:00` | base | API | How long a session lasts after its last renewal | Default |
@@ -115,7 +115,7 @@ the setting has no default there and the host does not start without it.
 | `RateLimits` | `SignUp` | `5` in `00:10:00` | base | API | The sign-ups of one client address | Default |
 | `RateLimits` | `SignIn` | `5` in `00:10:00` | base | API | The sign-ins of one client address | Default |
 | `RateLimits` | `ResendVerification` | `5` in `00:10:00` | base | API | The requests of one client address for the verification e-mail again, and, counted on their own, its uses of a verification link | Default |
-| `RateLimits` | `ForgotPassword` | `5` in `00:10:00` | base | API | The requests of one client address for a reset link, and, counted on their own, its uses of a reset link | Default |
+| `RateLimits` | `ForgotPassword` | `5` in `00:10:00` | base | API | The requests of one client address for a reset link, and, counted on their own, its uses of a reset link together with the passwords it adds on the account page | Default |
 | `RateLimits` | `GoogleStart` | `20` in `00:10:00` | base | API | The starts of a Google sign-in by one client address | Default |
 | `RateLimits` | `GoogleCallback` | `20` in `00:10:00` | base | API | The returns of one client address from the identity provider to the callback of a Google sign-in | Default |
 | `RateLimits` | `GoogleSignUp` | `5` in `00:10:00` | base | API | The sign-ups with Google of one client address | Default |
@@ -136,7 +136,8 @@ What a host outside the Development environment has to be given, and what it mus
 
 - `Database:Path`, the database file. The rules above say how a path is resolved.
 - `App:PublicAddress`, the address the web app is opened at: an absolute `https` address with no path, no query
-  and no fragment. The links of the e-mails are built from it and from nothing of a request. An `http` address
+  and no fragment. The links of the e-mails, the redirect address of a Google sign-in and every page the
+  callback sends the browser to are built from it and from nothing of a request. An `http` address
   is taken in the Development environment only: the link of an e-mail opens the page that reads the token of
   the link, and a page that comes over `http` can be changed on the way.
 - `Mail:Adapter` with `Mail:SenderName` and `Mail:SenderAddress`. The local mail catcher is the only adapter
@@ -149,7 +150,10 @@ What a host outside the Development environment has to be given, and what it mus
 - `Google:ClientId` and `Google:ClientSecret`, the two values of the product's client at Google. No settings
   file holds them. They come from the environment variables `Google__ClientId` and `Google__ClientSecret`, or,
   on a local run that asks Google itself, from the user secrets of the host project. They are never committed.
-  `Google:Provider` stays `Google` and `Google:Authority` stays the `https` address of the base file.
+  `Google:Provider` stays `Google` and `Google:Authority` stays the `https` address of the base file. Such a
+  host does not start without either client value, with the provider `StandIn` or with an authority that is no
+  absolute `https` address, and the error names the setting: `Google:ClientId`, `Google:ClientSecret`,
+  `Google:Provider` or `Google:Authority`. `GoogleStartRuleTests` in the integration tests prove each.
 
 The section `Google` holds the settings of the Google sign-in. The stand-in of the local run and the adapter
 that asks the identity provider read `Provider`, `Authority`, `ClientId` and `ClientSecret`; API reads the two
@@ -188,6 +192,9 @@ Which class reads a section, and what it refuses when the host starts:
 | `App` | `PublicAddressOptions` in Application | `PublicAddress` is missing, has another form than the one above, or is an `http` address outside the Development environment |
 | `Mail` | `MailOptions` in Application | A sender value is missing or blank, or a time or the count is not greater than zero |
 | `Mail:Adapter`, `MailCatcher` | `MailCatcherOptions` in the mail catcher | `Adapter` is not `LocalCatcher`, or `Folder` is missing or blank |
+| `Google`, with `App:PublicAddress` | `GoogleFlowOptions` in API | `FlowLifetime` or `SignUpLifetime` is not greater than zero; the public address is checked by `PublicAddressOptions` |
+| `Google` | `GoogleOptions` in the client of the identity provider | `Provider` is neither `Google` nor `StandIn`, or is `StandIn` outside Development; `ClientId` or `ClientSecret` is missing or blank; or `Authority` is missing or blank, or, outside Development, not an absolute `https` address |
+| `Google`, with `App:PublicAddress` | `GoogleStandInOptions` in the Google stand-in | Only on a Development host whose `Provider` is `StandIn`: `Authority`, `ClientId`, `ClientSecret` or `PublicAddress` is missing or blank |
 
 - A setting is overridden by an environment variable with the name of the setting and two underscores in place
   of each colon: `Session__Lifetime`, `RateLimits__SignIn__Window`, `MailCatcher__Folder`.
