@@ -149,6 +149,11 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
   path and expects it to end. `KeyRingTests` prove that the keys of the session cookie and of the link tokens
   are stored in the database, so a second host on the same file reads what the first protected, and
   `TimeConventionTests` prove that every moment is stored as UTC ticks in a whole-number column.
+- Three classes in `Persistence/` prove that user data stays with its account. `OwnedContextTests` prove what a
+  context reads, and that the deletion of an account leaves no row. `OwnedSaveTests` prove what a context saves and
+  what the keys of the database refuse. `OwnedModelTests` walk the model of the host with `OwnedModelCheck` and fail
+  on a table that has no owner and is not on the list in that check; small models with one mistake each prove the
+  check itself. [User data](user-data.md#in-a-test) says how a test reads the rows of every owner.
 - A test that proves what a second host reads from the database of the first, as after a restart or with other
   settings, builds both hosts itself. It derives the second from the factory with `WithWebHostBuilder` and
   gives it the `Database:Path` of the first, or it gives two factories one `databasePath` in a folder it owns.

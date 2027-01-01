@@ -181,6 +181,26 @@ public sealed class OwnedModelTests
                 ignoreOrder: true);
     }
 
+    /// <summary>
+    /// A kind of an owned entity that is stored in a second table is found: the key to the account and the filter are
+    /// only on the first one, and the key that EF Core adds between the two deletes rows by itself.
+    /// </summary>
+    [Fact]
+    public void Check_SampleWithASecondTable_FindsIt()
+    {
+        using var context = new SampleWithSecondTableContext();
+
+        IReadOnlyList<string> findings = OwnedModelCheck.Find(model: context.Model);
+
+        findings.ShouldBe(
+                expected:
+                [
+                    "long_note: is a second table of one entity, and the filter is only on the first",
+                    "long_note: has a delete rule on the foreign key to note",
+                ],
+                ignoreOrder: true);
+    }
+
     private const int ShortestReason = 20;
 
     private static readonly string[] _libraryTables =
@@ -227,12 +247,22 @@ public sealed class OwnedModelTests
         return note;
     }
 
+    private static void MapOwnerKeys(ModelBuilder modelBuilder, EntityTypeBuilder<Note> note)
+    {
+        modelBuilder.Entity<Owner>().ToTable(name: "account");
+        note.HasKey(keyExpression: row => new { row.AccountId, row.Id });
+        note.HasOne<Owner>()
+                .WithMany()
+                .HasForeignKey(foreignKeyExpression: row => row.AccountId)
+                .OnDelete(deleteBehavior: DeleteBehavior.Cascade);
+    }
+
     private sealed class Owner
     {
         public Guid Id { get; private set; }
     }
 
-    private sealed class Note : IOwnedEntity
+    private class Note : IOwnedEntity
     {
         public Guid Id { get; private set; }
 
@@ -240,6 +270,8 @@ public sealed class OwnedModelTests
 
         public Guid? ParentId { get; private set; }
     }
+
+    private sealed class LongNote : Note;
 
     private sealed class SampleWithRestrictContext : DbContext
     {
@@ -250,13 +282,8 @@ public sealed class OwnedModelTests
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
-            modelBuilder.Entity<Owner>().ToTable(name: "account");
             EntityTypeBuilder<Note> note = MapNote(modelBuilder: modelBuilder);
-            note.HasKey(keyExpression: row => new { row.AccountId, row.Id });
-            note.HasOne<Owner>()
-                    .WithMany()
-                    .HasForeignKey(foreignKeyExpression: row => row.AccountId)
-                    .OnDelete(deleteBehavior: DeleteBehavior.Cascade);
+            MapOwnerKeys(modelBuilder: modelBuilder, note: note);
             note.HasOne<Note>()
                     .WithMany()
                     .HasForeignKey(foreignKeyExpression: row => new { row.AccountId, row.ParentId })
@@ -279,6 +306,20 @@ public sealed class OwnedModelTests
                     .WithMany()
                     .HasForeignKey(foreignKeyExpression: row => row.ParentId)
                     .OnDelete(deleteBehavior: DeleteBehavior.NoAction);
+        }
+    }
+
+    private sealed class SampleWithSecondTableContext : DbContext
+    {
+        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        {
+            ConfigureSample(optionsBuilder: optionsBuilder);
+        }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            MapOwnerKeys(modelBuilder: modelBuilder, note: MapNote(modelBuilder: modelBuilder));
+            modelBuilder.Entity<LongNote>().ToTable(name: "long_note");
         }
     }
 }
