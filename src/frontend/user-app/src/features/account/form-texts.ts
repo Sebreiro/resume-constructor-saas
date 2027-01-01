@@ -10,7 +10,7 @@ export type AccountField = "email" | "password" | "newPassword" | "acceptsDocume
 /**
  * A page of the account feature, as the texts name it: the first part of the keys of its own texts.
  */
-export type AccountPage = "signUp" | "signIn" | "forgot" | "reset" | "verify" | "account" | "googleSignUp";
+export type AccountPage = "signUp" | "signIn" | "forgot" | "reset" | "verify" | "account" | "googleSignUp" | "waysIn";
 
 /**
  * The key of the text of a field error, in the `account` translation files.
@@ -143,6 +143,7 @@ const linkProblemKeys: Readonly<Record<AccountPage, ProblemKey | undefined>> = {
   verify: "problem.verifyLinkInvalid",
   account: undefined,
   googleSignUp: undefined,
+  waysIn: undefined,
 };
 
 const requestKeys: Readonly<Record<"failed" | "offline" | "timed-out" | "invalid-response", RequestKey>> = {
@@ -163,6 +164,7 @@ const pageFields: Readonly<Record<AccountPage, readonly AccountField[]>> = {
   verify: ["email"],
   account: [],
   googleSignUp: ["acceptsDocuments"],
+  waysIn: [],
 };
 
 const noFieldErrors: PageFieldErrors = { errors: {}, hasOtherField: false };

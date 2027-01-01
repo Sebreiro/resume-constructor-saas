@@ -13,6 +13,8 @@ const checkingText = "Checking your session…";
 const emailLabel = "E-mail address";
 const tryAgainLabel = "Try again";
 const failedText = "The server failed to answer. Try again.";
+const waysInTitle = "Ways to sign in";
+const waysInCheckingText = "Checking your ways to sign in…";
 
 /**
  * The address of the `signed-in` session mock.
@@ -34,6 +36,11 @@ const columnPx = 560;
 const underTitlePx = 24;
 
 /**
+ * The room between the e-mail line and the section "Ways to sign in", in pixels.
+ */
+const aboveSectionPx = 32;
+
+/**
  * How long a test waits before it counts the requests that arrived, so a request that should not have been sent
  * would have reached the mock worker.
  */
@@ -45,8 +52,9 @@ const signedIn = (email: string): SessionResponseDto => ({ state: "SignedIn", em
  * Renders the account page and gives a test its parts.
  *
  * @param session - What the session route answers; signed out, the default of the mock worker, when absent.
- * @returns The page, the query client, the title, the button "Try again", and the readers of the busy block, of the
- * alert, of the elements of the pair and of the whole text of the page.
+ * @returns The page, the query client, the title, the button "Try again", the section "Ways to sign in", and the
+ * readers of the busy block, of the alert, of the elements of the pair, of the whole text of the page and of the
+ * texts of its status elements.
  */
 const renderAccount = async (session?: AccountSessionMock) => {
   if (session !== undefined) {
@@ -60,10 +68,12 @@ const renderAccount = async (session?: AccountSessionMock) => {
     queryClient,
     title: screen.getByRole("heading", { level: 1, name: titleText }),
     tryAgain: screen.getByRole("button", { name: tryAgainLabel }),
+    waysIn: screen.getByRole("region", { name: waysInTitle }),
     busyBlock: () => page.elementLocator(container.querySelector("[aria-busy]") ?? container),
     alertElement: () => container.querySelector("[role='alert']"),
     pairParts: () => [...container.querySelectorAll("dl, dt, dd")].map((part) => [part.tagName, part.textContent]),
     pageText: () => container.querySelector("section")?.textContent,
+    statusTexts: () => [...container.querySelectorAll("[role='status']")].map((status) => status.textContent),
   };
 };
 
@@ -132,7 +142,7 @@ const countSessionRequests = (): (() => number) => {
 };
 
 test("while the session is not known the page shows its title and one status line with the checking text", async () => {
-  const { screen, title, tryAgain, busyBlock, alertElement } = await renderAccount("loading");
+  const { screen, title, tryAgain, waysIn, busyBlock, alertElement } = await renderAccount("loading");
   const status = screen.getByRole("status");
 
   await expect.element(title).toBeVisible();
@@ -146,10 +156,11 @@ test("while the session is not known the page shows its title and one status lin
     1,
   );
   expect(alertElement()).toBeNull();
+  expect(waysIn.elements()).toHaveLength(0);
 });
 
-test("signed in: the title and one pair, the label and the address in a description list, nothing else", async () => {
-  const { screen, title, tryAgain, pairParts, pageText } = await renderAccount("signed-in");
+test("signed in: the title, one pair of the label and the address in a description list, the ways in", async () => {
+  const { screen, title, tryAgain, waysIn, pairParts, pageText } = await renderAccount("signed-in");
   const address = screen.getByText(mockAddress, { exact: true });
   const term = screen.getByText(emailLabel, { exact: true });
 
@@ -161,8 +172,13 @@ test("signed in: the title and one pair, the label and the address in a descript
     ["DT", emailLabel],
     ["DD", mockAddress],
   ]);
-  expect(pageText()).toBe(`${titleText}${emailLabel}${mockAddress}`);
-  expect(screen.getByRole("status").elements()).toHaveLength(0);
+  await expect.element(waysIn.getByRole("group", { name: "Password", exact: true })).toHaveTextContent("Set");
+  expect(pageText()?.startsWith(`${titleText}${emailLabel}${mockAddress}${waysInTitle}`)).toBe(true);
+  expect(waysIn.element().parentElement).toBe(title.element().parentElement);
+  expect(waysIn.element().getBoundingClientRect().top - address.element().getBoundingClientRect().bottom).toBeCloseTo(
+    aboveSectionPx,
+    1,
+  );
   expect(getComputedStyle(term.element()).fontSize).toBe("13px");
   expect(getComputedStyle(address.element()).fontSize).toBe("15px");
   expect(address.element().getBoundingClientRect().top - term.element().getBoundingClientRect().bottom).toBeCloseTo(
@@ -196,6 +212,17 @@ test("a long address breaks inside 560 px and the page does not scroll sideways 
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
 });
 
+test("the section of the ways in gets the address of the account", async () => {
+  await applyAccountMock({ waysIn: "google-only" });
+  const { screen, waysIn, statusTexts } = await renderAccount("signed-in");
+
+  await expect.element(waysIn.getByRole("group", { name: "Google", exact: true })).toHaveTextContent("Connected");
+  await expect.element(waysIn.getByRole("button", { name: "Add a password" })).toBeVisible();
+  expect(screen.container.querySelector<HTMLInputElement>("input[autocomplete='username']")?.value).toBe(mockAddress);
+  expect(screen.getByText(waysInCheckingText).elements()).toHaveLength(0);
+  expect(statusTexts()).toEqual([""]);
+});
+
 test("an address with markup is shown as text", async () => {
   const markupAddress = '<img src="x" onerror="alert(1)">@example.test';
   const { screen, queryClient, pairParts } = await renderAccount();
@@ -211,7 +238,7 @@ test.for(requestKindCases)(
   "the session request failed with the kind $kind: its shared text as an alert, the trace id line when there is " +
     "one, and 'Try again'",
   async (row) => {
-    const { screen, queryClient, title, tryAgain, busyBlock, pairParts } = await renderAccount();
+    const { screen, queryClient, title, tryAgain, waysIn, busyBlock, pairParts } = await renderAccount();
 
     await failSession(queryClient, row.error);
 
@@ -222,6 +249,7 @@ test.for(requestKindCases)(
     expect(screen.getByRole("status").element().textContent).toBe("");
     expect(screen.getByRole("alert").elements()).toHaveLength(1);
     expect(pairParts()).toEqual([]);
+    expect(waysIn.elements()).toHaveLength(0);
   },
 );
 
@@ -292,18 +320,20 @@ test("when 'Try again' fails again, a new alert element is shown", async () => {
   expect(firstAlert?.isConnected).toBe(false);
 });
 
-test("while the session is asked again with data on the page, the pair stays with no checking line", async () => {
-  const { screen, queryClient, pairParts } = await renderAccount("signed-in");
+test("while the session is asked again with data on the page, the page stays with no checking line", async () => {
+  const { screen, queryClient, waysIn, pairParts, statusTexts } = await renderAccount("signed-in");
   await expect.element(screen.getByText(mockAddress, { exact: true })).toBeVisible();
+  await expect.element(waysIn.getByRole("button", { name: "Remove password" })).toBeVisible();
   await applyAccountMock({ session: "loading" });
 
   void markSessionStale(queryClient);
 
   await expect.poll(() => queryClient.getQueryState(sessionKey)?.fetchStatus).toBe("fetching");
   await expect.element(screen.getByText(mockAddress, { exact: true })).toBeVisible();
+  await expect.element(waysIn.getByRole("button", { name: "Remove password" })).toBeVisible();
   expect(pairParts()).toHaveLength(3);
   expect(screen.getByText(/Checking/u).elements()).toHaveLength(0);
-  expect(screen.getByRole("status").elements()).toHaveLength(0);
+  expect(statusTexts()).toEqual([""]);
 });
 
 test("signed out: the title only", async () => {
