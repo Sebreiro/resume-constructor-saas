@@ -12,7 +12,7 @@ import { checkProfile } from "./library-field-checks";
 import { useLibraryTexts } from "./library-texts";
 import { ProfileFields } from "./profile-fields";
 import { useItemSave } from "./use-item-save";
-import type { LibraryPage } from "./use-item-save";
+import type { LibraryPage, OpenItemProps } from "./use-item-save";
 import type { OpenPart } from "./use-open-part";
 
 /**
@@ -21,14 +21,6 @@ import type { OpenPart } from "./use-open-part";
 export interface ProfilePartProps {
   /** The library page. */
   readonly page: LibraryPage;
-}
-
-/**
- * The props of {@link ProfileForm}.
- */
-interface ProfileFormProps extends ProfilePartProps {
-  /** The form, by the name of the button that opened it. */
-  readonly part: OpenPart;
 }
 
 /**
@@ -88,7 +80,7 @@ const ProfileValues = ({ profile: { fullName, location } }: ProfileValuesProps) 
  * @param props - The page and the name of the form.
  * @returns The form.
  */
-const ProfileForm = ({ page, part }: ProfileFormProps) => {
+const ProfileForm = ({ page, part }: OpenItemProps) => {
   const { t } = useTranslation("library");
   const { fieldErrorText } = useLibraryTexts();
   const saveProfile = useSaveProfile();

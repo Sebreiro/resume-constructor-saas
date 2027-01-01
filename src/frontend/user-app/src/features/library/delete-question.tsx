@@ -6,6 +6,7 @@ import styles from "./delete-question.module.css";
 import { headingsAround } from "./library-rows";
 import { useItemDelete } from "./use-item-delete";
 import type { ItemDeleteOptions } from "./use-item-delete";
+import type { OpenItemProps } from "./use-item-save";
 
 /**
  * The props of {@link DeleteQuestion}: what the deletion needs, and the texts of the kind.
@@ -28,10 +29,7 @@ export interface DeleteQuestionProps extends ItemDeleteOptions {
  * @param options - The page and the question.
  * @returns The ref of the element.
  */
-const useQuestionElement = ({
-  page,
-  part,
-}: Pick<ItemDeleteOptions, "page" | "part">): RefObject<HTMLDivElement | null> => {
+const useQuestionElement = ({ page, part }: OpenItemProps): RefObject<HTMLDivElement | null> => {
   const { openPart, focus, library } = page;
   const groupRef = useRef<HTMLDivElement>(null);
 

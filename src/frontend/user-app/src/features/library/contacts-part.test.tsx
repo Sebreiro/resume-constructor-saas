@@ -11,20 +11,17 @@ import {
 } from "@/api";
 import type { ContactResponseDto, LibraryCallAnswer, LibraryMock, LibraryResponseDto } from "@/api";
 import { setLanguage } from "@/shared/i18n";
-import { renderScreen, waitForArrival } from "@/shared/testing";
+import { waitForArrival } from "@/shared/testing";
 import { itemFormCases } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
+import { button, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
 
 const emptyText = "No contacts yet. Add an e-mail address, a phone number or a link.";
 
 const goneText =
   "This is no longer in your library, so your text cannot be saved. Copy what you still need, then press Cancel.";
 
-const emailId = "01980000-0000-7000-8000-000000000011";
-
 const contacts = page.getByRole("region", { name: "Contacts", exact: true });
-
-const button = (name: string) => page.getByRole("button", { name, exact: true });
 
 const [addButton, save, cancel] = [button("Add a contact"), button("Save"), button("Cancel")];
 
@@ -53,9 +50,7 @@ const withContacts = (list: readonly ContactResponseDto[]): LibraryResponseDto =
  * @returns The query client and the readers of the list, of its links and of the announcement region.
  */
 const renderContacts = async (mock: LibraryMock = {}) => {
-  await applyAccountMock({ session: "signed-in" });
-  await applyLibraryMock(mock);
-  const { screen, queryClient } = await renderScreen(<LibraryScreen />, { path: "/library" });
+  const { screen, queryClient } = await renderWithLibrary(<LibraryScreen />, mock);
   await expect.element(page.getByRole("heading", { level: 3 })).toBeVisible();
   const items = (): HTMLElement[] => [...screen.container.querySelectorAll<HTMLElement>("li")];
 
@@ -80,7 +75,7 @@ itemFormCases({
   typed: "grace@example.test",
   changed: {
     library: withContacts([
-      { id: emailId, version: 6, type: "Email", value: "byron@example.test", label: null },
+      { id: testEmail.id, version: 6, type: "Email", value: "byron@example.test", label: null },
       ...mockFilledLibrary.contacts.slice(1),
     ]),
     savedText: "byron@example.test",
@@ -345,7 +340,7 @@ test.for([
   await setLanguage(row.language);
   await page.viewport(320, 800);
   const value = `https://ada.example.test/${"a".repeat(975)}`;
-  const long: ContactResponseDto = { id: emailId, version: 1, type: "Other", value, label: "L".repeat(200) };
+  const long: ContactResponseDto = { id: testEmail.id, version: 1, type: "Other", value, label: "L".repeat(200) };
   const { items } = await renderContacts({ library: withContacts([long]) });
   await expect.element(page.getByText(row.edit, { exact: true }).first()).toBeVisible();
 
@@ -371,15 +366,6 @@ test("shows 200 contacts on the page, in their order and with no paging", async 
   await expect.element(addButton).toBeVisible();
 });
 
-const phone: ContactResponseDto = {
-  id: "01980000-0000-7000-8000-000000000013",
-  version: 1,
-  type: "Phone",
-  value: "+351 900 000 000",
-};
-
-const email: ContactResponseDto = { id: emailId, version: 1, type: "Email", value: "ada@example.test" };
-
 const talks: ContactResponseDto = {
   id: "01980000-0000-7000-8000-000000000012",
   version: 1,
@@ -388,7 +374,7 @@ const talks: ContactResponseDto = {
   label: "Talks",
 };
 
-const threeContacts = withContacts([email, talks, phone]);
+const threeContacts = withContacts([testEmail, talks, testPhone]);
 
 const names = {
   email: "E-mail ada@example.test",
@@ -448,7 +434,7 @@ test("a move shows the new order at once and sends the whole list", async () => 
   const { kindsNow } = await startMove();
 
   expect(sentLibraryRequests()).toEqual([
-    { operation: "orderContacts", body: { ids: [talks.id, email.id, phone.id] } },
+    { operation: "orderContacts", body: { ids: [talks.id, testEmail.id, testPhone.id] } },
   ]);
   releaseHeldLibraryRequests();
 
@@ -479,7 +465,7 @@ test("two presses in one moment move the item once", async () => {
   moveDown.click();
 
   await waitForArrival();
-  expect(sentBodies()).toEqual([{ ids: [talks.id, email.id, phone.id] }]);
+  expect(sentBodies()).toEqual([{ ids: [talks.id, testEmail.id, testPhone.id] }]);
 });
 
 test("a move announces the place, with the label of a contact of the kind Other", async () => {
@@ -548,7 +534,7 @@ test.for([
 
 test("after a move without an answer the page shows the order the server holds", async () => {
   const { kindsNow } = await startMove({ late: "failed" });
-  await applyLibraryMock({ library: withContacts([talks, email, phone]) });
+  await applyLibraryMock({ library: withContacts([talks, testEmail, testPhone]) });
 
   releaseHeldLibraryRequests();
 
@@ -562,7 +548,7 @@ test.for(["OrderChanged", "NotFound"] as const)(
   "a move refused with %s shows the stored order and says that the list changed",
   async (answer) => {
     const { kindsNow, items, announced } = await startMove({ late: answer });
-    await applyLibraryMock({ library: withContacts([phone, email]) });
+    await applyLibraryMock({ library: withContacts([testPhone, testEmail]) });
     const steps = watchSteps(kindsNow);
 
     releaseHeldLibraryRequests();
@@ -579,7 +565,7 @@ test.for(["OrderChanged", "NotFound"] as const)(
   "a move refused with %s of a contact that is gone says so under the heading, which gets focus",
   async (answer) => {
     const { kindsNow } = await startMove({ late: answer });
-    await applyLibraryMock({ library: withContacts([phone]) });
+    await applyLibraryMock({ library: withContacts([testPhone]) });
 
     releaseHeldLibraryRequests();
 
@@ -612,7 +598,7 @@ test("a move shows nothing when the read after a good move fails, and keeps the 
   expect(kindsNow()).toEqual(["Talks", "E-mail", "Phone"]);
   await expect.element(alert).not.toBeInTheDocument();
   await button(`Move down ${names.email}`).click();
-  await expect.poll(() => sentBodies().at(-1)).toEqual({ ids: [talks.id, phone.id, email.id] });
+  await expect.poll(() => sentBodies().at(-1)).toEqual({ ids: [talks.id, testPhone.id, testEmail.id] });
 });
 
 /**
@@ -668,7 +654,7 @@ test("keeps an open form in its place when a refused move brings other items abo
   await startMove({ late: "OrderChanged" });
   await button(`Edit ${names.phone}`).click();
   await expect.element(kindField).toHaveFocus();
-  await applyLibraryMock({ library: withContacts([email, phone]) });
+  await applyLibraryMock({ library: withContacts([testEmail, testPhone]) });
   const top = topOfForm();
 
   releaseHeldLibraryRequests();
@@ -718,7 +704,7 @@ test.for(["ok", "OrderChanged"] as const)(
     const { kindsNow } = await startMove(answer === "ok" ? "loading" : { late: answer });
     await button(`Edit ${names.phone}`).click();
     await field("Phone number").fill("+351 900 000 009");
-    await applyLibraryMock({ library: withContacts([talks, email]) });
+    await applyLibraryMock({ library: withContacts([talks, testEmail]) });
     const top = topOfForm();
 
     releaseHeldLibraryRequests();

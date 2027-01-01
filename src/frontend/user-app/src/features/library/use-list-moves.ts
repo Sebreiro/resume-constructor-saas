@@ -9,12 +9,20 @@ import type { ItemPlace, LibraryFocus, LibraryPlace } from "./use-library-focus"
 import type { OpenPartState } from "./use-open-part";
 
 /**
- * One press on a move button: what it asks for, and what the kind of the item gives for it.
+ * A list whose items can be moved, and the call that stores their order.
  */
-export interface ItemMove {
-  /** The list, by the place of its add button: no two lists of the page have the same one. */
+export interface MovableList {
+  /** The list, by the place of its add button: it names the kind of the items and what they belong to. */
   readonly list: LibraryPlace;
 
+  /** Sends the ids of the whole list in the new order, and rejects when the server did not store it. */
+  readonly send: (ids: readonly string[]) => Promise<unknown>;
+}
+
+/**
+ * One press on a move button: what it asks for, and what the kind of the item gives for it.
+ */
+export interface ItemMove extends MovableList {
   /** The moved item. */
   readonly item: ItemPlace;
 
@@ -23,9 +31,6 @@ export interface ItemMove {
 
   /** The ids of the whole list in the new order. */
   readonly ids: readonly string[];
-
-  /** Sends that order, and rejects when the server did not store it. */
-  readonly send: (ids: readonly string[]) => Promise<unknown>;
 
   /** The finished text of the new place. */
   readonly announcement: string;

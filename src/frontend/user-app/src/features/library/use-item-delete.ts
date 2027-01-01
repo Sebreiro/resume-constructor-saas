@@ -6,19 +6,12 @@ import type { FormRequest } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
 import { isIn } from "./library-rows";
 import { useLibraryTexts } from "./library-texts";
-import type { LibraryPage } from "./use-item-save";
-import type { OpenPart } from "./use-open-part";
+import type { OpenItemProps } from "./use-item-save";
 
 /**
  * What the delete question tells {@link useItemDelete} of its item.
  */
-export interface ItemDeleteOptions {
-  /** The library page. */
-  readonly page: LibraryPage;
-
-  /** The question, by the name of the button that opened it. */
-  readonly part: OpenPart;
-
+export interface ItemDeleteOptions extends OpenItemProps {
   /** The version of the item as the page shows it now. */
   readonly version: number;
 

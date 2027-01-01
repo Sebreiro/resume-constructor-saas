@@ -17,19 +17,7 @@ import { useLibraryTexts } from "./library-texts";
 import { MoveProblem } from "./move-problem";
 import type { ItemMoves } from "./use-item-order";
 import { useItemSave } from "./use-item-save";
-import type { LibraryPage } from "./use-item-save";
-import type { OpenPart } from "./use-open-part";
-
-/**
- * The props of {@link ContactForm}.
- */
-export interface ContactFormProps {
-  /** The library page. */
-  readonly page: LibraryPage;
-
-  /** The form, by the name of the button that opened it. */
-  readonly part: OpenPart;
-}
+import type { LibraryPage, OpenItemProps } from "./use-item-save";
 
 /**
  * The props of {@link ContactText}.
@@ -91,7 +79,7 @@ const ContactText = ({ contact }: ContactTextProps) => {
  * @param props - The page and the name of the form.
  * @returns The form.
  */
-export const ContactForm = ({ page, part }: ContactFormProps) => {
+export const ContactForm = ({ page, part }: OpenItemProps) => {
   const { t } = useTranslation("library");
   const { fieldErrorText } = useLibraryTexts();
   const addContact = useAddContact();

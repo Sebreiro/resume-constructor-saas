@@ -1,24 +1,19 @@
 import { useMemo } from "react";
-import type { ItemPlace, LibraryPlace } from "./use-library-focus";
+import type { ItemPlace } from "./use-library-focus";
 import type { LibraryPage } from "./use-item-save";
+import type { MovableList } from "./use-list-moves";
 
 /**
  * What a list gives {@link useItemOrder}.
  *
  * @typeParam Item - A stored item.
  */
-export interface ItemOrderOptions<Item> {
+export interface ItemOrderOptions<Item> extends MovableList {
   /** The library page. */
   readonly page: LibraryPage;
 
-  /** The list, by the place of its add button: it names the kind of the items and what they belong to. */
-  readonly list: LibraryPlace;
-
   /** The items in the stored order. */
   readonly items: readonly Item[];
-
-  /** Sends the ids of the whole list in the new order, and rejects when the server did not store it. */
-  readonly send: (ids: readonly string[]) => Promise<unknown>;
 
   /** Gives the finished text of the new place of an item, which is counted from one. */
   readonly announcementOf: (item: Item, position: number, total: number) => string;

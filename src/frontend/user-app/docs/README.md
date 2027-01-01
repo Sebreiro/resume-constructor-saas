@@ -102,6 +102,8 @@ imports only that file.
       a formatted text holds a typed link, hands it over in `settle`. The form itself asks no session and no library.
     - `item-form-cases.tsx` is for the component tests only. The test file of a kind calls `itemFormCases` once for each
       of its forms, and gets the cases about another account, a gone item and a change in another tab.
+    - `library-test-page.tsx` is for the component tests only too. `LibraryTestPage` is a page with the parts of a test,
+      for a kind of item the real page does not show yet, and `renderWithLibrary` renders a page for a signed-in user.
     - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings, and moves focus
       after the next drawing. `announcement-region.tsx` is the one hidden text after the title that says how a change
       ended; the next press of a button empties it.

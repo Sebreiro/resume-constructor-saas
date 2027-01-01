@@ -50,19 +50,24 @@ export interface LibraryPage {
 }
 
 /**
+ * What every form and every question of the page is given.
+ */
+export interface OpenItemProps {
+  /** The library page. */
+  readonly page: LibraryPage;
+
+  /** The form or the question, by the name of the button that opened it. */
+  readonly part: OpenPart;
+}
+
+/**
  * What a form tells {@link useItemSave} of its kind of item.
  *
  * @typeParam Item - A stored item, and what the server answers to its save.
  * @typeParam Values - What the fields hold, as the user typed it.
  * @typeParam Field - The fields, by the names of the members of the request body.
  */
-export interface ItemSaveOptions<Item, Values, Field extends string> {
-  /** The library page. */
-  readonly page: LibraryPage;
-
-  /** The form, by the name of the button that opened it. */
-  readonly part: OpenPart;
-
+export interface ItemSaveOptions<Item, Values, Field extends string> extends OpenItemProps {
   /** The fields in the order of the form. */
   readonly fields: readonly [Field, ...Field[]];
 

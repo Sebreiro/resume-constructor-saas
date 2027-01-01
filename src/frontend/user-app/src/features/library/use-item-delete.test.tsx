@@ -1,14 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { ApiHttpError, applyAccountMock, applyLibraryMock, libraryQueryOptions, mockFilledLibrary } from "@/api";
-import type { LibraryChange, LibraryResponseDto, ProblemCode } from "@/api";
+import { applyLibraryMock, mockFilledLibrary } from "@/api";
+import type { LibraryChange, LibraryResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
-import { renderScreen } from "@/shared/testing";
-import { useAnnouncement } from "./announcement-region";
 import { DeleteQuestion } from "./delete-question";
 import { ItemActions } from "./item-actions";
-import { useLibraryPage } from "./use-library-page";
+import { button, LibraryTestPage, refusalOf, renderWithLibrary } from "./library-test-page";
+import type { OpenItemProps } from "./use-item-save";
 
 type Role = LibraryResponseDto["jobs"][number]["roles"][number];
 
@@ -36,17 +34,14 @@ const withRoles = (...roles: readonly Role[]): LibraryResponseDto => ({
 const remove = vi.fn<(id: string, version: number) => Promise<LibraryChange>>();
 
 /**
- * A page with the roles of one job, each with its question. The only role of the job has no "Delete".
+ * The roles of one job, each with its question. The only role of the job has no "Delete".
  */
-const TestRoles = ({ library }: { readonly library: LibraryResponseDto }) => {
+const TestRoles = ({ page: libraryPage }: Pick<OpenItemProps, "page">) => {
   const { t } = useTranslation("library");
-  const { text, announce } = useAnnouncement();
-  const libraryPage = useLibraryPage(library, { announce, onSavedNotRead: vi.fn() });
   const { focus, openPart, library: shown } = libraryPage;
 
   return shown.jobs.map(({ id: jobId, company, roles }) => (
     <section key={jobId}>
-      <p role="status">{text}</p>
       <h3 id={focus.idOf({ spot: "heading", kind: "job", id: jobId })} tabIndex={-1}>
         {company}
       </h3>
@@ -76,19 +71,9 @@ const TestRoles = ({ library }: { readonly library: LibraryResponseDto }) => {
   ));
 };
 
-const TestPage = () => {
-  const { data } = useQuery(libraryQueryOptions());
-
-  return data === undefined ? null : <TestRoles library={data} />;
-};
-
-const button = (name: string) => page.getByRole("button", { name, exact: true });
-
 const question = page.getByRole("group");
 
 const confirm = button("Delete the role");
-
-const refusal = (code: ProblemCode): ApiHttpError => new ApiHttpError(409, { title: "Refused", status: 409, code });
 
 /**
  * Renders the page and opens the question of a role.
@@ -99,20 +84,31 @@ const refusal = (code: ProblemCode): ApiHttpError => new ApiHttpError(409, { tit
  */
 const openQuestion = async (library: LibraryResponseDto, title: string) => {
   remove.mockReset();
-  await applyAccountMock({ session: "signed-in" });
-  await applyLibraryMock({ library });
-  const { queryClient } = await renderScreen(<TestPage />, { path: "/library" });
+  const { queryClient } = await renderWithLibrary(
+    <LibraryTestPage>{(libraryPage) => <TestRoles page={libraryPage} />}</LibraryTestPage>,
+    { library },
+  );
   await button(`Delete ${title}`).click();
   await expect.element(question).toHaveFocus();
   return queryClient;
 };
 
-test("says that the last role cannot be deleted, until the job has another one", async () => {
+/**
+ * Opens the question of a role that has another one beside it, and deletes it. The server refuses the last role.
+ *
+ * @param left - The one role the job has by then.
+ * @returns The query client.
+ */
+const deleteAsLastRole = async (left: Role) => {
   const queryClient = await openQuestion(withRoles(role, secondRole), "Senior engineer");
-  remove.mockRejectedValue(refusal("LastRole"));
-  await applyLibraryMock({ library: withRoles(role) });
-
+  remove.mockRejectedValue(refusalOf("LastRole"));
+  await applyLibraryMock({ library: withRoles(left) });
   await confirm.click();
+  return queryClient;
+};
+
+test("says that the last role cannot be deleted, until the job has another one", async () => {
+  const queryClient = await deleteAsLastRole(role);
 
   await expect
     .element(question.getByRole("alert"))
@@ -133,10 +129,7 @@ test("says that the last role cannot be deleted, until the job has another one",
 });
 
 test("Keep it gives focus to Edit when the item has no Delete any more", async () => {
-  await openQuestion(withRoles(role, secondRole), "Senior engineer");
-  remove.mockRejectedValue(refusal("LastRole"));
-  await applyLibraryMock({ library: withRoles(role) });
-  await confirm.click();
+  await deleteAsLastRole(role);
   await expect.element(question.getByRole("alert")).toBeVisible();
   await expect.element(button("Delete Senior engineer")).not.toBeInTheDocument();
 
@@ -147,11 +140,7 @@ test("Keep it gives focus to Edit when the item has no Delete any more", async (
 });
 
 test("a last role that is gone by then ends as a good deletion, with focus on the company", async () => {
-  await openQuestion(withRoles(role, secondRole), "Senior engineer");
-  remove.mockRejectedValue(refusal("LastRole"));
-  await applyLibraryMock({ library: withRoles(secondRole) });
-
-  await confirm.click();
+  await deleteAsLastRole(secondRole);
 
   await expect.element(page.getByRole("heading", { name: "Example Works", exact: true })).toHaveFocus();
   await expect.element(page.getByRole("status")).toHaveTextContent("Deleted.");

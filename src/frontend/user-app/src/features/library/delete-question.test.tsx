@@ -9,22 +9,11 @@ import {
   sentLibraryRequests,
 } from "@/api";
 import type { ContactResponseDto, LibraryCallAnswer, LibraryResponseDto } from "@/api";
-import { mockedRequestKindCases, renderScreen, waitForArrival } from "@/shared/testing";
+import { mockedRequestKindCases, waitForArrival } from "@/shared/testing";
 import { LibraryScreen } from "./library-screen";
+import { button, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
 
-const email: ContactResponseDto = {
-  id: "01980000-0000-7000-8000-000000000011",
-  version: 4,
-  type: "Email",
-  value: "ada@example.test",
-};
-
-const phone: ContactResponseDto = {
-  id: "01980000-0000-7000-8000-000000000013",
-  version: 1,
-  type: "Phone",
-  value: "+351 900 000 000",
-};
+const email: ContactResponseDto = { ...testEmail, version: 4 };
 
 const withContacts = (...contacts: readonly ContactResponseDto[]): LibraryResponseDto => ({
   ...mockFilledLibrary,
@@ -34,8 +23,6 @@ const withContacts = (...contacts: readonly ContactResponseDto[]): LibraryRespon
 const questionText = "Delete this contact? You cannot undo this.";
 
 const changedText = "This was changed in another tab or on another device. Read it again above before you delete it.";
-
-const button = (name: string) => page.getByRole("button", { name, exact: true });
 
 const question = page.getByRole("group", { name: questionText, exact: true });
 
@@ -50,15 +37,16 @@ const heading = page.getByRole("heading", { name: "Contacts", exact: true });
 const alert = question.getByRole("alert");
 
 /**
- * Renders the library page with an e-mail address and a phone number, and opens the question on the first.
+ * Renders the library page with an e-mail address and a testPhone number, and opens the question on the first.
  *
  * @param answer - What a deletion answers.
  * @returns The query client, and the readers of the values of the list and of the announcement region.
  */
 const openQuestion = async (answer: LibraryCallAnswer = "ok") => {
-  await applyAccountMock({ session: "signed-in" });
-  await applyLibraryMock({ library: withContacts(email, phone), calls: { deleteContact: answer } });
-  const { screen, queryClient } = await renderScreen(<LibraryScreen />, { path: "/library" });
+  const { screen, queryClient } = await renderWithLibrary(<LibraryScreen />, {
+    library: withContacts(email, testPhone),
+    calls: { deleteContact: answer },
+  });
   await expect.element(page.getByText(email.value, { exact: true })).toBeVisible();
   expect(deleteEmail.elements()).toHaveLength(1);
   await deleteEmail.click();
@@ -108,7 +96,7 @@ test("Keep it gives focus back to Delete", async () => {
 
   await expect.element(deleteEmail).toHaveFocus();
   await expect.element(question).not.toBeInTheDocument();
-  expect(valuesNow()).toEqual([email.value, phone.value]);
+  expect(valuesNow()).toEqual([email.value, testPhone.value]);
 });
 
 test("a second press on Delete puts focus on the question", async () => {
@@ -151,7 +139,7 @@ test("deletes, announces it and gives focus to the heading", async () => {
 
   await expect.element(heading).toHaveFocus();
   await expect.poll(announced).toBe("Deleted.");
-  expect(valuesNow()).toEqual([phone.value]);
+  expect(valuesNow()).toEqual([testPhone.value]);
   expect(sentLibraryRequests()).toEqual([{ operation: "deleteContact", id: email.id, version: 4 }]);
   await expect.element(button("Add a contact")).toHaveAttribute("aria-disabled", "false");
 });
@@ -171,12 +159,12 @@ test("shows the empty text after the last contact was deleted", async () => {
 
 test("shows a changed item again and asks once more with its new version", async () => {
   const { valuesNow, announced } = await openQuestion("ItemChanged");
-  await applyLibraryMock({ library: withContacts({ ...email, version: 7, value: "grace@example.test" }, phone) });
+  await applyLibraryMock({ library: withContacts({ ...email, version: 7, value: "grace@example.test" }, testPhone) });
 
   await confirm.click();
 
   await expect.element(alert).toHaveTextContent(changedText);
-  expect(valuesNow()).toEqual(["grace@example.test", phone.value]);
+  expect(valuesNow()).toEqual(["grace@example.test", testPhone.value]);
   await expect.element(confirm).toHaveFocus();
   await expect.element(confirm).toHaveAttribute("aria-disabled", "false");
   await applyLibraryMock({ calls: { deleteContact: "ok" } });
@@ -190,13 +178,13 @@ test.for(["NotFound", "ItemChanged"] as const)(
   "takes a gone item (%s) as deleted when the library is the same",
   async (answer) => {
     const { valuesNow, announced } = await openQuestion(answer);
-    await applyLibraryMock({ library: withContacts(phone) });
+    await applyLibraryMock({ library: withContacts(testPhone) });
 
     await confirm.click();
 
     await expect.element(heading).toHaveFocus();
     await expect.poll(announced).toBe("Deleted.");
-    expect(valuesNow()).toEqual([phone.value]);
+    expect(valuesNow()).toEqual([testPhone.value]);
   },
 );
 
@@ -224,7 +212,7 @@ test("a refused deletion whose read fails keeps the question with that failure",
   await confirm.click();
 
   await expect.element(alert).toHaveTextContent("The server failed to answer. Try again.");
-  expect(valuesNow()).toEqual([email.value, phone.value]);
+  expect(valuesNow()).toEqual([email.value, testPhone.value]);
   await expect.element(confirm).toHaveFocus();
 });
 
@@ -243,7 +231,7 @@ test.for([
   await expect.element(alert).toHaveTextContent(row.text);
   expect(question.getByText(/^Trace ID: /u).elements()).toHaveLength(row.traceId === undefined ? 0 : 1);
   await expect.element(confirm).toHaveFocus();
-  expect(valuesNow()).toEqual([email.value, phone.value]);
+  expect(valuesNow()).toEqual([email.value, testPhone.value]);
   await applyLibraryMock({ calls: { deleteContact: "ok" } });
   await confirm.click();
 
@@ -253,7 +241,7 @@ test.for([
 
 test("a deletion without an answer that was stored all the same ends as a good one", async () => {
   const { announced } = await openQuestion("failed");
-  await applyLibraryMock({ library: withContacts(phone) });
+  await applyLibraryMock({ library: withContacts(testPhone) });
 
   await confirm.click();
 
@@ -283,13 +271,13 @@ test.for([
   if (!isIn) {
     (addProfile.element() as HTMLElement).focus();
   }
-  await applyLibraryMock({ library: withContacts(phone) });
+  await applyLibraryMock({ library: withContacts(testPhone) });
 
   await queryClient.refetchQueries();
 
   await expect.element(question).not.toBeInTheDocument();
   await expect.element(isIn ? heading : addProfile).toHaveFocus();
-  expect(valuesNow()).toEqual([phone.value]);
+  expect(valuesNow()).toEqual([testPhone.value]);
   expect(announced()).toBe("");
   await expect.element(button("Edit Phone +351 900 000 000")).toBeVisible();
 });
@@ -303,7 +291,7 @@ test("closes the question of a contact that the read after a move removed", asyn
   await deleteEmail.click();
   await expect.element(question).toHaveFocus();
   const before = libraryReads();
-  await applyLibraryMock({ library: withContacts(phone) });
+  await applyLibraryMock({ library: withContacts(testPhone) });
 
   releaseHeldLibraryRequests();
 

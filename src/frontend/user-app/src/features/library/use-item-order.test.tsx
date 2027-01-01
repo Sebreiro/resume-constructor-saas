@@ -1,23 +1,13 @@
-import { useQuery } from "@tanstack/react-query";
 import { expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import {
-  ApiHttpError,
-  applyAccountMock,
-  applyLibraryMock,
-  libraryQueryOptions,
-  mockFilledLibrary,
-  libraryReads,
-} from "@/api";
-import type { LibraryResponseDto, ProblemCode } from "@/api";
-import { renderScreen } from "@/shared/testing";
-import { useAnnouncement } from "./announcement-region";
+import { applyLibraryMock, libraryReads, mockFilledLibrary } from "@/api";
+import type { LibraryResponseDto } from "@/api";
 import { ItemActions } from "./item-actions";
+import { button, LibraryTestPage, refusalOf, renderWithLibrary } from "./library-test-page";
 import { MoveProblem } from "./move-problem";
 import { useItemOrder } from "./use-item-order";
 import type { LibraryPage } from "./use-item-save";
 import type { LibraryPlace } from "./use-library-focus";
-import { useLibraryPage } from "./use-library-page";
 
 type Job = LibraryResponseDto["jobs"][number];
 
@@ -90,17 +80,14 @@ const TestList = ({ page: libraryPage, list, items: storedItems }: TestListProps
 };
 
 /**
- * A page with the list of the jobs, and with the list of the roles of each job under its company.
+ * The list of the jobs, and the list of the roles of each job under its company.
  */
-const TestParts = ({ library }: { readonly library: LibraryResponseDto }) => {
-  const { text, announce } = useAnnouncement();
-  const libraryPage = useLibraryPage(library, { announce, onSavedNotRead: vi.fn() });
+const TestParts = ({ page: libraryPage }: Pick<TestListProps, "page">) => {
   const { focus, library: shown } = libraryPage;
   const work = { spot: "heading", kind: "job" } as const;
 
   return (
     <>
-      <p role="status">{text}</p>
       <h2 id={focus.idOf(work)} tabIndex={-1}>
         Work experience
       </h2>
@@ -127,19 +114,9 @@ const TestParts = ({ library }: { readonly library: LibraryResponseDto }) => {
   );
 };
 
-const TestPage = () => {
-  const { data } = useQuery(libraryQueryOptions());
-
-  return data === undefined ? null : <TestParts library={data} />;
-};
-
-const button = (name: string) => page.getByRole("button", { name, exact: true });
-
 const heading = (name: string) => page.getByRole("heading", { name, exact: true });
 
 const alert = page.getByRole("alert");
-
-const refusal = (code: ProblemCode): ApiHttpError => new ApiHttpError(409, { title: "Refused", status: 409, code });
 
 /**
  * Renders the page, and gives the end of each move to the test.
@@ -153,9 +130,10 @@ const renderLists = async () => {
         ends.push({ resolve, reject });
       }),
   );
-  await applyAccountMock({ session: "signed-in" });
-  await applyLibraryMock({ library: stored });
-  const { queryClient } = await renderScreen(<TestPage />, { path: "/library" });
+  const { queryClient } = await renderWithLibrary(
+    <LibraryTestPage>{(libraryPage) => <TestParts page={libraryPage} />}</LibraryTestPage>,
+    { library: stored },
+  );
   await expect.element(heading("Work experience")).toBeVisible();
   return { ends, queryClient };
 };
@@ -185,7 +163,7 @@ test("a move of one list leaves the buttons of every other list alone, and both 
 test("the text of a move stays through a move of another list and leaves with the next one of its own", async () => {
   const { ends } = await renderLists();
   await button("Move down Acme").click();
-  ends[0]?.reject(refusal("RateLimited"));
+  ends[0]?.reject(refusalOf("RateLimited"));
   await expect.element(alert).toHaveTextContent("Too many attempts. Wait a few minutes and try again.");
 
   await button("Move up Engineer").click();
@@ -211,7 +189,7 @@ test.for([
     await button("Move up Engineer").click({ force: true });
     await applyLibraryMock({ library: { ...library, jobs: library.jobs.map((job) => ({ ...job, roles: [] })) } });
 
-    ends[0]?.reject(refusal("NotFound"));
+    ends[0]?.reject(refusalOf("NotFound"));
 
     await expect.element(alert).toHaveTextContent(listChangedText);
     await expect.element(heading(under)).toHaveFocus();
@@ -228,7 +206,7 @@ test("focus on something else stays there when the answer of a move moves that i
 
   for (const edit of [first, second]) {
     (edit.element() as HTMLElement).focus();
-    ends.at(-1)?.reject(refusal("RateLimited"));
+    ends.at(-1)?.reject(refusalOf("RateLimited"));
     await expect.element(alert).toBeVisible();
     await expect.element(edit).toHaveFocus();
     await button("Move down Acme").click();
@@ -243,7 +221,7 @@ test("focus on something else stays there when the item of a refused move is gon
   (button("Edit Example Works").element() as HTMLElement).focus();
   await applyLibraryMock({ library: libraryWith(jobOf("Example Works")) });
 
-  ends[0]?.reject(refusal("NotFound"));
+  ends[0]?.reject(refusalOf("NotFound"));
 
   await expect.element(alert).toHaveTextContent(listChangedText);
   await expect.element(button("Edit Example Works")).toHaveFocus();
