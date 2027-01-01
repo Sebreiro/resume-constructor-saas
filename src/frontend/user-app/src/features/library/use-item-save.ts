@@ -744,8 +744,8 @@ const actionsOf = <Item extends SavedItem, Values, Field extends string>(
  *
  * A full list, a full library and too many changes have a text of their own. Every other refusal and every failure
  * shows the text of a failed request with its trace id. After each of them "Save" is the retry. After a failure the
- * change may be stored all the same, so the library is read again behind the form: the user sees a first item before an
- * add is sent twice.
+ * change may be stored all the same, so the library is read again behind the form. "Save" does not wait for that read:
+ * a press before it ends sends an add again, and the library can then hold the item twice.
  *
  * When the session or the library that was read belongs to another account, nothing is said and no focus moves: the
  * page drops the form with everything else.
