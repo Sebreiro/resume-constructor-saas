@@ -235,5 +235,10 @@ test("when the new answer says signed out on /account, the sign-in page shows, a
   expect(pathNow()).toBe("/sign-in");
   expect(router.state.location.search).toEqual({ returnTo: "/account" });
   expect(main.getByRole("alert").elements()).toHaveLength(0);
-  expect(main.getByRole("status").elements().map((status) => status.textContent)).toEqual(["", ""]);
+  expect(
+    main
+      .getByRole("status")
+      .elements()
+      .map((status) => status.textContent),
+  ).toEqual(["", ""]);
 });
