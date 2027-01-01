@@ -7,9 +7,10 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc.Testing;
-using Microsoft.AspNetCore.Routing;
-using Microsoft.AspNetCore.Routing.Patterns;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ResumeConstructor.Core.API.Abstractions;
@@ -22,9 +23,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Protection;
 /// <summary>
 /// Proofs of the request header check: a request under <c>/api/</c> that changes something is refused with 400
 /// and the code <c>RequestHeaderMissing</c> unless it carries the header of <see cref="ApiHeaders"/> with its
-/// value. The first proof reads the mapped routes of the host, so a route that a later change maps is covered
-/// without a change of this class. Every client of the factory sends the header; a test that proves the refusal
-/// removes it from its own client.
+/// value. The first proof walks over the <see cref="MappedRoutes"/> of the host, so a route that a later change maps
+/// is covered without a change of this class. Every client of the factory sends the header; a test that proves the
+/// refusal removes it from its own client.
 /// </summary>
 public sealed class RequestHeaderTests
 {
@@ -41,15 +42,42 @@ public sealed class RequestHeaderTests
         await using var factory = new ResumeApiFactory();
         using HttpClient client = CreateClientWithoutTheHeader(factory: factory);
 
-        ChangingCall[] calls = ChangingCallsOf(factory: factory);
+        MappedRoutes.MappedRoute[] routes =
+        [
+            .. MappedRoutes.ReadAll(factory: factory).Where(predicate: route =>
+                    route.ChangesSomething && route.IsUnder(address: ApiAddress)),
+        ];
 
-        calls.ShouldNotBeEmpty();
-        foreach (ChangingCall call in calls)
+        routes.ShouldNotBeEmpty();
+        foreach (MappedRoutes.MappedRoute route in routes)
         {
-            using var request = new HttpRequestMessage(method: call.Method, requestUri: call.Path);
+            using var request = new HttpRequestMessage(method: route.Method, requestUri: route.Path);
             Answer answer = await SendAsync(client: client, request: request);
-            ShouldBeRefusedForTheHeader(answer: answer, call: call.ToString());
+            ShouldBeRefusedForTheHeader(answer: answer, call: route.ToString());
         }
+    }
+
+    /// <summary>
+    /// A parameter that wants a Guid gets one in the address that a walk calls, and every other parameter another
+    /// text, so the walk reaches the route itself and not an address that no route answers. A route of the test shows
+    /// it.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task MappedRoute_ParameterThatWantsAGuid_GetsOne()
+    {
+        await using var factory = new ResumeApiFactory(testServices: services => MappedRoutes.AddTo(
+                services: services,
+                map: endpoints => endpoints.MapPut(pattern: RouteWithParameters, handler: AnswerNothing)));
+        using HttpClient client = factory.CreateClient();
+        MappedRoutes.MappedRoute route = MappedRoutes.ReadAll(factory: factory)
+                .Single(predicate: route => route.IsUnder(address: RouteWithParametersStart));
+        using var request = new HttpRequestMessage(method: route.Method, requestUri: route.Path);
+
+        Answer answer = await SendAsync(client: client, request: request);
+
+        route.ToString().ShouldBe(expected: $"PUT {RouteWithParameters}");
+        answer.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent);
     }
 
     /// <summary>A sign-up that carries the header passes the check and answers 204.</summary>
@@ -200,22 +228,28 @@ public sealed class RequestHeaderTests
     }
 
     private const string ProblemMediaType = "application/problem+json";
-    private const string ApiPrefix = "/api/";
+    private const string ApiAddress = "/api";
+    private const string RouteWithParametersStart = "/api/test/items";
+    private const string RouteWithParameters = RouteWithParametersStart + "/{itemId:guid}/{name}";
     private const string PathWithoutARoute = "/api/no-such-route";
     private const string AnotherHeaderValue = "2";
-    private const string ParameterValue = "1";
     private const string Email = "ada.lovelace@example.test";
     private const string EmptyObject = "{}";
     private const string JsonMediaType = "application/json";
     private const int RefusedCalls = 5;
-
-    private static readonly string[] _safeMethods = ["GET", "HEAD", "OPTIONS"];
 
     private static readonly KeyValuePair<string, string>[] _formBody =
     [
         KeyValuePair.Create(key: "email", value: Email),
         KeyValuePair.Create(key: "password", value: TestAccounts.Password),
     ];
+
+    private static NoContent AnswerNothing(Guid itemId, string name)
+    {
+        itemId.ShouldNotBe(expected: Guid.Empty);
+        name.ShouldNotBeNullOrWhiteSpace();
+        return TypedResults.NoContent();
+    }
 
     private static HttpClient CreateClientWithoutTheHeader(ResumeApiFactory factory)
     {
@@ -267,61 +301,6 @@ public sealed class RequestHeaderTests
     private static string? TextOf(JsonNode? node)
     {
         return node?.GetValue<string>();
-    }
-
-    private static ChangingCall[] ChangingCallsOf(ResumeApiFactory factory)
-    {
-        EndpointDataSource routes = factory.Services.GetRequiredService<EndpointDataSource>();
-        return
-        [
-            .. routes.Endpoints
-                    .OfType<RouteEndpoint>()
-                    .Where(predicate: endpoint => PathOf(pattern: endpoint.RoutePattern)
-                            .StartsWith(value: ApiPrefix, comparisonType: StringComparison.OrdinalIgnoreCase))
-                    .SelectMany(selector: ChangingCallsOf),
-        ];
-    }
-
-    private static IEnumerable<ChangingCall> ChangingCallsOf(RouteEndpoint endpoint)
-    {
-        IReadOnlyList<string> mapped = endpoint.Metadata.GetMetadata<IHttpMethodMetadata>()?.HttpMethods ?? [];
-        IReadOnlyList<string> methods = mapped.Count == 0 ? [HttpMethod.Post.Method] : mapped;
-        string path = PathOf(pattern: endpoint.RoutePattern);
-        return methods
-                .Where(predicate: method => !_safeMethods.Contains(
-                        value: method,
-                        comparer: StringComparer.OrdinalIgnoreCase))
-                .Select(selector: method => new ChangingCall(method: new HttpMethod(method: method), path: path));
-    }
-
-    private static string PathOf(RoutePattern pattern)
-    {
-        return "/" + string.Join(separator: '/', values: pattern.PathSegments.Select(selector: TextOf));
-    }
-
-    private static string TextOf(RoutePatternPathSegment segment)
-    {
-        return segment.IsSimple && segment.Parts[0] is RoutePatternLiteralPart literal
-                ? literal.Content
-                : ParameterValue;
-    }
-
-    private sealed class ChangingCall
-    {
-        public override string ToString()
-        {
-            return $"{Method.Method} {Path}";
-        }
-
-        internal ChangingCall(HttpMethod method, string path)
-        {
-            Method = method;
-            Path = path;
-        }
-
-        internal HttpMethod Method { get; }
-
-        internal string Path { get; }
     }
 
     private sealed class Answer

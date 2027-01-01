@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Net.Http;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -34,7 +35,21 @@ internal static class LibraryFiller
                 action: ChangeAction.BulletAdded,
                 change: library => Fill(library: library, seeds: seeds));
         result.Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
-        return new Filled(ids: [.. seeds.Select(selector: seed => seed.Id)]);
+        return new Filled(libraryId: accountId, ids: [.. seeds.Select(selector: seed => seed.Id)]);
+    }
+
+    /// <summary>Makes an account with a full library and signs the client in to it.</summary>
+    /// <param name="factory">The host under test: the factory itself, or a host derived from it.</param>
+    /// <param name="client">A client of the same host, which keeps cookies.</param>
+    /// <param name="email">The e-mail address of the new account.</param>
+    /// <returns>A task whose result is the ids of the library and its items.</returns>
+    internal static async Task<Filled> SignInWithALibraryAsync(
+            WebApplicationFactory<Program> factory,
+            HttpClient client,
+            string email)
+    {
+        Guid accountId = await LibraryCalls.SignInNewAsync(factory: factory, client: client, email: email);
+        return await FillAsync(factory: factory, accountId: accountId);
     }
 
     /// <summary>Adds a job with its first role at the end of the library of an account.</summary>
@@ -166,18 +181,23 @@ internal static class LibraryFiller
         return BulletRules.Check(runs: runs).Values.ShouldNotBeNull();
     }
 
-    /// <summary>The ids of the items of a full library.</summary>
+    /// <summary>The ids of a full library and its items.</summary>
     internal sealed class Filled
     {
         /// <summary>Initializes a new instance of the <see cref="Filled"/> class.</summary>
-        /// <param name="ids">The ids in the order of the properties.</param>
-        internal Filled(Guid[] ids)
+        /// <param name="libraryId">The id of the library, which is the id of its account.</param>
+        /// <param name="ids">The ids of the items in the order of the properties.</param>
+        internal Filled(Guid libraryId, Guid[] ids)
         {
+            LibraryId = libraryId;
             ContactIds = ids[..2];
             JobIds = ids[2..4];
             RoleIds = ids[4..7];
             BulletIds = ids[7..];
         }
+
+        /// <summary>Gets the id of the library, which is the id of its account.</summary>
+        internal Guid LibraryId { get; }
 
         /// <summary>Gets the ids of the two contacts.</summary>
         internal IReadOnlyList<Guid> ContactIds { get; }

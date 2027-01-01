@@ -1,51 +1,282 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
+using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.Routing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ResumeConstructor.Core.API.Abstractions;
+using ResumeConstructor.Core.DAL.Persistence;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
 using Xunit;
+using StoredAccount = ResumeConstructor.Core.DAL.Accounts.Account;
 
 namespace ResumeConstructor.Core.IntegrationTests.Protection;
 
 /// <summary>
-/// Proofs that a signed-in user gets nothing from the library of another user, on a host where both have a full one:
-/// the user reads only the own library, and a change that names the library of the other one is answered as if that
-/// library did not exist.
+/// Proofs that a signed-in user gets nothing from another user, on a host where both have a full library. They walk
+/// over the <see cref="MappedRoutes"/> of the host: a route without a session has to be on the list of public routes
+/// of this class, and a route with one has to have a row in <see cref="RouteSamples"/>, so a later route cannot be
+/// forgotten. Each id of each row is then taken from the other user.
 /// </summary>
 public sealed class WrongUserTests
 {
     /// <summary>
-    /// A save of the profile that names the library of another user answers 404 with the code <c>NotFound</c>. A caller
-    /// can see no difference to the answer for a library that nobody has, in the status, the headers or the body, apart
-    /// from the trace id of the request. No row of either user changes, their revisions and changes included.
+    /// Gets a case for each id of each route: the route, and the name of the id that is taken from the other user. A
+    /// route that takes several has one more case, in which all of them are, because one foreign id beside one of the
+    /// caller can be refused only for not belonging together.
+    /// </summary>
+    public static TheoryData<string, string> ForeignIds
+    {
+        get
+        {
+            return
+            [
+                .. RouteSamples.All.SelectMany(
+                        collectionSelector: NamesToTakeFromAnother,
+                        resultSelector: (sample, names) => (sample.ToString(), names)),
+            ];
+        }
+    }
+
+    /// <summary>Gets the routes that take no id.</summary>
+    public static TheoryData<string> RoutesWithoutAnId
+    {
+        get
+        {
+            return
+            [
+                .. RouteSamples.All.Where(predicate: sample => sample.Ids.Count == 0)
+                        .Select(selector: sample => sample.ToString()),
+            ];
+        }
+    }
+
+    /// <summary>
+    /// Every route under <c>/api/</c> that asks for no session is on the list of public routes, with its reason. Every
+    /// other one answers a call without a session with 401.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task PutProfile_LibraryOfAnotherUser_Answers404AndChangesNothingOfBoth()
+    public async Task EveryApiRoute_NeedsASessionOrIsAListedPublicRoute()
     {
         await using var factory = new ResumeApiFactory();
         using HttpClient client = factory.CreateClient();
-        using HttpClient other = factory.CreateClient();
-        Guid accountId = await SignInWithALibraryAsync(factory: factory, client: client, email: Email);
-        Guid otherId = await SignInWithALibraryAsync(factory: factory, client: other, email: OtherEmail);
-        IReadOnlyList<string> own = await StoredLibraryRows.ReadAsync(factory: factory, accountId: accountId);
-        IReadOnlyList<string> foreign = await StoredLibraryRows.ReadAsync(factory: factory, accountId: otherId);
 
-        LibraryAnswer ofAnotherUser = await LibraryCalls.PutProfileAsync(
-                client: client,
-                body: LibraryCalls.ProfileBody(libraryId: otherId, fullName: "Ada Intruder", version: 1));
-        LibraryAnswer ofNobody = await LibraryCalls.PutProfileAsync(
-                client: client,
-                body: LibraryCalls.ProfileBody(libraryId: Guid.NewGuid(), fullName: "Ada Intruder", version: 1));
+        IReadOnlyList<MappedRoutes.MappedRoute> routes = MappedRoutes.ReadAll(factory: factory);
+
+        UnlistedPublicRoutes(routes: routes).ShouldBeEmpty(customMessage: HowToListAPublicRoute);
+        MappedRoutes.MappedRoute[] withASession = [.. routes.Where(predicate: route => route.NeedsSession)];
+        withASession.ShouldNotBeEmpty();
+        foreach (MappedRoutes.MappedRoute route in withASession)
+        {
+            (await CallWithoutASessionAsync(client: client, route: route)).ShouldBe(
+                    expected: HttpStatusCode.Unauthorized,
+                    customMessage: route.ToString());
+        }
+    }
+
+    /// <summary>
+    /// Every entry of the list of public routes is a mapped route that asks for no session, so the list holds no
+    /// route that is gone or that is private by now.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task EveryListedPublicRoute_IsMappedAndNeedsNoSession()
+    {
+        await using var factory = new ResumeApiFactory();
+
+        IEnumerable<string> mapped = MappedRoutes.ReadAll(factory: factory)
+                .Where(predicate: route => !route.NeedsSession)
+                .Select(selector: route => route.ToString());
+
+        _publicRoutes.Keys.Except(second: mapped, comparer: StringComparer.Ordinal).ShouldBeEmpty();
+        _publicRoutes.Values.ShouldAllBe(elementPredicate: reason => !string.IsNullOrWhiteSpace(value: reason));
+    }
+
+    /// <summary>
+    /// Every route of the library asks for a session. The list of public routes cannot make an exception for one.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task EveryLibraryRoute_NeedsASession()
+    {
+        await using var factory = new ResumeApiFactory();
+
+        MappedRoutes.MappedRoute[] routes =
+        [
+            .. MappedRoutes.ReadAll(factory: factory)
+                    .Where(predicate: route => route.IsUnder(address: ApiRoutes.Library)),
+        ];
+
+        routes.ShouldNotBeEmpty();
+        routes.Where(predicate: route => !route.NeedsSession).Select(selector: route => route.ToString())
+                .ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// Every mapped route that needs a session has a row in the table. The failure names the routes without one and
+    /// says what to add.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task EveryRouteWithASession_HasARowInTheTable()
+    {
+        await using var factory = new ResumeApiFactory();
+
+        IReadOnlyList<MappedRoutes.MappedRoute> routes = MappedRoutes.ReadAll(factory: factory);
+
+        RouteSamples.RoutesWithoutARow(routes: routes).ShouldBeEmpty(customMessage: RouteSamples.HowToAddARow);
+    }
+
+    /// <summary>Every row of the table is a mapped route that needs a session, and no route has two rows.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task EveryRowOfTheTable_IsAMappedRoute()
+    {
+        await using var factory = new ResumeApiFactory();
+
+        IEnumerable<string> mapped = MappedRoutes.ReadAll(factory: factory)
+                .Where(predicate: route => route.NeedsSession)
+                .Select(selector: route => route.ToString());
+
+        string[] rows = [.. RouteSamples.All.Select(selector: sample => sample.ToString())];
+        rows.ShouldBeUnique(comparer: StringComparer.Ordinal);
+        rows.Except(second: mapped, comparer: StringComparer.Ordinal).ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// Every row names exactly the ids that its call carries, in the address and in the body, or the reason why there
+    /// is none. An id that a call carries and its row does not name would never be taken from the other user.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task EveryRowOfTheTable_NamesTheIdsOfItsCall()
+    {
+        IReadOnlyDictionary<string, Guid> ids = RouteSamples.IdsOf(filled: new LibraryFiller.Filled(
+                libraryId: Guid.NewGuid(),
+                ids: [.. Enumerable.Range(start: 0, count: 9).Select(selector: _ => Guid.NewGuid())]));
+
+        foreach (RouteSample sample in RouteSamples.All)
+        {
+            using HttpRequestMessage request = sample.CreateRequest(ids: ids);
+            string body = request.Content is null
+                    ? string.Empty
+                    : await request.Content.ReadAsStringAsync(
+                            cancellationToken: TestContext.Current.CancellationToken);
+            string call = $"{request.RequestUri} {body}";
+
+            ids.Where(predicate: id => Holds(text: call, id: id.Value)).Select(selector: id => id.Key)
+                    .Order(comparer: StringComparer.Ordinal)
+                    .ShouldBe(
+                            expected: sample.Ids.Order(comparer: StringComparer.Ordinal),
+                            customMessage: sample.ToString());
+            string.IsNullOrWhiteSpace(value: sample.ReasonWithoutIds).ShouldBe(
+                    expected: sample.Ids.Count > 0,
+                    customMessage: sample.ToString());
+        }
+    }
+
+    /// <summary>
+    /// The checks that find a forgotten route are proved on a host of the test, which maps one more route with a
+    /// session and one more without: each check names its route.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Table_RouteThatNobodyListed_IsFound()
+    {
+        await using var factory = new ResumeApiFactory(testServices: services => MappedRoutes.AddTo(
+                services: services,
+                map: MapForgottenRoutes));
+
+        IReadOnlyList<MappedRoutes.MappedRoute> routes = MappedRoutes.ReadAll(factory: factory);
+
+        RouteSamples.RoutesWithoutARow(routes: routes).ShouldContain(
+                expected: $"DELETE {ForgottenRoute}",
+                comparer: StringComparer.Ordinal);
+        UnlistedPublicRoutes(routes: routes).ShouldContain(
+                expected: $"GET {ForgottenPublicRoute}",
+                comparer: StringComparer.Ordinal);
+    }
+
+    /// <summary>
+    /// A call that carries the named ids of another user, and everything else of the caller, answers 404 with the code
+    /// <c>NotFound</c>. A caller can see no difference to the answer for ids that nobody has, in the status, the
+    /// headers or the body, apart from the trace id of the request. No row of either user changes, their revisions and
+    /// changes included. Both libraries hold the same versions, so no version can be what the call is refused for.
+    /// </summary>
+    /// <param name="route">The name of the route.</param>
+    /// <param name="names">The names of the ids that are taken from the other user.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [MemberData(nameof(ForeignIds))]
+    public async Task EveryIdOfEveryRoute_OfAnotherUser_Answers404AndChangesNothingOfBoth(string route, string names)
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient first = factory.CreateClient();
+        using HttpClient caller = factory.CreateClient();
+        IReadOnlyDictionary<string, Guid> foreign = await SignInAsync(
+                factory: factory,
+                client: first,
+                email: Email);
+        IReadOnlyDictionary<string, Guid> own = await SignInAsync(
+                factory: factory,
+                client: caller,
+                email: OtherEmail);
+        IReadOnlyList<string> before = await ReadRowsOfBothAsync(factory: factory, first: foreign, second: own);
+        RouteSample sample = RouteSamples.Find(route: route);
+
+        LibraryAnswer ofAnotherUser = await sample.SendAsync(
+                client: caller,
+                ids: Replace(ids: own, names: names, valueOf: name => foreign[name]));
+        LibraryAnswer ofNobody = await sample.SendAsync(
+                client: caller,
+                ids: Replace(ids: own, names: names, valueOf: _ => Guid.NewGuid()));
 
         ofAnotherUser.ShouldRefuse(statusCode: HttpStatusCode.NotFound, code: "NotFound");
         ofAnotherUser.WithoutTheTraceId().ShouldBe(expected: ofNobody.WithoutTheTraceId());
-        StoredLibraryRows.CountOf(rows: own, table: "library_item").ShouldBe(expected: 9);
-        StoredLibraryRows.CountOf(rows: foreign, table: "library_item").ShouldBe(expected: 9);
-        (await StoredLibraryRows.ReadAsync(factory: factory, accountId: accountId)).ShouldBe(expected: own);
-        (await StoredLibraryRows.ReadAsync(factory: factory, accountId: otherId)).ShouldBe(expected: foreign);
+        StoredLibraryRows.CountOf(rows: before, table: "library_item").ShouldBe(expected: 18);
+        (await ReadRowsOfBothAsync(factory: factory, first: foreign, second: own)).ShouldBe(expected: before);
+    }
+
+    /// <summary>
+    /// A route that takes no id reaches its work for the caller, answers with no id of the other user, and changes
+    /// neither the library nor the account of that one.
+    /// </summary>
+    /// <param name="route">The name of the route.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [MemberData(nameof(RoutesWithoutAnId))]
+    public async Task EveryRouteWithoutAnId_CalledByAnotherUser_ChangesNothingOfTheFirst(string route)
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient first = factory.CreateClient();
+        using HttpClient caller = factory.CreateClient();
+        IReadOnlyDictionary<string, Guid> foreign = await SignInAsync(
+                factory: factory,
+                client: first,
+                email: Email);
+        IReadOnlyDictionary<string, Guid> own = await SignInAsync(
+                factory: factory,
+                client: caller,
+                email: OtherEmail);
+        Guid firstId = foreign[RouteSamples.LibraryId];
+        IReadOnlyList<string> rows = await StoredLibraryRows.ReadAsync(factory: factory, accountId: firstId);
+        string account = await ReadAccountAsync(factory: factory, accountId: firstId);
+
+        LibraryAnswer answer = await RouteSamples.Find(route: route).SendAsync(client: caller, ids: own);
+
+        _reached.ShouldContain(expected: answer.StatusCode, customMessage: answer.Text);
+        foreign.Where(predicate: id => Holds(text: answer.Text, id: id.Value)).ShouldBeEmpty();
+        (await StoredLibraryRows.ReadAsync(factory: factory, accountId: firstId)).ShouldBe(expected: rows);
+        (await ReadAccountAsync(factory: factory, accountId: firstId)).ShouldBe(expected: account);
     }
 
     /// <summary>
@@ -59,7 +290,7 @@ public sealed class WrongUserTests
         await using var factory = new ResumeApiFactory();
         using HttpClient client = factory.CreateClient();
         using HttpClient other = factory.CreateClient();
-        await SignInWithALibraryAsync(factory: factory, client: client, email: Email);
+        await SignInAsync(factory: factory, client: client, email: Email);
         Guid otherId = await LibraryCalls.SignInNewAsync(factory: factory, client: other, email: OtherEmail);
         LibraryAnswer before = await LibraryCalls.GetLibraryAsync(client: client);
 
@@ -86,14 +317,145 @@ public sealed class WrongUserTests
 
     private const string Email = "ada.lovelace@example.test";
     private const string OtherEmail = "grace.hopper@example.test";
+    private const string ApiAddress = "/api";
+    private const string ForgottenRoute = "/api/test/forgotten/{itemId:guid}";
+    private const string ForgottenPublicRoute = "/api/test/forgotten-public";
+    private const char NameSeparator = '+';
 
-    private static async Task<Guid> SignInWithALibraryAsync(
+    private const string HowToListAPublicRoute =
+            "Each route named here asks for no session. Give it RequireAuthorization(), or add it with its reason to "
+                    + "the list of public routes in WrongUserTests.";
+
+    /// <summary>The routes under <c>/api/</c> that ask for no session, each with the reason.</summary>
+    private static readonly Dictionary<string, string> _publicRoutes = new(comparer: StringComparer.Ordinal)
+    {
+        ["GET " + ApiRoutes.ServiceStatus] =
+                "The app asks it before anybody signs in, and it answers nothing about a user.",
+        ["POST " + ApiRoutes.AccountSignUp] =
+                "A visitor has no account yet.",
+        ["POST " + ApiRoutes.AccountVerifyEmail] =
+                "The token of the link stands in for the session.",
+        ["POST " + ApiRoutes.AccountResendVerification] =
+                "An account that is not verified cannot sign in.",
+        ["POST " + ApiRoutes.AccountSignIn] =
+                "It starts the session.",
+        ["GET " + ApiRoutes.AccountSession] =
+                "It tells whether there is a session.",
+        ["POST " + ApiRoutes.AccountSignOut] =
+                "A browser whose session is over signs out too.",
+        ["POST " + ApiRoutes.AccountForgotPassword] =
+                "A user without the password cannot sign in.",
+        ["POST " + ApiRoutes.AccountResetPassword] =
+                "The token of the link stands in for the session.",
+        ["POST " + ApiRoutes.AccountGoogleStart] =
+                "It starts a sign-in, and asks for the session itself when it connects an account.",
+        ["GET " + ApiRoutes.AccountGoogleCallback] =
+                "The identity provider sends the browser here, and the flow cookie proves the browser.",
+        ["GET " + ApiRoutes.AccountGooglePendingSignUp] =
+                "The visitor has no account yet, and a cookie holds the sign-up.",
+        ["POST " + ApiRoutes.AccountGoogleSignUp] =
+                "The visitor has no account yet, and a cookie holds the sign-up.",
+    };
+
+    /// <summary>
+    /// The answers that show that a call without an id reached the work of its route: it was done, or the account of
+    /// the caller is in no state for it.
+    /// </summary>
+    private static readonly HttpStatusCode[] _reached =
+    [
+        HttpStatusCode.OK,
+        HttpStatusCode.NoContent,
+        HttpStatusCode.Conflict,
+    ];
+
+    private static IEnumerable<string> NamesToTakeFromAnother(RouteSample sample)
+    {
+        return sample.Ids.Count > 1
+                ? [.. sample.Ids, string.Join(separator: NameSeparator, values: sample.Ids)]
+                : sample.Ids;
+    }
+
+    private static string[] UnlistedPublicRoutes(IReadOnlyList<MappedRoutes.MappedRoute> routes)
+    {
+        return
+        [
+            .. routes.Where(predicate: route => !route.NeedsSession && route.IsUnder(address: ApiAddress))
+                    .Select(selector: route => route.ToString())
+                    .Except(second: _publicRoutes.Keys, comparer: StringComparer.Ordinal),
+        ];
+    }
+
+    private static void MapForgottenRoutes(IEndpointRouteBuilder endpoints)
+    {
+        endpoints.MapDelete(pattern: ForgottenRoute, handler: (Guid itemId) => TypedResults.Ok(value: itemId))
+                .RequireAuthorization();
+        endpoints.MapGet(pattern: ForgottenPublicRoute, handler: () => TypedResults.NoContent());
+    }
+
+    private static async Task<HttpStatusCode> CallWithoutASessionAsync(
+            HttpClient client,
+            MappedRoutes.MappedRoute route)
+    {
+        using var request = new HttpRequestMessage(method: route.Method, requestUri: route.Path);
+        using HttpResponseMessage response = await client.SendAsync(
+                request: request,
+                cancellationToken: TestContext.Current.CancellationToken);
+        return response.StatusCode;
+    }
+
+    private static async Task<IReadOnlyDictionary<string, Guid>> SignInAsync(
             ResumeApiFactory factory,
             HttpClient client,
             string email)
     {
-        Guid accountId = await LibraryCalls.SignInNewAsync(factory: factory, client: client, email: email);
-        await LibraryFiller.FillAsync(factory: factory, accountId: accountId);
-        return accountId;
+        return RouteSamples.IdsOf(filled: await LibraryFiller.SignInWithALibraryAsync(
+                factory: factory,
+                client: client,
+                email: email));
+    }
+
+    private static Dictionary<string, Guid> Replace(
+            IReadOnlyDictionary<string, Guid> ids,
+            string names,
+            Func<string, Guid> valueOf)
+    {
+        var replaced = new Dictionary<string, Guid>(collection: ids, comparer: StringComparer.Ordinal);
+        foreach (string name in names.Split(separator: NameSeparator))
+        {
+            replaced[name] = valueOf(name);
+        }
+
+        return replaced;
+    }
+
+    private static bool Holds(string text, Guid id)
+    {
+        return text.Contains(value: id.ToString(), comparisonType: StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static async Task<IReadOnlyList<string>> ReadRowsOfBothAsync(
+            ResumeApiFactory factory,
+            IReadOnlyDictionary<string, Guid> first,
+            IReadOnlyDictionary<string, Guid> second)
+    {
+        return
+        [
+            .. await StoredLibraryRows.ReadAsync(factory: factory, accountId: first[RouteSamples.LibraryId]),
+            .. await StoredLibraryRows.ReadAsync(factory: factory, accountId: second[RouteSamples.LibraryId]),
+        ];
+    }
+
+    private static async Task<string> ReadAccountAsync(WebApplicationFactory<Program> factory, Guid accountId)
+    {
+        IDbContextFactory<ResumeDbContext> contexts =
+                factory.Services.GetRequiredService<IDbContextFactory<ResumeDbContext>>();
+        await using ResumeDbContext context = await contexts.CreateDbContextAsync(
+                cancellationToken: TestContext.Current.CancellationToken);
+        StoredAccount account = await context.Set<StoredAccount>()
+                .AsNoTracking()
+                .SingleAsync(
+                        predicate: account => account.Id == accountId,
+                        cancellationToken: TestContext.Current.CancellationToken);
+        return JsonSerializer.Serialize(value: account);
     }
 }
