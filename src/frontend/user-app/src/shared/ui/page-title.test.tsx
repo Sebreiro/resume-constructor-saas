@@ -20,6 +20,20 @@ test("PageTitle has the page-title style: 32 px, weight 700, line height 1.25, -
   expect(style.marginTop).toBe("0px");
 });
 
+test("a title of 200 characters with no space breaks inside its box", async () => {
+  const name = "a".repeat(200);
+  const screen = await render(
+    <div style={{ width: "400px" }}>
+      <PageTitle>{name}</PageTitle>
+    </div>,
+  );
+  const title = screen.getByRole("heading", { level: 1, name }).element();
+
+  expect(title.clientWidth).toBe(400);
+  expect(title.scrollWidth).toBe(400);
+  expect(title.clientHeight).toBeGreaterThan(40);
+});
+
 test("the title is not a tab stop", async () => {
   const screen = await render(
     <>
