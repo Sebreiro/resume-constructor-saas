@@ -234,8 +234,11 @@ that browser, and `GoogleCookies` in `Account/` is the one class that writes, re
   is too old all read as none, and no read throws. A second start of the same browser replaces the cookie, so
   the earlier sign-in of that browser has ended.
 - **The return path** is kept as the app gave it when it has at most 512 characters
-  (`GoogleStartEndpoint.MaxReturnToLength`), and is not kept when it is longer. The service never reads it and
-  never sends the browser to it: it gives it back to the app, which decides by its own list of paths.
+  (`GoogleStartEndpoint.MaxReturnToLength`) and takes at most 2000 bytes in the payload
+  (`GoogleStartEndpoint.MaxReturnToBytes`), and is not kept otherwise. The second limit is for a path with many
+  characters outside ASCII, `&` or `+`, which JSON writes as six bytes each: without it the flow cookie could be
+  larger than the 4096 bytes a browser keeps, and the sign-in would fail. The service never reads it and never
+  sends the browser to it: it gives it back to the app, which decides by its own list of paths.
 - **The cookie of a pending sign-up**, `rc_google_sign_up` (`GoogleCookies.PendingSignUpCookieName`), holds
   `GooglePendingSignUp`: the subject and the address of the Google account, and the time the callback started
   the sign-up. The callback sets it when a sign-in with a Google account that no account is linked to starts a

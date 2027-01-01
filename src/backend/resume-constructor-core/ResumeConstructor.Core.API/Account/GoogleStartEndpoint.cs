@@ -1,4 +1,5 @@
 using System;
+using System.Text.Json;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
@@ -37,6 +38,13 @@ internal static class GoogleStartEndpoint
     internal const int MaxReturnToLength = 512;
 
     /// <summary>
+    /// The greatest size, in bytes, of a return path as the payload of the flow cookie holds it. JSON writes a
+    /// character outside ASCII, an ampersand and a plus sign as six bytes, so a path inside
+    /// <see cref="MaxReturnToLength"/> could make the cookie larger than the 4096 bytes a browser keeps.
+    /// </summary>
+    internal const int MaxReturnToBytes = 2000;
+
+    /// <summary>
     /// Maps the start route at <see cref="ApiRoutes.AccountGoogleStart"/>, with its operation name, the tag of
     /// the account routes, the limit of starts per client address, <see cref="GoogleStartLimitPolicy"/>, the
     /// answer 200 and a ProblemDetails answer for 400, 401, 409, 429, 500 and 503. A request over the limit is
@@ -73,11 +81,12 @@ internal static class GoogleStartEndpoint
     }
 
     /// <summary>
-    /// Starts a trip to Google. A start answers 200 with one value, the address of the identity provider,
-    /// and sets the flow cookie with the state value, the nonce and the PKCE verifier of the trip, its
-    /// purpose and, for a sign-in, the return path of the body; a return path of more than
-    /// <see cref="MaxReturnToLength"/> characters is not kept, and none is ever read. The answer carries
-    /// <c>Cache-Control: no-store</c>. A caller who is signed in may start a sign-in too.
+    /// Starts a trip to Google. A start answers 200 with one value, the address of the identity provider, and
+    /// sets the flow cookie with the state value, the nonce and the PKCE verifier of the trip, its purpose and,
+    /// for a sign-in, the return path of the body; a return path of more than <see cref="MaxReturnToLength"/>
+    /// characters, or of more than <see cref="MaxReturnToBytes"/> bytes in the cookie, is not kept, and none is
+    /// ever read. The answer carries <c>Cache-Control: no-store</c>. A caller who is signed in may start a
+    /// sign-in too.
     /// <para>
     /// A start with the purpose of a connect is judged before the provider is asked. Without a session the
     /// answer is 401 with the code <see cref="ProblemCode.NotSignedIn"/>. An account that has a Google link
@@ -166,14 +175,19 @@ internal static class GoogleStartEndpoint
                 codeVerifier: codeVerifier,
                 purpose: request.Purpose,
                 accountId: connectingAccountId,
-                returnTo: connectingAccountId is null && request.ReturnTo is { Length: <= MaxReturnToLength } returnTo
-                        ? returnTo
-                        : null);
+                returnTo: connectingAccountId is null && IsKept(returnTo: request.ReturnTo) ? request.ReturnTo : null);
         httpContext.Response.Headers.CacheControl = NoStore;
         return TypedResults.Ok(value: new GoogleStartResponseDto(address: address));
     }
 
     private const string NoStore = "no-store";
+
+    /// <summary>Tells whether a return path is short enough for the flow cookie, in characters and in bytes.</summary>
+    private static bool IsKept(string? returnTo)
+    {
+        return returnTo is { Length: <= MaxReturnToLength }
+                && JsonSerializer.SerializeToUtf8Bytes(value: returnTo).Length <= MaxReturnToBytes;
+    }
 
     /// <summary>
     /// Tells why an account may not start a connect, or nothing when it may: 409 for an account that has a

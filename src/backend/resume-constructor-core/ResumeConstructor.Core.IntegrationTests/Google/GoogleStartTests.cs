@@ -262,6 +262,52 @@ public sealed class GoogleStartTests
     }
 
     /// <summary>
+    /// The flow cookie always fits into a browser, which drops a cookie of more than 4096 bytes. A character
+    /// outside ASCII, an ampersand and a plus sign take six bytes each in the payload, so a path of 512 of them
+    /// is not kept although it has no more characters than the limit, and one of 333 is. The whole header of
+    /// each start is small enough, and a sign-in that was started with the long path ends well.
+    /// </summary>
+    /// <param name="character">The character the path is made of.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData('\u044f')]
+    [InlineData('&')]
+    [InlineData('+')]
+    public async Task PostGoogleStart_ReturnToOfWideCharacters_SetsACookieABrowserKeeps(char character)
+    {
+        await using var host = new ResumeApiFactory();
+        using HttpClient client = GoogleFlow.CreateClient(factory: host);
+        string shorter = "/" + new string(c: character, count: LongestWideReturnPath - 1);
+        string longest = "/" + new string(c: character, count: LongestReturnPath - 1);
+
+        using HttpResponseMessage kept = await client.PostAsJsonAsync(
+                requestUri: ApiRoutes.AccountGoogleStart,
+                value: GoogleFlow.SignInBody(returnTo: shorter),
+                cancellationToken: Token);
+        using HttpResponseMessage dropped = await client.PostAsJsonAsync(
+                requestUri: ApiRoutes.AccountGoogleStart,
+                value: GoogleFlow.SignInBody(returnTo: longest),
+                cancellationToken: Token);
+        using HttpResponseMessage answer = await GoogleFlow.SignInAsync(
+                client: client,
+                email: Email,
+                returnTo: longest);
+
+        string keptCookie = GoogleFlow.SetCookieOf(response: kept, name: GoogleFlow.FlowCookie).ShouldNotBeNull();
+        string droppedCookie = GoogleFlow.SetCookieOf(response: dropped, name: GoogleFlow.FlowCookie)
+                .ShouldNotBeNull();
+        keptCookie.Length.ShouldBeLessThanOrEqualTo(expected: GreatestCookie);
+        droppedCookie.Length.ShouldBeLessThanOrEqualTo(expected: GreatestCookie);
+        Take(host: host, cookieValue: GoogleFlow.CookieValueOf(setCookie: keptCookie))
+                .ShouldNotBeNull()
+                .ReturnTo.ShouldBe(expected: shorter);
+        Take(host: host, cookieValue: GoogleFlow.CookieValueOf(setCookie: droppedCookie))
+                .ShouldNotBeNull()
+                .ReturnTo.ShouldBeNull();
+        GoogleFlow.LocationOf(response: answer).ShouldBe(expected: GoogleFlow.SignUpPage);
+    }
+
+    /// <summary>
     /// A visitor who is signed in may start a sign-in: the start answers 200 and sets the flow cookie, which
     /// names no account, and the answer sets no other cookie, so the session stays as it was.
     /// </summary>
@@ -560,6 +606,10 @@ public sealed class GoogleStartTests
     private const string CookieSecureKey = "Session:CookieSecure";
     private const string PublicAddressKey = "App:PublicAddress";
     private const int LongestReturnPath = 512;
+    private const int LongestWideReturnPath = 333;
+
+    /// <summary>The greatest size of a cookie, with its name and attributes, that every browser keeps.</summary>
+    private const int GreatestCookie = 4096;
 
     private static readonly DateTimeOffset _start = new(
             year: 2027,

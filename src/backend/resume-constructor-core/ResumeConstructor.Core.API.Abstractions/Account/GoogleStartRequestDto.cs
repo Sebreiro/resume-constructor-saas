@@ -24,7 +24,8 @@ public sealed class GoogleStartRequestDto
     /// <summary>
     /// Gets the path of the app the visitor wanted to open; otherwise <see langword="null"/>. The service keeps
     /// it for the time of the sign-in and gives it back to the app as it came: it never reads it and never
-    /// sends the browser to it. A value of more than 512 characters is not kept.
+    /// sends the browser to it. A value of more than 512 characters, or of more than 2000 bytes as escaped JSON
+    /// text, is not kept.
     /// </summary>
     public string? ReturnTo { get; private set; }
 }
