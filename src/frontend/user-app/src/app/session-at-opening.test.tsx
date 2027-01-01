@@ -201,18 +201,33 @@ test("the answer of the same account drops nothing, replaces nothing and moves n
   expect(libraryReads()).toBe(1);
 });
 
-test("an open form keeps its text when the session is asked again for the same account", async () => {
+/**
+ * Opens the library as Ada and types another name into the form of her profile, without a save.
+ *
+ * @returns The check that the same field is still on the page with the typed name.
+ */
+const typeNameAsAda = async () => {
   await openAsAda("/library");
   await main.getByRole("button", { name: "Edit Profile", exact: true }).click();
   const name = main.getByRole("textbox", { name: "Full name", exact: true });
   await name.fill("Ada Lovelace");
   const field = name.element();
 
+  return {
+    expectTypedName: async (): Promise<void> => {
+      await expect.element(name).toHaveValue("Ada Lovelace");
+      expect(name.element()).toBe(field);
+    },
+  };
+};
+
+test("an open form keeps its text when the session is asked again for the same account", async () => {
+  const { expectTypedName } = await typeNameAsAda();
+
   await markSessionStale(queryClient);
   await waitForArrival();
 
-  await expect.element(name).toHaveValue("Ada Lovelace");
-  expect(name.element()).toBe(field);
+  await expectTypedName();
 });
 
 test.for([
@@ -301,11 +316,7 @@ test("a tab that is shown again after another user signed in shows the library o
 test.for([ada, { session: "failed" }] as const)(
   "a tab that is shown again keeps an open form and its text when the session answer is $session",
   async (account) => {
-    await openAsAda("/library");
-    await main.getByRole("button", { name: "Edit Profile", exact: true }).click();
-    const name = main.getByRole("textbox", { name: "Full name", exact: true });
-    await name.fill("Ada Lovelace");
-    const field = name.element();
+    const { expectTypedName } = await typeNameAsAda();
     await applyAccountMock(account);
     const requests = countRequestsTo(sessionRoute);
 
@@ -316,8 +327,7 @@ test.for([ada, { session: "failed" }] as const)(
       .poll(() => queryClient.isFetching({ queryKey: sessionQueryOptions().queryKey }), { timeout: 8000 })
       .toBe(0);
     expect(requests()).toBeGreaterThan(0);
-    await expect.element(name).toHaveValue("Ada Lovelace");
-    expect(name.element()).toBe(field);
+    await expectTypedName();
     expect(libraryReads()).toBe(1);
   },
 );

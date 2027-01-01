@@ -35,6 +35,13 @@ const readComponentPort = (): number | undefined => {
 
 const componentPort = readComponentPort();
 
+/**
+ * How long `expect.poll` of a component test waits, in milliseconds. The limit of Vitest is 1,000, and a request that
+ * fails takes 900 of them by itself: the api module sends it again after 300 and after 600 milliseconds. A poll ends as
+ * soon as its value is there, so the longer limit costs time only when a test fails.
+ */
+const pollTimeout = 5000;
+
 export default defineConfig({
   test: {
     coverage: {
@@ -94,6 +101,7 @@ export default defineConfig({
           name: "component",
           include: ["src/**/*.test.{ts,tsx}"],
           setupFiles: ["tooling/vitest-browser-setup.ts"],
+          expect: { poll: { timeout: pollTimeout } },
           ...(componentPort === undefined ? {} : { api: { port: componentPort, strictPort: true } }),
           browser: {
             enabled: true,

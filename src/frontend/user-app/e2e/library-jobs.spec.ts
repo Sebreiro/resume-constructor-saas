@@ -65,6 +65,30 @@ test("a user adds two jobs with the keyboard, moves one, and reads them after a 
   await expectJobs(page, moved);
 });
 
+test("a user edits the company and the description of a job with the keyboard, and reads them after a reload", async ({
+  page,
+}) => {
+  await openNewLibrary(page);
+  await addJob(page, second);
+  const work = partOf(page, libraryTexts.work);
+
+  await itemNamed(page, second.company).button(libraryTexts.edit).press("Enter");
+  await expectFocusOn(page, { landmark: "main", role: "textbox", name: "Company" });
+  await page.keyboard.press("End");
+  await page.keyboard.type(" Group");
+  await tabThrough(page, [{ landmark: "main", role: "textbox", name: "One-line description (optional)" }]);
+  await page.keyboard.type("Builds bridges");
+  await saveForm(page);
+
+  const company = `${second.company} Group`;
+  await expectFocusOn(page, { landmark: "main", role: "button", name: `${libraryTexts.edit} ${company}` });
+  await expectJobs(page, [[company, second.title]]);
+  await expect(work.getByText("Builds bridges", { exact: true })).toBeVisible();
+  await page.reload();
+  await expectJobs(page, [[company, second.title]]);
+  await expect(work.getByText("Builds bridges", { exact: true })).toBeVisible();
+});
+
 test("a user deletes a job with its role with the keyboard, and it stays away after a reload", async ({ page }) => {
   await openNewLibrary(page);
   await addJob(page, first);
