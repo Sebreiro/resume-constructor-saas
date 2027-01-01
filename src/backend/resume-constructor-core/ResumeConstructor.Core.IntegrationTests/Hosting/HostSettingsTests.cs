@@ -154,6 +154,21 @@ public sealed class HostSettingsTests
     }
 
     /// <summary>
+    /// Every environment gets the same number of the limit of library changes: six hundred changes of one account
+    /// in ten minutes.
+    /// </summary>
+    /// <param name="environment">The environment whose settings are read.</param>
+    [Theory]
+    [InlineData("Development")]
+    [InlineData("Production")]
+    public void CreateBuilder_AnyEnvironment_HoldsTheLimitOfLibraryChanges(string environment)
+    {
+        using ConfigurationManager settings = HostSettingsFiles.Read(environment: environment);
+
+        ShouldHoldTheLimit(settings: settings, limit: "LibraryChange", permitLimit: 600);
+    }
+
+    /// <summary>
     /// In every environment nine tenths of the sign-in window are longer than the lockout of an account, so the
     /// sign-in limit holds a client address longer than an account stays locked.
     /// </summary>
@@ -346,6 +361,7 @@ public sealed class HostSettingsTests
         "GoogleStart",
         "GoogleCallback",
         "GoogleSignUp",
+        "LibraryChange",
     ];
 
     private static readonly string[] _googleKeys =

@@ -42,6 +42,10 @@ internal sealed class RateLimitOptionsValidator : IValidateOptions<RateLimitOpti
                 failures: failures,
                 entry: options.GoogleSignUp,
                 limit: nameof(RateLimitOptions.GoogleSignUp));
+        AddUnlessPositive(
+                failures: failures,
+                entry: options.LibraryChange,
+                limit: nameof(RateLimitOptions.LibraryChange));
         if (options.SignIn.Window > TimeSpan.Zero && !SignInLimitOutlastsTheLockout(options: options))
         {
             failures.Add(item: SignInWindowTooShort);

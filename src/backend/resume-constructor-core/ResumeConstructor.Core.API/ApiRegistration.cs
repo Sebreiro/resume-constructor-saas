@@ -32,20 +32,23 @@ public static class ApiRegistration
     /// Adds the services the HTTP layer needs: health checks, RFC 9457 ProblemDetails for errors, the shared
     /// JSON contract settings, request logging that writes one line per request with the method, path,
     /// status code and duration, and no headers or bodies, the generator of the published OpenAPI document,
-    /// the limits per client address with their settings, the session, and the cookies of a sign-in with
+    /// the limits with their settings, the session, and the cookies of a sign-in with
     /// Google. A problem body that has no
     /// <c>code</c> yet gets one by its status: <see cref="ProblemCode.NotSignedIn"/> for 401 and
     /// <see cref="ProblemCode.RateLimited"/> for 429, and no other status gets a code. A request body that
     /// cannot be bound answers 400 in every environment: the route handlers do not throw for it, so the
     /// Development environment answers as every other one does. The limits are nine named policies, for
     /// sign-up, sign-in, send-again, forgot-password, the two routes that use a link, and the start, the callback
-    /// and the sign-up of the Google sign-in, with the numbers of the seven entries of the section
+    /// and the sign-up of the Google sign-in, with the numbers of seven entries of the section
     /// <c>RateLimits</c>: the policy of a route that uses a link takes the numbers of the route that sends that
     /// link and counts on its own. A route takes one by its name, and a request over a limit answers 429 with a
     /// <c>Retry-After</c> header,
-    /// which its policy writes through <see cref="RateLimitRejection"/>. The numbers are checked when the host
-    /// starts: a host with a number that is not positive, or with a sign-in window that does not outlast the
-    /// lockout of an account, does not start.
+    /// which its policy writes through <see cref="RateLimitRejection"/>. The eighth entry of the section,
+    /// <c>LibraryChange</c>, is a limit per account and no policy: the routes that change something in the library
+    /// take it as the endpoint filter <see cref="LibraryChangeLimit"/>, whose count,
+    /// <see cref="LibraryChangeCount"/>, is one instance for the host, so all those routes share it. The numbers
+    /// are checked when the host starts: a host with a number that is not positive, or with a sign-in window that
+    /// does not outlast the lockout of an account, does not start.
     /// The session is plain cookie authentication with one scheme, <see cref="SessionAuthentication.Scheme"/>,
     /// which is the default scheme and the scheme of challenges. <see cref="SessionCookieSetup"/> sets its cookie
     /// from the section <c>Session</c>, whose two times are checked when the host starts, as is the rule that the
@@ -198,6 +201,7 @@ public static class ApiRegistration
                         configureBinder: BindPrivateSetters)
                 .ValidateOnStart();
         services.AddSingleton<IValidateOptions<RateLimitOptions>, RateLimitOptionsValidator>();
+        services.AddSingleton<LibraryChangeCount>();
         services.AddRateLimiter(configureOptions: ConfigureRateLimiter);
     }
 
