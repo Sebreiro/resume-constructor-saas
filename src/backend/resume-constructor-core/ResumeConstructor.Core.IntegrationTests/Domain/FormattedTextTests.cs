@@ -212,6 +212,27 @@ public sealed class FormattedTextTests
         Problem(runs: [.. links, Plain(text: "x")]).ShouldBe(expected: TextProblem.TooManyCharacters);
     }
 
+    /// <summary>A text with a link address that may not be stored is refused.</summary>
+    /// <param name="link">The address of the link.</param>
+    [Theory]
+    [InlineData("javascript:alert(1)")]
+    [InlineData("")]
+    public void Check_RefusedLinkAddress_IsRefused(string link)
+    {
+        Problem(Plain(text: "see "), new TextRun(text: "site", isBold: true, link: link))
+                .ShouldBe(expected: TextProblem.LinkRefused);
+    }
+
+    /// <summary>A link address of one sign more than the greatest length has a problem of its own.</summary>
+    [Fact]
+    public void Check_LinkOf1001Signs_IsTooLong()
+    {
+        string link = $"{Address}/".PadRight(totalWidth: 1001, paddingChar: 'a');
+
+        Problem(new TextRun(text: "site", isBold: false, link: link)).ShouldBe(expected: TextProblem.LinkTooLong);
+        Canonical(new TextRun(text: "site", isBold: false, link: link[..1000])).Count.ShouldBe(expected: 1);
+    }
+
     /// <summary>A refused text gives its problem and no text.</summary>
     [Fact]
     public void Check_RefusedText_GivesNoText()
