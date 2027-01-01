@@ -19,6 +19,7 @@ import {
   mockedRequestKindCases,
   renderScreen,
   requestKindCases,
+  waitForArrival,
 } from "@/shared/testing";
 import { LibraryLoad } from "./library-load";
 import { LibraryScreen } from "./library-screen";
@@ -30,8 +31,6 @@ const sentence =
 
 const failedText = "The server failed to answer. Try again.";
 
-const sessionPath = "/api/account/session";
-
 const sessionKey = sessionQueryOptions().queryKey;
 
 const libraryKey = libraryQueryOptions().queryKey;
@@ -40,17 +39,6 @@ const libraryKey = libraryQueryOptions().queryKey;
  * The widest a text of the block is, in pixels.
  */
 const columnPx = 560;
-
-/**
- * How long a test waits before it counts the requests that arrived, so a request that should not have been sent
- * would have reached the mock worker.
- */
-const arrivalMs = 100;
-
-const waitForArrival = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, arrivalMs);
-  });
 
 /**
  * Renders the library page and gives a test the parts of its load block.
@@ -72,6 +60,7 @@ const renderLoad = async (session: AccountSessionMock, library: LibraryMockAnswe
     title: screen.getByRole("heading", { level: 1, name: "Your library", exact: true }),
     tryAgain: screen.getByRole("button", { name: "Try again", exact: true }),
     busyBlock: () => page.elementLocator(container.querySelector("[aria-busy]") ?? container),
+    sessionAnswers: () => queryClient.getQueryState(sessionKey)?.dataUpdateCount,
     alertElement: () => container.querySelector("[role='alert']"),
     headingsNow: () => [...container.querySelectorAll("h2, h3")].map(({ textContent }) => textContent),
     statusTexts: () => [...container.querySelectorAll("[role='status']")].map(({ textContent }) => textContent),
@@ -79,34 +68,20 @@ const renderLoad = async (session: AccountSessionMock, library: LibraryMockAnswe
 };
 
 /**
- * Renders the page with one request that fails and waits for the failure.
+ * Renders the page with one request that fails and waits for the failure. The transport repeats a read that failed, so
+ * one load is more than one request here.
  *
  * @param failing - Which request fails.
- * @returns The parts of the page, with the alert and "Try again" on it.
+ * @returns The parts of the page, with the alert and "Try again" on it, and the reader of how many requests for the
+ * library arrived after the failure.
  */
 const renderFailed = async (failing: "session" | "library") => {
   const parts = await (failing === "session" ? renderLoad("failed") : renderLoad("signed-in", "failed"));
   await expect.element(parts.screen.getByRole("alert")).toHaveTextContent(failedText);
   await expect.element(parts.tryAgain).toHaveAttribute("aria-disabled", "false");
+  const readsBefore = libraryReads();
 
-  return parts;
-};
-
-/**
- * Counts the session requests the page sends from now on.
- *
- * @returns A function that reads the count.
- */
-const countSessionRequests = (): (() => number) => {
-  const fetchSpy = vi.spyOn(globalThis, "fetch");
-  onTestFinished(() => {
-    fetchSpy.mockRestore();
-  });
-
-  return () =>
-    fetchSpy.mock.calls.filter(([input]) =>
-      (input instanceof Request ? input.url : String(input)).endsWith(sessionPath),
-    ).length;
+  return { ...parts, readsAgain: () => libraryReads() - readsBefore };
 };
 
 /**
@@ -188,10 +163,9 @@ test.for(mockedRequestKindCases)(
 );
 
 test("asks the session again when its request failed, then the library, and moves focus to the title", async () => {
-  const { title, tryAgain, busyBlock, screen, headingsNow } = await renderFailed("session");
+  const { title, tryAgain, busyBlock, screen, headingsNow, sessionAnswers } = await renderFailed("session");
   await applyAccountMock({ session: "signed-in" });
   await applyLibraryMock({ library: "loading" });
-  const sessionRequests = countSessionRequests();
 
   await tryAgain.click();
   await expect.poll(libraryReads).toBe(1);
@@ -203,20 +177,19 @@ test("asks the session again when its request failed, then the library, and move
   await expect.element(title).toHaveFocus();
   expect(headingsNow()).toHaveLength(3);
   expect(tryAgain.elements()).toHaveLength(0);
-  expect([sessionRequests(), libraryReads()]).toEqual([1, 1]);
+  expect([sessionAnswers(), libraryReads()]).toEqual([1, 1]);
 });
 
 test("asks the library alone when the library request failed, and moves focus to the title", async () => {
-  const { title, tryAgain, headingsNow } = await renderFailed("library");
+  const { title, tryAgain, headingsNow, readsAgain, sessionAnswers } = await renderFailed("library");
   await applyLibraryMock({ library: mockFilledLibrary });
-  const sessionRequests = countSessionRequests();
 
   await tryAgain.click();
 
   await expect.element(title).toHaveFocus();
   expect(headingsNow()).toHaveLength(3);
   await waitForArrival();
-  expect([sessionRequests(), libraryReads()]).toEqual([0, 2]);
+  expect([sessionAnswers(), readsAgain()]).toEqual([1, 1]);
 });
 
 test.for(["session", "library"] as const)(
@@ -233,27 +206,26 @@ test.for(["session", "library"] as const)(
 );
 
 test("two presses on 'Try again' in one tick send one request, and so does a press while it runs", async () => {
-  const { tryAgain, busyBlock } = await renderFailed("library");
+  const { tryAgain, busyBlock, readsAgain } = await renderFailed("library");
   await applyLibraryMock({ library: "loading" });
-  const button = tryAgain.element();
 
-  button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
-  button.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+  ["first", "second"].forEach(() => tryAgain.element().dispatchEvent(new MouseEvent("click", { bubbles: true })));
+  await expect.element(tryAgain).toHaveAttribute("aria-disabled", "true");
   await expectRunningRequest({ block: busyBlock(), button: tryAgain, text: loadingText });
   await tryAgain.click({ force: true });
   await waitForArrival();
 
-  expect(libraryReads()).toBe(2);
+  expect(readsAgain()).toBe(1);
 });
 
 test("a second failure is a new alert, and focus stays on the button", async () => {
-  const { screen, tryAgain, alertElement } = await renderFailed("library");
-  const firstAlert = alertElement();
+  const { tryAgain, alertElement } = await renderFailed("library");
+  const first = alertElement();
 
   await tryAgain.click();
+  await expect.poll(() => first?.isConnected).toBe(false);
 
-  await expect.poll(() => [null, firstAlert].includes(alertElement())).toBe(false);
-  await expect.element(screen.getByRole("alert")).toHaveTextContent(failedText);
+  await expect.poll(() => alertElement()?.textContent).toBe(failedText);
   await expect.element(tryAgain).toHaveFocus();
 });
 

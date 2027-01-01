@@ -1,10 +1,14 @@
-import { useQuery } from "@tanstack/react-query";
-import { useId } from "react";
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useEffect, useId, useRef } from "react";
 import type { ReactNode } from "react";
 import { libraryQueryOptions, sessionQueryOptions } from "@/api";
 import type { LibraryResponseDto } from "@/api";
+import { loadFormattedTextEditor } from "@/shared/formatted-text";
+import { useKeptFailure } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
-import { PageTitle } from "@/shared/ui";
+import { PageTitle, focusPageTitle } from "@/shared/ui";
+import { LibraryLoad } from "./library-load";
+import type { LibraryLoadProps } from "./library-load";
 import styles from "./library-screen.module.css";
 
 /**
@@ -83,24 +87,98 @@ const LibraryParts = ({ library }: LibraryPartsProps) => {
 };
 
 /**
- * The library page at `/library`: its title, one sentence that says how the page works, and under them the parts of
- * the library of the signed-in user. The library is asked only when the session answer says signed in, so a visitor
- * never triggers a request for one. The parts are on the page only when the library is there: an empty part always
- * means that the library is empty.
+ * The load of the code of the editor, as a query, so a failed load is a failure of the page like any other one and is
+ * tried again in the same way. The code holds nothing of a user and stays loaded.
+ */
+const editorQueryOptions = queryOptions({
+  queryKey: ["formatted-text-editor"],
+  queryFn: async () => {
+    await loadFormattedTextEditor();
+    return true;
+  },
+  staleTime: Infinity,
+  retry: false,
+});
+
+/**
+ * What {@link useLibraryLoad} gives the page.
+ */
+interface LibraryLoadState {
+  /** The library, once everything the page waits for is there and while its last read went well. */
+  readonly library: LibraryResponseDto | undefined;
+
+  /** What the load block gets; nothing when a visitor has the page open, for whom nothing is loaded. */
+  readonly load: LibraryLoadProps | undefined;
+}
+
+/**
+ * Loads what the library page needs: the session, and for a signed-in answer the library together with the code of
+ * the editor, so a form opens without a wait. The library is asked only when the session answer says signed in, so a
+ * visitor never triggers a request for one. Everything counts as one load, with one failure: the failure stays while
+ * it is asked again, through a wait for the session and the one for the library after it. A library whose last read
+ * failed is not given out, because its rows may be old.
  *
- * @returns The section with the title, the sentence and the parts.
+ * "Try again" asks only what failed. When everything is there after it, keyboard focus goes to the title of the page,
+ * because the button has left; a first load moves no focus.
+ *
+ * @returns The library and what the load block gets.
+ */
+const useLibraryLoad = (): LibraryLoadState => {
+  const session = useQuery(sessionQueryOptions());
+  const isSignedIn = session.data?.state === "SignedIn";
+  const library = useQuery({ ...libraryQueryOptions(), enabled: isSignedIn });
+  const editor = useQuery({ ...editorQueryOptions, enabled: isSignedIn });
+  const waitsForTitleRef = useRef(false);
+
+  const requests = isSignedIn ? [library, editor] : [session];
+  const isAsking = requests.some(({ fetchStatus }) => fetchStatus !== "idle");
+  const failure = useKeptFailure(requests.find(({ error }) => error !== null)?.error ?? null, isAsking);
+  const shown = isSignedIn && library.isSuccess && editor.isSuccess ? library.data : undefined;
+  const isShown = shown !== undefined;
+
+  useEffect(() => {
+    if (isShown && waitsForTitleRef.current) {
+      waitsForTitleRef.current = false;
+      focusPageTitle();
+    }
+  }, [isShown]);
+
+  const onTryAgain = (): void => {
+    if (isAsking) {
+      return;
+    }
+    waitsForTitleRef.current = true;
+    requests.filter(({ isError }) => isError).forEach(({ refetch }) => void refetch({ cancelRefetch: false }));
+  };
+
+  const failedTimes = [session, library, editor].reduce((sum, { errorUpdateCount }) => sum + errorUpdateCount, 0);
+
+  return {
+    library: shown,
+    load: session.data?.state === "SignedOut" ? undefined : { failure, failedTimes, isAsking, onTryAgain },
+  };
+};
+
+/**
+ * The library page at `/library`: its title, one sentence that says how the page works, and under them the parts of
+ * the library of the signed-in user. Until the library is there, and after a load that failed, {@link LibraryLoad}
+ * stands in the place of the parts: an empty part always means that the library is empty. With a signed-out answer
+ * the page shows the title and the sentence only, and the guard of the route moves a visitor to the sign-in page.
+ *
+ * The parts are keyed by the id of the library, so another library never gets what a part of the last one holds.
+ *
+ * @returns The section with the title, the sentence, and the parts or the load block.
  */
 export const LibraryScreen = () => {
   const { t } = useTranslation("library");
-  const { data: session } = useQuery(sessionQueryOptions());
-  const isSignedIn = session?.state === "SignedIn";
-  const { data: library } = useQuery({ ...libraryQueryOptions(), enabled: isSignedIn });
+  const { library, load } = useLibraryLoad();
 
   return (
     <section>
       <PageTitle>{t("page.title")}</PageTitle>
       <p className={styles["sentence"]}>{t("page.sentence")}</p>
-      {isSignedIn && library !== undefined ? <LibraryParts key={library.libraryId} library={library} /> : null}
+      {library === undefined ? null : <LibraryParts key={library.libraryId} library={library} />}
+      {library !== undefined || load === undefined ? null : <LibraryLoad {...load} />}
     </section>
   );
 };

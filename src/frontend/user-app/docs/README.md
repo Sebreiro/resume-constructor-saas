@@ -6,12 +6,12 @@
 in TypeScript and React. It calls the backend only through the generated API client in its api module.
 
 The app's first screen is the start screen at `/`. The page header holds the product name, which is a link to the
-start screen, the account items and the language select. The screen holds its title, one sentence that says what
-the product is, and one status line that reads the backend's service status. The app also has the seven account
-pages (sign-up, the consent page of a Google sign-up, e-mail verification, sign-in, forgot-password,
-reset-password and the account page) and the two document pages, the terms and the privacy policy. In development
-and in the browser tests the real backend answers the API calls, through the app's own origin. In the component
-tests mocks answer them.
+start screen, the account items and the language select. The screen holds its title, one sentence that says what the
+product is, and one status line that reads the backend's service status. The app also has the library page, where a
+signed-in user keeps the experience every resume is built from, the seven account pages (sign-up, the consent page of
+a Google sign-up, e-mail verification, sign-in, forgot-password, reset-password and the account page) and the two
+document pages, the terms and the privacy policy. In development and in the browser tests the real backend answers
+the API calls, through the app's own origin. In the component tests mocks answer them.
 
 ## Structure
 
@@ -27,16 +27,26 @@ imports only that file.
   with no route and for a screen that fails to render, with texts of the translation files. Nothing imports the
   shell, so it has no `index.ts`.
   - `query-client.ts` holds the TanStack Query client with the 401 rule: a query or a call that fails with a lost
-    session marks the session stale, and nothing is repeated.
+    session marks the session stale, and nothing is repeated. It also starts the rule of `user-data-rule.ts`.
+  - `user-data-rule.ts` keeps the data of one user from the next one on the same browser, in two halves. The cache
+    outlives a session, so `userDataRule` follows the session answer in the cache: when an answer names another
+    account than the last one, or none, every cached answer with data of a user is dropped (`dropUserData`), and a
+    request that still runs is cancelled, so its late answer is stored nowhere. It does not matter what brought the
+    answer: a sign-out, a lost session, a session that ended in another tab, or a sign-in of another person. An
+    answer that names the same account, and a session request that failed, drop nothing. The cache is not all there
+    is: a part that is on the page keeps what it holds. So the router gives the screen of each page of a signed-in
+    user the number of `usePageOfAccount` as its React `key`, and another account gets a new page with focus on its
+    title. A new page for a signed-in user needs that key. The e-mail address stands for the account, because the
+    session answer holds no id and no route changes an address.
   - `session-guards.tsx` holds the two guards of the routes: `RequireSession` shows a page only to a signed-in user
     and sends a visitor to the sign-in page, and `VisitorOnly` shows a page only to a visitor and sends a signed-in
     user to the return address.
   - `return-path.ts` holds the return address rule: the list of the app's own paths a return address may be, and
     every other value gives `/account`.
   - `account-nav.tsx` is the account navigation of the header: the links to sign-in and sign-up for a visitor, the
-    link to the account page and "Sign out" for a signed-in user, and nothing while the first session answer is
-    awaited. `sign-out-button.tsx` is its sign-out button: a press signs out at once, and a failure shows one line
-    under the header's row and leaves the button to be pressed again.
+    links to the library and to the account page and "Sign out" for a signed-in user, and nothing while the first
+    session answer is awaited. `sign-out-button.tsx` is its sign-out button: a press signs out at once, and a failure
+    shows one line under the header's row and leaves the button to be pressed again.
   - `account-language.ts` holds the language join: the app takes the language of the account when the browser has no
     saved choice, and a language a signed-in user chooses is also saved to the account.
   - `focus-after-move.ts` holds the focus rule: after a move the user started, focus goes to the title of the
@@ -49,6 +59,15 @@ imports only that file.
 - `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
   reads data only through the api module. `src/features/legal/` holds the document pages, the terms at `/terms`
   and the privacy policy at `/privacy`; they make no request.
+  - `src/features/library/` holds the library page at `/library`, which the router shows only to a signed-in user. It
+    is the title, a sentence and three headings, Profile with Contacts inside it and Work experience, each with a
+    text of its own while the library has nothing for it.
+    - `library-screen.tsx` loads what the page needs: the session, and for a signed-in user the library
+      (`libraryQueryOptions`) together with the code of the editor, so a form opens without a wait. The parts are on
+      the page only when all of it is there, so an empty text always means an empty library, and a library whose last
+      read failed is not shown. The parts are keyed by the id of the library.
+    - `library-load.tsx` is the one block that stands in their place until then: one loading text for every wait, and
+      after a failure the text of its kind, the trace id line and "Try again", which asks only what failed.
   - `src/features/account/` holds the seven account pages, one screen per file: sign-up at `/sign-up`, the
     consent page of a Google sign-up at `/sign-up/google`, sign-in at `/sign-in`, forgot-password at
     `/forgot-password`, reset-password at `/reset-password`, e-mail verification at `/verify-email` and the
@@ -208,6 +227,12 @@ imports only that file.
     again on window focus or on reconnect, and again only after `markSessionStale`, after an account call that
     changes the session, and when the browser shows a page it kept. The query client of the shell runs
     `markSessionStale` for an error that `isSessionLostError` accepts.
+  - `user-data.ts` holds the prefix `userDataKey` and `dropUserData`. The key of every query whose answer holds data of
+    a signed-in user starts with that prefix; the library and the ways in do. The rule of the shell finds those answers
+    by it, and a test of the module names the three queries that have no such data.
+  - The library query (`libraryQueryOptions`) asks for the whole library. It is asked each time its page opens, never on
+    window focus or on reconnect, and its answer is dropped when the page is left, so no visit shows the answer of an
+    earlier one.
   - The account calls are thirteen hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
     `useSetLanguage`, `useGoogleStart`, `useGoogleSignUp`, `useSetPassword`, `useRemovePassword` and
@@ -230,16 +255,20 @@ imports only that file.
   - The account mocks are for the component tests only: `applyAccountMock` sets what the session route and each
     account call answer, `sentAccountRequests` lists the calls the app sent with their bodies, and with no mock
     applied the session is signed out and every call answers success; the Google start answers the fixed address
-    `mockProviderAddress`, which no test opens. The session route follows the calls as the
-    server does: an accepted sign-in or Google sign-up makes it answer signed in, and an accepted sign-out or
-    password reset makes it answer signed out. So a test of a sign-in sets no session answer after the page is on
-    the screen. The mock also sets what the route of the pending Google sign-up answers (`pendingSignUp`): a
-    pending sign-up with the fixed address `mockPendingSignUpAddress`, none, a held request, or one of the three
-    failures. With no mock applied it answers none, and an accepted Google sign-up turns a pending answer into
-    none, as the server does. The mock sets what the route of the ways in answers too (`waysIn`): a password
-    alone, which it answers with no mock applied, a Google account alone, both, a held request, or one of the
-    three failures. An accepted call that changes a way in changes that answer as the server does, and the mock
-    refuses no call by itself.
+    `mockProviderAddress`, which no test opens. The session route follows the calls as the server does: an accepted
+    sign-in or Google sign-up makes it answer signed in, and an accepted sign-out or password reset makes it answer
+    signed out. So a test of a sign-in sets no session answer after the page is on the screen. The mock also sets
+    what the route of the pending Google sign-up answers (`pendingSignUp`): a pending sign-up with the fixed address
+    `mockPendingSignUpAddress`, none, a held request, or one of the three failures. With no mock applied it answers
+    none, and an accepted Google sign-up turns a pending answer into none, as the server does. The mock sets what the
+    route of the ways in answers too (`waysIn`): a password alone, which it answers with no mock applied, a Google
+    account alone, both, a held request, or one of the three failures. An accepted call that changes a way in changes
+    that answer as the server does, and the mock refuses no call by itself. A test of two people in one browser has a
+    second account, the session answer `signed-in-as-another`.
+  - The library mock works the same way: `applyLibraryMock` sets what the route of the library answers a signed-in
+    session, an empty library, a library of the test, a held request, a late answer or a failure. With no mock applied
+    it is an empty library, and a signed-out session always gets the refusal of the server. `libraryReads` counts the
+    requests, and `releaseHeldLibraryRequests` answers the held ones.
   - `leave-for-provider.ts` holds the one function of the app that assigns the window's location:
     `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. It
     follows only an absolute `https` address or an address of the app's own origin, which the local stand-in has, and

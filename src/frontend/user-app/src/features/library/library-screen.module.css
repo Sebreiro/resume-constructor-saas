@@ -4,6 +4,20 @@
   overflow-wrap: anywhere;
 }
 
+.load {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 560px;
+  margin-top: 8px;
+}
+
+.retry {
+  flex: none;
+  margin-top: 16px;
+  white-space: nowrap;
+}
+
 .part {
   margin-top: 48px;
 }

@@ -2,7 +2,6 @@ import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import {
   applyAccountMock,
-  applyLibraryMock,
   libraryQueryOptions,
   libraryReads,
   markSessionStale,
@@ -11,9 +10,11 @@ import {
   releaseHeldLibraryRequests,
   sessionQueryOptions,
   signInMethodsQueryOptions,
+  applyLibraryMock,
   userDataKey,
 } from "@/api";
 import type { LibraryMockAnswer } from "@/api";
+import { waitForArrival } from "@/shared/testing";
 import { openAppAt } from "./app-harness";
 import { queryClient } from "./query-client";
 import { router } from "./router";
@@ -38,26 +39,15 @@ const libraryKey = libraryQueryOptions().queryKey;
 
 const sessionKey = sessionQueryOptions().queryKey;
 
-/**
- * How long a test waits for something that must not happen: a request that should not be sent, or an answer that
- * should not be shown.
- */
-const arrivalMs = 100;
-
-const waitForArrival = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, arrivalMs);
-  });
-
-const main = page.getByRole("main");
-
 const header = page.getByRole("banner");
 
-const titleOf = (name: string) => main.getByRole("heading", { level: 1, name, exact: true });
+const main = page.getByRole("main");
 
 const workHeading = main.getByRole("heading", { level: 2, name: "Work experience", exact: true });
 
 const emptyWork = main.getByText(emptyText, { exact: true });
+
+const titleOf = (name: string) => main.getByRole("heading", { name, exact: true, level: 1 });
 
 /**
  * Lists the keys of every cached answer that holds data of a user.
@@ -130,7 +120,8 @@ const signInAsAda = async (): Promise<void> => {
 
 /**
  * Gives the page time to ask for the library of the second user, then answers the request of the first one, and gives
- * that late answer time to arrive.
+ * that late answer time to arrive. The second user has to have a request of her own: one that joined the open request
+ * of the first would get her answer.
  *
  * @returns A promise that settles after both waits.
  */
@@ -138,6 +129,8 @@ const answerLinLate = async (): Promise<void> => {
   await waitForArrival();
   releaseHeldLibraryRequests();
   await waitForArrival();
+
+  expect(libraryReads()).toBe(2);
 };
 
 /**
@@ -218,7 +211,6 @@ test("the late answer to the first user is neither shown nor stored on a page th
   await answerLinLate();
 
   await expectLibraryOfAda();
-  expect(libraryReads()).toBe(2);
 });
 
 test("the late answer to the first user does not reach the one who signed in after the sign-out", async () => {
@@ -233,7 +225,6 @@ test("the late answer to the first user does not reach the one who signed in aft
   await answerLinLate();
 
   await expectLibraryOfAda();
-  expect(libraryReads()).toBe(2);
 });
 
 test("a visitor who opens the library signs in and comes back to it, and no library is asked before", async () => {

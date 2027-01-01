@@ -8,15 +8,11 @@ import { isSessionLostError } from "./session-query";
 import { userDataKey } from "./user-data";
 
 /**
- * How long a test waits before it counts the requests, so a request that should not have been sent would have reached
- * the mock worker.
+ * Waits as long as a request that should not have been sent would need to reach the mock worker.
+ *
+ * @returns A promise that settles after that time.
  */
-const settleMs = 100;
-
-const settled = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, settleMs);
-  });
+const settled = () => new Promise<void>((resolve) => void setTimeout(resolve, 100));
 
 /**
  * Starts to read a library as its page does, and waits for the answer.
@@ -27,19 +23,12 @@ const readLibrary = async () => {
   await applyAccountMock({ session: "signed-in" });
   await applyLibraryMock({ library: mockFilledLibrary });
   const client = new QueryClient();
-  const observer = new QueryObserver(client, libraryQueryOptions());
-  const leave = observer.subscribe(() => undefined);
-  await vi.waitFor(() => {
-    expect(observer.getCurrentResult().data).toEqual(mockFilledLibrary);
-  });
+  const leave = new QueryObserver(client, libraryQueryOptions()).subscribe(() => undefined);
+  await expect.poll(() => client.getQueryData(libraryQueryOptions().queryKey)).toEqual(mockFilledLibrary);
   return { client, leave };
 };
 
-const rejectionOf = (running: Promise<unknown>): Promise<unknown> =>
-  running.then(
-    () => "resolved",
-    (reason: unknown) => reason,
-  );
+const rejectionOf = (running: Promise<unknown>) => running.catch((reason: unknown) => reason);
 
 afterEach(() => {
   focusManager.setFocused(undefined);
@@ -56,10 +45,10 @@ test("the key starts with the prefix of the user's data", () => {
 test("the library is not asked again when the window gets focus or the network comes back", async () => {
   const { leave } = await readLibrary();
 
-  [false, true].forEach((isThere) => {
-    focusManager.setFocused(isThere);
-    onlineManager.setOnline(isThere);
-  });
+  onlineManager.setOnline(false);
+  focusManager.setFocused(false);
+  onlineManager.setOnline(true);
+  focusManager.setFocused(true);
   await settled();
   leave();
 
@@ -71,9 +60,7 @@ test("the answer is dropped when its last reader leaves", async () => {
 
   leave();
 
-  await vi.waitFor(() => {
-    expect(client.getQueryCache().findAll()).toHaveLength(0);
-  });
+  await expect.poll(() => client.getQueryCache().getAll()).toEqual([]);
 });
 
 test.for([

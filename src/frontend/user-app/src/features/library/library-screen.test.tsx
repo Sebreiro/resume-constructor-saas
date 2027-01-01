@@ -1,9 +1,16 @@
 import { focusManager } from "@tanstack/react-query";
 import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
-import { applyAccountMock, applyLibraryMock, libraryReads, mockFilledLibrary } from "@/api";
+import {
+  applyAccountMock,
+  applyLibraryMock,
+  libraryQueryOptions,
+  mockEmptyLibrary,
+  mockFilledLibrary,
+  libraryReads,
+} from "@/api";
 import type { LibraryMockAnswer } from "@/api";
-import { renderScreen } from "@/shared/testing";
+import { renderScreen, waitForArrival } from "@/shared/testing";
 import { LibraryScreen } from "./library-screen";
 
 const titleText = "Your library";
@@ -25,17 +32,6 @@ const headings = [
   ["H3", "Contacts"],
   ["H2", "Work experience"],
 ];
-
-/**
- * How long a test waits before it counts the requests that arrived, so a request that should not have been sent
- * would have reached the mock worker.
- */
-const arrivalMs = 100;
-
-const waitForArrival = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, arrivalMs);
-  });
 
 /**
  * Renders the library page of a signed-in user and gives a test its parts.
@@ -76,6 +72,21 @@ test("an empty text leaves when its own list has an item", async () => {
   await expect.poll(headingsNow).toEqual(headings);
 
   expect(paragraphs()).toEqual([sentence, emptyTexts.contacts]);
+});
+
+test("another library gets parts of its own, and the same one keeps its parts", async () => {
+  const { queryClient, headingsNow } = await renderLibrary();
+  await expect.poll(headingsNow).toEqual(headings);
+  const { queryKey } = libraryQueryOptions();
+  const first = page.getByText("Profile", { exact: true }).element();
+
+  queryClient.setQueryData(queryKey, { ...mockFilledLibrary, libraryId: mockEmptyLibrary.libraryId });
+  await expect.element(page.getByText(emptyTexts.profile, { exact: true })).not.toBeInTheDocument();
+  expect(first.isConnected).toBe(true);
+  queryClient.setQueryData(queryKey, { ...mockEmptyLibrary, libraryId: "01980000-0000-7000-8000-0000000000ff" });
+  await expect.element(page.getByText(emptyTexts.profile, { exact: true })).toBeVisible();
+
+  expect(first.isConnected).toBe(false);
 });
 
 test("stands on the spacing of the page: 8, 32, 16, 24 and 48 pixels", async () => {
