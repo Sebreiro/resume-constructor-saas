@@ -4,16 +4,25 @@ import type { RefObject } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
-  useSaveProfile,
+  sentLibraryRequests,
+  useAddContact,
+  useAddRole,
+  useEditContact,
+  useEditRole,
   libraryQueryOptions,
   applyAccountMock,
   applyLibraryMock,
   libraryReads,
   mockFilledLibrary,
   releaseHeldLibraryRequests,
-  sentLibraryRequests,
 } from "@/api";
-import type { LibraryResponseDto } from "@/api";
+import type {
+  ContactResponseDto,
+  LibraryChange,
+  LibraryOperationName,
+  LibraryResponseDto,
+  RoleResponseDto,
+} from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { expectRequestProblem, requestKindCases, waitForArrival } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
@@ -82,6 +91,26 @@ const contactAs = (version: number, value: string): LibraryResponseDto => ({
   contacts: [{ id: contactId, version, type: "Email", value, label: null }, ...withoutContact.contacts],
 });
 
+/**
+ * An item of the test form: a contact by its value, or a role by its title.
+ */
+interface TestItemValues {
+  /** Its id. */
+  readonly id: string;
+
+  /** Its version. */
+  readonly version: number;
+
+  /** What the one field of the form holds. */
+  readonly value: string;
+}
+
+const testItemOf = (item: ContactResponseDto | RoleResponseDto): TestItemValues => ({
+  id: item.id,
+  version: item.version,
+  value: "title" in item ? item.title : item.value,
+});
+
 const editPart: OpenPart = { spot: "edit", kind: "contact", id: contactId };
 
 /**
@@ -110,43 +139,68 @@ interface TestFormProps {
 }
 
 /**
- * A form with one field for an item of any kind. The mock worker knows one call that changes the library, so the form
- * sends its text with that one.
+ * Sends the text of the test form with the calls of its kind: the value of a contact, or the title of a role.
  */
-const TestForm = ({ page: libraryPage, part }: TestFormProps) => {
-  const saveProfile = useSaveProfile();
-  const save = async (values: { readonly fullName: string; readonly version?: number }) => {
+const useTestCalls = ({ page: { library }, part: { kind, id = "" } }: TestFormProps) => {
+  const [addContact, editContact, addRole, editRole] = [useAddContact(), useEditContact(), useAddRole(), useEditRole()];
+  const contactOf = (value: string) => ({ type: "Email", value }) as const;
+  const roleOf = (title: string) => ({ title, start: "2020" });
+  const answered = async (
+    send: () => Promise<LibraryChange<ContactResponseDto | RoleResponseDto>>,
+  ): Promise<LibraryChange<TestItemValues>> => {
     const error = failSave();
     if (error !== undefined) {
       throw error;
     }
-    return saveProfile({ data: { libraryId: libraryPage.library.libraryId, ...values } });
+    const change = await send();
+    return { ...change, item: testItemOf(change.item) };
   };
+
+  return {
+    add: ({ value }: Pick<TestItemValues, "value">) =>
+      answered(() =>
+        kind === "role"
+          ? addRole({ jobId: id, data: roleOf(value) })
+          : addContact({ data: { libraryId: library.libraryId, ...contactOf(value) } }),
+      ),
+    edit: ({ value }: Pick<TestItemValues, "value">, stored: TestItemValues) =>
+      answered(() =>
+        kind === "role"
+          ? editRole({ roleId: stored.id, data: { version: stored.version, ...roleOf(value) } })
+          : editContact({ contactId: stored.id, data: { version: stored.version, ...contactOf(value) } }),
+      ),
+  };
+};
+
+/**
+ * A form with one field, for a contact and for a new role of a job.
+ */
+const TestForm = ({ page: libraryPage, part }: TestFormProps) => {
+  const calls = useTestCalls({ page: libraryPage, part });
   const textRef: RefObject<HTMLInputElement | null> = useRef(null);
   const { values, form, lineOf, onChange } = useItemSave({
     page: libraryPage,
     part,
-    fields: ["fullName"] as const,
-    inputs: { fullName: textRef },
+    fields: ["value"] as const,
+    inputs: { value: textRef },
     find: ({ contacts }) => {
       const found = part.spot === "edit" ? contacts.find(({ id }) => id === part.id) : undefined;
-      return found && { version: found.version, fullName: found.value };
+      return found && testItemOf(found);
     },
-    valuesOf: (item) => ({ fullName: item?.fullName ?? "" }),
-    isSame: ({ fullName }, item) => fullName === (item?.fullName ?? ""),
-    requestOf: ({ fullName }) => fullName.trim(),
-    savedText: ({ fullName }) => <p>{fullName}</p>,
+    valuesOf: (item) => ({ value: item?.value ?? "" }),
+    isSame: ({ value }, item) => value === (item?.value ?? ""),
+    requestOf: ({ value }) => value.trim(),
+    savedText: ({ value }) => <p>{value}</p>,
     settle: () => {
       const settled = settleField();
       if (settled !== undefined) {
-        onChange({ fullName: settled }, []);
+        onChange({ value: settled }, []);
       }
       return settled !== undefined;
     },
     check: () => ({}),
     errorText: () => "",
-    add: save,
-    edit: ({ fullName }, { version }) => save({ fullName, version }),
+    ...calls,
     savedPlace: () => part,
   });
 
@@ -155,11 +209,11 @@ const TestForm = ({ page: libraryPage, part }: TestFormProps) => {
       <TextField
         ref={textRef}
         label="Text"
-        value={values.fullName}
-        {...lineOf("fullName")}
+        value={values.value}
+        {...lineOf("value")}
         onChange={({ target }) => {
           settleField.mockReturnValue(target.value);
-          onChange({ fullName: target.value }, ["fullName"]);
+          onChange({ value: target.value }, ["value"]);
         }}
       />
     </ItemForm>
@@ -256,20 +310,25 @@ const heading = (name: string) => page.getByRole("heading", { name, exact: true 
 
 const contact = page.getByText("ada@example.test", { exact: true });
 
-const kindOf = (name: string, buttonText: string): ItemFormKind => ({
+const kindOf = (
+  name: string,
+  buttonText: string,
+  operation: LibraryOperationName,
+  editOperation: LibraryOperationName,
+): ItemFormKind => ({
   name,
   page: <TestPage />,
-  operation: "saveProfile",
+  operation,
   library: mockFilledLibrary,
   open: () => button(buttonText).click(),
   field,
   typed: "a text that nobody saved",
-  kept: { operation: "saveProfile", version: 1, title: "Test form", edit: button(buttonText) },
+  kept: { operation: editOperation, version: 1, title: "Test form", edit: button(buttonText) },
 });
 
 const editKind: ItemFormKind = {
-  ...kindOf("an edit", "Edit contact"),
-  kept: { operation: "saveProfile", version: 2, title: "Test form", edit: button("Edit contact") },
+  ...kindOf("an edit", "Edit contact", "editContact", "editContact"),
+  kept: { operation: "editContact", version: 2, title: "Test form", edit: button("Edit contact") },
   changed: {
     library: contactAs(5, "grace@example.test"),
     savedText: "grace@example.test",
@@ -280,11 +339,11 @@ const editKind: ItemFormKind = {
 };
 
 const addRoleKind: ItemFormKind = {
-  ...kindOf("an add under a job", "Add role"),
+  ...kindOf("an add under a job", "Add role", "addRole", "editRole"),
   gone: { what: "parent", library: withoutJob, focus: heading("Work experience") },
 };
 
-const addKind = kindOf("an add under nothing", "Add contact");
+const addKind = kindOf("an add under nothing", "Add contact", "addContact", "editContact");
 
 itemFormCases(editKind);
 
@@ -299,7 +358,7 @@ itemFormCases(addKind);
  */
 const renderGone = async () => {
   const rendered = await renderTypedForm(editKind);
-  await applyLibraryMock({ calls: { saveProfile: "NotFound" } });
+  await applyLibraryMock({ calls: { editContact: "NotFound" } });
   await save.click();
   await expect.element(message).toHaveTextContent(itemGone);
 
@@ -311,7 +370,7 @@ const expectTyped = () => expect.element(field).toHaveValue(editKind.typed);
 test("asks the session before it says anything about the item, and keeps the progress text meanwhile", async () => {
   const { screen } = await renderTypedForm(editKind);
   await applyAccountMock({ session: "loading" });
-  await applyLibraryMock({ calls: { saveProfile: "NotFound" } });
+  await applyLibraryMock({ calls: { editContact: "NotFound" } });
 
   await save.click();
   await expect.poll(() => sentLibraryRequests().length).toBe(1);
@@ -372,7 +431,7 @@ test("a failed read after Cancel of a gone item shows the load block with the te
 test("Cancel of a gone item drops the page when the library is the one of another account", async () => {
   await renderTypedForm(editKind);
   await applyAccountMock({ session: "failed" });
-  await applyLibraryMock({ calls: { saveProfile: "NotFound" } });
+  await applyLibraryMock({ calls: { editContact: "NotFound" } });
   await save.click();
   await expect.element(message).toHaveTextContent(itemGone);
   await applyAccountMock({ session: "signed-in-as-another" });
@@ -401,7 +460,7 @@ test("a press elsewhere says again that the item is gone and gives focus to Canc
 
 test("an item that is missing from the library read after a change elsewhere is gone", async () => {
   await renderTypedForm(editKind);
-  await applyLibraryMock({ library: withoutContact, calls: { saveProfile: "ItemChanged" } });
+  await applyLibraryMock({ library: withoutContact, calls: { editContact: "ItemChanged" } });
 
   await save.click();
 
@@ -412,11 +471,11 @@ test("an item that is missing from the library read after a change elsewhere is 
 });
 
 test.for([
-  { end: "not found", calls: { saveProfile: "NotFound" } },
-  { end: "missing from the read", library: withoutContact, calls: { saveProfile: "ItemChanged" } },
+  { end: "not found", calls: { editContact: "NotFound" } },
+  { end: "missing from the read", library: withoutContact, calls: { editContact: "ItemChanged" } },
 ] as const)("Save mine over it, gone: takes the choice away and gives focus to Save: $end", async (mock) => {
   await renderTypedForm(editKind);
-  await applyLibraryMock({ library: contactAs(5, "grace@example.test"), calls: { saveProfile: "ItemChanged" } });
+  await applyLibraryMock({ library: contactAs(5, "grace@example.test"), calls: { editContact: "ItemChanged" } });
   await save.click();
   await expect.element(message).toHaveTextContent(changedText);
   await applyLibraryMock(mock);
@@ -458,7 +517,7 @@ test.for([
 
 test("an item that is missing from the library read after a failed save is gone, and no failure is shown", async () => {
   await renderTypedForm(editKind);
-  await applyLibraryMock({ library: { late: withoutContact }, calls: { saveProfile: "failed" } });
+  await applyLibraryMock({ library: { late: withoutContact }, calls: { editContact: "failed" } });
   await save.click();
   await expect.element(message).toHaveTextContent("The server failed to answer. Try again.");
   const first = message.element();
@@ -482,7 +541,7 @@ test.for(requestKindCases)("shows a failed save with its text, and Save tries ag
   await expect.element(save).toHaveFocus();
   await save.click();
   await expect.element(button("Edit contact")).toHaveFocus();
-  expect(sentLibraryRequests().map(({ body }) => body)).toMatchObject([{ fullName: editKind.typed, version: 1 }]);
+  expect(sentLibraryRequests().map(({ body }) => body)).toMatchObject([{ value: editKind.typed, version: 1 }]);
 });
 
 test.for(
@@ -505,7 +564,7 @@ test.for(
     const topOf = (element: Element): number => element.getBoundingClientRect().top;
     const topsNow = () => buttons.map((element) => topOf(element) - topOf(formElement));
     const before = topsNow();
-    await applyLibraryMock({ library: contactAs(5, "W".repeat(200)), calls: { saveProfile: answer } });
+    await applyLibraryMock({ library: contactAs(5, "W".repeat(200)), calls: { [kind.operation]: answer } });
 
     buttons[0]?.click();
 
@@ -524,20 +583,20 @@ test("a field that holds something apart hands it over before the save, and can 
   await waitForArrival();
   expect(sentLibraryRequests()).toEqual([]);
   settleField.mockReturnValue("settled");
-  await applyLibraryMock({ library: contactAs(5, "grace@example.test"), calls: { saveProfile: "ItemChanged" } });
+  await applyLibraryMock({ library: contactAs(5, "grace@example.test"), calls: { editContact: "ItemChanged" } });
   await save.click();
 
   await expect.element(message).toHaveTextContent(changedText);
   settleField.mockReturnValue(undefined);
   await button("Save mine over it").click();
   await waitForArrival();
-  expect(sentLibraryRequests().map(({ body }) => body)).toMatchObject([{ fullName: "settled", version: 1 }]);
+  expect(sentLibraryRequests().map(({ body }) => body)).toMatchObject([{ value: "settled", version: 1 }]);
   settleField.mockReturnValue("settled again");
-  await applyLibraryMock({ calls: { saveProfile: "ok" } });
+  await applyLibraryMock({ calls: { editContact: "ok" } });
   await button("Save mine over it").click();
 
   await expect.element(button("Edit contact")).toHaveFocus();
-  expect(sentLibraryRequests()[1]?.body).toMatchObject({ fullName: "settled again", version: 5 });
+  expect(sentLibraryRequests()[1]?.body).toMatchObject({ value: "settled again", version: 5 });
 });
 
 test("the edit of an item without a stored one is a fault, and never an add", async () => {

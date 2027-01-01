@@ -87,7 +87,10 @@ const errorOf = (running: Promise<unknown>): Promise<unknown> =>
   );
 
 test("sends the profile once, and reads the library again", async () => {
-  const { client, save, readsAgain, unmount } = await renderCall();
+  const stored = { version: 1, fullName: "Ada King", location: null };
+  const { client, save, readsAgain, unmount } = await renderCall({
+    library: { ...mockEmptyLibrary, profile: stored },
+  });
 
   const change = await save();
 

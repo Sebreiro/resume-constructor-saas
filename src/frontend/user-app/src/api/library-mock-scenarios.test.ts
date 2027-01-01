@@ -175,3 +175,52 @@ test("a refused profile, a late refusal and the call of a visitor store nothing"
   expect([refused.status, late.status, ofVisitor.status]).toEqual([409, 404, 401]);
   expect((await ask(libraryRoute)).body).toEqual(mockEmptyLibrary);
 });
+
+/**
+ * Calls a route of an item with a version, in the body or in the query.
+ */
+const changeItem = async (method: "PUT" | "DELETE", route: string, version: number, values?: object) => {
+  const { status } = await fetch(`/api/library/${route}${values === undefined ? `?version=${String(version)}` : ""}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    ...(values === undefined ? {} : { body: JSON.stringify({ ...values, version }) }),
+  });
+  return status;
+};
+
+test.for([
+  { kind: "contacts", id: mockFilledLibrary.contacts[0]?.id, values: { type: "Email", value: "grace@example.test" } },
+  { kind: "jobs", id: mockFilledLibrary.jobs[0]?.id, values: { company: "Sample Labs" } },
+  { kind: "roles", id: mockFilledLibrary.jobs[0]?.roles[0]?.id, values: { title: "Engineer", start: "2019" } },
+  {
+    kind: "bullets",
+    id: mockFilledLibrary.jobs[0]?.roles[0]?.bullets[0]?.id,
+    values: { runs: [{ text: "Led a team", bold: false }] },
+  },
+])("an edit and a deletion of $kind need the version of the stored item", async ({ kind, id, values }) => {
+  await applyAccountMock({ session: "signed-in" });
+  await applyLibraryMock({ library: mockFilledLibrary });
+  const route = `${kind}/${String(id)}`;
+
+  const refused = [await changeItem("PUT", route, 2, values), await changeItem("DELETE", route, 2)];
+  const { body } = await ask(libraryRoute);
+  const accepted = [await changeItem("PUT", route, 1, values), await changeItem("DELETE", route, 2)];
+
+  expect(refused).toEqual([409, 409]);
+  expect(body).toEqual(mockFilledLibrary);
+  expect(accepted).toEqual([200, 204]);
+});
+
+test("a profile needs the version of the stored one, and none while there is none", async () => {
+  await applyAccountMock({ session: "signed-in" });
+  const early = await saveProfile({ ...sentProfile, version: 1 });
+  await applyLibraryMock({ library: mockFilledLibrary });
+
+  const missing = await saveProfile(sentProfile);
+  const old = await saveProfile({ ...sentProfile, version: 7 });
+
+  expect([early, missing, old].map(({ body }) => body)).toMatchObject(
+    Array.from({ length: 3 }, () => ({ status: 409, code: "ItemChanged" })),
+  );
+  expect((await ask(libraryRoute)).body).toEqual(mockFilledLibrary);
+});

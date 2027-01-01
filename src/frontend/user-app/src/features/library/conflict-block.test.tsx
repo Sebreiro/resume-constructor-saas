@@ -319,8 +319,9 @@ test("Save mine over it, a failed request: keeps the shown text, and the retry g
   await expectChoice();
 
   await pressSaveMine("ok");
-  await expect.element(edit).toHaveFocus();
+  await expect.poll(savedNow).toEqual(["Ada King", "Porto"]);
   expect(lastBody()).toMatchObject({ fullName: "Ada Lovelace", version: 2 });
+  await expectChoice();
 });
 
 test("Save mine over it, a failed read: keeps the last text that was read and its version", async () => {

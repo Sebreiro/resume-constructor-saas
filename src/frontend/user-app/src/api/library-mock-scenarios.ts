@@ -38,7 +38,8 @@ export type LibraryMockAnswer =
 /**
  * For component tests only. What a call that changes the library answers.
  *
- * - `ok` stores the change, so the next request for the library answers it.
+ * - `ok` stores the change, so the next request for the library answers it. An edit or a deletion with another version
+ *   than the one of the stored item is refused with `ItemChanged`, as the server does.
  * - `loading` holds the call until {@link releaseHeldLibraryRequests} runs or the mocks are reset, and then answers as
  *   `ok` does.
  * - The object form holds the call in the same way and then refuses it, for a test of a refusal that arrives late.
@@ -447,6 +448,39 @@ const acceptedCalls: Readonly<Record<LibraryOperationName, (sent: SentLibraryReq
 };
 
 /**
+ * An item a call can name, with its version.
+ */
+interface VersionedRow extends StoredRow {
+  /** Its version. */
+  readonly version: number;
+}
+
+const rowsNow = (): readonly VersionedRow[] => {
+  const roles = jobsNow().flatMap((job) => job.roles);
+  const contacts = isLibrary(libraryNow) ? libraryNow.contacts : [];
+  return [...contacts, ...jobsNow(), ...roles, ...roles.flatMap(({ bullets }) => bullets)];
+};
+
+const isProfileChanged = (body: unknown): boolean => {
+  const { libraryId, version } = SaveProfileRequestDto.parse(body);
+  const library = libraryNow === "empty" ? emptyLibraryOf(mockedSession()) : libraryNow;
+  return isLibrary(library) && library.libraryId === libraryId && library.profile?.version !== version;
+};
+
+/**
+ * Tells whether an edit or a deletion names another version than the stored item has. A call that names no stored item
+ * is not compared, and neither is one while the mock names no library to compare with.
+ */
+const isItemChanged = ({ operation, id, body, version }: SentLibraryRequest): boolean => {
+  if (operation === "saveProfile") {
+    return isProfileChanged(body);
+  }
+  const sent = operation.startsWith("edit") ? EditJobRequestDto.parse(body).version : version;
+  const row = rowsNow().find((stored) => stored.id === id);
+  return sent !== undefined && row !== undefined && row.version !== sent;
+};
+
+/**
  * What the handlers are built with: the functions of MSW and the generated library mocks.
  */
 interface LibraryMockTools {
@@ -513,6 +547,9 @@ const callHandler = (
     }
     if (answer !== "ok" && answer !== "loading") {
       return responseOf({ HttpResponse }, isLate(answer) ? answer.late : answer);
+    }
+    if (isItemChanged(sent)) {
+      return responseOf({ HttpResponse }, "ItemChanged");
     }
     const stored = acceptedCalls[operation](sent);
     return stored === undefined ? new HttpResponse(null, { status: 204 }) : HttpResponse.json(stored, { status: 200 });
