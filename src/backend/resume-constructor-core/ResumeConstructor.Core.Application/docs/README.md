@@ -11,6 +11,7 @@ The application layer: the use cases of the product. A use case is a class that 
 | `ServiceStatus/` | `ServiceStatusService`, which tells whether the service can read its database |
 | `Account/` | The use cases of the account, one class per port: `SignUpService`, `EmailVerificationService`, `SignInService`, `SessionService`, `PasswordResetService`, `GoogleSignInService`, `GoogleSignUpService`, `GoogleConnectService` and `SignInMethodsService`. With them the rules of the values of an account request (`AccountRules`), the settings of those rules and of the document versions (`AccountOptions`, `DocumentOptions`, each with its validator), and `AccountMailRequest`, through which a use case queues an e-mail a user asks for |
 | `Mail/` | What turns a row of the e-mail queue into a sent e-mail: the settings of the sender and of the public address of the app, the texts of the e-mails, the builder of their links, the composer of an e-mail, the sender that runs one pass over the queue, the delay between two tries of a failed e-mail, the signal by which a use case tells the worker of a queued e-mail, and the hosted worker that runs a pass after each wait on the signal |
+| `Library/` | The use cases of the library of an account, one class per port: `LibraryService`, `ContactService`, `JobService`, `RoleService` and `BulletService`. With them `LibraryChangeRunner`, the one way of a change to the store, `LibraryMapping`, which makes the DTOs from the items of the domain, `LibraryFieldPaths`, which names a broken rule by its path in the request, and `LibraryRegistration` |
 
 The use cases of the account answer what happened and nothing more. They make no session and end none: the HTTP
 layer sets and deletes the session cookie. None signs anybody in, and none writes a log line, so no address, no
@@ -152,6 +153,39 @@ its link through the account port, before anything is handed to the mail port. A
 the stored data, as one of the queue is: it ends the pass with the warning, and the row is neither delayed nor
 parked. The row stays taken, and a later pass gives it back after `Mail:TakeTimeout`, as it does for every
 taker that did not finish; the count of the take stays, as it does there.
+
+The use cases of the library change what an account wrote about itself. `LibraryRegistration.AddLibrary` registers
+them. `AddApplication` does not call it yet: a host checks its services when it is built, and nothing implements
+`ILibraryStore` so far.
+
+Each use case is given the id of the account by its caller, as the first argument. Its checks run in this order, and
+the first that fails ends it with nothing stored:
+
+1. The values keep the rules of the domain. Otherwise the outcome is `Invalid` with every broken rule. An order is
+   checked here too: it has at least one id, no id twice and at most 200 ids.
+2. The library the request names is the one of the account. Only the save of the profile, the new contact and the
+   new job name a library, because no item in the request does it for them. Otherwise the outcome is `NotFound`,
+   and the store is not asked. So a form that was opened under another account stores nothing.
+3. The account exists. Otherwise the outcome is `AccountGone`.
+4. The item, or the parent of a new item or of an order, is in the library. Otherwise the outcome is `NotFound`.
+5. The item has the version the user saw (`ItemChanged`), the role is not the only one of its job (`LastRole`), the
+   order names the whole list (`OrderChanged`), and the list and the library have room (`ListFull`, `LibraryFull`).
+
+The rules come before every lookup, so wrong values get the same answer for an id of the account, for an id of
+another account and for an id that no item has. An id that never existed, a deleted one and one of another account
+are one outcome.
+
+`LibraryChangeRunner` takes the third check and what follows to `ILibraryStore.ChangeAsync`, as a function that
+changes the library. **The store can run that function several times**, each time on a library it read again, when
+another save came in between. So the function has no effect outside the library it is given, and a use case makes
+the id and the time of creation of a new item once, with `NewSeed`, before it calls the runner. The deletion and
+the order are written once in the runner, for every kind of item.
+
+A change whose values are the stored ones is `Done`, and the version stays. An addition and an edit answer the
+stored item, read after the change. A deletion and an order answer no item.
+
+No class of `Library/` takes a logger, so no name, no contact and no text of a library reaches a log through it.
+`WorkUseCaseTests` in the integration tests looks for them in the log of a host at every level.
 
 ## Allowed dependencies
 
