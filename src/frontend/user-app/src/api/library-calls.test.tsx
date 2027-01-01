@@ -33,7 +33,7 @@ import {
 } from "./library-mock-scenarios";
 import type { LibraryMock } from "./library-mock-scenarios";
 import { libraryQueryOptions } from "./library-query";
-import { applyAccountMock, applyLibraryMock } from "./mock-worker";
+import { applyAccountMock, applyLibraryMock, endConnectionWithTheAnswer } from "./mock-worker";
 import { isSessionLostError, markSessionStale, sessionQueryOptions } from "./session-query";
 import { dropUserData } from "./user-data";
 
@@ -377,10 +377,8 @@ test("a read that is not sent, because the browser says that it has no connectio
   });
   const running = save();
   await expect.poll(sentLibraryRequests).toHaveLength(1);
-  await applyLibraryMock({ library: "offline" });
-  onlineManager.setOnline(false);
 
-  releaseHeldLibraryRequests();
+  await endConnectionWithTheAnswer();
 
   await expect(running).resolves.toMatchObject({ kind: "savedNotRead", item: { version: 2 } });
   expect(client.getQueryData(libraryKey)).toEqual(mockEmptyLibrary);

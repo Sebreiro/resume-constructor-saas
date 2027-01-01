@@ -4,9 +4,9 @@ import { page } from "vitest/browser";
 import {
   applyAccountMock,
   applyLibraryMock,
+  endConnectionWithTheAnswer,
   libraryReads,
   mockFilledLibrary,
-  releaseHeldLibraryRequests,
   sentAccountRequests,
   sentLibraryRequests,
 } from "@/api";
@@ -142,10 +142,8 @@ test("a change that is stored while the connection ends says that the library co
   await applyLibraryMock({ calls: { saveProfile: "loading" } });
   await button("Save").click();
   await expect.poll(sentChanges).toEqual(["saveProfile"]);
-  await applyLibraryMock({ library: "offline" });
-  onlineManager.setOnline(false);
 
-  releaseHeldLibraryRequests();
+  await endConnectionWithTheAnswer();
 
   await expect.element(alert, { timeout: 8000 }).toHaveTextContent(savedNotShownText);
   expect(main.getByText("Ada Pérez").elements()).toHaveLength(0);

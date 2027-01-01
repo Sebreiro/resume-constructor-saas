@@ -1,3 +1,4 @@
+import { onlineManager } from "@tanstack/react-query";
 import type { SetupWorker } from "msw/browser";
 import {
   createAccountMockHandlers,
@@ -132,6 +133,19 @@ export const applyAccountMock = async (mock: AccountMock): Promise<void> => {
 export const applyLibraryMock = async (mock: LibraryMock): Promise<void> => {
   const worker = workerOrThrow();
   worker.use(...(await createLibraryMockHandlers(mock)));
+};
+
+/**
+ * For component tests only. Lets the held requests go on and ends the connection in the same moment: the server stored
+ * the change, and the read after it finds no connection. A test that calls it says at its end that the browser has a
+ * connection again.
+ *
+ * @returns A promise that settles when the answers are on their way.
+ */
+export const endConnectionWithTheAnswer = async (): Promise<void> => {
+  await applyLibraryMock({ library: "offline" });
+  onlineManager.setOnline(false);
+  releaseHeldLibraryRequests();
 };
 
 /**

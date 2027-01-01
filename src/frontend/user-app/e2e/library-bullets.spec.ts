@@ -190,3 +190,71 @@ test("Tab leaves the text, and the open editor writes no style into the page", a
   await expect(page.locator("style:not([data-vite-dev-id])")).toHaveCount(0);
   await expect(bulletArea(page).locator("xpath=descendant-or-self::*[@style]")).toHaveCount(0);
 });
+
+/**
+ * Holds the answers of the server to every change of a bullet. The change itself goes to the server at once.
+ *
+ * @param page - The page of the test.
+ * @returns The function that lets the held answers through, and every later one.
+ */
+const holdBulletAnswers = async (page: Page): Promise<() => void> => {
+  let letThrough = (): void => undefined;
+  const held = new Promise<void>((resolve) => {
+    letThrough = resolve;
+  });
+  await page.route(/\/api\/library\/.*bullets/, async (route) => {
+    const response = await route.fetch();
+    await held;
+    await route.fulfill({ response });
+  });
+
+  return () => {
+    letThrough();
+  };
+};
+
+/**
+ * Presses Enter in the open form, types on while the server answers, and lets the answer through.
+ *
+ * @param page - The page of the test, with focus in the area.
+ * @param later - What is typed after Enter.
+ */
+const typeDuringSave = async (page: Page, later: string): Promise<void> => {
+  const message = page.getByRole("main").getByRole("form").getByRole("status");
+  const letThrough = await holdBulletAnswers(page);
+  await page.keyboard.press("Enter");
+  await expect(message).toHaveText(libraryTexts.saving);
+  await page.keyboard.type(later);
+
+  letThrough();
+
+  await expect(message).toHaveText(libraryTexts.changedSince);
+};
+
+test("words typed while a new bullet is saved stay, and the next save keeps them in the same bullet", async ({
+  page,
+}) => {
+  await openFirstBullet(page);
+  await page.keyboard.type("Led a team");
+
+  await typeDuringSave(page, " of four");
+  await expectFocusOn(page, bulletField.area);
+  await page.keyboard.type(" people");
+  await expect(bulletArea(page)).toHaveText("Led a team of four people");
+  await saveForm(page);
+
+  await expectStoredBullet(page, { text: "Led a team of four people", bold: [], links: [] });
+});
+
+test('"Cancel" after words typed during a save drops only those words', async ({ page }) => {
+  await openFirstBullet(page);
+  await page.keyboard.type("Led a team");
+  await saveForm(page);
+  await itemNamed(page, "Bullet 1").button(libraryTexts.edit).press("Enter");
+  await page.keyboard.type(" of four");
+
+  await typeDuringSave(page, " and more");
+  await page.getByRole("button", { name: libraryTexts.cancel, exact: true }).press("Enter");
+
+  await expectStoredBullet(page, { text: "Led a team of four", bold: [], links: [] });
+});

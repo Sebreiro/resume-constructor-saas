@@ -43,6 +43,8 @@ export const libraryTexts = {
     "This was changed in another tab or on another device after you opened it. " +
     "Your text is not saved yet. Choose which one to keep.",
   finishFirst: "This text is not saved yet. Save it or press Cancel first.",
+  saving: "Saving…",
+  changedSince: "What you wrote first is saved. What you changed after that is not saved yet.",
 } as const;
 
 /**

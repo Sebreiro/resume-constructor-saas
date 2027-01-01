@@ -97,6 +97,7 @@ export type { LibraryResponseDto } from "./library-query";
 export {
   applyAccountMock,
   applyLibraryMock,
+  endConnectionWithTheAnswer,
   applyMockScenario,
   resetMockScenarios,
   sentAccountRequests,
