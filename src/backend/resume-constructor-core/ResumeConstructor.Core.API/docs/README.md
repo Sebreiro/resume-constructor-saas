@@ -4,7 +4,7 @@
 
 The HTTP layer: middleware, endpoints, the JSON contract and the published contract. `ApiRegistration.AddApi`
 registers health checks, ProblemDetails, the shared JSON settings, request logging, the generator of the OpenAPI
-document, the limits per client address, the [session](#session) and the
+document, the [limits](#request-protection) per client address and per account, the [session](#session) and the
 [cookies of a sign-in with Google](#cookies-of-a-sign-in-with-google), and `ApiRegistration.UseApi` adds the
 middleware in the [pipeline order](#pipeline-order) and maps the endpoints. Endpoints answer with
 the DTOs of `API.Abstractions`, and a product endpoint reaches its use case through a port of
@@ -15,7 +15,7 @@ the language of the account, the start of a sign-in with Google or of a connect,
 question whose sign-up with Google is pending, the sign-up with Google, the question which ways to sign in the
 account has, the two routes that add and remove the password of the account, and the route that disconnects
 Google), the [library routes](#library-routes) (the whole library, the save of the profile, and the changes of the
-contacts and of the jobs) and, in the Development environment only, the OpenAPI document.
+contacts, the jobs, the roles and the bullets) and, in the Development environment only, the OpenAPI document.
 
 ## Folders
 
@@ -24,7 +24,7 @@ contacts and of the jobs) and, in the Development environment only, the OpenAPI 
 | `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each of the seventeen routes is one class (`SignUpEndpoint`, `VerifyEmailEndpoint`, `ResendVerificationEndpoint`, `SignInEndpoint`, `SignOutEndpoint`, `SessionEndpoint`, `ForgotPasswordEndpoint`, `ResetPasswordEndpoint`, `LanguageEndpoint`, `GoogleStartEndpoint`, `GoogleCallbackEndpoint`, `GooglePendingSignUpEndpoint`, `GoogleSignUpEndpoint`, `SignInMethodsEndpoint`, `SetPasswordEndpoint`, `RemovePasswordEndpoint`, `GoogleUnlinkEndpoint`), `FieldErrorMapping` maps the field errors of a use case to the contract, `WayInAnswers` maps the outcome of a change of the ways to sign in to its answer, `GoogleCallbackLog` holds the error line of a callback that failed, and the cookies of a sign-in with Google have their helper (`GoogleCookies`), the payloads of the flow cookie and of the cookie of a pending sign-up (`GoogleFlowState`, `GooglePendingSignUp`), the builder of the addresses a sign-in sends the browser to (`GoogleRedirects`) and their settings with their check (`GoogleFlowOptions`, `GoogleFlowOptionsValidator`) |
 | `Health/` | The writer of the health answer |
 | `Json/` | The shared JSON settings and the enum converter |
-| `Library/` | The library routes under `/api/library`: `LibraryEndpoints` maps them in one group, with the routes that change something in a group of their own inside it, `GetLibraryEndpoint` and `SaveProfileEndpoint` hold one route each, `ContactEndpoints` and `JobEndpoints` the four routes of their kind, `LibraryAnswers` maps the outcome of a use case to its answer, and `LibraryResponses` maps between the types of the contract and those of the use cases |
+| `Library/` | The library routes under `/api/library`: `LibraryEndpoints` maps them in one group, with the routes that change something in a group of their own inside it, `GetLibraryEndpoint` and `SaveProfileEndpoint` hold one route each, `ContactEndpoints`, `JobEndpoints`, `RoleEndpoints` and `BulletEndpoints` the four routes of their kind, `LibraryAnswers` maps the outcome of a use case to its answer, and `LibraryResponses` maps between the types of the contract and those of the use cases |
 | `OpenApi/` | The shape of the published OpenAPI document |
 | `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer: with a code, with field errors, or the one answer `503` without a code |
 | `Protection/` | The request header check, the limit policies per client address and the limit of library changes per account with their settings, the answer of a request over a limit, and the greatest size of a request body |

@@ -27,26 +27,29 @@ imports only that file.
   with no route and for a screen that fails to render, with texts of the translation files. Nothing imports the
   shell, so it has no `index.ts`.
   - `query-client.ts` holds the TanStack Query client with the 401 rule: a query or a call that fails with a lost
-    session marks the session stale, and nothing is repeated. It also starts the rule of `user-data-rule.ts`.
+    session marks the session stale, and nothing is repeated. Its defaults are `requestDefaults` of the api module. It
+    also starts the rule of `user-data-rule.ts`.
   - `user-data-rule.ts` keeps the data of one user from the next one on the same browser, in two halves. The cache
     outlives a session, so `userDataRule` follows the session answer in the cache: when an answer names another
     account than the last one, or none, every cached answer with data of a user is dropped (`dropUserData`), and a
     request that still runs is cancelled, so its late answer is stored nowhere. It does not matter what brought the
     answer: a sign-out, a lost session, a session that ended in another tab, or a sign-in of another person. An
     answer that names the same account, and a session request that failed, drop nothing. The cache is not all there
-    is: a part that is on the page keeps what it holds. So the guard `RequireSession` gives every screen behind it
+    is: a part that is on the page keeps what it holds. So the guard of a signed-in page gives every screen behind it
     the number of `usePageOfAccount` as its React `key`, and another account gets a new page with focus on its title. A
     new page for a signed-in user has that by its place behind the guard. The e-mail address stands for the account,
     because the session answer holds no id and no route changes an address.
-  - `session-guards.tsx` holds the two guards of the routes: `RequireSession` shows a page only to a signed-in user
-    and sends a visitor to the sign-in page, and `VisitorOnly` shows a page only to a visitor and sends a signed-in
-    user to the return address.
+  - `session-guards.tsx` holds the two guards of the routes. `behindSession` is the one way to show a page only to a
+    signed-in user: it sends a visitor to the sign-in page, and it asks the session anew each time the page opens,
+    because another tab may have signed in to another account. `VisitorOnly` shows a page only to a visitor and sends a
+    signed-in user to the return address.
   - `return-path.ts` holds the return address rule: the list of the app's own paths a return address may be, and
     every other value gives `/account`.
   - `account-nav.tsx` is the account navigation of the header: the links to sign-in and sign-up for a visitor, the
     links to the library and to the account page and "Sign out" for a signed-in user, and nothing while the first
-    session answer is awaited. `sign-out-button.tsx` is its sign-out button: a press signs out at once, and a failure
-    shows one line under the header's row and leaves the button to be pressed again.
+    session answer is awaited. While a page asks the session anew, it keeps the items of the last answer
+    (`shown-session.ts`). `sign-out-button.tsx` is its sign-out button: a press signs out at once, and a failure shows
+    one line under the header's row and leaves the button to be pressed again.
   - `account-language.ts` holds the language join: the app takes the language of the account when the browser has no
     saved choice, and a language a signed-in user chooses is also saved to the account.
   - `focus-after-move.ts` holds the focus rule: after a move the user started, focus goes to the title of the
@@ -55,7 +58,8 @@ imports only that file.
     loading it, as it can after a trip to Google, every answer of the query cache is dropped first and then asked
     again. So nothing of the old answers, such as the session and the ways in of before the trip, stays on the page
     while the new ones are awaited or when a request fails.
-  - `app-harness.tsx` is for the component tests only: it opens the whole app at an address.
+  - `app-harness.tsx` is for the component tests only: it opens the whole app at an address, and it holds the answers
+    of one route or counts the requests to it.
 - `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
   reads data only through the api module. `src/features/legal/` holds the document pages, the terms at `/terms`
   and the privacy policy at `/privacy`; they make no request.
@@ -72,10 +76,10 @@ imports only that file.
     - `library-load.tsx` is the one block that stands in their place until then: one loading text for every wait, and
       after a failure the text of its kind, the trace id line and "Try again", which asks only what failed. After a
       change that was stored and could not be read again, the text says that the change is saved.
-    - `use-library-page.ts` builds what every part of the page works with. It holds a library back that no longer has the
-      item of the open form, or the job or the role a new item belongs to, until that form is closed. A question before
-      a delete holds nothing back: it closes when its item is gone. `library-rows.ts` finds an item in a library, and
-      names the headings that can take focus after something has left the page.
+    - `use-library-page.ts` builds what every part of the page works with (`library-page.ts`). It holds a library back
+      that no longer has the item of the open form, or the job or the role a new item belongs to, until that form is
+      closed. A question before a delete holds nothing back: it closes when its item is gone. `library-rows.ts` finds an
+      item in a library, and names the headings that can take focus after something has left the page.
     - One thing is open on the page at a time, a form or a question (`use-open-part.ts`). Every button of the page is a
       `PageButton`, so every press goes through its `press`: it closes an unchanged form and does what was pressed, and
       a changed form stays, says that its text is not saved, and gets focus on its "Save". While a request runs every
@@ -83,9 +87,16 @@ imports only that file.
     - `use-leaving-guard.ts` does the same for a link and for "Back", and lets the browser ask before a reload, each
       only while the form is changed. It holds nothing once the session is not signed in, so "Sign out" and the move of
       a guard always work, and the typed text is gone then.
-    - `item-form.tsx` is the frame of every form and `use-item-save.ts` its save, for any kind of item. The form keeps the
-      values and the version it was opened with, and closes only when the change is stored and the library was read
-      again. No refusal and no failure takes a typed text away. A save ends in one of these ways:
+    - `open-form.tsx` draws the one open form, from a table with the form of each kind. An item and an add button hold
+      only its place (`FormPlace` of `form-place.tsx`). So the form of a new item can become the form of the item it
+      stored, and keeps its fields, its focus and its cursor.
+    - `item-form.tsx` is the frame of every form and `use-item-save.ts` its save, for any kind of item. The form keeps
+      the values and the version it was opened with, and closes only when the change is stored and the library was read
+      again. No refusal and no failure takes a typed text away. `use-item-send.ts` finds out what a refusal means, and
+      `use-form-voice.ts` holds the message of the form. A save ends in one of these ways:
+      - The item is stored, and the form closes. When the user typed on while the save ran, the form stays and says that
+        the later text is not saved yet. It then edits the stored item, also when it was the form of a new one: the next
+        "Save" sends an edit, and "Cancel" drops only the later text.
       - The item was changed in another tab: the form shows the stored item beside the typed text and two choices
         (`conflict-block.tsx`). "Save mine over it" sends the version of the item that is shown and no newer one, so
         nothing is written over unseen. A stored item that says the same closes the form.
@@ -97,19 +108,21 @@ imports only that file.
         the library is read again behind the form, because the change may be stored all the same.
     - A new kind of form gives `useItemSave` its fields and their elements, how to find its item in a library
       (`find`), the values of a stored item (`valuesOf`), whether the typed values are still those (`isSame`), the
-      members of its request (`requestOf`), the stored item as text (`savedText`), its check, its error texts, its call
-      and the place that gets focus after the save. A field that holds something apart from the values, as the field of
-      a formatted text holds a typed link, hands it over in `settle`. The form itself asks no session and no library.
-    - `item-form-cases.tsx` is for the component tests only. The test file of a kind calls `itemFormCases` once for each
-      of its forms, and gets the cases about another account, a gone item and a change in another tab.
+      members of its request (`requestOf`), the stored item as text (`savedText`), its check, its error texts, its two
+      calls (`add` and `edit`) and the place that gets focus after the save. A field that holds something apart from the
+      values, as the field of a formatted text holds a typed link, hands it over in `settle`. The form itself asks no
+      session and no library.
+    - `item-form-cases.tsx` is for the component tests only: the cases about a text typed during the save, another
+      account, a gone item and a change in another tab.
     - `library-test-page.tsx` is for the component tests only too. `renderLibraryScreen` renders the real page for a
-      signed-in user, `formCases` calls `itemFormCases` with it, and `testJob`, `testRole` and `testBullet` make stored
-      items. `LibraryTestPage` is a page with the parts of a test, for a kind of item the real page does not show yet.
+      signed-in user. The test file of a kind calls `formCases` once for each of its forms, which runs the shared cases
+      on that page. `testJob`, `testRole` and `testBullet` make stored items, and `LibraryTestPage` is a page with the
+      parts of a test in place of the real ones.
     - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings, and moves focus
       after the next drawing. `announcement-region.tsx` is the one hidden text after the title that says how a change
       ended; the next press of a button empties it.
-    - `profile-part.tsx` is the profile, as its text or its form. `contacts-part.tsx` is the list of the contacts and
-      `contact-item.tsx` one contact, as its text or its form. `contact-kinds.ts` says how each kind of contact looks:
+    - `profile-part.tsx` is the profile, its text and its form. `contacts-part.tsx` is the list of the contacts and
+      `contact-item.tsx` one contact, its text and its form. `contact-kinds.ts` says how each kind of contact looks:
       a value is a link only for a kind whose value is one and when `isSafeWebLink` allows the address, and everything
       else is plain text. A kind the app does not know shows as "Other". `item-card.module.css` is the card of an item
       or of a list.
@@ -126,13 +139,13 @@ imports only that file.
       - A bullet is stored as runs. `library-runs.ts` turns them into those of `src/shared/formatted-text/` and back,
         and a request always carries the canonical form. The feature imports no package of the editor.
     - Every kind is built from the same parts, and its own files say only what is different:
-      - One item, such as `contact-item.tsx` or `bullet-item.tsx`: `ItemView` (`item-view.tsx`) with its text, its form
-        and its question. An item with a list of its own under it, as a job and a role have, uses `HeadedItem`
-        (`headed-item.tsx`) in its place, which makes the name a heading that can take focus.
+      - One item, such as `contact-item.tsx` or `bullet-item.tsx`: `ItemView` (`item-view.tsx`) with its text and its
+        question, which holds the place of its form too. An item with a list of its own under it, as a job and a role
+        have, uses `HeadedItem` (`headed-item.tsx`) in its place, which makes the name a heading that can take focus.
       - Its form, such as `role-form.tsx`: `ItemForm` with the group of its fields, and `useItemSave`.
       - Its list, such as `bullets-list.tsx`: `useItemOrder`, and `AddItem` (`add-item.tsx`) after the last item, which
-        is the add button or the form of a new item. An add button inside a card also names the item it adds to
-        (`ownerName`), as in "Add a bullet Senior engineer", because a page has one for each role. `ItemHeading`
+        is the add button or the place of the form of a new item. An add button inside a card also names the item it
+        adds to (`ownerName`), as in "Add a bullet Senior engineer", because a page has one for each role. `ItemHeading`
         (`item-heading.tsx`) is the heading of a list.
     - Three parts act on a stored item, and none of them names a kind. A list of another kind uses them like this:
       - The action row (`ItemActions`) gets the kind and the id of the item and the id of the element with its name,
@@ -144,8 +157,8 @@ imports only that file.
         api module), because the move reads the library itself. The list shows a `MoveProblem` last in each item, and
         its heading has one directly under it, for an item that is gone.
       - The question before a delete (`DeleteQuestion`) gets what is open, the version of the item, the finished
-        question, the text of its red button and the call, which reads the library again (`libraryCall`). It stands under
-        the text and the action row. A role also says whether it is the only one of its job (`isOnlyRole`).
+        question, the text of its red button and the call, which reads the library again (`libraryCall`). It stands
+        under the text and the action row. A role also says whether it is the only one of its job (`isOnlyRole`).
     - `use-list-moves.ts` keeps the moves of every list of the page, because a move can outlive its list. The pressed
       order is held over the one of the cache, which never gets a guessed order. A move ends in one of these ways:
       - Stored: the library is read again and the new place is announced. When that read fails the page keeps the order.
@@ -260,8 +273,8 @@ imports only that file.
   The frame of a field (`field-frame.tsx`) stays inside the module: it is the label, the error line and the hint line
   around the control of the text fields and of the select field. The error line (`FieldErrorLine`) is one part, so these
   fields and the checkbox field follow the same alert rule: the line is an alert only when the screen passes an alert
-  key. `NarrowTextField` is for an input that is too narrow for a sentence under it, as a year: it renders no error line,
-  and its screen renders that line at a wider place.
+  key. `NarrowTextField` is for an input that is too narrow for a sentence under it, as a year: it renders no error
+  line, and its screen renders that line at a wider place.
 - `src/shared/formatted-text/`: a text with bold words and links, as a list of runs. It is the only module that
   imports the packages of the editor. Record
   [0004](decisions/0004-formatted-text.md) says why.
@@ -273,13 +286,15 @@ imports only that file.
   - `formatted-text-editor.tsx` holds the buttons "Bold" and "Link" around the area (`bare-editor.tsx`), and
     `link-part.tsx` the part in which the address of a link is typed. A form calls `settleLink` of the field before it
     checks its fields for a save, so a typed address is not lost.
-  - `canonical-runs.ts` gives the one form of a text, which tells whether a text was changed, and `run-document.ts`
-    turns runs into a document of the editor and back.
+  - `editor-schema.ts` names everything a text can hold, and `join-blocks.ts` makes one line of a paste.
+  - `composing-key.ts` knows a key press that an input method takes, as for Japanese. Such an Enter does not save, and
+    such an Escape does not close the link part.
+  - `canonical-runs.ts` gives the one form of a text, in which two texts are compared and a text is sent, and
+    `run-document.ts` turns runs into a document of the editor and back.
 - `src/shared/forms/`: the parts every form and every block that loads its data share. They name no feature and hold
   no text of one: a feature passes its fields and its texts as arguments, as a finished text or as a function from a
   code to one. The parts keep codes only and read a text at every render, so a shown message follows a language
-  change. The texts of a
-  failed request, "Try again" and the trace id line come from the shared translation files.
+  change. The texts of a failed request, "Try again" and the trace id line come from the shared translation files.
   - `field-error.ts` holds the error of a field as codes, the check that a field has a value, and the check of an
     e-mail address by the server's rule.
   - `request-problem.ts` turns the display state of a failed request into what a message shows: the page's own text
@@ -313,13 +328,16 @@ imports only that file.
   - `request-display-state.ts` turns an error of a call into what a screen shows: the kind of the failure, or the
     problem code and the field errors of the backend's answer, each a value of the contract's enums `ProblemCode`
     and `FieldErrorCode`.
+  - `request-defaults.ts` holds the defaults of every query and every call. A request is sent also while the browser
+    says that it has no connection, so it fails with a text and never waits without an end.
   - The session query (`sessionQueryOptions`) is the app's one query for who is signed in: it is asked once, never
-    again on window focus or on reconnect, and again only after `markSessionStale`, after an account call that
-    changes the session, and when the browser shows a page it kept. The query client of the shell runs
-    `markSessionStale` for an error that `isSessionLostError` accepts.
+    again on window focus or on reconnect, and again only when a page that needs a session opens (`askSessionAnew`),
+    after `markSessionStale`, after an account call that changes the session, and when the browser shows a page it
+    kept. The query client of the shell runs `markSessionStale` for an error that `isSessionLostError` accepts.
   - `user-data.ts` holds the prefix `userDataKey` and `dropUserData`. The key of every query whose answer holds data of
-    a signed-in user starts with that prefix; the library and the ways in do. The rule of the shell finds those answers
-    by it, and a test of the module names the three queries that have no such data.
+    a signed-in user starts with that prefix, as the library and the ways in do, because the rule of the shell finds
+    those answers by it. A test of the module lists the queries with the prefix and the three without such data, so it
+    fails for a new query until that one is listed.
   - The library query (`libraryQueryOptions`) asks for the whole library. It is asked each time its page opens, never on
     window focus or on reconnect, and its answer is dropped when the page is left, so no visit shows the answer of an
     earlier one.
@@ -328,7 +346,8 @@ imports only that file.
     again. It answers `saved` with that library, or `savedNotRead`, and rejects only when the change was not stored. The
     call of a move, such as `useOrderContacts`, sends only, because the move reads the library itself.
     `readStoredLibrary` reads the library after a refusal or a move, puts it on the page and gives it back, and rejects
-    when that read fails. `showStoredLibrary` does the same behind the page after a change that got no answer.
+    when that read fails. `showStoredLibrary` does the same behind the page after a change that got no answer, and
+    `readPageLibrary` is the read after a stored change, in which only an answer counts.
     `sent-once.ts` holds the options every call of the module shares.
   - The account calls are thirteen hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
@@ -367,7 +386,8 @@ imports only that file.
     it is an empty library, and a signed-out session always gets the refusal of the server. `libraryReads` counts the
     requests, and `releaseHeldLibraryRequests` answers the held ones. The mock also sets what each call that changes the
     library answers (`calls`), `sentLibraryRequests` lists those calls with their bodies, and an accepted one is in the
-    next library.
+    next library. As on the server, an edit or a deletion with another version than the stored one is refused with
+    `ItemChanged`. `endConnectionWithTheAnswer` ends the connection in the moment a held change is stored.
   - `leave-for-provider.ts` holds the one function of the app that assigns the window's location:
     `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. It
     follows only an absolute `https` address or an address of the app's own origin, which the local stand-in has, and
@@ -381,17 +401,17 @@ imports only that file.
 - `public-dev/`: the MSW service worker script, served only to the component tests. The dev server and the
   production build have no public folder.
 - `e2e/`: Playwright browser tests and their fixtures, run on Chromium, Firefox and WebKit. A run starts the backend
-  itself, builds the app and serves the build, on ports 5081 and 5174, with a new SQLite file. `database-folder.ts` makes the temp
-  folder of that file and removes it when the run ends. A run also gives the backend its own mail folder, the folder
-  `mail` beside the database file (`mail-folder.ts`), the app's address on port 5174 as the public address of the
-  links, a poll time of 200 ms for the e-mail worker, a low password hash iteration count, no wait between two
-  e-mails to one account, high rate limits and a stamp check interval of one second, so a password reset and a
-  change of the ways in end the session of another browser within the test. It also names the local stand-in as the
-  provider of Google sign-in, at the address of that backend, with the two fixed client values of the stand-in, so
-  a developer's own Google values never reach a run and no run asks Google. These values are fit only for a test
-  and are set only in `playwright.config.ts`, as environment variables of the backend the run starts; of them, the
-  provider and the two client values are also in the Development settings file of the backend. `caught-mail.ts` reads the e-mails the backend caught: `waitForMail` waits for the
-  newest e-mail for an address and `linkOf` gives the link in it.
+  itself, builds the app and serves the build, on ports 5081 and 5174, with a new SQLite file. `database-folder.ts`
+  makes the temp folder of that file and removes it when the run ends. A run also gives the backend its own mail folder,
+  the folder `mail` beside the database file (`mail-folder.ts`), the app's address on port 5174 as the public address of
+  the links, a poll time of 200 ms for the e-mail worker, a low password hash iteration count, no wait between two
+  e-mails to one account, high rate limits and a stamp check interval of one second, so a password reset and a change of
+  the ways in end the session of another browser within the test. It also names the local stand-in as the provider of
+  Google sign-in, at the address of that backend, with the two fixed client values of the stand-in, so a developer's own
+  Google values never reach a run and no run asks Google. These values are fit only for a test and are set only in
+  `playwright.config.ts`, as environment variables of the backend the run starts; of them, the provider and the two
+  client values are also in the Development settings file of the backend. `caught-mail.ts` reads the e-mails the backend
+  caught: `waitForMail` waits for the newest e-mail for an address and `linkOf` gives the link in it.
   - `account.ts` holds the steps the account tests share: a new address under `example.test` (`newAddress`), the
     sign-up form (`fillSignUpForm`, `signUp`), the link of a caught e-mail opened in the page (`openMailLink`), the
     sign-in form (`submitSignInForm`, `sendSignInForm`, `signIn`), sign-out from the header (`signOut`), the
@@ -493,7 +513,30 @@ only after its page has left and no call of the api module runs, so a request of
 one. A failed read is sent again after a pause, and that wait counts too (`tooling/open-calls.ts`).
 
 The component tests use one fixed port. To run them in two checkouts at the same time, set the variable
-`COMPONENT_PORT` in one of them to another port.
+`COMPONENT_PORT` in one of them to another port. They run on Chromium. What depends on the engine, such as the editor,
+focus and the keys, is run on another one by hand with `COMPONENT_BROWSER`, as the
+[rule on coverage](rules.md#component-coverage-of-90-lines-and-80-branches) says.
+
+## Adding a kind of library item
+
+The [steps of the backend](../../../backend/docs/user-data.md#adding-a-kind-of-library-item) come first. They end with
+the new contract and the generated client. A contact is the model of a kind with a list of its own, and a role and a
+bullet are the models of a kind under another item. The files stand in `src/features/library/`, unless a step says
+otherwise.
+
+1. **The api module.** Write the four hooks in `library-calls.ts` and export them from `index.ts`: `libraryCall` for
+   the add, the edit and the delete, and `sentCall` for the order. Give `library-mock-scenarios.ts` the four calls and
+   an item of the kind, and list the new mocks in `generated-mocks.test.ts`.
+2. **The place on the page.** Add the kind to `LibraryItemKind` in `use-library-focus.ts` and to `rowsOf` in
+   `library-rows.ts`. A kind under another item also goes into `parentKinds` there.
+3. **The values.** Write the fields, the values of the form and the request in `item-values.ts`, and the check in
+   `library-field-checks.ts`. A new bound in `library-limits.ts` is a copy of the one of the backend. Name the text of
+   each field error in `library-texts.ts`, and add the texts to the namespace `library` in every language.
+4. **The parts.** Write the group of fields, the form, the item with its question and the list from the shared parts
+   that [the structure](#structure) describes. Name the form in `open-form.tsx`. Put the list into `library-screen.tsx`,
+   or into the item it belongs to.
+5. **The tests.** Call `formCases` once for each form, and write a browser test that adds, edits, moves and deletes an
+   item and reads it after a reload.
 
 ## Commands
 
@@ -521,8 +564,9 @@ while the dev server still served the mock worker can still hold that service wo
 browser's developer tools.
 
 The e2e tests do not use that backend. A run starts its own backend on port 5081, builds the app and serves the build
-on port 5174 with the same two forwards, with a new SQLite file in a temp folder of its own, so it needs the .NET SDK and both ports free, and it never
-touches a developer's running programs or database. The run removes that folder when it ends.
+on port 5174 with the same two forwards, with a new SQLite file in a temp folder of its own, so it needs the .NET SDK
+and both ports free, and it never touches a developer's running programs or database. The run removes that folder when
+it ends.
 
 CI runs the same package scripts, so a local run and a CI run check the same things.
 

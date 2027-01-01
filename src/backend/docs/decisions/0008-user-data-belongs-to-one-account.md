@@ -23,8 +23,7 @@ a worker, so the rules below cannot hold for them.
 ## Decision
 
 Every row of user data names its account, the context adds the owner to every read and checks it at every save,
-and the build refuses the ways around both. The bans and the problem code are in the code. The tables, the filter,
-the check on save and the library routes come with the library in Phase 4, and they follow this record.
+and the build refuses the ways around both. The library is the first data that follows this record.
 
 - **The column.** Every table with user data has the column `account_id`, the id of the account. It is never null.
   That includes the tables of child rows and of the change log. It is a foreign key to `account`, and the rows are
@@ -47,10 +46,10 @@ the check on save and the library routes come with the library in Phase 4, and t
   filter. So are `ExecuteUpdate`, `ExecuteDelete` and their async forms, because they write without the check on
   save and without the change log. The entries are in the
   [list of the isolation](../../resume-constructor-core/build/README.md#the-ways-around-the-isolation), which applies
-  to every production project. The eight bulk writes of the e-mail queue and of the
-  account stores touch no table with data of a library. Each has a recorded exemption with that reason. Raw SQL goes
-  around the filter, the check and the log. It is a build error in every project, and so are the methods that hand out
-  the connection, a command or the transaction under a context. These entries are in the
+  to every production project. The eight bulk writes of the e-mail queue and of the account stores touch no table with
+  data of a library. Each has a recorded exemption with that reason. Raw SQL goes around the filter, the check and the
+  log. It is a build error in every project, and so are the methods that hand out the connection, a command or the
+  transaction under a context. These entries are in the
   [first list](../../resume-constructor-core/build/README.md#the-ef-core-entries).
 - **One answer for a missing item.** A request for an item that does not exist, that is deleted or that belongs to
   another account gets the same answer: `404` with the problem code `NotFound`. The same holds for an id inside a
@@ -65,8 +64,8 @@ the check on save and the library routes come with the library in Phase 4, and t
 - **The checks.** An integration test walks the model of the context. Each table is either owned, with the column,
   the key to `account` and the filter, or on a short list in the test with its reason. That list holds the six
   tables of the accounts, the e-mail queue and the key ring, and no table of the library may join it. A second test
-  calls every library route as another user, with the ids of the first user in the address and in the body, and
-  expects `404` and unchanged rows. A route that the test does not know fails it.
+  calls every route that needs a session as another user, with each id of the first user in the address and in the
+  body, and expects `404` and unchanged rows. A route that the test does not know fails it.
 
 Alternatives that were not chosen: a condition in each query, because one forgotten condition shows the data of
 everyone; a service that holds the current user, because a background job has none and a hidden owner is easy to

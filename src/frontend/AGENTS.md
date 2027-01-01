@@ -11,8 +11,8 @@ needs. The [root guide](../../AGENTS.md) has the repository-wide rules and the i
 
 ## Docs
 
-- [Frontend web app docs](user-app/docs/README.md): the app's responsibility, its structure, its commands, its CI
-  jobs and its decision records.
+- [Frontend web app docs](user-app/docs/README.md): the app's responsibility, its structure, the steps for a further
+  kind of library item, its commands, its CI jobs and its decision records.
 - [Frontend code rules](user-app/docs/rules.md): every rule of the app's code, each with its enforcement.
 - [Frontend rule matrix](user-app/docs/rule-matrix.md): how each rule is enforced and proven, and its exemptions.
 

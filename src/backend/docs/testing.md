@@ -16,16 +16,17 @@ through the real host, its middleware, its JSON settings and its registrations. 
 [decision record](decisions/0002-tests-are-integration-tests.md) states why. A piece of pure logic that is hard
 to reach through HTTP may be tested directly in the same project; `InternalsVisibleTo` already gives the
 integration tests access to the internals of every product project. The test project does not reference the
-application layer or its abstractions, so the few tests that run a type of that layer by hand, such as the
-sender of the e-mail queue, the signal of the mail worker and the retry delay, load it by its name from the
-assembly of the application layer, which arrives with the host.
+application layer or its abstractions, so the tests that run a type of that layer by hand, such as a use case of the
+library, the sender of the e-mail queue, the signal of the mail worker and the retry delay, load it by its name from
+the assembly of the application layer, which arrives with the host.
 
 ## Writing an integration test
 
 - Tests are grouped by feature in folders. `Account/`, `Health/`, `Hosting/`, `Json/`, `Library/`, `Mail/`,
   `OpenApi/`, `Outbox/`, `Persistence/`, `Protection/`, `ServiceStatus/` and `Session/` match the production folders of
-  the same names, `Google/` holds the tests of Google sign-in through every layer, with its client and its stand-in,
-  `Http/` holds the tests of the pipeline as a whole, and `Infrastructure/` holds what the tests share. The
+  the same names, `Domain/` holds the direct tests of the domain project, `Google/` holds the tests of Google sign-in
+  through every layer, with its client and its stand-in, `Http/` holds the tests of the pipeline as a whole, and
+  `Infrastructure/` holds what the tests share. The
   [test project's document](../resume-constructor-core/ResumeConstructor.Core.IntegrationTests/docs/README.md)
   says what each folder proves.
 - A test method is named `Method_State_Expected`, in exactly three parts. Enforced by `TestNameTests`.
@@ -157,9 +158,10 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
 - Two classes in `Library/` prove that a change of a library and its record are stored together. `ChangeLogTests` prove
   what the record holds: one entry for each item that was touched, every stored field before and after, and nothing for
   a change that changes nothing or is refused. `LibrarySaveTests` prove the saves that go wrong: a record that cannot be
-  written, another save in between, five saves at once, and a save that names no action, brings a row of the log of
-  its own or changes the counter by hand, and a failure that is tried only once. `LibraryFiller` fills a library with every kind of item through the port of the product, and
-  `FailingLogInterceptor` lets the write of a record fail in the middle of a save.
+  written, another save in between, five saves at once, a failure that is tried only once, and a save that names no
+  action, brings a row of the log of its own or changes the counter by hand. `LibraryFiller` fills a library with every
+  kind of item through the port of the product, and `FailingLogInterceptor` lets the write of a record fail in the
+  middle of a save.
 - The tests of the use cases of the library run on `InMemoryLibraryStore`. `LibraryUseCaseStoreTests` make the same calls
   on that store and on the one of the product and expect the same answers, so what the others prove holds for the
   stored library too. A new use case joins that run.
@@ -168,9 +170,8 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
 - `LibraryChangeLimitTests` prove the limit per account on the route that saves the profile, on a host of their own with
   a limit of one or two changes: what takes a permit and what does not, that two accounts count apart and two clients
   of one account together, and that a refused change stores nothing. Two cases run on a route that exists only in the
-  tests: the one count over two routes, and an id in the path that is no id.
-- `LibraryChangeLimitTests` also call every changing route of the library for an account that is over its limit, and
-  expect 429 and no change.
+  tests: the one count over two routes, and an id in the path that is no id. One more calls every changing route of the
+  library for an account that is over its limit, and expects 429 and no change.
 - `LibrarySecretLogTests` prove that no text of a library is in any log entry of any level. A flow calls every changing
   route, first with refused values and then with stored ones, and once more on a host whose saves fail. The test
   collects the texts from the bodies of the flow and from the library it reads, so nobody lists them by hand. A later
@@ -185,8 +186,8 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
   document takes there, which `ContractIds` reads. They take each id of a row once from another user, and all of them
   together, and expect the answer for ids that nobody has. Then the caller deletes the same items of its own, and the
   call with their ids gets that answer too. Both users have a full library, and `StoredLibraryRows` compares the rows
-  before and after a call. `ChangeLogRouteTests` call each changing
-  route of the library as its owner and expect exactly one change set with the action of the row.
+  before and after a call. `ChangeLogRouteTests` call each changing route of the library as its owner and expect exactly
+  one change set with the action of the row. The third walk is the one over the limit, above.
   [A new route](user-data.md#a-new-route) says what to add for one.
 - A test that proves what a second host reads from the database of the first, as after a restart or with other
   settings, builds both hosts itself. It derives the second from the factory with `WithWebHostBuilder` and

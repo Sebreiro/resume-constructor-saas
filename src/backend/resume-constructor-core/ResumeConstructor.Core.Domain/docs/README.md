@@ -87,6 +87,7 @@ label of a contact belongs to the type `Other` only, which needs one. Values tha
 item.
 
 These numbers are stored. A number is only added, and never changed or used again.
+[User data](../../../docs/user-data.md#adding-a-kind-of-library-item) says what else a new kind of item needs.
 
 | Enum | Numbers |
 |------|---------|

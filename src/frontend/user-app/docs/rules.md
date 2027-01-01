@@ -321,8 +321,8 @@ Enforcement: [F-13](rule-matrix.md#f-13)
 
 The backend monitoring route is for backend monitoring only, so no frontend source file names it. No page in the e2e
 tests requests an origin other than the app's own; every API call there goes to the real backend through the app's
-own origin. The server of the built app, as the dev server, forwards two paths to that backend, `/api/` and `/dev/google-stand-in/`, so the page of
-the local stand-in for Google sign-in opens on the app's own origin too.
+own origin. The server of the built app, as the dev server, forwards two paths to that backend, `/api/` and
+`/dev/google-stand-in/`, so the page of the local stand-in for Google sign-in opens on the app's own origin too.
 
 ## Requests and errors
 
@@ -376,7 +376,8 @@ Enforcement: [F-37](rule-matrix.md#f-37)
 The interface texts are JSON files under `src/shared/i18n/locales/<language>/`, one folder per interface language,
 and English (`en`) is the reference. Every language has the same translation files and the same keys; a nested object
 counts as dotted keys. Every value is a text, no text is empty or whitespace only, and a text carries the same
-`{{name}}` placeholders in every language. A new text goes into every language in the same change.
+`{{name}}` placeholders in every language. A new text goes into every language in the same change. A text with a
+number has one key for each plural form, such as `roles_one` and `roles_other`, and these are keys like any other.
 
 ## Tests
 
