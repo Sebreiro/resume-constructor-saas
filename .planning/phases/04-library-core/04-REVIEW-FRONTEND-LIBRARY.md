@@ -326,3 +326,29 @@ between add and edit. It is best done before the next kinds and not with them.
 **Not checked:** the behaviour in a running browser, the generated files, the rest of the web app, and the pure tests of
 checks, texts, dates and runs (`library-field-checks`, `library-texts`, `library-runs`, `partial-date`, `contact-kinds`,
 `date-texts`), whose product code was read but whose cases were not.
+
+## Fixes
+
+The library part of the frontend. CR-01, WR-01, WR-03 to WR-05, IN-03 and IN-08 each have a test that failed before the
+fix. The paths and lines above are those of the reviewed code.
+
+- **CR-01:** fixed in `0f6e0b8` and `9796565`. Typed text stays, the form edits the stored item, and the form says so.
+  The first commit alone opens no form in the running development app, so the two belong together.
+- **WR-01:** fixed in `26616df`. Only an answer counts as a read, and a library older than a stored change is not
+  shown. That a request fails at once without a connection (`networkMode`) is part of the shared fixes.
+- **WR-02:** left here. It is part of the shared fixes.
+- **WR-03:** fixed in `1973c78`.
+- **WR-04:** fixed in `a525714`.
+- **WR-05:** fixed in `cd94cde`.
+- **WR-06:** left here. It is part of the shared fixes.
+- **IN-01:** the comment says what is so, in `6da4672`.
+- **IN-02:** left as a known limit: the stored data is right, and only the text of a rare refusal names another tab.
+- **IN-03:** fixed in `c0dd080`.
+- **IN-04:** fixed in `d9c73f9`. With 200 bullets in one role, opening a form takes 89 ms from the press to the
+  next task, and took 99 to 103 ms. Each bullet is still drawn once for it. Of the four points only the one about the
+  announcement has a test.
+- **IN-05, IN-06:** fixed in `b210435`. Both tests now fail when what they are about is broken on purpose.
+- **IN-07:** left: the contract names the buttons so.
+- **IN-08:** fixed in `66ccf15`.
+- **IN-09:** cuts 1 to 3 in `9c10e49`, cut 4 with WR-01 in `26616df`.
+- **IN-10:** left: Phase 5 builds the general form.
