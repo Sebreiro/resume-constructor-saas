@@ -7,6 +7,13 @@ import {
   resetAccountMockState,
 } from "./account-mock-scenarios";
 import type { AccountMock, SentAccountRequest } from "./account-mock-scenarios";
+import {
+  createLibraryMockHandlers,
+  defaultLibraryMock,
+  releaseHeldLibraryRequests,
+  resetLibraryMockState,
+} from "./library-mock-scenarios";
+import type { LibraryMock } from "./library-mock-scenarios";
 import { createMockScenarioHandler, releaseHeldRequests } from "./mock-scenarios";
 import type { MockScenarioName } from "./mock-scenarios";
 
@@ -50,24 +57,26 @@ const workerOrThrow = (): SetupWorker => {
 };
 
 /**
- * For component tests only. Starts the MSW service worker with the `ready` scenario of the status route and the
- * default account mock, in which the session is signed out, no Google sign-up is pending, the account has a password
- * and no Google account, and every account call answers success. It reads nothing
- * from the page's address; a test picks another scenario with {@link applyMockScenario} and another state of the
- * account API with {@link applyAccountMock}. An API request or a request to another origin that no handler answers
- * fails, so no component test reaches a real backend. The app's entry never calls this: the dev server and the
- * production build load no mock code, and MSW and the generated mocks are loaded with dynamic imports only. The
- * worker script is `/mockServiceWorker.js`, which only the component test project serves.
+ * For component tests only. Starts the MSW service worker with three defaults: the `ready` scenario of the status
+ * route; the default account mock, in which the session is signed out, no Google sign-up is pending, the account has a
+ * password and no Google account, and every account call answers success; and the default library mock, which answers
+ * a signed-in session an empty library. It reads nothing from the page's address; a test picks another scenario with
+ * {@link applyMockScenario}, another state of the account API with {@link applyAccountMock} and another library with
+ * {@link applyLibraryMock}. An API request or a request to another origin that no handler answers fails, so no
+ * component test reaches a real backend. The app's entry never calls this: the dev server and the production build
+ * load no mock code, and MSW and the generated mocks are loaded with dynamic imports only. The worker script is
+ * `/mockServiceWorker.js`, which only the component test project serves.
  *
  * @returns A promise that settles when the worker is active.
  */
 export const startMockWorker = async (): Promise<void> => {
-  const [{ setupWorker }, readyHandler, accountHandlers] = await Promise.all([
+  const [{ setupWorker }, readyHandler, accountHandlers, libraryHandlers] = await Promise.all([
     import("msw/browser"),
     createMockScenarioHandler("ready"),
     createAccountMockHandlers(defaultAccountMock),
+    createLibraryMockHandlers(defaultLibraryMock),
   ]);
-  const worker = setupWorker(readyHandler, ...accountHandlers);
+  const worker = setupWorker(readyHandler, ...accountHandlers, ...libraryHandlers);
   await worker.start({
     quiet: true,
     onUnhandledFrame: ({ frame, defaults }) => {
@@ -94,14 +103,15 @@ export const applyMockScenario = async (name: MockScenarioName): Promise<void> =
 
 /**
  * For component tests only. Makes the running mock worker answer the account API as the mock says, until
- * {@link resetMockScenarios} runs. The mock names the answer of the session route (`signed-in`, `signed-out`,
- * `loading` or `failed`), of the route of the pending Google sign-up, of the route of the ways in, and of any of the
- * account calls (`ok`, `loading`, `failed`, `offline`, `invalid-response`, a problem code with an optional retry
- * time, or a list of field errors). A second mock replaces the first for the routes and the calls it names and keeps
- * the rest. The three routes follow the calls as they do on the server: an accepted sign-in or Google sign-up makes a
- * signed-out session route answer signed in, and an accepted sign-out or password reset makes a signed-in one answer
- * signed out; an accepted Google sign-up ends the pending one; and an accepted change of a way in changes the ways
- * in. So a test sets no such answer between the mount of a page and a press on it.
+ * {@link resetMockScenarios} runs. The mock names the answer of the session route (`signed-in`,
+ * `signed-in-as-another`, `signed-out`, `loading` or `failed`), of the route of the pending Google sign-up, of the
+ * route of the ways in, and of any of the account calls (`ok`, `loading`, `failed`, `offline`, `invalid-response`, a
+ * problem code with an optional retry time, or a list of field errors). A second mock replaces the first for the
+ * routes and the calls it names and keeps the rest. The three routes follow the calls as they do on the server: an
+ * accepted sign-in or Google sign-up makes a signed-out session route answer signed in, and an accepted sign-out or
+ * password reset makes a signed-in one answer signed out; an accepted Google sign-up ends the pending one; and an
+ * accepted change of a way in changes the ways in. So a test sets no such answer between the mount of a page and a
+ * press on it.
  *
  * @param mock - The state of the account API.
  * @returns A promise that settles when the mock is in place.
@@ -109,6 +119,19 @@ export const applyMockScenario = async (name: MockScenarioName): Promise<void> =
 export const applyAccountMock = async (mock: AccountMock): Promise<void> => {
   const worker = workerOrThrow();
   worker.use(...(await createAccountMockHandlers(mock)));
+};
+
+/**
+ * For component tests only. Makes the running mock worker answer the library API as the mock says, until
+ * {@link resetMockScenarios} runs. The mock names what the route of the library answers a signed-in session: `empty`, a
+ * library, a held request, or a failure. A signed-out session gets the 401 of the server whatever the mock names.
+ *
+ * @param mock - The state of the library API.
+ * @returns A promise that settles when the mock is in place.
+ */
+export const applyLibraryMock = async (mock: LibraryMock): Promise<void> => {
+  const worker = workerOrThrow();
+  worker.use(...(await createLibraryMockHandlers(mock)));
 };
 
 /**
@@ -122,21 +145,21 @@ export const applyAccountMock = async (mock: AccountMock): Promise<void> => {
 export const sentAccountRequests = (): readonly SentAccountRequest[] => recordedAccountRequests();
 
 /**
- * For component tests only. Drops every applied scenario and account mock, so the running mock worker answers with
- * the `ready` scenario and the default account mock again, as {@link startMockWorker} says. It answers every request
- * that a `loading` scenario or a `loading` account mock still holds, and empties the list of the sent account calls.
+ * For component tests only. Drops every applied scenario, account mock and library mock, so the running mock worker
+ * answers with its three defaults again, as {@link startMockWorker} says. It answers every request that a mock still
+ * holds, empties the list of the sent account calls and counts the requests for the library from zero.
  */
 export const resetMockScenarios = (): void => {
   workerOrThrow().resetHandlers();
   releaseHeldRequests();
+  resetLibraryMockState();
   resetAccountMockState();
 };
 
 /**
  * For component tests only. Stops the running mock worker, so the page's requests go to the network again, and
- * forgets it, so {@link startMockWorker} can start a new one. It first answers every request that a `loading`
- * scenario or a `loading` account mock holds: the stop of the MSW worker waits for every request the worker took,
- * so a held request would keep it waiting.
+ * forgets it, so {@link startMockWorker} can start a new one. It first answers every request that a mock holds: the
+ * stop of the MSW worker waits for every request the worker took, so a held request would keep it waiting.
  *
  * @returns A promise that settles when the worker has stopped.
  */
@@ -145,5 +168,6 @@ export const stopMockWorker = async (): Promise<void> => {
   runningWorker = undefined;
   releaseHeldRequests();
   releaseHeldAccountRequests();
+  releaseHeldLibraryRequests();
   await worker.stop();
 };

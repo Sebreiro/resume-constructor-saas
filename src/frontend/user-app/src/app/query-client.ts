@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient, hashKey } from "@tanstack/react-query";
 import { isSessionLostError, markSessionStale, sessionQueryOptions } from "@/api";
+import { userDataRule } from "./user-data-rule";
 
 /**
  * The hash of the key of the session query, by which the query cache knows an error of the session query itself.
@@ -29,6 +30,9 @@ const markLostSession = (error: unknown): void => {
  * The query cache and the mutation cache hold the 401 rule: every query and every call that fails with a lost
  * session marks the session answer stale, so the header and the guards follow the new answer. An error of the
  * session query itself is left out, so the rule can never ask the session in a loop.
+ *
+ * The rule of `user-data-rule.ts` follows the session answer of this client for as long as the app runs: it drops every
+ * answer with data of a user when the account of the session changes.
  */
 export const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -45,3 +49,5 @@ export const queryClient: QueryClient = new QueryClient({
     },
   },
 });
+
+userDataRule(queryClient);

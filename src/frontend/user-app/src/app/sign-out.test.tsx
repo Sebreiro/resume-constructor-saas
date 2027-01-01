@@ -22,7 +22,7 @@ const oneSignOut = [{ operation: "signOut", body: undefined }];
 /**
  * The items of the navigation for a signed-in user and for a visitor, in reading order.
  */
-const items = { signedIn: ["Account", "Sign out"], visitor: ["Sign in", "Sign up"] } as const;
+const items = { signedIn: ["Library", "Account", "Sign out"], visitor: ["Sign in", "Sign up"] } as const;
 
 /**
  * The colors of the design tokens a test reads back from the page: `--text`, `--muted` and `--red`.

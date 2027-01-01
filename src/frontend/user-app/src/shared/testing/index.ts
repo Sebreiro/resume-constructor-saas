@@ -1,4 +1,4 @@
-export { expectRetryStaysInPlace, renderScreen, renderScreenOfTrip } from "./screen-harness";
+export { expectRetryStaysInPlace, renderScreen, renderScreenOfTrip, waitForArrival } from "./screen-harness";
 export type { RenderScreenOptions } from "./screen-harness";
 export {
   expectRequestProblem,

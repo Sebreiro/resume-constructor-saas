@@ -55,6 +55,7 @@ const visitorHeader: readonly FocusStop[] = [
 
 const memberHeader: readonly FocusStop[] = [
   productName,
+  { landmark: "banner", role: "link", name: "Library" },
   { landmark: "banner", role: "link", name: "Account" },
   { landmark: "banner", role: "button", name: "Sign out" },
   languageSelect,

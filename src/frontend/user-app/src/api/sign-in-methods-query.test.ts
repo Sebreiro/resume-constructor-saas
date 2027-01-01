@@ -109,7 +109,7 @@ test.for([
 
   expect(data).toStrictEqual(row.answer);
   expect(requests()).toBe(1);
-  expect(options.queryKey).toEqual([methodsPath]);
+  expect(options.queryKey).toEqual(["user-data", "sign-in-methods"]);
 });
 
 test.for([

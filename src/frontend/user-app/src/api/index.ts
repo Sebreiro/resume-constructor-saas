@@ -45,7 +45,17 @@ export type { GooglePendingSignUpResponseDto } from "./google-sign-up-query";
 export { leaveForProvider, LeaveForProviderContext, useLeaveForProvider } from "./leave-for-provider";
 export type { LeaveForProvider } from "./leave-for-provider";
 export {
+  libraryReads,
+  mockEmptyLibrary,
+  mockFilledLibrary,
+  releaseHeldLibraryRequests,
+} from "./library-mock-scenarios";
+export type { LibraryMock, LibraryMockAnswer } from "./library-mock-scenarios";
+export { libraryQueryOptions } from "./library-query";
+export type { LibraryResponseDto } from "./library-query";
+export {
   applyAccountMock,
+  applyLibraryMock,
   applyMockScenario,
   resetMockScenarios,
   sentAccountRequests,
@@ -60,3 +70,4 @@ export { isSessionLostError, markSessionStale, SessionState, sessionQueryOptions
 export type { SessionResponseDto } from "./session-query";
 export { askSignInMethodsAgain, signInMethodsQueryOptions } from "./sign-in-methods-query";
 export type { SignInMethodsResponseDto } from "./sign-in-methods-query";
+export { dropUserData, userDataKey } from "./user-data";

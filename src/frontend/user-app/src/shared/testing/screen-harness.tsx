@@ -30,6 +30,7 @@ const appPaths = [
   "/reset-password",
   "/verify-email",
   "/account",
+  "/library",
 ] as const;
 
 /**
@@ -123,3 +124,12 @@ export const expectRetryStaysInPlace = async (retry: Locator, checking: string):
   expect({ top: topOfRetry(), traceText: traceLine.element().textContent }).toEqual(atRest);
   expect(status.element().contains(traceLine.element())).toBe(false);
 };
+
+/**
+ * For component tests only. Waits as long as something that must not happen would take, before a test looks for it: a
+ * request that should not be sent reaches the mock worker in that time, and an answer that should not be shown
+ * reaches the page.
+ *
+ * @returns A promise that settles after that time.
+ */
+export const waitForArrival = () => new Promise<void>((resolve) => void setTimeout(resolve, 100));

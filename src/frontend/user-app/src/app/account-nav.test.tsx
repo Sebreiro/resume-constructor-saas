@@ -24,11 +24,11 @@ const languageSelect = "the language select";
 const controlsOf = {
   en: {
     "signed-out": [productName, "Sign in", "Sign up", languageSelect],
-    "signed-in": [productName, "Account", "Sign out", languageSelect],
+    "signed-in": [productName, "Library", "Account", "Sign out", languageSelect],
   },
   es: {
     "signed-out": [productName, "Iniciar sesión", "Crear cuenta", languageSelect],
-    "signed-in": [productName, "Cuenta", "Cerrar sesión", languageSelect],
+    "signed-in": [productName, "Biblioteca", "Cuenta", "Cerrar sesión", languageSelect],
   },
 } as const;
 
@@ -117,9 +117,10 @@ test("a visitor sees 'Sign in' and 'Sign up' inside a navigation element, before
   expect(banner.getByRole("combobox", { name: "Language", exact: true }).element().closest("nav")).toBeNull();
 });
 
-test("a signed-in user sees 'Account' and 'Sign out'", async () => {
+test("a signed-in user sees 'Library', 'Account' and 'Sign out'", async () => {
   await openHeader("/", "signed-in");
 
+  await expect.element(nav.getByRole("link", { name: "Library", exact: true })).toHaveAttribute("href", "/library");
   await expect.element(nav.getByRole("link", { name: "Account", exact: true })).toHaveAttribute("href", "/account");
   const signOut = nav.getByRole("button", { name: "Sign out", exact: true });
   await expect.element(signOut).toBeVisible();
@@ -186,8 +187,17 @@ test.for([
     session: "signed-out",
     links: [plain(productName), plain("Sign in"), plain("Sign up")],
   },
-  { address: "/account", session: "signed-in", links: [plain(productName), current("Account")] },
-  { address: "/terms", session: "signed-in", links: [plain(productName), plain("Account")] },
+  {
+    address: "/library",
+    session: "signed-in",
+    links: [plain(productName), current("Library"), plain("Account")],
+  },
+  {
+    address: "/account",
+    session: "signed-in",
+    links: [plain(productName), plain("Library"), current("Account")],
+  },
+  { address: "/terms", session: "signed-in", links: [plain(productName), plain("Library"), plain("Account")] },
 ] as const)(
   "on $address the link of the open page has aria-current=page and is underlined, and the others are not",
   async ({ address, session, links }) => {
@@ -215,7 +225,7 @@ test("a link of the header is underlined under the pointer", async () => {
   expect(headerLinks().map(([, , decoration]) => decoration)).toEqual(["none", "none", "none"]);
 });
 
-test("after sign-in on the sign-in page the header shows 'Account' and 'Sign out' without a reload", async () => {
+test("after sign-in on the sign-in page the header shows the items of a user without a reload", async () => {
   await openHeader("/sign-in");
   await expect.element(nav.getByRole("link", { name: "Sign up", exact: true })).toBeVisible();
   const address = window.location.href;
@@ -262,7 +272,8 @@ test.for((["en", "es"] as const).flatMap((language) => bothSessions.map((session
     expect(nameBox.height).toBeLessThan(40);
     expect(groupBox.top - nameBox.bottom).toBeCloseTo(8, 1);
     expect([nameBox.left, groupBox.left]).toEqual([24, 24]);
-    expect(itemBoxes.map((box) => box.height)).toEqual([40, 40]);
+    expect(itemBoxes).toHaveLength(controlsOf[language][session].length - 2);
+    expect(itemBoxes.map((box) => box.height)).toEqual(itemBoxes.map(() => 40));
     expect(Math.max(...rightEdges)).toBeLessThanOrEqual(320 - 24);
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
   },

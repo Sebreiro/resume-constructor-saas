@@ -1,0 +1,184 @@
+import { queryOptions, useQuery } from "@tanstack/react-query";
+import { useEffect, useId, useRef } from "react";
+import type { ReactNode } from "react";
+import { libraryQueryOptions, sessionQueryOptions } from "@/api";
+import type { LibraryResponseDto } from "@/api";
+import { loadFormattedTextEditor } from "@/shared/formatted-text";
+import { useKeptFailure } from "@/shared/forms";
+import { useTranslation } from "@/shared/i18n";
+import { PageTitle, focusPageTitle } from "@/shared/ui";
+import { LibraryLoad } from "./library-load";
+import type { LibraryLoadProps } from "./library-load";
+import styles from "./library-screen.module.css";
+
+/**
+ * The props of {@link LibraryPart}.
+ */
+interface LibraryPartProps {
+  /** The level of the heading: 2 for a part of the page, 3 for a part inside another one. */
+  readonly level: 2 | 3;
+
+  /** The text of the heading, which names the part. */
+  readonly heading: string;
+
+  /** The text that stands under the heading while the part has nothing to show; nothing when the part has something. */
+  readonly empty: string | undefined;
+
+  /** What stands under the heading and the text. */
+  readonly children?: ReactNode;
+}
+
+/**
+ * The props of {@link LibraryParts}.
+ */
+interface LibraryPartsProps {
+  /** The library of the signed-in user. */
+  readonly library: LibraryResponseDto;
+}
+
+/**
+ * One part of the library page: a section named by its heading, with the text of an empty part 16 px under it.
+ *
+ * @param props - The level and the text of the heading, the text of an empty part, and what the part holds.
+ * @returns The section.
+ */
+const LibraryPart = ({ level, heading, empty, children }: LibraryPartProps) => {
+  const headingId = useId();
+  const Heading = level === 2 ? "h2" : "h3";
+
+  return (
+    <section className={styles["part"]} aria-labelledby={headingId}>
+      <Heading id={headingId} className={styles["heading"]}>
+        {heading}
+      </Heading>
+      {empty === undefined ? null : <p className={styles["empty"]}>{empty}</p>}
+      {children}
+    </section>
+  );
+};
+
+/**
+ * The parts of a library that was loaded: the profile with the contacts inside it, and the work experience. Each part
+ * with nothing in it says so under its heading.
+ *
+ * @param props - The library.
+ * @returns The two parts.
+ */
+const LibraryParts = ({ library }: LibraryPartsProps) => {
+  const { t } = useTranslation("library");
+  const hasProfile = library.profile !== undefined && library.profile !== null;
+
+  return (
+    <>
+      <LibraryPart level={2} heading={t("profile.heading")} empty={hasProfile ? undefined : t("profile.empty")}>
+        <LibraryPart
+          level={3}
+          heading={t("contacts.heading")}
+          empty={library.contacts.length > 0 ? undefined : t("contacts.empty")}
+        />
+      </LibraryPart>
+      <LibraryPart
+        level={2}
+        heading={t("work.heading")}
+        empty={library.jobs.length > 0 ? undefined : t("work.empty")}
+      />
+    </>
+  );
+};
+
+/**
+ * The load of the code of the editor, as a query, so a failed load is a failure of the page like any other one and is
+ * tried again in the same way. The code holds nothing of a user and stays loaded.
+ */
+const editorQueryOptions = queryOptions({
+  queryKey: ["formatted-text-editor"],
+  queryFn: async () => {
+    await loadFormattedTextEditor();
+    return true;
+  },
+  staleTime: Infinity,
+  retry: false,
+});
+
+/**
+ * What {@link useLibraryLoad} gives the page.
+ */
+interface LibraryLoadState {
+  /** The library, once everything the page waits for is there and while its last read went well. */
+  readonly library: LibraryResponseDto | undefined;
+
+  /** What the load block gets; nothing when a visitor has the page open, for whom nothing is loaded. */
+  readonly load: LibraryLoadProps | undefined;
+}
+
+/**
+ * Loads what the library page needs: the session, and for a signed-in answer the library together with the code of
+ * the editor, so a form opens without a wait. The library is asked only when the session answer says signed in, so a
+ * visitor never triggers a request for one. Everything counts as one load, with one failure: the failure stays while
+ * it is asked again, through a wait for the session and the one for the library after it. A library whose last read
+ * failed is not given out, because its rows may be old.
+ *
+ * "Try again" asks only what failed. When everything is there after it, keyboard focus goes to the title of the page,
+ * because the button has left; a first load moves no focus.
+ *
+ * @returns The library and what the load block gets.
+ */
+const useLibraryLoad = (): LibraryLoadState => {
+  const session = useQuery(sessionQueryOptions());
+  const isSignedIn = session.data?.state === "SignedIn";
+  const library = useQuery({ ...libraryQueryOptions(), enabled: isSignedIn });
+  const editor = useQuery({ ...editorQueryOptions, enabled: isSignedIn });
+  const waitsForTitleRef = useRef(false);
+
+  const requests = isSignedIn ? [library, editor] : [session];
+  const isAsking = requests.some(({ fetchStatus }) => fetchStatus !== "idle");
+  const failure = useKeptFailure(requests.find(({ error }) => error !== null)?.error ?? null, isAsking);
+  const shown = isSignedIn && library.isSuccess && editor.isSuccess ? library.data : undefined;
+  const isShown = shown !== undefined;
+
+  useEffect(() => {
+    if (isShown && waitsForTitleRef.current) {
+      waitsForTitleRef.current = false;
+      focusPageTitle();
+    }
+  }, [isShown]);
+
+  const onTryAgain = (): void => {
+    if (isAsking) {
+      return;
+    }
+    waitsForTitleRef.current = true;
+    requests.filter(({ isError }) => isError).forEach(({ refetch }) => void refetch({ cancelRefetch: false }));
+  };
+
+  const failedTimes = [session, library, editor].reduce((sum, { errorUpdateCount }) => sum + errorUpdateCount, 0);
+
+  return {
+    library: shown,
+    load: session.data?.state === "SignedOut" ? undefined : { failure, failedTimes, isAsking, onTryAgain },
+  };
+};
+
+/**
+ * The library page at `/library`: its title, one sentence that says how the page works, and under them the parts of
+ * the library of the signed-in user. Until the library is there, and after a load that failed, {@link LibraryLoad}
+ * stands in the place of the parts: an empty part always means that the library is empty. With a signed-out answer
+ * the page shows the title and the sentence only, and the guard of the route moves a visitor to the sign-in page.
+ *
+ * The parts are keyed by the id of the library, so another library never gets what a part of the last one holds.
+ *
+ * @returns The section with the title, the sentence, and the parts or the load block.
+ */
+export const LibraryScreen = () => {
+  const { t } = useTranslation("library");
+  const { library, load } = useLibraryLoad();
+
+  return (
+    <section>
+      <PageTitle>{t("page.title")}</PageTitle>
+      <p className={styles["sentence"]}>{t("page.sentence")}</p>
+      {library === undefined ? null : <LibraryParts key={library.libraryId} library={library} />}
+      {library !== undefined || load === undefined ? null : <LibraryLoad {...load} />}
+    </section>
+  );
+};

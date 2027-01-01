@@ -11,10 +11,12 @@ import {
   VerifyEmailScreen,
 } from "@/features/account";
 import { PrivacyScreen, TermsScreen } from "@/features/legal";
+import { LibraryScreen } from "@/features/library";
 import { StartScreen } from "@/features/start";
 import { ErrorScreen, NotFoundScreen } from "./fallback-screens";
 import { RootLayout } from "./root-layout";
 import { RequireSession, VisitorOnly } from "./session-guards";
+import { usePageOfAccount } from "./user-data-rule";
 
 /**
  * The search value of a page that shows the result of a trip to Google: the account page has this one value, and
@@ -129,11 +131,14 @@ const SignInPage = () => {
  * value, the page moves to `/account` without the value. The move replaces the entry in the browser's history, so
  * a reload and "Back" do not show the text again, and it changes no path, so it moves no focus.
  *
+ * The screen has the number of `usePageOfAccount` as its key, so another account gets a page of its own.
+ *
  * @returns The guard around the account screen.
  */
 const AccountPage = () => {
   const { google } = accountRouteApi.useSearch();
   const navigate = accountRouteApi.useNavigate();
+  const pageOfAccount = usePageOfAccount();
 
   const removeGoogle = (): void => {
     void navigate({ to: "/account", search: {}, replace: true });
@@ -141,7 +146,24 @@ const AccountPage = () => {
 
   return (
     <RequireSession>
-      <AccountScreen google={google} onGoogleRead={removeGoogle} />
+      <AccountScreen key={pageOfAccount} google={google} onGoogleRead={removeGoogle} />
+    </RequireSession>
+  );
+};
+
+/**
+ * The library page inside the guard for a session: a visitor is sent to `/sign-in`, by a move that carries the path of
+ * the page as the return address. The screen has the number of `usePageOfAccount` as its key, so another account gets
+ * a page of its own.
+ *
+ * @returns The guard around the library screen.
+ */
+const LibraryPage = () => {
+  const pageOfAccount = usePageOfAccount();
+
+  return (
+    <RequireSession>
+      <LibraryScreen key={pageOfAccount} />
     </RequireSession>
   );
 };
@@ -212,6 +234,12 @@ const accountRoute = createRoute({
   component: AccountPage,
 });
 
+const libraryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library",
+  component: LibraryPage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   termsRoute,
@@ -223,6 +251,7 @@ const routeTree = rootRoute.addChildren([
   resetPasswordRoute,
   verifyEmailRoute,
   accountRoute,
+  libraryRoute,
 ]);
 
 /**
@@ -232,10 +261,10 @@ const routeTree = rootRoute.addChildren([
  * `legal` feature. Seven routes render the pages of the `account` feature: `/sign-up` (`SignUpScreen`),
  * `/sign-up/google` (`GoogleSignUpScreen`), `/sign-in` (`SignInScreen`), `/forgot-password`
  * (`ForgotPasswordScreen`), `/reset-password` (`ResetPasswordScreen`), `/verify-email` (`VerifyEmailScreen`) and
- * `/account` (`AccountScreen`).
+ * `/account` (`AccountScreen`). The `/library` route renders `LibraryScreen` of the `library` feature.
  *
- * Four routes render their screen inside a guard of `session-guards.tsx`, and both guards read the app's one
- * session query. `/account` is inside `RequireSession`: a visitor is sent to `/sign-in`. `/sign-up`,
+ * Five routes render their screen inside a guard of `session-guards.tsx`, and both guards read the app's one
+ * session query. `/account` and `/library` are inside `RequireSession`: a visitor is sent to `/sign-in`. `/sign-up`,
  * `/sign-up/google` and `/sign-in` are inside `VisitorOnly`: they show at once, and a signed-in user is sent on,
  * from `/sign-up` and from `/sign-up/google` to `/account` and from `/sign-in` to its return address. Every other
  * page is shown to a visitor and to a signed-in user alike. `/sign-up/google` is the consent page of a Google
