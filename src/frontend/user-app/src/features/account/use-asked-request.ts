@@ -8,7 +8,7 @@ import { useProblemProps } from "./use-form-request";
 
 /**
  * What a status block knows of a request that a page or a section asks on its own, with no press of the user: the
- * session of the account page, and the ways in of its section.
+ * session of the account page, the ways in of its section, and the pending sign-up of the consent page.
  */
 export interface AskedRequest {
   /**
@@ -26,7 +26,7 @@ export interface AskedRequest {
 /**
  * The key of the text a status block shows while its request runs, in the `account` translation files.
  */
-export type CheckingKey = "account.checking" | "waysIn.checking";
+export type CheckingKey = "account.checking" | "waysIn.checking" | "googleSignUp.checking";
 
 /**
  * Keeps the error of a query while the query asks again. A query that failed with no answer loses its error as
