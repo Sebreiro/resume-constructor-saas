@@ -1,0 +1,112 @@
+using System;
+using System.Linq;
+using System.Net.Http;
+using System.Net.Http.Json;
+using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using ResumeConstructor.Core.API.Abstractions;
+using ResumeConstructor.Core.DAL.Persistence;
+using Shouldly;
+using Xunit;
+using StoredAccount = ResumeConstructor.Core.DAL.Accounts.Account;
+
+namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
+
+/// <summary>The calls of the library routes that several test classes make, as the app makes them.</summary>
+internal static class LibraryCalls
+{
+    /// <summary>Makes an account with a verified address and signs the client in to it.</summary>
+    /// <param name="factory">The host under test: the factory itself, or a host derived from it.</param>
+    /// <param name="client">A client of the same host, which keeps cookies.</param>
+    /// <param name="email">The e-mail address of the new account.</param>
+    /// <returns>A task whose result is the id of the account, which is the id of its library.</returns>
+    internal static async Task<Guid> SignInNewAsync(
+            WebApplicationFactory<Program> factory,
+            HttpClient client,
+            string email)
+    {
+        Guid accountId = await TestAccounts.CreateVerifiedAsync(factory: factory, client: client, email: email);
+        await TestAccounts.SignInAsync(client: client, email: email);
+        return accountId;
+    }
+
+    /// <summary>Removes an account behind the back of its sessions, with everything it owns.</summary>
+    /// <param name="factory">The host under test: the factory itself, or a host derived from it.</param>
+    /// <param name="accountId">The id of the account.</param>
+    /// <returns>A task that completes when the account is gone.</returns>
+    internal static async Task RemoveAccountAsync(WebApplicationFactory<Program> factory, Guid accountId)
+    {
+        IDbContextFactory<ResumeDbContext> contexts =
+                factory.Services.GetRequiredService<IDbContextFactory<ResumeDbContext>>();
+        await using ResumeDbContext context = await contexts.CreateDbContextAsync(
+                cancellationToken: TestContext.Current.CancellationToken);
+        int removed = await context.Set<StoredAccount>()
+                .Where(predicate: account => account.Id == accountId)
+                .ExecuteDeleteAsync(cancellationToken: TestContext.Current.CancellationToken);
+        removed.ShouldBe(expected: 1);
+    }
+
+    /// <summary>Makes the body of a save of a profile. A value that is nothing is left out.</summary>
+    /// <param name="libraryId">The id of the library.</param>
+    /// <param name="fullName">The full name.</param>
+    /// <param name="location">The location.</param>
+    /// <param name="version">The version the user saw.</param>
+    /// <returns>The body.</returns>
+    internal static JsonObject ProfileBody(
+            Guid libraryId,
+            string? fullName = "Ada Example",
+            string? location = null,
+            int? version = null)
+    {
+        var body = new JsonObject { ["libraryId"] = libraryId };
+        AddUnlessNull(body: body, name: "fullName", value: fullName);
+        AddUnlessNull(body: body, name: "location", value: location);
+        AddUnlessNull(body: body, name: "version", value: version);
+        return body;
+    }
+
+    /// <summary>Saves a profile.</summary>
+    /// <param name="client">A client of the host.</param>
+    /// <param name="body">The body, such as the one of <see cref="ProfileBody"/>.</param>
+    /// <returns>A task whose result is the answer.</returns>
+    internal static async Task<LibraryAnswer> PutProfileAsync(HttpClient client, JsonObject body)
+    {
+        using var content = JsonContent.Create(inputValue: body);
+        return await PutProfileAsync(client: client, content: content);
+    }
+
+    /// <summary>Sends any content to the route that saves a profile.</summary>
+    /// <param name="client">A client of the host.</param>
+    /// <param name="content">The content, which the caller disposes.</param>
+    /// <returns>A task whose result is the answer.</returns>
+    internal static async Task<LibraryAnswer> PutProfileAsync(HttpClient client, HttpContent content)
+    {
+        using HttpResponseMessage response = await client.PutAsync(
+                requestUri: ApiRoutes.LibraryProfile,
+                content: content,
+                cancellationToken: TestContext.Current.CancellationToken);
+        return await LibraryAnswer.ReadAsync(response: response);
+    }
+
+    /// <summary>Reads the library of the session of a client.</summary>
+    /// <param name="client">A client of the host.</param>
+    /// <returns>A task whose result is the answer.</returns>
+    internal static async Task<LibraryAnswer> GetLibraryAsync(HttpClient client)
+    {
+        using HttpResponseMessage response = await client.GetAsync(
+                requestUri: ApiRoutes.Library,
+                cancellationToken: TestContext.Current.CancellationToken);
+        return await LibraryAnswer.ReadAsync(response: response);
+    }
+
+    private static void AddUnlessNull(JsonObject body, string name, JsonNode? value)
+    {
+        if (value is not null)
+        {
+            body.Add(propertyName: name, value: value);
+        }
+    }
+}

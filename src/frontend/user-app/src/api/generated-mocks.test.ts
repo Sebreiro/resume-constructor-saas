@@ -2,9 +2,12 @@ import { faker } from "@faker-js/faker";
 import { expect, test } from "vitest";
 import type { ZodMiniType } from "zod/mini";
 import * as accountMocks from "./generated/mocks/account/account.msw";
+import * as libraryMocks from "./generated/mocks/library/library.faker";
 import * as serviceStatusMocks from "./generated/mocks/service-status/service-status.faker";
 import { GooglePendingSignUpResponseDto } from "./generated/model/google-pending-sign-up-response-dto.zod";
 import { GoogleStartResponseDto } from "./generated/model/google-start-response-dto.zod";
+import { LibraryResponseDto } from "./generated/model/library-response-dto.zod";
+import { ProfileResponseDto } from "./generated/model/profile-response-dto.zod";
 import { ServiceStatusResponseDto } from "./generated/model/service-status-response-dto.zod";
 import { SessionResponseDto } from "./generated/model/session-response-dto.zod";
 import { SignInMethodsResponseDto } from "./generated/model/sign-in-methods-response-dto.zod";
@@ -13,13 +16,19 @@ const seeds = [1, 2, 3, 17, 42, 1000, 65_535];
 
 const schemaOfMock: Readonly<Record<string, ZodMiniType>> = {
   getGetGooglePendingSignUpResponseMock: GooglePendingSignUpResponseDto,
+  getGetLibraryResponseMock: LibraryResponseDto,
   getGetServiceStatusResponseMock: ServiceStatusResponseDto,
   getGetSessionResponseMock: SessionResponseDto,
   getGetSignInMethodsResponseMock: SignInMethodsResponseDto,
   getGoogleStartResponseMock: GoogleStartResponseDto,
+  getSaveProfileResponseMock: ProfileResponseDto,
 };
 
-const mockModules: readonly Readonly<Record<string, () => unknown>>[] = [accountMocks, serviceStatusMocks];
+const mockModules: readonly Readonly<Record<string, () => unknown>>[] = [
+  accountMocks,
+  libraryMocks,
+  serviceStatusMocks,
+];
 
 const mockFactories = mockModules
   .flatMap((mockModule) => Object.entries(mockModule))

@@ -154,9 +154,8 @@ the stored data, as one of the queue is: it ends the pass with the warning, and 
 parked. The row stays taken, and a later pass gives it back after `Mail:TakeTimeout`, as it does for every
 taker that did not finish; the count of the take stays, as it does there.
 
-The use cases of the library change what an account wrote about itself. `LibraryRegistration.AddLibrary` registers
-them. `AddApplication` does not call it yet: a host checks its services when it is built, and nothing implements
-`ILibraryStore` so far.
+The use cases of the library change what an account wrote about itself. `AddApplication` registers
+them through `LibraryRegistration.AddLibrary`. They reach the stored library through the port `ILibraryStore` alone.
 
 Each use case is given the id of the account by its caller, as the first argument. Its checks run in this order, and
 the first that fails ends it with nothing stored:

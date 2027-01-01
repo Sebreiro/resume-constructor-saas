@@ -75,6 +75,10 @@ away, because it still holds the record of the lost change.
 The owner is always an argument. No service answers who the current user is.
 
 - **An endpoint** reads the account id from the session and gives it to the use case.
+- **A route that changes user data** stands in the group with the limit of changes, `LibraryChangeLimit`, which counts
+  by the account of the session. Each change leaves a record that is kept, so without the limit one account could fill
+  the database. In `LibraryEndpoints` the group is made in one place, and a new route of the library is added there.
+- **An answer with user data** carries `Cache-Control: no-store`. The group of the library routes sets it.
 - **A use case** takes the account id as an argument and gives it to the port.
 - **A port** of `DAL.Abstractions` that touches user data takes the account id as an argument. That the three carry it
   is a review item.
@@ -87,7 +91,8 @@ The owner is always an argument. No service answers who the current user is.
 Load rows, change them and save them through the context. A bulk write on a table of user data gets no exemption.
 
 A query that finds nothing says only that this account has no such item. Answer it as an item that does not exist,
-and never say that it belongs to somebody else.
+and never say that it belongs to somebody else. The two answers are the same but for the `traceId`; `WrongUserTests`
+compare them.
 
 ## In a test
 
@@ -95,6 +100,10 @@ and never say that it belongs to somebody else.
 - A test that looks at the rows of every owner takes a context from the plain factory and calls
   `IgnoreQueryFilters()`. That lifts the filter `deleted` too. `IgnoreQueryFilters([OwnerFilter.Name])` lifts only
   the one on the owner. Both are allowed in test projects only.
+- A test that proves that a call changed nothing reads `StoredLibraryRows` of the account before and after it. It holds
+  every column of every owned table, and fails when the model has an owned table that it does not read.
+- A route that names a library or an item gets a case in `WrongUserTests`: another user calls it, both users have a full
+  library, the answer is the one for something that does not exist, and no row of either changes.
 - A test that needs a stored library fills it with `LibraryFiller`, which goes through the library port, so every change
   has its record. A test that saves rows of a library through a context of its own adds or reads the counter and names an
   action with `BeginChange`, as the store does.

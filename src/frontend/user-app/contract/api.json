@@ -826,10 +826,183 @@
           }
         }
       }
+    },
+    "/api/library": {
+      "get": {
+        "tags": ["library"],
+        "operationId": "getLibrary",
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LibraryResponseDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library/profile": {
+      "put": {
+        "tags": ["library"],
+        "operationId": "saveProfile",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveProfileRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "BulletResponseDto": {
+        "required": ["id", "version", "runs"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TextRunResponseDto"
+            }
+          }
+        }
+      },
+      "ContactResponseDto": {
+        "required": ["id", "version", "type", "value"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "type": {
+            "$ref": "#/components/schemas/ContactType"
+          },
+          "value": {
+            "type": "string"
+          },
+          "label": {
+            "type": ["null", "string"]
+          }
+        }
+      },
+      "ContactType": {
+        "enum": ["Email", "Phone", "LinkedIn", "GitHub", "Website", "Other"],
+        "type": "string"
+      },
       "FieldErrorCode": {
         "enum": ["Required", "InvalidEmail", "TooShort", "TooLong", "Invalid"],
         "type": "string"
@@ -915,6 +1088,64 @@
         "properties": {
           "address": {
             "type": "string"
+          }
+        }
+      },
+      "JobResponseDto": {
+        "required": ["id", "version", "company", "roles"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "company": {
+            "type": "string"
+          },
+          "description": {
+            "type": ["null", "string"]
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleResponseDto"
+            }
+          }
+        }
+      },
+      "LibraryResponseDto": {
+        "required": ["libraryId", "contacts", "jobs"],
+        "type": "object",
+        "properties": {
+          "libraryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "profile": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ProfileResponseDto"
+              }
+            ]
+          },
+          "contacts": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ContactResponseDto"
+            }
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/JobResponseDto"
+            }
           }
         }
       },
@@ -1007,6 +1238,22 @@
           }
         }
       },
+      "ProfileResponseDto": {
+        "required": ["version", "fullName"],
+        "type": "object",
+        "properties": {
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "location": {
+            "type": ["null", "string"]
+          }
+        }
+      },
       "ResendVerificationRequestDto": {
         "required": ["email"],
         "type": "object",
@@ -1028,6 +1275,58 @@
           },
           "newPassword": {
             "type": "string"
+          }
+        }
+      },
+      "RoleResponseDto": {
+        "required": ["id", "version", "title", "start", "bullets"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "title": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "end": {
+            "type": ["null", "string"]
+          },
+          "location": {
+            "type": ["null", "string"]
+          },
+          "bullets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BulletResponseDto"
+            }
+          }
+        }
+      },
+      "SaveProfileRequestDto": {
+        "required": ["libraryId"],
+        "type": "object",
+        "properties": {
+          "libraryId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": ["null", "string"]
+          },
+          "location": {
+            "type": ["null", "string"]
+          },
+          "version": {
+            "type": ["null", "integer"],
+            "format": "int32"
           }
         }
       },
@@ -1129,6 +1428,21 @@
           }
         }
       },
+      "TextRunResponseDto": {
+        "required": ["text", "bold"],
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string"
+          },
+          "bold": {
+            "type": "boolean"
+          },
+          "link": {
+            "type": ["null", "string"]
+          }
+        }
+      },
       "VerifyEmailRequestDto": {
         "required": ["accountId", "token"],
         "type": "object",
@@ -1149,6 +1463,9 @@
     },
     {
       "name": "account"
+    },
+    {
+      "name": "library"
     }
   ]
 }
