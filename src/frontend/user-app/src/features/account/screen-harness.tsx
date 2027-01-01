@@ -19,6 +19,7 @@ const appPaths = [
   "/terms",
   "/privacy",
   "/sign-up",
+  "/sign-up/google",
   "/sign-in",
   "/forgot-password",
   "/reset-password",

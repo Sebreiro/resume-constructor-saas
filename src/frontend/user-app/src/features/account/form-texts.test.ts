@@ -18,7 +18,15 @@ import type { AccountField, AccountPage } from "./form-texts";
 
 const fields = ["email", "password", "newPassword", "acceptsDocuments"] as const satisfies readonly AccountField[];
 
-const pages = ["signUp", "signIn", "forgot", "reset", "verify", "account"] as const satisfies readonly AccountPage[];
+const pages = [
+  "signUp",
+  "signIn",
+  "forgot",
+  "reset",
+  "verify",
+  "account",
+  "googleSignUp",
+] as const satisfies readonly AccountPage[];
 
 const generalFieldKey = "fieldError.unknown";
 
@@ -65,8 +73,8 @@ const linkKeys: Readonly<Partial<Record<AccountPage, string>>> = {
 const problemCases = pages.flatMap((page) => ProblemCode.options.map((code) => ({ page, code })));
 
 /**
- * The problem codes of the ways to sign in. No form of the app calls a route that answers one of them yet, so none
- * has a text of its own.
+ * The problem codes of the ways to sign in. None has a text of its own: no form of the app calls a route that
+ * answers one of the first three yet, and the consent page of a Google sign-up shows its ended view for the last.
  */
 const signInMethodCodes = [
   "LastSignInMethod",
@@ -144,6 +152,7 @@ test("a failed check of the browser and the same field code of the server give t
     ["signUp", "password", checkNewPassword("short")],
     ["reset", "newPassword", checkNewPassword("a".repeat(200))],
     ["signUp", "acceptsDocuments", checkConsent(false)],
+    ["googleSignUp", "acceptsDocuments", checkConsent(false)],
   ];
 
   for (const [page, field, checkError = { code: laterFieldCode }] of checked) {
@@ -305,6 +314,22 @@ test("a refused request with no field error becomes the failed text with the tra
 
   expect(fieldErrorsOfPage(state, "signIn")).toEqual({ errors: {}, hasOtherField: false });
   expect(toFormProblem(state, "signIn")).toStrictEqual(failedWithLine);
+});
+
+test("the consent page of a Google sign-up has one field, the acceptance, and the texts of the sign-up form", () => {
+  const ownError = { field: "acceptsDocuments", code: "Required" } as const;
+  const state = problemOf("ValidationFailed", [ownError, { field: "email", code: "Required" }]);
+
+  expect(fieldErrorsOfPage(state, "googleSignUp")).toEqual({
+    errors: { acceptsDocuments: { code: "Required" } },
+    hasOtherField: true,
+  });
+  expect(toFormProblem(state, "googleSignUp")).toStrictEqual(failedWithLine);
+  expect(toFormProblem(problemOf("ValidationFailed", [ownError]), "googleSignUp")).toBeUndefined();
+  expect(toFormProblem(problemOf("DocumentsChanged"), "googleSignUp")).toStrictEqual({
+    text: { namespace: "account", key: "problem.documentsChanged" },
+  });
+  expect(problemTextKey("LinkInvalid", "googleSignUp")).toBeUndefined();
 });
 
 test("only a refused request holds field errors", () => {
