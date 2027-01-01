@@ -91,7 +91,7 @@ coverage:
         ref: "ResumeConstructor.Core.IntegrationTests/Google/GoogleSecretLogTests.cs#Callback_AnyRequest_IsLoggedWithItsPathAndWithoutItsQuery"
         status: pass
       - kind: integration
-        ref: "ResumeConstructor.Core.IntegrationTests/Google/GoogleSecretLogTests.cs#SettingsFiles_OfTheHost_HoldNoRuleThatWinsOverTheRequestLineRule"
+        ref: "ResumeConstructor.Core.IntegrationTests/Google/GoogleSecretLogTests.cs#SettingsFiles_OfTheHost_HoldNoRuleOfALogProvider"
         status: pass
     human_judgment: false
   - id: D3
@@ -210,7 +210,7 @@ the phase.
   over the floor (T-03-85). The floor was not widened past the plan to close it: that would need a second
   mechanism that rewrites the rules of every provider, and the plan asks for one rule. The limit is stated in
   the host document and in "For the owner", and a test keeps such a rule out of the settings files.
-- **Two tests beyond the list of the plan.** `SettingsFiles_OfTheHost_HoldNoRuleThatWinsOverTheRequestLineRule`
+- **Two tests beyond the list of the plan.** `SettingsFiles_OfTheHost_HoldNoRuleOfALogProvider`
   is the test of the plan's first flagged assumption. The flow also sends a callback with a code the provider
   never made, so the one warning of the adapter is part of the proof.
 
