@@ -183,7 +183,7 @@ const TestItem = ({ page: libraryPage, part, name }: TestFormProps & { readonly 
  */
 const TestParts = ({ library }: { readonly library: LibraryResponseDto }) => {
   const { text, announce } = useAnnouncement();
-  const libraryPage = useLibraryPage(library, announce);
+  const libraryPage = useLibraryPage(library, { announce, onSavedNotRead: vi.fn() });
   const { focus, library: shown } = libraryPage;
   const headingOf = (place: Omit<LibraryPlace, "spot">) => ({
     id: focus.idOf({ ...place, spot: "heading" }),
@@ -199,7 +199,7 @@ const TestParts = ({ library }: { readonly library: LibraryResponseDto }) => {
     <>
       <AnnouncementRegion text={text} />
       <h2 {...headingOf({ kind: "contact" })}>Contacts</h2>
-      <ul>
+      <ul style={{ overflowWrap: "anywhere" }}>
         {shown.contacts.map(({ id, value }) => (
           <li key={id}>{value}</li>
         ))}
@@ -493,7 +493,8 @@ test.for(
     await setLanguage(language);
     const formElement = page.getByRole("form").element();
     const buttons = [...formElement.querySelectorAll("button")];
-    const topsNow = () => buttons.map((element) => element.getBoundingClientRect().top + window.scrollY);
+    const topOf = (element: Element): number => element.getBoundingClientRect().top;
+    const topsNow = () => buttons.map((element) => topOf(element) - topOf(formElement));
     const before = topsNow();
     await applyLibraryMock({ library: contactAs(5, "W".repeat(200)), calls: { saveProfile: answer } });
 

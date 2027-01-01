@@ -18,6 +18,7 @@ import { useTranslation } from "@/shared/i18n";
 import type { FormMessageProps } from "@/shared/ui";
 import type { ConflictChoice } from "./conflict-block";
 import type { FieldGroupProps } from "./item-values";
+import { useLibraryTexts } from "./library-texts";
 import type { LibraryFocus, LibraryPlace } from "./use-library-focus";
 import { headingNear } from "./use-library-page";
 import type { OpenPart, OpenPartState } from "./use-open-part";
@@ -40,6 +41,9 @@ export interface LibraryPage {
 
   /** Puts a finished text into the announcement region. */
   readonly announce: (text: string) => void;
+
+  /** Says that a change was stored and the library could not be read after it, so the page shows no library. */
+  readonly onSavedNotRead: () => void;
 }
 
 /**
@@ -407,6 +411,38 @@ const readPage = async (queryClient: QueryClient): Promise<LibraryResponseDto | 
 };
 
 /**
+ * Gives the ways a form closes: with no word and focus on a place of the page, with a result that is announced, and
+ * after a change that was stored. When the library was not read after that one, the page itself says so.
+ *
+ * @param options - What the form tells of its kind of item.
+ * @returns The three functions.
+ */
+const useClosings = <Item, Values, Field extends string>(options: ItemSaveOptions<Item, Values, Field>) => {
+  const { page } = options;
+  const { t } = useTranslation("library");
+
+  const leaveFor = (place: LibraryPlace): void => {
+    page.openPart.close();
+    page.focus.moveTo(place);
+  };
+
+  const finish = (item: Item, result: "added" | "saved" | "savedTextKept"): void => {
+    page.announce(t(`announce.${result}`));
+    leaveFor(options.savedPlace(item));
+  };
+
+  const showStored = (change: LibraryChange<Item>, result: "added" | "saved"): void => {
+    if (change.kind === "savedNotRead") {
+      page.onSavedNotRead();
+    } else if (change.library.libraryId === page.library.libraryId) {
+      finish(change.item, result);
+    }
+  };
+
+  return { leaveFor, finish, showStored };
+};
+
+/**
  * Runs the save of a form and acts on how it ended: it closes the form, or keeps it with the stored item of a conflict,
  * or with nothing but "Cancel" when what it belongs to is gone. That "Cancel" reads the library as the page does, and
  * the form leaves in the same step as what is gone. When that read fails, the page shows so in place of the form.
@@ -424,7 +460,9 @@ const useSaveRun = <Item extends { readonly version: number }, Values, Field ext
   const { page, part, fields } = options;
   const { t } = useTranslation("library");
   const queryClient = useQueryClient();
+  const { problemText } = useLibraryTexts();
   const sendWith = useSend(options, latest);
+  const { leaveFor, finish, showStored } = useClosings(options);
   const isOnPage = useIsOnPage();
   const [stage, setStage] = useState<FormStage<Item>>({ name: "open" });
   const isLeaving = stage.name === "leaving";
@@ -432,20 +470,10 @@ const useSaveRun = <Item extends { readonly version: number }, Values, Field ext
   const saved = stage.name === "changed" && !isGone ? stage.saved : undefined;
   const { send, submit, isSending, message } = useFormRequest<Field, never>({
     fields,
-    problemText: () => undefined,
+    problemText,
     progressText: t("form.saving"),
     successText: () => "",
   });
-
-  const leaveFor = (place: LibraryPlace): void => {
-    page.openPart.close();
-    page.focus.moveTo(place);
-  };
-
-  const finish = (item: Item, result: "added" | "saved" | "savedTextKept"): void => {
-    page.announce(t(`announce.${result}`));
-    leaveFor(options.savedPlace(item));
-  };
 
   const start = async (version: number | undefined): Promise<void> => {
     const result = part.spot === "add" && version === undefined ? "added" : "saved";
@@ -461,10 +489,8 @@ const useSaveRun = <Item extends { readonly version: number }, Values, Field ext
       setStage(ending);
     } else if (ending?.name === "same") {
       finish(ending.saved, result);
-    } else if (ending?.name === "stored" && ending.change.kind === "saved") {
-      if (ending.change.library.libraryId === page.library.libraryId) {
-        finish(ending.change.item, result);
-      }
+    } else if (ending?.name === "stored") {
+      showStored(ending.change, result);
     }
   };
 
@@ -554,8 +580,8 @@ const actionsOf = <Item extends { readonly version: number }, Values, Field exte
  *
  * While the save runs every button of the page waits and the fields can be changed. After a save that went well the
  * form stays until the library was read again; then it closes, the page shows what the server stored, the result is
- * announced and focus goes to the place the form names. A field error of the server stands on its field. Every refusal
- * and every failure keeps what was typed.
+ * announced and focus goes to the place the form names. When that read fails, the page says that the change is saved. A
+ * field error of the server stands on its field. Every refusal and every failure keeps what was typed.
  *
  * An item that was changed elsewhere is never written over unseen. The form shows the stored item beside the typed text
  * and two choices, and "Save" waits. "Use the saved text" closes the form. "Save mine over it" sends the typed text
@@ -567,9 +593,10 @@ const actionsOf = <Item extends { readonly version: number }, Values, Field exte
  * can copy it. It says so after a refusal, and as soon as a library was read that holds it no longer. "Save" waits for
  * good, and "Cancel" reads the library before the form leaves. See {@link useSend} for what a refusal means.
  *
- * Every other refusal and every failure shows the text of a failed request with its trace id, and "Save" is the retry.
- * After a failure the change may be stored all the same, so the library is read again behind the form: the user sees a
- * first item before an add is sent twice.
+ * A full list, a full library and too many changes have a text of their own. Every other refusal and every failure
+ * shows the text of a failed request with its trace id. After each of them "Save" is the retry. After a failure the
+ * change may be stored all the same, so the library is read again behind the form: the user sees a first item before an
+ * add is sent twice.
  *
  * When the session or the library that was read belongs to another account, nothing is said and no focus moves: the
  * page drops the form with everything else.

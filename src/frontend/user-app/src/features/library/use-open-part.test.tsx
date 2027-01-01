@@ -80,7 +80,7 @@ const TestForm = ({ page: libraryPage, part, save }: TestFormProps) => {
  */
 const TestPage = ({ save, onMove }: TestPageProps) => {
   const [announced, setAnnounced] = useState("");
-  const libraryPage = useLibraryPage(library, setAnnounced);
+  const libraryPage = useLibraryPage(library, { announce: setAnnounced, onSavedNotRead: vi.fn() });
   const { openPart } = libraryPage;
 
   return (

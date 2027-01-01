@@ -1,12 +1,12 @@
 .block {
   margin-top: 16px;
+  overflow-wrap: anywhere;
 }
 
 .label {
   margin: 0 0 8px;
   color: var(--bright);
   font-weight: 700;
-  overflow-wrap: anywhere;
 }
 
 .buttons {

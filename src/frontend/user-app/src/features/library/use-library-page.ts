@@ -81,10 +81,13 @@ export const headingNear = (before: LibraryResponseDto, now: LibraryResponseDto,
  * told. A question before a delete holds nothing back.
  *
  * @param library - The library that was read last.
- * @param announce - Puts a text into the announcement region.
+ * @param answers - The two functions that take what a change of the library ended with.
  * @returns The page for its parts.
  */
-export const useLibraryPage = (library: LibraryResponseDto, announce: LibraryPage["announce"]): LibraryPage => {
+export const useLibraryPage = (
+  library: LibraryResponseDto,
+  { announce, onSavedNotRead }: Pick<LibraryPage, "announce" | "onSavedNotRead">,
+): LibraryPage => {
   const openPart = useOpenPart();
   const focus = useLibraryFocus();
   const [last, setLast] = useState(library);
@@ -95,5 +98,5 @@ export const useLibraryPage = (library: LibraryResponseDto, announce: LibraryPag
   if (shown !== last) {
     setLast(shown);
   }
-  return { library: shown, isPartGone, openPart, focus, announce };
+  return { library: shown, isPartGone, openPart, focus, announce, onSavedNotRead };
 };
