@@ -186,7 +186,7 @@ Contrast, calculated with the WCAG relative-luminance formula from the token val
 | `--blue` link on `--bg` / on `--surface`; `--blue-hover` link on `--bg` | 5.46 / 5.90 / 6.83 |
 | `--on-blue` on `--blue` / on `--blue-hover` | 5.90 / 7.38 |
 | `--on-chip` on `--chip` / on `--chip-hover` (tonal button) | 10.59 / 9.69 |
-| `--text` on `--line-strong` (a button that waits) | 9.17 |
+| `--text` on `--line-strong` (a button that waits; since 2027-01-01 `--muted` on `--surface-2`, 5.67, see the Phase 3 contract) | 9.17 |
 | `--green` dot on `--bg` | 5.26 |
 | `--line-strong` input border on `--surface` | 1.60 |
 
@@ -441,6 +441,8 @@ Lessons of the Phase 1 review, applied to every request a user starts in this ph
 - The button that started the request gets `aria-disabled="true"`, not `disabled`, so keyboard focus stays on it.
   It shows the existing disabled look of `Button` (`--line-strong` background, `--text`, `not-allowed` cursor),
   and a second press or a second Enter sends nothing. The fields stay editable.
+  (Note of 2027-01-01: the colors of this look are now `--surface-2` and `--muted`, by the Phase 3 contract,
+  "Changes to the Phase 2 contract".)
 - No delay is added to make "Sending…" visible, and there is no spinner.
 
 ### Focus

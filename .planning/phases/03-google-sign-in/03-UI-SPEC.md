@@ -168,10 +168,11 @@ Semantic status colors, as in Phase 2, with one added use of the muted dot:
 
 The state is always said by a text; the dot repeats it and is hidden from assistive technology.
 
-Contrast: this phase adds no new pair of colors. The pairs it uses are in the table of the Phase 2 contract:
+Contrast: this phase adds one pair of colors, `--muted` on `--surface-2` (`#eaedf1`) 5.67, the label of a button that
+waits or is unavailable (changed after the screen review). The other pairs are in the table of the Phase 2 contract:
 `--muted` on `--bg` 6.16 (the word "or", a row name, the sentence under an unavailable button); `--on-chip` on
-`--chip` and on `--chip-hover` 10.59 and 9.69 (the tonal buttons); `--text` on `--line-strong` 9.17 (a button that
-waits or is unavailable); `--on-blue` on `--blue` 5.90. The known limit of the input border (1.60:1) carries over.
+`--chip` and on `--chip-hover` 10.59 and 9.69 (the tonal buttons); `--on-blue` on `--blue` 5.90. The known limit of
+the input border (1.60:1) carries over.
 
 ---
 
@@ -313,7 +314,7 @@ Google is your only way to sign in. Add a password ...    13/400 --muted, 8px un
 | Password, not set | State value row 97; 16 px under it the add-password form: one password field with the label "New password" (row 10), the hint (row 11) and "Show password" (row 19), then "Add a password" (row 101) as the `PrimaryButton`, 24 px under the field's last line. The form is at most 400 px wide | CONTEXT, default |
 | Google, connected | State value row 98; the tonal button "Disconnect Google" (row 103) | CONTEXT |
 | Google, not connected | State value row 99; the tonal button "Connect Google" (row 102) | CONTEXT |
-| The last way in | When the account has one way in, its remove button is shown as unavailable: `aria-disabled="true"`, the existing disabled look of `Button` (`--line-strong` background, `--text`, `not-allowed` cursor). 8 px under it one sentence in label style says why and what to do first (row 104 or 105), and the button is described by it (`aria-describedby`). A press sends nothing. The button stays in the tab order, so the sentence is read when focus reaches it | CONTEXT, default |
+| The last way in | When the account has one way in, its remove button is shown as unavailable: `aria-disabled="true"`, the disabled look of `Button` (`--surface-2` background, `--muted`, `not-allowed` cursor). 8 px under it one sentence in label style says why and what to do first (row 104 or 105), and the button is described by it (`aria-describedby`). A press sends nothing. The button stays in the tab order, so the sentence is read when focus reaches it | CONTEXT, default |
 | Row message | One form message per row, 16 px under the row's control, or under the sentence of an unavailable button. It is a part of the row, not of the form: it stays on the page when the row's control changes, so the result of a change is written into the `status` element that was there before | P2, default |
 | Section, checking | While the first answer about the ways in is not there: 16 px under the heading, one `status` line with the muted dot and row 106. No row, no skeleton | default |
 | Section, request failed | 16 px under the heading: the red dot, the shared text of the kind as an `alert`, the trace id line, and "Try again" (`PrimaryButton`) 16 px under it. No row | P2, default |
@@ -480,6 +481,7 @@ Stated openly, so nothing is changed by accident. Everything else of `02-UI-SPEC
 | The password field sets no guard for a shown password | A password shown as text carries `autoCapitalize="none"`, `autoCorrect="off"` and `spellCheck={false}`. The part is shared, so the fields of Phase 2 gain them too | Review, fix 4 |
 | The muted dot means "a request runs" or "the page checks something" | Also a notice that is neither good nor bad: a cancelled Google sign-in. The notice uses the existing muted tone of `FormMessage`: the tone `progress` of its `status` element, the one of its two tones (`progress`, `success`) that draws the muted dot. If the plan renames or adds a tone, it is a change to the shared part, not a new part | The cancel is the visitor's own choice, not a problem |
 | `Button` sets no rule for the wrapping of its label; the modules of the screens set `white-space: nowrap` on their own classes | Every button label of this phase stays on one line by CSS. The plan may put `white-space: nowrap` into `Button` itself and drop it from the modules; that is a change to the shared part, and the buttons of Phases 1 and 2 follow it | Review, fix 5 |
+| A button that waits or is disabled has a `--line-strong` background and `--text` | `--surface-2` and `--muted`, and the `outlined` variant a `--line` border. It is a change to the shared part, so the buttons of Phases 1 and 2 and the waiting look follow it | Screen review: beside a working tonal button the old look was the heavier of the two, and the two labels had almost the same color |
 | Focus goes to the title when the control that had it leaves | On `/account` it goes to the heading of the section after a change of the ways in | The heading is the nearest name of what changed |
 | "No screen says whether an address has an account" | Rows 86 and 87 say that an account exists, to a person for whom Google states that the address is verified, or who is signed in and has just signed in to that Google account. Every other text keeps the rule | The linking rule (CONTEXT) |
 
