@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expectFocusOn, makeVerifiedAccount, signIn, tabThrough, testPassword } from "./account.ts";
+import { expectFocusOn, makeVerifiedAccount, signIn, signOut, tabThrough, testPassword } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
 import { itemNamed, libraryPath, libraryTexts, openLibrary, partOf, saveForm } from "./library.ts";
 
@@ -123,4 +123,25 @@ test("two tabs that edit one profile never go over each other unseen", async ({ 
     await otherPage.reload();
     await expect(definitionsOf(otherPage)).toHaveText([kept]);
   }
+});
+
+test("a form of one account saves nothing into another one and leaves with its text", async ({ page, context }) => {
+  const laterAddress = await makeVerifiedAccount(page);
+  await openNewLibrary(page);
+  await page.getByRole("button", { name: addText, exact: true }).press("Enter");
+  await expectFocusOn(page, { landmark: "main", role: "textbox", name: fullNameLabel });
+  await page.getByLabel(fullNameLabel, { exact: true }).fill(firstName);
+  const otherPage = await context.newPage();
+  await openLibrary(otherPage);
+  await signOut(otherPage);
+  await signIn(otherPage, laterAddress, testPassword);
+
+  await page.keyboard.press("Enter");
+
+  await expectFocusOn(page, { landmark: "main", role: "heading", name: libraryTexts.title });
+  await expect(page.getByRole("button", { name: addText, exact: true })).toBeVisible();
+  await expect(page.getByRole("main").getByRole("form")).toHaveCount(0);
+  await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
+  await openLibrary(otherPage);
+  await expect(otherPage.getByRole("button", { name: addText, exact: true })).toBeVisible();
 });

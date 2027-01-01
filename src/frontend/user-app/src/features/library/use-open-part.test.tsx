@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 import { expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { mockEmptyLibrary, mockFilledLibrary } from "@/api";
-import type { LibraryChange } from "@/api";
+import type { LibraryChange, LibraryResponseDto } from "@/api";
 import { renderScreen } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
 import { ItemForm, PageButton } from "./item-form";
@@ -33,6 +33,11 @@ const finishFirst = "This text is not saved yet. Save it or press Cancel first."
 const first = { spot: "edit", kind: "contact", id: "first" } as const;
 
 const second = { spot: "edit", kind: "contact", id: "second" } as const;
+
+const library: LibraryResponseDto = {
+  ...mockEmptyLibrary,
+  contacts: [first, second].map(({ id }) => ({ id, version: 1, type: "Email", value: id, label: null })),
+};
 
 /**
  * A form with one field, built as the form of any kind of item is.
@@ -75,7 +80,7 @@ const TestForm = ({ page: libraryPage, part, save }: TestFormProps) => {
  */
 const TestPage = ({ save, onMove }: TestPageProps) => {
   const [announced, setAnnounced] = useState("");
-  const libraryPage = useLibraryPage(mockEmptyLibrary, setAnnounced);
+  const libraryPage = useLibraryPage(library, setAnnounced);
   const { openPart } = libraryPage;
 
   return (
@@ -194,7 +199,7 @@ test("the sentence leaves with the next save, and every button waits while it ru
   await expect.element(form("Form second")).not.toBeInTheDocument();
   expect(onMove).not.toHaveBeenCalled();
 
-  answer({ kind: "saved", item: { version: 2 }, library: mockEmptyLibrary });
+  answer({ kind: "saved", item: { version: 2 }, library });
   await expect.element(button("Edit first")).toHaveFocus();
   await expect.element(page.getByText("Saved.", { exact: true })).toBeVisible();
   await expect.element(button("Edit second")).toHaveAttribute("aria-disabled", "false");
@@ -202,8 +207,8 @@ test("the sentence leaves with the next save, and every button waits while it ru
 });
 
 test("the library of another account after a save is not announced and moves no focus", async () => {
-  const library = { ...mockFilledLibrary, libraryId: "01980000-0000-7000-8000-0000000000ff" };
-  await renderOpen(() => Promise.resolve({ kind: "saved", item: { version: 2 }, library }));
+  const another = { ...mockFilledLibrary, libraryId: "01980000-0000-7000-8000-0000000000ff" };
+  await renderOpen(() => Promise.resolve({ kind: "saved", item: { version: 2 }, library: another }));
   await field.fill("typed");
 
   await button("Save").click();

@@ -48,7 +48,8 @@ interface LibraryPartsProps {
 }
 
 /**
- * One part of the library page: a section named by its heading, with the text of an empty part 16 px under it.
+ * One part of the library page: a section named by its heading, with the text of an empty part 16 px under it. The
+ * heading takes focus after something has left its part, and is no stop of the Tab key.
  *
  * @param props - The level, the id and the text of the heading, the text of an empty part, and what the part holds.
  * @returns The section.
@@ -58,7 +59,7 @@ const LibraryPart = ({ level, headingId, heading, empty, children }: LibraryPart
 
   return (
     <section className={styles["part"]} aria-labelledby={headingId}>
-      <Heading id={headingId} className={styles["heading"]}>
+      <Heading id={headingId} className={styles["heading"]} tabIndex={-1}>
         {heading}
       </Heading>
       {empty === undefined ? null : <p className={styles["empty"]}>{empty}</p>}

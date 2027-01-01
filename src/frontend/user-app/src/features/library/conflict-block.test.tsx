@@ -34,9 +34,9 @@ const [save, cancel, useSaved, saveMine, edit, add] = [
 
 const form = page.getByRole("form");
 
-const message = form.getByRole("alert");
-
 const block = form.getByRole("group", { name: "Saved now", exact: true });
+
+const message = form.getByRole("alert");
 
 const nameField = page.getByLabelText("Full name", { exact: true });
 

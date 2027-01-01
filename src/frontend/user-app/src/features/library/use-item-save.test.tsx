@@ -4,14 +4,14 @@ import type { RefObject } from "react";
 import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
+  useSaveProfile,
+  libraryQueryOptions,
   applyAccountMock,
   applyLibraryMock,
-  libraryQueryOptions,
   libraryReads,
   mockFilledLibrary,
   releaseHeldLibraryRequests,
   sentLibraryRequests,
-  useSaveProfile,
 } from "@/api";
 import type { LibraryResponseDto } from "@/api";
 import { waitForArrival } from "@/shared/testing";
@@ -119,12 +119,30 @@ const TestForm = ({ page: libraryPage, part }: TestFormProps) => {
 };
 
 /**
+ * One form of the test page, or the button that opens it.
+ */
+const TestItem = ({ page: libraryPage, part, name }: TestFormProps & { readonly name: string }) => {
+  const { openPart } = libraryPage;
+  const open = (): void => {
+    openPart.open(part);
+  };
+
+  return openPart.part === part ? (
+    <TestForm page={libraryPage} part={part} />
+  ) : (
+    <PageButton page={libraryPage} place={part} onPress={open}>
+      {name}
+    </PageButton>
+  );
+};
+
+/**
  * A page with a list of contacts and a job, and a button for each form of the test.
  */
 const TestParts = ({ library }: { readonly library: LibraryResponseDto }) => {
   const { text, announce } = useAnnouncement();
   const libraryPage = useLibraryPage(library, announce);
-  const { openPart, focus, library: shown } = libraryPage;
+  const { focus, library: shown } = libraryPage;
   const headingOf = (place: Omit<LibraryPlace, "spot">) => ({
     id: focus.idOf({ ...place, spot: "heading" }),
     tabIndex: -1,
@@ -150,22 +168,9 @@ const TestParts = ({ library }: { readonly library: LibraryResponseDto }) => {
           {company}
         </h3>
       ))}
-      {parts.map(({ part, text: buttonText }) =>
-        openPart.part === part ? (
-          <TestForm key={buttonText} page={libraryPage} part={part} />
-        ) : (
-          <PageButton
-            key={buttonText}
-            page={libraryPage}
-            place={part}
-            onPress={() => {
-              openPart.open(part);
-            }}
-          >
-            {buttonText}
-          </PageButton>
-        ),
-      )}
+      {parts.map(({ part, text: name }) => (
+        <TestItem key={name} page={libraryPage} part={part} name={name} />
+      ))}
     </>
   );
 };
@@ -188,11 +193,11 @@ const TestPage = () => {
   );
 };
 
+const form = page.getByRole("form", { name: "Test form", exact: true });
+
 const button = (name: string) => page.getByRole("button", { name, exact: true });
 
 const [save, cancel] = [button("Save"), button("Cancel")];
-
-const form = page.getByRole("form", { name: "Test form", exact: true });
 
 const message = form.getByRole("alert");
 
@@ -253,7 +258,7 @@ const renderGone = async () => {
 const expectTyped = () => expect.element(field).toHaveValue(editKind.typed);
 
 test("asks the session before it says anything about the item, and keeps the progress text meanwhile", async () => {
-  await renderTypedForm(editKind);
+  const { screen } = await renderTypedForm(editKind);
   await applyAccountMock({ session: "loading" });
   await applyLibraryMock({ calls: { saveProfile: "NotFound" } });
 
@@ -264,6 +269,7 @@ test("asks the session before it says anything about the item, and keeps the pro
   await expect.element(form.getByRole("status")).toHaveTextContent("Saving…");
   await expect.element(message).not.toBeInTheDocument();
   await expect.element(cancel).toHaveAttribute("aria-disabled", "true");
+  await screen.unmount();
 });
 
 test("a gone item cannot be saved", async () => {

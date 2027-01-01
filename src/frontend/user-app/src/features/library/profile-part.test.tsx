@@ -440,18 +440,6 @@ test("a save that is answered with the library of another account drops everythi
   expect([announced(), libraryReads()]).toEqual(["", 3]);
 });
 
-test("drops everything when the library that is read after a 409 is the one of another account", async () => {
-  const { listNow, announced } = await renderTyped("ItemChanged");
-  await applyLibraryMock({ library: anotherLibrary });
-
-  await save.click();
-
-  await expect.poll(listNow).toEqual(["Full name", "Lin Chen"]);
-  await expect.element(form).not.toBeInTheDocument();
-  await expect.element(title).toHaveFocus();
-  expect([announced(), document.body.textContent.includes("Ada")]).toEqual(["", false]);
-});
-
 test.for(["failed", "offline"] as const)(
   "reads the library again behind the form after a save that got no good answer: %s",
   async (answer) => {
@@ -486,13 +474,17 @@ test("keeps the form when neither the save nor the read after it gets an answer"
   await expect.element(form.getByRole("alert")).toBeVisible();
 });
 
-test("drops everything when the library that is read after a failed save is the one of another account", async () => {
-  const { listNow } = await renderTyped("failed");
-  await applyLibraryMock({ library: anotherLibrary });
+test.for(["ItemChanged", "failed"] as const)(
+  "drops everything when the library that is read after a save without success is the one of another account: %s",
+  async (answer) => {
+    const { listNow, announced } = await renderTyped(answer);
+    await applyLibraryMock({ library: anotherLibrary });
 
-  await save.click();
+    await save.click();
 
-  await expect.poll(listNow).toEqual(["Full name", "Lin Chen"]);
-  await expect.element(form).not.toBeInTheDocument();
-  await expect.element(title).toHaveFocus();
-});
+    await expect.poll(listNow).toEqual(["Full name", "Lin Chen"]);
+    await expect.element(form).not.toBeInTheDocument();
+    await expect.element(title).toHaveFocus();
+    expect([announced(), document.body.textContent.includes("Ada")]).toEqual(["", false]);
+  },
+);

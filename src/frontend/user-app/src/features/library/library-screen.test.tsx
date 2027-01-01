@@ -105,6 +105,22 @@ test("stands on the spacing of the page: 8, 32, 16, 24 and 48 pixels", async () 
   expect(gaps.map(Math.round)).toEqual([8, 32, 16, 16, 24, 48]);
 });
 
+test("each heading can take focus, is as wide as its text and is no stop of the Tab key", async () => {
+  const { headingsNow, screen } = await renderLibrary();
+  await expect.poll(headingsNow).toEqual(headings);
+  const found = [...screen.container.querySelectorAll<HTMLElement>("h2, h3")];
+
+  const focused = found.map((heading) => {
+    heading.focus();
+    const range = document.createRange();
+    range.selectNodeContents(heading);
+    const isNarrow = heading.getBoundingClientRect().width - range.getBoundingClientRect().width < 1;
+    return { hasFocus: document.activeElement === heading, tabIndex: heading.tabIndex, isNarrow };
+  });
+
+  expect(focused).toEqual(found.map(() => ({ hasFocus: true, tabIndex: -1, isNarrow: true })));
+});
+
 test("asks once when it opens and again on the next visit, and shows nothing of the first answer", async () => {
   const { router, title, headingsNow, paragraphs } = await renderLibrary();
   await expect.poll(headingsNow).toEqual(headings);
