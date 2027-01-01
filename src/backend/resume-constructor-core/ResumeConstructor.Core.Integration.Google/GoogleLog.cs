@@ -21,6 +21,9 @@ internal static partial class GoogleLog
     /// <summary>The event id of the warning that the token endpoint refused a code.</summary>
     internal const int ExchangeRefusedEventId = 6002;
 
+    /// <summary>The event id of the warning that the load at the start of the host did not end.</summary>
+    internal const int WarmUpFailedEventId = 6003;
+
     /// <summary>
     /// Logs that the discovery document or the keys of the provider could not be loaded, with the type of the
     /// exception and nothing else of it.
@@ -41,6 +44,18 @@ internal static partial class GoogleLog
     internal static void RedeemFailed(ILogger logger, Exception exception)
     {
         RedeemFailed(logger: logger, exceptionType: TypeName(exception: exception));
+    }
+
+    /// <summary>
+    /// Logs that the load of the configuration at the start of the host did not end: it took longer than its
+    /// bound, or it ended in a way the cache does not log. The type of the exception is written and nothing
+    /// else of it.
+    /// </summary>
+    /// <param name="logger">The logger to write to.</param>
+    /// <param name="exception">The exception that ended the load; only its type is written.</param>
+    internal static void WarmUpFailed(ILogger logger, Exception exception)
+    {
+        WarmUpFailed(logger: logger, exceptionType: TypeName(exception: exception));
     }
 
     /// <summary>
@@ -66,6 +81,13 @@ internal static partial class GoogleLog
             Level = LogLevel.Warning,
             Message = "A code of the identity provider could not be redeemed: {ExceptionType}")]
     private static partial void RedeemFailed(ILogger logger, string exceptionType);
+
+    [LoggerMessage(
+            EventId = WarmUpFailedEventId,
+            Level = LogLevel.Warning,
+            Message = "The configuration of the identity provider was not loaded at the start of the host: "
+                    + "{ExceptionType}")]
+    private static partial void WarmUpFailed(ILogger logger, string exceptionType);
 
     private static string TypeName(Exception exception)
     {

@@ -17,7 +17,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Persistence;
 /// started as a child process in the Production environment, from the copy that the build puts beside the tests,
 /// and its settings go into the environment of the child only. The child always gets the settings that have a
 /// default in the Development environment only, except the database path, which each test gives or leaves out:
-/// the public address, the mail adapter, the sender and a catcher folder inside a temp folder of the run.
+/// the public address, the mail adapter, the sender, a catcher folder inside a temp folder of the run, and a
+/// client id and a client secret of the identity provider, which open nothing. So each run ends for the reason
+/// its test names and for no other.
 /// </summary>
 public sealed class HostProcessTests
 {
@@ -75,6 +77,8 @@ public sealed class HostProcessTests
     private const string SenderNameVariable = "Mail__SenderName";
     private const string SenderAddressVariable = "Mail__SenderAddress";
     private const string MailFolderVariable = "MailCatcher__Folder";
+    private const string GoogleClientIdVariable = "Google__ClientId";
+    private const string GoogleClientSecretVariable = "Google__ClientSecret";
 
     private const int ExitBoundSeconds = 60;
 
@@ -113,6 +117,8 @@ public sealed class HostProcessTests
         startInfo.Environment[SenderNameVariable] = "Resume Constructor";
         startInfo.Environment[SenderAddressVariable] = "no-reply@app.test";
         startInfo.Environment[MailFolderVariable] = mailFolder;
+        startInfo.Environment[GoogleClientIdVariable] = "test-client-id";
+        startInfo.Environment[GoogleClientSecretVariable] = "test-client-secret";
     }
 
     private static ProcessStartInfo HostStartInfo()
