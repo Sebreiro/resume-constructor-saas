@@ -385,4 +385,10 @@ Ready: the port answers an address and redeems a code. Notes for later plans:
 
 ## Known Stubs
 
-None. The stand-in method of `RedeemAsync` that Task 2 left is replaced.
+None. The placeholder body of `RedeemAsync` that Task 2 left, which always answered a failed outcome, is replaced.
+
+## Self-Check: PASSED
+
+- The summary, the twelve created files of the plan and the changed files exist in the worktree.
+- The commits `758c2fb`, `e338c6a`, `8972779`, `b140595`, `1204224` and `3caba0b` are ancestors of the branch head.
+- The working tree is clean, and every commit of the plan ends with its trailer.
