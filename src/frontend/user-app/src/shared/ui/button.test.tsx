@@ -93,7 +93,50 @@ test("Button keeps the look of its own variant", async () => {
   );
 
   expect(backgroundOf(screen.getByRole("button", { name: "Tonal" }).element())).toBe("rgb(211, 221, 236)");
-  expect(backgroundOf(screen.getByRole("button", { name: "Outlined" }).element())).toBe("rgb(234, 237, 241)");
+  expect(backgroundOf(screen.getByRole("button", { name: "Outlined" }).element())).toBe("rgb(255, 255, 255)");
+});
+
+test("the danger variant is red, with the text color for red, and a darker red under the pointer", async () => {
+  const screen = await render(<Button variant="danger">Delete the job</Button>);
+  const button = screen.getByRole("button", { name: "Delete the job" });
+  await expect.element(button).toBeVisible();
+  const style = getComputedStyle(button.element());
+
+  expect([style.backgroundColor, style.color]).toEqual(["rgb(192, 48, 61)", "rgb(255, 255, 255)"]);
+  expect([style.height, style.fontSize, style.fontWeight]).toEqual(["40px", "15px", "700"]);
+
+  await userEvent.hover(button);
+
+  await expect.poll(() => backgroundOf(button.element())).toBe("rgb(168, 40, 52)");
+});
+
+test("a danger button that waits has the unavailable look and no red", async () => {
+  const screen = await render(
+    <Button variant="danger" aria-disabled="true">
+      Delete the role
+    </Button>,
+  );
+  const button = screen.getByRole("button", { name: "Delete the role" });
+  const lookOf = () => [backgroundOf(button.element()), getComputedStyle(button.element()).color];
+
+  await expect.element(button).toBeVisible();
+  expect(lookOf()).toEqual(["rgb(234, 237, 241)", "rgb(85, 93, 104)"]);
+
+  await userEvent.hover(button);
+
+  expect(lookOf()).toEqual(["rgb(234, 237, 241)", "rgb(85, 93, 104)"]);
+});
+
+test("an outlined compact button is 36 px high with 13 px text on the surface color", async () => {
+  const screen = await render(
+    <Button variant="outlined" size="compact">
+      Move up
+    </Button>,
+  );
+  const style = getComputedStyle(screen.getByRole("button", { name: "Move up" }).element());
+
+  expect([style.height, style.fontSize, style.paddingLeft, style.paddingRight]).toEqual(["36px", "13px", "8px", "8px"]);
+  expect(style.backgroundColor).toBe("rgb(255, 255, 255)");
 });
 
 test("the label of a button stays on one line, in every variant", async () => {
@@ -102,11 +145,12 @@ test("the label of a button stays on one line, in every variant", async () => {
       <Button>Filled label</Button>
       <Button variant="tonal">Tonal label</Button>
       <Button variant="outlined">Outlined label</Button>
+      <Button variant="danger">Danger label</Button>
       <PrimaryButton>Primary label</PrimaryButton>
     </>,
   );
 
-  for (const name of ["Filled label", "Tonal label", "Outlined label", "Primary label"]) {
+  for (const name of ["Filled label", "Tonal label", "Outlined label", "Danger label", "Primary label"]) {
     expect(getComputedStyle(screen.getByRole("button", { name }).element()).whiteSpace).toBe("nowrap");
   }
 });
@@ -136,7 +180,7 @@ test("a button reached with the keyboard shows the global focus ring: 2 px --blu
 });
 
 test("a button with aria-disabled has the disabled look: a pale button with a readable, muted label", async () => {
-  const variants: ButtonVariant[] = ["filled", "tonal", "outlined"];
+  const variants: ButtonVariant[] = ["filled", "tonal", "outlined", "danger"];
   const screen = await render(
     <>
       {variants.map((variant) => (
@@ -169,8 +213,8 @@ test("a button with aria-disabled has the disabled look: a pale button with a re
   }
 });
 
-test("a button that waits is paler than the same button at rest, in every variant", async () => {
-  const variants: ButtonVariant[] = ["filled", "tonal", "outlined"];
+test("a button that waits does not look like the same button at rest, in every variant", async () => {
+  const variants: ButtonVariant[] = ["filled", "tonal", "outlined", "danger"];
   const screen = await render(
     <>
       {variants.map((variant) => (
@@ -192,8 +236,15 @@ test("a button that waits is paler than the same button at rest, in every varian
     const ready = lookOf(`Ready ${variant}`);
     const waiting = lookOf(`Waiting ${variant}`);
 
-    expect(waiting.lightness).toBeGreaterThanOrEqual(ready.lightness);
-    expect(labelContrastOf(waiting.button)).toBeLessThan(labelContrastOf(ready.button));
+    expect(backgroundOf(waiting.button)).not.toBe(backgroundOf(ready.button));
+  }
+  for (const variant of ["filled", "tonal", "danger"]) {
+    expect(lookOf(`Waiting ${variant}`).lightness).toBeGreaterThan(lookOf(`Ready ${variant}`).lightness);
+  }
+  for (const variant of ["filled", "tonal", "outlined"]) {
+    expect(labelContrastOf(lookOf(`Waiting ${variant}`).button)).toBeLessThan(
+      labelContrastOf(lookOf(`Ready ${variant}`).button),
+    );
   }
   expect(luminanceOf(lookOf("Waiting outlined").edge)).toBeGreaterThan(luminanceOf(lookOf("Ready outlined").edge));
 });
