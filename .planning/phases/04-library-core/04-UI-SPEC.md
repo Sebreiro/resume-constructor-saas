@@ -233,7 +233,7 @@ Work experience                                                          h2
 |------|----------|--------|
 | Order of the page | Title, sentence, Profile, Contacts (inside the profile part), Work experience. Fixed; no tabs and nothing folded away | CONTEXT, default |
 | Card | One for the profile, one for all contacts, one per job. A role and a bullet have no card of their own | default |
-| Text and actions | From a window width of 960 px: two columns, the text (at most 560 px, less when the card is narrower) and, 24 px to its right, an action column of 320 px, its top at the first line of the text. Below 960 px the action row is 8 px under the text. The order in the document is the same: text, then actions | default |
+| Text and actions | From a window width of 960 px: two columns, the text (at most 560 px, less when the card is narrower) and an action column of 320 px at the right edge of the card, at least 24 px from the text, its top at the first line of the text. So the action columns of contacts, roles and bullets stand under one another (made clear after the review of the screens). Below 960 px the action row is 8 px under the text. The order in the document is the same: text, then actions | default |
 | Action row | In this order: "Edit", "Move up", "Move down", "Delete". Always visible, never only under the pointer, because a touch screen has none. Compact outlined buttons, 8 px apart, the row wraps | CONTEXT, default |
 | Move buttons | Not shown while the list has one item. In a longer list every item has both; "Move up" of the first and "Move down" of the last are unavailable (`aria-disabled="true"`, the unavailable look) and stay in the tab order, so focus is never lost when an item reaches an end | CONTEXT, default |
 | "Delete" of a role | Not shown while the job has one role, because a job always has one (CONTEXT). The job has its own "Delete". The profile has no "Delete" | CONTEXT, default |
@@ -374,8 +374,8 @@ out.
 - Pressing "Edit", "Delete", "Move up", "Move down" or an add button elsewhere closes an open question or an unchanged
   form, and does what was pressed.
 - While the open form is changed, such a press does nothing else than this: the message of the open form shows
-  `form.finishFirst` as an `alert`, a new one for each press, focus goes to its "Save", and the message is scrolled into
-  view. Nothing typed is ever lost by pressing another button of the page.
+  `form.finishFirst` as an `alert`, a new one for each press, focus goes to its "Save", and the page is scrolled so that
+  the message and "Save" are both in the window. Nothing typed is ever lost by pressing another button of the page.
 - When the open form shows the two choices of a conflict, `gone.item` or `gone.parent`, the text of its message stays
   and is announced again in place of `form.finishFirst`, and focus goes to "Cancel": "Save" cannot be used there.
 - Pressing "Delete" again while its question is open puts focus back on the question.
@@ -412,6 +412,7 @@ that was pressed works again. An open delete question follows the same rule.
 | Went well | See "After a change went well" and "Where focus goes" | CONTEXT |
 | Went well, and a field was changed while it ran | The form stays open with what the fields hold now, and its message shows `form.changedSince` as a `status`. The page behind it shows the answer, "Save" and "Cancel" work again, focus stays where it is, and nothing is announced beside that message. From now on the form edits the stored item with the version just stored: the form of a new item becomes the form of the item that was made, so a second "Save" never adds it twice. "Cancel" drops only what came after the save. When the values are the same as the ones that were sent, the row above holds. When the library cannot be read after the save, the page says so in place of the list, as after every save, and the later text goes with the form (added after the code review) | CONTEXT |
 | Field errors of the server | On their fields, with the same texts; a number in a text is the server's. `role.title` and the like belong to the fields under "First role". An error for a field the form does not have: `failed` with the trace id line | P2, CONTEXT |
+| The answer is in sight | When a message of a form appears after a request (a failure, a conflict with its two choices, `gone.item`, `gone.parent`, `form.changedSince`), the page scrolls as little as it takes to show it. A conflict is shown whole when the window has the height for it; otherwise its text is shown from its first line. The same holds for the message of a delete question and of a move. Focus does not move for it. A field error needs nothing: focus goes to the field. The button that was pressed may move then, but only after the answer (added after the review of the screens) | default |
 | A failed request | The four kinds show their Phase 1 texts with the trace id line. The button that was pressed works again and is the retry: "Save", or "Save mine over it" while the two choices of a conflict are shown ("Save" stays unavailable then). Nothing typed is lost. "Too many attempts", should a route ever answer it: its Phase 2 text | P1, P2 |
 | Enter while "Save" is unavailable | Sends nothing, like a press on "Save" | default |
 | No room | The code for a full list or library: `problem.full`, with the two limits of the app's constants, written in the number format of the language | CONTEXT |
@@ -496,7 +497,7 @@ The read after "Cancel" of `gone.item` or `gone.parent` is the one exception, se
 | The page is reached by a link or a move of the app | The page title (P2). On a first load: nowhere | P2 |
 | "Try again" went well | The page title | P2 |
 | Another account: the page dropped everything | The page title | CONTEXT |
-| "Edit" or an add button opened a form | Its first field; in the bullet form the editing area, with the cursor at the end of the text | default |
+| "Edit" or an add button opened a form | Its first field; in the bullet form the editing area, with the cursor at the end of the text. The cursor is in the window, also in a text that is higher than the window (added after the review of the screens) | default |
 | **Add, saved**: a contact or a bullet | The add button of that list, which is back in its place: the next step is often another one | default |
 | **Add, saved**: a job or a role | The name of the new job or role (its heading): the next step is under it | default |
 | **Save of an edit**, and the first save of the profile | The "Edit" button of that item | default |
@@ -504,13 +505,13 @@ The read after "Cancel" of `gone.item` or `gone.parent` is the one exception, se
 | **Cancel** after `gone.item` or `gone.parent` | It stays on "Cancel" while the library is read. An answer with the same `libraryId`: the heading of the list, or of the nearest thing around it that is still there. An answer with another one, and a read that fails: the page title | default |
 | "Delete" opened the question | The question itself, so it is read; Tab reaches the red button, then "Keep it". A second Enter does nothing | default |
 | "Keep it" | The "Delete" button of the item; when it has none any more, as after the refusal of the last role, its "Edit" button | default |
-| **Delete, done** | The heading of the list; when that is gone too, the nearest thing around it that is still there. Never another "Delete" | P3, default |
+| **Delete, done** | The heading of the list; when that is gone too, the nearest thing around it that is still there. Never another "Delete". The heading is in the window (added after the review of the screens) | P3, default |
 | **A refused or failed delete** | It stays on the red button, also while that is unavailable | P2, P3 |
 | **Move up, move down** | The pressed button, also when it has become unavailable at the end of the list. The app sets focus again after the move, because moving an element in the page can drop it, and the button is scrolled into view | CONTEXT |
 | A move that was refused or failed | The pressed button. When it is gone: the heading of the list; when that is gone too, the nearest thing around it that is still there | default |
 | The answer of any move, when the user has gone on | Focus moves as above only when it is still on the pressed button or was lost with it. Else it stays where the user put it, such as in a form opened meanwhile | default |
 | **A refused save**: field errors, of the browser or the server | The first field with an error | P2 |
-| **A refused save**: every problem in the message (`409`, `404`, no room, a failed request) | It stays on "Save", also while "Save" is unavailable | P2, P3 |
+| **A refused save**: every problem in the message (`409`, `404`, no room, a failed request) | It stays on "Save", also while "Save" is unavailable. Known limit: Safari gives a button no focus when it is pressed with the mouse, so focus is nowhere then, as on every page of the web in that browser | P2, P3 |
 | "Use the saved text" / "Save mine over it", saved | The "Edit" button of the item; after "Add your profile", "Edit" of the profile | default |
 | "Save mine over it", not saved | "Save mine over it", or the first field with an error, or "Save" when the item is gone: see its table | default |
 | A press elsewhere, or a link, while the form is changed | "Save" of the open form; "Cancel" when the form shows the two choices, `gone.item` or `gone.parent` | default |
@@ -518,7 +519,7 @@ The read after "Cancel" of `gone.item` or `gone.parent` is the one exception, se
 | "Set the link", "Remove the link", "Back to the text", "Bold" | The editing area, with the selection it had | default |
 
 The headings that take focus (`tabIndex={-1}`) are never a stop of the Tab key, and show the global ring by the
-browser's own rule. Their box is as wide as their text (review).
+browser's own rule. Their box is as wide as their text (review). This holds for the page title too (review of the screens).
 
 Tab order follows the reading order: in an item the links of its text, then "Edit", "Move up", "Move down", "Delete",
 then an open question. In a form the fields, "Save", "Cancel", and after a conflict the two choices. In the bullet form
