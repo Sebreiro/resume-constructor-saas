@@ -12,6 +12,27 @@ internal sealed class GoogleOptions
     /// <summary>The section of the configuration that holds the provider, the authority and the client.</summary>
     internal const string Section = "Google";
 
+    /// <summary>The full key of the setting that names the identity provider.</summary>
+    internal const string ProviderKey = Section + ":" + nameof(Provider);
+
+    /// <summary>The full key of the setting that holds the authority of the provider.</summary>
+    internal const string AuthorityKey = Section + ":" + nameof(Authority);
+
+    /// <summary>The full key of the setting that holds the client id.</summary>
+    internal const string ClientIdKey = Section + ":" + nameof(ClientId);
+
+    /// <summary>The full key of the setting that holds the client secret.</summary>
+    internal const string ClientSecretKey = Section + ":" + nameof(ClientSecret);
+
+    /// <summary>The name of Google as the identity provider: the one provider of a host outside Development.</summary>
+    internal const string GoogleProvider = "Google";
+
+    /// <summary>
+    /// The name of the stand-in as the identity provider. Only a host in the Development environment may name
+    /// it. The project of the stand-in is not referenced here, so the name is written once more.
+    /// </summary>
+    internal const string StandInProvider = "StandIn";
+
     /// <summary>
     /// Gets the name of the identity provider the host was given, from the setting <c>Google:Provider</c>.
     /// </summary>
