@@ -9,5 +9,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\ResumeConstructor.Core.DAL.Abstractions\ResumeConstructor.Core.DAL.Abstractions.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.Domain\ResumeConstructor.Core.Domain.csproj" />
   </ItemGroup>
 </Project>

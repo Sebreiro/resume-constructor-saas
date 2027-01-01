@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <!-- The data access layer gives stored texts back through FormattedText.FromStored, which checks nothing. -->
+    <InternalsVisibleTo Include="ResumeConstructor.Core.DAL" />
+  </ItemGroup>
+</Project>

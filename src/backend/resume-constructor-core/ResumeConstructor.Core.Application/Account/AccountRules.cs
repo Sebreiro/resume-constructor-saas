@@ -1,5 +1,6 @@
 using System;
 using ResumeConstructor.Core.Application.Abstractions.Account;
+using ResumeConstructor.Core.Domain.Text;
 
 namespace ResumeConstructor.Core.Application.Account;
 
@@ -11,13 +12,11 @@ namespace ResumeConstructor.Core.Application.Account;
 internal static class AccountRules
 {
     /// <summary>The greatest length of an e-mail address, in characters.</summary>
-    internal const int MaxEmailLength = 254;
+    internal const int MaxEmailLength = EmailAddress.MaxLength;
 
     /// <summary>
-    /// Checks an e-mail address, which the caller has trimmed. An address is not empty, has at most 254
-    /// characters and no white space, has exactly one <c>@</c> with text on both sides, and has a dot in the part
-    /// after the <c>@</c> that is neither its first nor its last character. Nothing else is judged: every other
-    /// character is allowed, also outside ASCII.
+    /// Checks an e-mail address, which the caller has trimmed. What an address is, <see cref="EmailAddress"/> of
+    /// the domain decides.
     /// </summary>
     /// <param name="email">The address, without blanks around it.</param>
     /// <returns>
@@ -31,7 +30,7 @@ internal static class AccountRules
             return FieldErrorKind.Required;
         }
 
-        return IsAddress(email: email) ? null : FieldErrorKind.InvalidEmail;
+        return EmailAddress.IsAddress(value: email) ? null : FieldErrorKind.InvalidEmail;
     }
 
     /// <summary>
@@ -79,52 +78,7 @@ internal static class AccountRules
     private const int MaxPrimaryLength = 3;
     private const int MinSecondLength = 2;
     private const int MaxSecondLength = 8;
-    private const char At = '@';
-    private const char Dot = '.';
     private const char Hyphen = '-';
-
-    private static bool IsAddress(string email)
-    {
-        if (email.Length > MaxEmailLength)
-        {
-            return false;
-        }
-
-        int at = -1;
-        for (int index = 0; index < email.Length; index++)
-        {
-            char character = email[index];
-            if (char.IsWhiteSpace(c: character) || (character == At && at >= 0))
-            {
-                return false;
-            }
-
-            if (character == At)
-            {
-                at = index;
-            }
-        }
-
-        return at > 0 && HasDotInside(email: email, start: at + 1);
-    }
-
-    private static bool HasDotInside(string email, int start)
-    {
-        if (start >= email.Length || email[start] == Dot || email[^1] == Dot)
-        {
-            return false;
-        }
-
-        for (int index = start; index < email.Length; index++)
-        {
-            if (email[index] == Dot)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
 
     private static bool IsPrimaryPart(string text)
     {

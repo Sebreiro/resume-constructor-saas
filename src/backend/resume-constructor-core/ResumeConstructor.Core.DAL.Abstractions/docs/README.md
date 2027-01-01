@@ -90,8 +90,9 @@ The lifetimes of the two tokens and the time of a lock are counted on the system
 
 ## Allowed dependencies
 
-None. The project references no other project and no package. The layer graph allows the domain project; it joins
-this section as a list item in the change that creates the project.
+- `ResumeConstructor.Core.Domain`
+
+The project references no package.
 
 ## Rules
 

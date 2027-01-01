@@ -15,6 +15,7 @@ starts the API on `http://localhost:5080` in the Development environment.
 - `ResumeConstructor.Core.Application.Abstractions`
 - `ResumeConstructor.Core.DAL`
 - `ResumeConstructor.Core.DAL.Abstractions`
+- `ResumeConstructor.Core.Domain`
 - `ResumeConstructor.Core.Integration.Abstractions`
 - `ResumeConstructor.Core.Integration.Google`
 - `ResumeConstructor.Core.Integration.GoogleStandIn`
