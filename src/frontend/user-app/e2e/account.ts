@@ -604,6 +604,59 @@ export const tabReachesLinks = async (page: Page): Promise<boolean> => {
 };
 
 /**
+ * Gives the stops the Tab key reaches in a browser.
+ *
+ * @param stops - Every stop of the Tab key, in order.
+ * @param reachesLinks - Whether the Tab key of the browser stops on links, as {@link tabReachesLinks} answers.
+ * @returns All the stops, or all but the links in a browser whose Tab key does not stop on links.
+ */
+export const reachableStops = (stops: readonly FocusStop[], reachesLinks: boolean): readonly FocusStop[] =>
+  reachesLinks ? stops : stops.filter(({ role }) => role !== "link");
+
+/**
+ * Gives a part of the stops of a page: the stops after one stop, up to and with another.
+ *
+ * @param stops - The stops of the page, in order.
+ * @param last - The last stop of the part.
+ * @param after - The stop the part starts after; the part starts at the first stop when it is left out.
+ * @returns The part.
+ * @throws When the page has no such stop, so a walk over a part never passes by walking nothing.
+ */
+export const stopsThrough = (stops: readonly FocusStop[], last: FocusStop, after?: FocusStop): readonly FocusStop[] => {
+  const start = after === undefined ? 0 : stops.indexOf(after) + 1;
+  const part = stops.slice(start, stops.indexOf(last) + 1);
+  if (part.length === 0 || (after !== undefined && start === 0)) {
+    throw new Error(`The stops hold no part that ends on the ${last.role} "${last.name}".`);
+  }
+  return part;
+};
+
+/**
+ * Sees that keyboard focus is on one element, read from the focused element by its landmark, role and name.
+ *
+ * @param page - The page of the test.
+ * @param stop - The element that must have focus.
+ */
+export const expectFocusOn = async (page: Page, stop: FocusStop): Promise<void> => {
+  await expect.poll(() => focusedStop(page), `focus on the ${stop.role} "${stop.name}"`).toEqual(stop);
+};
+
+/**
+ * Presses Tab once for each stop and sees focus arrive on it.
+ *
+ * @param page - The page of the test.
+ * @param stops - The stops to walk, in order, from where focus is; only those the browser reaches, as
+ *   {@link reachableStops} gives them.
+ */
+export const tabThrough = async (page: Page, stops: readonly FocusStop[]): Promise<void> => {
+  for (const stop of stops) {
+    await page.keyboard.press("Tab");
+
+    await expectFocusOn(page, stop);
+  }
+};
+
+/**
  * Lists the requests of a page to one path, from now on.
  *
  * @param page - The page to listen to.
