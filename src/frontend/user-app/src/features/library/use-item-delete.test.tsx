@@ -5,7 +5,7 @@ import type { LibraryChange, LibraryResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { DeleteQuestion } from "./delete-question";
 import { ItemActions } from "./item-actions";
-import { button, LibraryTestPage, refusalOf, renderWithLibrary } from "./library-test-page";
+import { button, lastRoleText, LibraryTestPage, refusalOf, renderWithLibrary } from "./library-test-page";
 import type { OpenItemProps } from "./use-item-save";
 
 type Role = LibraryResponseDto["jobs"][number]["roles"][number];
@@ -110,11 +110,7 @@ const deleteAsLastRole = async (left: Role) => {
 test("says that the last role cannot be deleted, until the job has another one", async () => {
   const queryClient = await deleteAsLastRole(role);
 
-  await expect
-    .element(question.getByRole("alert"))
-    .toHaveTextContent(
-      "This is the only role of the job, so it cannot be deleted. Delete the whole job, or add another role first.",
-    );
+  await expect.element(question.getByRole("alert")).toHaveTextContent(lastRoleText);
   await expect.element(confirm).toHaveAttribute("aria-disabled", "true");
   await expect.element(confirm).toHaveFocus();
   await expect.element(confirm).toHaveAccessibleDescription(/^This is the only role/u);

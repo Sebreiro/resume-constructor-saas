@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ItemPlace } from "./use-library-focus";
-import type { LibraryPage } from "./use-item-save";
+import type { LibraryPage, PagePartProps } from "./use-item-save";
 import type { MovableList } from "./use-list-moves";
 
 /**
@@ -28,6 +28,14 @@ export interface ItemMoves {
 
   /** Moves the item one place down. */
   readonly down: (() => void) | undefined;
+}
+
+/**
+ * What every item of a list is given beside its stored values.
+ */
+export interface ListedItemProps extends PagePartProps {
+  /** What its move buttons do; nothing for the only item of a list, which has none. */
+  readonly moves: ItemMoves | undefined;
 }
 
 /**

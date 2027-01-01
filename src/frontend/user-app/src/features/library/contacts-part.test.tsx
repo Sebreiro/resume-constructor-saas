@@ -14,7 +14,7 @@ import { setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import { itemFormCases } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
-import { button, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
+import { button, languageRows, listChangedText, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
 
 const emptyText = "No contacts yet. Add an e-mail address, a phone number or a link.";
 
@@ -51,14 +51,15 @@ const withContacts = (list: readonly ContactResponseDto[]): LibraryResponseDto =
  */
 const renderContacts = async (mock: LibraryMock = {}) => {
   const { screen, queryClient } = await renderWithLibrary(<LibraryScreen />, mock);
-  await expect.element(page.getByRole("heading", { level: 3 })).toBeVisible();
-  const items = (): HTMLElement[] => [...screen.container.querySelectorAll<HTMLElement>("li")];
+  await expect.element(page.getByRole("heading", { level: 3 }).first()).toBeVisible();
+  const items = (): HTMLElement[] => [...screen.container.querySelectorAll<HTMLElement>("li:not([role='group'] li)")];
 
   return {
     queryClient,
     items,
     listNow: () => items().map((item) => [...item.querySelectorAll("p[dir]")].map(({ textContent }) => textContent)),
-    linksNow: () => [...screen.container.querySelectorAll("li a")].map((link) => link.getAttribute("href")),
+    linksNow: () =>
+      [...screen.container.querySelectorAll("li:not([role='group'] li) a")].map((link) => link.getAttribute("href")),
     announced: () => screen.container.querySelector("[role='status']")?.textContent,
   };
 };
@@ -332,27 +333,27 @@ test("a contact that is gone keeps the text, and Cancel takes the item off the p
   expect(items()).toEqual([]);
 });
 
-test.for([
-  { language: "en", edit: "Edit" },
-  { language: "es", edit: "Editar" },
-] as const)("an address of 1,000 characters breaks inside the card at 320 pixels: $language", async (row) => {
-  onTestFinished(() => page.viewport(414, 896));
-  await setLanguage(row.language);
-  await page.viewport(320, 800);
-  const value = `https://ada.example.test/${"a".repeat(975)}`;
-  const long: ContactResponseDto = { id: testEmail.id, version: 1, type: "Other", value, label: "L".repeat(200) };
-  const { items } = await renderContacts({ library: withContacts([long]) });
-  await expect.element(page.getByText(row.edit, { exact: true }).first()).toBeVisible();
+test.for(languageRows)(
+  "an address of 1,000 characters breaks inside the card at 320 pixels: $language",
+  async (row) => {
+    onTestFinished(() => page.viewport(414, 896));
+    await setLanguage(row.language);
+    await page.viewport(320, 800);
+    const value = `https://ada.example.test/${"a".repeat(975)}`;
+    const long: ContactResponseDto = { id: testEmail.id, version: 1, type: "Other", value, label: "L".repeat(200) };
+    const { items } = await renderContacts({ library: withContacts([long]) });
+    await expect.element(page.getByText(row.edit, { exact: true }).first()).toBeVisible();
 
-  const [item] = items();
-  const card = item?.parentElement?.getBoundingClientRect();
-  const right = Math.max(
-    ...[...(item?.querySelectorAll("*") ?? [])].map((element) => element.getBoundingClientRect().right),
-  );
+    const [item] = items();
+    const card = item?.parentElement?.getBoundingClientRect();
+    const right = Math.max(
+      ...[...(item?.querySelectorAll("*") ?? [])].map((element) => element.getBoundingClientRect().right),
+    );
 
-  expect(right).toBeLessThanOrEqual((card?.right ?? 0) - 16);
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
-});
+    expect(right).toBeLessThanOrEqual((card?.right ?? 0) - 16);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+  },
+);
 
 test("shows 200 contacts on the page, in their order and with no paging", async () => {
   const many = Array.from({ length: 200 }, (_, index): ContactResponseDto => {
@@ -387,10 +388,6 @@ const moveButtons = page.getByRole("button", { name: /^Move (?:up|down) /u });
 const contactsHeading = page.getByRole("heading", { name: "Contacts", exact: true });
 
 const alert = page.getByRole("alert");
-
-const listChangedText =
-  "This list was changed in another tab or on another device. It is now shown as it is saved. " +
-  "Move the item again if you still want to.";
 
 const failedText = "The server failed to answer. Try again.";
 
@@ -588,13 +585,16 @@ test("a refused move whose read fails puts the old order back and shows that fai
   await expect.element(button(`Move down ${names.email}`)).toHaveFocus();
 });
 
+/**
+ * The failed read is repeated twice, after 300 and 600 ms, before the move ends: too long for the usual wait.
+ */
 test("a move shows nothing when the read after a good move fails, and keeps the new order", async () => {
   const { kindsNow, announced } = await startMove();
   await applyLibraryMock({ library: "failed" });
 
   releaseHeldLibraryRequests();
 
-  await expect.poll(announced).toBe("E-mail: now 2 of 3.");
+  await expect.poll(announced, { timeout: 5000 }).toBe("E-mail: now 2 of 3.");
   expect(kindsNow()).toEqual(["Talks", "E-mail", "Phone"]);
   await expect.element(alert).not.toBeInTheDocument();
   await button(`Move down ${names.email}`).click();
@@ -739,7 +739,7 @@ test("keeps an open question in its place when the text of a move comes above it
   await makeRoomToScroll();
   await startMove({ late: "failed" });
   await button(`Delete ${names.phone}`).click();
-  const question = page.getByRole("group");
+  const question = page.getByRole("group", { name: /^Delete this contact/u });
   await expect.element(question).toHaveFocus();
   const topNow = () => Math.round(question.element().getBoundingClientRect().top);
   const top = topNow();
@@ -754,7 +754,7 @@ test("keeps an open question in its place when the text of a move comes above it
 test("puts the text of a move under the question on the moved item, where a second Delete leaves it", async () => {
   await startMove({ late: "failed" });
   await button(`Delete ${names.email}`).click();
-  const question = page.getByRole("group");
+  const question = page.getByRole("group", { name: /^Delete this contact/u });
   await expect.element(question).toHaveFocus();
 
   releaseHeldLibraryRequests();

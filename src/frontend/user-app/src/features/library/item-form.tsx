@@ -20,6 +20,9 @@ export interface ItemFormProps {
 
   /** The fields. */
   readonly children: ReactNode;
+
+  /** Whether the form is as wide as a text that is read, for a field with a paragraph; left out for single lines. */
+  readonly isWide?: boolean;
 }
 
 /**
@@ -47,7 +50,7 @@ export interface PageButtonProps extends Pick<ButtonProps, "variant" | "size" | 
   readonly place: LibraryPlace;
 
   /** The id of the element with the name of the item, for a button the page has more than once. */
-  readonly itemNameId?: string;
+  readonly itemNameId?: string | undefined;
 
   /** Does what the button says; nothing for a button that is unavailable. */
   readonly onPress: (() => void) | undefined;
@@ -88,7 +91,7 @@ const MessagePlace = ({ id, message, keepsHeight }: MessagePlaceProps) => {
  * @param props - The title, what the save gives the frame, and the fields.
  * @returns The form.
  */
-export const ItemForm = ({ title, form, children }: ItemFormProps) => {
+export const ItemForm = ({ title, form, children, isWide = false }: ItemFormProps) => {
   const { t } = useTranslation("library");
   const id = useId();
   const [titleId, messageId] = [`${id}-title`, `${id}-message`];
@@ -102,7 +105,7 @@ export const ItemForm = ({ title, form, children }: ItemFormProps) => {
   return (
     <form
       ref={formRef}
-      className={styles["form"]}
+      className={isWide ? styles["wide"] : styles["form"]}
       aria-labelledby={titleId}
       aria-busy={isWaiting}
       noValidate

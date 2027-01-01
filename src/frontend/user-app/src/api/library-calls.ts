@@ -1,11 +1,23 @@
 import { notifyManager, useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient, UseMutationOptions } from "@tanstack/react-query";
 import {
+  getAddBulletMutationOptions,
   getAddContactMutationOptions,
+  getAddJobMutationOptions,
+  getAddRoleMutationOptions,
+  getDeleteBulletMutationOptions,
   getDeleteContactMutationOptions,
+  getDeleteJobMutationOptions,
+  getDeleteRoleMutationOptions,
+  getEditBulletMutationOptions,
   getEditContactMutationOptions,
+  getEditJobMutationOptions,
+  getEditRoleMutationOptions,
   getLibrary,
+  getOrderBulletsMutationOptions,
   getOrderContactsMutationOptions,
+  getOrderJobsMutationOptions,
+  getOrderRolesMutationOptions,
   getSaveProfileMutationOptions,
 } from "./generated/endpoints/library/library";
 import { isSessionLostError, sessionQueryOptions } from "./session-query";
@@ -14,10 +26,15 @@ import type { LibraryResponseDto } from "./library-query";
 import { sentOnce } from "./sent-once";
 import { userDataKey } from "./user-data";
 
+export type { BulletResponseDto } from "./generated/model/bullet-response-dto.zod";
 export type { ContactResponseDto } from "./generated/model/contact-response-dto.zod";
 export { ContactType } from "./generated/model/contact-type.zod";
+export type { JobResponseDto } from "./generated/model/job-response-dto.zod";
 export type { ProfileResponseDto } from "./generated/model/profile-response-dto.zod";
+export type { RoleResponseDto } from "./generated/model/role-response-dto.zod";
 export type { SaveProfileRequestDto } from "./generated/model/save-profile-request-dto.zod";
+export type { TextRunRequestDto } from "./generated/model/text-run-request-dto.zod";
+export type { TextRunResponseDto } from "./generated/model/text-run-response-dto.zod";
 
 /**
  * How a change of the library ended that the server stored: `saved` with the library as it is now, which the page
@@ -159,6 +176,106 @@ export const useDeleteContact = libraryCall(() => getDeleteContactMutationOption
  * @returns The function.
  */
 export const useOrderContacts = sentCall(() => getOrderContactsMutationOptions<Error>());
+
+/**
+ * The call of the `addJob` operation, as a function whose argument is `{ data }` with the id of the library on the
+ * page, the values and the first role. The new job goes to the end of the list, and the answer names its id and the one
+ * of its role. It ends as {@link useSaveProfile} does.
+ *
+ * @returns The function.
+ */
+export const useAddJob = libraryCall(() => getAddJobMutationOptions<Error>());
+
+/**
+ * The call of the `editJob` operation, as a function whose argument is `{ jobId, data }` with the version the user saw
+ * and every value of the job itself: a description that is left out is removed. Its roles stay as they are. It ends as
+ * {@link useSaveProfile} does.
+ *
+ * @returns The function.
+ */
+export const useEditJob = libraryCall(() => getEditJobMutationOptions<Error>());
+
+/**
+ * The call of the `deleteJob` operation, which also deletes the roles and the bullets of the job, as a function whose
+ * argument is `{ jobId, params }` with the version the user saw. It ends as {@link useDeleteContact} does.
+ *
+ * @returns The function.
+ */
+export const useDeleteJob = libraryCall(() => getDeleteJobMutationOptions<Error>());
+
+/**
+ * The call of the `orderJobs` operation, as a function whose argument is `{ data }` with the ids of every job in the
+ * new order. It ends as {@link useOrderContacts} does.
+ *
+ * @returns The function.
+ */
+export const useOrderJobs = sentCall(() => getOrderJobsMutationOptions<Error>());
+
+/**
+ * The call of the `addRole` operation, as a function whose argument is `{ jobId, data }` with the job and the values.
+ * The new role goes to the end of the job. It ends as {@link useSaveProfile} does.
+ *
+ * @returns The function.
+ */
+export const useAddRole = libraryCall(() => getAddRoleMutationOptions<Error>());
+
+/**
+ * The call of the `editRole` operation, as a function whose argument is `{ roleId, data }` with the version the user
+ * saw and every value of the role itself: an end or a location that is left out is removed. Its bullets stay as they
+ * are. It ends as {@link useSaveProfile} does.
+ *
+ * @returns The function.
+ */
+export const useEditRole = libraryCall(() => getEditRoleMutationOptions<Error>());
+
+/**
+ * The call of the `deleteRole` operation, which also deletes the bullets of the role, as a function whose argument is
+ * `{ roleId, params }` with the version the user saw. The only role of a job is refused with the code `LastRole`. It
+ * ends as {@link useDeleteContact} does.
+ *
+ * @returns The function.
+ */
+export const useDeleteRole = libraryCall(() => getDeleteRoleMutationOptions<Error>());
+
+/**
+ * The call of the `orderRoles` operation, as a function whose argument is `{ jobId, data }` with the job and the ids of
+ * all its roles in the new order. It ends as {@link useOrderContacts} does.
+ *
+ * @returns The function.
+ */
+export const useOrderRoles = sentCall(() => getOrderRolesMutationOptions<Error>());
+
+/**
+ * The call of the `addBullet` operation, as a function whose argument is `{ roleId, data }` with the role and the runs
+ * of the text. The new bullet goes to the end of the role. It ends as {@link useSaveProfile} does.
+ *
+ * @returns The function.
+ */
+export const useAddBullet = libraryCall(() => getAddBulletMutationOptions<Error>());
+
+/**
+ * The call of the `editBullet` operation, as a function whose argument is `{ bulletId, data }` with the version the
+ * user saw and the runs of the whole text. It ends as {@link useSaveProfile} does.
+ *
+ * @returns The function.
+ */
+export const useEditBullet = libraryCall(() => getEditBulletMutationOptions<Error>());
+
+/**
+ * The call of the `deleteBullet` operation, as a function whose argument is `{ bulletId, params }` with the version the
+ * user saw. It ends as {@link useDeleteContact} does.
+ *
+ * @returns The function.
+ */
+export const useDeleteBullet = libraryCall(() => getDeleteBulletMutationOptions<Error>());
+
+/**
+ * The call of the `orderBullets` operation, as a function whose argument is `{ roleId, data }` with the role and the
+ * ids of all its bullets in the new order. It ends as {@link useOrderContacts} does.
+ *
+ * @returns The function.
+ */
+export const useOrderBullets = sentCall(() => getOrderBulletsMutationOptions<Error>());
 
 /**
  * Reads the library of the signed-in user aside: the answer goes to the caller alone. Each read is a request of its own

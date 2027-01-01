@@ -43,7 +43,8 @@ const openNothing = (_view: unknown, event: Event): void => {
 /**
  * The text area of a formatted text, without a label, buttons or a border: it edits one paragraph with bold text and
  * links. A paste keeps only text, bold and allowed links, as one line. No typed or pasted sign is interpreted. Enter
- * is given to the form, and the Enter that ends a composed character is not. The editor writes no style element and
+ * is given to the form, and the Enter that ends a composed character is not. The cursor starts at the end of the text,
+ * where a form that gives the area focus lets the user go on. The editor writes no style element and
  * no style attribute into the page, so a page policy that forbids inline styles does not break it. The types of the
  * package leave out that it can give no editor for a moment, when it destroyed one that waited for its page.
  *
@@ -77,6 +78,9 @@ export const BareEditor = (props: BareEditorProps) => {
         ...(isInvalid ? { "aria-invalid": "true" } : {}),
         class: styles["area"] ?? "",
       },
+    },
+    onCreate: ({ editor: created }) => {
+      created.commands.setTextSelection(created.state.doc.content.size);
     },
     onUpdate: ({ editor: changed }) => {
       onChange(toRuns(changed.getJSON()));

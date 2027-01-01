@@ -26,6 +26,16 @@ export interface LibraryPlace {
 }
 
 /**
+ * Tells whether two names are those of one place.
+ *
+ * @param one - A place, or nothing.
+ * @param other - The other place.
+ * @returns Whether both are the same place; nothing is no place.
+ */
+export const isSamePlace = (one: LibraryPlace | undefined, other: LibraryPlace): boolean =>
+  one?.spot === other.spot && one.kind === other.kind && one.id === other.id;
+
+/**
  * An item of the library by its kind and its id; the profile has no id.
  */
 export type ItemPlace = Pick<LibraryPlace, "kind" | "id">;

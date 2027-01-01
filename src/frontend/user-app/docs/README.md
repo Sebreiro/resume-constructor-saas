@@ -61,8 +61,8 @@ imports only that file.
   and the privacy policy at `/privacy`; they make no request.
   - `src/features/library/` holds the library page at `/library`, which the router shows only to a signed-in user. It
     is the title, a sentence and three headings, Profile with Contacts inside it and Work experience, each with a
-    text of its own while the library has nothing for it. A user adds and edits the profile and the contacts in place,
-    and moves and deletes contacts.
+    text of its own while the library has nothing for it. A user adds and edits the profile, the contacts and the jobs
+    with their roles and bullets in place, and moves and deletes all of them but the profile.
     - `library-screen.tsx` loads what the page needs: the session, and for a signed-in user the library
       (`libraryQueryOptions`) together with the code of the editor, so a form opens without a wait. The parts are on
       the page only when all of it is there, so an empty text always means an empty library, and a library whose last
@@ -102,8 +102,9 @@ imports only that file.
       a formatted text holds a typed link, hands it over in `settle`. The form itself asks no session and no library.
     - `item-form-cases.tsx` is for the component tests only. The test file of a kind calls `itemFormCases` once for each
       of its forms, and gets the cases about another account, a gone item and a change in another tab.
-    - `library-test-page.tsx` is for the component tests only too. `LibraryTestPage` is a page with the parts of a test,
-      for a kind of item the real page does not show yet, and `renderWithLibrary` renders a page for a signed-in user.
+    - `library-test-page.tsx` is for the component tests only too. `renderLibraryScreen` renders the real page for a
+      signed-in user, `formCases` calls `itemFormCases` with it, and `testJob`, `testRole` and `testBullet` make stored
+      items. `LibraryTestPage` is a page with the parts of a test, for a kind of item the real page does not show yet.
     - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings, and moves focus
       after the next drawing. `announcement-region.tsx` is the one hidden text after the title that says how a change
       ended; the next press of a button empties it.
@@ -112,6 +113,25 @@ imports only that file.
       a value is a link only for a kind whose value is one and when `isSafeWebLink` allows the address, and everything
       else is plain text. A kind the app does not know shows as "Other". `item-card.module.css` is the card of an item
       or of a list.
+    - `work-part.tsx` is the work experience: one card for each job, and "Add a job" after the last one. A card
+      (`job-card.tsx`) is a group named by the company. It holds the company and the description, then each role with a
+      line above it, and "Add a role" last. A role (`role-item.tsx`) is a group named by its title. It holds the title,
+      the dates and the location, and under them its bullets (`bullets-list.tsx`) with "Add a bullet" after them.
+      - A new job is saved with its first role, because a job always has one. So the only role of a job has no "Delete"
+        and no move buttons.
+      - After a new job or a new role focus goes to its name, because the next step is under it. After a new bullet or a
+        new contact it goes back to the add button.
+      - The form of a job leaves the roles on the page, and the form of a role its bullets.
+      - A bullet has no name, so its buttons are named by its number in the list.
+      - A bullet is stored as runs. `library-runs.ts` turns them into those of `src/shared/formatted-text/` and back,
+        and a request always carries the canonical form. The feature imports no package of the editor.
+    - Every kind is built from the same parts, and its own files say only what is different:
+      - One item, such as `contact-item.tsx` or `bullet-item.tsx`: `ItemView` (`item-view.tsx`) with its text, its form
+        and its question. An item with a list of its own under it, as a job and a role have, uses `HeadedItem`
+        (`headed-item.tsx`) in its place, which makes the name a heading that can take focus.
+      - Its form, such as `role-form.tsx`: `ItemForm` with the group of its fields, and `useItemSave`.
+      - Its list, such as `bullets-list.tsx`: `useItemOrder`, and `AddItem` (`add-item.tsx`) after the last item, which
+        is the add button or the form of a new item. `ItemHeading` (`item-heading.tsx`) is the heading of a list.
     - Three parts act on a stored item, and none of them names a kind. A list of another kind uses them like this:
       - The action row (`ItemActions`) gets the kind and the id of the item and the id of the element with its name,
         which each button adds to its own text. It has "Edit", and the other buttons only when the item has them:
@@ -301,13 +321,13 @@ imports only that file.
   - The library query (`libraryQueryOptions`) asks for the whole library. It is asked each time its page opens, never on
     window focus or on reconnect, and its answer is dropped when the page is left, so no visit shows the answer of an
     earlier one.
-  - The calls that change the library (`library-calls.ts`) are one hook per route, for the profile and the contacts so
-    far. A call is sent once, and after the server stored the change the library is read again. It answers `saved` with
-    that library, or `savedNotRead`, and rejects only when the change was not stored. The call of a move
-    (`useOrderContacts`) sends only, because the move reads the library itself. `readStoredLibrary` reads the library
-    after a refusal or a move, puts it on the page and gives it back, and rejects when that read fails.
-    `showStoredLibrary` does the same behind the page after a change that got no answer. `sent-once.ts` holds the
-    options every call of the module shares.
+  - The calls that change the library (`library-calls.ts`) are one hook per route, for the profile, the contacts, the
+    jobs, the roles and the bullets. A call is sent once, and after the server stored the change the library is read
+    again. It answers `saved` with that library, or `savedNotRead`, and rejects only when the change was not stored. The
+    call of a move, such as `useOrderContacts`, sends only, because the move reads the library itself.
+    `readStoredLibrary` reads the library after a refusal or a move, puts it on the page and gives it back, and rejects
+    when that read fails. `showStoredLibrary` does the same behind the page after a change that got no answer.
+    `sent-once.ts` holds the options every call of the module shares.
   - The account calls are thirteen hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
     `useSetLanguage`, `useGoogleStart`, `useGoogleSignUp`, `useSetPassword`, `useRemovePassword` and
@@ -394,7 +414,8 @@ imports only that file.
     (`connectResultTexts`).
   - `library.ts` holds the steps the library tests share: the page opened by its address (`openLibrary`), a part by its
     heading (`partOf`), the buttons of an item by its name (`itemNamed`) and the save with the Enter key (`saveForm`).
-    `openNewLibrary` opens the page of a new account, and `addContact` adds a contact with the form of the page.
+    `openNewLibrary` opens the page of a new account, and `addContact` and `addJob` add an item with the form of the
+    page.
   - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
     `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link,
     and what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the
@@ -426,7 +447,9 @@ imports only that file.
     `library-profile.spec.ts` (a profile that is added, edited and read after a reload, a changed form that holds a
     link and "Back", two tabs that edit one profile and never go over each other unseen, and a form of one account
     that saves nothing into another one), `library-contacts.spec.ts` (a contact of each kind, and a contact that is
-    edited, moved and deleted with the keyboard, each read after a reload), `library-isolation.spec.ts` (two accounts
+    edited, moved and deleted with the keyboard, each read after a reload), `library-jobs.spec.ts` (jobs, their roles
+    and their bullets, one with a bold word and a link, that are added, edited, moved and deleted with the keyboard,
+    each read after a reload), `library-isolation.spec.ts` (two accounts
     in one browser: the next user sees an empty library and no word of the one before, also in a page that stayed
     open) and
     `foreign-origin-guard.spec.ts` (the guard of `fixtures.ts` itself).

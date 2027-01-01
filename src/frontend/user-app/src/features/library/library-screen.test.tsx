@@ -52,8 +52,12 @@ const renderLibrary = async (library: LibraryMockAnswer = "empty") => {
     ...rendered,
     title: page.getByRole("heading", { level: 1, name: titleText, exact: true }),
     headingsNow: () =>
-      [...container.querySelectorAll("h2, h3")].map(({ tagName, textContent }) => [tagName, textContent]),
-    paragraphs: () => [...container.querySelectorAll("section p:not(:empty)")].map(({ textContent }) => textContent),
+      [...container.querySelectorAll("section > h2, section > h3")].map(({ tagName, textContent }) => [
+        tagName,
+        textContent,
+      ]),
+    paragraphs: () =>
+      [...container.querySelectorAll("section p:not(:empty, [role='group'] *)")].map(({ textContent }) => textContent),
   };
 };
 
