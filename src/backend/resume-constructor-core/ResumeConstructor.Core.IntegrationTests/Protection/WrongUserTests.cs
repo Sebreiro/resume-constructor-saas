@@ -4,6 +4,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -154,7 +155,9 @@ public sealed class WrongUserTests
 
     /// <summary>
     /// Every row names exactly the ids that its call carries, in the address and in the body, or the reason why there
-    /// is none. An id that a call carries and its row does not name would never be taken from the other user.
+    /// is none. An id that a call carries and its row does not name would never be taken from the other user, and
+    /// neither would one that the contract takes in the body and the call leaves out. So every id of the request schema
+    /// in the published document, also an optional one, has to be in the body of the row, as one of the named ids.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -163,6 +166,8 @@ public sealed class WrongUserTests
         IReadOnlyDictionary<string, Guid> ids = RouteSamples.IdsOf(filled: new LibraryFiller.Filled(
                 libraryId: Guid.NewGuid(),
                 ids: [.. Enumerable.Range(start: 0, count: 9).Select(selector: _ => Guid.NewGuid())]));
+        await using var factory = new ResumeApiFactory();
+        JsonObject document = await ContractIds.ReadDocumentAsync(factory: factory);
 
         foreach (RouteSample sample in RouteSamples.All)
         {
@@ -181,7 +186,54 @@ public sealed class WrongUserTests
             string.IsNullOrWhiteSpace(value: sample.ReasonWithoutIds).ShouldBe(
                     expected: sample.Ids.Count > 0,
                     customMessage: sample.ToString());
+            ContractIds.Find(
+                    document: document,
+                    operation: sample.FindIn(document: document),
+                    body: body.Length == 0 ? null : JsonNode.Parse(json: body))
+                    .Where(predicate: id => !ids.Values.Any(predicate: named => Holds(text: id.Text, id: named)))
+                    .Select(selector: id => id.Place)
+                    .ShouldBeEmpty(customMessage: $"The body of {sample} lacks an id that the contract takes.");
         }
+    }
+
+    /// <summary>
+    /// The ids that a contract takes are found at every depth, here on a document of the test: a member, an optional
+    /// object behind a reference, and the objects of a list. A body that lacks one gives its place without a text.
+    /// </summary>
+    [Fact]
+    public void ContractIds_MemberListAndNestedObject_AreAllFound()
+    {
+        JsonObject document = JsonNode.Parse(json: """
+                {
+                  "components": {"schemas": {
+                    "Target": {"type": "object", "properties": {"jobId": {"type": "string", "format": "uuid"}}},
+                    "Move": {"type": "object", "properties": {
+                      "title": {"type": "string"},
+                      "roleId": {"type": "string", "format": "uuid"},
+                      "target": {"oneOf": [{"type": "null"}, {"$ref": "#/components/schemas/Target"}]},
+                      "parts": {"type": "array", "items": {"$ref": "#/components/schemas/Target"}}
+                    }}
+                  }},
+                  "operation": {"requestBody": {"content": {"application/json": {
+                    "schema": {"$ref": "#/components/schemas/Move"}
+                  }}}}
+                }
+                """).ShouldNotBeNull().AsObject();
+        JsonObject operation = document["operation"].ShouldNotBeNull().AsObject();
+
+        ContractIds.Find(
+                document: document,
+                operation: operation,
+                body: JsonNode.Parse(json: """{"roleId":"r","target":{"jobId":"t"},"parts":[{"jobId":"p"},{}]}"""))
+                .ShouldBe(expected:
+                [
+                    ("body.roleId", "r"),
+                    ("body.target.jobId", "t"),
+                    ("body.parts[].jobId", "p"),
+                    ("body.parts[].jobId", null),
+                ]);
+        ContractIds.Find(document: document, operation: operation, body: new JsonObject())
+                .ShouldBe(expected: [("body.roleId", null), ("body.target.jobId", null), ("body.parts[].jobId", null)]);
     }
 
     /// <summary>
@@ -516,9 +568,9 @@ public sealed class WrongUserTests
         return replaced;
     }
 
-    private static bool Holds(string text, Guid id)
+    private static bool Holds(string? text, Guid id)
     {
-        return text.Contains(value: id.ToString(), comparisonType: StringComparison.OrdinalIgnoreCase);
+        return text?.Contains(value: id.ToString(), comparisonType: StringComparison.OrdinalIgnoreCase) is true;
     }
 
     private static async Task<IReadOnlyList<string>> ReadRowsOfBothAsync(
