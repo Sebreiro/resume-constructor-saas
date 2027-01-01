@@ -135,6 +135,16 @@ const outcomeOf = <Field extends string>(
 };
 
 /**
+ * Turns a problem and its alert key into the `problem` prop of the form message.
+ *
+ * @typeParam Problem - The problem as the page keeps it; one with finished texts when absent.
+ */
+export type ToProblemProps<Problem = FormProblem> = (
+  problem: Problem,
+  alertKey: number,
+) => NonNullable<FormMessageProps["problem"]>;
+
+/**
  * Gives the one way a problem becomes the `problem` prop of the form message, in the active language: the page's own
  * finished text or the shared request text, the alert key, and the trace id line through the shared text
  * `request.traceId` when the problem has a trace id. Every part that shows a problem in a form message builds the
@@ -142,10 +152,7 @@ const outcomeOf = <Field extends string>(
  *
  * @returns A function from a problem and its alert key to the `problem` prop of the form message.
  */
-export const useProblemProps = (): ((
-  problem: FormProblem,
-  alertKey: number,
-) => NonNullable<FormMessageProps["problem"]>) => {
+export const useProblemProps = (): ToProblemProps => {
   const { t } = useTranslation();
 
   return ({ text, traceIdLine }, alertKey) => ({

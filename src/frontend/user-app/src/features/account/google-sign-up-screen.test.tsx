@@ -10,9 +10,9 @@ import {
 import type { AccountCallAnswer, AccountMock } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { documentVersions } from "@/shared/legal";
+import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases, requestTests } from "@/shared/testing";
+import { expectRetryStaysInPlace, renderScreen } from "@/shared/testing";
 import { GoogleSignUpScreen } from "./google-sign-up-screen";
-import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases, requestTests } from "./screen-cases";
-import { expectRetryStaysInPlace, renderScreen } from "./screen-harness";
 
 const pagePath = "/sign-up/google";
 

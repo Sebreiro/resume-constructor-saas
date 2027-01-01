@@ -3,9 +3,9 @@ import { render } from "vitest-browser-react";
 import { ApiHttpError } from "@/api";
 import type { ApiFieldError, ProblemCode } from "@/api";
 import { I18nProvider, setLanguage } from "@/shared/i18n";
+import { expectRequestProblem, requestKindCases } from "@/shared/testing";
 import { FormMessage } from "@/shared/ui";
 import type { AccountPage } from "./form-texts";
-import { expectRequestProblem, requestKindCases } from "./screen-cases";
 import { useFormRequest } from "./use-form-request";
 import type { FormRequestOutcome, ProgressKey, SuccessKey } from "./use-form-request";
 

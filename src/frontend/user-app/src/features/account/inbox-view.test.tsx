@@ -2,10 +2,9 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { ApiHttpError } from "@/api";
 import { setLanguage } from "@/shared/i18n";
+import { expectRequestProblem, expectRunningRequest, renderScreen, requestKindCases } from "@/shared/testing";
 import { InboxView } from "./inbox-view";
 import type { InboxViewProps } from "./inbox-view";
-import { expectRequestProblem, expectRunningRequest, requestKindCases } from "./screen-cases";
-import { renderScreen } from "./screen-harness";
 
 const address = "ada@example.test";
 const helpText = "Nothing arrived? Wait a minute, check the spam folder, or send the e-mail again.";

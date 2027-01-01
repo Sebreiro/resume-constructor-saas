@@ -6,18 +6,18 @@ import { page, userEvent } from "vitest/browser";
 import { ApiHttpError, applyAccountMock, sentAccountRequests, toRequestDisplayState, useForgotPassword } from "@/api";
 import type { ApiFieldError, ProblemCode } from "@/api";
 import { I18nProvider, setLanguage } from "@/shared/i18n";
-import { Button, PrimaryButton } from "@/shared/ui";
-import { EmailField } from "./email-field";
-import { EmailRequestForm } from "./email-request-form";
-import type { EmailRequestFormProps } from "./email-request-form";
 import {
   expectRequestProblem,
   expectRunningRequest,
   mockedRequestKindCases,
   requestKindCases,
   requestTests,
-} from "./screen-cases";
-import { renderScreen } from "./screen-harness";
+} from "@/shared/testing";
+import { renderScreen } from "@/shared/testing";
+import { Button, PrimaryButton } from "@/shared/ui";
+import { EmailField } from "./email-field";
+import { EmailRequestForm } from "./email-request-form";
+import type { EmailRequestFormProps } from "./email-request-form";
 
 const fieldLabel = "E-mail address";
 const submitLabel = "Send the link";

@@ -3,9 +3,9 @@ import type {
   FormRequest as PageRequest,
   FormRequestOutcome as PageRequestOutcome,
   PageProblems,
+  ToProblemProps,
 } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
-import type { FormMessageProps } from "@/shared/ui";
 import { pageFields, problemTextKey } from "./form-texts";
 import type { AccountField, AccountPage, FormProblem } from "./form-texts";
 
@@ -65,10 +65,7 @@ export const usePageProblems = (page: AccountPage): PageProblems<AccountField> =
  *
  * @returns A function from the keys of a problem and its alert key to the `problem` prop of the form message.
  */
-export const useProblemProps = (): ((
-  problem: FormProblem,
-  alertKey: number,
-) => NonNullable<FormMessageProps["problem"]>) => {
+export const useProblemProps = (): ToProblemProps<FormProblem> => {
   const { t } = useTranslation("account");
   const problemProps = usePageProblemProps();
 
