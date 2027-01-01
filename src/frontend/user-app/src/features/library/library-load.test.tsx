@@ -62,7 +62,8 @@ const renderLoad = async (session: AccountSessionMock, library: LibraryMockAnswe
     busyBlock: () => page.elementLocator(container.querySelector("[aria-busy]") ?? container),
     sessionAnswers: () => queryClient.getQueryState(sessionKey)?.dataUpdateCount,
     alertElement: () => container.querySelector("[role='alert']"),
-    headingsNow: () => [...container.querySelectorAll("h2, h3")].map(({ textContent }) => textContent),
+    headingsNow: () =>
+      [...container.querySelectorAll("section > h2, section > h3")].map(({ textContent }) => textContent),
     statusTexts: () => [...container.querySelectorAll("[role='status']")].map(({ textContent }) => textContent),
   };
 };

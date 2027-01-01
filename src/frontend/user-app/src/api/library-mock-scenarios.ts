@@ -3,11 +3,20 @@ import type { HttpHandler, PathParams, RequestHandler } from "msw";
 import { mockedSession, responseOf } from "./account-mock-scenarios";
 import type { AccountSessionMock, RefusingAnswer } from "./account-mock-scenarios";
 import type * as LibraryMswModule from "./generated/mocks/library/library.msw";
+import { AddBulletRequestDto } from "./generated/model/add-bullet-request-dto.zod";
 import { AddContactRequestDto } from "./generated/model/add-contact-request-dto.zod";
+import { AddJobRequestDto } from "./generated/model/add-job-request-dto.zod";
+import type { BulletResponseDto } from "./generated/model/bullet-response-dto.zod";
 import type { ContactResponseDto } from "./generated/model/contact-response-dto.zod";
+import { EditBulletRequestDto } from "./generated/model/edit-bullet-request-dto.zod";
 import { EditContactRequestDto } from "./generated/model/edit-contact-request-dto.zod";
+import { EditJobRequestDto } from "./generated/model/edit-job-request-dto.zod";
+import { EditRoleRequestDto } from "./generated/model/edit-role-request-dto.zod";
+import type { JobResponseDto } from "./generated/model/job-response-dto.zod";
 import type { LibraryResponseDto } from "./generated/model/library-response-dto.zod";
 import { OrderRequestDto } from "./generated/model/order-request-dto.zod";
+import { RoleRequestDto } from "./generated/model/role-request-dto.zod";
+import type { RoleResponseDto } from "./generated/model/role-response-dto.zod";
 import { SaveProfileRequestDto } from "./generated/model/save-profile-request-dto.zod";
 
 /**
@@ -40,7 +49,24 @@ export type LibraryCallAnswer = "ok" | "loading" | { readonly late: RefusingAnsw
 /**
  * For component tests only. The calls of the library API a mock can answer, by the names of their operations.
  */
-export type LibraryOperationName = "saveProfile" | "addContact" | "editContact" | "deleteContact" | "orderContacts";
+export type LibraryOperationName =
+  | "saveProfile"
+  | "addContact"
+  | "editContact"
+  | "deleteContact"
+  | "orderContacts"
+  | "addJob"
+  | "editJob"
+  | "deleteJob"
+  | "orderJobs"
+  | "addRole"
+  | "editRole"
+  | "deleteRole"
+  | "orderRoles"
+  | "addBullet"
+  | "editBullet"
+  | "deleteBullet"
+  | "orderBullets";
 
 /**
  * For component tests only. A call the app sent to the library API.
@@ -149,6 +175,18 @@ const defaultCallAnswers: Readonly<Record<LibraryOperationName, LibraryCallAnswe
   editContact: "ok",
   deleteContact: "ok",
   orderContacts: "ok",
+  addJob: "ok",
+  editJob: "ok",
+  deleteJob: "ok",
+  orderJobs: "ok",
+  addRole: "ok",
+  editRole: "ok",
+  deleteRole: "ok",
+  orderRoles: "ok",
+  addBullet: "ok",
+  editBullet: "ok",
+  deleteBullet: "ok",
+  orderBullets: "ok",
 };
 
 /**
@@ -250,6 +288,62 @@ const changeContacts = (
   changeLibrary((library) => ({ ...library, contacts: change(library.contacts) }), libraryId);
 };
 
+const changeJobs = (change: (jobs: readonly JobResponseDto[]) => JobResponseDto[], libraryId?: string): void => {
+  changeLibrary((library) => ({ ...library, jobs: change(library.jobs) }), libraryId);
+};
+
+/**
+ * Changes the roles of every job. The change also gets the id of the job.
+ */
+const changeRoles = (change: (roles: readonly RoleResponseDto[], jobId: string) => RoleResponseDto[]): void => {
+  changeJobs((jobs) => jobs.map((job) => ({ ...job, roles: change(job.roles, job.id) })));
+};
+
+/**
+ * Changes the bullets of every role. The change also gets the id of the role.
+ */
+const changeBullets = (
+  change: (bullets: readonly BulletResponseDto[], roleId: string) => BulletResponseDto[],
+): void => {
+  changeRoles((roles) => roles.map((role) => ({ ...role, bullets: change(role.bullets, role.id) })));
+};
+
+const jobsNow = (): readonly JobResponseDto[] => (isLibrary(libraryNow) ? libraryNow.jobs : []);
+
+/**
+ * An item of any list.
+ */
+interface StoredRow {
+  /** Its id. */
+  readonly id: string;
+}
+
+const replacedBy =
+  <Item extends StoredRow>(item: Item) =>
+  (items: readonly Item[]): Item[] =>
+    items.map((stored) => (stored.id === item.id ? item : stored));
+
+const without =
+  (id: string | undefined) =>
+  <Item extends StoredRow>(items: readonly Item[]): Item[] =>
+    items.filter((stored) => stored.id !== id);
+
+const inOrderOf = (body: unknown) => {
+  const { ids } = OrderRequestDto.parse(body);
+  return <Item extends StoredRow>(items: readonly Item[]): Item[] =>
+    items.toSorted((one, other) => ids.indexOf(one.id) - ids.indexOf(other.id));
+};
+
+const newRoleOf = ({ title, start, end, location }: RoleRequestDto): RoleResponseDto => ({
+  id: crypto.randomUUID(),
+  version: 1,
+  title: title ?? "",
+  start: start ?? "",
+  end: end ?? null,
+  location: location ?? null,
+  bullets: [],
+});
+
 /**
  * What an accepted call stores, by its operation, as the server does: the version of an item grows by one, a new item
  * goes to the end of its list, and the next request for the library answers the change. Each function gives the answer
@@ -270,17 +364,84 @@ const acceptedCalls: Readonly<Record<LibraryOperationName, (sent: SentLibraryReq
   },
   editContact: ({ id = "", body }) => {
     const { version, type, value, label } = EditContactRequestDto.parse(body);
-    const contact = { id, version: version + 1, type, value: value ?? "", label: label ?? null };
-    changeContacts((contacts) => contacts.map((stored) => (stored.id === id ? contact : stored)));
+    const contact: ContactResponseDto = { id, version: version + 1, type, value: value ?? "", label: label ?? null };
+    changeContacts(replacedBy(contact));
     return contact;
   },
   deleteContact: ({ id }) => {
-    changeContacts((contacts) => contacts.filter((stored) => stored.id !== id));
+    changeContacts(without(id));
     return undefined;
   },
   orderContacts: ({ body }) => {
-    const { ids } = OrderRequestDto.parse(body);
-    changeContacts((contacts) => contacts.toSorted((one, other) => ids.indexOf(one.id) - ids.indexOf(other.id)));
+    changeContacts(inOrderOf(body));
+    return undefined;
+  },
+  addJob: ({ body }) => {
+    const { libraryId, company, description, role } = AddJobRequestDto.parse(body);
+    const values = { company: company ?? "", description: description ?? null };
+    const job = { id: crypto.randomUUID(), version: 1, ...values, roles: [newRoleOf(role)] };
+    changeJobs((jobs) => [...jobs, job], libraryId);
+    return job;
+  },
+  editJob: ({ id = "", body }) => {
+    const { version, company, description } = EditJobRequestDto.parse(body);
+    const roles = jobsNow().find((job) => job.id === id)?.roles ?? [];
+    const job: JobResponseDto = {
+      id,
+      version: version + 1,
+      company: company ?? "",
+      description: description ?? null,
+      roles,
+    };
+    changeJobs(replacedBy(job));
+    return job;
+  },
+  deleteJob: ({ id }) => {
+    changeJobs(without(id));
+    return undefined;
+  },
+  orderJobs: ({ body }) => {
+    changeJobs(inOrderOf(body));
+    return undefined;
+  },
+  addRole: ({ id, body }) => {
+    const role = newRoleOf(RoleRequestDto.parse(body));
+    changeRoles((roles, jobId) => (jobId === id ? [...roles, role] : [...roles]));
+    return role;
+  },
+  editRole: ({ id = "", body }) => {
+    const { version, ...values } = EditRoleRequestDto.parse(body);
+    const roles = jobsNow().flatMap((job) => job.roles);
+    const bullets = roles.find((role) => role.id === id)?.bullets ?? [];
+    const role = { ...newRoleOf(values), id, version: version + 1, bullets };
+    changeRoles(replacedBy(role));
+    return role;
+  },
+  deleteRole: ({ id }) => {
+    changeRoles(without(id));
+    return undefined;
+  },
+  orderRoles: ({ body }) => {
+    changeRoles(inOrderOf(body));
+    return undefined;
+  },
+  addBullet: ({ id, body }) => {
+    const bullet = { id: crypto.randomUUID(), version: 1, runs: AddBulletRequestDto.parse(body).runs ?? [] };
+    changeBullets((bullets, roleId) => (roleId === id ? [...bullets, bullet] : [...bullets]));
+    return bullet;
+  },
+  editBullet: ({ id = "", body }) => {
+    const { version, runs } = EditBulletRequestDto.parse(body);
+    const bullet: BulletResponseDto = { id, version: version + 1, runs: runs ?? [] };
+    changeBullets(replacedBy(bullet));
+    return bullet;
+  },
+  deleteBullet: ({ id }) => {
+    changeBullets(without(id));
+    return undefined;
+  },
+  orderBullets: ({ body }) => {
+    changeBullets(inOrderOf(body));
     return undefined;
   },
 };
@@ -385,5 +546,17 @@ export const createLibraryMockHandlers = async (mock: LibraryMock): Promise<read
     callHandler(tools, "orderContacts", generated.getOrderContactsMockHandler()),
     callHandler(tools, "editContact", generated.getEditContactMockHandler()),
     callHandler(tools, "deleteContact", generated.getDeleteContactMockHandler()),
+    callHandler(tools, "addJob", generated.getAddJobMockHandler()),
+    callHandler(tools, "orderJobs", generated.getOrderJobsMockHandler()),
+    callHandler(tools, "editJob", generated.getEditJobMockHandler()),
+    callHandler(tools, "deleteJob", generated.getDeleteJobMockHandler()),
+    callHandler(tools, "addRole", generated.getAddRoleMockHandler()),
+    callHandler(tools, "orderRoles", generated.getOrderRolesMockHandler()),
+    callHandler(tools, "editRole", generated.getEditRoleMockHandler()),
+    callHandler(tools, "deleteRole", generated.getDeleteRoleMockHandler()),
+    callHandler(tools, "addBullet", generated.getAddBulletMockHandler()),
+    callHandler(tools, "orderBullets", generated.getOrderBulletsMockHandler()),
+    callHandler(tools, "editBullet", generated.getEditBulletMockHandler()),
+    callHandler(tools, "deleteBullet", generated.getDeleteBulletMockHandler()),
   ];
 };

@@ -139,6 +139,21 @@ export const roleFormValues = (role?: StoredRole): RoleFormValues => {
 };
 
 /**
+ * Tells whether the fields of a role hold the same in two forms. The end counts only while "I work here now" is not
+ * ticked, as in a request.
+ *
+ * @param one - What the fields hold.
+ * @param other - What the other fields hold.
+ * @returns Whether nothing that counts is different.
+ */
+export const areSameRoleValues = (one: RoleFormValues, other: RoleFormValues): boolean => {
+  const counted = ({ endMonth, endYear, ...values }: RoleFormValues): RoleFormValues =>
+    values.worksHere ? { ...values, endMonth: "", endYear: "" } : { ...values, endMonth, endYear };
+  const [first, second] = [counted(one), counted(other)];
+  return (Object.keys(first) as (keyof RoleFormValues)[]).every((name) => first[name] === second[name]);
+};
+
+/**
  * Turns checked values of a role into the members of a request, each in the form the server stores.
  *
  * @param values - What the fields hold; they passed the checks.

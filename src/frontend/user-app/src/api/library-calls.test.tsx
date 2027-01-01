@@ -6,10 +6,22 @@ import { ApiHttpError } from "./errors";
 import {
   readStoredLibrary,
   showStoredLibrary,
+  useAddBullet,
   useAddContact,
+  useAddJob,
+  useAddRole,
+  useDeleteBullet,
   useDeleteContact,
+  useDeleteJob,
+  useDeleteRole,
+  useEditBullet,
   useEditContact,
+  useEditJob,
+  useEditRole,
+  useOrderBullets,
   useOrderContacts,
+  useOrderJobs,
+  useOrderRoles,
   useSaveProfile,
 } from "./library-calls";
 import {
@@ -182,6 +194,98 @@ test("sends the order of the contacts and reads nothing after it", async () => {
   await applyLibraryMock({ calls: { orderContacts: "NotSignedIn" } });
   await errorOf(call({ data: { ids } }));
   expect(client.getQueryData(sessionQueryOptions().queryKey)).toMatchObject({ email: "lin@example.test" });
+});
+
+/**
+ * Renders the four calls of one kind of item on one page.
+ */
+const renderCallsOf = <Add, Edit, Order, Delete>(
+  useAdd: () => Add,
+  useEdit: () => Edit,
+  useOrder: () => Order,
+  useDelete: () => Delete,
+) =>
+  renderCallOf(() => ({ add: useAdd(), edit: useEdit(), order: useOrder(), remove: useDelete() }), {
+    library: mockFilledLibrary,
+  });
+
+const ids = {
+  job: "01980000-0000-7000-8000-000000000021",
+  role: "01980000-0000-7000-8000-000000000031",
+  bullet: "01980000-0000-7000-8000-000000000041",
+} as const;
+
+const jobsOf = (client: QueryClient) => client.getQueryData(libraryKey)?.jobs ?? [];
+
+test("adds a job with its first role, edits it, orders the jobs and deletes one", async () => {
+  const { client, call, readsAgain } = await renderCallsOf(useAddJob, useEditJob, useOrderJobs, useDeleteJob);
+  const { libraryId } = mockFilledLibrary;
+  const role = { title: "Engineer", start: "2019" };
+
+  const { item: added } = await call.add({ data: { libraryId, company: "Sample Labs", role } });
+  const edited = await call.edit({ jobId: added.id, data: { version: 1, company: "Sample Labs Ltd" } });
+  await call.order({ data: { ids: [added.id, ids.job] } });
+  const deleted = await call.remove({ jobId: ids.job, params: { version: 1 } });
+
+  const job = { ...added, version: 2, company: "Sample Labs Ltd" };
+  expect(added.roles).toMatchObject([{ ...role, version: 1, bullets: [] }]);
+  expect(edited).toMatchObject({ kind: "saved", item: job });
+  expect(deleted).toMatchObject({ kind: "saved", library: { jobs: [job] } });
+  expect(jobsOf(client)).toEqual([job]);
+  expect(sentLibraryRequests()).toEqual([
+    { operation: "addJob", body: { libraryId, company: "Sample Labs", role } },
+    { operation: "editJob", id: added.id, body: { version: 1, company: "Sample Labs Ltd" } },
+    { operation: "orderJobs", body: { ids: [added.id, ids.job] } },
+    { operation: "deleteJob", id: ids.job, version: 1 },
+  ]);
+  expect(readsAgain()).toBe(3);
+});
+
+test("adds a role to its job, edits it, orders the roles and deletes one", async () => {
+  const { client, call, readsAgain } = await renderCallsOf(useAddRole, useEditRole, useOrderRoles, useDeleteRole);
+  const values = { title: "Engineer", start: "2019", end: "2021-02" };
+
+  const { item: added } = await call.add({ jobId: ids.job, data: values });
+  const edited = await call.edit({ roleId: added.id, data: { version: 1, title: "Engineer", start: "2019" } });
+  await call.order({ jobId: ids.job, data: { ids: [added.id, ids.role] } });
+  await call.remove({ roleId: ids.role, params: { version: 1 } });
+
+  expect(added).toMatchObject({ ...values, version: 1, bullets: [] });
+  expect(edited).toMatchObject({ kind: "saved", item: { id: added.id, version: 2, end: null } });
+  expect(jobsOf(client).map(({ roles }) => roles)).toEqual([[edited.item]]);
+  expect(sentLibraryRequests()).toEqual([
+    { operation: "addRole", id: ids.job, body: values },
+    { operation: "editRole", id: added.id, body: { version: 1, title: "Engineer", start: "2019" } },
+    { operation: "orderRoles", id: ids.job, body: { ids: [added.id, ids.role] } },
+    { operation: "deleteRole", id: ids.role, version: 1 },
+  ]);
+  expect(readsAgain()).toBe(3);
+});
+
+test("adds a bullet to its role, edits it, orders the bullets and deletes one", async () => {
+  const { client, call, readsAgain } = await renderCallsOf(
+    useAddBullet,
+    useEditBullet,
+    useOrderBullets,
+    useDeleteBullet,
+  );
+  const runs = [{ text: "Led a team", bold: true }];
+
+  const { item: added } = await call.add({ roleId: ids.role, data: { runs } });
+  const edited = await call.edit({ bulletId: added.id, data: { version: 1, runs: [{ text: "Led", bold: false }] } });
+  await call.order({ roleId: ids.role, data: { ids: [added.id, ids.bullet] } });
+  await call.remove({ bulletId: ids.bullet, params: { version: 1 } });
+
+  expect(added).toMatchObject({ runs, version: 1 });
+  expect(edited.item).toEqual({ id: added.id, version: 2, runs: [{ text: "Led", bold: false }] });
+  expect(jobsOf(client).flatMap(({ roles }) => roles.map(({ bullets }) => bullets))).toEqual([[edited.item]]);
+  expect(sentLibraryRequests()).toEqual([
+    { operation: "addBullet", id: ids.role, body: { runs } },
+    { operation: "editBullet", id: added.id, body: { version: 1, runs: [{ text: "Led", bold: false }] } },
+    { operation: "orderBullets", id: ids.role, body: { ids: [added.id, ids.bullet] } },
+    { operation: "deleteBullet", id: ids.bullet, version: 1 },
+  ]);
+  expect(readsAgain()).toBe(3);
 });
 
 test("reads the stored library aside, tells the caller, and then puts it on the page", async () => {

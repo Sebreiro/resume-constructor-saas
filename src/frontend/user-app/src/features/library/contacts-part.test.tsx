@@ -14,7 +14,7 @@ import { setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import { itemFormCases } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
-import { button, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
+import { button, listChangedText, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
 
 const emptyText = "No contacts yet. Add an e-mail address, a phone number or a link.";
 
@@ -51,7 +51,7 @@ const withContacts = (list: readonly ContactResponseDto[]): LibraryResponseDto =
  */
 const renderContacts = async (mock: LibraryMock = {}) => {
   const { screen, queryClient } = await renderWithLibrary(<LibraryScreen />, mock);
-  await expect.element(page.getByRole("heading", { level: 3 })).toBeVisible();
+  await expect.element(page.getByRole("heading", { level: 3 }).first()).toBeVisible();
   const items = (): HTMLElement[] => [...screen.container.querySelectorAll<HTMLElement>("li")];
 
   return {
@@ -387,10 +387,6 @@ const moveButtons = page.getByRole("button", { name: /^Move (?:up|down) /u });
 const contactsHeading = page.getByRole("heading", { name: "Contacts", exact: true });
 
 const alert = page.getByRole("alert");
-
-const listChangedText =
-  "This list was changed in another tab or on another device. It is now shown as it is saved. " +
-  "Move the item again if you still want to.";
 
 const failedText = "The server failed to answer. Try again.";
 
@@ -739,7 +735,7 @@ test("keeps an open question in its place when the text of a move comes above it
   await makeRoomToScroll();
   await startMove({ late: "failed" });
   await button(`Delete ${names.phone}`).click();
-  const question = page.getByRole("group");
+  const question = page.getByRole("group", { name: /^Delete this contact/u });
   await expect.element(question).toHaveFocus();
   const topNow = () => Math.round(question.element().getBoundingClientRect().top);
   const top = topNow();
@@ -754,7 +750,7 @@ test("keeps an open question in its place when the text of a move comes above it
 test("puts the text of a move under the question on the moved item, where a second Delete leaves it", async () => {
   await startMove({ late: "failed" });
   await button(`Delete ${names.email}`).click();
-  const question = page.getByRole("group");
+  const question = page.getByRole("group", { name: /^Delete this contact/u });
   await expect.element(question).toHaveFocus();
 
   releaseHeldLibraryRequests();

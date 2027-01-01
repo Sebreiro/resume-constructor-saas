@@ -7,14 +7,13 @@ import { TextLink } from "@/shared/ui";
 import { ContactFields } from "./contact-fields";
 import { contactLookOf, useContactName } from "./contact-kinds";
 import { DeleteQuestion } from "./delete-question";
-import { ItemActions } from "./item-actions";
 import styles from "./item-card.module.css";
 import { ItemForm } from "./item-form";
 import { contactFields, contactFormValues, toContactRequest } from "./item-values";
 import type { ContactFormValues } from "./item-values";
+import { ItemView } from "./item-view";
 import { checkContact } from "./library-field-checks";
 import { useLibraryTexts } from "./library-texts";
-import { MoveProblem } from "./move-problem";
 import type { ItemMoves } from "./use-item-order";
 import { useItemSave } from "./use-item-save";
 import type { LibraryPage, OpenItemProps } from "./use-item-save";
@@ -115,8 +114,7 @@ export const ContactForm = ({ page, part }: OpenItemProps) => {
 };
 
 /**
- * One contact of the list: its text with its actions and under them the question before its delete, or its form in
- * their place. The text of a move of it stands last.
+ * One contact of the list: its text with its actions, or its form in their place.
  *
  * @param props - The page, the contact and its moves.
  * @returns The list item.
@@ -126,32 +124,32 @@ export const ContactItem = ({ page, contact, moves }: ContactItemProps) => {
   const deleteContact = useDeleteContact();
   const nameId = useId();
   const item = { kind: "contact", id: contact.id } as const;
-  const { part } = page.openPart;
-  const own = part?.kind === item.kind && part.id === item.id ? part : undefined;
 
   return (
     <li className={styles["item"]}>
-      {own?.spot === "edit" ? (
-        <ContactForm page={page} part={own} />
-      ) : (
-        <div className={styles["row"]}>
+      <ItemView
+        page={page}
+        item={item}
+        nameId={nameId}
+        moves={moves}
+        canDelete
+        text={
           <div id={nameId} className={styles["text"]}>
             <ContactText contact={contact} />
           </div>
-          <ItemActions page={page} item={item} nameId={nameId} moves={moves} canDelete />
-        </div>
-      )}
-      {own?.spot === "delete" ? (
-        <DeleteQuestion
-          page={page}
-          part={own}
-          version={contact.version}
-          question={t("delete.contact")}
-          confirm={t("delete.confirmContact")}
-          remove={(version) => deleteContact({ contactId: contact.id, params: { version } })}
-        />
-      ) : null}
-      <MoveProblem page={page} place={{ ...item, spot: "edit" }} />
+        }
+        form={<ContactForm page={page} part={{ ...item, spot: "edit" }} />}
+        question={
+          <DeleteQuestion
+            page={page}
+            part={{ ...item, spot: "delete" }}
+            version={contact.version}
+            question={t("delete.contact")}
+            confirm={t("delete.confirmContact")}
+            remove={(version) => deleteContact({ contactId: contact.id, params: { version } })}
+          />
+        }
+      />
     </li>
   );
 };

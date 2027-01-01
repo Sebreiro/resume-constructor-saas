@@ -10,15 +10,16 @@ import { PageTitle, focusPageTitle } from "@/shared/ui";
 import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
 import type { Announcement } from "./announcement-region";
 import { ContactsPart } from "./contacts-part";
+import { ItemHeading } from "./item-heading";
 import { LibraryLoad } from "./library-load";
 import type { LibraryLoadProps } from "./library-load";
 import styles from "./library-screen.module.css";
-import { MoveProblem } from "./move-problem";
 import { ProfilePart } from "./profile-part";
 import type { LibraryPage } from "./use-item-save";
 import { useLeavingGuard } from "./use-leaving-guard";
 import type { LibraryItemKind } from "./use-library-focus";
 import { useLibraryPage } from "./use-library-page";
+import { WorkPart } from "./work-part";
 
 /**
  * The props of {@link LibraryPart}.
@@ -58,30 +59,19 @@ interface LibraryPartsProps {
 }
 
 /**
- * One part of the library page: a section named by its heading, with the text of an empty part 16 px under it. The
- * heading takes focus after something has left its part, and is no stop of the Tab key. The text of a move whose item
- * has left stands directly under it.
+ * One part of the library page: a section named by its heading, with the text of an empty part 16 px under it.
  *
  * @param props - The page, the level, the kind and the text of the heading, the text of an empty part, and what the
  * part holds.
  * @returns The section.
  */
-const LibraryPart = ({ page, level, kind, heading, empty, children }: LibraryPartProps) => {
-  const Heading = level === 2 ? "h2" : "h3";
-  const place = { spot: "heading", kind } as const;
-  const headingId = page.focus.idOf(place);
-
-  return (
-    <section className={styles["part"]} aria-labelledby={headingId}>
-      <Heading id={headingId} className={styles["heading"]} tabIndex={-1}>
-        {heading}
-      </Heading>
-      <MoveProblem page={page} place={place} />
-      {empty === undefined ? null : <p className={styles["empty"]}>{empty}</p>}
-      {children}
-    </section>
-  );
-};
+const LibraryPart = ({ page, level, kind, heading, empty, children }: LibraryPartProps) => (
+  <section className={styles["part"]} aria-labelledby={page.focus.idOf({ spot: "heading", kind })}>
+    <ItemHeading page={page} level={level} item={{ kind }} text={heading} />
+    {empty === undefined ? null : <p className={styles["empty"]}>{empty}</p>}
+    {children}
+  </section>
+);
 
 /**
  * The parts of a library that was loaded: the profile with the contacts inside it, and the work experience. Each part
@@ -131,7 +121,9 @@ const LibraryParts = ({ library, announce, onSavedNotRead }: LibraryPartsProps) 
         kind="job"
         heading={t("work.heading")}
         empty={shown.jobs.length > 0 ? undefined : t("work.empty")}
-      />
+      >
+        <WorkPart page={page} />
+      </LibraryPart>
     </>
   );
 };

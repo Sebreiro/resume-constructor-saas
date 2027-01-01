@@ -1,12 +1,21 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ReactElement, ReactNode } from "react";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { Locator } from "vitest/browser";
-import { ApiHttpError, applyAccountMock, applyLibraryMock, libraryQueryOptions } from "@/api";
-import type { ContactResponseDto, LibraryMock, LibraryResponseDto, ProblemCode } from "@/api";
+import { ApiHttpError, applyAccountMock, applyLibraryMock, libraryQueryOptions, mockFilledLibrary } from "@/api";
+import type {
+  BulletResponseDto,
+  ContactResponseDto,
+  JobResponseDto,
+  LibraryMock,
+  LibraryResponseDto,
+  ProblemCode,
+  RoleResponseDto,
+} from "@/api";
 import { renderScreen } from "@/shared/testing";
 import { useAnnouncement } from "./announcement-region";
+import { LibraryScreen } from "./library-screen";
 import type { LibraryPage } from "./use-item-save";
 import { useLibraryPage } from "./use-library-page";
 
@@ -29,6 +38,82 @@ export const testPhone: ContactResponseDto = {
   type: "Phone",
   value: "+351 900 000 000",
 };
+
+/**
+ * Makes a stored bullet.
+ *
+ * @param number - The number of the bullet, from 1 to 999, which makes its id; no two bullets of a test share it.
+ * @param text - Its text.
+ * @returns The bullet.
+ */
+export const testBullet = (number: number, text: string): BulletResponseDto => ({
+  id: `01980000-0000-7000-8000-000000004${String(number).padStart(3, "0")}`,
+  version: 1,
+  runs: [{ text, bold: false, link: null }],
+});
+
+/**
+ * Makes a stored role that the person still holds, without a location and without bullets.
+ *
+ * @param number - The number of the role, from 1 to 999, which makes its id; no two roles of a test share it.
+ * @param title - Its title.
+ * @param values - The values that are others.
+ * @returns The role.
+ */
+export const testRole = (number: number, title: string, values: Partial<RoleResponseDto> = {}): RoleResponseDto => ({
+  id: `01980000-0000-7000-8000-000000003${String(number).padStart(3, "0")}`,
+  version: 1,
+  title,
+  start: "2021-03",
+  end: null,
+  location: null,
+  bullets: [],
+  ...values,
+});
+
+/**
+ * Makes a stored job without a description.
+ *
+ * @param number - The number of the job, from 1 to 999, which makes its id; no two jobs of a test share it.
+ * @param company - Its company.
+ * @param roles - Its roles.
+ * @returns The job.
+ */
+export const testJob = (number: number, company: string, ...roles: readonly RoleResponseDto[]): JobResponseDto => ({
+  id: `01980000-0000-7000-8000-000000002${String(number).padStart(3, "0")}`,
+  version: 1,
+  company,
+  description: null,
+  roles: [...roles],
+});
+
+/**
+ * Makes a library of the signed-in user that holds only jobs.
+ *
+ * @param jobs - The jobs.
+ * @returns The library.
+ */
+export const withJobs = (...jobs: readonly JobResponseDto[]): LibraryResponseDto => ({
+  libraryId: mockFilledLibrary.libraryId,
+  profile: null,
+  contacts: [],
+  jobs: [...jobs],
+});
+
+/**
+ * The text of a move that was refused because the list has other items by now.
+ */
+export const listChangedText =
+  "This list was changed in another tab or on another device. It is now shown as it is saved. " +
+  "Move the item again if you still want to.";
+
+/**
+ * Finds a heading by its whole text.
+ *
+ * @param name - The text.
+ * @returns The heading.
+ */
+export const heading = (name: string): Locator => page.getByRole("heading", { name, exact: true });
 
 /**
  * Finds a button by its whole name: its text, and then the item it belongs to.
@@ -90,4 +175,27 @@ export const renderWithLibrary = async (ui: ReactElement, mock: LibraryMock) => 
   await applyAccountMock({ session: "signed-in" });
   await applyLibraryMock(mock);
   return renderScreen(ui, { path: "/library" });
+};
+
+/**
+ * Renders the library page of a signed-in user and waits until the library is on it.
+ *
+ * @param mock - The state of the library API.
+ * @returns The query client, and the readers of the names of the jobs and of the roles in the order of the page, and of
+ * the announcement region.
+ */
+export const renderLibraryScreen = async (mock: LibraryMock) => {
+  const { screen, queryClient } = await renderWithLibrary(<LibraryScreen />, mock);
+  await expect.element(heading("Contacts")).toBeVisible();
+  const textsOf = (selector: string) =>
+    [...screen.container.querySelectorAll(selector)].map((part) => part.textContent);
+
+  return {
+    queryClient,
+    container: screen.container,
+    textsOf,
+    jobsNow: () => textsOf("[role='group'] h3"),
+    rolesNow: () => textsOf("h4"),
+    announced: () => screen.container.querySelector("[role='status']")?.textContent,
+  };
 };

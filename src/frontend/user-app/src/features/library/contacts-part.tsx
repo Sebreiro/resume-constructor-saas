@@ -1,9 +1,10 @@
 import { useOrderContacts } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import { AddItem } from "./add-item";
 import { ContactForm, ContactItem } from "./contact-item";
 import { useContactName } from "./contact-kinds";
 import styles from "./item-card.module.css";
-import { PageButton } from "./item-form";
+
 import { useItemOrder } from "./use-item-order";
 import type { LibraryPage } from "./use-item-save";
 import type { OpenPart } from "./use-open-part";
@@ -27,17 +28,15 @@ const addContact: OpenPart = { spot: "add", kind: "contact" };
  */
 export const ContactsPart = ({ page }: ContactsPartProps) => {
   const { t } = useTranslation("library");
-  const { library, openPart } = page;
   const nameOf = useContactName();
   const orderContacts = useOrderContacts();
   const { items: contacts, movesOf } = useItemOrder({
     page,
     list: addContact,
-    items: library.contacts,
+    items: page.library.contacts,
     send: (ids) => orderContacts({ data: { ids: [...ids] } }),
     announcementOf: (contact, position, total) => t("announce.moved", { name: nameOf(contact), position, total }),
   });
-  const isAdding = openPart.part?.spot === "add" && openPart.part.kind === addContact.kind;
 
   return (
     <>
@@ -48,24 +47,9 @@ export const ContactsPart = ({ page }: ContactsPartProps) => {
           ))}
         </ul>
       )}
-      {isAdding ? (
-        <div className={styles["card"]}>
-          <ContactForm page={page} part={addContact} />
-        </div>
-      ) : (
-        <div className={styles["add"]}>
-          <PageButton
-            page={page}
-            place={addContact}
-            variant="tonal"
-            onPress={() => {
-              openPart.open(addContact);
-            }}
-          >
-            {t("contacts.add")}
-          </PageButton>
-        </div>
-      )}
+      <AddItem page={page} part={addContact} text={t("contacts.add")}>
+        <ContactForm page={page} part={addContact} />
+      </AddItem>
     </>
   );
 };
