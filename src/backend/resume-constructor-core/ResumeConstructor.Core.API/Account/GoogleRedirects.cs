@@ -20,6 +20,9 @@ internal static class GoogleRedirects
     /// <summary>The path of the page of the app that finishes a sign-up with Google.</summary>
     internal const string SignUpPath = "/sign-up/google";
 
+    /// <summary>The path of the account page of the app, where a connect of a Google account ends.</summary>
+    internal const string AccountPath = "/account";
+
     /// <summary>The name of the value of the address of the sign-in page that holds the return path.</summary>
     internal const string ReturnToName = "returnTo";
 
@@ -60,6 +63,21 @@ internal static class GoogleRedirects
     internal static string SignUpPage(GoogleFlowOptions options)
     {
         return PageOf(options: options, path: SignUpPath);
+    }
+
+    /// <summary>
+    /// Builds the address of the account page of the app for the end of a connect: the public address,
+    /// <see cref="AccountPath"/> and the result of the connect as the one value
+    /// <see cref="GoogleResultCodes.QueryName"/>, escaped as a value of a query. A connect keeps no return
+    /// path, so the address never holds one.
+    /// </summary>
+    /// <param name="options">The settings that hold the public address of the app.</param>
+    /// <param name="code">The result of the connect, one of <see cref="GoogleResultCodes"/>.</param>
+    /// <returns>The absolute address of the account page.</returns>
+    internal static string AccountPage(GoogleFlowOptions options, string code)
+    {
+        string address = PageOf(options: options, path: AccountPath);
+        return $"{address}?{GoogleResultCodes.QueryName}={Uri.EscapeDataString(stringToEscape: code)}";
     }
 
     /// <summary>
