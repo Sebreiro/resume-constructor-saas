@@ -15,6 +15,7 @@ import {
   googleSignUp,
 } from "./generated/endpoints/account/account";
 import type { GoogleSignUpRequestDto } from "./generated/model/google-sign-up-request-dto.zod";
+import type { SetPasswordRequestDto } from "./generated/model/set-password-request-dto.zod";
 import { sessionQueryOptions } from "./session-query";
 import type { SessionResponseDto } from "./session-query";
 
@@ -246,3 +247,23 @@ export const useGoogleSignUp = () => {
     },
   });
 };
+
+/**
+ * A stand-in that sends nothing yet.
+ *
+ * @returns A mutation that resolves at once.
+ */
+export const useSetPassword = () =>
+  useMutation({
+    mutationFn: (variables: { readonly data: SetPasswordRequestDto }): Promise<void> => {
+      void variables;
+      return Promise.resolve();
+    },
+  });
+
+/**
+ * A stand-in that sends nothing yet.
+ *
+ * @returns A mutation that resolves at once.
+ */
+export const useRemovePassword = () => useMutation({ mutationFn: (): Promise<void> => Promise.resolve() });

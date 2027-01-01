@@ -20,6 +20,8 @@ export const accountOperationNames = [
   "setLanguage",
   "googleStart",
   "googleSignUp",
+  "setPassword",
+  "removePassword",
 ] as const;
 
 /**
@@ -51,6 +53,18 @@ export type AccountSessionMock = "signed-in" | "signed-out" | "loading" | "faile
  * with any other answer changes nothing, and every other value stays as the test set it.
  */
 export type AccountPendingSignUpMock = "pending" | "none" | "loading" | "failed" | "offline" | "invalid-response";
+
+/**
+ * For component tests only. What the route of the ways in answers. Not built yet: no handler reads it.
+ */
+export type AccountWaysInMock =
+  | "password-only"
+  | "google-only"
+  | "both"
+  | "loading"
+  | "failed"
+  | "offline"
+  | "invalid-response";
 
 /**
  * For component tests only. What one account call answers.
@@ -88,6 +102,9 @@ export interface AccountMock {
 
   /** What the route of the pending Google sign-up answers. */
   readonly pendingSignUp?: AccountPendingSignUpMock;
+
+  /** What the route of the ways in answers. */
+  readonly waysIn?: AccountWaysInMock;
 
   /** What each named call answers. */
   readonly calls?: Readonly<Partial<Record<AccountOperationName, AccountCallAnswer>>>;
@@ -361,6 +378,8 @@ const callHandlerFactories = (
       return { address: mockProviderAddress };
     }),
   googleSignUp: generated.getGoogleSignUpMockHandler,
+  setPassword: generated.getSetPasswordMockHandler,
+  removePassword: generated.getRemovePasswordMockHandler,
 });
 
 /**
