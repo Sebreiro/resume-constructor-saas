@@ -408,17 +408,20 @@ const listChangedText =
 
 const failedText = "The server failed to answer. Try again.";
 
+const offlineText = "The app cannot reach the server. Check your connection and try again.";
+
 /**
  * Renders three contacts and starts a move of the first one, which the server holds.
  *
  * @param answer - What the order call answers once it is released.
- * @returns What {@link renderContacts} gives, and the kinds of the list as it stands.
+ * @returns What {@link renderContacts} gives, and the kinds of the list as it stands; an open form has none.
  */
 const startMove = async (answer: LibraryCallAnswer = "loading") => {
   const rendered = await renderContacts({ library: threeContacts, calls: { orderContacts: answer } });
   await button(`Move down ${names.email}`).click();
   const kindsNow = () => rendered.listNow().map(([kind]) => kind);
   await expect.poll(kindsNow).toEqual(["Talks", "E-mail", "Phone"]);
+  await expect.poll(sentLibraryRequests).toHaveLength(1);
 
   return { ...rendered, kindsNow };
 };
@@ -517,13 +520,13 @@ test("a move leaves focus where the user put it meanwhile", async () => {
   await expect.poll(announced).toBe("E-mail: now 2 of 3.");
   await expect.element(field("Phone number")).toHaveFocus();
   await expect.element(field("Phone number")).toHaveValue("+351 900 000 009");
-  expect(kindsNow()).toEqual(["Talks", "E-mail"]);
+  expect(kindsNow()).toEqual(["Talks", "E-mail", undefined]);
 });
 
 test.for([
   { answer: "failed", text: failedText, traceIds: 1 },
-  { answer: "offline", text: "The app cannot reach the server. Check your connection and try again.", traceIds: 0 },
-  { answer: "RateLimited", text: "Too many attempts. Wait a few minutes, then try again.", traceIds: 0 },
+  { answer: "offline", text: offlineText, traceIds: 0 },
+  { answer: "RateLimited", text: "Too many attempts. Wait a few minutes and try again.", traceIds: 0 },
 ] as const)(
   "a move that ends with $answer puts the order back and shows the kind with its trace id under the item, in one step",
   async ({ answer, text, traceIds }) => {
@@ -594,7 +597,7 @@ test("a refused move whose read fails puts the old order back and shows that fai
 
   releaseHeldLibraryRequests();
 
-  await expect.element(alert).toHaveTextContent("The app cannot reach the server.");
+  await expect.element(alert).toHaveTextContent(offlineText);
   expect(kindsNow()).toEqual(["E-mail", "Talks", "Phone"]);
   await expect.element(button(`Move down ${names.email}`)).toHaveFocus();
 });
@@ -627,6 +630,21 @@ const makeRoomToScroll = async (): Promise<void> => {
   await page.viewport(414, 500);
   onTestFinished(() => page.viewport(414, 896));
 };
+
+test("scrolls the pressed button into view when its item leaves the window", async () => {
+  await makeRoomToScroll();
+  await renderContacts({ library: threeContacts });
+  const moveDown = button(`Move down ${names.email}`);
+  await expect.element(moveDown).toBeVisible();
+  const bottomNow = () => moveDown.element().getBoundingClientRect().bottom;
+  window.scrollBy({ top: bottomNow() - window.innerHeight + 8, behavior: "instant" });
+
+  (moveDown.element() as HTMLElement).click();
+
+  await expect.poll(sentLibraryRequests).toHaveLength(1);
+  await expect.element(moveDown).toHaveFocus();
+  expect(bottomNow()).toBeLessThanOrEqual(window.innerHeight);
+});
 
 const topOfForm = (): number => Math.round(form.element().getBoundingClientRect().top);
 
@@ -708,7 +726,7 @@ test.for(["ok", "OrderChanged"] as const)(
     await expect.element(form.getByRole("alert")).toHaveTextContent(goneText);
     expect(alert.elements()).toHaveLength(1);
     expect(topOfForm()).toBe(top);
-    expect(kindsNow()).toEqual(answer === "ok" ? ["Talks", "E-mail"] : ["E-mail", "Talks"]);
+    expect(kindsNow()).toEqual(answer === "ok" ? ["Talks", "E-mail", undefined] : ["E-mail", "Talks", undefined]);
     await expect.element(field("Phone number")).toHaveValue("+351 900 000 009");
     await expect.element(field("Phone number")).toHaveFocus();
   },

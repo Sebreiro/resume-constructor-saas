@@ -20,6 +20,9 @@ export interface OpenForm {
 
   /** Gives the button of the form that takes focus then: "Save", or another one while that cannot be used. */
   readonly focusTarget: () => HTMLElement | null;
+
+  /** Gives the element of the form, for what has to stay where it is on the screen. */
+  readonly element: () => HTMLElement | null;
 }
 
 /**

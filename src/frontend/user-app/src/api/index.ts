@@ -46,10 +46,11 @@ export { leaveForProvider, LeaveForProviderContext, useLeaveForProvider } from "
 export type { LeaveForProvider } from "./leave-for-provider";
 export {
   ContactType,
-  readLibraryAside,
+  readStoredLibrary,
   showStoredLibrary,
   useAddContact,
   useEditContact,
+  useOrderContacts,
   useSaveProfile,
 } from "./library-calls";
 export type { ContactResponseDto, LibraryChange, ProfileResponseDto, SaveProfileRequestDto } from "./library-calls";

@@ -1,6 +1,7 @@
 import { useTranslation } from "@/shared/i18n";
 import { PageButton } from "./item-form";
 import styles from "./item-actions.module.css";
+import type { ItemMoves } from "./use-item-order";
 import type { LibraryPage } from "./use-item-save";
 import type { ItemPlace } from "./use-library-focus";
 
@@ -16,16 +17,20 @@ export interface ItemActionsProps {
 
   /** The id of the element with the name of the item, which each button adds to its own text. */
   readonly nameId: string;
+
+  /** What the move buttons do, from `useItemOrder`; left out for an item that has none. */
+  readonly moves?: ItemMoves | undefined;
 }
 
 /**
  * The action row of an item of the library, the same one for every kind. It is always visible, because a touch screen
- * has no pointer to show it. Each button is named by its text and then by the item, such as "Edit Acme Corp".
+ * has no pointer to show it. Each button is named by its text and then by the item, such as "Edit Acme Corp". A move
+ * the item cannot make keeps its button, which is unavailable, so no button of the row changes its place.
  *
- * @param props - The page, the item and its name.
+ * @param props - The page, the item, its name and its moves.
  * @returns The row of buttons.
  */
-export const ItemActions = ({ page, item, nameId }: ItemActionsProps) => {
+export const ItemActions = ({ page, item, nameId, moves }: ItemActionsProps) => {
   const { t } = useTranslation("library");
   const edit = { ...item, spot: "edit" } as const;
   const shared = { page, itemNameId: nameId, variant: "outlined", size: "compact" } as const;
@@ -41,6 +46,16 @@ export const ItemActions = ({ page, item, nameId }: ItemActionsProps) => {
       >
         {t("action.edit")}
       </PageButton>
+      {moves === undefined ? null : (
+        <>
+          <PageButton {...shared} place={{ ...item, spot: "moveUp" }} onPress={moves.up}>
+            {t("action.moveUp")}
+          </PageButton>
+          <PageButton {...shared} place={{ ...item, spot: "moveDown" }} onPress={moves.down}>
+            {t("action.moveDown")}
+          </PageButton>
+        </>
+      )}
     </div>
   );
 };

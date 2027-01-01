@@ -49,8 +49,8 @@ export interface PageButtonProps extends Pick<ButtonProps, "variant" | "size" | 
   /** The id of the element with the name of the item, for a button the page has more than once. */
   readonly itemNameId?: string;
 
-  /** Does what the button says. */
-  readonly onPress: () => void;
+  /** Does what the button says; nothing for a button that is unavailable. */
+  readonly onPress: (() => void) | undefined;
 }
 
 /**
@@ -132,7 +132,8 @@ export const ItemForm = ({ title, form, children }: ItemFormProps) => {
 
 /**
  * A button of the library page outside the open form or question. It is a place that takes focus, it is unavailable
- * while a request of the page runs, and every press goes through the one function that knows what is open.
+ * without an action and while a request of the page runs, and every press goes through the one function that knows what
+ * is open. An unavailable button keeps focus and its place in the order of the Tab key.
  *
  * @param props - The page, the place, the look and the text of the button, the name of the item and the action.
  * @returns The button, named by its text and then by the item when there is one.
@@ -145,9 +146,11 @@ export const PageButton = ({ page, place, itemNameId, onPress, ...look }: PageBu
       {...look}
       id={id}
       aria-labelledby={itemNameId === undefined ? undefined : `${id} ${itemNameId}`}
-      aria-disabled={page.openPart.isWaiting}
+      aria-disabled={page.openPart.isWaiting || onPress === undefined}
       onClick={() => {
-        page.openPart.press(onPress);
+        if (onPress !== undefined) {
+          page.openPart.press(onPress);
+        }
       }}
     />
   );

@@ -1,4 +1,6 @@
+import type { ContactResponseDto } from "@/api";
 import { isSafeWebLink } from "@/shared/formatted-text";
+import { useTranslation } from "@/shared/i18n";
 import { contactValueKinds } from "./item-values";
 import type { ContactKind } from "./item-values";
 
@@ -59,5 +61,20 @@ export const contactLookOf = ({ type, value }: ShownContact): ContactLook => {
   return {
     name: contactKindNames[type],
     href: contactValueKinds[type] === "link" && isSafeWebLink(value) ? value : undefined,
+  };
+};
+
+/**
+ * Gives the name of a contact as the page shows it and says it: its kind in the active language, or for the kind
+ * "Other" the label of the user.
+ *
+ * @returns A function from a stored contact to its name.
+ */
+export const useContactName = (): ((contact: ShownContact & Pick<ContactResponseDto, "label">) => string) => {
+  const { t } = useTranslation("library");
+
+  return ({ label, ...contact }) => {
+    const { name } = contactLookOf(contact);
+    return (name === "other" ? label : undefined) ?? t(`contactKind.${name}`);
   };
 };

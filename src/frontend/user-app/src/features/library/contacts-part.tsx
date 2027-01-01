@@ -1,7 +1,10 @@
+import { useOrderContacts } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { ContactForm, ContactItem } from "./contact-item";
+import { useContactName } from "./contact-kinds";
 import styles from "./item-card.module.css";
 import { PageButton } from "./item-form";
+import { useItemOrder } from "./use-item-order";
 import type { LibraryPage } from "./use-item-save";
 import type { OpenPart } from "./use-open-part";
 
@@ -25,7 +28,15 @@ const addContact: OpenPart = { spot: "add", kind: "contact" };
 export const ContactsPart = ({ page }: ContactsPartProps) => {
   const { t } = useTranslation("library");
   const { library, openPart } = page;
-  const { contacts } = library;
+  const nameOf = useContactName();
+  const orderContacts = useOrderContacts();
+  const { items: contacts, movesOf } = useItemOrder({
+    page,
+    list: addContact,
+    items: library.contacts,
+    send: (ids) => orderContacts({ data: { ids: [...ids] } }),
+    announcementOf: (contact, position, total) => t("announce.moved", { name: nameOf(contact), position, total }),
+  });
   const isAdding = openPart.part?.spot === "add" && openPart.part.kind === addContact.kind;
 
   return (
@@ -33,7 +44,7 @@ export const ContactsPart = ({ page }: ContactsPartProps) => {
       {contacts.length === 0 ? null : (
         <ul className={styles["card"]} role="list">
           {contacts.map((contact) => (
-            <ContactItem key={contact.id} page={page} contact={contact} />
+            <ContactItem key={contact.id} page={page} contact={contact} moves={movesOf(contact)} />
           ))}
         </ul>
       )}

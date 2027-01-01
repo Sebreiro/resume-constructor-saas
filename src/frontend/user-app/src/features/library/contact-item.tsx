@@ -5,7 +5,7 @@ import type { ContactResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { TextLink } from "@/shared/ui";
 import { ContactFields } from "./contact-fields";
-import { contactLookOf } from "./contact-kinds";
+import { contactLookOf, useContactName } from "./contact-kinds";
 import { ItemActions } from "./item-actions";
 import styles from "./item-card.module.css";
 import { ItemForm } from "./item-form";
@@ -13,6 +13,8 @@ import { contactFields, contactFormValues, toContactRequest } from "./item-value
 import type { ContactFormValues } from "./item-values";
 import { checkContact } from "./library-field-checks";
 import { useLibraryTexts } from "./library-texts";
+import { MoveProblem } from "./move-problem";
+import type { ItemMoves } from "./use-item-order";
 import { useItemSave } from "./use-item-save";
 import type { LibraryPage } from "./use-item-save";
 import type { OpenPart } from "./use-open-part";
@@ -42,6 +44,9 @@ interface ContactTextProps {
 export interface ContactItemProps extends ContactTextProps {
   /** The library page. */
   readonly page: LibraryPage;
+
+  /** What its move buttons do; nothing for the only contact, which has none. */
+  readonly moves: ItemMoves | undefined;
 }
 
 const isSameContact = (values: ContactFormValues, contact: ContactResponseDto | undefined): boolean => {
@@ -57,14 +62,13 @@ const isSameContact = (values: ContactFormValues, contact: ContactResponseDto | 
  * @returns The two lines.
  */
 const ContactText = ({ contact }: ContactTextProps) => {
-  const { t } = useTranslation("library");
-  const { name, href } = contactLookOf(contact);
-  const ownLabel = name === "other" ? contact.label : undefined;
+  const nameOf = useContactName();
+  const { href } = contactLookOf(contact);
 
   return (
     <div>
       <p className={styles["label"]} dir="auto">
-        {ownLabel ?? t(`contactKind.${name}`)}
+        {nameOf(contact)}
       </p>
       <p className={styles["value"]} dir="auto">
         {href === undefined ? (
@@ -122,12 +126,12 @@ export const ContactForm = ({ page, part }: ContactFormProps) => {
 };
 
 /**
- * One contact of the list: its text with its actions, or its form in their place.
+ * One contact of the list: its text with its actions, or its form in their place. The text of a move of it stands last.
  *
- * @param props - The page and the contact.
+ * @param props - The page, the contact and its moves.
  * @returns The list item.
  */
-export const ContactItem = ({ page, contact }: ContactItemProps) => {
+export const ContactItem = ({ page, contact, moves }: ContactItemProps) => {
   const nameId = useId();
   const item = { kind: "contact", id: contact.id } as const;
   const { part } = page.openPart;
@@ -142,9 +146,10 @@ export const ContactItem = ({ page, contact }: ContactItemProps) => {
           <div id={nameId} className={styles["text"]}>
             <ContactText contact={contact} />
           </div>
-          <ItemActions page={page} item={item} nameId={nameId} />
+          <ItemActions page={page} item={item} nameId={nameId} moves={moves} />
         </div>
       )}
+      <MoveProblem page={page} place={{ ...item, spot: "edit" }} />
     </li>
   );
 };

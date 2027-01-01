@@ -33,6 +33,28 @@ const expectContacts = async (page: Page, contacts: readonly TypedContact[]): Pr
   }
 };
 
+test("a user moves a contact twice with the keyboard, and reads the order after a reload", async ({ page }) => {
+  const contacts = everyKind.filter(({ kind }) => ["E-mail", "Phone", "Website"].includes(kind));
+  await openNewLibrary(page);
+  for (const contact of contacts) {
+    await addContact(page, contact);
+  }
+  const name = "Website https://olena.example.test/";
+  const moveUp = itemNamed(page, name).button(libraryTexts.moveUp);
+
+  for (const place of ["Website: now 2 of 3.", "Website: now 1 of 3."]) {
+    await moveUp.press("Enter");
+    await expect(page.getByRole("status").filter({ hasText: place })).toHaveCount(1);
+    await expectFocusOn(page, { landmark: "main", role: "button", name: `${libraryTexts.moveUp} ${name}` });
+  }
+
+  await expect(moveUp).toHaveAttribute("aria-disabled", "true");
+  const moved = contacts.toSorted((one, other) => Number(other.kind === "Website") - Number(one.kind === "Website"));
+  await expectContacts(page, moved);
+  await page.reload();
+  await expectContacts(page, moved);
+});
+
 test("a user adds a contact of each kind, edits one, and reads them after a reload", async ({ page }) => {
   await openNewLibrary(page);
   await expect(partOf(page, libraryTexts.contacts).getByText(libraryTexts.noContacts, { exact: true })).toBeVisible();

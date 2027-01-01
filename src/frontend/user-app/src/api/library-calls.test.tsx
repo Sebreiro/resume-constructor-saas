@@ -1,9 +1,16 @@
 import { MutationCache, QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import type { PropsWithChildren } from "react";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
 import { ApiHttpError } from "./errors";
-import { readLibraryAside, showStoredLibrary, useAddContact, useEditContact, useSaveProfile } from "./library-calls";
+import {
+  readStoredLibrary,
+  showStoredLibrary,
+  useAddContact,
+  useEditContact,
+  useOrderContacts,
+  useSaveProfile,
+} from "./library-calls";
 import {
   libraryReads,
   mockEmptyLibrary,
@@ -151,34 +158,96 @@ test("counts a library that left the cache during the read as not read", async (
   await expect(running).resolves.toMatchObject({ kind: "savedNotRead" });
 });
 
-test("reads the library aside and leaves the one on the page alone", async () => {
+test("sends the order of the contacts and reads nothing after it", async () => {
+  const { client, call, readsAgain } = await renderCallOf(useOrderContacts, { library: mockFilledLibrary });
+  const ids = mockFilledLibrary.contacts.map(({ id }) => id).toReversed();
+
+  await call({ data: { ids } });
+
+  expect(sentLibraryRequests()).toEqual([{ operation: "orderContacts", body: { ids } }]);
+  expect(readsAgain()).toBe(0);
+  expect(client.getQueryData(libraryKey)).toEqual(mockFilledLibrary);
+  await applyAccountMock({ session: "signed-in-as-another" });
+  await applyLibraryMock({ calls: { orderContacts: "NotSignedIn" } });
+  await errorOf(call({ data: { ids } }));
+  expect(client.getQueryData(sessionQueryOptions().queryKey)).toMatchObject({ email: "lin@example.test" });
+});
+
+test("reads the stored library aside, tells the caller, and then puts it on the page", async () => {
   const { client } = await renderCall();
   await applyLibraryMock({ library: mockFilledLibrary });
+  const shownAtRead: unknown[] = [];
 
-  await expect(readLibraryAside(client)).resolves.toEqual(mockFilledLibrary);
+  const library = await readStoredLibrary(client, () => {
+    shownAtRead.push(client.getQueryData(libraryKey));
+  });
 
-  expect(client.getQueryData(libraryKey)).toEqual(mockEmptyLibrary);
+  expect(library).toEqual(mockFilledLibrary);
+  expect(shownAtRead).toEqual([mockEmptyLibrary]);
+  expect(client.getQueryData(libraryKey)).toBe(library);
   await expect.poll(() => client.getQueryCache().getAll().length).toBe(2);
 });
 
-test.for([
-  { answer: "a library that came in time", newer: undefined, shown: mockFilledLibrary },
-  {
-    answer: "a library that is older than the one on the page",
-    newer: { ...mockEmptyLibrary, jobs: mockFilledLibrary.jobs },
-    shown: { ...mockEmptyLibrary, jobs: mockFilledLibrary.jobs },
-  },
-])("after a change without an answer the page shows the right library: $answer", async ({ newer, shown }) => {
-  const { client, readsAgain } = await renderCall();
-  await applyLibraryMock({ library: { late: mockFilledLibrary } });
+test("a read of the stored library that fails leaves the one on the page alone", async () => {
+  const { client } = await renderCall();
+  await applyLibraryMock({ library: "failed" });
+  const onRead = vi.fn();
 
-  const running = showStoredLibrary(client);
+  const failure = await errorOf(readStoredLibrary(client, onRead));
+  await showStoredLibrary(client);
+
+  expect(failure).toBeInstanceOf(ApiHttpError);
+  expect(onRead).not.toHaveBeenCalled();
+  expect(client.getQueryState(libraryKey)).toMatchObject({ status: "success", data: mockEmptyLibrary });
+});
+
+test("never puts an older library over a newer one: the stored one is read once more", async () => {
+  const { client, readsAgain } = await renderCall();
+  await applyLibraryMock({ library: { late: mockEmptyLibrary } });
+  const onRead = vi.fn();
+
+  const running = readStoredLibrary(client, onRead);
   await expect.poll(readsAgain).toBe(1);
-  if (newer !== undefined) {
-    client.setQueryData(libraryKey, newer);
-  }
+  await applyLibraryMock({ library: mockFilledLibrary });
+  await client.refetchQueries({ queryKey: libraryKey, exact: true });
+  releaseHeldLibraryRequests();
+
+  await expect(running).resolves.toEqual(mockFilledLibrary);
+  expect(client.getQueryData(libraryKey)).toEqual(mockFilledLibrary);
+  expect([onRead.mock.calls.length, readsAgain()]).toEqual([1, 3]);
+});
+
+test("waits for a read of the page that started before the stored library is asked", async () => {
+  const { client, readsAgain } = await renderCall();
+  await applyLibraryMock({ library: { late: mockEmptyLibrary } });
+  void client.refetchQueries({ queryKey: libraryKey, exact: true });
+  await expect.poll(readsAgain).toBe(1);
+
+  const running = readStoredLibrary(client);
+  await applyLibraryMock({ library: mockFilledLibrary });
   releaseHeldLibraryRequests();
   await running;
 
-  expect(client.getQueryData(libraryKey)).toEqual(shown);
+  expect(client.getQueryData(libraryKey)).toEqual(mockFilledLibrary);
+  expect(readsAgain()).toBe(2);
+});
+
+test("a page that was left gets no library and asks for none", async () => {
+  const { client, readsAgain } = await renderCall();
+  await applyLibraryMock({ library: { late: mockFilledLibrary } });
+  const running = readStoredLibrary(client);
+  await expect.poll(readsAgain).toBe(1);
+
+  client
+    .getQueryCache()
+    .find({ queryKey: libraryKey })
+    ?.observers.forEach((observer) => {
+      observer.destroy();
+    });
+  releaseHeldLibraryRequests();
+  await running;
+  await showStoredLibrary(client);
+
+  expect(client.getQueryData(libraryKey)).not.toEqual(mockFilledLibrary);
+  expect(readsAgain()).toBe(1);
 });
