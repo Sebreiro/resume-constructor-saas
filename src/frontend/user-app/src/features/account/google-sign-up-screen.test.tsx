@@ -95,15 +95,14 @@ const pendingMock = { pendingSignUp: "pending" } as const satisfies AccountMock;
  * @returns A function that gives the count so far.
  */
 const countPendingRequests = (): (() => number) => {
-  const fetchSpy = vi.spyOn(globalThis, "fetch");
+  const watched = vi.spyOn(globalThis, "fetch");
+  const isPendingRequest = ([input]: Parameters<typeof fetch>): boolean =>
+    (input instanceof Request ? input.url : String(input)).endsWith(pendingRoute);
   onTestFinished(() => {
-    fetchSpy.mockRestore();
+    watched.mockRestore();
   });
 
-  return () =>
-    fetchSpy.mock.calls
-      .map(([input]) => (input instanceof Request ? input.url : String(input)))
-      .filter((address) => address.endsWith(pendingRoute)).length;
+  return () => watched.mock.calls.filter(isPendingRequest).length;
 };
 
 /**
@@ -124,6 +123,7 @@ const openPage = async (mock: AccountMock = pendingMock) => {
     title: screen.getByRole("heading", { level: 1, name: english.title, exact: true }),
     consent: screen.getByRole("checkbox", { name: english.consent, exact: true }),
     create: screen.getByRole("button", { name: english.create, exact: true }),
+    createInSpanish: screen.getByRole("button", { name: spanish.create, exact: true }),
     back: screen.getByRole("link", { name: english.back, exact: true }),
     retry: screen.getByRole("button", { name: english.tryAgain, exact: true }),
     alert: screen.getByRole("alert"),
@@ -165,18 +165,20 @@ const sendAcceptance = async (answer: AccountCallAnswer = "ok"): Promise<Opened>
 
 /**
  * Opens the page with a request for the pending sign-up that fails, waits for "Try again", and presses it after the
- * next answer was put in place.
+ * next answer was put in place. The transport repeats a request the server failed, so the requests are counted from
+ * the press on: the count tells what "Try again" asked.
  *
  * @param next - What the route of the pending sign-up answers to the second request.
- * @returns What {@link openPage} gives.
+ * @returns What {@link openPage} gives, and the count of the requests for the pending sign-up since the press.
  */
-const openAndTryAgain = async (next: NonNullable<AccountMock["pendingSignUp"]>): Promise<Opened> => {
+const openAndTryAgain = async (next: NonNullable<AccountMock["pendingSignUp"]>) => {
   const opened = await openPage({ pendingSignUp: "failed" });
 
   await expect.element(opened.retry).toBeVisible();
+  const askedSincePress = countPendingRequests();
   await applyAccountMock({ pendingSignUp: next });
   await opened.retry.click();
-  return opened;
+  return { ...opened, askedSincePress };
 };
 
 /**
@@ -357,9 +359,9 @@ test.for(mockedRequestKindCases)(
     await expect.element(retry).toHaveAttribute("aria-disabled", "false");
     expect(blockElement()?.getAttribute("aria-busy")).toBe("false");
     expect(blockElement()?.querySelector("[role='alert']")?.getAttribute("data-tone")).toBe("problem");
-    expect(formElement()).toBeNull();
-    expect(screen.getByRole("link").elements()).toHaveLength(0);
     expect(document.activeElement).toBe(document.body);
+    expect(screen.container.querySelectorAll("a, input")).toHaveLength(0);
+    expect(formElement()).toBeNull();
   },
 );
 
@@ -377,12 +379,11 @@ test("'Try again' is 16 px under the message of the failed request and keeps its
 });
 
 test("'Try again' asks again: the block is busy, the button waits, and a second press asks nothing", async () => {
-  const pendingRequests = countPendingRequests();
-  const { screen, retry, blockElement, everyText } = await openAndTryAgain("loading");
+  const { screen, retry, blockElement, everyText, askedSincePress } = await openAndTryAgain("loading");
   const block = page.elementLocator(blockElement() ?? screen.container);
 
   await expectRunningRequest({ block, button: retry, text: english.checking });
-  await expect.poll(pendingRequests).toBe(2);
+  await expect.poll(askedSincePress).toBe(1);
   expect(screen.getByRole("alert").elements()).toHaveLength(0);
   expect(everyText()).not.toMatch(/Trace ID/u);
 
@@ -390,7 +391,7 @@ test("'Try again' asks again: the block is busy, the button waits, and a second 
   await userEvent.keyboard("{Enter}");
   await signUpsAfterWait();
 
-  expect(pendingRequests()).toBe(2);
+  expect(askedSincePress()).toBe(1);
   await expectRunningRequest({ block, button: retry, text: english.checking });
   await expect.element(retry).toHaveFocus();
 });
@@ -412,15 +413,15 @@ test("when 'Try again' finds no pending sign-up, the ended view shows and the ti
 });
 
 test("when 'Try again' fails again, a new alert shows and focus stays on the button", async () => {
-  const pendingRequests = countPendingRequests();
   const { retry, alert, blockElement } = await openPage({ pendingSignUp: "failed" });
   await expect.element(retry).toBeVisible();
   const [firstAlert] = alert.elements();
+  const askedSincePress = countPendingRequests();
 
   await retry.click();
 
-  await expect.poll(pendingRequests).toBe(2);
   await expect.poll(() => firstAlert?.isConnected).toBe(false);
+  await expect.poll(askedSincePress).toBeGreaterThan(0);
   await expect.element(alert).toHaveTextContent(english.failed);
   await expect.element(retry).toHaveFocus();
   expect(blockElement()?.getAttribute("aria-busy")).toBe("false");
@@ -478,11 +479,11 @@ test("a submit with the tick sends one request: the acceptance, the two versions
 });
 
 test("the Spanish interface sends the language es", async () => {
-  const { consent, screen } = await openForm();
-  await setLanguage("es");
-
+  const { consent, createInSpanish } = await openForm();
   await consent.click();
-  await screen.getByRole("button", { name: spanish.create, exact: true }).click();
+
+  await setLanguage("es");
+  await createInSpanish.click();
 
   await expect
     .poll(() => sentAccountRequests())
@@ -592,7 +593,7 @@ test.for([
 });
 
 test("the texts of the form state follow the language", async () => {
-  const { screen, create } = await openForm();
+  const { screen, create, createInSpanish } = await openForm();
   await create.click();
 
   await setLanguage("es");
@@ -600,7 +601,7 @@ test("the texts of the form state follow the language", async () => {
   await expect.element(screen.getByRole("heading", { level: 1, name: spanish.title, exact: true })).toBeVisible();
   await expect.element(screen.getByText(spanish.sentence, { exact: true })).toBeVisible();
   await expect.element(screen.getByText(spanish.consentRequired, { exact: true })).toBeVisible();
-  await expect.element(screen.getByRole("button", { name: spanish.create, exact: true })).toBeVisible();
+  await expect.element(createInSpanish).toBeVisible();
   await expect.element(screen.getByRole("link", { name: spanish.back, exact: true })).toBeVisible();
 });
 
@@ -660,10 +661,10 @@ test("in a wide window the ended text is at most 560 px wide and wraps", async (
 
 test("at 320 px in Spanish the form state with its error line has no sideways scroll", async () => {
   await resizeTo(narrowPx);
-  const { screen, create, formElement } = await openForm();
+  const { screen, formElement, createInSpanish } = await openForm();
   await setLanguage("es");
 
-  await create.click();
+  await createInSpanish.click();
 
   await expect.element(screen.getByText(spanish.consentRequired, { exact: true })).toBeVisible();
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(narrowPx);

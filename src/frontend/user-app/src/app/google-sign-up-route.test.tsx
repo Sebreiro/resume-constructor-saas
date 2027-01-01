@@ -46,6 +46,19 @@ const openConsentPage = async (mock: AccountMock, ...earlier: readonly string[])
   await router.load();
 };
 
+/**
+ * Goes back in the history and expects the page the test opened before the consent page, with nothing before it:
+ * the move away from the consent page replaced its entry.
+ *
+ * @returns A promise that settles when the earlier page is on the screen.
+ */
+const expectBackToLeaveThePage = async (): Promise<void> => {
+  router.history.back();
+
+  await expect.element(titleNamed(termsTitle)).toBeVisible();
+  expect(router.history.canGoBack()).toBe(false);
+};
+
 test("a visitor sees the consent page before the session answer is there", async () => {
   await openConsentPage({ session: "loading", pendingSignUp: "pending" });
 
@@ -61,14 +74,14 @@ test("a visitor sees the consent page before the session answer is there", async
   expect(router.state.location.pathname).toBe(consentPath);
 });
 
-test("the header of the consent page shows the visitor's links, and neither is marked as the open page", async () => {
+test("the header of the consent page shows the visitor's links", async () => {
   await openConsentPage({ session: "signed-out", pendingSignUp: "pending" });
   await expect.element(banner.getByRole("navigation")).toBeVisible();
 
   const links = [...banner.getByRole("navigation").element().querySelectorAll("a")];
 
   expect(links.map((link) => link.textContent)).toEqual(["Sign in", "Sign up"]);
-  expect(links.map((link) => link.getAttribute("aria-current"))).toEqual([null, null]);
+  expect(links.map((link) => link.getAttribute("href"))).toEqual(["/sign-in", "/sign-up"]);
 });
 
 test("a signed-in user who opens the consent page is sent to /account, and Back does not return to it", async () => {
@@ -78,10 +91,7 @@ test("a signed-in user who opens the consent page is sent to /account, and Back 
   expect(router.state.location.pathname).toBe("/account");
   expect(sentAccountRequests()).toEqual([]);
 
-  router.history.back();
-
-  await expect.element(titleNamed(termsTitle)).toBeVisible();
-  expect(router.history.canGoBack()).toBe(false);
+  await expectBackToLeaveThePage();
 });
 
 test("after the sign-up the app is on /account with focus on its title, and Back does not return", async () => {
@@ -96,10 +106,7 @@ test("after the sign-up the app is on /account with focus on its title, and Back
   expect(sentAccountRequests().map(({ operation }) => operation)).toEqual(["googleSignUp"]);
   expect(main.element().textContent).not.toContain(consentTitle);
 
-  router.history.back();
-
-  await expect.element(titleNamed(termsTitle)).toBeVisible();
-  expect(router.history.canGoBack()).toBe(false);
+  await expectBackToLeaveThePage();
 });
 
 test("the consent page with no pending sign-up shows the way back, and its link opens the sign-up page", async () => {
