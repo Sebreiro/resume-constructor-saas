@@ -23,8 +23,10 @@ namespace ResumeConstructor.Core.API.Account;
 /// endpoint passes both to the use case of the application layer and maps the outcome into the answer: for an
 /// account that was made it deletes the cookie of a pending sign-up and signs the principal of the account in
 /// with the session scheme, which sets the session cookie, and answers with no body; every other outcome is a
-/// problem body, written through <see cref="ProblemResults"/>, and sets no session cookie. No answer is a
-/// redirect.
+/// problem body, written through <see cref="ProblemResults"/>, and sets no session cookie. A sign-up that
+/// breaks a rule of a field or names another version of a document keeps the cookie of a pending sign-up, so
+/// the visitor corrects the form and sends it again; a sign-up that can no longer be finished loses it. No
+/// answer is a redirect.
 /// </summary>
 internal static class GoogleSignUpEndpoint
 {
@@ -36,8 +38,8 @@ internal static class GoogleSignUpEndpoint
     /// <summary>
     /// Maps the route at <see cref="ApiRoutes.AccountGoogleSignUp"/>, with its operation name, the tag of the
     /// account routes, the limit of sign-ups with Google per client address,
-    /// <see cref="GoogleSignUpLimitPolicy"/>, the answer 204 and a ProblemDetails answer for 409, 429 and 500.
-    /// A request over the limit is answered 429 by the rate limiter and never reaches the handler.
+    /// <see cref="GoogleSignUpLimitPolicy"/>, the answer 204 and a ProblemDetails answer for 400, 409, 429 and
+    /// 500. A request over the limit is answered 429 by the rate limiter and never reaches the handler.
     /// </summary>
     /// <param name="app">The route builder to map the route on.</param>
     internal static void Map(IEndpointRouteBuilder app)
@@ -46,6 +48,7 @@ internal static class GoogleSignUpEndpoint
                 .WithName(endpointName: OperationName)
                 .WithTags(AccountEndpoints.Tag)
                 .RequireRateLimiting(policyName: GoogleSignUpLimitPolicy.Name)
+                .ProducesProblem(statusCode: StatusCodes.Status400BadRequest)
                 .ProducesProblem(statusCode: StatusCodes.Status409Conflict)
                 .ProducesProblem(statusCode: StatusCodes.Status429TooManyRequests)
                 .ProducesProblem(statusCode: StatusCodes.Status500InternalServerError);
@@ -55,7 +58,16 @@ internal static class GoogleSignUpEndpoint
     /// Finishes the sign-up that is pending in the browser. An accepted sign-up answers 204 with no body,
     /// deletes the cookie of a pending sign-up and sets the session cookie, which is persistent, as the sign-in
     /// route sets it. A caller who is signed in already is not refused: the new session replaces the old one.
-    /// Every other sign-up answers 409 with the code <see cref="ProblemCode.GoogleSignUpExpired"/>.
+    /// A browser without a pending sign-up that can be read and is not too old answers 409 with the code
+    /// <see cref="ProblemCode.GoogleSignUpExpired"/>, whatever the body holds, because there is nobody to sign
+    /// up. Otherwise a sign-up that breaks a rule of a field answers 400 with the code
+    /// <see cref="ProblemCode.ValidationFailed"/> and one field error per broken rule, and one that names
+    /// another version of a legal document than the current one answers 409 with the code
+    /// <see cref="ProblemCode.DocumentsChanged"/>; both keep the cookie of a pending sign-up. A sign-up that
+    /// can no longer be finished, because the address or the Google account was taken since the callback or
+    /// the product cannot keep what the pending sign-up holds, answers 409 with the code
+    /// <see cref="ProblemCode.GoogleSignUpExpired"/>. Every answer with that code deletes the cookie of a
+    /// pending sign-up, and the visitor starts again with a sign-in at Google.
     /// </summary>
     /// <param name="request">The body of the request.</param>
     /// <param name="googleSignUpService">The application service that finishes a sign-up with Google.</param>
@@ -75,7 +87,7 @@ internal static class GoogleSignUpEndpoint
         GooglePendingSignUp? pending = cookies.ReadPendingSignUp(httpContext: httpContext);
         if (pending is null)
         {
-            return Expired();
+            return Expired(cookies: cookies, httpContext: httpContext);
         }
 
         var command = new GoogleSignUpCommandDto(
@@ -88,6 +100,18 @@ internal static class GoogleSignUpEndpoint
         GoogleSignUpResultDto result = await googleSignUpService.SignUpAsync(
                 command: command,
                 cancellationToken: cancellationToken);
+        if (result.Outcome == GoogleSignUpOutcome.Invalid)
+        {
+            return ProblemResults.Validation(errors: FieldErrorMapping.ToResponse(errors: result.Errors));
+        }
+
+        if (result.Outcome == GoogleSignUpOutcome.DocumentsChanged)
+        {
+            return ProblemResults.Problem(
+                    statusCode: StatusCodes.Status409Conflict,
+                    code: ProblemCode.DocumentsChanged);
+        }
+
         if (result is not
             {
                 Outcome: GoogleSignUpOutcome.Created,
@@ -95,7 +119,7 @@ internal static class GoogleSignUpEndpoint
                 SecurityStamp: string stamp,
             })
         {
-            return Expired();
+            return Expired(cookies: cookies, httpContext: httpContext);
         }
 
         cookies.DeletePendingSignUp(httpContext: httpContext);
@@ -107,8 +131,9 @@ internal static class GoogleSignUpEndpoint
         return TypedResults.NoContent();
     }
 
-    private static ProblemHttpResult Expired()
+    private static ProblemHttpResult Expired(GoogleCookies cookies, HttpContext httpContext)
     {
+        cookies.DeletePendingSignUp(httpContext: httpContext);
         return ProblemResults.Problem(
                 statusCode: StatusCodes.Status409Conflict,
                 code: ProblemCode.GoogleSignUpExpired);

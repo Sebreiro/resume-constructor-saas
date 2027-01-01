@@ -9,7 +9,9 @@ using ResumeConstructor.Core.DAL.Abstractions.Account;
 namespace ResumeConstructor.Core.Application.Account;
 
 /// <summary>
-/// Finishes a sign-up with Google. It checks the rules of the fields with <see cref="AccountRules"/>, then the
+/// Finishes a sign-up with Google. It first checks that the product can keep who signs up: a subject that is
+/// not empty and not longer than a stored link holds, and an address that keeps the rule of
+/// <see cref="AccountRules"/>. It then checks the rules of the fields with <see cref="AccountRules"/>, then the
 /// version names of the two documents against <see cref="DocumentOptions"/>, and only then makes the id and the
 /// creation time of the account from the injected clock and asks the restart port of the data access layer,
 /// with one call, to make the account with its two consents and its link to the Google account. That call also
@@ -43,6 +45,12 @@ internal sealed class GoogleSignUpService : IGoogleSignUpService
             GoogleSignUpCommandDto command,
             CancellationToken cancellationToken)
     {
+        string email = command.Email.Trim();
+        if (!CanBeKept(subject: command.Subject, email: email))
+        {
+            return Ended(outcome: GoogleSignUpOutcome.Expired, errors: []);
+        }
+
         List<FieldErrorDto> errors = FindFieldErrors(command: command);
         if (errors.Count > 0)
         {
@@ -54,33 +62,14 @@ internal sealed class GoogleSignUpService : IGoogleSignUpService
             return Ended(outcome: GoogleSignUpOutcome.DocumentsChanged, errors: []);
         }
 
-        DateTimeOffset now = _timeProvider.GetUtcNow();
-        var account = new NewLinkedAccountDto(
-                id: Guid.CreateVersion7(timestamp: now),
-                email: command.Email.Trim(),
-                language: command.Language,
-                consents:
-                [
-                    new AccountConsentDto(kind: DocumentKind.Terms, version: command.TermsVersion),
-                    new AccountConsentDto(kind: DocumentKind.Privacy, version: command.PrivacyVersion),
-                ],
-                createdAt: now,
-                loginProvider: AccountLoginProviders.Google,
-                providerKey: command.Subject);
-        LinkedAccountOutcome stored = await _restartStore.CreateLinkedAsync(
-                account: account,
-                cancellationToken: cancellationToken);
-        string? stamp = stored == LinkedAccountOutcome.Created
-                ? await _signInStore.GetSecurityStampAsync(accountId: account.Id, cancellationToken: cancellationToken)
-                : null;
-        return stamp is null
-                ? Ended(outcome: GoogleSignUpOutcome.Expired, errors: [])
-                : new GoogleSignUpResultDto(
-                        outcome: GoogleSignUpOutcome.Created,
-                        errors: [],
-                        accountId: account.Id,
-                        securityStamp: stamp);
+        return await CreateAsync(command: command, email: email, cancellationToken: cancellationToken);
     }
+
+    /// <summary>
+    /// The greatest length of the subject of a Google account the product keeps, in characters. It is the
+    /// greatest length the OpenID Connect rules allow for a subject, and the length a stored link holds.
+    /// </summary>
+    private const int MaxSubjectLength = 255;
 
     private readonly IAccountRestartStore _restartStore;
     private readonly IAccountSignInStore _signInStore;
@@ -90,6 +79,13 @@ internal sealed class GoogleSignUpService : IGoogleSignUpService
     private static GoogleSignUpResultDto Ended(GoogleSignUpOutcome outcome, IReadOnlyList<FieldErrorDto> errors)
     {
         return new GoogleSignUpResultDto(outcome: outcome, errors: errors, accountId: null, securityStamp: null);
+    }
+
+    private static bool CanBeKept(string subject, string email)
+    {
+        return !string.IsNullOrWhiteSpace(value: subject)
+                && subject.Length <= MaxSubjectLength
+                && AccountRules.CheckEmail(email: email) is null;
     }
 
     private static List<FieldErrorDto> FindFieldErrors(GoogleSignUpCommandDto command)
@@ -120,5 +116,38 @@ internal sealed class GoogleSignUpService : IGoogleSignUpService
     {
         return IsSame(name: command.TermsVersion, current: _documentOptions.TermsVersion)
                 && IsSame(name: command.PrivacyVersion, current: _documentOptions.PrivacyVersion);
+    }
+
+    private async Task<GoogleSignUpResultDto> CreateAsync(
+            GoogleSignUpCommandDto command,
+            string email,
+            CancellationToken cancellationToken)
+    {
+        DateTimeOffset now = _timeProvider.GetUtcNow();
+        var account = new NewLinkedAccountDto(
+                id: Guid.CreateVersion7(timestamp: now),
+                email: email,
+                language: command.Language,
+                consents:
+                [
+                    new AccountConsentDto(kind: DocumentKind.Terms, version: command.TermsVersion),
+                    new AccountConsentDto(kind: DocumentKind.Privacy, version: command.PrivacyVersion),
+                ],
+                createdAt: now,
+                loginProvider: AccountLoginProviders.Google,
+                providerKey: command.Subject);
+        LinkedAccountOutcome stored = await _restartStore.CreateLinkedAsync(
+                account: account,
+                cancellationToken: cancellationToken);
+        string? stamp = stored == LinkedAccountOutcome.Created
+                ? await _signInStore.GetSecurityStampAsync(accountId: account.Id, cancellationToken: cancellationToken)
+                : null;
+        return stamp is null
+                ? Ended(outcome: GoogleSignUpOutcome.Expired, errors: [])
+                : new GoogleSignUpResultDto(
+                        outcome: GoogleSignUpOutcome.Created,
+                        errors: [],
+                        accountId: account.Id,
+                        securityStamp: stamp);
     }
 }

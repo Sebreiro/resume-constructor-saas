@@ -10,8 +10,11 @@ namespace ResumeConstructor.Core.Application.Abstractions.Account;
 public interface IGoogleSignUpService
 {
     /// <summary>
-    /// Checks the sign-up and, when it keeps every rule, makes the account. The rules of the fields are checked
-    /// first, in the order of the form: the acceptance of the two documents and the language code; a sign-up
+    /// Checks the sign-up and, when it keeps every rule, makes the account. First comes who signs up: a
+    /// command whose subject is empty or longer than 255 characters, or whose address without the blanks
+    /// around it is not an e-mail address the product accepts, cannot be kept; it stores nothing and ends as
+    /// <see cref="GoogleSignUpOutcome.Expired"/>, whatever else it holds. The rules of the fields are checked
+    /// next, in the order of the form: the acceptance of the two documents and the language code; a sign-up
     /// that breaks one stores nothing and ends as <see cref="GoogleSignUpOutcome.Invalid"/> with every broken
     /// rule. Then the version names of the two documents are compared with the current ones; a sign-up that
     /// names another version stores nothing and ends as <see cref="GoogleSignUpOutcome.DocumentsChanged"/>.
