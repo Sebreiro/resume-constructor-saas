@@ -335,10 +335,11 @@ test.each(signingIn)(
     const sent = serve({ [path]: noContent, [sessionRoute]: serverFault });
     const client = clientWith(visitor);
 
-    const failure = await failureOf(run(client));
+    const failure: unknown = await run(client).catch((reason: unknown) => reason);
 
     expect(failure).toBeInstanceOf(ApiHttpError);
-    expect(failure).toMatchObject({ status: 500, traceId });
+    expect(failure).toHaveProperty("status", 500);
+    expect(failure).toHaveProperty("traceId", traceId);
     expect(sent.filter((request) => request.startsWith("POST"))).toEqual([`${method} ${path}`]);
     expect(sessionOf(client)).toEqual(visitor);
   },
@@ -387,12 +388,26 @@ test("a second Google sign-up while the first runs is not sent and ends as the f
   await vi.waitFor(() => {
     expect(sent).toHaveLength(1);
   });
-  accept(noContent());
+  accept(new Response(null, { status: 204 }));
   await Promise.all([first, second]);
 
   expect(sent).toEqual([`POST ${googleSignUpRoute}`, `GET ${sessionRoute}`]);
   expect(sessionOf(client)).toEqual(grace);
 });
+
+/**
+ * Makes the Google sign-up call twice from one mounted hook, as two presses on one page do. The first call is
+ * expected to fail and the second to go well.
+ *
+ * @param client - The query client the hook reads.
+ * @returns What the first call rejected with.
+ */
+const signUpTwice = async (client: QueryClient): Promise<unknown> => {
+  const { result } = await rendered(calls.useGoogleSignUp, client);
+  const failure = await failureOf(result.current.mutateAsync({ data: acceptance }));
+  await result.current.mutateAsync({ data: acceptance });
+  return failure;
+};
 
 test("an accepted Google sign-up is never sent again: the next call only asks the session again", async () => {
   const sessionAnswers = [brokenSession, body(grace)];
@@ -401,10 +416,8 @@ test("an accepted Google sign-up is never sent again: the next call only asks th
     [sessionRoute]: () => (sessionAnswers.shift() ?? brokenSession)(),
   });
   const client = clientWith(visitor);
-  const { result } = await rendered(calls.useGoogleSignUp, client);
 
-  const failure = await failureOf(result.current.mutateAsync({ data: acceptance }));
-  await result.current.mutateAsync({ data: acceptance });
+  const failure = await signUpTwice(client);
 
   expect(failure).toBeInstanceOf(ApiValidationError);
   expect(sent).toEqual([`POST ${googleSignUpRoute}`, `GET ${sessionRoute}`, `GET ${sessionRoute}`]);
@@ -417,11 +430,8 @@ test("a refused Google sign-up is sent again by the next call", async () => {
     [googleSignUpRoute]: () => (answers.shift() ?? noContent)(),
     [sessionRoute]: body(grace),
   });
-  const client = clientWith(visitor);
-  const { result } = await rendered(calls.useGoogleSignUp, client);
 
-  const failure = await failureOf(result.current.mutateAsync({ data: acceptance }));
-  await result.current.mutateAsync({ data: acceptance });
+  const failure = await signUpTwice(clientWith(visitor));
 
   expect(failure).toMatchObject({ status: 409, code: "DocumentsChanged" });
   expect(sent).toEqual([`POST ${googleSignUpRoute}`, `POST ${googleSignUpRoute}`, `GET ${sessionRoute}`]);

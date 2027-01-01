@@ -1,7 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import {
   getForgotPasswordMutationOptions,
+  getGoogleSignUpMutationOptions,
   getGoogleStartMutationOptions,
   getResendVerificationMutationOptions,
   getResetPasswordMutationOptions,
@@ -10,11 +12,14 @@ import {
   getSignOutMutationOptions,
   getSignUpMutationOptions,
   getVerifyEmailMutationOptions,
+  googleSignUp,
 } from "./generated/endpoints/account/account";
+import type { GoogleSignUpRequestDto } from "./generated/model/google-sign-up-request-dto.zod";
 import { sessionQueryOptions } from "./session-query";
 import type { SessionResponseDto } from "./session-query";
 
 export type { ForgotPasswordRequestDto } from "./generated/model/forgot-password-request-dto.zod";
+export type { GoogleSignUpRequestDto } from "./generated/model/google-sign-up-request-dto.zod";
 export type { GoogleStartRequestDto } from "./generated/model/google-start-request-dto.zod";
 export type { GoogleStartResponseDto } from "./generated/model/google-start-response-dto.zod";
 export type { ResendVerificationRequestDto } from "./generated/model/resend-verification-request-dto.zod";
@@ -177,9 +182,67 @@ export const useSetLanguage = () => useMutation({ ...getSetLanguageMutationOptio
 export const useGoogleStart = () => useMutation({ ...getGoogleStartMutationOptions<Error>(), ...sentOnce });
 
 /**
- * The call of the `googleSignUp` operation. Not built yet: it sends nothing.
- *
- * @returns A mutation that resolves at once.
+ * How far one Google sign-up of a page has come.
  */
-export const useGoogleSignUp = () =>
-  useMutation({ mutationFn: (_variables: { readonly data: unknown }): Promise<void> => Promise.resolve() });
+interface GoogleSignUpProgress {
+  /** Whether the server accepted the sign-up, so the account exists and the sign-up is never sent again. */
+  isAccepted: boolean;
+
+  /** The call that runs now, which a second call joins; nothing while none runs. */
+  running: Promise<void> | undefined;
+}
+
+/**
+ * Runs what is left of a Google sign-up: the sign-up request, unless the server accepted it before, and then the
+ * session request.
+ *
+ * @param progress - How far the sign-up has come; it is marked as accepted when the server accepts it.
+ * @param queryClient - The query client that holds the session answer.
+ * @param data - What the sign-up request carries.
+ * @returns A promise that settles when the session answer is in the cache, and rejects with the error of the
+ * request that failed.
+ */
+const finishGoogleSignUp = async (
+  progress: GoogleSignUpProgress,
+  queryClient: QueryClient,
+  data: GoogleSignUpRequestDto,
+): Promise<void> => {
+  if (!progress.isAccepted) {
+    await googleSignUp(data);
+    progress.isAccepted = true;
+  }
+  await askSessionAgain(queryClient);
+};
+
+/**
+ * The call of the `googleSignUp` operation, as a mutation whose variables are `{ data }` with the acceptance of the
+ * documents, their two version names and the interface language. It carries no address and nothing of the Google
+ * account: the server reads both from its own cookie. The server makes the account and signs the visitor in, so
+ * after it the call asks the session again and waits for the answer before it reports success, as the sign-in does.
+ * A refused sign-up rejects with one of the api module's errors, asks nothing and leaves the session as it was. The
+ * call is not retried.
+ *
+ * A sign-up is sent once. A second call while the first runs sends nothing and ends as the first does. When the
+ * server accepted the sign-up and the session request after it failed, the call rejects with the error of the
+ * session request, and the cached session answer stays as it was and stale. The account exists by then, so every
+ * later call of the same page sends no sign-up and only asks the session again. The hook keeps that for as long as
+ * the part that called it is mounted; a sign-up the server refused is sent again by the next call.
+ *
+ * @returns The mutation.
+ */
+export const useGoogleSignUp = () => {
+  const queryClient = useQueryClient();
+  const progressRef = useRef<GoogleSignUpProgress>({ isAccepted: false, running: undefined });
+
+  return useMutation({
+    ...getGoogleSignUpMutationOptions<Error>(),
+    ...sentOnce,
+    mutationFn: ({ data }: { readonly data: GoogleSignUpRequestDto }): Promise<void> => {
+      const progress = progressRef.current;
+      progress.running ??= finishGoogleSignUp(progress, queryClient, data).finally(() => {
+        progress.running = undefined;
+      });
+      return progress.running;
+    },
+  });
+};

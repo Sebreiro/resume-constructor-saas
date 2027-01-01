@@ -212,17 +212,6 @@ test.each<{ readonly name: string; readonly undo: () => unknown }>([
   await expect(askPending()).resolves.toMatchObject({ status: 200, body: noPendingBody });
 });
 
-test("the loading pending mock holds the request until the reset", async () => {
-  await applyAccountMock({ pendingSignUp: "loading" });
-  const held = askPending();
-
-  const openBefore = await stillOpenAfter(held, 300);
-  resetMockScenarios();
-
-  expect(openBefore).toBe(true);
-  await expect(held).resolves.toMatchObject({ status: 200, body: noPendingBody });
-});
-
 test("the failed pending mock answers a 500 problem with a trace id", async () => {
   await applyAccountMock({ pendingSignUp: "failed" });
 
@@ -381,15 +370,18 @@ test("the signed-out session mock answers signed out after a signed-in one", asy
   await expect(askSession()).resolves.toMatchObject({ status: 200, body: signedOutSession });
 });
 
-test("the loading session mock holds the request until the reset", async () => {
-  await applyAccountMock({ session: "loading" });
-  const held = askSession();
+test.each([
+  { route: "session", mock: { session: "loading" }, ask: askSession, body: signedOutSession },
+  { route: "pending sign-up", mock: { pendingSignUp: "loading" }, ask: askPending, body: noPendingBody },
+] as const)("the loading $route mock holds the request until the reset", async ({ mock, ask, body }) => {
+  await applyAccountMock(mock);
+  const held = ask();
 
   const openBefore = await stillOpenAfter(held, 300);
   resetMockScenarios();
 
   expect(openBefore).toBe(true);
-  await expect(held).resolves.toMatchObject({ status: 200, body: signedOutSession });
+  await expect(held).resolves.toMatchObject({ status: 200, body });
 });
 
 test("the failed session mock answers a 500 problem with a trace id", async () => {

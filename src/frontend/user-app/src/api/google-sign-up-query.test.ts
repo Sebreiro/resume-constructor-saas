@@ -40,6 +40,16 @@ const watchRequests = (): (() => readonly string[]) => {
     fetchSpy.mock.calls.map(([input]) => new URL(input instanceof Request ? input.url : String(input)).pathname);
 };
 
+/**
+ * Reads the pending sign-up as a part of a page does, with a query client of its own.
+ *
+ * @returns The observer of the query, and the function that ends the reading.
+ */
+const startReading = () => {
+  const observer = new QueryObserver(newClient(), googlePendingSignUpQueryOptions());
+  return { observer, stopReading: observer.subscribe(() => undefined) };
+};
+
 const afterArrival = (): Promise<void> =>
   new Promise((resolve) => {
     setTimeout(resolve, arrivalMs);
@@ -69,7 +79,7 @@ test("the options ask the pending sign-up route once and give the validated answ
   const sentPaths = watchRequests();
   const options = googlePendingSignUpQueryOptions();
 
-  const data = await newClient().fetchQuery(options);
+  const data = await newClient().query(options);
 
   expect(data).toEqual(pendingAnswer);
   expect(sentPaths()).toEqual([pendingPath]);
@@ -79,31 +89,26 @@ test("the options ask the pending sign-up route once and give the validated answ
 test("an answer with no pending sign-up holds the state alone", async () => {
   await applyAccountMock({ pendingSignUp: "none" });
 
-  await expect(newClient().fetchQuery(googlePendingSignUpQueryOptions())).resolves.toEqual({ state: "None" });
+  await expect(newClient().query(googlePendingSignUpQueryOptions())).resolves.toEqual({ state: "None" });
 });
 
 test("an answer outside the contract rejects with ApiValidationError", async () => {
   await applyAccountMock({ pendingSignUp: "invalid-response" });
 
-  await expect(newClient().fetchQuery(googlePendingSignUpQueryOptions())).rejects.toBeInstanceOf(ApiValidationError);
+  await expect(newClient().query(googlePendingSignUpQueryOptions())).rejects.toBeInstanceOf(ApiValidationError);
 });
 
 test("the options never ask again by themselves and keep nothing after the page is left", () => {
-  expect(googlePendingSignUpQueryOptions()).toMatchObject({
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    retry: false,
-    staleTime: Infinity,
-    gcTime: 0,
-  });
+  const { refetchOnWindowFocus, refetchOnReconnect, retry, staleTime, gcTime } = googlePendingSignUpQueryOptions();
+
+  expect([refetchOnWindowFocus, refetchOnReconnect, retry]).toEqual([false, false, false]);
+  expect([staleTime, gcTime]).toEqual([Infinity, 0]);
 });
 
 test("the answer is not asked again when the window gets focus or the network comes back", async () => {
   await applyAccountMock({ pendingSignUp: "pending" });
   const sentPaths = watchRequests();
-  const client = newClient();
-  const observer = new QueryObserver(client, googlePendingSignUpQueryOptions());
-  const stopReading = observer.subscribe(() => undefined);
+  const { observer, stopReading } = startReading();
   await vi.waitFor(() => {
     expect(observer.getCurrentResult().data).toEqual(pendingAnswer);
   });
@@ -121,9 +126,7 @@ test("the answer is not asked again when the window gets focus or the network co
 test("a request that failed is not repeated by the query", async () => {
   await applyAccountMock({ pendingSignUp: "invalid-response" });
   const sentPaths = watchRequests();
-  const client = newClient();
-  const observer = new QueryObserver(client, googlePendingSignUpQueryOptions());
-  const stopReading = observer.subscribe(() => undefined);
+  const { observer, stopReading } = startReading();
   await vi.waitFor(() => {
     expect(observer.getCurrentResult().error).toBeInstanceOf(ApiValidationError);
   });
