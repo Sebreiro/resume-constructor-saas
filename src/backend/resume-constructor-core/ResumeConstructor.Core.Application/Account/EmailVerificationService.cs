@@ -11,7 +11,11 @@ namespace ResumeConstructor.Core.Application.Account;
 /// The use cases of the verification of an e-mail address. To verify an address it reads the account id of the
 /// link, which is the form with hyphens that the product writes into a link, and asks the link port of the data
 /// access layer to use the token. A text that is no id and an empty token are refused without asking the port,
-/// with the answer of every other wrong link, so the answer never tells what was wrong.
+/// with the answer of every other wrong link, so the answer never tells what was wrong. After a verification it
+/// asks the login port for the ways into the account. An account that has no password and no link of Google,
+/// which is what a second sign-up before the verification leaves, gets the reset-password e-mail through
+/// <see cref="AccountMailRequest"/>, so the person who reads the mailbox sets the password. The answer of the
+/// verification is the same either way.
 /// <para>
 /// To send the verification e-mail again it trims the address and checks it with the address rule of
 /// <see cref="AccountRules"/>, then finds the account. Only an account whose address is not verified gets an
@@ -29,14 +33,17 @@ internal sealed class EmailVerificationService : IEmailVerificationService
     /// <summary>Initializes a new instance of the <see cref="EmailVerificationService"/> class.</summary>
     /// <param name="accountStore">The port that finds accounts.</param>
     /// <param name="linkStore">The port that uses the token of a link.</param>
+    /// <param name="loginStore">The port that tells the ways into an account.</param>
     /// <param name="mailRequest">What queues an e-mail for an account and tells the mail worker.</param>
     public EmailVerificationService(
             IAccountStore accountStore,
             IAccountLinkStore linkStore,
+            IAccountLoginStore loginStore,
             AccountMailRequest mailRequest)
     {
         _accountStore = accountStore;
         _linkStore = linkStore;
+        _loginStore = loginStore;
         _mailRequest = mailRequest;
     }
 
@@ -55,10 +62,13 @@ internal sealed class EmailVerificationService : IEmailVerificationService
                 accountId: id,
                 token: token,
                 cancellationToken: cancellationToken);
-        return Ended(
-                outcome: outcome == LinkOutcome.Done
-                        ? EmailVerificationOutcome.Done
-                        : EmailVerificationOutcome.LinkInvalid);
+        if (outcome != LinkOutcome.Done)
+        {
+            return Ended(outcome: EmailVerificationOutcome.LinkInvalid);
+        }
+
+        await SendTheResetLinkIfNoWayInAsync(accountId: id, cancellationToken: cancellationToken);
+        return Ended(outcome: EmailVerificationOutcome.Done);
     }
 
     /// <inheritdoc />
@@ -91,10 +101,31 @@ internal sealed class EmailVerificationService : IEmailVerificationService
 
     private readonly IAccountStore _accountStore;
     private readonly IAccountLinkStore _linkStore;
+    private readonly IAccountLoginStore _loginStore;
     private readonly AccountMailRequest _mailRequest;
 
     private static EmailVerificationResultDto Ended(EmailVerificationOutcome outcome)
     {
         return new EmailVerificationResultDto(outcome: outcome, errors: []);
+    }
+
+    /// <summary>
+    /// Queues the reset-password e-mail for a verified account that has no password and no link of Google, at
+    /// most once in the mail interval. An account that has a way in, and an id that has no account any more,
+    /// get nothing.
+    /// </summary>
+    private async Task SendTheResetLinkIfNoWayInAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        SignInMethodsDto? methods = await _loginStore.GetSignInMethodsAsync(
+                accountId: accountId,
+                provider: AccountLoginProviders.Google,
+                cancellationToken: cancellationToken);
+        if (methods is { HasPassword: false, HasLogin: false })
+        {
+            await _mailRequest.QueueAsync(
+                    accountId: accountId,
+                    kind: MailKind.ResetPassword,
+                    cancellationToken: cancellationToken);
+        }
     }
 }

@@ -19,9 +19,17 @@ password and no token reaches a log through them.
 - `SignUpService` checks the fields, then the version names of the two documents against `Documents:TermsVersion`
   and `Documents:PrivacyVersion`, and only then asks the account port to store the account with its consents. A
   sign-up for an address that already has an account ends like one for a new address, and the owner of the
-  address is told by e-mail.
+  address is told by e-mail. An account whose address is verified is not changed and gets "you already have an
+  account". An account whose address is not verified belongs to nobody yet, so the use case asks the restart
+  port to start its sign-up again: the stored password is removed and the password of the request is not
+  stored, every earlier verification link stops working, the consents and the language are those of the
+  request, and the verification e-mail is queued again. So no password of an account that two sign-ups touched
+  survives. An account that was verified while the request ran is treated as a verified one.
 - `EmailVerificationService` uses the token of a verification link through the link port, and takes the request
-  for the verification e-mail again: only an account whose address is not verified gets one.
+  for the verification e-mail again: only an account whose address is not verified gets one. After a
+  verification it asks the login port for the ways into the account. An account with no password and no link
+  of Google gets the reset-password e-mail, so whoever reads the mailbox sets the password; the outcome of the
+  verification is the same either way.
 - `SignInService` asks the sign-in port to check the password, which also counts the wrong ones and locks an
   account. An address without an account, a wrong password and a locked account are one outcome. An address
   of more than 254 characters and a password longer than `Account:PasswordMaxLength` get that outcome without
@@ -39,7 +47,9 @@ The worker is the one hosted service of the layer. It waits on `OutboxSignal` be
 with the poll time (`Mail:PollInterval`) as the time-out, so it runs no pass when the host starts. A use case
 that queued an e-mail calls `Notify()` after the row is stored, and the worker runs a pass at once: the sign-up
 does, for a new address and for a known one, and `AccountMailRequest` does for the verification e-mail that is
-sent again and for the reset e-mail. Without a notification the worker runs a pass at every time-out, so the
+sent again and for the reset e-mail. The sign-up also notifies after every restart of an unverified account:
+the restart port does not tell whether the mail interval held the e-mail back, and a pass that finds no row
+sends nothing. Without a notification the worker runs a pass at every time-out, so the
 poll remains as the fallback. The signal is one object for the whole host and holds no row, no
 account and no address; a notification before a wait is kept, and several count as one.
 

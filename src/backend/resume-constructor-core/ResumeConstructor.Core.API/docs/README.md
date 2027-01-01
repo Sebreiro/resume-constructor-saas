@@ -191,6 +191,20 @@ class of `Account/` with its operation name, and each reaches its use case throu
 Every other session of an account whose password was reset ends at its first call after the stamp check
 interval, as the [session](#session) section says of the stamp check.
 
+The answer `204` of `signUp` is the same for a new address and for one that has an account, so it does not
+tell which it was. What the call causes differs. An account whose address is verified is not changed, and its
+owner gets the e-mail "you already have an account", which names the password and Google as the ways in. An
+account whose address is not verified starts its sign-up again: its password is removed and the password of
+the call is not stored, every verification link sent before answers `LinkInvalid`, its consents and its
+language are those of the call, and the verification e-mail is sent again, at most once in
+`Account:MailInterval`. Inside that interval the earlier link ends and no new e-mail is sent, and
+`resendVerification` sends a link after it. So an account that two sign-ups touched has no password when its
+address is verified. The answer `204` of `verifyEmail` is the same for every account; for an account that has
+no password and no link of Google the call also sends the reset-password e-mail, and the reader of the mailbox
+sets the password through `resetPassword`. `signIn` answers `401` `InvalidCredentials` for an account that has
+no password, as for an address without an account. `SignUpKnownAddressTests`, `SignUpTwiceTests` and
+`PasswordlessSignInTests` prove this.
+
 Every route but `getSession` is also under the [request header check](#request-protection), so it can answer
 `400` with the code `RequestHeaderMissing`, and every route declares `500` as a problem body. The published
 document does not name the `429` of `verifyEmail` and `resetPassword` yet: the rate limiter gives that answer
