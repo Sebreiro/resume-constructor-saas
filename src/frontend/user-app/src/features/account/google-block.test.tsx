@@ -47,6 +47,11 @@ const spanish = {
  */
 const gapPx = 16;
 
+/**
+ * How long a page waits at most for the move to the provider, which the app document records.
+ */
+const moveWaitMs = 15_000;
+
 const columnWidthPx = 400;
 
 const narrowWidthPx = 320;
@@ -393,6 +398,29 @@ test.for(pages)("$name: shown again from the history, the block is at rest and t
   await google.click();
   await expect.poll(() => leave.mock.calls).toEqual([[mockProviderAddress], [mockProviderAddress]]);
   expect(sentOf("googleStart")).toHaveLength(2);
+});
+
+test.for(pages)("$name: when the move does not happen the wait ends, and the button is the retry", async (pageCase) => {
+  const { leave, google, block, submit, statusElement } = await renderPage(pageCase);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  await google.click();
+  await expect.poll(() => leave.mock.calls).toHaveLength(1);
+
+  vi.advanceTimersByTime(moveWaitMs / 2);
+  await waitForArrival();
+  await expectRunningRequest({ block, button: google, text: texts.opening });
+  vi.advanceTimersByTime(moveWaitMs / 2);
+
+  await expect.element(block).toHaveAttribute("aria-busy", "false");
+  await expect.element(google).toHaveAttribute("aria-disabled", "false");
+  await expect.element(submit).toHaveAttribute("aria-disabled", "false");
+  await expect.element(google).toHaveFocus();
+  expect(statusElement()?.textContent).toBe("");
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => leave.mock.calls).toHaveLength(2);
 });
 
 test.for(pages)("$name: a page that was left before the start answered is not pulled away", async (pageCase) => {

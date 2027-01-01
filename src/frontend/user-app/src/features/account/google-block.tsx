@@ -42,8 +42,9 @@ const startDataOf = (returnTo: string | undefined): GoogleStartRequestDto =>
  * is marked with `aria-disabled` and not disabled, so it keeps keyboard focus; a second press starts nothing. When
  * the server answers an address, the block hands it to the function that leaves for the provider, and to nothing
  * else, and keeps its waiting look until the page is gone: nothing flashes back to rest. When the browser shows the
- * page again from its history, the block is at rest again. A request that fails shows its problem in the message of
- * the block, with the trace id line when the server sent one; the button works again and is the retry.
+ * page again from its history, and when the page is still there fifteen seconds later because the move was given up,
+ * the block is at rest again. A request that fails shows its problem in the message of the block, with the trace id
+ * line when the server sent one; the button works again and is the retry.
  *
  * The page sends one request at a time. The block tells the page when its request begins and ends, so the controls
  * of the password form wait, and while the other request of the page runs the button of the block waits and a

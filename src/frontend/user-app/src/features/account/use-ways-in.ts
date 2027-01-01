@@ -298,9 +298,9 @@ const useTripResult = ({ value, onRead }: GoogleTripResult, ways: SignInMethodsR
  * "Connect Google" starts the same trip as "Continue with Google", with the purpose "connect" and no return
  * address: the start request, and then the move to the address the server answered, through the function the row
  * passes. While the request runs the message holds "Opening Google…", and the waiting look stays until the page is
- * gone; when the browser shows the page again from its history, the row is at rest. The result of the trip comes
- * back in the address of the account page. When the server answers that a Google account is connected already, the
- * ways in are asked again.
+ * gone; when the browser shows the page again from its history, or the move did not happen, the row is at rest. The
+ * result of the trip comes back in the address of the account page. When the server answers that a Google account is
+ * connected already, the ways in are asked again.
  *
  * "Disconnect Google" sends a call with no body, with no confirmation, and writes its result text when the change
  * went well and the ways in were read again.

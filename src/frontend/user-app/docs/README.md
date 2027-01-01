@@ -82,11 +82,13 @@ imports only that file.
     password form and outside it. It shows no logo and loads nothing of the provider. A press asks the server to
     start the trip (`useGoogleStart`), with the return address of the sign-in page when it has one, and hands the
     answered address to the function of `useLeaveForProvider`, and to nothing else. The block keeps its waiting
-    look until the page is gone, and is at rest again when the browser shows the page again from its history. The
-    trip is one hook (`use-google-trip.ts`), which the account page uses too. It ends without a move when the user
-    has left the page before the server answered (`use-is-on-page.ts`). A page sends one request at a time:
-    while the start runs the controls of the password form wait, and while the password form sends the Google
-    button waits. The consent box of the sign-up form is not needed for a press.
+    look until the page is gone, and is at rest again when the browser shows the page again from its history. A
+    move the user gives up, with Escape or the stop button of the browser, leaves the page where it was: the wait
+    ends 15 seconds after the move began, with no text, and the button is the retry. The trip is one hook
+    (`use-google-trip.ts`), which the account page uses too. It ends without a move when the user has left the page
+    before the server answered (`use-is-on-page.ts`). A page sends one request at a time: while the start runs the
+    controls of the password form wait, and while the password form sends the Google button waits. The consent box
+    of the sign-up form is not needed for a press.
   - The result of a trip to Google comes back in the address of the page, in the search value `google`, which the
     callback of the server writes. `google-result.ts` holds the six result codes, the codes each page shows, and
     the text key and the look of each code. The route of the callback is outside the published contract, so the
