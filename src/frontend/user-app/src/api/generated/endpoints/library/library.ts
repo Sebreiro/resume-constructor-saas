@@ -20,19 +20,31 @@ import type {
   UseQueryResult,
 } from "@tanstack/react-query";
 
+import type { AddBulletRequestDto } from "../../model/add-bullet-request-dto.zod";
+
 import type { AddContactRequestDto } from "../../model/add-contact-request-dto.zod";
 
 import type { AddJobRequestDto } from "../../model/add-job-request-dto.zod";
 
+import { BulletResponseDto } from "../../model/bullet-response-dto.zod";
+
 import { ContactResponseDto } from "../../model/contact-response-dto.zod";
+
+import type { DeleteBulletParams } from "../../model/delete-bullet-params.zod";
 
 import type { DeleteContactParams } from "../../model/delete-contact-params.zod";
 
 import type { DeleteJobParams } from "../../model/delete-job-params.zod";
 
+import type { DeleteRoleParams } from "../../model/delete-role-params.zod";
+
+import type { EditBulletRequestDto } from "../../model/edit-bullet-request-dto.zod";
+
 import type { EditContactRequestDto } from "../../model/edit-contact-request-dto.zod";
 
 import type { EditJobRequestDto } from "../../model/edit-job-request-dto.zod";
+
+import type { EditRoleRequestDto } from "../../model/edit-role-request-dto.zod";
 
 import { JobResponseDto } from "../../model/job-response-dto.zod";
 
@@ -43,6 +55,10 @@ import type { OrderRequestDto } from "../../model/order-request-dto.zod";
 import type { ProblemDetails } from "../../model/problem-details.zod";
 
 import { ProfileResponseDto } from "../../model/profile-response-dto.zod";
+
+import type { RoleRequestDto } from "../../model/role-request-dto.zod";
+
+import { RoleResponseDto } from "../../model/role-response-dto.zod";
 
 import type { SaveProfileRequestDto } from "../../model/save-profile-request-dto.zod";
 
@@ -807,4 +823,575 @@ export const useOrderJobs = <TError = ProblemDetails, TContext = unknown>(
   queryClient?: QueryClient,
 ): UseMutationResult<Awaited<ReturnType<typeof orderJobs>>, TError, OrderJobsMutationVariables, TContext> => {
   return useMutation(getOrderJobsMutationOptions(options), queryClient);
+};
+export const getAddRoleUrl = (jobId: string) => {
+  return `/api/library/jobs/${jobId}/roles`;
+};
+
+export const addRole = async (
+  jobId: string,
+  roleRequestDto: RoleRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<RoleResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<RoleResponseDto>(getAddRoleUrl(jobId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(roleRequestDto),
+    schema: RoleResponseDto,
+  });
+};
+
+export const getAddRoleMutationKey = () => ["addRole"] as const;
+
+export const getAddRoleMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof addRole>>, TError, AddRoleMutationVariables, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof addRole>>, TError, AddRoleMutationVariables, TContext> => {
+  const mutationKey = getAddRoleMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof addRole>>, AddRoleMutationVariables> = (props) => {
+    const { jobId, data } = props ?? {};
+
+    return addRole(jobId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddRoleMutationResult = NonNullable<Awaited<ReturnType<typeof addRole>>>;
+export type AddRoleMutationBody = RoleRequestDto;
+export type AddRoleMutationError = ProblemDetails;
+export type AddRoleMutationVariables = { jobId: string; data: RoleRequestDto };
+
+export const useAddRole = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof addRole>>, TError, AddRoleMutationVariables, TContext>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof addRole>>, TError, AddRoleMutationVariables, TContext> => {
+  return useMutation(getAddRoleMutationOptions(options), queryClient);
+};
+export const getEditRoleUrl = (roleId: string) => {
+  return `/api/library/roles/${roleId}`;
+};
+
+export const editRole = async (
+  roleId: string,
+  editRoleRequestDto: EditRoleRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<RoleResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<RoleResponseDto>(getEditRoleUrl(roleId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editRoleRequestDto),
+    schema: RoleResponseDto,
+  });
+};
+
+export const getEditRoleMutationKey = () => ["editRole"] as const;
+
+export const getEditRoleMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof editRole>>, TError, EditRoleMutationVariables, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof editRole>>, TError, EditRoleMutationVariables, TContext> => {
+  const mutationKey = getEditRoleMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof editRole>>, EditRoleMutationVariables> = (props) => {
+    const { roleId, data } = props ?? {};
+
+    return editRole(roleId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EditRoleMutationResult = NonNullable<Awaited<ReturnType<typeof editRole>>>;
+export type EditRoleMutationBody = EditRoleRequestDto;
+export type EditRoleMutationError = ProblemDetails;
+export type EditRoleMutationVariables = { roleId: string; data: EditRoleRequestDto };
+
+export const useEditRole = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof editRole>>, TError, EditRoleMutationVariables, TContext>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof editRole>>, TError, EditRoleMutationVariables, TContext> => {
+  return useMutation(getEditRoleMutationOptions(options), queryClient);
+};
+export const getDeleteRoleUrl = (roleId: string, params: DeleteRoleParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/roles/${roleId}?${stringifiedParams}`
+    : `/api/library/roles/${roleId}`;
+};
+
+export const deleteRole = async (
+  roleId: string,
+  params: DeleteRoleParams,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  return httpClient<void>(getDeleteRoleUrl(roleId, params), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteRoleMutationKey = () => ["deleteRole"] as const;
+
+export const getDeleteRoleMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteRole>>, TError, DeleteRoleMutationVariables, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof deleteRole>>, TError, DeleteRoleMutationVariables, TContext> => {
+  const mutationKey = getDeleteRoleMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteRole>>, DeleteRoleMutationVariables> = (props) => {
+    const { roleId, params } = props ?? {};
+
+    return deleteRole(roleId, params, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteRoleMutationResult = NonNullable<Awaited<ReturnType<typeof deleteRole>>>;
+
+export type DeleteRoleMutationError = ProblemDetails;
+export type DeleteRoleMutationVariables = { roleId: string; params: DeleteRoleParams };
+
+export const useDeleteRole = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteRole>>,
+      TError,
+      DeleteRoleMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof deleteRole>>, TError, DeleteRoleMutationVariables, TContext> => {
+  return useMutation(getDeleteRoleMutationOptions(options), queryClient);
+};
+export const getOrderRolesUrl = (jobId: string) => {
+  return `/api/library/jobs/${jobId}/roles/order`;
+};
+
+export const orderRoles = async (
+  jobId: string,
+  orderRequestDto: OrderRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<void>(getOrderRolesUrl(jobId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+};
+
+export const getOrderRolesMutationKey = () => ["orderRoles"] as const;
+
+export const getOrderRolesMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof orderRoles>>, TError, OrderRolesMutationVariables, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof orderRoles>>, TError, OrderRolesMutationVariables, TContext> => {
+  const mutationKey = getOrderRolesMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof orderRoles>>, OrderRolesMutationVariables> = (props) => {
+    const { jobId, data } = props ?? {};
+
+    return orderRoles(jobId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type OrderRolesMutationResult = NonNullable<Awaited<ReturnType<typeof orderRoles>>>;
+export type OrderRolesMutationBody = OrderRequestDto;
+export type OrderRolesMutationError = ProblemDetails;
+export type OrderRolesMutationVariables = { jobId: string; data: OrderRequestDto };
+
+export const useOrderRoles = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof orderRoles>>,
+      TError,
+      OrderRolesMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof orderRoles>>, TError, OrderRolesMutationVariables, TContext> => {
+  return useMutation(getOrderRolesMutationOptions(options), queryClient);
+};
+export const getAddBulletUrl = (roleId: string) => {
+  return `/api/library/roles/${roleId}/bullets`;
+};
+
+export const addBullet = async (
+  roleId: string,
+  addBulletRequestDto: AddBulletRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<BulletResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<BulletResponseDto>(getAddBulletUrl(roleId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(addBulletRequestDto),
+    schema: BulletResponseDto,
+  });
+};
+
+export const getAddBulletMutationKey = () => ["addBullet"] as const;
+
+export const getAddBulletMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof addBullet>>, TError, AddBulletMutationVariables, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof addBullet>>, TError, AddBulletMutationVariables, TContext> => {
+  const mutationKey = getAddBulletMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof addBullet>>, AddBulletMutationVariables> = (props) => {
+    const { roleId, data } = props ?? {};
+
+    return addBullet(roleId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddBulletMutationResult = NonNullable<Awaited<ReturnType<typeof addBullet>>>;
+export type AddBulletMutationBody = AddBulletRequestDto;
+export type AddBulletMutationError = ProblemDetails;
+export type AddBulletMutationVariables = { roleId: string; data: AddBulletRequestDto };
+
+export const useAddBullet = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof addBullet>>, TError, AddBulletMutationVariables, TContext>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof addBullet>>, TError, AddBulletMutationVariables, TContext> => {
+  return useMutation(getAddBulletMutationOptions(options), queryClient);
+};
+export const getEditBulletUrl = (bulletId: string) => {
+  return `/api/library/bullets/${bulletId}`;
+};
+
+export const editBullet = async (
+  bulletId: string,
+  editBulletRequestDto: EditBulletRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<BulletResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<BulletResponseDto>(getEditBulletUrl(bulletId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editBulletRequestDto),
+    schema: BulletResponseDto,
+  });
+};
+
+export const getEditBulletMutationKey = () => ["editBullet"] as const;
+
+export const getEditBulletMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof editBullet>>, TError, EditBulletMutationVariables, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof editBullet>>, TError, EditBulletMutationVariables, TContext> => {
+  const mutationKey = getEditBulletMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof editBullet>>, EditBulletMutationVariables> = (props) => {
+    const { bulletId, data } = props ?? {};
+
+    return editBullet(bulletId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EditBulletMutationResult = NonNullable<Awaited<ReturnType<typeof editBullet>>>;
+export type EditBulletMutationBody = EditBulletRequestDto;
+export type EditBulletMutationError = ProblemDetails;
+export type EditBulletMutationVariables = { bulletId: string; data: EditBulletRequestDto };
+
+export const useEditBullet = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof editBullet>>,
+      TError,
+      EditBulletMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof editBullet>>, TError, EditBulletMutationVariables, TContext> => {
+  return useMutation(getEditBulletMutationOptions(options), queryClient);
+};
+export const getDeleteBulletUrl = (bulletId: string, params: DeleteBulletParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/bullets/${bulletId}?${stringifiedParams}`
+    : `/api/library/bullets/${bulletId}`;
+};
+
+export const deleteBullet = async (
+  bulletId: string,
+  params: DeleteBulletParams,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  return httpClient<void>(getDeleteBulletUrl(bulletId, params), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteBulletMutationKey = () => ["deleteBullet"] as const;
+
+export const getDeleteBulletMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteBullet>>,
+    TError,
+    DeleteBulletMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof deleteBullet>>, TError, DeleteBulletMutationVariables, TContext> => {
+  const mutationKey = getDeleteBulletMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteBullet>>, DeleteBulletMutationVariables> = (
+    props,
+  ) => {
+    const { bulletId, params } = props ?? {};
+
+    return deleteBullet(bulletId, params, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteBulletMutationResult = NonNullable<Awaited<ReturnType<typeof deleteBullet>>>;
+
+export type DeleteBulletMutationError = ProblemDetails;
+export type DeleteBulletMutationVariables = { bulletId: string; params: DeleteBulletParams };
+
+export const useDeleteBullet = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteBullet>>,
+      TError,
+      DeleteBulletMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof deleteBullet>>, TError, DeleteBulletMutationVariables, TContext> => {
+  return useMutation(getDeleteBulletMutationOptions(options), queryClient);
+};
+export const getOrderBulletsUrl = (roleId: string) => {
+  return `/api/library/roles/${roleId}/bullets/order`;
+};
+
+export const orderBullets = async (
+  roleId: string,
+  orderRequestDto: OrderRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<void>(getOrderBulletsUrl(roleId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+};
+
+export const getOrderBulletsMutationKey = () => ["orderBullets"] as const;
+
+export const getOrderBulletsMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof orderBullets>>,
+    TError,
+    OrderBulletsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof orderBullets>>, TError, OrderBulletsMutationVariables, TContext> => {
+  const mutationKey = getOrderBulletsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof orderBullets>>, OrderBulletsMutationVariables> = (
+    props,
+  ) => {
+    const { roleId, data } = props ?? {};
+
+    return orderBullets(roleId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type OrderBulletsMutationResult = NonNullable<Awaited<ReturnType<typeof orderBullets>>>;
+export type OrderBulletsMutationBody = OrderRequestDto;
+export type OrderBulletsMutationError = ProblemDetails;
+export type OrderBulletsMutationVariables = { roleId: string; data: OrderRequestDto };
+
+export const useOrderBullets = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof orderBullets>>,
+      TError,
+      OrderBulletsMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof orderBullets>>, TError, OrderBulletsMutationVariables, TContext> => {
+  return useMutation(getOrderBulletsMutationOptions(options), queryClient);
 };
