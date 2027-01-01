@@ -1,4 +1,6 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,8 +12,8 @@ namespace ResumeConstructor.Core.DAL.Persistence;
 /// The one entity set the context names is the key ring of ASP.NET Core Data Protection, because the key store of
 /// Data Protection asks its context for it; every other entity is reached through <c>Set</c>. Every
 /// <see cref="DateTimeOffset"/> of the model is stored as UTC ticks. A context has at most one owner: the account
-/// whose user data it reads. <see cref="OwnedContexts"/> opens one with an owner. A context without an owner serves
-/// the tables that are read before a user is known, and it reads no row of user data.
+/// whose user data it reads and saves. <see cref="OwnedContexts"/> opens one with an owner. A context without an
+/// owner serves the tables that are read before a user is known, and it reads and saves no row of user data.
 /// </summary>
 internal sealed class ResumeDbContext : DbContext, IDataProtectionKeyContext
 {
@@ -32,8 +34,39 @@ internal sealed class ResumeDbContext : DbContext, IDataProtectionKeyContext
     }
 
     /// <summary>
+    /// Saves the changes after <see cref="OwnerCheck"/> looked at every row of user data among them. The form without
+    /// parameters calls this one.
+    /// </summary>
+    /// <param name="acceptAllChangesOnSuccess">Whether the saved rows count as unchanged afterwards.</param>
+    /// <returns>The number of rows that were written.</returns>
+    /// <exception cref="InvalidOperationException">A row belongs to another account than the owner.</exception>
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        CheckOwners();
+        return base.SaveChanges(acceptAllChangesOnSuccess: acceptAllChangesOnSuccess);
+    }
+
+    /// <summary>
+    /// Saves the changes after <see cref="OwnerCheck"/> looked at every row of user data among them. The form with
+    /// the token alone calls this one.
+    /// </summary>
+    /// <param name="acceptAllChangesOnSuccess">Whether the saved rows count as unchanged afterwards.</param>
+    /// <param name="cancellationToken">A token that cancels the save.</param>
+    /// <returns>A task whose result is the number of rows that were written.</returns>
+    /// <exception cref="InvalidOperationException">A row belongs to another account than the owner.</exception>
+    public override Task<int> SaveChangesAsync(
+            bool acceptAllChangesOnSuccess,
+            CancellationToken cancellationToken = default)
+    {
+        CheckOwners();
+        return base.SaveChangesAsync(
+                acceptAllChangesOnSuccess: acceptAllChangesOnSuccess,
+                cancellationToken: cancellationToken);
+    }
+
+    /// <summary>
     /// Gets the id of the account the context was opened for, or nothing for a context without an owner. The filter
-    /// <see cref="OwnerFilter"/> reads it at every query.
+    /// <see cref="OwnerFilter"/> reads it at every query and <see cref="OwnerCheck"/> at every save.
     /// </summary>
     internal Guid? OwnerId { get; private set; }
 
@@ -71,5 +104,11 @@ internal sealed class ResumeDbContext : DbContext, IDataProtectionKeyContext
     {
         modelBuilder.ApplyConfigurationsFromAssembly(assembly: typeof(ResumeDbContext).Assembly);
         OwnerFilter.Apply(modelBuilder: modelBuilder, context: this);
+    }
+
+    private void CheckOwners()
+    {
+        ChangeTracker.DetectChanges();
+        OwnerCheck.Run(changes: ChangeTracker, ownerId: OwnerId);
     }
 }
