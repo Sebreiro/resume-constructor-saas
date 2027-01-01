@@ -31,8 +31,8 @@ of the host environment, and adds no package: the tokens are signed with the cry
 
   | Route | What it answers |
   |-------|-----------------|
-  | `GET /dev/google-stand-in/.well-known/openid-configuration` | The discovery document |
-  | `GET /dev/google-stand-in/keys` | The key set with the one public key |
+  | `GET /dev/google-stand-in/.well-known/openid-configuration` | The discovery document, or 503 while a test made it unavailable |
+  | `GET /dev/google-stand-in/keys` | The key set with the one public key, or 503 while a test made it unavailable |
   | `GET /dev/google-stand-in/authorize` | The page, a refusal, or a redirect to the registered redirect address |
   | `POST /dev/google-stand-in/token` | The tokens of a code, or an error, for a form body |
 
@@ -89,15 +89,47 @@ of the host environment, and adds no package: the tokens are signed with the cry
 - The signing key is a 2048-bit RSA key with a random key id. `StandInState`, one for the whole host, makes it
   when the state is first used and never stores it, so every start of a host has a new key and two hosts of one
   process share no key and no code.
+- `StandInState.RollKey()` changes the signing key, as a provider does from time to time: a new key with a new
+  id signs the tokens from then on, and the keys route serves the new key only. The state keeps every key it
+  made until the host ends, and a token is always signed by the key its header names. Only a test calls
+  `RollKey()`; no route does.
+- The state counts what the two document routes serve: `ConfigurationsServed` for the discovery document and
+  `KeySetsServed` for the key set. An answer of 503 is not counted. A test reads the counters to prove that a
+  client asked, or did not ask.
+- `StandInState.Switches`, a `StandInSwitches`, holds the misbehaviours a test can ask for. Every switch is off
+  at first, and a switch stays as a test set it until the test sets it back.
+
+  | Switch | What the stand-in does while it is on |
+  |--------|----------------------------------------|
+  | `WrongNonce` | The ID token holds a nonce that no request asked for |
+  | `WrongAudience` | The ID token is for another client: its `aud` is not the configured client id |
+  | `WrongIssuer` | The ID token names another issuer: its `iss` is not the authority |
+  | `Expired` | The lifetime of the ID token ended an hour before it was made |
+  | `SignWithUnpublishedKey` | The ID token is signed by a second key, whose id the keys route never serves |
+  | `VerifiedAsString` | The claim `email_verified` is the JSON string `"true"` or `"false"`, not a JSON boolean |
+  | `OmitSubject` | The ID token has no `sub` |
+  | `OmitEmail` | The ID token has no `email` |
+  | `DiscoveryUnavailable` | The discovery route and the keys route answer 503 with the JSON error `temporarily_unavailable` |
+
+  The token endpoint reads the switches for each token it makes, and the two document routes read
+  `DiscoveryUnavailable` for each request. The second key is made only when a token is first signed by it.
 - Every time, the issue time and the age of a code and the two times of a token, comes from the `TimeProvider`
   of the host.
-- The tests are `StandInProviderTests` and `StandInTokenTests` in the folder `Google/` of the integration tests.
-  They reach the stand-in over HTTP only.
-- No query value and no form field changes how the stand-in signs or what it claims beyond the address, the
-  verified flag and the subject. No switch that makes the stand-in misbehave is reachable from the page or from
-  any route.
+- The tests are in the folder `Google/` of the integration tests. `StandInProviderTests` and
+  `StandInTokenTests` prove the stand-in itself and reach it over HTTP only. `ClientRefusalTests` and
+  `KeyRolloverTests` prove the client of the identity provider against a stand-in that misbehaves: they take
+  `StandInState` from the services of their host to set a switch, to change the key and to read the counters.
+  The [testing document](../../../docs/testing.md#answers-of-external-providers) describes that harness.
+- No query value, no form field and no header changes how the stand-in signs or what it claims beyond the
+  address, the verified flag and the subject. A switch is set in the process only, through the state: no route
+  reads a switch from a request, and no route sets one. So a person at the page of a local run cannot make the
+  stand-in misbehave. `ClientRefusalTests` prove it for the name of every switch.
 - The stand-in writes no log message of its own. The request log of the host writes the method, the path
   without the query, the status and the duration of each request, so no code, state value, nonce or token
   reaches a log.
+- The authorize route writes its redirect on the response itself, the status 302 and the `Location` header, and
+  returns the empty result. It never returns the redirect result of the framework, `TypedResults.Redirect`:
+  that result writes its destination to the log at `Information`, and the destination holds the code and the
+  state value. A new route of the stand-in that redirects follows the same rule.
 - Every rule in [code style](../../../docs/code-style.md) and
   [code architecture](../../../docs/code-architecture.md) applies.
