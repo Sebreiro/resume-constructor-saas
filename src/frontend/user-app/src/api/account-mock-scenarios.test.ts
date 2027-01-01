@@ -7,8 +7,11 @@ import {
   signedInSession,
   signedOutSession,
 } from "./account-mock-scenarios";
+import * as scenarios from "./account-mock-scenarios";
 import type { AccountCallAnswer, AccountOperationName } from "./account-mock-scenarios";
-import { ApiNetworkError, ApiValidationError } from "./errors";
+import { ApiHttpError, ApiNetworkError, ApiValidationError } from "./errors";
+import { googleStart } from "./generated/endpoints/account/account";
+import { GoogleStartResponseDto } from "./generated/model/google-start-response-dto.zod";
 import { httpClient } from "./http-client";
 import {
   applyAccountMock,
@@ -34,9 +37,22 @@ const routes: Readonly<Record<AccountOperationName, readonly [method: string, pa
   forgotPassword: ["POST", "/api/account/forgot-password"],
   resetPassword: ["POST", "/api/account/reset-password"],
   setLanguage: ["PUT", "/api/account/language"],
+  googleStart: ["POST", "/api/account/google/start"],
 };
 
 const credentials = { email: "ada@example.test", password: "the words of the mock test" };
+
+/**
+ * The fixed address of the Google start mock, read through the module so this file loads before the name exists.
+ */
+const mockProviderAddress = String((scenarios as Readonly<Record<string, unknown>>)["mockProviderAddress"]);
+
+const startBody = { purpose: "SignIn", returnTo: "/account" } as const;
+
+/**
+ * The calls that answer success with no body. The Google start is the one call whose success has a body.
+ */
+const callsWithoutAnswerBody = accountOperationNames.filter((operation) => operation !== "googleStart");
 
 /**
  * Reads what the mock worker answered. A request that got no answer at all, as a request without a handler does,
@@ -114,6 +130,8 @@ const signInThroughTheApiModule = (): Promise<unknown> =>
     (reason: unknown) => reason,
   );
 
+const startThroughTheApiModule = (): Promise<unknown> => googleStart(startBody).catch((reason: unknown) => reason);
+
 test("with no mock applied the session is signed out", async () => {
   const answer = await askSession();
 
@@ -121,10 +139,97 @@ test("with no mock applied the session is signed out", async () => {
   expect(signedOutSession).toStrictEqual({ state: "SignedOut" });
 });
 
-test.each(accountOperationNames)("with no mock applied %s answers success with no body", async (operation) => {
+test.each(callsWithoutAnswerBody)("with no mock applied %s answers success with no body", async (operation) => {
   const answer = await call(operation);
 
   expect(answer).toMatchObject({ status: 204, body: undefined });
+});
+
+test("the mock names nine calls, and the Google start is one of them", () => {
+  expect(accountOperationNames).toHaveLength(9);
+  expect(callsWithoutAnswerBody).toHaveLength(8);
+});
+
+test("with no mock applied the Google start answers the fixed address, which passes the generated schema", async () => {
+  const answer = await answerOf(send("googleStart", startBody));
+
+  expect(answer).toMatchObject({ status: 200, body: { address: mockProviderAddress } });
+  expect(GoogleStartResponseDto.safeParse(answer.body).success).toBe(true);
+  expect(new URL(mockProviderAddress).origin).not.toBe(window.location.origin);
+});
+
+test("the Google start of the api module resolves with the fixed address of the mock", async () => {
+  await expect(startThroughTheApiModule()).resolves.toStrictEqual({ address: mockProviderAddress });
+});
+
+test.each([
+  ["RateLimited", 429],
+  ["RequestHeaderMissing", 400],
+] as const)("the Google start mock answers the problem code %s with the status %i", async (code, status) => {
+  await applyAccountMock({ calls: { googleStart: code } });
+
+  const answer = await answerOf(send("googleStart", startBody));
+  const failure = await startThroughTheApiModule();
+
+  expect(answer).toMatchObject({
+    status,
+    type: "application/problem+json",
+    body: { status, code, traceId: refusedProblemTraceId },
+  });
+  expect(failure).toBeInstanceOf(ApiHttpError);
+  expect(failure).toMatchObject({ status, code });
+});
+
+test("the Google start mock answers field errors as a 400 with the code ValidationFailed", async () => {
+  const errors = [{ field: "purpose", code: "Required" }] as const;
+  await applyAccountMock({ calls: { googleStart: errors } });
+
+  const answer = await answerOf(send("googleStart", {}));
+
+  expect(answer).toMatchObject({ status: 400, body: { status: 400, code: "ValidationFailed", errors } });
+});
+
+test("a Google start mock that fails answers the 500 problem, and one that is offline a network error", async () => {
+  await applyAccountMock({ calls: { googleStart: "failed" } });
+  const failed = await answerOf(send("googleStart", startBody));
+  await applyAccountMock({ calls: { googleStart: "offline" } });
+  const offline = await startThroughTheApiModule();
+
+  expect(failed).toMatchObject({ status: 500, type: "application/problem+json", body: failedAccountProblem });
+  expect(offline).toBeInstanceOf(ApiNetworkError);
+});
+
+test("a Google start mock with an invalid response makes the call reject with the validation error", async () => {
+  await applyAccountMock({ calls: { googleStart: "invalid-response" } });
+
+  const answer = await answerOf(send("googleStart", startBody));
+  const failure = await startThroughTheApiModule();
+
+  expect(answer).toMatchObject({ status: 200, body: invalidCallBody });
+  expect(failure).toBeInstanceOf(ApiValidationError);
+});
+
+test("a held Google start is released by the reset and then answers the fixed address", async () => {
+  await applyAccountMock({ calls: { googleStart: "loading" } });
+  const held = answerOf(send("googleStart", startBody));
+
+  const openBefore = await stillOpenAfter(held, 300);
+  const sentWhileOpen = sentAccountRequests();
+  resetMockScenarios();
+
+  expect(openBefore).toBe(true);
+  expect(sentWhileOpen).toStrictEqual([{ operation: "googleStart", body: startBody }]);
+  await expect(held).resolves.toMatchObject({ status: 200, body: { address: mockProviderAddress } });
+});
+
+test.each(["signed-in", "signed-out"] as const)("an accepted Google start leaves the session route %s", async (session) => {
+  await applyAccountMock({ session });
+  await send("googleStart", startBody);
+
+  await expect(askSession()).resolves.toMatchObject({
+    status: 200,
+    body: session === "signed-in" ? signedInSession : signedOutSession,
+  });
 });
 
 test("the signed-in session mock answers with a fixed address and language", async () => {
@@ -320,6 +425,7 @@ test("the bodies of the sent calls can be read back by operation name, and the r
   await send("setLanguage", { language: "es" });
   await send("signOut");
   await send("signUp", { email: credentials.email });
+  await send("googleStart", startBody);
   await askSession();
 
   const sent = sentAccountRequests();
@@ -330,6 +436,7 @@ test("the bodies of the sent calls can be read back by operation name, and the r
     { operation: "setLanguage", body: { language: "es" } },
     { operation: "signOut", body: undefined },
     { operation: "signUp", body: { email: credentials.email } },
+    { operation: "googleStart", body: startBody },
   ]);
   expect(sentAccountRequests()).toStrictEqual([]);
 });
