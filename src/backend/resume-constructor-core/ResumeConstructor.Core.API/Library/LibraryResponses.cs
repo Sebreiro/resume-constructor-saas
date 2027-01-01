@@ -8,7 +8,8 @@ using StoredContactType = ResumeConstructor.Core.Application.Abstractions.Librar
 namespace ResumeConstructor.Core.API.Library;
 
 /// <summary>
-/// Maps what the library use cases answer to the types of the published contract. Every list keeps its order.
+/// The one mapping between the types of the published contract and those of the library use cases: what a use case
+/// answers becomes a response, and a value of a request becomes the one of a use case. Every list keeps its order.
 /// </summary>
 internal static class LibraryResponses
 {
@@ -35,7 +36,10 @@ internal static class LibraryResponses
                 location: profile.Location);
     }
 
-    private static ContactResponseDto ContactOf(ContactDto contact)
+    /// <summary>Maps a contact.</summary>
+    /// <param name="contact">The stored contact.</param>
+    /// <returns>The contact of the contract.</returns>
+    internal static ContactResponseDto ContactOf(ContactDto contact)
     {
         return new ContactResponseDto(
                 id: contact.Id,
@@ -43,6 +47,26 @@ internal static class LibraryResponses
                 type: TypeOf(type: contact.Type),
                 value: contact.Value,
                 label: contact.Label);
+    }
+
+    /// <summary>Maps the type of a contact that a request names.</summary>
+    /// <param name="type">The type of the contract.</param>
+    /// <returns>
+    /// The type of the use cases. A type that is none becomes the unknown one, which the rules of a contact refuse.
+    /// </returns>
+    internal static StoredContactType StoredTypeOf(ContactType type)
+    {
+        return type switch
+        {
+            ContactType.Email => StoredContactType.Email,
+            ContactType.Phone => StoredContactType.Phone,
+            ContactType.LinkedIn => StoredContactType.LinkedIn,
+            ContactType.GitHub => StoredContactType.GitHub,
+            ContactType.Website => StoredContactType.Website,
+            ContactType.Other => StoredContactType.Other,
+            ContactType.Unknown => StoredContactType.Unknown,
+            _ => StoredContactType.Unknown,
+        };
     }
 
     private static JobResponseDto JobOf(JobDto job)

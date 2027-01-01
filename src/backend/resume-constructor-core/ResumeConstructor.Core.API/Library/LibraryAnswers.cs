@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Http.HttpResults;
 using ResumeConstructor.Core.API.Abstractions.Problems;
 using ResumeConstructor.Core.API.Account;
 using ResumeConstructor.Core.API.Problems;
+using ResumeConstructor.Core.API.Session;
 using ResumeConstructor.Core.Application.Abstractions.Library;
 
 namespace ResumeConstructor.Core.API.Library;
@@ -40,6 +41,74 @@ internal static class LibraryAnswers
         if (result is { Outcome: LibraryOutcome.Done, Item: TItem item })
         {
             return TypedResults.Ok(value: toResponse(item));
+        }
+
+        return await RefuseAsync(
+                result: result,
+                authenticationService: authenticationService,
+                httpContext: httpContext);
+    }
+
+    /// <summary>
+    /// Runs a use case that gives an item back for the account of the session, and makes its answer as
+    /// <see cref="ToAnswerAsync"/> does. A session whose principal names no account is ended and answers 401.
+    /// </summary>
+    /// <typeparam name="TItem">What the use case gives back.</typeparam>
+    /// <typeparam name="TResponse">The body of the answer 200.</typeparam>
+    /// <param name="useCase">The use case, which gets the id of the account.</param>
+    /// <param name="toResponse">The mapping from the item to the body of the answer.</param>
+    /// <param name="authenticationService">The service that signs a request out of a scheme.</param>
+    /// <param name="httpContext">The request, whose principal names the account.</param>
+    /// <returns>A task whose result is the answer 200 or the problem answer.</returns>
+    internal static async Task<Results<Ok<TResponse>, ProblemHttpResult>> AnswerWithItemAsync<TItem, TResponse>(
+            Func<Guid, Task<LibraryResultDto<TItem>>> useCase,
+            Func<TItem, TResponse> toResponse,
+            IAuthenticationService authenticationService,
+            HttpContext httpContext)
+            where TItem : class
+            where TResponse : class
+    {
+        if (!SessionAuthentication.TryGetAccountId(principal: httpContext.User, accountId: out Guid accountId))
+        {
+            return await WayInAnswers.EndTheSessionAsync(
+                    authenticationService: authenticationService,
+                    httpContext: httpContext);
+        }
+
+        return await ToAnswerAsync(
+                result: await useCase(accountId),
+                toResponse: toResponse,
+                authenticationService: authenticationService,
+                httpContext: httpContext);
+    }
+
+    /// <summary>
+    /// Runs a use case that gives no item back, a deletion or an order, for the account of the session, and makes its
+    /// answer: 204 when it is done, and the refusal of its outcome otherwise. A session whose principal names no
+    /// account is ended and answers 401.
+    /// </summary>
+    /// <typeparam name="TItem">What the other use cases of the kind give back.</typeparam>
+    /// <param name="useCase">The use case, which gets the id of the account.</param>
+    /// <param name="authenticationService">The service that signs a request out of a scheme.</param>
+    /// <param name="httpContext">The request, whose principal names the account.</param>
+    /// <returns>A task whose result is the answer 204 or the problem answer.</returns>
+    internal static async Task<Results<NoContent, ProblemHttpResult>> AnswerWithoutItemAsync<TItem>(
+            Func<Guid, Task<LibraryResultDto<TItem>>> useCase,
+            IAuthenticationService authenticationService,
+            HttpContext httpContext)
+            where TItem : class
+    {
+        if (!SessionAuthentication.TryGetAccountId(principal: httpContext.User, accountId: out Guid accountId))
+        {
+            return await WayInAnswers.EndTheSessionAsync(
+                    authenticationService: authenticationService,
+                    httpContext: httpContext);
+        }
+
+        LibraryResultDto<TItem> result = await useCase(accountId);
+        if (result.Outcome is LibraryOutcome.Done)
+        {
+            return TypedResults.NoContent();
         }
 
         return await RefuseAsync(
