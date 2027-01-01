@@ -9,6 +9,15 @@ import { boldRun, plainRun } from "./text-run";
 const ranMark = "pasteRan";
 
 /**
+ * Writes a table without any white space between its tags, as many programs put one on the clipboard.
+ *
+ * @param rows - The cells of each row.
+ * @returns The HTML.
+ */
+const table = (...rows: readonly string[]): string =>
+  `<table><tbody>${rows.map((cells) => `<tr>${cells}</tr>`).join("")}</tbody></table>`;
+
+/**
  * Renders the editor and puts the cursor into it.
  *
  * @param initialText - The plain text the editor starts with.
@@ -66,12 +75,59 @@ test.each([
   ["an empty paragraph between two others", "<p>one</p><p></p><p>two</p>", "one two"],
   ["a line break", "<p>one<br>two</p>", "one two"],
   ["text with no block around it", "one <span>two</span>", "one two"],
+  ["the cells of a table", table("<td>one</td><td>two</td>", "<td>three</td>"), "one two three"],
+  [
+    "the heading cells of a table",
+    table("<th>one</th><th>two</th>", "<td>three</td><td>four</td>"),
+    "one two three four",
+  ],
+  [
+    "a table with blanks and line breaks between its tags",
+    "<table>\n  <tbody>\n    <tr>\n      <td>\n one </td>\n      <td>two</td>\n    </tr>\n" +
+      "    <tr>\n      <td>three</td>\n    </tr>\n  </tbody>\n</table>\n",
+    "one two three",
+  ],
+  [
+    "a table with empty cells",
+    table("<td></td><td>one</td><td> </td><td><br></td>", "<td>two</td><td></td>"),
+    "one two",
+  ],
+  ["paragraphs in the cells of a table", table("<td><p>one</p><p>two</p></td><td><p>three</p></td>"), "one two three"],
+  ["a list in a cell", table("<td><ul><li>one</li><li>two</li></ul></td><td>three</td>"), "one two three"],
+  [
+    "a list after a text in a cell",
+    table("<td>zero<ul><li>one</li><li><p>two</p></li></ul>after</td><td>three</td>"),
+    "zero one two after three",
+  ],
+  [
+    "a table between two paragraphs",
+    `<p>one</p>${table("<td>two</td><td>three</td>")}<p>four</p>`,
+    "one two three four",
+  ],
+  ["two terms with one meaning", "<dl><dt>one</dt><dt>two</dt><dd>three</dd></dl>", "one two three"],
+  ["a list of terms", "<dl><dt>one</dt><dd>two</dd><dt>three</dt><dd>four</dd></dl>", "one two three four"],
 ])("makes one line of pasted HTML: %s", async (_name, html, text) => {
   const { area, onChange } = await renderFocusedEditor();
 
   paste(area, { "text/html": html });
 
   expect(onChange).toHaveBeenLastCalledWith([plainRun(text)]);
+});
+
+test("keeps a bold word and a link in a cell, and puts a plain blank between the cells", async () => {
+  const { area, onChange } = await renderFocusedEditor();
+
+  paste(area, {
+    "text/html": table('<td><b>Acme</b></td><td><a href="https://example.test/work">the work</a></td><td>2019</td>'),
+  });
+
+  expect(onChange).toHaveBeenLastCalledWith([
+    boldRun("Acme"),
+    plainRun(" "),
+    { text: "the work", isBold: false, link: "https://example.test/work" },
+    plainRun(" 2019"),
+  ]);
+  expect(area.element().querySelectorAll("p")).toHaveLength(1);
 });
 
 test("joins the lines of a plain text paste with a space", async () => {
