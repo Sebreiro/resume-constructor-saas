@@ -23,6 +23,7 @@ const startPath = "/";
 const signUpPath = "/sign-up";
 const signInPath = "/sign-in";
 const accountPath = "/account";
+const libraryPath = "/library";
 const termsPath = "/terms";
 const forgotPasswordPath = "/forgot-password";
 const forgotPasswordRoute = "/api/account/forgot-password";
@@ -34,6 +35,8 @@ const languageSelect: FocusStop = { landmark: "banner", role: "combobox", name: 
 
 const productName: FocusStop = { landmark: "banner", role: "link", name: "Resume Constructor" };
 
+const libraryLink: FocusStop = { landmark: "banner", role: "link", name: "Library" };
+
 const headerStops: readonly FocusStop[] = [
   productName,
   { landmark: "banner", role: "link", name: "Sign in" },
@@ -43,6 +46,7 @@ const headerStops: readonly FocusStop[] = [
 
 const signedInHeaderStops: readonly FocusStop[] = [
   productName,
+  libraryLink,
   { landmark: "banner", role: "link", name: "Account" },
   { landmark: "banner", role: "button", name: "Sign out" },
   languageSelect,
@@ -56,6 +60,8 @@ const footerStops: readonly FocusStop[] = [
 ];
 
 const termsTitle: FocusStop = { landmark: "main", role: "heading", name: "Terms of Service" };
+
+const libraryTitle: FocusStop = { landmark: "main", role: "heading", name: "Your library" };
 
 const emailField: FocusStop = { landmark: "main", role: "textbox", name: "E-mail address" };
 const passwordField: FocusStop = { landmark: "main", role: "textbox", name: "Password" };
@@ -275,6 +281,26 @@ test("Tab reaches the header items in their order", async ({ page }) => {
   await openSettled(page, startPath, signedInHeaderStops);
 
   await tabThrough(page, reachableStops(signedInHeaderStops, reachesLinks));
+});
+
+test("a signed-in user opens the library from the header with the keyboard, and it is empty", async ({ page }) => {
+  const address = await makeVerifiedAccount(page);
+  await signIn(page, address, testPassword);
+  const reachesLinks = await tabReachesLinks(page);
+  await openSettled(page, accountPath, signedInHeaderStops);
+
+  await tabThrough(page, reachableStops(stopsThrough(signedInHeaderStops, libraryLink), reachesLinks));
+  await focusWhereTabSkipsLinks(page, libraryLink, reachesLinks);
+  await page.keyboard.press("Enter");
+
+  await expect(page).toHaveURL(libraryPath);
+  await expectFocusOn(page, libraryTitle);
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Profile", "Work experience"]);
+  await expect(main.getByText("No contacts yet.")).toBeVisible();
+  await expect(
+    page.getByRole("banner").getByRole(libraryLink.role, { name: libraryLink.name, exact: true }),
+  ).toHaveAttribute("aria-current", "page");
 });
 
 test("a signed-in user reaches a footer link by Tab, and Enter opens the document in the same tab", async ({

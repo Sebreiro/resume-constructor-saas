@@ -30,6 +30,7 @@ const appPaths = [
   "/reset-password",
   "/verify-email",
   "/account",
+  "/library",
 ] as const;
 
 /**

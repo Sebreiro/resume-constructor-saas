@@ -11,6 +11,7 @@ import {
   VerifyEmailScreen,
 } from "@/features/account";
 import { PrivacyScreen, TermsScreen } from "@/features/legal";
+import { LibraryScreen } from "@/features/library";
 import { StartScreen } from "@/features/start";
 import { ErrorScreen, NotFoundScreen } from "./fallback-screens";
 import { RootLayout } from "./root-layout";
@@ -146,6 +147,18 @@ const AccountPage = () => {
   );
 };
 
+/**
+ * The library page inside the guard for a session: a visitor is sent to `/sign-in`, by a move that carries the path of
+ * the page as the return address.
+ *
+ * @returns The guard around the library screen.
+ */
+const LibraryPage = () => (
+  <RequireSession>
+    <LibraryScreen />
+  </RequireSession>
+);
+
 const rootRoute = createRootRoute({
   component: RootLayout,
 });
@@ -212,6 +225,12 @@ const accountRoute = createRoute({
   component: AccountPage,
 });
 
+const libraryRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/library",
+  component: LibraryPage,
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   termsRoute,
@@ -223,6 +242,7 @@ const routeTree = rootRoute.addChildren([
   resetPasswordRoute,
   verifyEmailRoute,
   accountRoute,
+  libraryRoute,
 ]);
 
 /**
@@ -232,10 +252,10 @@ const routeTree = rootRoute.addChildren([
  * `legal` feature. Seven routes render the pages of the `account` feature: `/sign-up` (`SignUpScreen`),
  * `/sign-up/google` (`GoogleSignUpScreen`), `/sign-in` (`SignInScreen`), `/forgot-password`
  * (`ForgotPasswordScreen`), `/reset-password` (`ResetPasswordScreen`), `/verify-email` (`VerifyEmailScreen`) and
- * `/account` (`AccountScreen`).
+ * `/account` (`AccountScreen`). The `/library` route renders `LibraryScreen` of the `library` feature.
  *
- * Four routes render their screen inside a guard of `session-guards.tsx`, and both guards read the app's one
- * session query. `/account` is inside `RequireSession`: a visitor is sent to `/sign-in`. `/sign-up`,
+ * Five routes render their screen inside a guard of `session-guards.tsx`, and both guards read the app's one
+ * session query. `/account` and `/library` are inside `RequireSession`: a visitor is sent to `/sign-in`. `/sign-up`,
  * `/sign-up/google` and `/sign-in` are inside `VisitorOnly`: they show at once, and a signed-in user is sent on,
  * from `/sign-up` and from `/sign-up/google` to `/account` and from `/sign-in` to its return address. Every other
  * page is shown to a visitor and to a signed-in user alike. `/sign-up/google` is the consent page of a Google

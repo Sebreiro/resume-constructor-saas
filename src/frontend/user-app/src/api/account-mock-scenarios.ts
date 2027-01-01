@@ -32,15 +32,16 @@ export type AccountOperationName = (typeof accountOperationNames)[number];
 
 /**
  * For component tests only. What the session route answers: `signed-in` answers {@link signedInSession},
- * `signed-out` answers {@link signedOutSession}, `loading` holds the request until the mocks are reset, and `failed`
- * answers {@link failedAccountProblem} with the status 500.
+ * `signed-in-as-another` answers {@link anotherSignedInSession}, the session of a second account, `signed-out`
+ * answers {@link signedOutSession}, `loading` holds the request until the mocks are reset, and `failed` answers
+ * {@link failedAccountProblem} with the status 500.
  *
  * The session follows the calls, as it does on the server: a sign-in or a Google sign-up that answers `ok` turns
- * `signed-out` into `signed-in`, and a sign-out or a password reset that answers `ok` turns `signed-in` into
- * `signed-out`. So a test of a sign-in sets no session answer after the page is on the screen. A call with any
+ * `signed-out` into `signed-in`, and a sign-out or a password reset that answers `ok` turns either signed-in answer
+ * into `signed-out`. So a test of a sign-in sets no session answer after the page is on the screen. A call with any
  * other answer changes nothing, and `loading` and `failed` stay as the test set them.
  */
-export type AccountSessionMock = "signed-in" | "signed-out" | "loading" | "failed";
+export type AccountSessionMock = "signed-in" | "signed-in-as-another" | "signed-out" | "loading" | "failed";
 
 /**
  * For component tests only. What the route of the pending Google sign-up answers: `pending` answers
@@ -135,9 +136,23 @@ export interface SentAccountRequest {
 export const signedInSession = { state: "SignedIn", email: "ada@example.test", language: "en" } as const;
 
 /**
+ * The fixed body of the `signed-in-as-another` session mock: the session of a second account, for a test of a browser
+ * that one person uses after the other.
+ */
+export const anotherSignedInSession = { state: "SignedIn", email: "lin@example.test", language: "en" } as const;
+
+/**
  * The fixed body of the `signed-out` session mock: the state alone, as the server answers a visitor.
  */
 export const signedOutSession = { state: "SignedOut" } as const;
+
+/**
+ * The bodies of the two session mocks that answer a signed-in user.
+ */
+const signedInSessions: Readonly<Partial<Record<AccountSessionMock, object>>> = {
+  "signed-in": signedInSession,
+  "signed-in-as-another": anotherSignedInSession,
+};
 
 /**
  * The trace id of every problem a call mock answers for a problem code or for field errors. A screen shows no trace
@@ -253,21 +268,29 @@ interface MockTools {
   readonly generated: typeof AccountMswModule;
 }
 
+type AnswerTools = Pick<MockTools, "HttpResponse">;
+
 type CallHandlerFactory = (onRequest?: (info: { readonly request: Request }) => Promise<void>) => HttpHandler;
 
-type RefusingAnswer = Exclude<AccountCallAnswer, "ok" | "loading">;
+/**
+ * For component tests only. An answer of a mock that is no success: a failed request of each kind, a problem code or
+ * a list of field errors.
+ */
+export type RefusingAnswer = Exclude<AccountCallAnswer, "ok" | "loading">;
 
 /**
- * How an accepted call changes what the session route answers: from the one state to the other, and nothing from
- * any other state. A call that is not in the list never changes the session.
+ * How an accepted call changes what the session route answers: from each of the named states to the other, and
+ * nothing from any other state. A call that is not in the list never changes the session.
  */
 const sessionChanges: Readonly<
-  Partial<Record<AccountOperationName, { readonly from: AccountSessionMock; readonly to: AccountSessionMock }>>
+  Partial<
+    Record<AccountOperationName, { readonly from: readonly AccountSessionMock[]; readonly to: AccountSessionMock }>
+  >
 > = {
-  signIn: { from: "signed-out", to: "signed-in" },
-  googleSignUp: { from: "signed-out", to: "signed-in" },
-  signOut: { from: "signed-in", to: "signed-out" },
-  resetPassword: { from: "signed-in", to: "signed-out" },
+  signIn: { from: ["signed-out"], to: "signed-in" },
+  googleSignUp: { from: ["signed-out"], to: "signed-in" },
+  signOut: { from: ["signed-in", "signed-in-as-another"], to: "signed-out" },
+  resetPassword: { from: ["signed-in", "signed-in-as-another"], to: "signed-out" },
 };
 
 /**
@@ -289,6 +312,14 @@ const firstSession: AccountSessionMock = "signed-out";
  * call the mock worker accepted changes the answer of the next session request with no new handler.
  */
 let sessionNow: AccountSessionMock = firstSession;
+
+/**
+ * For component tests only. Tells what the session route answers now, for a mock of another part of the API whose
+ * answer depends on who is signed in.
+ *
+ * @returns The session of the account mock.
+ */
+export const mockedSession = (): AccountSessionMock => sessionNow;
 
 const firstPendingSignUp: AccountPendingSignUpMock = "none";
 
@@ -359,7 +390,7 @@ export const resetAccountMockState = (): void => {
  */
 const followAcceptedCall = (operation: AccountOperationName): void => {
   const change = sessionChanges[operation];
-  if (change?.from === sessionNow) {
+  if (change?.from.includes(sessionNow) === true) {
     sessionNow = change.to;
   }
   if (operation === "googleSignUp" && pendingSignUpNow === "pending") {
@@ -386,7 +417,7 @@ const refusedProblem = (code: ProblemCodeOutput, errors?: readonly ApiFieldError
   traceId: refusedProblemTraceId,
 });
 
-const problemResponse = (tools: MockTools, problem: { readonly status: number }, retryAfterSeconds?: number) =>
+const problemResponse = (tools: AnswerTools, problem: { readonly status: number }, retryAfterSeconds?: number) =>
   tools.HttpResponse.json(problem, {
     status: problem.status,
     headers: {
@@ -395,7 +426,15 @@ const problemResponse = (tools: MockTools, problem: { readonly status: number },
     },
   });
 
-const responseOf = (tools: MockTools, answer: RefusingAnswer): Response => {
+/**
+ * For component tests only. Builds the response of an answer that is no success, for the mocks of every part of the
+ * API: a problem has the status the server gives its code.
+ *
+ * @param tools - The response class of MSW.
+ * @param answer - The answer.
+ * @returns The response.
+ */
+export const responseOf = (tools: AnswerTools, answer: RefusingAnswer): Response => {
   if (answer === "failed") {
     return problemResponse(tools, failedAccountProblem);
   }
@@ -486,7 +525,7 @@ const sessionHandler = (tools: MockTools): HttpHandler =>
     if (session === "loading") {
       await holdUntilReleased();
     }
-    return tools.HttpResponse.json(session === "signed-in" ? signedInSession : signedOutSession, { status: 200 });
+    return tools.HttpResponse.json(signedInSessions[session] ?? signedOutSession, { status: 200 });
   });
 
 /**

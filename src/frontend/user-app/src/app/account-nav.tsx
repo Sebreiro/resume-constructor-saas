@@ -30,6 +30,26 @@ const failureTextKeys = {
 } as const satisfies Record<SignOutFailure, string>;
 
 /**
+ * The two links of a visitor: "Sign in" and "Sign up".
+ *
+ * @returns The links.
+ */
+const VisitorLinks = () => {
+  const { t } = useTranslation();
+
+  return (
+    <>
+      <Link to="/sign-in" className={styles["item"]}>
+        {t("header.signIn")}
+      </Link>
+      <Link to="/sign-up" className={styles["item"]} activeOptions={{ exact: true }}>
+        {t("header.signUp")}
+      </Link>
+    </>
+  );
+};
+
+/**
  * The account items of the page header, inside one `nav` element. They follow the app's one session query, the same
  * answer the guards read, so the header asks nothing of its own.
  *
@@ -37,7 +57,8 @@ const failureTextKeys = {
  *   placeholder.
  * - For a visitor, and when the session request failed before any answer, the `nav` holds the links "Sign in" to
  *   `/sign-in` and "Sign up" to `/sign-up`.
- * - For a signed-in user it holds the link "Account" to `/account` and the button "Sign out".
+ * - For a signed-in user it holds the link "Library" to `/library`, the link "Account" to `/account` and the button
+ *   "Sign out".
  *
  * The last answer stays while the session is asked again, so the items never go blank and never change before the
  * new answer is there. Every item is a fixed text of the shared translation files: the header shows no address of
@@ -88,20 +109,16 @@ export const AccountNav = ({ failurePlace }: AccountNavProps) => {
     <nav className={styles["nav"]} aria-busy={isSigningOut ? "true" : undefined}>
       {session?.state === "SignedIn" ? (
         <>
+          <Link to="/library" className={styles["item"]}>
+            {t("header.library")}
+          </Link>
           <Link to="/account" className={styles["item"]}>
             {t("header.account")}
           </Link>
           <SignOutButton onStart={startSignOut} onEnd={endSignOut} />
         </>
       ) : (
-        <>
-          <Link to="/sign-in" className={styles["item"]}>
-            {t("header.signIn")}
-          </Link>
-          <Link to="/sign-up" className={styles["item"]} activeOptions={{ exact: true }}>
-            {t("header.signUp")}
-          </Link>
-        </>
+        <VisitorLinks />
       )}
       {failure === undefined || failurePlace === null
         ? null
