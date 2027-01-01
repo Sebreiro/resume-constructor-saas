@@ -100,7 +100,8 @@ imports only that file.
     stays until the page is left; the wait for the screen and the text of a code are in `use-notice-message.ts`,
     which the account page uses too. When it has read the value, the route removes the value from the address with a
     replacing move that keeps the return address, so a reload and "Back" do not show the text again. A value that
-    is no code of the page shows nothing and is removed the same way. A signed-in user is moved on by the guard
+    is no code of the page shows nothing and is removed the same way. The page reads the value only when the
+    session answer says signed out or the session request has failed, so a signed-in user is moved on by the guard
     of the page and sees no result text. The account page is the second page that reads the value, so `/sign-in`
     and `/account` are the two routes with a `google` value: after a trip that started on "Connect Google" the
     section "Ways to sign in" shows the four codes of a connect in the message of its Google row, a connect that
