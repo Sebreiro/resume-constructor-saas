@@ -182,6 +182,15 @@ under them, `prosemirror-*`, by name or by sub-path and in every form: an `impor
 through the exports of `@/shared/formatted-text` and knows a text as a list of runs. So every editor has the same
 closed schema and the same paste rule, and a change of the packages touches one module.
 
+### Only files for the tests import the test helpers
+
+Enforcement: [F-41](rule-matrix.md#f-41)
+
+The files of `src/shared/testing/` are for the component tests only. A test and a harness that tests share import them;
+a production file under `src/` does not, by the alias or by a relative path and in every form: an `import`, an
+`import type`, an `export … from` re-export and a dynamic `import()`. The production type check and the coverage leave
+the helpers out, so an import from production code would ship code that neither of them looks at.
+
 ## Components and functions
 
 The backend's member-body rules translate to TypeScript functions: function declarations, function expressions (class
@@ -377,8 +386,9 @@ Enforcement: [F-15](rule-matrix.md#f-15)
 
 The component tests run in Vitest Browser Mode on Chromium, beside the files they test, and cover at least 90% of the
 lines and 80% of the branches of the hand-written source under `src/`. A run below either threshold fails. Generated
-code, the tests themselves and the browser entry are outside the measure, each as an exemption row. To run component
-tests on another browser by hand, set the variable `COMPONENT_BROWSER` to `webkit` or `firefox`; CI does not set it.
+code, the tests themselves, the harnesses and helpers that only tests use and the browser entry are outside the
+measure, each as an exemption row. To run component tests on another browser by hand, set the variable
+`COMPONENT_BROWSER` to `webkit` or `firefox`; CI does not set it.
 
 ### Every generated mock passes its schema
 
@@ -393,9 +403,11 @@ factory needs a matching schema in the test before the test passes.
 Enforcement: [F-21](rule-matrix.md#f-21)
 
 The colocated component tests, the e2e tests and the tooling tests are linted and formatted with the same rules as
-the production source, as in the backend. No lint or format rule has a test-only exception but one, which the rule
-matrix records as [FX-33](rule-matrix.md#fx-33): the rule that keeps screen text in the translation files covers
-production components only, because a test asserts the visible texts by their literal values. Only the proof samples
+the production source, as in the backend. No lint or format rule has a test-only exception but two, which the rule
+matrix records. The rule that keeps screen text in the translation files covers production components only, because a
+test asserts the visible texts by their literal values ([FX-33](rule-matrix.md#fx-33)), and the rule that keeps the
+test helpers out of production code leaves out the files for the tests, because the helpers are for them
+([FX-38](rule-matrix.md#fx-38)). Only the proof samples
 under `proofs/` are left out: all of them from the normal lint run, which the proofs replace by linting each sample in
 a copy of the app, and the known-bad ones from the format run, because they break the rules on purpose.
 

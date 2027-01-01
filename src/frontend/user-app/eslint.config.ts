@@ -71,6 +71,26 @@ const rawHtmlSelectors = [
 ];
 
 /**
+ * The files under `src/` that are for the component tests only: the tests, and the harnesses and cases they share.
+ * `tsconfig.app.json` leaves the same files out of the production type check, and `vitest.config.ts` leaves them out
+ * of the coverage.
+ */
+const testOnlyFiles = [
+  "src/**/*.test.{ts,tsx}",
+  "src/app/app-harness.tsx",
+  "src/features/library/item-form-cases.tsx",
+  "src/features/library/library-test-page.tsx",
+  "src/shared/testing/**/*.{ts,tsx}",
+];
+
+const testHelpersMessage = "Only the files for the component tests import @/shared/testing: its code is not for users.";
+
+/**
+ * The selector of an `import()` call whose path is the module of the test helpers, by its alias or from beside it.
+ */
+const testHelpersImportCall = "ImportExpression[source.value=/(^\\.\\.|(^|\\u002F)shared)\\u002Ftesting(\\u002F|$)/]";
+
+/**
  * What one ban adds to the lists of `no-restricted-imports` and `no-restricted-syntax`.
  */
 interface SourceBan {
@@ -97,6 +117,12 @@ const rawHtmlBan: SourceBan = {
   syntax: rawHtmlSelectors.map((selector) => ({ selector, message: rawHtmlMessage })),
 };
 
+const testHelpersBan: SourceBan = {
+  paths: [],
+  patterns: [{ group: ["**/shared/testing", "../testing"], message: testHelpersMessage }],
+  syntax: [{ selector: testHelpersImportCall, message: testHelpersMessage }],
+};
+
 /**
  * Builds the two rules of a block from its bans. A later block replaces the options of an earlier one, so each file
  * of `src/` is in one block only, and the block of a module that may do one thing repeats every other ban.
@@ -111,6 +137,32 @@ const banRules = (bans: readonly SourceBan[]): Linter.RulesRecord => ({
   ],
   "no-restricted-syntax": ["error", ...bans.flatMap(({ syntax }) => syntax)],
 });
+
+/**
+ * Builds the blocks of a part of `src/`: one for its production files, which also holds the ban on the test helpers,
+ * and one for its files of {@link testOnlyFiles}, which holds every other ban.
+ *
+ * @param name - The name of the block of the production files; the other block adds `-in-tests`.
+ * @param part - The glob of the files, and the globs of the parts that have blocks of their own.
+ * @param bans - The bans that hold in the part.
+ * @returns Both blocks.
+ */
+const sourceBlocks = (
+  name: string,
+  part: { readonly files: string; readonly ignores?: readonly string[] },
+  bans: readonly SourceBan[],
+): Linter.Config[] => {
+  const ignores = [...(part.ignores ?? [])];
+  return [
+    { name, files: [part.files], ignores: [...ignores, ...testOnlyFiles], rules: banRules([...bans, testHelpersBan]) },
+    {
+      name: `${name}-in-tests`,
+      files: testOnlyFiles.map((testFiles) => [part.files, testFiles]),
+      ...(ignores.length === 0 ? {} : { ignores }),
+      rules: banRules(bans),
+    },
+  ];
+};
 
 const isPlugin = (value: unknown): value is ESLint.Plugin =>
   typeof value === "object" && value !== null && "rules" in value && "meta" in value;
@@ -380,22 +432,16 @@ export default defineConfig(
       ],
     },
   },
-  {
-    name: "user-app/i18n-imports",
-    files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/shared/i18n/**", "src/shared/formatted-text/**"],
-    rules: banRules([translationLibraryBan, editorPackagesBan, rawHtmlBan]),
-  },
-  {
-    name: "user-app/i18n-module",
-    files: ["src/shared/i18n/**/*.{ts,tsx}"],
-    rules: banRules([editorPackagesBan, rawHtmlBan]),
-  },
-  {
-    name: "user-app/formatted-text-module",
-    files: ["src/shared/formatted-text/**/*.{ts,tsx}"],
-    rules: banRules([translationLibraryBan, rawHtmlBan]),
-  },
+  sourceBlocks(
+    "user-app/i18n-imports",
+    { files: "src/**/*.{ts,tsx}", ignores: ["src/shared/i18n/**", "src/shared/formatted-text/**"] },
+    [translationLibraryBan, editorPackagesBan, rawHtmlBan],
+  ),
+  sourceBlocks("user-app/i18n-module", { files: "src/shared/i18n/**/*.{ts,tsx}" }, [editorPackagesBan, rawHtmlBan]),
+  sourceBlocks("user-app/formatted-text-module", { files: "src/shared/formatted-text/**/*.{ts,tsx}" }, [
+    translationLibraryBan,
+    rawHtmlBan,
+  ]),
   {
     name: "user-app/function-bodies",
     files: ["*.config.ts", "src/**/*.{ts,tsx}", "e2e/**/*.{ts,tsx}", "tooling/**/*.{ts,tsx}"],
