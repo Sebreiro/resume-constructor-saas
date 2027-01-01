@@ -32,6 +32,15 @@ export interface OpenPartState {
   /** What is open; nothing when no form and no question is. */
   readonly part: OpenPart | undefined;
 
+  /** What was open at first: the form of a new item keeps it when it becomes the form of the item that was made. */
+  readonly opened: OpenPart | undefined;
+
+  /** A number that is another one each time something opens, so no form gets what the last one held. */
+  readonly openings: number;
+
+  /** The element the open form is drawn in. It is the same one wherever on the page the form stands. */
+  readonly formHost: HTMLElement;
+
   /** Whether a request of the page runs, so every button under the title waits. */
   readonly isWaiting: boolean;
 
@@ -40,6 +49,9 @@ export interface OpenPartState {
 
   /** Opens a form or a question. A button of the page calls it through `press`. */
   readonly open: (part: OpenPart) => void;
+
+  /** Says that the open form is the one of another item from now on. It stays the same form with what it holds. */
+  readonly become: (part: OpenPart) => void;
 
   /** Closes what is open. */
   readonly close: () => void;
@@ -64,15 +76,20 @@ export interface OpenPartState {
 }
 
 /**
+ * What is open and how it came.
+ */
+type Opening = Pick<OpenPartState, "part" | "opened" | "openings">;
+
+/**
  * Keeps the one thing that is open on the library page. The function that answers a press elsewhere is here only, and
  * every button of the page goes through it, so no press can cost a typed text.
  *
  * @returns What is open, whether the page waits, and the functions that change both.
  */
 export const useOpenPart = (): OpenPartState => {
-  const [part, setPart] = useState<OpenPart>();
+  const [opening, setOpening] = useState<Opening>({ part: undefined, opened: undefined, openings: 0 });
   const [isWaiting, setIsWaiting] = useState(false);
-
+  const [formHost] = useState(() => document.createElement("div"));
   const formRef = useRef<OpenForm>(null);
 
   const isChanged = (): boolean => formRef.current?.isChanged() === true;
@@ -86,8 +103,16 @@ export const useOpenPart = (): OpenPartState => {
     return true;
   };
 
+  const open = (part: OpenPart): void => {
+    setOpening(({ openings }) => ({ part, opened: part, openings: openings + 1 }));
+  };
+
+  const become = (part: OpenPart): void => {
+    setOpening((last) => ({ ...last, part }));
+  };
+
   const close = (): void => {
-    setPart(undefined);
+    setOpening((last) => ({ ...last, part: undefined, opened: undefined }));
   };
 
   const press = (action: () => void): void => {
@@ -98,5 +123,5 @@ export const useOpenPart = (): OpenPartState => {
     action();
   };
 
-  return { part, isWaiting, setIsWaiting, open: setPart, close, formRef, isChanged, hold, press };
+  return { ...opening, formHost, isWaiting, setIsWaiting, open, become, close, formRef, isChanged, hold, press };
 };

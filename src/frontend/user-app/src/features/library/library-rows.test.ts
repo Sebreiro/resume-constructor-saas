@@ -62,6 +62,12 @@ test.for([
     now: withoutRoles,
     heading: job,
   },
+  {
+    gone: "a new contact that no page showed",
+    part: { spot: "add", kind: "contact" },
+    now: withoutContacts,
+    heading: contacts,
+  },
   { gone: "a deleted role", part: { spot: "delete", kind: "role", id: roleId }, now: withoutRoles, heading: job },
 ] as const)("focus goes to the nearest heading that is left: $gone", ({ part, now, heading }) => {
   expect(headingNear(mockFilledLibrary, now, part)).toEqual({ spot: "heading", id: undefined, ...heading });

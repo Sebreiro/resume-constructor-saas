@@ -93,10 +93,10 @@ export const ContactForm = ({ page, part }: OpenItemProps) => {
     savedText: (contact) => <ContactText contact={contact} />,
     check: checkContact,
     errorText: fieldErrorText,
-    save: (values, version) =>
-      part.id === undefined || version === undefined
+    save: (values, shown) =>
+      shown === undefined
         ? addContact({ data: { libraryId: page.library.libraryId, ...toContactRequest(values) } })
-        : editContact({ contactId: part.id, data: { version, ...toContactRequest(values) } }),
+        : editContact({ contactId: shown.id, data: { version: shown.version, ...toContactRequest(values) } }),
     savedPlace: () => part,
   });
 
@@ -132,7 +132,6 @@ export const ContactItem = ({ page, contact, moves }: ContactItemProps) => {
             <ContactText contact={contact} />
           </div>
         }
-        form={<ContactForm page={page} part={{ ...item, spot: "edit" }} />}
         question={
           <DeleteQuestion
             page={page}

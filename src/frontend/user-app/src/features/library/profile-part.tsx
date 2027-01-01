@@ -5,6 +5,7 @@ import type { ProfileResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { ItemActions } from "./item-actions";
 import styles from "./item-card.module.css";
+import { FormPlace } from "./form-place";
 import { ItemForm, PageButton } from "./item-form";
 import { profileFields, profileFormValues, toProfileRequest } from "./item-values";
 import type { ProfileFormValues } from "./item-values";
@@ -80,7 +81,7 @@ const ProfileValues = ({ profile: { fullName, location } }: ProfileValuesProps) 
  * @param props - The page and the name of the form.
  * @returns The form.
  */
-const ProfileForm = ({ page, part }: OpenItemProps) => {
+export const ProfileForm = ({ page, part }: OpenItemProps) => {
   const { t } = useTranslation("library");
   const { fieldErrorText } = useLibraryTexts();
   const saveProfile = useSaveProfile();
@@ -99,12 +100,12 @@ const ProfileForm = ({ page, part }: OpenItemProps) => {
     savedText: (profile) => <ProfileValues profile={profile} />,
     check: checkProfile,
     errorText: (field, error) => fieldErrorText(field, error),
-    save: (values, version) =>
+    save: (values, shown) =>
       saveProfile({
         data: {
           libraryId: page.library.libraryId,
           ...toProfileRequest(values),
-          ...(version === undefined ? {} : { version }),
+          ...(shown === undefined ? {} : { version: shown.version }),
         },
       }),
     savedPlace: () => editProfile,
@@ -146,9 +147,9 @@ export const ProfilePart = ({ page }: ProfilePartProps) => {
   const { t } = useTranslation("library");
   const { library, openPart } = page;
   const profile = library.profile ?? undefined;
-  const form = openPart.part?.kind === "profile" ? openPart.part : undefined;
+  const isFormOpen = page.formAt?.kind === "profile";
 
-  if (form === undefined && profile === undefined) {
+  if (!isFormOpen && profile === undefined) {
     return (
       <div className={styles["add"]}>
         <PageButton
@@ -167,8 +168,8 @@ export const ProfilePart = ({ page }: ProfilePartProps) => {
 
   return (
     <div className={styles["card"]}>
-      {form === undefined ? null : <ProfileForm page={page} part={form} />}
-      {form !== undefined || profile === undefined ? null : <ProfileText page={page} profile={profile} />}
+      {isFormOpen ? <FormPlace page={page} /> : null}
+      {isFormOpen || profile === undefined ? null : <ProfileText page={page} profile={profile} />}
     </div>
   );
 };

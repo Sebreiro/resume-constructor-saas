@@ -4,7 +4,7 @@ import { useTranslation } from "@/shared/i18n";
 import { BulletsList } from "./bullets-list";
 import { DeleteQuestion } from "./delete-question";
 import { HeadedItem } from "./headed-item";
-import { RoleDetails, RoleForm } from "./role-form";
+import { RoleDetails } from "./role-form";
 import type { ListedItemProps } from "./use-item-order";
 import styles from "./work-part.module.css";
 
@@ -54,7 +54,6 @@ export const RoleItem = ({ page, role, isOnlyRole, moves }: RoleItemProps) => {
         details={<RoleDetails role={role} />}
         moves={moves}
         canDelete={!isOnlyRole}
-        form={<RoleForm page={page} part={{ ...item, spot: "edit" }} />}
         question={
           <DeleteQuestion
             page={page}

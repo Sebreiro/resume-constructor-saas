@@ -24,7 +24,7 @@
   min-width: 0;
 }
 
-.item:has(> form) {
+.item:has(form) {
   list-style: none;
 }
 

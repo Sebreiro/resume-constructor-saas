@@ -112,7 +112,8 @@
   "form": {
     "saving": "Saving…",
     "deleting": "Deleting…",
-    "finishFirst": "This text is not saved yet. Save it or press Cancel first."
+    "finishFirst": "This text is not saved yet. Save it or press Cancel first.",
+    "changedSince": "What you wrote first is saved. What you changed after that is not saved yet."
   },
   "count": {
     "roles_one": "{{count}} role",

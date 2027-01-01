@@ -9,7 +9,8 @@ import styles from "./work-part.module.css";
 /**
  * The props of {@link HeadedItem}.
  */
-export interface HeadedItemProps extends Omit<ItemViewProps, "text" | "nameId">, Pick<ItemHeadingProps, "level"> {
+export interface HeadedItemProps
+  extends Omit<ItemViewProps, "text" | "nameId" | "underForm">, Pick<ItemHeadingProps, "level"> {
   /** The name of the item, which is its heading and names its buttons. */
   readonly name: string;
 
@@ -22,10 +23,10 @@ export interface HeadedItemProps extends Omit<ItemViewProps, "text" | "nameId">,
  * its bullets. While its form is open the name is no heading of the page, and the text of a move that belongs under the
  * heading stands under the form.
  *
- * @param props - The page, the item, its name, what stands under it, its actions, its form and its question.
+ * @param props - The page, the item, its name, what stands under it, its actions and its question.
  * @returns The parts of the item, without its list.
  */
-export const HeadedItem = ({ level, name, details, form, ...view }: HeadedItemProps) => {
+export const HeadedItem = ({ level, name, details, ...view }: HeadedItemProps) => {
   const { page, item } = view;
   const heading = { ...item, spot: "heading" } as const;
 
@@ -39,12 +40,7 @@ export const HeadedItem = ({ level, name, details, form, ...view }: HeadedItemPr
           {details}
         </div>
       }
-      form={
-        <>
-          {form}
-          <MoveProblem page={page} place={heading} />
-        </>
-      }
+      underForm={<MoveProblem page={page} place={heading} />}
     />
   );
 };

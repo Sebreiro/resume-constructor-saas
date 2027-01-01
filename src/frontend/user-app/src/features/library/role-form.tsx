@@ -45,8 +45,11 @@ export const RoleDetails = ({ role: { start, end, location } }: StoredRoleProps)
 
 /**
  * A stored role as its text without its bullets, for the choice after a conflict.
+ *
+ * @param props - The role.
+ * @returns The title and the lines under it.
  */
-const RoleText = ({ role }: StoredRoleProps) => (
+export const RoleText = ({ role }: StoredRoleProps) => (
   <div>
     <p className={styles["name"]} dir="auto">
       {role.title}
@@ -92,10 +95,10 @@ export const RoleForm = ({ page, part }: OwnedItemProps) => {
     check: checkRole,
     errorText: fieldErrorText,
     savedPlace: ({ id }) => (isNew ? { spot: "heading", kind: "role", id } : part),
-    save: (values, version) =>
-      version === undefined
+    save: (values, shown) =>
+      shown === undefined
         ? addRole({ jobId: part.id, data: toRoleRequest(values) })
-        : editRole({ roleId: part.id, data: { version, ...toRoleRequest(values) } }),
+        : editRole({ roleId: part.id, data: { version: shown.version, ...toRoleRequest(values) } }),
   });
 
   return (

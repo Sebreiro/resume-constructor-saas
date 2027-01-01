@@ -3,7 +3,6 @@ import { useDeleteBullet } from "@/api";
 import type { BulletResponseDto } from "@/api";
 import { FormattedText } from "@/shared/formatted-text";
 import { useTranslation } from "@/shared/i18n";
-import { BulletForm } from "./bullet-form";
 import styles from "./bullets-list.module.css";
 import { DeleteQuestion } from "./delete-question";
 import { ItemView } from "./item-view";
@@ -68,7 +67,6 @@ export const BulletItem = ({ page, bullet, number, moves }: BulletItemProps) => 
         item={item}
         nameId={nameId}
         moves={moves}
-        form={<BulletForm page={page} part={{ ...item, spot: "edit" }} />}
         question={<BulletQuestion page={page} bullet={bullet} />}
         canDelete
       />

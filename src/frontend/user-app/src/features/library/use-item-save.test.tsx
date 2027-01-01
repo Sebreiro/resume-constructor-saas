@@ -132,13 +132,13 @@ const TestForm = ({ page: libraryPage, part }: TestFormProps) => {
     },
     check: () => ({}),
     errorText: () => "",
-    save: async ({ fullName }, version) => {
+    save: async ({ fullName }, shown) => {
       const error = failSave();
       if (error !== undefined) {
         throw error;
       }
       return saveProfile({
-        data: { libraryId: libraryPage.library.libraryId, fullName, ...(version && { version }) },
+        data: { libraryId: libraryPage.library.libraryId, fullName, ...(shown && { version: shown.version }) },
       });
     },
     savedPlace: () => part,
@@ -169,7 +169,7 @@ const TestItem = ({ page: libraryPage, part, name }: TestFormProps & { readonly 
     openPart.open(part);
   };
 
-  return openPart.part === part ? (
+  return openPart.opened === part ? (
     <TestForm page={libraryPage} part={part} />
   ) : (
     <PageButton page={libraryPage} place={part} onPress={open}>
@@ -257,10 +257,12 @@ const kindOf = (name: string, buttonText: string): ItemFormKind => ({
   open: () => button(buttonText).click(),
   field,
   typed: "a text that nobody saved",
+  kept: { operation: "saveProfile", version: 1, title: "Test form", edit: button(buttonText) },
 });
 
 const editKind: ItemFormKind = {
   ...kindOf("an edit", "Edit contact"),
+  kept: { operation: "saveProfile", version: 2, title: "Test form", edit: button("Edit contact") },
   changed: {
     library: contactAs(5, "grace@example.test"),
     savedText: "grace@example.test",

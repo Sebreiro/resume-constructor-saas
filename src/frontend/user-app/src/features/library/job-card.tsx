@@ -5,8 +5,7 @@ import { AddItem } from "./add-item";
 import { DeleteQuestion } from "./delete-question";
 import cardStyles from "./item-card.module.css";
 import { HeadedItem } from "./headed-item";
-import { JobDetails, JobForm } from "./job-form";
-import { RoleForm } from "./role-form";
+import { JobDetails } from "./job-form";
 import { RoleItem } from "./role-item";
 import { useItemOrder } from "./use-item-order";
 import type { ListedItemProps } from "./use-item-order";
@@ -52,7 +51,6 @@ const JobItem = ({ page, job, moves }: JobCardProps) => {
       details={<JobDetails job={job} />}
       moves={moves}
       canDelete
-      form={<JobForm page={page} part={{ ...item, spot: "edit" }} job={job} />}
       question={
         <DeleteQuestion
           page={page}
@@ -88,9 +86,7 @@ const RoleList = ({ page, job: { id: jobId, company, roles: stored } }: Omit<Job
         <RoleItem key={role.id} page={page} role={role} isOnlyRole={roles.length === 1} moves={movesOf(role)} />
       ))}
       <div className={styles["section"]}>
-        <AddItem page={page} part={addRole} text={t("role.add")} ownerName={company}>
-          <RoleForm page={page} part={addRole} />
-        </AddItem>
+        <AddItem page={page} part={addRole} text={t("role.add")} ownerName={company} />
       </div>
     </>
   );

@@ -1,7 +1,8 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { applyLibraryMock, sentLibraryRequests } from "@/api";
+import { applyLibraryMock, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
 import { waitForArrival } from "@/shared/testing";
+import { changedSinceText } from "./item-form-cases";
 import { button, formCases, heading, otherRole, renderBullets, testBullet, withBullets } from "./library-test-page";
 
 const [first, second] = [testBullet(1, "Led a team"), testBullet(2, "Cut the cost")];
@@ -42,6 +43,13 @@ formCases({
   open: () => button("Edit Bullet 1").click(),
   field: area,
   typed: "Typed words",
+  kept: {
+    operation: "editBullet",
+    version: 2,
+    title: "Edit bullet",
+    edit: button("Edit Bullet 1"),
+    gone: { library: withBullets(second), focus: heading("Senior engineer") },
+  },
   changed: {
     library: withBullets({ ...testBullet(1, "Other words"), version: 3 }, second),
     savedText: "Other words",
@@ -58,6 +66,13 @@ formCases({
   open: () => addButton.click(),
   field: area,
   typed: "Typed words",
+  kept: {
+    operation: "editBullet",
+    version: 1,
+    title: "Edit bullet",
+    edit: button("Edit Bullet 2"),
+    gone: { library: withBullets(first), focus: heading("Senior engineer") },
+  },
   gone: {
     what: "parent",
     library: otherRole,
@@ -305,4 +320,55 @@ test("the next edit starts with the text the server answered", async () => {
   await edit(1);
 
   expect(area.element().textContent).toBe("Led a team of four");
+});
+
+/**
+ * Selects the last word of an open bullet and types an address for it, which is not set yet.
+ */
+const typeLink = async (length: number): Promise<void> => {
+  await area.click();
+  await selectLast(length);
+  await button("Link").click();
+  await linkField.fill(address);
+};
+
+test("an address that is typed while the save of a new bullet runs is kept with its open link part", async () => {
+  await renderBullets(first);
+  await applyLibraryMock({ calls: { addBullet: "loading" } });
+  await addButton.click();
+  await userEvent.keyboard("Cut the cost");
+  await save.click();
+  await expect.poll(sentLibraryRequests).toHaveLength(1);
+  await typeLink(4);
+  const field = linkField.element();
+
+  releaseHeldLibraryRequests();
+
+  await expect.element(form.getByRole("status")).toHaveTextContent(changedSinceText);
+  expect(linkField.element()).toBe(field);
+  await expect.element(linkField).toHaveFocus();
+  await expect.element(linkField).toHaveValue(address);
+  await save.click();
+  await expect.element(button("Edit Bullet 2")).toHaveFocus();
+  expect(sentLibraryRequests()[1]).toMatchObject({ operation: "editBullet", body: { version: 1 } });
+  expect(sentRuns()[1]).toEqual([
+    { text: "Cut the ", bold: false },
+    { text: "cost", bold: false, link: address },
+  ]);
+});
+
+test("an address that is typed while a save is refused keeps the form when the stored text is the same", async () => {
+  await renderBullets(first);
+  await edit(1);
+  await userEvent.keyboard("!");
+  const sameText = withBullets({ ...testBullet(1, "Led a team!"), version: 2 });
+  await applyLibraryMock({ library: sameText, calls: { editBullet: { late: "ItemChanged" } } });
+  await save.click();
+  await expect.poll(sentLibraryRequests).toHaveLength(1);
+  await typeLink(5);
+
+  releaseHeldLibraryRequests();
+
+  await expect.element(form.getByRole("group", { name: "Saved now", exact: true })).toBeVisible();
+  await expect.element(linkField).toHaveValue(address);
 });

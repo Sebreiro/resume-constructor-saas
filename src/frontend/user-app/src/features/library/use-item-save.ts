@@ -36,6 +36,9 @@ export interface LibraryPage {
   /** The one form or question that is open. */
   readonly openPart: OpenPartState;
 
+  /** The place on the page where the open form stands; nothing while no form is open. */
+  readonly formAt: LibraryPlace | undefined;
+
   /** The places that take keyboard focus. */
   readonly focus: LibraryFocus;
 
@@ -74,6 +77,17 @@ export interface OwnedItemProps extends OpenItemProps {
 }
 
 /**
+ * What the form needs to know of every stored item. The profile has no id.
+ */
+export interface SavedItem {
+  /** Its id. */
+  readonly id?: string;
+
+  /** Its version. */
+  readonly version: number;
+}
+
+/**
  * What a form tells {@link useItemSave} of its kind of item.
  *
  * @typeParam Item - A stored item, and what the server answers to its save.
@@ -87,8 +101,11 @@ export interface ItemSaveOptions<Item, Values, Field extends string> extends Ope
   /** The element of each field. */
   readonly inputs: FieldInputs<Field>;
 
-  /** Finds the stored item of the form in a library; nothing for a new item. */
-  readonly find: (library: LibraryResponseDto) => Item | undefined;
+  /**
+   * Finds the stored item of the form in a library; nothing for a new item. It is given the item the form has until
+   * now, for a form that holds more than one.
+   */
+  readonly find: (library: LibraryResponseDto, before: Item | undefined) => Item | undefined;
 
   /** Gives what the fields hold at first, for a stored item or for a new one. */
   readonly valuesOf: (item: Item | undefined) => Values;
@@ -98,7 +115,8 @@ export interface ItemSaveOptions<Item, Values, Field extends string> extends Ope
 
   /**
    * Gives the members of the request the values stand for, each in the form the server stores. Two values with the same
-   * members say the same, however they were typed. It is also asked for values that passed no check.
+   * members say the same, however they were typed. What is typed and can be in no request yet is one more member, so it
+   * counts as a difference. It is also asked for values that passed no check.
    */
   readonly requestOf: (values: Values) => unknown;
 
@@ -118,8 +136,15 @@ export interface ItemSaveOptions<Item, Values, Field extends string> extends Ope
   /** Gives the finished text of an error on a field, in the active language. */
   readonly errorText: (field: Field, error: FieldError, values: Values) => string;
 
-  /** Sends the checked values with the version the user saw; a new item has none. */
-  readonly save: (values: Values, version: number | undefined) => Promise<LibraryChange<Item>>;
+  /**
+   * Sends the checked values with the version of the stored item the user was shown; for a new item there is none. A
+   * form that needs two requests hands over what the first one stored, before it sends the second one.
+   */
+  readonly save: (
+    values: Values,
+    shown: Item | undefined,
+    onStored: (item: Item) => void,
+  ) => Promise<LibraryChange<Item>>;
 
   /** Names the place that takes focus after the save, from the answer of the server. */
   readonly savedPlace: (item: Item) => LibraryPlace;
@@ -168,14 +193,15 @@ export interface ItemSave<Values, Field extends string> extends Pick<
 /**
  * How a save ended that got an answer about its item:
  *
- * - `stored`: the server stored it.
+ * - `stored`: the server stored it. `isTypedOn` tells whether the fields hold something else by then than what was
+ *   sent.
  * - `same`: it was refused, and the stored item says what the form says, so nothing is left to choose.
  * - `changed`: it was refused, and the stored item says something else.
  * - `gone`: it was refused, because the item, or the job or the role a new item belongs to, is there no longer.
  * - `dropped`: the browser is signed in to another account or to none, so the page drops the form with everything else.
  */
 type SaveEnding<Item> =
-  | { readonly name: "stored"; readonly change: LibraryChange<Item> }
+  | { readonly name: "stored"; readonly change: LibraryChange<Item>; readonly isTypedOn: boolean }
   | { readonly name: "same"; readonly saved: Item }
   | { readonly name: "changed"; readonly saved: Item }
   | { readonly name: "gone" }
@@ -185,12 +211,13 @@ type SaveEnding<Item> =
  * Where an open form stands. It is one value, so no two of these hold at once:
  *
  * - `open`: "Save" sends the form. It is so from the start and after every failure.
+ * - `typedOn`: the same, after a save that stored less than what the fields hold, which the message says.
  * - `changed`: the item was changed elsewhere, `saved` is the one the user is shown, and the two choices stand.
  * - `gone`: what the form belongs to is gone, and only "Cancel" is left.
  * - `leaving`: "Cancel" of a gone item reads the library, and the form leaves with the answer.
  */
 type FormStage<Item> =
-  { readonly name: "open" | "gone" | "leaving" } | { readonly name: "changed"; readonly saved: Item };
+  { readonly name: "open" | "typedOn" | "gone" | "leaving" } | { readonly name: "changed"; readonly saved: Item };
 
 /**
  * Names the text that says what is gone for a form. The profile, a new contact and a new job belong to nothing that can
@@ -207,8 +234,11 @@ const goneKeyOf = ({ spot, kind, id }: OpenPart): "gone.parent" | "gone.item" | 
  * What the fields of an open form hold.
  */
 interface TypedValues<Item, Values, Field extends string> {
-  /** The stored item at the time the form opened; nothing for a new one. */
+  /** The stored item the form edits, as it was when the form opened or last saved it; nothing for a new one. */
   readonly opened: Item | undefined;
+
+  /** Takes the stored item the form edits from now on. */
+  readonly setOpened: (item: Item) => void;
 
   /** The values. */
   readonly values: Values;
@@ -234,7 +264,7 @@ const useTypedValues = <Item, Values, Field extends string>(
   options: ItemSaveOptions<Item, Values, Field>,
 ): TypedValues<Item, Values, Field> => {
   const { page, fields, inputs } = options;
-  const [opened] = useState(() => options.find(page.library));
+  const [opened, setOpened] = useState(() => options.find(page.library, undefined));
   const [values, setValues] = useState(() => options.valuesOf(opened));
   const latestRef = useRef(values);
   const lines = useErrorLines(fields, inputs, (field, error) => options.errorText(field, error, values));
@@ -250,7 +280,7 @@ const useTypedValues = <Item, Values, Field extends string>(
     setValues(latestRef.current);
   };
 
-  return { opened, values, latest: () => latestRef.current, onChange, lines };
+  return { opened, setOpened, values, latest: () => latestRef.current, onChange, lines };
 };
 
 /**
@@ -266,12 +296,13 @@ const useTypedValues = <Item, Values, Field extends string>(
  * error, which the message of the form shows.
  *
  * @param options - What the form tells of its kind of item.
- * @param latest - Gives the values as they are at the moment.
- * @returns The function; it takes the version of the stored item the user was shown, and a new item has none.
+ * @param typed - What the fields hold.
+ * @returns The function; it takes the stored item the user was shown, which a new item has none of, and what to do with
+ * an item that was stored before the whole form is.
  */
 const useSend = <Item, Values, Field extends string>(
   options: ItemSaveOptions<Item, Values, Field>,
-  latest: () => Values,
+  { opened, latest }: TypedValues<Item, Values, Field>,
 ) => {
   const { libraryId } = options.page.library;
   const queryClient = useQueryClient();
@@ -290,7 +321,7 @@ const useSend = <Item, Values, Field extends string>(
     if (library.libraryId !== libraryId) {
       return { name: "dropped" };
     }
-    const saved = options.find(library);
+    const saved = options.find(library, opened);
     return saved === undefined
       ? goneOr(error)
       : { name: textOf(latest()) === textOf(options.valuesOf(saved)) ? "same" : "changed", saved };
@@ -301,10 +332,13 @@ const useSend = <Item, Values, Field extends string>(
     return accountNow() === account ? goneOr(error) : { name: "dropped" };
   };
 
-  return (version: number | undefined): Promise<SaveEnding<Item>> =>
-    options
-      .save(latest(), version)
-      .then((change): SaveEnding<Item> => ({ name: "stored", change }))
+  return (shown: Item | undefined, onStored: (item: Item) => void): Promise<SaveEnding<Item>> => {
+    const sent = latest();
+    return options
+      .save(sent, shown, onStored)
+      .then((change): SaveEnding<Item> => {
+        return { name: "stored", change, isTypedOn: textOf(latest()) !== textOf(sent) };
+      })
       .catch((error: unknown) => {
         const code = error instanceof ApiHttpError ? error.code : undefined;
         if (code === "ItemChanged") {
@@ -315,6 +349,7 @@ const useSend = <Item, Values, Field extends string>(
         }
         throw error;
       });
+  };
 };
 
 /**
@@ -338,12 +373,15 @@ interface FormVoiceOptions {
 
   /** The text that says what is gone; nothing while nothing is. */
   readonly goneText: string | undefined;
+
+  /** The text that says that only a part of what the fields hold is saved; nothing while that is not so. */
+  readonly typedOnText: string | undefined;
 }
 
 /**
  * Says everything the message of a form says, one thing at a time, and lets the page hold a changed form. While the
  * request runs it is the progress text. After it, it is the text that something is gone, else the text of a failure,
- * else the one that asks for a choice.
+ * else the one that asks for a choice, else the calm one that says that what was typed on is not saved.
  *
  * For a press elsewhere, a link or "Back" the message says that the text is not saved yet, in place of what it said
  * before, and is scrolled into view; focus goes to "Save". While "Save" cannot be used the message stays and is said
@@ -355,7 +393,8 @@ interface FormVoiceOptions {
  * @param options - What the form is and says.
  * @returns The message of the form, and the function that starts a new answer.
  */
-const useFormVoice = ({ openPart, formRef, isChanged, request, changedText, goneText }: FormVoiceOptions) => {
+const useFormVoice = (options: FormVoiceOptions) => {
+  const { openPart, formRef, isChanged, request, changedText, goneText, typedOnText } = options;
   const { t } = useTranslation("library");
   const [said, setSaid] = useState({ count: 0, isHeld: false });
   const isGone = goneText !== undefined;
@@ -396,9 +435,13 @@ const useFormVoice = ({ openPart, formRef, isChanged, request, changedText, gone
     return shown && { ...shown, alertKey: said.count };
   };
   const problem = request.isSending ? undefined : problemNow();
+  const calm: FormMessageProps =
+    request.isSending || typedOnText === undefined
+      ? request.message
+      : { status: { tone: "progress", text: typedOnText } };
 
   return {
-    message: problem === undefined ? request.message : { problem },
+    message: problem === undefined ? calm : { problem },
     startAnswer: () => {
       setSaid(({ count }) => ({ count: count + 1, isHeld: false }));
     },
@@ -423,7 +466,7 @@ const readPage = async (queryClient: QueryClient): Promise<LibraryResponseDto | 
  * after a change that was stored. When the library was not read after that one, the page itself says so.
  *
  * @param options - What the form tells of its kind of item.
- * @returns The three functions.
+ * @returns The three functions. The last one takes what to do when the page has the library.
  */
 const useClosings = <Item, Values, Field extends string>(options: ItemSaveOptions<Item, Values, Field>) => {
   const { page } = options;
@@ -439,11 +482,11 @@ const useClosings = <Item, Values, Field extends string>(options: ItemSaveOption
     leaveFor(options.savedPlace(item));
   };
 
-  const showStored = (change: LibraryChange<Item>, result: "added" | "saved"): void => {
+  const showStored = (change: LibraryChange<Item>, onRead: (item: Item) => void): void => {
     if (change.kind === "savedNotRead") {
       page.onSavedNotRead();
     } else if (change.library.libraryId === page.library.libraryId) {
-      finish(change.item, result);
+      onRead(change.item);
     }
   };
 
@@ -451,31 +494,96 @@ const useClosings = <Item, Values, Field extends string>(options: ItemSaveOption
 };
 
 /**
- * Runs the save of a form and acts on how it ended: it closes the form, or keeps it with the stored item of a conflict,
- * or with nothing but "Cancel" when what it belongs to is gone. That "Cancel" reads the library as the page does, and
- * the form leaves in the same step as what is gone. When that read fails, the page shows so in place of the form.
+ * Keeps where an open form stands, and what it says of its item for that.
  *
  * @param options - What the form tells of its kind of item.
  * @param typed - What the fields hold.
- * @returns The function that starts the save with the version of the stored item the user was shown, its request, the
- * stored item of a conflict, whether something is gone, and three ways to close the form: with a result that is
- * announced, with no word and focus on a place, and after something was gone.
+ * @returns The stored item of a conflict, whether something is gone, whether the gone form leaves, whether the user
+ * typed on, and three functions: one that sets the stage, one that takes an item that was stored before the whole form
+ * is, and one that keeps the form as the one of the item that was stored.
  */
-const useSaveRun = <Item extends { readonly version: number }, Values, Field extends string>(
-  options: ItemSaveOptions<Item, Values, Field>,
-  { latest, lines }: TypedValues<Item, Values, Field>,
+const useFormStage = <Item extends SavedItem, Values, Field extends string>(
+  { page, part }: ItemSaveOptions<Item, Values, Field>,
+  { setOpened }: TypedValues<Item, Values, Field>,
 ) => {
-  const { page, part, fields } = options;
-  const { t } = useTranslation("library");
-  const queryClient = useQueryClient();
-  const { problemText } = useLibraryTexts();
-  const sendWith = useSend(options, latest);
-  const { leaveFor, finish, showStored } = useClosings(options);
-  const isOnPage = useIsOnPage();
   const [stage, setStage] = useState<FormStage<Item>>({ name: "open" });
   const isLeaving = stage.name === "leaving";
   const isGone = page.isPartGone || isLeaving || stage.name === "gone";
-  const saved = stage.name === "changed" && !isGone ? stage.saved : undefined;
+
+  return {
+    saved: stage.name === "changed" && !isGone ? stage.saved : undefined,
+    isGone,
+    isLeaving,
+    isTypedOn: stage.name === "typedOn",
+    setStage,
+    onStored: (item: Item): void => {
+      setOpened(item);
+      setStage((last) => (last.name === "changed" ? { name: "changed", saved: item } : last));
+    },
+    stayWith: (item: Item): void => {
+      setOpened(item);
+      setStage({ name: "typedOn" });
+      if (part.spot === "add") {
+        page.openPart.become({ spot: "edit", kind: part.kind, id: item.id });
+      }
+    },
+  };
+};
+
+/**
+ * Gives what "Cancel" does when what the form belongs to is gone: it reads the library as the page does, and the form
+ * leaves in the same step as what is gone. When that read fails, the page shows so in place of the form.
+ *
+ * @param options - What the form tells of its kind of item.
+ * @param setStage - Sets where the form stands.
+ * @returns The function.
+ */
+const useLeaveGone = <Item, Values, Field extends string>(
+  options: ItemSaveOptions<Item, Values, Field>,
+  setStage: (stage: FormStage<Item>) => void,
+) => {
+  const { page, part } = options;
+  const queryClient = useQueryClient();
+  const { leaveFor } = useClosings(options);
+  const isOnPage = useIsOnPage();
+
+  return async (): Promise<void> => {
+    setStage({ name: "leaving" });
+    page.openPart.setIsWaiting(true);
+    const library = await readPage(queryClient);
+    if (isOnPage() && library?.libraryId === page.library.libraryId) {
+      page.openPart.setIsWaiting(false);
+      leaveFor(headingNear(page.library, library, page.formAt ?? part));
+    }
+  };
+};
+
+/**
+ * Runs the save of a form and acts on how it ended: it closes the form, or keeps it as the one of the item that was
+ * stored when the user typed on, or with the stored item of a conflict, or with nothing but "Cancel" when what it
+ * belongs to is gone.
+ *
+ * The form acts before its request counts as ended, so the page never shows the form with an empty message in between.
+ *
+ * @param options - What the form tells of its kind of item.
+ * @param typed - What the fields hold.
+ * @returns The function that starts the save with the stored item the user was shown, its request, where the form
+ * stands, and three ways to close it: with a result that is announced, with no word and focus on a place, and after
+ * something was gone.
+ */
+const useSaveRun = <Item extends SavedItem, Values, Field extends string>(
+  options: ItemSaveOptions<Item, Values, Field>,
+  typed: TypedValues<Item, Values, Field>,
+) => {
+  const { page, part, fields } = options;
+  const { lines } = typed;
+  const { t } = useTranslation("library");
+  const queryClient = useQueryClient();
+  const { problemText } = useLibraryTexts();
+  const sendWith = useSend(options, typed);
+  const { leaveFor, finish, showStored } = useClosings(options);
+  const { setStage, onStored, stayWith, isLeaving, ...stands } = useFormStage(options, typed);
+  const leaveGone = useLeaveGone(options, setStage);
   const { send, submit, isSending, message } = useFormRequest<Field, never>({
     fields,
     problemText,
@@ -483,38 +591,45 @@ const useSaveRun = <Item extends { readonly version: number }, Values, Field ext
     successText: () => "",
   });
 
-  const start = async (version: number | undefined): Promise<void> => {
-    const result = part.spot === "add" && version === undefined ? "added" : "saved";
+  const actOn = (ending: SaveEnding<Item>, result: "added" | "saved"): void => {
+    page.openPart.setIsWaiting(false);
+    if (ending.name === "changed" || ending.name === "gone") {
+      setStage(ending);
+    } else if (ending.name === "same") {
+      finish(ending.saved, result);
+    } else if (ending.name === "stored") {
+      showStored(ending.change, (item) => {
+        if (ending.isTypedOn) {
+          stayWith(item);
+        } else {
+          finish(item, result);
+        }
+      });
+    }
+  };
+  const start = async (shown: Item | undefined): Promise<void> => {
+    const result = part.spot === "add" && shown === undefined ? "added" : "saved";
     page.openPart.setIsWaiting(true);
-    const outcome = await send(() => sendWith(version));
+    const outcome = await send(async () => {
+      actOn(await sendWith(shown, onStored), result);
+    });
     page.openPart.setIsWaiting(false);
     lines.showRefused(outcome);
     if (outcome?.kind === "failed") {
       void showStoredLibrary(queryClient);
     }
-    const ending = outcome?.kind === "ok" ? outcome.data : undefined;
-    if (ending?.name === "changed" || ending?.name === "gone") {
-      setStage(ending);
-    } else if (ending?.name === "same") {
-      finish(ending.saved, result);
-    } else if (ending?.name === "stored") {
-      showStored(ending.change, result);
-    }
-  };
-
-  const leaveGone = async (): Promise<void> => {
-    setStage({ name: "leaving" });
-    page.openPart.setIsWaiting(true);
-    const library = await readPage(queryClient);
-    if (isOnPage() && library?.libraryId === page.library.libraryId) {
-      page.openPart.setIsWaiting(false);
-      leaveFor(headingNear(page.library, library, part));
-    }
   };
 
   const reading: FormMessageProps = { status: { tone: "progress", text: t("load.loading") } };
-  const request = { submit, isSending: isSending || isLeaving, message: isLeaving ? reading : message };
-  return { start, request, saved, isGone, finish, leaveFor, leaveGone };
+  const request = {
+    submit: (...[showErrors, onPassed]: Parameters<typeof submit>): void => {
+      setStage({ name: "open" });
+      submit(showErrors, onPassed);
+    },
+    isSending: isSending || isLeaving,
+    message: isLeaving ? reading : message,
+  };
+  return { ...stands, start, request, finish, leaveFor, leaveGone };
 };
 
 /**
@@ -526,7 +641,7 @@ const useSaveRun = <Item extends { readonly version: number }, Values, Field ext
  * @param startAnswer - Starts a new answer in the message of the form.
  * @returns What a submit and "Cancel" do, and the choice after a conflict.
  */
-const actionsOf = <Item extends { readonly version: number }, Values, Field extends string>(
+const actionsOf = <Item extends SavedItem, Values, Field extends string>(
   options: ItemSaveOptions<Item, Values, Field>,
   { opened, latest, lines }: TypedValues<Item, Values, Field>,
   { start, request, saved, isGone, finish, leaveFor, leaveGone }: ReturnType<typeof useSaveRun<Item, Values, Field>>,
@@ -534,9 +649,9 @@ const actionsOf = <Item extends { readonly version: number }, Values, Field exte
 ): Pick<ItemFormState, "choice" | "onSubmit" | "onCancel"> => {
   const { part, settle = () => true } = options;
 
-  const send = (version: number | undefined): void => {
+  const send = (shown: Item): void => {
     startAnswer();
-    void start(version);
+    void start(shown);
   };
   const showErrors = (): boolean => lines.show(options.check(latest()));
 
@@ -559,7 +674,7 @@ const actionsOf = <Item extends { readonly version: number }, Values, Field exte
       return;
     }
     startAnswer();
-    request.submit(showErrors, () => void start(opened?.version));
+    request.submit(showErrors, () => void start(opened));
   };
   const choiceOf = (item: Item): ConflictChoice => ({
     saved: options.savedText(item),
@@ -570,7 +685,7 @@ const actionsOf = <Item extends { readonly version: number }, Values, Field exte
     },
     onSaveMine: () => {
       if (!request.isSending && settle() && !showErrors()) {
-        send(item.version);
+        send(item);
       }
     },
   });
@@ -590,6 +705,10 @@ const actionsOf = <Item extends { readonly version: number }, Values, Field exte
  * form stays until the library was read again; then it closes, the page shows what the server stored, the result is
  * announced and focus goes to the place the form names. When that read fails, the page says that the change is saved. A
  * field error of the server stands on its field. Every refusal and every failure keeps what was typed.
+ *
+ * When the fields hold something else by then than what was sent, the form stays and says that the later text is not
+ * saved yet, and nothing is announced. It edits the stored item from then on, also the form of a new item, so the next
+ * save sends an edit with the version that was just stored. "Cancel" drops only the later text.
  *
  * An item that was changed elsewhere is never written over unseen. The form shows the stored item beside the typed text
  * and two choices, and "Save" waits. "Use the saved text" closes the form. "Save mine over it" sends the typed text
@@ -615,7 +734,7 @@ const actionsOf = <Item extends { readonly version: number }, Values, Field exte
  * @param options - What the form tells of its kind of item.
  * @returns The values, the error lines, the change handler, and what the frame of the form needs.
  */
-export const useItemSave = <Item extends { readonly version: number }, Values, Field extends string>(
+export const useItemSave = <Item extends SavedItem, Values, Field extends string>(
   options: ItemSaveOptions<Item, Values, Field>,
 ): ItemSave<Values, Field> => {
   const { t } = useTranslation("library");
@@ -625,6 +744,7 @@ export const useItemSave = <Item extends { readonly version: number }, Values, F
   const run = useSaveRun(options, typed);
   const goneKey = goneKeyOf(options.part);
   const { message, startAnswer } = useFormVoice({
+    typedOnText: run.isTypedOn ? t("form.changedSince") : undefined,
     openPart: options.page.openPart,
     formRef,
     isChanged: !options.isSame(values, opened),

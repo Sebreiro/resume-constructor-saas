@@ -112,7 +112,8 @@
   "form": {
     "saving": "Guardando…",
     "deleting": "Eliminando…",
-    "finishFirst": "Este texto aún no está guardado. Guárdalo o pulsa Cancelar primero."
+    "finishFirst": "Este texto aún no está guardado. Guárdalo o pulsa Cancelar primero.",
+    "changedSince": "Lo que escribiste primero está guardado. Lo que cambiaste después aún no está guardado."
   },
   "count": {
     "roles_one": "{{count}} puesto",

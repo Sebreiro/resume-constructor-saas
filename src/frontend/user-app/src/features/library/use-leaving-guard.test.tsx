@@ -316,3 +316,26 @@ test("drops the form and its text when the session that is asked again names ano
   expect(document.body.textContent).not.toContain("Ada");
   expect(sentLibraryRequests()).toHaveLength(1);
 });
+
+test("a form that was typed on while it was saved holds the way out, and lets it go after the next save", async () => {
+  await renderForm("Ada Lovelace", "loading");
+  await save.click();
+  await expect.poll(() => sentLibraryRequests().length).toBe(1);
+  await nameField.fill("Ada King");
+  await applyLibraryMock({ calls: { saveProfile: "ok" } });
+  releaseHeldLibraryRequests();
+  await expect.element(page.getByText(/^What you wrote first is saved\./u)).toBeVisible();
+
+  await accountLink.click();
+  await expect.element(alert).toHaveTextContent(finishFirst);
+  await expect.element(save).toHaveFocus();
+  window.history.back();
+  await waitForArrival();
+  await expect.element(nameField).toHaveValue("Ada King");
+  expect(window.location.pathname).toBe("/library");
+
+  await save.click();
+  await expect.element(page.getByText("Ada King", { exact: true })).toBeVisible();
+  await accountLink.click();
+  await expect.element(accountPage).toBeVisible();
+});

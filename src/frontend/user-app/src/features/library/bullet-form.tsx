@@ -48,16 +48,16 @@ export const BulletForm = ({ page, part }: OwnedItemProps) => {
     find: (library) => (isNew ? undefined : bulletIn(library, part.id)),
     valuesOf: bulletFormValues,
     isSame: isSameBullet,
-    requestOf: toBulletRequest,
+    requestOf: (typed) => ({ ...toBulletRequest(typed), isLinkTyped: typed.isLinkTyped }),
     savedText: ({ runs }) => <FormattedText runs={toTextRuns(runs)} />,
     settle: () => handleRef.current?.settleLink() ?? true,
     check: checkBullet,
     errorText: (field, error) => fieldErrorText(field, error),
     savedPlace: () => part,
-    save: (typed, version) =>
-      version === undefined
+    save: (typed, shown) =>
+      shown === undefined
         ? addBullet({ roleId: part.id, data: toBulletRequest(typed) })
-        : editBullet({ bulletId: part.id, data: { version, ...toBulletRequest(typed) } }),
+        : editBullet({ bulletId: part.id, data: { version: shown.version, ...toBulletRequest(typed) } }),
   });
 
   return (

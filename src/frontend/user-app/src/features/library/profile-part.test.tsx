@@ -113,6 +113,7 @@ itemFormCases({
   open: () => editButton.click(),
   field: nameField,
   typed: "Ada Lovelace",
+  kept: { operation: "saveProfile", version: 2, title: "Edit profile", edit: editButton },
   changed: {
     library: { ...mockFilledLibrary, profile: { version: 4, fullName: "Ada Byron", location: null } },
     savedText: "Ada Byron",
@@ -129,6 +130,7 @@ itemFormCases({
   open: () => addButton.click(),
   field: nameField,
   typed: "Ada Lovelace",
+  kept: { operation: "saveProfile", version: 1, title: "Edit profile", edit: editButton },
   changed: { library: mockFilledLibrary, savedText: "Ada Pérez", version: 1, edit: editButton },
 });
 
@@ -154,7 +156,7 @@ test("opens the form in place of the button, with focus in its first field", asy
   await expect.element(nameField).toHaveValue("");
   await expect.element(nameField).toBeRequired();
   await expect.element(nameField).toHaveAttribute("autocomplete", "name");
-  const card = form.element().parentElement?.getBoundingClientRect();
+  const card = form.element().closest("[class*='card']")?.getBoundingClientRect();
   expect(Math.round(card?.top ?? 0)).toBe(Math.round(top));
 });
 
