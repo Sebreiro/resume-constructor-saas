@@ -13,10 +13,10 @@ export type { SignInMethodsResponseDto } from "./generated/model/sign-in-methods
  * The query never asks again by itself. The refetch on window focus and the refetch on reconnect are off, the
  * answer never goes stale by time, and a request that failed is not repeated by the query: the section shows the
  * failure with "Try again". The ways in are asked again only by {@link askSignInMethodsAgain}, after a change of a
- * way in. The query function does not hand the query's abort signal to the request, so a part the development build
- * mounts twice sends one request and its second mount reads the answer of the first. The answer is dropped as soon
- * as no part of the page reads it, so a later open of the account page asks again and never shows the ways in of
- * an earlier account.
+ * way in, and by the app shell when the browser shows a page it kept. The query function does not hand the query's
+ * abort signal to the request, so a part the development build mounts twice sends one request and its second mount
+ * reads the answer of the first. The answer is dropped as soon as no part of the page reads it, so a later open of
+ * the account page asks again and never shows the ways in of an earlier account.
  *
  * @returns The query key, the query function, the stale time without end, the two refetch settings, no time in the
  * cache after the last reader and no retry.

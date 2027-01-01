@@ -1,11 +1,8 @@
-import { createMemoryHistory } from "@tanstack/react-router";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import { applyAccountMock, mockPendingSignUpAddress, resetMockScenarios, sentAccountRequests } from "@/api";
 import type { AccountMock } from "@/api";
-import { App } from "./app";
-import { queryClient } from "./query-client";
+import { openAppAt } from "./app-harness";
 import { router } from "./router";
 
 const consentPath = "/sign-up/google";
@@ -30,20 +27,15 @@ const banner = page.getByRole("banner");
 const titleNamed = (name: string) => main.getByRole("heading", { level: 1, name, exact: true });
 
 /**
- * Opens the app on the consent page, as the load after the trip to Google does. The app's query client and router
- * are the only ones, so the cache is emptied and the router gets a history of its own before the app is mounted.
+ * Opens the app on the consent page, as the load after the trip to Google does.
  *
  * @param mock - The state of the account API.
  * @param earlier - The entries of the history before the consent page.
  * @returns A promise that settles when the router has loaded the address.
  */
 const openConsentPage = async (mock: AccountMock, ...earlier: readonly string[]): Promise<void> => {
-  queryClient.clear();
   await applyAccountMock(mock);
-  const history = createMemoryHistory({ initialEntries: [...earlier, consentPath] });
-  router.update({ ...router.options, history });
-  await render(<App />);
-  await router.load();
+  await openAppAt(...earlier, consentPath);
 };
 
 /**

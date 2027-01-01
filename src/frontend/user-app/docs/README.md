@@ -41,6 +41,10 @@ imports only that file.
     saved choice, and a language a signed-in user chooses is also saved to the account.
   - `focus-after-move.ts` holds the focus rule: after a move the user started, focus goes to the title of the
     screen, and a first load moves no focus.
+  - `fresh-after-return.ts` holds the rule for a page the browser kept: when "Back" shows a page of the app without
+    loading it, as it can after a trip to Google, every query of the page is asked again, so the page does not go on
+    showing the session and the ways in of before the trip.
+  - `app-harness.tsx` is for the component tests only: it opens the whole app at an address.
 - `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
   reads data only through the api module. `src/features/legal/` holds the document pages, the terms at `/terms`
   and the privacy policy at `/privacy`; they make no request.
@@ -158,9 +162,9 @@ imports only that file.
     problem code and the field errors of the backend's answer, each a value of the contract's enums `ProblemCode`
     and `FieldErrorCode`.
   - The session query (`sessionQueryOptions`) is the app's one query for who is signed in: it is asked once, never
-    again on window focus or on reconnect, and again only after `markSessionStale` or after an account call that
-    changes the session. The query client of the shell runs `markSessionStale` for an error that
-    `isSessionLostError` accepts.
+    again on window focus or on reconnect, and again only after `markSessionStale`, after an account call that
+    changes the session, and when the browser shows a page it kept. The query client of the shell runs
+    `markSessionStale` for an error that `isSessionLostError` accepts.
   - The account calls are thirteen hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
     `useSetLanguage`, `useGoogleStart`, `useGoogleSignUp`, `useSetPassword`, `useRemovePassword` and
