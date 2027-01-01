@@ -9,7 +9,7 @@ The application layer: the use cases of the product. A use case is a class that 
 | Folder | What it holds |
 |--------|---------------|
 | `ServiceStatus/` | `ServiceStatusService`, which tells whether the service can read its database |
-| `Account/` | The use cases of the account, one class per port: `SignUpService`, `EmailVerificationService`, `SignInService`, `SessionService`, `PasswordResetService` and `GoogleSignInService`. With them the rules of the values of an account request (`AccountRules`), the settings of those rules and of the document versions (`AccountOptions`, `DocumentOptions`, each with its validator), and `AccountMailRequest`, through which a use case queues an e-mail a user asks for |
+| `Account/` | The use cases of the account, one class per port: `SignUpService`, `EmailVerificationService`, `SignInService`, `SessionService`, `PasswordResetService`, `GoogleSignInService` and `GoogleSignUpService`. With them the rules of the values of an account request (`AccountRules`), the settings of those rules and of the document versions (`AccountOptions`, `DocumentOptions`, each with its validator), and `AccountMailRequest`, through which a use case queues an e-mail a user asks for |
 | `Mail/` | What turns a row of the e-mail queue into a sent e-mail: the settings of the sender and of the public address of the app, the texts of the e-mails, the builder of their links, the composer of an e-mail, the sender that runs one pass over the queue, the delay between two tries of a failed e-mail, the signal by which a use case tells the worker of a queued e-mail, and the hosted worker that runs a pass after each wait on the signal |
 
 The use cases of the account answer what happened and nothing more. They make no session and end none: the HTTP
@@ -52,6 +52,29 @@ password and no token reaches a log through them.
   and links nothing. It neither asks nor changes the lockout after wrong passwords, which belongs to the
   password, and it takes the security stamp of the account from the sign-in port for the session the HTTP layer
   makes.
+- `GoogleSignUpService` finishes a sign-up with Google: it makes the account once the visitor accepts the two
+  documents. Who signs up reaches it from the caller, which kept what Google said for the browser; nothing of
+  it comes from a request body. Its checks run in this order, and the first that fails ends the sign-up with
+  nothing stored:
+  1. Who signs up can be kept: the subject of the Google account is not empty and not longer than 255
+     characters, the length a stored link holds, and the address without the blanks around it keeps the rule
+     of `AccountRules`. Otherwise the outcome is `Expired`.
+  2. The rules of the fields, every broken one reported, in the order of the form: the acceptance of the two
+     documents (`Required` on `AcceptsDocuments`) and the language code by `AccountRules.CheckLanguage`.
+     Otherwise the outcome is `Invalid`.
+  3. The version names of the two documents equal those of `DocumentOptions`. Otherwise the outcome is
+     `DocumentsChanged`.
+
+  Then it makes the id of the account, a version 7 Guid, and the creation time from the injected clock, and
+  calls the data access layer once: `IAccountRestartStore.CreateLinkedAsync` makes the account with a verified
+  address and no password, its two consents and its link to the Google account in one transaction, and in the
+  same transaction deletes an account that holds the address without a verified address. When the store
+  answers that an account with a verified address holds the address, or that the Google account is linked
+  already, nothing was made or changed and the outcome is `Expired`. For a made account the use case reads
+  the security stamp from the sign-in port, for the session the HTTP layer makes, and the outcome is
+  `Created`. It sends no e-mail, queues none and does not tell the mail worker: Google vouches for the
+  address, so there is nothing to verify. It writes no log line, so the subject of a Google account reaches no
+  log.
 
 A request for an e-mail ends alike for an address with an account and for one without, and an account gets an
 e-mail of one kind at most once in `Account:MailInterval`.
