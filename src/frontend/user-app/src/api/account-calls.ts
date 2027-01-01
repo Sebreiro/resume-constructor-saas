@@ -175,3 +175,11 @@ export const useSetLanguage = () => useMutation({ ...getSetLanguageMutationOptio
  * @returns The mutation.
  */
 export const useGoogleStart = () => useMutation({ ...getGoogleStartMutationOptions<Error>(), ...sentOnce });
+
+/**
+ * The call of the `googleSignUp` operation. Not built yet: it sends nothing.
+ *
+ * @returns A mutation that resolves at once.
+ */
+export const useGoogleSignUp = () =>
+  useMutation({ mutationFn: (_variables: { readonly data: unknown }): Promise<void> => Promise.resolve() });

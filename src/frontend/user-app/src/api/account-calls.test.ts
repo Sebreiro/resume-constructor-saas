@@ -157,6 +157,31 @@ const start: CallCase = [
   },
 ];
 
+const googleSignUpRoute = "/api/account/google/sign-up";
+
+/**
+ * What the consent page sends: the acceptance, the two version names and the language, and nothing of the Google
+ * account, which the server reads from its own cookie.
+ */
+const acceptance = {
+  acceptsDocuments: true,
+  termsVersion: "2026-12-draft",
+  privacyVersion: "2026-12-draft-2",
+  language: "es",
+} as const;
+
+const googleSignUp: CallCase = [
+  "Google sign-up",
+  "POST",
+  googleSignUpRoute,
+  (client) => call(calls.useGoogleSignUp, client, { data: acceptance }),
+];
+
+/**
+ * The two calls that sign a visitor in, so each asks the session again before it reports success.
+ */
+const signingIn: readonly CallCase[] = [signIn, googleSignUp];
+
 const quietCalls: readonly CallCase[] = [
   ["sign-up", "POST", "/api/account/sign-up", (client) => call(calls.useSignUp, client, { data: signUpData })],
   ["verify", "POST", "/api/account/verify-email", (client) => call(calls.useVerifyEmail, client, { data: link })],
@@ -194,7 +219,7 @@ test.each(quietCalls)("%s sends its one request and does not touch the session",
   expect(sessionOf(client)).toEqual(grace);
 });
 
-test.each([...quietCalls, signIn, signOut, reset, start])(
+test.each([...quietCalls, signIn, signOut, reset, start, googleSignUp])(
   "%s that fails is not retried, rejects with the error of the api module and leaves the session as it was",
   async (_name, method, path, run) => {
     const sent = serve({ [path]: serverFault });
@@ -258,21 +283,21 @@ test("a Google start whose answer holds no address rejects with the validation e
   expect(failure).toBeInstanceOf(ApiValidationError);
 });
 
-test("sign-in asks the session again before it reports success", async () => {
-  const sent = serve({ [signIn[2]]: noContent, [sessionRoute]: body(grace) });
+test.each(signingIn)("%s asks the session again before it reports success", async (_name, method, path, run) => {
+  const sent = serve({ [path]: noContent, [sessionRoute]: body(grace) });
   const client = clientWith(visitor);
 
-  await signIn[3](client);
+  await run(client);
 
   expect(sessionOf(client)).toEqual(grace);
-  expect(sent).toEqual(["POST /api/account/sign-in", `GET ${sessionRoute}`]);
+  expect(sent).toEqual([`${method} ${path}`, `GET ${sessionRoute}`]);
 });
 
-test("sign-in asks the session when the cache holds no answer yet", async () => {
-  serve({ [signIn[2]]: noContent, [sessionRoute]: body(grace) });
+test.each(signingIn)("%s asks the session when the cache holds no answer yet", async (_name, _method, path, run) => {
+  serve({ [path]: noContent, [sessionRoute]: body(grace) });
   const client = clientWith();
 
-  await signIn[3](client);
+  await run(client);
 
   expect(sessionOf(client)).toEqual(grace);
 });
@@ -288,29 +313,118 @@ test("a refused sign-in leaves the session as it was and asks nothing", async ()
   expect(sessionOf(client)).toEqual(visitor);
 });
 
-test("a sign-in whose session request fails rejects with that failure and leaves the session stale", async () => {
-  const sent = serve({ [signIn[2]]: noContent, [sessionRoute]: brokenSession });
-  const client = clientWith(visitor);
+test.each(signingIn)(
+  "a %s whose session request fails rejects with that failure and leaves the session stale",
+  async (_name, method, path, run) => {
+    const sent = serve({ [path]: noContent, [sessionRoute]: brokenSession });
+    const client = clientWith(visitor);
 
-  const failure = await failureOf(signIn[3](client));
-  const state = client.getQueryState(sessionQueryOptions().queryKey);
+    const failure = await failureOf(run(client));
+    const state = client.getQueryState(sessionQueryOptions().queryKey);
 
-  expect(failure).toBeInstanceOf(ApiValidationError);
-  expect(failure).toBe(state?.error);
-  expect(sent).toEqual(["POST /api/account/sign-in", `GET ${sessionRoute}`]);
-  expect(state).toMatchObject({ status: "error", data: visitor, isInvalidated: true });
+    expect(failure).toBeInstanceOf(ApiValidationError);
+    expect(failure).toBe(state?.error);
+    expect(sent).toEqual([`${method} ${path}`, `GET ${sessionRoute}`]);
+    expect(state).toMatchObject({ status: "error", data: visitor, isInvalidated: true });
+  },
+);
+
+test.each(signingIn)(
+  "a %s whose session request the server fails rejects with the server's trace id",
+  async (_name, method, path, run) => {
+    const sent = serve({ [path]: noContent, [sessionRoute]: serverFault });
+    const client = clientWith(visitor);
+
+    const failure = await failureOf(run(client));
+
+    expect(failure).toBeInstanceOf(ApiHttpError);
+    expect(failure).toMatchObject({ status: 500, traceId });
+    expect(sent.filter((request) => request.startsWith("POST"))).toEqual([`${method} ${path}`]);
+    expect(sessionOf(client)).toEqual(visitor);
+  },
+);
+
+test("the Google sign-up sends what it was given and nothing else, with the request header", async () => {
+  const sent: Request[] = [];
+  vi.stubGlobal("fetch", (request: Request): Promise<Response> => {
+    sent.push(request.clone());
+    return Promise.resolve(request.method === "POST" ? noContent() : body(grace)());
+  });
+
+  await googleSignUp[3](clientWith(visitor));
+  const [signUpRequest] = sent;
+
+  expect(sent.map(({ method }) => method)).toEqual(["POST", "GET"]);
+  expect(signUpRequest?.headers.get("X-RC-Request")).toBe("1");
+  await expect(signUpRequest?.json()).resolves.toStrictEqual(acceptance);
 });
 
-test("a sign-in whose session request the server fails rejects with the server's trace id", async () => {
-  const sent = serve({ [signIn[2]]: noContent, [sessionRoute]: serverFault });
+test.each(["DocumentsChanged", "GoogleSignUpExpired"] as const)(
+  "a Google sign-up refused with %s keeps the code, asks nothing and leaves the session as it was",
+  async (code) => {
+    const sent = serve({ [googleSignUpRoute]: body({ status: 409, code, traceId }, 409) });
+    const client = clientWith(visitor);
+
+    const failure = await failureOf(googleSignUp[3](client));
+
+    expect(failure).toMatchObject({ status: 409, code });
+    expect(sent).toEqual([`POST ${googleSignUpRoute}`]);
+    expect(sessionOf(client)).toEqual(visitor);
+  },
+);
+
+test("a second Google sign-up while the first runs is not sent and ends as the first does", async () => {
+  let accept: (answer: Response) => void = () => undefined;
+  const held = new Promise<Response>((resolve) => {
+    accept = resolve;
+  });
+  const sent = serve({ [googleSignUpRoute]: () => held, [sessionRoute]: body(grace) });
   const client = clientWith(visitor);
+  const { result } = await rendered(calls.useGoogleSignUp, client);
 
-  const failure = await failureOf(signIn[3](client));
+  const first = result.current.mutateAsync({ data: acceptance });
+  const second = result.current.mutateAsync({ data: acceptance });
+  await vi.waitFor(() => {
+    expect(sent).toHaveLength(1);
+  });
+  accept(noContent());
+  await Promise.all([first, second]);
 
-  expect(failure).toBeInstanceOf(ApiHttpError);
-  expect(failure).toMatchObject({ status: 500, traceId });
-  expect(sent.filter((request) => request.startsWith("POST"))).toEqual(["POST /api/account/sign-in"]);
-  expect(sessionOf(client)).toEqual(visitor);
+  expect(sent).toEqual([`POST ${googleSignUpRoute}`, `GET ${sessionRoute}`]);
+  expect(sessionOf(client)).toEqual(grace);
+});
+
+test("an accepted Google sign-up is never sent again: the next call only asks the session again", async () => {
+  const sessionAnswers = [brokenSession, body(grace)];
+  const sent = serve({
+    [googleSignUpRoute]: noContent,
+    [sessionRoute]: () => (sessionAnswers.shift() ?? brokenSession)(),
+  });
+  const client = clientWith(visitor);
+  const { result } = await rendered(calls.useGoogleSignUp, client);
+
+  const failure = await failureOf(result.current.mutateAsync({ data: acceptance }));
+  await result.current.mutateAsync({ data: acceptance });
+
+  expect(failure).toBeInstanceOf(ApiValidationError);
+  expect(sent).toEqual([`POST ${googleSignUpRoute}`, `GET ${sessionRoute}`, `GET ${sessionRoute}`]);
+  expect(sessionOf(client)).toEqual(grace);
+});
+
+test("a refused Google sign-up is sent again by the next call", async () => {
+  const answers = [body({ status: 409, code: "DocumentsChanged" }, 409), noContent];
+  const sent = serve({
+    [googleSignUpRoute]: () => (answers.shift() ?? noContent)(),
+    [sessionRoute]: body(grace),
+  });
+  const client = clientWith(visitor);
+  const { result } = await rendered(calls.useGoogleSignUp, client);
+
+  const failure = await failureOf(result.current.mutateAsync({ data: acceptance }));
+  await result.current.mutateAsync({ data: acceptance });
+
+  expect(failure).toMatchObject({ status: 409, code: "DocumentsChanged" });
+  expect(sent).toEqual([`POST ${googleSignUpRoute}`, `POST ${googleSignUpRoute}`, `GET ${sessionRoute}`]);
 });
 
 test("sign-out sets the session to signed out and sends no session request", async () => {

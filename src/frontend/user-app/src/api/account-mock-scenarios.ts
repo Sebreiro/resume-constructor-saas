@@ -386,3 +386,8 @@ export const createAccountMockHandlers = async (mock: AccountMock): Promise<read
   });
   return [...sessionHandlers, ...callHandlers];
 };
+
+/**
+ * For component tests only. The address of the pending Google sign-up of the mocks. Not used yet.
+ */
+export const mockPendingSignUpAddress = "grace@example.test";

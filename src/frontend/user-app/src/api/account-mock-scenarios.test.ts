@@ -3,6 +3,7 @@ import {
   accountOperationNames,
   failedAccountProblem,
   invalidCallBody,
+  mockPendingSignUpAddress,
   mockProviderAddress,
   refusedProblemTraceId,
   signedInSession,
@@ -10,7 +11,8 @@ import {
 } from "./account-mock-scenarios";
 import type { AccountCallAnswer, AccountOperationName } from "./account-mock-scenarios";
 import { ApiHttpError, ApiNetworkError, ApiValidationError } from "./errors";
-import { googleStart } from "./generated/endpoints/account/account";
+import { getGooglePendingSignUp, googleStart } from "./generated/endpoints/account/account";
+import { GooglePendingSignUpResponseDto } from "./generated/model/google-pending-sign-up-response-dto.zod";
 import { GoogleStartResponseDto } from "./generated/model/google-start-response-dto.zod";
 import { httpClient } from "./http-client";
 import {
@@ -38,7 +40,16 @@ const routes: Readonly<Record<AccountOperationName, readonly [method: string, pa
   resetPassword: ["POST", "/api/account/reset-password"],
   setLanguage: ["PUT", "/api/account/language"],
   googleStart: ["POST", "/api/account/google/start"],
+  googleSignUp: ["POST", "/api/account/google/sign-up"],
 };
+
+const pendingRoute = "/api/account/google/pending-sign-up";
+
+const pendingBody = { state: "Pending", email: mockPendingSignUpAddress } as const;
+
+const noPendingBody = { state: "None" } as const;
+
+const acceptance = { acceptsDocuments: true, termsVersion: "a", privacyVersion: "b", language: "en" } as const;
 
 const credentials = { email: "ada@example.test", password: "the words of the mock test" };
 
@@ -96,6 +107,10 @@ const call = (operation: AccountOperationName): Promise<Answer> =>
   answerOf(send(operation, operation === "signOut" ? undefined : credentials));
 
 const askSession = (): Promise<Answer> => answerOf(fetch("/api/account/session"));
+
+const askPending = (): Promise<Answer> => answerOf(fetch(pendingRoute));
+
+const pendingThroughTheApiModule = (): Promise<unknown> => getGooglePendingSignUp().catch((reason: unknown) => reason);
 
 /**
  * Tells whether a request is still open after a wait.
@@ -159,9 +174,137 @@ test.each(callsWithoutAnswerBody)("with no mock applied %s answers success with 
   expect(answer).toMatchObject({ status: 204, body: undefined });
 });
 
-test("the mock names nine calls, and the Google start is one of them", () => {
-  expect(accountOperationNames).toHaveLength(9);
-  expect(callsWithoutAnswerBody).toHaveLength(8);
+test("the mock names ten calls, and the Google start and the Google sign-up are two of them", () => {
+  expect(accountOperationNames).toHaveLength(10);
+  expect(callsWithoutAnswerBody).toHaveLength(9);
+  expect(callsWithoutAnswerBody).toContain("googleSignUp");
+});
+
+test("with no mock applied the pending sign-up route answers that there is none", async () => {
+  const answer = await askPending();
+
+  expect(answer).toMatchObject({ status: 200, body: noPendingBody });
+  expect(answer.body).toStrictEqual({ state: "None" });
+  expect(GooglePendingSignUpResponseDto.safeParse(answer.body).success).toBe(true);
+});
+
+test("the pending mock answers the fixed address, which passes the generated schema", async () => {
+  await applyAccountMock({ pendingSignUp: "pending" });
+
+  const answer = await askPending();
+
+  expect(answer).toMatchObject({ status: 200, body: pendingBody });
+  expect(GooglePendingSignUpResponseDto.safeParse(answer.body).success).toBe(true);
+  expect(mockPendingSignUpAddress).toBe("grace@example.test");
+  await expect(pendingThroughTheApiModule()).resolves.toStrictEqual(pendingBody);
+});
+
+test.each<{ readonly name: string; readonly undo: () => unknown }>([
+  { name: "the reset", undo: resetMockScenarios },
+  { name: "a later pending mock", undo: () => applyAccountMock({ pendingSignUp: "none" }) },
+])("$name brings the pending sign-up route back to none", async ({ undo }) => {
+  await applyAccountMock({ pendingSignUp: "pending" });
+  const before = await askPending();
+
+  await undo();
+
+  expect(before.body).toStrictEqual(pendingBody);
+  await expect(askPending()).resolves.toMatchObject({ status: 200, body: noPendingBody });
+});
+
+test("the loading pending mock holds the request until the reset", async () => {
+  await applyAccountMock({ pendingSignUp: "loading" });
+  const held = askPending();
+
+  const openBefore = await stillOpenAfter(held, 300);
+  resetMockScenarios();
+
+  expect(openBefore).toBe(true);
+  await expect(held).resolves.toMatchObject({ status: 200, body: noPendingBody });
+});
+
+test("the failed pending mock answers a 500 problem with a trace id", async () => {
+  await applyAccountMock({ pendingSignUp: "failed" });
+
+  await expect(askPending()).resolves.toMatchObject({
+    status: 500,
+    type: "application/problem+json",
+    body: failedAccountProblem,
+  });
+});
+
+test("the offline pending mock ends the request, and the invalid one answers a body outside the contract", async () => {
+  await applyAccountMock({ pendingSignUp: "offline" });
+  const offline = await pendingThroughTheApiModule();
+  await applyAccountMock({ pendingSignUp: "invalid-response" });
+  const invalid = await askPending();
+
+  expect(offline).toBeInstanceOf(ApiNetworkError);
+  expect(invalid).toMatchObject({ status: 200, body: invalidCallBody });
+  await expect(pendingThroughTheApiModule()).resolves.toBeInstanceOf(ApiValidationError);
+});
+
+test("a pending mock leaves the session route as it was, and a session mock the pending route", async () => {
+  await applyAccountMock({ pendingSignUp: "pending" });
+  await applyAccountMock({ session: "signed-in" });
+
+  await expect(askPending()).resolves.toMatchObject({ status: 200, body: pendingBody });
+  await expect(askSession()).resolves.toMatchObject({ status: 200, body: signedInSession });
+});
+
+test("an accepted Google sign-up signs in and ends the pending sign-up, as the server does", async () => {
+  await applyAccountMock({ pendingSignUp: "pending" });
+  const accepted = await answerOf(send("googleSignUp", acceptance));
+
+  expect(accepted).toMatchObject({ status: 204, body: undefined });
+  await expect(askSession()).resolves.toMatchObject({ status: 200, body: signedInSession });
+  await expect(askPending()).resolves.toMatchObject({ status: 200, body: noPendingBody });
+  expect(sentAccountRequests()).toStrictEqual([{ operation: "googleSignUp", body: acceptance }]);
+});
+
+test.each([
+  ["failed", { status: 500, body: failedAccountProblem }],
+  ["offline", { status: "no answer" }],
+  ["invalid-response", { status: 200, body: invalidCallBody }],
+  ["DocumentsChanged", { status: 409, body: { code: "DocumentsChanged", traceId: refusedProblemTraceId } }],
+  ["GoogleSignUpExpired", { status: 409, body: { code: "GoogleSignUpExpired", traceId: refusedProblemTraceId } }],
+  ["RateLimited", { status: 429, body: { code: "RateLimited" } }],
+] as const)(
+  "a Google sign-up mock that answers %s signs nobody in and keeps the pending sign-up",
+  async (answer, expected) => {
+    await applyAccountMock({ pendingSignUp: "pending", calls: { googleSignUp: answer } });
+
+    const refused = await answerOf(send("googleSignUp", acceptance));
+
+    expect(refused).toMatchObject(expected);
+    await expect(askSession()).resolves.toMatchObject({ status: 200, body: signedOutSession });
+    await expect(askPending()).resolves.toMatchObject({ status: 200, body: pendingBody });
+  },
+);
+
+test("the Google sign-up mock answers field errors and a retry time as every call mock does", async () => {
+  const errors = [{ field: "acceptsDocuments", code: "Required" }] as const;
+  await applyAccountMock({ calls: { googleSignUp: errors } });
+  const refused = await answerOf(send("googleSignUp", { ...acceptance, acceptsDocuments: false }));
+  await applyAccountMock({ calls: { googleSignUp: { code: "RateLimited", retryAfterSeconds: 600 } } });
+  const limited = await answerOf(send("googleSignUp", acceptance));
+
+  expect(refused).toMatchObject({ status: 400, body: { status: 400, code: "ValidationFailed", errors } });
+  expect(limited).toMatchObject({ status: 429, retryAfter: "600", body: { code: "RateLimited" } });
+});
+
+test("a held Google sign-up changes nothing until the reset answers it", async () => {
+  await applyAccountMock({ pendingSignUp: "pending", calls: { googleSignUp: "loading" } });
+  const held = answerOf(send("googleSignUp", acceptance));
+
+  const openBefore = await stillOpenAfter(held, 300);
+  const pendingWhileOpen = await askPending();
+  resetMockScenarios();
+
+  expect(openBefore).toBe(true);
+  expect(pendingWhileOpen.body).toStrictEqual(pendingBody);
+  await expect(held).resolves.toMatchObject({ status: 204 });
+  await expect(askSession()).resolves.toMatchObject({ status: 200, body: signedOutSession });
 });
 
 test("with no mock applied the Google start answers the fixed address, which passes the generated schema", async () => {
