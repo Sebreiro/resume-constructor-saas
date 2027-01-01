@@ -4,8 +4,9 @@ import type { RefObject, SubmitEventHandler } from "react";
 import { useSignUp } from "@/api";
 import { RichText, useTranslation } from "@/shared/i18n";
 import { documentVersions } from "@/shared/legal";
-import { CheckboxField, FormMessage, PasswordField, PrimaryButton, TextLink, textLinkClassName } from "@/shared/ui";
+import { CheckboxField, FormMessage, PasswordField, PrimaryButton, textLinkClassName } from "@/shared/ui";
 import styles from "./account-pages.module.css";
+import { ConsentLabel } from "./consent-label";
 import { EmailField } from "./email-field";
 import { checkConsent, checkEmail, checkNewPassword, passwordMinLength } from "./field-checks";
 import { GoogleBlock } from "./google-block";
@@ -119,20 +120,6 @@ const useSignUpRequest = () => {
 
   return { sendValues, isSending, message, submit };
 };
-
-/**
- * The label of the consent box: the sentence with a link to each document. Each link opens a new tab, so the form
- * keeps what was typed, and a click on a link follows it without ticking the box.
- *
- * @returns The sentence with its two links.
- */
-const ConsentLabel = () => (
-  <RichText
-    ns="account"
-    i18nKey="signUp.consent"
-    marks={{ terms: <TextLink href="/terms" newTab />, privacy: <TextLink href="/privacy" newTab /> }}
-  />
-);
 
 /**
  * The line under the Google block, for a visitor who has an account: a sentence with a link to the sign-in page,

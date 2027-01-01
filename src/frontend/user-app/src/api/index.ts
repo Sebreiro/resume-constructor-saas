@@ -1,5 +1,6 @@
 export {
   useForgotPassword,
+  useGoogleSignUp,
   useGoogleStart,
   useResendVerification,
   useResetPassword,
@@ -11,6 +12,7 @@ export {
 } from "./account-calls";
 export type {
   ForgotPasswordRequestDto,
+  GoogleSignUpRequestDto,
   GoogleStartRequestDto,
   GoogleStartResponseDto,
   ResendVerificationRequestDto,
@@ -20,11 +22,12 @@ export type {
   SignUpRequestDto,
   VerifyEmailRequestDto,
 } from "./account-calls";
-export { mockProviderAddress } from "./account-mock-scenarios";
+export { mockPendingSignUpAddress, mockProviderAddress } from "./account-mock-scenarios";
 export type {
   AccountCallAnswer,
   AccountMock,
   AccountOperationName,
+  AccountPendingSignUpMock,
   AccountSessionMock,
   SentAccountRequest,
 } from "./account-mock-scenarios";
@@ -32,6 +35,8 @@ export { ApiHttpError, ApiNetworkError, ApiTimeoutError, ApiValidationError } fr
 export type { ApiFieldError, ApiProblemDetails } from "./errors";
 export { FieldErrorCode } from "./generated/model/field-error-code.zod";
 export { ProblemCode } from "./generated/model/problem-code.zod";
+export { googlePendingSignUpQueryOptions } from "./google-sign-up-query";
+export type { GooglePendingSignUpResponseDto } from "./google-sign-up-query";
 export { leaveForProvider, LeaveForProviderContext, useLeaveForProvider } from "./leave-for-provider";
 export type { LeaveForProvider } from "./leave-for-provider";
 export {

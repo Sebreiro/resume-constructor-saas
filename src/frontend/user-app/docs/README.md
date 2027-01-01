@@ -7,10 +7,11 @@ in TypeScript and React. It calls the backend only through the generated API cli
 
 The app's first screen is the start screen at `/`. The page header holds the product name, which is a link to the
 start screen, the account items and the language select. The screen holds its title, one sentence that says what
-the product is, and one status line that reads the backend's service status. The app also has the six account
-pages (sign-up, e-mail verification, sign-in, forgot-password, reset-password and the account page) and the two
-document pages, the terms and the privacy policy. In development and in the browser tests the real backend answers
-the API calls, through the app's own origin. In the component tests mocks answer them.
+the product is, and one status line that reads the backend's service status. The app also has the seven account
+pages (sign-up, the consent page of a Google sign-up, e-mail verification, sign-in, forgot-password,
+reset-password and the account page) and the two document pages, the terms and the privacy policy. In development
+and in the browser tests the real backend answers the API calls, through the app's own origin. In the component
+tests mocks answer them.
 
 ## Structure
 
@@ -43,11 +44,11 @@ imports only that file.
 - `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
   reads data only through the api module. `src/features/legal/` holds the document pages, the terms at `/terms`
   and the privacy policy at `/privacy`; they make no request.
-  - `src/features/account/` holds the six account pages, one screen per file: sign-up at `/sign-up`, sign-in at
-    `/sign-in`, forgot-password at `/forgot-password`, reset-password at `/reset-password`, e-mail verification at
-    `/verify-email` and the account page at `/account`. The router of the shell shows the sign-up page and the
-    sign-in page only to a visitor and the account page only to a signed-in user; the other three are open to
-    both.
+  - `src/features/account/` holds the seven account pages, one screen per file: sign-up at `/sign-up`, the
+    consent page of a Google sign-up at `/sign-up/google`, sign-in at `/sign-in`, forgot-password at
+    `/forgot-password`, reset-password at `/reset-password`, e-mail verification at `/verify-email` and the
+    account page at `/account`. The router of the shell shows the sign-up page, the consent page and the sign-in
+    page only to a visitor and the account page only to a signed-in user; the other three are open to both.
   - Every account form shares the feature's helpers: the browser's field checks (`field-checks.ts`), the maps from
     the server's field codes and problem codes to texts (`form-texts.ts`), the hook of a running request, its
     message and the submit of a form (`use-form-request.ts`), the hook of the error lines of the fields
@@ -60,8 +61,22 @@ imports only that file.
   - The parts of a page sit beside its screen: the sign-up form (`sign-up-form.tsx`), the view that tells a user to
     open the e-mail, with "Send the e-mail again" (`inbox-view.tsx`), the blocks that send the verification
     e-mail again from the sign-in page and from the verification page (`sign-in-resend.tsx`,
-    `verify-email-resend.tsx`), and the button "Try again" of the account page and the verification page
-    (`try-again-button.tsx`).
+    `verify-email-resend.tsx`), the button "Try again" of the account page, the verification page and the
+    consent page (`try-again-button.tsx`), and the label of the consent box with its two document links
+    (`consent-label.tsx`), which the sign-up form and the consent page share.
+  - The consent page (`google-sign-up-screen.tsx`) finishes a Google sign-up. The server opens it after a trip
+    to Google for an address that has no account yet, and keeps the pending sign-up in a cookie of its own. The
+    page has one title in every state and shows one of four views under it. While it asks the server once for the
+    pending sign-up, a status line says so. With a pending sign-up it shows the form: the address that came from
+    Google, which cannot be edited, the consent box, which is never ticked at first, the button "Create account"
+    and the link "Back to sign up". A submit without the tick sends nothing and shows the consent error on the
+    box. With the tick the page sends the acceptance, the two version names of the documents and the interface
+    language, and nothing of the address. After a sign-up that went well the session is asked again and the guard
+    of the route moves the user to the account page. With no pending sign-up, and when the server answers that
+    it is gone, the page shows its ended text as an alert with the link back. When the request for the pending
+    sign-up fails, the page shows the text of the failure, the trace id line and "Try again". A sign-up the
+    server accepted is never sent a second time: when the session request after it fails, the form shows that
+    failure, and the next press asks only for the session again.
   - The Google block (`google-block.tsx`) is the second way in on the sign-in page and on the sign-up page: the
     word "or", the tonal button "Continue with Google" with text only, and a message of its own, under the
     password form and outside it. It shows no logo and loads nothing of the provider. A press asks the server to
@@ -114,19 +129,29 @@ imports only that file.
     again on window focus or on reconnect, and again only after `markSessionStale` or after an account call that
     changes the session. The query client of the shell runs `markSessionStale` for an error that
     `isSessionLostError` accepts.
-  - The account calls are nine hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
+  - The account calls are ten hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
-    `useSetLanguage` and `useGoogleStart`): each is sent once, a sign-in and a password reset ask the session
-    again before they report success, and a sign-out sets the session to signed out. An accepted sign-in whose
-    session request fails is reported as that failure, so the sign-in form shows it; the cached session answer
-    stays as it was and stale. The Google start is the one call whose success has a body, the address of the
-    provider's page, and it leaves the session as it was.
+    `useSetLanguage`, `useGoogleStart` and `useGoogleSignUp`): each is sent once, a sign-in, a Google sign-up and
+    a password reset ask the session again before they report success, and a sign-out sets the session to signed
+    out. An accepted sign-in whose session request fails is reported as that failure, so the sign-in form shows
+    it; the cached session answer stays as it was and stale. The Google sign-up does the same, and it remembers
+    that the server accepted it for as long as the page that called it is mounted: a later call sends no sign-up
+    and only asks the session again. The Google start is the one call whose success has a body, the address of
+    the provider's page, and it leaves the session as it was.
+  - The query of the pending Google sign-up (`googlePendingSignUpQueryOptions`) asks the server whose sign-up
+    waits in this browser: the answer is "pending" with the address that came from Google, or "none". It is asked
+    once by the consent page, also when the development build mounts the page twice, is not repeated by the
+    query on window focus, on reconnect or after a failure, and is dropped when the page is left.
   - The account mocks are for the component tests only: `applyAccountMock` sets what the session route and each
     account call answer, `sentAccountRequests` lists the calls the app sent with their bodies, and with no mock
     applied the session is signed out and every call answers success; the Google start answers the fixed address
     `mockProviderAddress`, which no test opens. The session route follows the calls as the
-    server does: an accepted sign-in makes it answer signed in, and an accepted sign-out or password reset makes it
-    answer signed out. So a test of a sign-in sets no session answer after the page is on the screen.
+    server does: an accepted sign-in or Google sign-up makes it answer signed in, and an accepted sign-out or
+    password reset makes it answer signed out. So a test of a sign-in sets no session answer after the page is on
+    the screen. The mock also sets what the route of the pending Google sign-up answers (`pendingSignUp`): a
+    pending sign-up with the fixed address `mockPendingSignUpAddress`, none, a held request, or one of the three
+    failures. With no mock applied it answers none, and an accepted Google sign-up turns a pending answer into
+    none, as the server does.
   - `leave-for-provider.ts` holds the one function of the app that assigns the window's location:
     `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. A screen
     reads the function from `useLeaveForProvider`, and a component test wraps the screen in
@@ -158,7 +183,11 @@ imports only that file.
     presses "Continue" or "Cancel". The texts of that page and the start of its path are constants of the file
     (`standInPage`), as is the name of the Google button (`continueWithGoogle`). The step of a whole trip
     (`continueWithGoogleAs`) presses that button in the main part of the page and answers the stand-in, and the
-    texts the sign-in page shows after a trip that signed nobody in are constants too (`googleResultTexts`).
+    texts the sign-in page shows after a trip that signed nobody in are constants too (`googleResultTexts`). The
+    step of a whole Google sign-up (`signUpWithGoogle`) makes the trip from the sign-up page, ticks the consent
+    box of the consent page and presses "Create account"; it ends on the account page, which a shared check sees
+    (`expectAccountPage`). The path and the texts of the consent page are constants of the file
+    (`googleSignUpPage`).
   - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
     `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link,
     and what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the
@@ -169,9 +198,14 @@ imports only that file.
     origin, with no request to another origin), `google-sign-in.spec.ts` (the trips to Google that sign nobody
     in: a Google sign-in with the address of an existing account does not open the account, and the password
     still does; an address Google does not call verified makes no account; a cancel shows its notice; a reload
-    does not show a result again; and the return address survives a refused trip), `keyboard.spec.ts` (the pages
-    with the keyboard alone: the tab order and where focus goes) and `foreign-origin-guard.spec.ts` (the guard of
-    `fixtures.ts` itself).
+    does not show a result again; and the return address survives a refused trip), `google-sign-up.spec.ts` (a
+    visitor signs up with Google and has to accept the two documents on the consent page before the account
+    exists; a later Google sign-in with the same address opens the same account every time, and lands on the
+    return address when the sign-in page has one; a Google sign-up replaces an account of the address that was
+    never verified, so its password opens nothing afterwards; the consent page with no pending sign-up shows the
+    way back; and a signed-in user is sent from the consent page to the account page), `keyboard.spec.ts` (the
+    pages with the keyboard alone: the tab order and where focus goes) and `foreign-origin-guard.spec.ts` (the
+    guard of `fixtures.ts` itself).
   - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a
     setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the
     test leaves the link stops out of the tab order it expects, and its report carries the annotation "Tab stops

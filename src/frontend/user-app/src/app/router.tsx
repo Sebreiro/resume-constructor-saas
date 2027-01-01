@@ -2,6 +2,7 @@ import { createRootRoute, createRoute, createRouter, getRouteApi } from "@tansta
 import {
   AccountScreen,
   ForgotPasswordScreen,
+  GoogleSignUpScreen,
   ResetPasswordScreen,
   SignInScreen,
   SignUpScreen,
@@ -53,6 +54,19 @@ const signInRouteApi = getRouteApi("/sign-in");
 const SignUpPage = () => (
   <VisitorOnly>
     <SignUpScreen />
+  </VisitorOnly>
+);
+
+/**
+ * The consent page of a Google sign-up inside the guard for visitors. A visitor sees it at once, before the session
+ * answer is there. A signed-in user is sent to `/account` with a move that replaces the entry in the history: so the
+ * page is left as soon as the sign-up it sends went well and the session answer says so.
+ *
+ * @returns The guard around the consent screen.
+ */
+const GoogleSignUpPage = () => (
+  <VisitorOnly>
+    <GoogleSignUpScreen />
   </VisitorOnly>
 );
 
@@ -123,6 +137,12 @@ const signUpRoute = createRoute({
   component: SignUpPage,
 });
 
+const googleSignUpRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/sign-up/google",
+  component: GoogleSignUpPage,
+});
+
 const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/sign-in",
@@ -159,6 +179,7 @@ const routeTree = rootRoute.addChildren([
   termsRoute,
   privacyRoute,
   signUpRoute,
+  googleSignUpRoute,
   signInRoute,
   forgotPasswordRoute,
   resetPasswordRoute,
@@ -170,14 +191,17 @@ const routeTree = rootRoute.addChildren([
  * The app's router: a code-based TanStack Router route tree whose root renders the page header and the page's `main`
  * landmark. The `/` route renders the start screen, `StartScreen` of the `start` feature, inside the page box.
  * The `/terms` and `/privacy` routes render the two document pages, `TermsScreen` and `PrivacyScreen` of the
- * `legal` feature. Six routes render the pages of the `account` feature: `/sign-up` (`SignUpScreen`), `/sign-in`
- * (`SignInScreen`), `/forgot-password` (`ForgotPasswordScreen`), `/reset-password` (`ResetPasswordScreen`),
- * `/verify-email` (`VerifyEmailScreen`) and `/account` (`AccountScreen`).
+ * `legal` feature. Seven routes render the pages of the `account` feature: `/sign-up` (`SignUpScreen`),
+ * `/sign-up/google` (`GoogleSignUpScreen`), `/sign-in` (`SignInScreen`), `/forgot-password`
+ * (`ForgotPasswordScreen`), `/reset-password` (`ResetPasswordScreen`), `/verify-email` (`VerifyEmailScreen`) and
+ * `/account` (`AccountScreen`).
  *
- * Three routes render their screen inside a guard of `session-guards.tsx`, and both guards read the app's one
- * session query. `/account` is inside `RequireSession`: a visitor is sent to `/sign-in`. `/sign-up` and `/sign-in`
- * are inside `VisitorOnly`: they show at once, and a signed-in user is sent on, from `/sign-up` to `/account` and
- * from `/sign-in` to its return address. Every other page is shown to a visitor and to a signed-in user alike.
+ * Four routes render their screen inside a guard of `session-guards.tsx`, and both guards read the app's one
+ * session query. `/account` is inside `RequireSession`: a visitor is sent to `/sign-in`. `/sign-up`,
+ * `/sign-up/google` and `/sign-in` are inside `VisitorOnly`: they show at once, and a signed-in user is sent on,
+ * from `/sign-up` and from `/sign-up/google` to `/account` and from `/sign-in` to its return address. Every other
+ * page is shown to a visitor and to a signed-in user alike. `/sign-up/google` is the consent page of a Google
+ * sign-up: the server opens it after a trip to Google, and it has no search values.
  * `/sign-in` is the only route with search values. The optional text `returnTo` is the return address, which the
  * guard uses only when it is a page of `returnPaths`. The optional text `google` is the result of a trip to Google:
  * the page shows the text of a result code of the sign-in page and removes the value from the address with a

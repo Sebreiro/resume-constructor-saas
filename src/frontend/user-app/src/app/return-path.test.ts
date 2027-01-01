@@ -3,9 +3,9 @@ import { returnPaths, safeReturnPath } from "./return-path";
 import { router } from "./router";
 
 /**
- * The two pages a signed-in user is sent away from, so they are no return address.
+ * The three pages a signed-in user is sent away from, so they are no return address.
  */
-const visitorOnlyPaths = ["/sign-in", "/sign-up"];
+const visitorOnlyPaths = ["/sign-in", "/sign-up", "/sign-up/google"];
 
 const inOrder = (paths: readonly string[]): readonly string[] => [...paths].sort();
 
@@ -30,6 +30,7 @@ test.for([
   { name: "an unknown path", value: "/unknown" },
   { name: "the sign-in page", value: "/sign-in" },
   { name: "the sign-up page", value: "/sign-up" },
+  { name: "the consent page of a Google sign-up", value: "/sign-up/google" },
   { name: "a number", value: 7 },
   { name: "an object", value: { toString: () => "/terms" } },
   { name: "a list with a page", value: ["/terms"] },
@@ -37,7 +38,7 @@ test.for([
   expect(safeReturnPath(value)).toBe("/account");
 });
 
-test("the list and the router agree: the list holds every route but the two visitor pages, and no other path", () => {
+test("the list and the router agree: the list holds every route but the three visitor pages, and no other path", () => {
   const routePaths = Object.keys(router.routesByPath);
 
   expect(returnPaths.filter((path) => !routePaths.includes(path))).toEqual([]);
