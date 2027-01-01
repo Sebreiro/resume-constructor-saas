@@ -473,7 +473,8 @@ public sealed class ContactTests
 
     /// <summary>
     /// A deletion that does not say which version the user saw, or names one that is no number, answers 400 without a
-    /// code and deletes nothing.
+    /// code and deletes nothing. The answer has the header of the group, so the filters of the group ran: such a call
+    /// takes a permit of the limit.
     /// </summary>
     /// <param name="query">The query of the address.</param>
     /// <returns>A task that completes when the test has run.</returns>
@@ -497,6 +498,7 @@ public sealed class ContactTests
 
         answer.StatusCode.ShouldBe(expected: HttpStatusCode.BadRequest);
         answer.Code.ShouldBeNull();
+        answer.IsNoStore.ShouldBeTrue();
         (await ReadRowsAsync(factory: factory, filled: filled)).ShouldBe(expected: before);
     }
 

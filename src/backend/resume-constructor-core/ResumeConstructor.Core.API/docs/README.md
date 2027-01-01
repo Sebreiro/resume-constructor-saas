@@ -14,8 +14,8 @@ verification e-mail, sign-in, sign-out, the session, the request for a reset e-m
 the language of the account, the start of a sign-in with Google or of a connect, the callback of both, the
 question whose sign-up with Google is pending, the sign-up with Google, the question which ways to sign in the
 account has, the two routes that add and remove the password of the account, and the route that disconnects
-Google), the two [library routes](#library-routes) (the whole library, and the save of the profile) and, in the
-Development environment only, the OpenAPI document.
+Google), the [library routes](#library-routes) (the whole library, the save of the profile, and the changes of the
+contacts and of the jobs) and, in the Development environment only, the OpenAPI document.
 
 ## Folders
 
@@ -24,7 +24,7 @@ Development environment only, the OpenAPI document.
 | `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each of the seventeen routes is one class (`SignUpEndpoint`, `VerifyEmailEndpoint`, `ResendVerificationEndpoint`, `SignInEndpoint`, `SignOutEndpoint`, `SessionEndpoint`, `ForgotPasswordEndpoint`, `ResetPasswordEndpoint`, `LanguageEndpoint`, `GoogleStartEndpoint`, `GoogleCallbackEndpoint`, `GooglePendingSignUpEndpoint`, `GoogleSignUpEndpoint`, `SignInMethodsEndpoint`, `SetPasswordEndpoint`, `RemovePasswordEndpoint`, `GoogleUnlinkEndpoint`), `FieldErrorMapping` maps the field errors of a use case to the contract, `WayInAnswers` maps the outcome of a change of the ways to sign in to its answer, `GoogleCallbackLog` holds the error line of a callback that failed, and the cookies of a sign-in with Google have their helper (`GoogleCookies`), the payloads of the flow cookie and of the cookie of a pending sign-up (`GoogleFlowState`, `GooglePendingSignUp`), the builder of the addresses a sign-in sends the browser to (`GoogleRedirects`) and their settings with their check (`GoogleFlowOptions`, `GoogleFlowOptionsValidator`) |
 | `Health/` | The writer of the health answer |
 | `Json/` | The shared JSON settings and the enum converter |
-| `Library/` | The library routes under `/api/library`: `LibraryEndpoints` maps them in one group, with the routes that change something in a group of their own inside it, each route is one class (`GetLibraryEndpoint`, `SaveProfileEndpoint`), `LibraryAnswers` maps the outcome of a use case to its answer, and `LibraryResponses` maps what a use case gives back to the contract |
+| `Library/` | The library routes under `/api/library`: `LibraryEndpoints` maps them in one group, with the routes that change something in a group of their own inside it, `GetLibraryEndpoint` and `SaveProfileEndpoint` hold one route each, `ContactEndpoints` and `JobEndpoints` the four routes of their kind, `LibraryAnswers` maps the outcome of a use case to its answer, and `LibraryResponses` maps between the types of the contract and those of the use cases |
 | `OpenApi/` | The shape of the published OpenAPI document |
 | `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer: with a code, with field errors, or the one answer `503` without a code |
 | `Protection/` | The request header check, the limit policies per client address and the limit of library changes per account with their settings, the answer of a request over a limit, and the greatest size of a request body |
@@ -549,12 +549,29 @@ account ends at its next stamp check. `SignInMethodsTests` and `PasswordWayInTes
 
 `LibraryEndpoints.MapLibrary` maps the routes under `/api/library` in one group. The group gives each route the tag
 `library`, the need of a session, the header `Cache-Control: no-store`, and the declared answers `401` and `500`.
-Each route is one class of `Library/` and reaches its use case through a port of `Application.Abstractions`.
+The read and the save of the profile are one class each, and the four routes of one kind of item share a class. Each
+route reaches its use case through a port of `Application.Abstractions`.
 
 | Route | Operation | Answers |
 |-------|-----------|---------|
 | `GET /api/library` | `getLibrary` | `200` with the id of the library, the profile, the contacts and the jobs with their roles and bullets, each list in its order; a user who saved nothing gets two empty lists and no profile; `401` `NotSignedIn` |
 | `PUT /api/library/profile` | `saveProfile` | `200` with the stored profile and its version; `400` `ValidationFailed` with field errors on `fullName` and `location`; `401` `NotSignedIn`; `404` `NotFound` for a library that is not the one of the session; `409` `ItemChanged` for a version that is not the stored one; `429` `RateLimited` |
+| `POST /api/library/contacts` | `addContact` | `200` with the stored contact, which stands last; `400` `ValidationFailed` with field errors on `value` and `label`; `401` `NotSignedIn`; `404` `NotFound` for a library that is not the one of the session; `409` `ListFull` or `LibraryFull`; `429` `RateLimited` |
+| `PUT /api/library/contacts/{contactId}` | `editContact` | `200` with the stored contact; `400` `ValidationFailed` with the same field errors; `401` `NotSignedIn`; `404` `NotFound`; `409` `ItemChanged`; `429` `RateLimited` |
+| `DELETE /api/library/contacts/{contactId}?version=` | `deleteContact` | `204`; `400` without a code when `version` is missing or is no number; `401` `NotSignedIn`; `404` `NotFound`; `409` `ItemChanged`; `429` `RateLimited` |
+| `PUT /api/library/contacts/order` | `orderContacts` | `204`; `400` `ValidationFailed` with a field error on `ids`; `401` `NotSignedIn`; `404` `NotFound` for an id that is not in the list; `409` `OrderChanged` for a list that leaves out an item; `429` `RateLimited` |
+| `POST /api/library/jobs` | `addJob` | `200` with the stored job and its first role, which are made in one save; `400` `ValidationFailed` with field errors on `company`, `description`, `role.title`, `role.start`, `role.end` and `role.location`; the rest as `addContact` |
+| `PUT /api/library/jobs/{jobId}` | `editJob` | `200` with the stored job, its roles and their bullets, which an edit leaves as they are; `400` `ValidationFailed` with field errors on `company` and `description`; the rest as `editContact` |
+| `DELETE /api/library/jobs/{jobId}?version=` | `deleteJob` | `204`; the roles of the job and their bullets go with it; the rest as `deleteContact` |
+| `PUT /api/library/jobs/order` | `orderJobs` | as `orderContacts` |
+
+**An item in a request.** An edit sends every own value of the item and the `version` the user saw. Values that the
+item already has answer `200` with the same version, and nothing is stored. A deletion carries the version in the query
+of its address. An order carries none: it names every item of the list once, and the order the list already has is a
+success that stores nothing. An id in the address that is no id is an unknown path, so it answers `404` without a code.
+
+**A link of a contact** is the address of a web page: it starts with `https://` or `http://`. Everything else, such as
+`javascript:`, `data:` and `mailto:`, is refused with the field error `Invalid` on `value`.
 
 **Whose library it is** comes from the session alone. `GET /api/library` takes no id. The `libraryId` in the body of a
 save is only compared with the library of the session. So a form that was opened for one account saves nothing after
@@ -569,16 +586,20 @@ added to that group and has it. The read stands outside and has no limit.
 1. The [request header](#request-protection): `400` `RequestHeaderMissing`. A `GET` needs none.
 2. The session: `401` `NotSignedIn`.
 3. A body that can be read as the JSON of the route: `400` without a code, or `415` for another media type. A body
-   without `libraryId`, a number in place of a text and half of a surrogate pair end here.
+   without `libraryId`, a job without a `role`, a contact with a `type` the contract does not name, a number in place
+   of a text and half of a surrogate pair end here.
 4. The limit: `429` `RateLimited`.
 5. The rules of the values: `400` `ValidationFailed` with every broken rule. A name that is missing ends here, as a
-   blank one does.
+   blank one does, and so does an order that names an id twice, none, or more than 200.
 6. The library of the body: `404` `NotFound`.
 7. The account still exists: `401` `NotSignedIn`, and the answer ends the session.
-8. The version: `409` `ItemChanged`.
+8. The items the request names, in the address and in an order: `404` `NotFound`.
+9. The version: `409` `ItemChanged`; the list of an order: `409` `OrderChanged`; the room for a new item: `409`
+   `ListFull` or `LibraryFull`.
 
-An empty body and the JSON value `null` pass the third step and are refused after the limit, with `400` without a code.
-The rules come before the library, so wrong values get one answer, whoever owns the library the body names.
+An empty body, the JSON value `null` and a deletion without a version pass the third step and are refused after the
+limit, with `400` without a code.
+The rules come before the library and the items, so wrong values get one answer, whoever owns what the request names.
 
 **One mapping of the refusals.** `LibraryAnswers` turns the outcome of every library use case into its answer, so all
 routes refuse alike. Something that does not exist, that is deleted or that belongs to another account has the one
@@ -592,8 +613,8 @@ exception, are not written by the group; they hold no data of a user.
 A session whose principal names no account passes the limit without a count, and the endpoint answers `401`
 `NotSignedIn` and ends it.
 
-`LibraryReadTests` and `ProfileTests` in `IntegrationTests/Library/`, and `LibraryChangeLimitTests` and
-`WrongUserTests` in `IntegrationTests/Protection/`, prove this part.
+`LibraryReadTests`, `ProfileTests`, `ContactTests`, `JobTests` and `LibraryOrderTests` in `IntegrationTests/Library/`,
+and `LibraryChangeLimitTests` and `WrongUserTests` in `IntegrationTests/Protection/`, prove this part.
 
 ## Request protection
 
