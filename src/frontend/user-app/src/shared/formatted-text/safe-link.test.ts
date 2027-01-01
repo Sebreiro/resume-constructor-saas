@@ -10,7 +10,15 @@ const webAddresses = [
   "https://bücher.example/straße",
 ];
 
-const mailAddresses = ["mailto:ada@example.test", "MAILTO:ada@example.test", "mailto:ada@example.test?subject=x"];
+const mailAddresses = [
+  "mailto:ada@example.test",
+  "MAILTO:ada@example.test",
+  "mailto:ada@example.test?subject=x",
+  "mailto:a@example.test?subject=x",
+  "mailto:a@example.test?SUBJECT=x&body=y",
+  "mailto:a@example.test?body=y",
+  "mailto:a@example.test?subject",
+];
 
 const refusedAddresses = [
   "javascript:alert(1)",
@@ -48,6 +56,19 @@ const refusedAddresses = [
   "mailto:ada@mail.example.test.",
   "mailto:ada@grace@example.test",
   `mailto:${"a".repeat(254)}@example.test`,
+  "mailto:one%40example.test,two@example.test",
+  "mailto:a%2Cb@example.test",
+  "mailto:a@example.test?bcc=b@example.test",
+  "mailto:a@example.test?cc=b@example.test",
+  "mailto:a@example.test?to=b@example.test",
+  "mailto:a@example.test?BCC=b@example.test",
+  "mailto:a@example.test?subject=x&bcc=b@example.test",
+  "mailto:a@example.test?%62cc=b@example.test",
+  "mailto:a@example.test?subject=x&%62cc=b@example.test",
+  "mailto:a@example.test?subjects=x",
+  "mailto:a@example.test?\u017fubject=x",
+  "mailto:a@example.test?",
+  "mailto:a@example.test?subject=x&",
   "",
 ];
 

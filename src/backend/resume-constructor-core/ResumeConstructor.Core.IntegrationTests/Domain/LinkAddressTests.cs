@@ -22,6 +22,10 @@ public sealed class LinkAddressTests
     [InlineData("mailto:ada@example.test")]
     [InlineData("MailTo:ada@example.test")]
     [InlineData("mailto:ada@example.test?subject=x")]
+    [InlineData("mailto:a@example.test?subject=x")]
+    [InlineData("mailto:a@example.test?SUBJECT=x&body=y")]
+    [InlineData("mailto:a@example.test?body=y")]
+    [InlineData("mailto:a@example.test?subject")]
     public void IsTextLink_AllowedAddress_IsTrue(string value)
     {
         LinkAddress.IsTextLink(value: value).ShouldBeTrue();
@@ -29,7 +33,9 @@ public sealed class LinkAddressTests
 
     /// <summary>
     /// Every other address is refused: another scheme in any letter case or with a sign hidden in it, no host, no
-    /// scheme, a user name, white space, a control character, a backslash, and a mailbox that is none.
+    /// scheme, a user name, white space, a control character, a backslash, a mailbox that is none, and a mail link that
+    /// could reach a second person: an encoded sign in the address, and every part after the <c>?</c> other than the
+    /// subject and the body. The web app has the same rows.
     /// </summary>
     /// <param name="value">The address.</param>
     [Theory]
@@ -72,6 +78,19 @@ public sealed class LinkAddressTests
     [InlineData("mailto:?to=ada@example.test")]
     [InlineData("mailto:ada@example.test,bob@example.test")]
     [InlineData("mailto:ada@example.test?subject=a b")]
+    [InlineData("mailto:one%40example.test,two@example.test")]
+    [InlineData("mailto:a%2Cb@example.test")]
+    [InlineData("mailto:a@example.test?bcc=b@example.test")]
+    [InlineData("mailto:a@example.test?cc=b@example.test")]
+    [InlineData("mailto:a@example.test?to=b@example.test")]
+    [InlineData("mailto:a@example.test?BCC=b@example.test")]
+    [InlineData("mailto:a@example.test?subject=x&bcc=b@example.test")]
+    [InlineData("mailto:a@example.test?%62cc=b@example.test")]
+    [InlineData("mailto:a@example.test?subject=x&%62cc=b@example.test")]
+    [InlineData("mailto:a@example.test?subjects=x")]
+    [InlineData("mailto:a@example.test?\u017Fubject=x")]
+    [InlineData("mailto:a@example.test?")]
+    [InlineData("mailto:a@example.test?subject=x&")]
     [InlineData("")]
     public void IsTextLink_RefusedAddress_IsFalse(string value)
     {

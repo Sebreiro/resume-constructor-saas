@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 
 namespace ResumeConstructor.Core.Domain.Text;
 
@@ -29,8 +30,10 @@ public static class LinkAddress
     /// <summary>
     /// Tells whether a text is an address a formatted text may link to: the address of a web page, as
     /// <see cref="IsWebAddress"/> says, or <c>mailto:</c> with exactly one e-mail address, as
-    /// <see cref="EmailAddress.IsAddress"/> says. A part after a <c>?</c>, such as a subject, may follow the
-    /// e-mail address.
+    /// <see cref="EmailAddress.IsAddress"/> says, so a mail link reaches one person. An encoded sign in the e-mail
+    /// address is refused, because a mail program decodes it and may find a second address there. After a <c>?</c> only
+    /// the parts <c>subject</c> and <c>body</c> may follow, in any letter case, because others, such as <c>bcc</c>, add
+    /// people. At least one of them follows a <c>?</c>, and none is empty.
     /// </summary>
     /// <param name="value">The text, without blanks around it.</param>
     /// <returns>True for an address a text may link to.</returns>
@@ -45,6 +48,11 @@ public static class LinkAddress
     private const char Backslash = '\\';
     private const char UserNameEnd = '@';
     private const char QueryStart = '?';
+    private const char QueryPartEnd = '&';
+    private const char QueryNameEnd = '=';
+    private const char EncodedSign = '%';
+    private const string SubjectName = "subject";
+    private const string BodyName = "body";
 
     private static bool HoldsAllowedSignsOnly(string value)
     {
@@ -97,6 +105,20 @@ public static class LinkAddress
 
         string rest = value[MailStart.Length..];
         int end = rest.IndexOf(value: QueryStart, comparisonType: StringComparison.Ordinal);
-        return EmailAddress.IsAddress(value: end < 0 ? rest : rest[..end]);
+        string mailbox = end < 0 ? rest : rest[..end];
+        return !mailbox.Contains(value: EncodedSign)
+                && EmailAddress.IsAddress(value: mailbox)
+                && (end < 0 || rest[(end + 1)..].Split(separator: QueryPartEnd).All(predicate: AddsNobody));
+    }
+
+    /// <summary>
+    /// Tells whether a part after the <c>?</c> of a mail link is the subject or the body. The name is compared as it is
+    /// written, so an encoded one is refused.
+    /// </summary>
+    private static bool AddsNobody(string part)
+    {
+        string name = part.Split(separator: QueryNameEnd, count: 2)[0];
+        return string.Equals(a: name, b: SubjectName, comparisonType: StringComparison.OrdinalIgnoreCase)
+                || string.Equals(a: name, b: BodyName, comparisonType: StringComparison.OrdinalIgnoreCase);
     }
 }
