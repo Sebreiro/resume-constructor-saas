@@ -29,5 +29,16 @@ internal sealed class LibraryService : ILibraryService
                         errors: []);
     }
 
+    /// <inheritdoc />
+    public Task<LibraryResultDto<ProfileDto>> SaveProfileAsync(
+            Guid accountId,
+            Guid libraryId,
+            int? version,
+            ProfileValuesDto values,
+            CancellationToken cancellationToken)
+    {
+        return Task.FromResult(result: LibraryChangeRunner.Ended<ProfileDto>(outcome: LibraryOutcome.Unknown));
+    }
+
     private readonly ILibraryStore _store;
 }

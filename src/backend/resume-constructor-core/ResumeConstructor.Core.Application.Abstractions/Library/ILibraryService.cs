@@ -15,4 +15,27 @@ public interface ILibraryService
     /// <see cref="LibraryOutcome.AccountGone"/>.
     /// </returns>
     Task<LibraryResultDto<LibraryDto>> ReadAsync(Guid accountId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Saves the profile of an account. The first save makes it. The values it already has are a success that stores
+    /// nothing.
+    /// </summary>
+    /// <param name="accountId">The id of the account that owns the library.</param>
+    /// <param name="libraryId">
+    /// The id of the library the form was opened for. Another one than the library of the account ends as
+    /// <see cref="LibraryOutcome.NotFound"/>.
+    /// </param>
+    /// <param name="version">
+    /// The version the user saw, or nothing when there was no profile. A profile that was made or changed meanwhile
+    /// ends the save as <see cref="LibraryOutcome.ItemChanged"/>.
+    /// </param>
+    /// <param name="values">The values, all of them.</param>
+    /// <param name="cancellationToken">A token that cancels the call before the profile is stored.</param>
+    /// <returns>A task whose result is the stored profile, or why it was not saved.</returns>
+    Task<LibraryResultDto<ProfileDto>> SaveProfileAsync(
+            Guid accountId,
+            Guid libraryId,
+            int? version,
+            ProfileValuesDto values,
+            CancellationToken cancellationToken);
 }

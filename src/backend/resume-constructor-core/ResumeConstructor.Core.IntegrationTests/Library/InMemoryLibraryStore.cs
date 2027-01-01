@@ -150,18 +150,14 @@ internal sealed class InMemoryLibraryStore : ILibraryStore
         return list;
     }
 
-    /// <summary>Expects that a use case ended with an outcome that is no list of broken rules.</summary>
+    /// <summary>Expects that a use case ended with an outcome, no item and no list of broken rules.</summary>
     /// <param name="answer">The answer of the use case.</param>
     /// <param name="outcome">The name of the outcome.</param>
     internal static void ShouldEnd(JsonElement answer, string outcome)
     {
         answer.GetProperty(propertyName: "Outcome").GetString().ShouldBe(expected: outcome);
         answer.GetProperty(propertyName: "Errors").GetArrayLength().ShouldBe(expected: 0);
-        bool isDone = string.Equals(a: outcome, b: Done, comparisonType: StringComparison.Ordinal);
-        if (!isDone)
-        {
-            ItemOf(answer: answer).ValueKind.ShouldBe(expected: JsonValueKind.Null);
-        }
+        ItemOf(answer: answer).ValueKind.ShouldBe(expected: JsonValueKind.Null);
     }
 
     /// <summary>Expects that a use case was done and answered an item.</summary>
@@ -169,7 +165,8 @@ internal sealed class InMemoryLibraryStore : ILibraryStore
     /// <returns>The item.</returns>
     internal static JsonElement DoneItemOf(JsonElement answer)
     {
-        ShouldEnd(answer: answer, outcome: Done);
+        answer.GetProperty(propertyName: "Outcome").GetString().ShouldBe(expected: "Done");
+        answer.GetProperty(propertyName: "Errors").GetArrayLength().ShouldBe(expected: 0);
         JsonElement item = ItemOf(answer: answer);
         item.ValueKind.ShouldBe(expected: JsonValueKind.Object);
         return item;
@@ -215,7 +212,6 @@ internal sealed class InMemoryLibraryStore : ILibraryStore
     private const string PortAssembly = "ResumeConstructor.Core.Application.Abstractions";
     private const string Feature = "Library";
     private const string ResultName = "Result";
-    private const string Done = "Done";
 
     private static readonly JsonSerializerOptions _json = new() { Converters = { new JsonStringEnumConverter() } };
 

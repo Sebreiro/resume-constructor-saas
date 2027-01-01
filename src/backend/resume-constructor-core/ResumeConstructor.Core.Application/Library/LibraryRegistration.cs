@@ -18,6 +18,7 @@ internal static class LibraryRegistration
     {
         services.AddScoped<LibraryChangeRunner>();
         services.AddScoped<ILibraryService, LibraryService>();
+        services.AddScoped<IContactService, ContactService>();
         services.AddScoped<IJobService, JobService>();
         return services;
     }
