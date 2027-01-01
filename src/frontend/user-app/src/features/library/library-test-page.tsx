@@ -15,11 +15,11 @@ import type {
 } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { renderScreen } from "@/shared/testing";
-import { useAnnouncement } from "./announcement-region";
+import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
 import { itemFormCases } from "./item-form-cases";
 import type { ItemFormKind } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
-import type { LibraryPage } from "./use-item-save";
+import type { LibraryPage } from "./library-page";
 import { useLibraryPage } from "./use-library-page";
 
 /**
@@ -212,11 +212,11 @@ export interface LibraryTestPageProps {
 }
 
 const TestParts = ({ library, children }: LibraryTestPageProps & { readonly library: LibraryResponseDto }) => {
-  const { text, announce } = useAnnouncement();
+  const { announceRef, announce } = useAnnouncement();
 
   return (
     <>
-      <p role="status">{text}</p>
+      <AnnouncementRegion announceRef={announceRef} />
       {children(useLibraryPage(library, { announce, onSavedNotRead: vi.fn() }))}
     </>
   );

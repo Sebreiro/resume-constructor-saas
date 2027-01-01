@@ -12,7 +12,7 @@ import { libraryLimits } from "./library-limits";
 import { toTextRuns } from "./library-runs";
 import { useLibraryTexts } from "./library-texts";
 import { useItemSave } from "./use-item-save";
-import type { OwnedItemProps } from "./use-item-save";
+import type { OwnedItemProps } from "./library-page";
 
 const isSameBullet = ({ runs, isLinkTyped }: BulletFormValues, bullet: BulletResponseDto | undefined): boolean =>
   !isLinkTyped && haveSameText(runs, bulletFormValues(bullet).runs);
@@ -48,16 +48,14 @@ export const BulletForm = ({ page, part }: OwnedItemProps) => {
     find: (library) => (isNew ? undefined : bulletIn(library, part.id)),
     valuesOf: bulletFormValues,
     isSame: isSameBullet,
-    requestOf: toBulletRequest,
+    requestOf: (typed) => ({ ...toBulletRequest(typed), isLinkTyped: typed.isLinkTyped }),
     savedText: ({ runs }) => <FormattedText runs={toTextRuns(runs)} />,
     settle: () => handleRef.current?.settleLink() ?? true,
     check: checkBullet,
     errorText: (field, error) => fieldErrorText(field, error),
     savedPlace: () => part,
-    save: (typed, version) =>
-      version === undefined
-        ? addBullet({ roleId: part.id, data: toBulletRequest(typed) })
-        : editBullet({ bulletId: part.id, data: { version, ...toBulletRequest(typed) } }),
+    add: (typed) => addBullet({ roleId: part.id, data: toBulletRequest(typed) }),
+    edit: (typed, { id, version }) => editBullet({ bulletId: id, data: { version, ...toBulletRequest(typed) } }),
   });
 
   return (

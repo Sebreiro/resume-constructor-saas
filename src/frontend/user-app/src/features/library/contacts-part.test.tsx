@@ -4,6 +4,7 @@ import type { Locator } from "vitest/browser";
 import {
   applyAccountMock,
   applyLibraryMock,
+  libraryReads,
   mockEmptyLibrary,
   mockFilledLibrary,
   releaseHeldLibraryRequests,
@@ -12,7 +13,7 @@ import {
 import type { ContactResponseDto, LibraryCallAnswer, LibraryMock, LibraryResponseDto } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
-import { itemFormCases } from "./item-form-cases";
+import { changedSinceText, itemFormCases } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 import { button, languageRows, listChangedText, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
 
@@ -26,6 +27,10 @@ const contacts = page.getByRole("region", { name: "Contacts", exact: true });
 const [addButton, save, cancel] = [button("Add a contact"), button("Save"), button("Cancel")];
 
 const editEmail = button("Edit E-mail ada@example.test");
+
+const editTyped = page.getByRole("button", { name: /^Edit E-mail grace/u });
+
+const contactsHeading = page.getByRole("heading", { name: "Contacts", exact: true });
 
 const form = page.getByRole("form");
 
@@ -74,6 +79,13 @@ itemFormCases({
   open: () => editEmail.click(),
   field: emailField,
   typed: "grace@example.test",
+  kept: {
+    operation: "editContact",
+    version: 2,
+    title: "Edit contact",
+    edit: editTyped,
+    gone: { library: withContacts(mockFilledLibrary.contacts.slice(1)), focus: contactsHeading },
+  },
   changed: {
     library: withContacts([
       { id: testEmail.id, version: 6, type: "Email", value: "byron@example.test", label: null },
@@ -86,7 +98,7 @@ itemFormCases({
   gone: {
     what: "item",
     library: withContacts(mockFilledLibrary.contacts.slice(1)),
-    focus: page.getByRole("heading", { name: "Contacts", exact: true }),
+    focus: contactsHeading,
   },
 });
 
@@ -98,6 +110,13 @@ itemFormCases({
   open: () => addButton.click(),
   field: emailField,
   typed: "grace@example.test",
+  kept: {
+    operation: "editContact",
+    version: 1,
+    title: "Edit contact",
+    edit: editTyped,
+    gone: { library: mockFilledLibrary, focus: contactsHeading },
+  },
 });
 
 test("shows the empty text and the add button", async () => {
@@ -173,7 +192,7 @@ test("opens the form of a new contact in place of the button, in a card of its o
 
   await expect.element(page.getByRole("form", { name: "New contact", exact: true })).toBeVisible();
   await expect.element(addButton).not.toBeInTheDocument();
-  expect(Math.round(form.element().parentElement?.getBoundingClientRect().top ?? 0)).toBe(Math.round(top));
+  expect(Math.round(form.element().closest("[class*='card']")?.getBoundingClientRect().top ?? 0)).toBe(Math.round(top));
   await cancel.click();
   await expect.element(addButton).toHaveFocus();
 });
@@ -385,8 +404,6 @@ const names = {
 
 const moveButtons = page.getByRole("button", { name: /^Move (?:up|down) /u });
 
-const contactsHeading = page.getByRole("heading", { name: "Contacts", exact: true });
-
 const alert = page.getByRole("alert");
 
 const failedText = "The server failed to answer. Try again.";
@@ -427,8 +444,8 @@ const watchSteps = (kindsNow: () => readonly unknown[]): readonly string[] => {
 const gapUnder = (upper: Locator): number =>
   Math.round(alert.element().getBoundingClientRect().top - upper.element().getBoundingClientRect().bottom);
 
-test("a move shows the new order at once and sends the whole list", async () => {
-  const { kindsNow } = await startMove();
+test("a move shows the new order at once, sends the whole list, and then follows the library again", async () => {
+  const { queryClient, kindsNow } = await startMove();
 
   expect(sentLibraryRequests()).toEqual([
     { operation: "orderContacts", body: { ids: [talks.id, testEmail.id, testPhone.id] } },
@@ -438,6 +455,9 @@ test("a move shows the new order at once and sends the whole list", async () => 
   await expect.element(button(`Move down ${names.email}`)).toHaveAttribute("aria-disabled", "false");
   expect(kindsNow()).toEqual(["Talks", "E-mail", "Phone"]);
   await expect.element(alert).not.toBeInTheDocument();
+  await applyLibraryMock({ library: withContacts([testPhone, talks, testEmail]) });
+  await queryClient.refetchQueries();
+  await expect.poll(kindsNow).toEqual(["Phone", "Talks", "E-mail"]);
 });
 
 test("a move lets the move buttons of this list wait and nothing else", async () => {
@@ -766,4 +786,131 @@ test("puts the text of a move under the question on the moved item, where a seco
   await expect.element(alert).toBeVisible();
   await button("Keep it").click();
   await expect.element(alert).not.toBeInTheDocument();
+});
+
+/**
+ * Adds a contact and types another address while the add runs.
+ *
+ * @returns What {@link renderContacts} gives, with the form of the contact that was made on the page.
+ */
+const renderKeptAdd = async () => {
+  const rendered = await renderContacts({ library: mockFilledLibrary, calls: { addContact: "loading" } });
+  await addButton.click();
+  await emailField.fill("grace@example.test");
+  await save.click();
+  await expect.poll(sentBodies).toHaveLength(1);
+  await emailField.fill("hopper@example.test");
+  releaseHeldLibraryRequests();
+  await expect.element(form.getByRole("status")).toHaveTextContent(changedSinceText);
+
+  return rendered;
+};
+
+test("a new contact that is typed on becomes the last item, and the page works around it", async () => {
+  const { items, listNow } = await renderKeptAdd();
+
+  expect(items()).toHaveLength(3);
+  expect(items()[2]?.contains(form.element())).toBe(true);
+  expect(listNow().slice(0, 2)).toEqual([
+    ["E-mail", "ada@example.test"],
+    ["Talks", "https://ada.example.test/talks"],
+  ]);
+  await expect.element(addButton).toHaveAttribute("aria-disabled", "false");
+
+  await addButton.click();
+  await expect
+    .element(form.getByRole("alert"))
+    .toHaveTextContent("This text is not saved yet. Save it or press Cancel first.");
+  await expect.element(form.getByText(changedSinceText, { exact: true })).not.toBeInTheDocument();
+  await expect.element(save).toHaveFocus();
+  await expect.element(emailField).toHaveValue("hopper@example.test");
+
+  await emailField.fill("grace@example.test");
+  await addButton.click();
+  await expect.element(page.getByRole("form", { name: "New contact", exact: true })).toBeVisible();
+  await expect.element(emailField).toHaveValue("");
+  expect(listNow()[2]).toEqual(["E-mail", "grace@example.test"]);
+  expect(sentBodies()).toHaveLength(1);
+});
+
+test("a form that is typed on during two saves stays twice, and each save carries the last version", async () => {
+  await renderKeptAdd();
+  await applyLibraryMock({ calls: { editContact: "loading" } });
+
+  await save.click();
+  await expect.element(form.getByRole("status")).toHaveTextContent("Saving…");
+  await expect.poll(sentBodies).toHaveLength(2);
+  await emailField.fill("byron@example.test");
+  await applyLibraryMock({ calls: { editContact: "ok" } });
+  releaseHeldLibraryRequests();
+  await expect.element(form.getByRole("status")).toHaveTextContent(changedSinceText);
+  await save.click();
+
+  await expect.element(button("Edit E-mail byron@example.test")).toHaveFocus();
+  const operations = sentLibraryRequests().map(({ operation }) => operation);
+  expect(operations).toEqual(["addContact", "editContact", "editContact"]);
+  expect(sentBodies().slice(1)).toEqual([
+    { version: 1, type: "Email", value: "hopper@example.test" },
+    { version: 2, type: "Email", value: "byron@example.test" },
+  ]);
+});
+
+test("a check that fails after the user typed on takes the saved text away", async () => {
+  await renderKeptAdd();
+
+  await emailField.fill("no address");
+  await save.click();
+
+  await expect.element(emailField).toHaveAttribute("aria-invalid", "true");
+  await expect.element(form.getByText(changedSinceText, { exact: true })).not.toBeInTheDocument();
+  expect(sentBodies()).toHaveLength(1);
+});
+
+test("a contact that was deleted elsewhere before the page could show it keeps its form and its text", async () => {
+  const { items } = await renderContacts({ library: mockFilledLibrary, calls: { addContact: "loading" } });
+  await addButton.click();
+  await emailField.fill("grace@example.test");
+  await save.click();
+  await expect.poll(sentBodies).toHaveLength(1);
+  await emailField.fill("hopper@example.test");
+  await applyLibraryMock({ library: { late: mockFilledLibrary } });
+
+  releaseHeldLibraryRequests();
+  await expect.poll(libraryReads).toBe(2);
+  releaseHeldLibraryRequests();
+
+  await expect.element(form.getByRole("alert")).toHaveTextContent(goneText);
+  await expect.element(emailField).toHaveValue("hopper@example.test");
+  await expect.element(save).toHaveAttribute("aria-disabled", "true");
+  expect(items()).toHaveLength(2);
+  await applyLibraryMock({ library: mockFilledLibrary });
+  await cancel.click();
+  await expect.element(contactsHeading).toHaveFocus();
+  await expect.element(form).not.toBeInTheDocument();
+  expect(sentBodies()).toHaveLength(1);
+});
+
+test("Save mine over it keeps what is typed while it runs, and the next save carries the new version", async () => {
+  await renderContacts({ library: mockFilledLibrary });
+  await editEmail.click();
+  await emailField.fill("grace@example.test");
+  await applyLibraryMock({
+    library: withContacts([{ ...testEmail, version: 6, value: "byron@example.test" }]),
+    calls: { editContact: "ItemChanged" },
+  });
+  await save.click();
+  await expect.element(form.getByRole("group", { name: "Saved now", exact: true })).toBeVisible();
+  await applyLibraryMock({ calls: { editContact: "loading" } });
+
+  await button("Save mine over it").click();
+  await expect.poll(sentBodies).toHaveLength(2);
+  await emailField.fill("hopper@example.test");
+  await applyLibraryMock({ calls: { editContact: "ok" } });
+  releaseHeldLibraryRequests();
+
+  await expect.element(form.getByRole("status")).toHaveTextContent(changedSinceText);
+  await expect.element(form.getByRole("group")).not.toBeInTheDocument();
+  await save.click();
+  await expect.element(button("Edit E-mail hopper@example.test")).toHaveFocus();
+  expect(sentBodies()).toMatchObject([{ version: 1 }, { version: 6 }, { version: 7, value: "hopper@example.test" }]);
 });

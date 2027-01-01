@@ -6,7 +6,7 @@ import styles from "./delete-question.module.css";
 import { headingsAround } from "./library-rows";
 import { useItemDelete } from "./use-item-delete";
 import type { ItemDeleteOptions } from "./use-item-delete";
-import type { OpenItemProps } from "./use-item-save";
+import type { OpenItemProps } from "./library-page";
 
 /**
  * The props of {@link DeleteQuestion}: what the deletion needs, and the texts of the kind.

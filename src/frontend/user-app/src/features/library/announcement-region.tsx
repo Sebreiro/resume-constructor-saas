@@ -1,23 +1,26 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState } from "react";
+import type { RefObject } from "react";
 import { ScreenReaderText } from "@/shared/ui";
+
+/**
+ * Puts a finished text, in the active language, into the announcement region. An empty text empties it.
+ */
+type Announce = (text: string) => void;
 
 /**
  * The props of {@link AnnouncementRegion}.
  */
 export interface AnnouncementRegionProps {
-  /** The text to read out, in the active language; an empty text at rest. */
-  readonly text: string;
+  /** Takes the function that changes the text of the region; it holds nothing while the region is not on the page. */
+  readonly announceRef: RefObject<Announce | null>;
 }
 
 /**
  * What {@link useAnnouncement} gives the page.
  */
-export interface Announcement {
-  /** The text of the region. */
-  readonly text: string;
-
-  /** Puts a finished text into the region; an empty text empties it. The function is the same at every render. */
-  readonly announce: (text: string) => void;
+export interface Announcement extends AnnouncementRegionProps {
+  /** Puts a text into the region. The function is the same at every render, and does nothing without the region. */
+  readonly announce: Announce;
 }
 
 /**
@@ -25,21 +28,16 @@ export interface Announcement {
  * page itself shows. It stands directly after the title in every state of the page, because a region is read only
  * when it was there before its text. It is a `status`, so it is polite and read whole.
  *
- * @param props - The text.
+ * It keeps its text itself, so a text does not draw the page again, which can hold many items. The next press of any
+ * button of the page, also one by Enter in a form, empties it, so a text that comes twice is read twice.
+ *
+ * @param props - The ref that gives the page the function for a text.
  * @returns The hidden region.
  */
-export const AnnouncementRegion = ({ text }: AnnouncementRegionProps) => (
-  <ScreenReaderText role="status">{text}</ScreenReaderText>
-);
-
-/**
- * Keeps the text of the announcement region. The next press of any button of the page, also one by Enter in a form,
- * empties it, so a text that comes twice is read twice.
- *
- * @returns The text, and the function that changes it.
- */
-export const useAnnouncement = (): Announcement => {
+export const AnnouncementRegion = ({ announceRef }: AnnouncementRegionProps) => {
   const [text, setText] = useState("");
+
+  useImperativeHandle(announceRef, () => setText, []);
 
   useEffect(() => {
     const emptyOnPress = ({ target }: MouseEvent): void => {
@@ -54,5 +52,19 @@ export const useAnnouncement = (): Announcement => {
     };
   }, []);
 
-  return { text, announce: setText };
+  return <ScreenReaderText role="status">{text}</ScreenReaderText>;
+};
+
+/**
+ * Connects a page with its {@link AnnouncementRegion}.
+ *
+ * @returns The ref for the region, and the function that puts a text into it.
+ */
+export const useAnnouncement = (): Announcement => {
+  const announceRef = useRef<Announce>(null);
+  const announce = useCallback<Announce>((text) => {
+    announceRef.current?.(text);
+  }, []);
+
+  return { announceRef, announce };
 };

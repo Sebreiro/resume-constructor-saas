@@ -5,6 +5,7 @@ import type { ProfileResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { ItemActions } from "./item-actions";
 import styles from "./item-card.module.css";
+import { FormPlace } from "./form-place";
 import { ItemForm, PageButton } from "./item-form";
 import { profileFields, profileFormValues, toProfileRequest } from "./item-values";
 import type { ProfileFormValues } from "./item-values";
@@ -12,7 +13,7 @@ import { checkProfile } from "./library-field-checks";
 import { useLibraryTexts } from "./library-texts";
 import { ProfileFields } from "./profile-fields";
 import { useItemSave } from "./use-item-save";
-import type { LibraryPage, OpenItemProps } from "./use-item-save";
+import type { LibraryPage, OpenItemProps } from "./library-page";
 import type { OpenPart } from "./use-open-part";
 
 /**
@@ -80,10 +81,11 @@ const ProfileValues = ({ profile: { fullName, location } }: ProfileValuesProps) 
  * @param props - The page and the name of the form.
  * @returns The form.
  */
-const ProfileForm = ({ page, part }: OpenItemProps) => {
+export const ProfileForm = ({ page, part }: OpenItemProps) => {
   const { t } = useTranslation("library");
   const { fieldErrorText } = useLibraryTexts();
   const saveProfile = useSaveProfile();
+  const { libraryId } = page.library;
   const fullNameRef: RefObject<HTMLInputElement | null> = useRef(null);
   const locationRef: RefObject<HTMLInputElement | null> = useRef(null);
   const inputs = { fullName: fullNameRef, location: locationRef };
@@ -99,15 +101,9 @@ const ProfileForm = ({ page, part }: OpenItemProps) => {
     savedText: (profile) => <ProfileValues profile={profile} />,
     check: checkProfile,
     errorText: (field, error) => fieldErrorText(field, error),
-    save: (values, version) =>
-      saveProfile({
-        data: {
-          libraryId: page.library.libraryId,
-          ...toProfileRequest(values),
-          ...(version === undefined ? {} : { version }),
-        },
-      }),
     savedPlace: () => editProfile,
+    add: (values) => saveProfile({ data: { libraryId, ...toProfileRequest(values) } }),
+    edit: (values, { version }) => saveProfile({ data: { libraryId, ...toProfileRequest(values), version } }),
   });
 
   return (
@@ -146,9 +142,9 @@ export const ProfilePart = ({ page }: ProfilePartProps) => {
   const { t } = useTranslation("library");
   const { library, openPart } = page;
   const profile = library.profile ?? undefined;
-  const form = openPart.part?.kind === "profile" ? openPart.part : undefined;
+  const isFormOpen = page.formAt?.kind === "profile";
 
-  if (form === undefined && profile === undefined) {
+  if (!isFormOpen && profile === undefined) {
     return (
       <div className={styles["add"]}>
         <PageButton
@@ -167,8 +163,8 @@ export const ProfilePart = ({ page }: ProfilePartProps) => {
 
   return (
     <div className={styles["card"]}>
-      {form === undefined ? null : <ProfileForm page={page} part={form} />}
-      {form !== undefined || profile === undefined ? null : <ProfileText page={page} profile={profile} />}
+      {isFormOpen ? <FormPlace page={page} /> : null}
+      {isFormOpen || profile === undefined ? null : <ProfileText page={page} profile={profile} />}
     </div>
   );
 };

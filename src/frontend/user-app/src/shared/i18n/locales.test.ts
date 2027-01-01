@@ -191,6 +191,7 @@ const libraryKeys = [
   "form.saving",
   "form.deleting",
   "form.finishFirst",
+  "form.changedSince",
   "count.roles_one",
   "count.roles_other",
   "count.bullets_one",
@@ -329,7 +330,7 @@ test("the library namespace holds the keys of the design contract", () => {
   const keysByLanguage = languages.map((language) => keysOf(language, "library"));
 
   expect(keysByLanguage).toEqual(languages.map(() => libraryKeys.toSorted()));
-  expect(libraryKeys).toHaveLength(130);
+  expect(libraryKeys).toHaveLength(131);
 });
 
 test("no library text holds a tag or asks for another text, so a typed name inside it stays plain text", () => {

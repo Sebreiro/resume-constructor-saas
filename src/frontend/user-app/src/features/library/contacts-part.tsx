@@ -1,11 +1,11 @@
 import { useOrderContacts } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { AddItem } from "./add-item";
-import { ContactForm, ContactItem } from "./contact-item";
+import { ContactItem } from "./contact-item";
 import { useContactName } from "./contact-kinds";
 import styles from "./item-card.module.css";
 import { useItemOrder } from "./use-item-order";
-import type { PagePartProps } from "./use-item-save";
+import type { PagePartProps } from "./library-page";
 import type { OpenPart } from "./use-open-part";
 
 const addContact: OpenPart = { spot: "add", kind: "contact" };
@@ -38,9 +38,7 @@ export const ContactsPart = ({ page }: PagePartProps) => {
           ))}
         </ul>
       )}
-      <AddItem page={page} part={addContact} text={t("contacts.add")}>
-        <ContactForm page={page} part={addContact} />
-      </AddItem>
+      <AddItem page={page} part={addContact} text={t("contacts.add")} />
     </>
   );
 };

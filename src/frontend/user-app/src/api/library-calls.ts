@@ -1,5 +1,5 @@
 import { notifyManager, useMutation, useQueryClient } from "@tanstack/react-query";
-import type { QueryClient, UseMutationOptions } from "@tanstack/react-query";
+import type { QueryClient, QueryState, UseMutationOptions } from "@tanstack/react-query";
 import {
   getAddBulletMutationOptions,
   getAddContactMutationOptions,
@@ -48,21 +48,27 @@ export type LibraryChange<Item = unknown> =
   | { readonly kind: "savedNotRead"; readonly item: Item };
 
 /**
- * Reads the library again after a change, and waits for the answer. A read that still runs is ended first, because its
- * answer may be older than the change. Only a library that a page shows is read: after the page was left nobody needs
- * it, and the browser may be signed in to another account by then. A library that left the cache while it was read
- * counts as not read.
+ * Reads the library of the page again, and waits for the answer. A read that still runs is ended first, because its
+ * answer may be older than what was done before. Only a library that a page shows is read: after the page was left
+ * nobody needs it, and the browser may be signed in to another account by then.
+ *
+ * Only an answer counts as a read. A read that failed or that was not sent is none, and neither is a library that left
+ * the cache meanwhile, so the library from before the read is never taken for the one after it.
  *
  * @param queryClient - The query client that holds the library.
- * @returns The library in the cache after the read, or nothing when the read failed or no page shows a library.
+ * @returns The library that was read, or nothing without an answer and when no page shows a library.
  */
-const readAgain = async (queryClient: QueryClient): Promise<LibraryResponseDto | undefined> => {
+export const readPageLibrary = async (queryClient: QueryClient): Promise<LibraryResponseDto | undefined> => {
   const { queryKey } = libraryQueryOptions();
   const shown = { queryKey, exact: true, type: "active" } as const;
   const cache = queryClient.getQueryCache();
   const query = cache.find<LibraryResponseDto>(shown);
+  const answersBefore = query?.state.dataUpdateCount;
   await queryClient.refetchQueries(shown);
-  return query !== undefined && query === cache.find(shown) && query.state.status === "success"
+  return query !== undefined &&
+    query === cache.find(shown) &&
+    query.state.status === "success" &&
+    query.state.dataUpdateCount !== answersBefore
     ? query.state.data
     : undefined;
 };
@@ -124,7 +130,7 @@ const libraryCall = <Item, Variables>(options: () => UseMutationOptions<Item, Er
 
     return async (variables: Variables): Promise<LibraryChange<Item>> => {
       const item = await send(variables);
-      const library = await readAgain(queryClient);
+      const library = await readPageLibrary(queryClient);
       return library === undefined ? { kind: "savedNotRead", item } : { kind: "saved", item, library };
     };
   };
@@ -291,11 +297,17 @@ const readLibraryAside = (queryClient: QueryClient): Promise<LibraryResponseDto>
   });
 
 /**
+ * Counts the reads of a query that ended, with an answer or without one.
+ */
+const endedReads = (state?: QueryState): number => (state?.dataUpdateCount ?? 0) + (state?.errorUpdateCount ?? 0);
+
+/**
  * Reads the library after a change that was refused, or that the page shows already, and puts it on the page. The read
  * goes aside first, so one that fails takes nothing from the page. A page that was left gets nothing.
  *
- * The page never goes back to an older library: a read of the page itself that runs is waited for, and when the page
- * got another library meanwhile, this one is read once more.
+ * The page never goes back to an older library: a read of the page itself that runs is waited for, and when one ended
+ * meanwhile, this one is read once more. A read that failed counts too: the page reads after each change that was
+ * stored, so this library may be older than that change.
  *
  * @param queryClient - The query client of the app.
  * @param onRead - Runs when the library was read and the page does not show it yet, so the caller can make its own
@@ -313,7 +325,7 @@ export const readStoredLibrary = async (
   if (shown?.state.fetchStatus === "fetching") {
     await queryClient.query(options).catch(() => undefined);
   }
-  const before = shown?.state.dataUpdateCount;
+  const readsBefore = endedReads(shown?.state);
   const library = await readLibraryAside(queryClient).catch(async (error: unknown) => {
     await sessionAnsweredAfter(queryClient, error);
     throw error;
@@ -321,7 +333,7 @@ export const readStoredLibrary = async (
   if (shown?.isActive() !== true) {
     return library;
   }
-  if (shown.state.fetchStatus === "fetching" || shown.state.dataUpdateCount !== before) {
+  if (shown.state.fetchStatus === "fetching" || endedReads(shown.state) !== readsBefore) {
     return readStoredLibrary(queryClient, onRead);
   }
   onRead();

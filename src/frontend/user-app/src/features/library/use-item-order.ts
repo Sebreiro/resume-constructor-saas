@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import type { ItemPlace } from "./use-library-focus";
-import type { LibraryPage, PagePartProps } from "./use-item-save";
+import type { LibraryPage, PagePartProps } from "./library-page";
 import type { MovableList } from "./use-list-moves";
 
 /**
@@ -90,12 +90,12 @@ export const useItemOrder = <Item extends { readonly id: string }>({
     if (isRunning || to < 0 || to >= items.length) {
       return undefined;
     }
-    const place: ItemPlace = { kind: list.kind, id: item.id };
-    const ids = items
-      .map(({ id }) => id)
-      .toSpliced(from, 1)
-      .toSpliced(to, 0, item.id);
     return () => {
+      const place: ItemPlace = { kind: list.kind, id: item.id };
+      const ids = items
+        .map(({ id }) => id)
+        .toSpliced(from, 1)
+        .toSpliced(to, 0, item.id);
       moves.start({
         list,
         item: place,

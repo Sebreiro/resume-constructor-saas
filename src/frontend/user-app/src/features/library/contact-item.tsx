@@ -16,7 +16,7 @@ import { checkContact } from "./library-field-checks";
 import { useLibraryTexts } from "./library-texts";
 import type { ListedItemProps } from "./use-item-order";
 import { useItemSave } from "./use-item-save";
-import type { OpenItemProps } from "./use-item-save";
+import type { OpenItemProps } from "./library-page";
 
 /**
  * The props of {@link ContactText}.
@@ -66,6 +66,25 @@ const ContactText = ({ contact }: ContactTextProps) => {
 };
 
 /**
+ * The question before the delete of a contact.
+ */
+const ContactQuestion = ({ page, contact: { id, version } }: Pick<ContactItemProps, "page" | "contact">) => {
+  const { t } = useTranslation("library");
+  const deleteContact = useDeleteContact();
+
+  return (
+    <DeleteQuestion
+      page={page}
+      part={{ spot: "delete", kind: "contact", id }}
+      version={version}
+      remove={(shownVersion) => deleteContact({ contactId: id, params: { version: shownVersion } })}
+      question={t("delete.contact")}
+      confirm={t("delete.confirmContact")}
+    />
+  );
+};
+
+/**
  * The form of a contact, a new one or a stored one: the kind, the label for the kind "Other", and the address or the
  * number. After an add focus goes back to the add button, because the next step is often another contact.
  *
@@ -93,10 +112,8 @@ export const ContactForm = ({ page, part }: OpenItemProps) => {
     savedText: (contact) => <ContactText contact={contact} />,
     check: checkContact,
     errorText: fieldErrorText,
-    save: (values, version) =>
-      part.id === undefined || version === undefined
-        ? addContact({ data: { libraryId: page.library.libraryId, ...toContactRequest(values) } })
-        : editContact({ contactId: part.id, data: { version, ...toContactRequest(values) } }),
+    add: (values) => addContact({ data: { libraryId: page.library.libraryId, ...toContactRequest(values) } }),
+    edit: (values, { id, version }) => editContact({ contactId: id, data: { version, ...toContactRequest(values) } }),
     savedPlace: () => part,
   });
 
@@ -114,8 +131,6 @@ export const ContactForm = ({ page, part }: OpenItemProps) => {
  * @returns The list item.
  */
 export const ContactItem = ({ page, contact, moves }: ContactItemProps) => {
-  const { t } = useTranslation("library");
-  const deleteContact = useDeleteContact();
   const nameId = useId();
   const item = { kind: "contact", id: contact.id } as const;
 
@@ -132,17 +147,7 @@ export const ContactItem = ({ page, contact, moves }: ContactItemProps) => {
             <ContactText contact={contact} />
           </div>
         }
-        form={<ContactForm page={page} part={{ ...item, spot: "edit" }} />}
-        question={
-          <DeleteQuestion
-            page={page}
-            part={{ ...item, spot: "delete" }}
-            version={contact.version}
-            question={t("delete.contact")}
-            confirm={t("delete.confirmContact")}
-            remove={(version) => deleteContact({ contactId: contact.id, params: { version } })}
-          />
-        }
+        question={<ContactQuestion page={page} contact={contact} />}
       />
     </li>
   );

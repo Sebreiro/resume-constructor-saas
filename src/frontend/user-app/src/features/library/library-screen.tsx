@@ -15,7 +15,8 @@ import { LibraryLoad } from "./library-load";
 import type { LibraryLoadProps } from "./library-load";
 import styles from "./library-screen.module.css";
 import { ProfilePart } from "./profile-part";
-import type { LibraryPage } from "./use-item-save";
+import { OpenForm } from "./open-form";
+import type { LibraryPage } from "./library-page";
 import { useLeavingGuard } from "./use-leaving-guard";
 import type { LibraryItemKind } from "./use-library-focus";
 import { useLibraryPage } from "./use-library-page";
@@ -124,6 +125,7 @@ const LibraryParts = ({ library, announce, onSavedNotRead }: LibraryPartsProps) 
       >
         <WorkPart page={page} />
       </LibraryPart>
+      <OpenForm page={page} />
     </>
   );
 };
@@ -146,13 +148,16 @@ const editorQueryOptions = queryOptions({
  * What {@link useLibraryLoad} gives the page.
  */
 interface LibraryLoadState {
-  /** The library, once everything the page waits for is there and while its last read went well. */
+  /** The library, once everything the page waits for is there and while it is not known to be old. */
   readonly library: LibraryResponseDto | undefined;
 
   /** What the load block gets; nothing when a visitor has the page open, for whom nothing is loaded. */
   readonly load: LibraryLoadProps | undefined;
 
-  /** Takes that a change was stored and the library could not be read after it. */
+  /**
+   * Takes that a change was stored and the library could not be read after it. The library in the cache at that time is
+   * the old one, and not the one of the press: another read may have come between. One of another account is not old.
+   */
   readonly onSavedNotRead: () => void;
 }
 
@@ -198,7 +203,7 @@ const useOwnLibrary = () => {
  * Loads what the library page needs: the session, and for a signed-in answer the library together with the code of
  * the editor, so a form opens without a wait. Everything counts as one load, with one failure: the failure stays while
  * it is asked again, through a wait for the session and the one for the library after it. A library whose last read
- * failed is not given out, because its rows may be old.
+ * failed is not given out, because its rows may be old, and neither is one from before a change that was stored.
  *
  * "Try again" asks only what failed. When everything is there after it, keyboard focus goes to the title of the page,
  * because the button has left; a first load moves no focus. A read that failed after a stored change says so until a
@@ -208,6 +213,7 @@ const useOwnLibrary = () => {
  * @returns The library and what the load block gets.
  */
 const useLibraryLoad = (): LibraryLoadState => {
+  const queryClient = useQueryClient();
   const { session, library, isSignedIn, own } = useOwnLibrary();
   const editor = useQuery({ ...editorQueryOptions, enabled: isSignedIn });
   const [savedAfter, setSavedAfter] = useState<number>();
@@ -217,7 +223,8 @@ const useLibraryLoad = (): LibraryLoadState => {
   const requests = isSignedIn ? [library, editor] : [session];
   const isAsking = requests.some(({ fetchStatus }) => fetchStatus !== "idle");
   const failure = useKeptFailure(requests.find(({ error }) => error !== null)?.error ?? null, isAsking);
-  const shown = isSignedIn && editor.isSuccess ? own : undefined;
+  const isChangeSaved = savedAfter === library.dataUpdatedAt;
+  const shown = isSignedIn && editor.isSuccess && !isChangeSaved ? own : undefined;
   const isShown = shown !== undefined;
 
   useEffect(() => {
@@ -236,7 +243,6 @@ const useLibraryLoad = (): LibraryLoadState => {
     requests.filter(({ isError }) => isError).forEach(({ refetch }) => void refetch({ cancelRefetch: false }));
   };
 
-  const isChangeSaved = savedAfter === library.dataUpdatedAt;
   const failedTimes = [session, library, editor].reduce((sum, { errorUpdateCount }) => sum + errorUpdateCount, 0);
 
   return {
@@ -244,7 +250,10 @@ const useLibraryLoad = (): LibraryLoadState => {
     load:
       session.data?.state === "SignedOut" ? undefined : { failure, failedTimes, isAsking, onTryAgain, isChangeSaved },
     onSavedNotRead: () => {
-      setSavedAfter(library.dataUpdatedAt);
+      const now = queryClient.getQueryState(libraryQueryOptions().queryKey);
+      if (now?.data?.libraryId === library.data?.libraryId) {
+        setSavedAfter(now?.dataUpdatedAt);
+      }
     },
   };
 };
@@ -263,12 +272,12 @@ const useLibraryLoad = (): LibraryLoadState => {
 export const LibraryScreen = () => {
   const { t } = useTranslation("library");
   const { library, load, onSavedNotRead } = useLibraryLoad();
-  const { text, announce } = useAnnouncement();
+  const { announceRef, announce } = useAnnouncement();
 
   return (
     <section>
       <PageTitle>{t("page.title")}</PageTitle>
-      <AnnouncementRegion text={text} />
+      <AnnouncementRegion announceRef={announceRef} />
       <p className={styles["sentence"]}>{t("page.sentence")}</p>
       {library === undefined ? null : (
         <LibraryParts key={library.libraryId} library={library} announce={announce} onSavedNotRead={onSavedNotRead} />

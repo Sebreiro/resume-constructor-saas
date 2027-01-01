@@ -11,7 +11,7 @@ import { checkRole } from "./library-field-checks";
 import { useLibraryTexts } from "./library-texts";
 import { RoleFields } from "./role-fields";
 import { useItemSave } from "./use-item-save";
-import type { OwnedItemProps } from "./use-item-save";
+import type { OwnedItemProps } from "./library-page";
 import styles from "./work-part.module.css";
 
 /**
@@ -45,8 +45,11 @@ export const RoleDetails = ({ role: { start, end, location } }: StoredRoleProps)
 
 /**
  * A stored role as its text without its bullets, for the choice after a conflict.
+ *
+ * @param props - The role.
+ * @returns The title and the lines under it.
  */
-const RoleText = ({ role }: StoredRoleProps) => (
+export const RoleText = ({ role }: StoredRoleProps) => (
   <div>
     <p className={styles["name"]} dir="auto">
       {role.title}
@@ -92,10 +95,8 @@ export const RoleForm = ({ page, part }: OwnedItemProps) => {
     check: checkRole,
     errorText: fieldErrorText,
     savedPlace: ({ id }) => (isNew ? { spot: "heading", kind: "role", id } : part),
-    save: (values, version) =>
-      version === undefined
-        ? addRole({ jobId: part.id, data: toRoleRequest(values) })
-        : editRole({ roleId: part.id, data: { version, ...toRoleRequest(values) } }),
+    add: (values) => addRole({ jobId: part.id, data: toRoleRequest(values) }),
+    edit: (values, { id, version }) => editRole({ roleId: id, data: { version, ...toRoleRequest(values) } }),
   });
 
   return (

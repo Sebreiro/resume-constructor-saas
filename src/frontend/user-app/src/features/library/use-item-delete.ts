@@ -6,7 +6,7 @@ import type { FormRequest } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
 import { isIn } from "./library-rows";
 import { useLibraryTexts } from "./library-texts";
-import type { OpenItemProps } from "./use-item-save";
+import type { OpenItemProps } from "./library-page";
 
 /**
  * What the delete question tells {@link useItemDelete} of its item.

@@ -1,12 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
-import { Fragment } from "react";
+import type { QueryClient } from "@tanstack/react-query";
+import { Fragment, StrictMode } from "react";
 import type { ReactElement } from "react";
 import { expect, test } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import {
   applyAccountMock,
   applyLibraryMock,
+  libraryQueryOptions,
   libraryReads,
   releaseHeldLibraryRequests,
   sentLibraryRequests,
@@ -47,6 +49,26 @@ export interface GoneItem {
 }
 
 /**
+ * For component tests only. What the form is once its item was stored while the user typed on: the form of that item.
+ */
+export interface KeptForm {
+  /** The operation of its next save. */
+  readonly operation: LibraryOperationName;
+
+  /** The version that save carries: the one the first save stored. */
+  readonly version: number;
+
+  /** The title of the form. */
+  readonly title: string;
+
+  /** The "Edit" of the item, which has focus after that save and after "Cancel". */
+  readonly edit: Locator;
+
+  /** The end of the item when it is deleted elsewhere before that save; left out for the profile. */
+  readonly gone?: Pick<GoneItem, "library" | "focus">;
+}
+
+/**
  * For component tests only. What one form of the library gives the shared cases.
  */
 export interface ItemFormKind {
@@ -70,6 +92,9 @@ export interface ItemFormKind {
 
   /** What the test types. It passes the checks of the browser and stands nowhere else on the page. */
   readonly typed: string;
+
+  /** What the form is after a save during which the user typed on. */
+  readonly kept: KeptForm;
 
   /** The item after another tab changed it; left out for a form whose save is never refused so. */
   readonly changed?: ChangedItem;
@@ -117,7 +142,8 @@ const PageOfAccount = ({ children }: { readonly children: ReactElement }) => {
 
 /**
  * For component tests only. Renders the page of a form for a signed-in user, as the app does for each account, opens
- * the form and types the text of its kind.
+ * the form and types the text of its kind. As in the app the page is a strict one: in development React takes each new
+ * part off the page once and puts it back.
  *
  * @param kind - The form.
  * @returns What the rendered screen gives.
@@ -125,7 +151,12 @@ const PageOfAccount = ({ children }: { readonly children: ReactElement }) => {
 export const renderTypedForm = async (kind: ItemFormKind) => {
   await applyAccountMock({ session: "signed-in" });
   await applyLibraryMock({ library: kind.library });
-  const rendered = await renderScreen(<PageOfAccount>{kind.page}</PageOfAccount>, { path: "/library" });
+  const strictPage = (
+    <StrictMode>
+      <PageOfAccount>{kind.page}</PageOfAccount>
+    </StrictMode>
+  );
+  const rendered = await renderScreen(strictPage, { path: "/library" });
   await kind.open();
   await kind.field.fill(kind.typed);
 
@@ -232,13 +263,191 @@ const changedCases = (kind: ItemFormKind, { library, savedText, version, edit }:
 };
 
 /**
- * For component tests only. The cases every form of the library passes, whatever it holds: the save of a form whose
- * account, item or parent is another one or gone by then, and the save over a change of another tab. The test file of a
- * kind calls it once for each of its forms, at its top level.
+ * For component tests only. The text of a form that was saved while the user typed on.
+ */
+export const changedSinceText = "What you wrote first is saved. What you changed after that is not saved yet.";
+
+/**
+ * Writes down each state of the page from the next press of Enter on: how many forms it has, whether focus is in one,
+ * and what the message of the form says. The same state twice in a row is written down once.
+ */
+const recordForm = (container: Element): (() => readonly string[]) => {
+  const stateNow = (): string => {
+    const forms = [...container.querySelectorAll("form")];
+    const texts = forms.flatMap((element) =>
+      [...element.querySelectorAll("[role='status'], [role='alert']")].map(({ textContent }) => textContent),
+    );
+    const hasFocus = forms.some((element) => element.contains(document.activeElement));
+    return `${String(forms.length)} form, focus ${hasFocus ? "in" : "out"}: ${texts.join("")}`;
+  };
+  const states: string[] = [];
+  const write = (): void => {
+    states.push(stateNow());
+  };
+  const observer = new MutationObserver(write);
+  const start = ({ key }: KeyboardEvent): void => {
+    if (key === "Enter") {
+      document.removeEventListener("keydown", start, { capture: true });
+      write();
+      observer.observe(container, { childList: true, subtree: true, attributes: true, characterData: true });
+    }
+  };
+  document.addEventListener("keydown", start, { capture: true });
+  return () => {
+    observer.disconnect();
+    return states.filter((state, index) => state !== states[index - 1]);
+  };
+};
+
+/**
+ * Saves the form, with "Save" or in another way, and waits until its request runs, which ends with
+ * {@link releaseHeldLibraryRequests}.
+ */
+const holdSave = async (
+  { operation }: ItemFormKind,
+  press: () => Promise<void> = () => save.click(),
+): Promise<void> => {
+  await applyLibraryMock({ calls: { [operation]: "loading" } });
+  await press();
+  await expect.poll(() => sentLibraryRequests().length).toBe(1);
+};
+
+/**
+ * Saves the form with Enter, so focus is in the field all the time, and types into it while the save runs, before its
+ * last character: the answer of the save comes between two keys.
+ *
+ * @param kind - The form.
+ * @returns What the rendered screen gives, what the field holds then, and the states of the page on the way.
+ */
+const renderKept = async (kind: ItemFormKind) => {
+  const rendered = await renderTypedForm(kind);
+  const statesNow = recordForm(rendered.screen.container);
+  await holdSave(kind, () => userEvent.keyboard("{Enter}"));
+  await userEvent.keyboard("{End}{ArrowLeft}b");
+
+  const typing = userEvent.keyboard("cdefghijklmnopqrstuvw");
+  releaseHeldLibraryRequests();
+  await typing;
+  await applyLibraryMock({ calls: { [kind.operation]: "ok" } });
+  await expect.element(form.getByRole("status")).toHaveTextContent(changedSinceText);
+  await userEvent.keyboard("xyz");
+
+  const typed = `${kind.typed.slice(0, -1)}bcdefghijklmnopqrstuvwxyz${kind.typed.slice(-1)}`;
+  await expect.poll(() => heldBy(kind.field)).toBe(typed);
+  return { ...rendered, typed, statesNow };
+};
+
+/**
+ * Reads what is said outside the form, which is the text of the announcement region.
+ */
+const announcedNow = (container: Element): string =>
+  [...container.querySelectorAll("[role='status']:not(form *)")].map(({ textContent }) => textContent).join("");
+
+/**
+ * Counts how often the library on the page holds a whole text.
+ */
+const countStored = (queryClient: QueryClient, text: string): number =>
+  JSON.stringify(queryClient.getQueryData(libraryQueryOptions().queryKey)).split(`"${text}"`).length - 1;
+
+const typedOnCases = (kind: ItemFormKind): void => {
+  const { operation, version, title, edit } = kind.kept;
+
+  test(`${kind.name}, typed on while the save ran: no key is lost, and Save edits the stored item`, async () => {
+    const { screen, queryClient, typed, statesNow } = await renderKept(kind);
+
+    await expect.element(kind.field).toHaveFocus();
+    expect(statesNow()).toEqual([
+      "1 form, focus in: ",
+      "1 form, focus in: Saving…",
+      `1 form, focus in: ${changedSinceText}`,
+    ]);
+    expect(announcedNow(screen.container)).toBe("");
+    await expect.element(page.getByRole("form", { name: title, exact: true })).toBeVisible();
+    await expect.element(save).toHaveAttribute("aria-disabled", "false");
+    await expect.element(button("Cancel")).toHaveAttribute("aria-disabled", "false");
+    expect([sentLibraryRequests().length, libraryReads()]).toEqual([1, 2]);
+
+    await save.click();
+
+    await expect.element(edit).toHaveFocus();
+    await expect.element(form).not.toBeInTheDocument();
+    expect(sentLibraryRequests().map((sent) => sent.operation)).toEqual([kind.operation, operation]);
+    expect(sentLibraryRequests()[1]?.body).toMatchObject({ version });
+    expect([countStored(queryClient, typed), countStored(queryClient, kind.typed)]).toEqual([1, 0]);
+  });
+
+  test(`${kind.name}, typed on while the save ran: Cancel drops only what came after the save`, async () => {
+    const { queryClient, typed } = await renderKept(kind);
+
+    await button("Cancel").click();
+
+    await expect.element(edit).toHaveFocus();
+    await expect.element(form).not.toBeInTheDocument();
+    expect([countStored(queryClient, typed), countStored(queryClient, kind.typed)]).toEqual([0, 1]);
+    expect([sentLibraryRequests().length, libraryReads()]).toEqual([1, 2]);
+  });
+};
+
+const typedOnEndCases = (kind: ItemFormKind): void => {
+  test(`${kind.name}, typed back to what was sent while the save ran: the form closes`, async () => {
+    const { screen } = await renderTypedForm(kind);
+    await holdSave(kind);
+    await kind.field.fill(`${kind.typed}s`);
+    await kind.field.fill(kind.typed);
+
+    releaseHeldLibraryRequests();
+
+    await expect.element(form).not.toBeInTheDocument();
+    expect(announcedNow(screen.container)).toMatch(/^(?:Added|Saved)\.$/u);
+    expect(sentLibraryRequests()).toHaveLength(1);
+  });
+
+  test(`${kind.name}, typed on while the save ran, and the library cannot be read: the form leaves`, async () => {
+    await renderTypedForm(kind);
+    await holdSave(kind);
+    await kind.field.fill(`${kind.typed}s`);
+    await applyLibraryMock({ library: "NotFound" });
+
+    releaseHeldLibraryRequests();
+
+    await expect.element(form).not.toBeInTheDocument();
+    await expect.element(page.getByRole("alert")).toBeVisible();
+    expect(sentLibraryRequests()).toHaveLength(1);
+  });
+};
+
+const keptGoneCase = (kind: ItemFormKind, { library, focus }: NonNullable<KeptForm["gone"]>): void => {
+  const { operation } = kind.kept;
+
+  test(`${kind.name}, typed on while the save ran, then deleted elsewhere: Save adds nothing`, async () => {
+    const { typed } = await renderKept(kind);
+    await applyLibraryMock({ library, calls: { [operation]: "NotFound" } });
+
+    await save.click();
+
+    await expect.element(message).toHaveTextContent(goneTexts.item);
+    expect(heldBy(kind.field)).toBe(typed);
+    expect(sentLibraryRequests().map((sent) => sent.operation)).toEqual([kind.operation, operation]);
+    await expect.element(save).toHaveAttribute("aria-disabled", "true");
+    await button("Cancel").click();
+    await expect.element(focus).toHaveFocus();
+    await expect.element(form).not.toBeInTheDocument();
+  });
+};
+
+/**
+ * For component tests only. The cases every form of the library passes, whatever it holds: a text that is typed while
+ * the save runs, the save of a form whose account, item or parent is another one or gone by then, and the save over a
+ * change of another tab. The test file of a kind calls it once for each of its forms, at its top level.
  *
  * @param kind - The form, and what it can say.
  */
 export const itemFormCases = (kind: ItemFormKind): void => {
+  typedOnCases(kind);
+  typedOnEndCases(kind);
+  if (kind.kept.gone !== undefined) {
+    keptGoneCase(kind, kind.kept.gone);
+  }
   accountCases(kind);
   if (kind.gone !== undefined) {
     goneCase(kind, kind.gone);

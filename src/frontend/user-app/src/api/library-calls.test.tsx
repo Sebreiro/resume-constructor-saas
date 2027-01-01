@@ -1,4 +1,4 @@
-import { MutationCache, QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
+import { MutationCache, onlineManager, QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
 import type { PropsWithChildren } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
@@ -87,7 +87,10 @@ const errorOf = (running: Promise<unknown>): Promise<unknown> =>
   );
 
 test("sends the profile once, and reads the library again", async () => {
-  const { client, save, readsAgain, unmount } = await renderCall();
+  const stored = { version: 1, fullName: "Ada King", location: null };
+  const { client, save, readsAgain, unmount } = await renderCall({
+    library: { ...mockEmptyLibrary, profile: stored },
+  });
 
   const change = await save();
 
@@ -365,4 +368,36 @@ test("a page that was left gets no library and asks for none", async () => {
 
   expect(client.getQueryData(libraryKey)).not.toEqual(mockFilledLibrary);
   expect(readsAgain()).toBe(1);
+});
+
+test("a read that is not sent, because the browser says that it has no connection, is no read", async () => {
+  const { client, save } = await renderCall({ calls: { saveProfile: "loading" } });
+  onTestFinished(() => {
+    onlineManager.setOnline(true);
+  });
+  const running = save();
+  await expect.poll(sentLibraryRequests).toHaveLength(1);
+  await applyLibraryMock({ library: "offline" });
+  onlineManager.setOnline(false);
+
+  releaseHeldLibraryRequests();
+
+  await expect(running).resolves.toMatchObject({ kind: "savedNotRead", item: { version: 2 } });
+  expect(client.getQueryData(libraryKey)).toEqual(mockEmptyLibrary);
+});
+
+test("never puts a library on the page that is older than a read of the page that failed", async () => {
+  const { client, readsAgain } = await renderCall();
+  await applyLibraryMock({ library: { late: mockEmptyLibrary } });
+
+  const running = readStoredLibrary(client);
+  await expect.poll(readsAgain).toBe(1);
+  await applyLibraryMock({ library: "NotFound" });
+  await client.refetchQueries({ queryKey: libraryKey, exact: true });
+  await applyLibraryMock({ library: mockFilledLibrary });
+  releaseHeldLibraryRequests();
+
+  await expect(running).resolves.toEqual(mockFilledLibrary);
+  expect(client.getQueryData(libraryKey)).toEqual(mockFilledLibrary);
+  expect(readsAgain()).toBe(3);
 });

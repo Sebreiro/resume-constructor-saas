@@ -61,13 +61,16 @@ export const isIn = (library: LibraryResponseDto, place: LibraryPlace): boolean 
 /**
  * Lists the headings that can take focus after something has left the page: the one of its list, and then the ones
  * around it, the nearest first. The list of the roles of a job has the company as its heading, and the list of the
- * bullets of a role has the title of the role.
+ * bullets of a role has the title of the role. A new item that belongs to no other one has the heading of its list.
  *
  * @param before - The library that still holds the item and what is around it.
  * @param part - The item, or a new item by what it belongs to.
  * @returns The headings.
  */
 export const headingsAround = (before: LibraryResponseDto, part: LibraryPlace): readonly LibraryPlace[] => {
+  if (part.spot === "add" && part.id === undefined) {
+    return [headingOf(part.kind)];
+  }
   const row = rowAt(before, part);
   const own = part.spot === "add" && row !== undefined ? [headingOf(row.kind, row.id)] : [];
   return [...own, ...(row?.around ?? [])];

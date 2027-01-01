@@ -1,9 +1,15 @@
-import { expect, test } from "vitest";
+import { Profiler } from "react";
+import { expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { applyAccountMock, applyLibraryMock, libraryReads, releaseHeldLibraryRequests } from "@/api";
 import { renderScreen, waitForArrival } from "@/shared/testing";
 import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
 import { LibraryScreen } from "./library-screen";
+
+/**
+ * Is called each time the part of the test page beside the region is drawn.
+ */
+const onDrawn = vi.fn();
 
 /**
  * A page whose one button announces a text a moment after the press, as a change does when its answer is there.
@@ -13,7 +19,7 @@ const TestPage = ({ text }: { readonly text: string }) => {
 
   return (
     <>
-      <AnnouncementRegion text={announcement.text} />
+      <AnnouncementRegion announceRef={announcement.announceRef} />
       <button
         type="button"
         onClick={() => {
@@ -24,7 +30,9 @@ const TestPage = ({ text }: { readonly text: string }) => {
       >
         Press
       </button>
-      <p>Some text</p>
+      <Profiler id="page" onRender={onDrawn}>
+        <p>Some text</p>
+      </Profiler>
     </>
   );
 };
@@ -87,4 +95,17 @@ test("holds a name of 200 characters whole", async () => {
   await expect.poll(() => region?.textContent).toBe(text);
   const box = region?.getBoundingClientRect();
   expect([box?.width, box?.height]).toEqual([1, 1]);
+});
+
+test("neither a text nor the press that empties it draws the rest of the page again", async () => {
+  onDrawn.mockClear();
+  const { region } = await renderRegion("Saved.");
+  const drawnAtFirst = onDrawn.mock.calls.length;
+
+  await press.click();
+  await expect.poll(() => region?.textContent).toBe("Saved.");
+  await press.click();
+  await expect.poll(() => region?.textContent).toBe("");
+
+  expect(onDrawn).toHaveBeenCalledTimes(drawnAtFirst);
 });

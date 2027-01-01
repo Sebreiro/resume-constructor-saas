@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import { FormPlace } from "./form-place";
 import styles from "./item-card.module.css";
 import { PageButton } from "./item-form";
-import type { LibraryPage } from "./use-item-save";
+import type { LibraryPage } from "./library-page";
 import { isSamePlace } from "./use-library-focus";
 import type { OpenPart } from "./use-open-part";
 
@@ -18,9 +18,6 @@ export interface AddItemProps {
   /** The text of the button. */
   readonly text: string;
 
-  /** The form of the new item. */
-  readonly children: ReactNode;
-
   /**
    * The stored name of the item the list belongs to, which the name of the button ends with; left out for a list of the
    * page.
@@ -35,15 +32,16 @@ export interface AddItemProps {
  * the distance. The name of the item is the stored one and is not read from its heading, because the heading leaves
  * while the form of the item is open.
  *
- * @param props - The page, the place, the text of the button and the form.
+ * @param props - The page, the place and the text of the button.
  * @returns The button or the form.
  */
-export const AddItem = ({ page, part, text, children, ownerName }: AddItemProps) => {
+export const AddItem = ({ page, part, text, ownerName }: AddItemProps) => {
   const { openPart } = page;
   const isInCard = ownerName !== undefined;
 
-  if (isSamePlace(openPart.part, part)) {
-    return isInCard ? children : <div className={styles["card"]}>{children}</div>;
+  if (isSamePlace(page.formAt, part)) {
+    const form = <FormPlace page={page} />;
+    return isInCard ? form : <div className={styles["card"]}>{form}</div>;
   }
   const look = isInCard ? ({ variant: "outlined", size: "compact" } as const) : ({ variant: "tonal" } as const);
 

@@ -1,13 +1,16 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import type { Locator } from "vitest/browser";
 import {
   applyLibraryMock,
+  libraryQueryOptions,
   mockEmptyLibrary,
   mockFilledLibrary,
   releaseHeldLibraryRequests,
   sentLibraryRequests,
 } from "@/api";
 import { waitForArrival } from "@/shared/testing";
+import { changedSinceText } from "./item-form-cases";
 import {
   button,
   gapBetween,
@@ -55,6 +58,8 @@ const openNewJob = async (): Promise<void> => {
   await field("I work here now").click();
 };
 
+const editTyped = page.getByRole("button", { name: /^Edit Typed Compan/u });
+
 formCases({
   name: "an edit of a job",
   operation: "editJob",
@@ -62,6 +67,13 @@ formCases({
   open: () => button("Edit Example Works").click(),
   field: company,
   typed: "Typed Company",
+  kept: {
+    operation: "editJob",
+    version: 2,
+    title: "Edit job",
+    edit: editTyped,
+    gone: { library: withJobs(labs), focus: workHeading },
+  },
   changed: {
     library: withJobs({ ...works, version: 6, company: "Other Company" }, labs),
     savedText: "Other Company",
@@ -78,6 +90,13 @@ formCases({
   open: openNewJob,
   field: company,
   typed: "Typed Company",
+  kept: {
+    operation: "editJob",
+    version: 1,
+    title: "Edit job",
+    edit: editTyped,
+    gone: { library: withJobs(labs), focus: workHeading },
+  },
 });
 
 test("shows the empty text and the add button", async () => {
@@ -256,4 +275,124 @@ test("each job is a card of its own, 16 pixels apart, with the add button under 
   const gaps = column.slice(1).map((part, index) => gapBetween(column[index] ?? part, part));
 
   expect(gaps).toEqual([16, 16, 16]);
+});
+
+/**
+ * Adds a job with the title "Engineer" and changes fields while the add runs.
+ *
+ * @param changes - The fields that are changed meanwhile, with their new text.
+ * @returns The ids the server gave the job and its role, and the reader of the calls that were sent after the add.
+ */
+const renderKeptJob = async (changes: readonly (readonly [Locator, string])[]) => {
+  const { queryClient } = await renderLibraryScreen({ library: withJobs(labs), calls: { addJob: "loading" } });
+  await openNewJob();
+  await company.fill("Example Works");
+  await button("Save").click();
+  await expect.poll(sentLibraryRequests).toHaveLength(1);
+  for (const [changed, text] of changes) {
+    await changed.fill(text);
+  }
+  releaseHeldLibraryRequests();
+  await expect.element(form.getByRole("status")).toHaveTextContent(changedSinceText);
+  const jobNow = () => queryClient.getQueryData(libraryQueryOptions().queryKey)?.jobs[1];
+
+  return { jobNow, job: jobNow(), role: jobNow()?.roles[0], sentAfter: () => sentLibraryRequests().slice(1) };
+};
+
+const typedRole = { title: "Lead", start: "2021" };
+
+test("a new job whose first role is typed on edits that role, and not the job", async () => {
+  const { jobNow, role, sentAfter } = await renderKeptJob([[title, "Lead"]]);
+
+  await button("Save").click();
+
+  await expect.element(button("Edit Example Works")).toHaveFocus();
+  expect(sentAfter()).toEqual([{ operation: "editRole", id: role?.id, body: { version: 1, ...typedRole } }]);
+  expect(jobNow()).toMatchObject({ company: "Example Works", roles: [{ id: role?.id, title: "Lead" }] });
+});
+
+test("a new job that is typed on in both parts edits the job and then its role", async () => {
+  const { jobNow, job, role, sentAfter } = await renderKeptJob([
+    [title, "Lead"],
+    [company, "Typed Company"],
+  ]);
+
+  await button("Save").click();
+
+  await expect.element(editTyped).toHaveFocus();
+  expect(sentAfter()).toEqual([
+    { operation: "editJob", id: job?.id, body: { version: 1, company: "Typed Company" } },
+    { operation: "editRole", id: role?.id, body: { version: 1, ...typedRole } },
+  ]);
+  expect(jobNow()).toMatchObject({ company: "Typed Company", roles: [{ id: role?.id, title: "Lead" }] });
+});
+
+test("the next try sends only the role when the job was stored and its role was not", async () => {
+  const { sentAfter } = await renderKeptJob([
+    [title, "Lead"],
+    [company, "Typed Company"],
+  ]);
+  await applyLibraryMock({ calls: { editRole: "failed" } });
+  await button("Save").click();
+  await expect.element(form.getByRole("alert")).toHaveTextContent("The server failed to answer. Try again.");
+  await applyLibraryMock({ calls: { editRole: "ok" } });
+
+  await button("Save").click();
+
+  await expect.element(editTyped).toHaveFocus();
+  expect(sentAfter().map(({ operation }) => operation)).toEqual(["editJob", "editRole", "editRole"]);
+});
+
+test("a server error of the role that is edited in the form of its new job stands on its field", async () => {
+  await renderKeptJob([[title, "Lead"]]);
+  await applyLibraryMock({ calls: { editRole: [{ field: "title", code: "Invalid" }] } });
+
+  await button("Save").click();
+
+  await expect.element(form.getByText(/^This text holds a character/u)).toBeVisible();
+  await expect.element(title).toHaveFocus();
+  await expect.element(title).toHaveAttribute("aria-invalid", "true");
+});
+
+test("a change elsewhere of a new job that is typed on shows both, and can be saved over", async () => {
+  const { job, role, sentAfter } = await renderKeptJob([[title, "Lead"]]);
+  const changed = { ...testJob(1, "Other Company"), id: job?.id ?? "", version: 4 };
+  const roles = [testRole(8, "Another"), { ...testRole(9, "Other title"), id: role?.id ?? "", version: 3 }];
+  await applyLibraryMock({
+    library: withJobs(labs, { ...changed, roles }),
+    calls: { editRole: "ItemChanged" },
+  });
+  await button("Save").click();
+  const saved = form.getByRole("group", { name: "Saved now", exact: true });
+  await expect.element(saved.getByText("Other Company", { exact: true })).toBeVisible();
+  await expect.element(saved.getByText("Other title", { exact: true })).toBeVisible();
+  await applyLibraryMock({ calls: { editRole: "ok" } });
+
+  await button("Save mine over it").click();
+
+  await expect.element(button("Edit Example Works")).toHaveFocus();
+  expect(sentAfter().slice(1)).toEqual([
+    { operation: "editJob", id: job?.id, body: { version: 4, company: "Example Works" } },
+    { operation: "editRole", id: role?.id, body: { version: 3, ...typedRole } },
+  ]);
+});
+
+test("the form of a new job says that it is gone when its first role was deleted elsewhere", async () => {
+  const { job } = await renderKeptJob([[title, "Lead"]]);
+  const roles = [testRole(8, "Another")];
+  await applyLibraryMock({
+    library: withJobs(labs, { ...testJob(1, "Example Works"), id: job?.id ?? "", roles }),
+    calls: { editRole: "ItemChanged" },
+  });
+
+  await button("Save").click();
+
+  await expect
+    .element(form.getByRole("alert"))
+    .toHaveTextContent(
+      "This is no longer in your library, so your text cannot be saved. Copy what you still need, then press Cancel.",
+    );
+  await expect.element(title).toHaveValue("Lead");
+  await button("Cancel").click();
+  await expect.element(workHeading).toHaveFocus();
 });

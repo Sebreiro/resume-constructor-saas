@@ -43,6 +43,8 @@ const openNewRole = async (): Promise<void> => {
   await worksHere.click();
 };
 
+const editTyped = page.getByRole("button", { name: /^Edit Typed titl/u });
+
 formCases({
   name: "an edit of a role",
   operation: "editRole",
@@ -50,6 +52,13 @@ formCases({
   open: () => button("Edit Senior engineer").click(),
   field: title,
   typed: "Typed title",
+  kept: {
+    operation: "editRole",
+    version: 2,
+    title: "Edit role",
+    edit: editTyped,
+    gone: { library: withJobs({ ...works, roles: [juniorRole] }), focus: heading("Example Works") },
+  },
   changed: {
     library: withJobs({ ...works, roles: [{ ...seniorRole, version: 4, title: "Other title" }, juniorRole] }),
     savedText: "Other title",
@@ -70,6 +79,13 @@ formCases({
   open: openNewRole,
   field: title,
   typed: "Typed title",
+  kept: {
+    operation: "editRole",
+    version: 1,
+    title: "Edit role",
+    edit: editTyped,
+    gone: { library: withJobs(works, labs), focus: heading("Example Works") },
+  },
   gone: { what: "parent", library: withJobs(labs), focus: heading("Work experience") },
 });
 

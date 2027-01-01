@@ -5,8 +5,7 @@ import { AddItem } from "./add-item";
 import { DeleteQuestion } from "./delete-question";
 import cardStyles from "./item-card.module.css";
 import { HeadedItem } from "./headed-item";
-import { JobDetails, JobForm } from "./job-form";
-import { RoleForm } from "./role-form";
+import { JobDetails } from "./job-form";
 import { RoleItem } from "./role-item";
 import { useItemOrder } from "./use-item-order";
 import type { ListedItemProps } from "./use-item-order";
@@ -21,51 +20,47 @@ export interface JobCardProps extends ListedItemProps {
 }
 
 /**
- * Gives the question before the delete of a job, which says how many roles and bullets go with it, as the page shows
- * them. A job without a bullet names its roles only.
+ * The question before the delete of a job, which says how many roles and bullets go with it, as the page shows them. A
+ * job without a bullet names its roles only.
  */
-const useJobQuestion = ({ company: name, roles }: JobResponseDto): string => {
+const JobQuestion = ({ page, job }: Omit<JobCardProps, "moves">) => {
   const { t } = useTranslation("library");
+  const deleteJob = useDeleteJob();
+  const { id, version, company: name, roles } = job;
   const bulletCount = roles.reduce((sum, { bullets }) => sum + bullets.length, 0);
   const counted = { name, roles: t("count.roles", { count: roles.length }) };
+  const question =
+    bulletCount === 0
+      ? t("delete.job", counted)
+      : t("delete.jobWithBullets", { ...counted, bullets: t("count.bullets", { count: bulletCount }) });
 
-  return bulletCount === 0
-    ? t("delete.job", counted)
-    : t("delete.jobWithBullets", { ...counted, bullets: t("count.bullets", { count: bulletCount }) });
+  return (
+    <DeleteQuestion
+      page={page}
+      part={{ spot: "delete", kind: "job", id }}
+      version={version}
+      question={question}
+      confirm={t("delete.confirmJob")}
+      remove={(shownVersion) => deleteJob({ jobId: id, params: { version: shownVersion } })}
+    />
+  );
 };
 
 /**
  * The job itself: its company and its description with its actions, or its form in their place.
  */
-const JobItem = ({ page, job, moves }: JobCardProps) => {
-  const { t } = useTranslation("library");
-  const deleteJob = useDeleteJob();
-  const question = useJobQuestion(job);
-  const item = { kind: "job", id: job.id } as const;
-
-  return (
-    <HeadedItem
-      page={page}
-      item={item}
-      level={3}
-      name={job.company}
-      details={<JobDetails job={job} />}
-      moves={moves}
-      canDelete
-      form={<JobForm page={page} part={{ ...item, spot: "edit" }} job={job} />}
-      question={
-        <DeleteQuestion
-          page={page}
-          part={{ ...item, spot: "delete" }}
-          version={job.version}
-          question={question}
-          confirm={t("delete.confirmJob")}
-          remove={(version) => deleteJob({ jobId: job.id, params: { version } })}
-        />
-      }
-    />
-  );
-};
+const JobItem = ({ page, job, moves }: JobCardProps) => (
+  <HeadedItem
+    page={page}
+    item={{ kind: "job", id: job.id }}
+    level={3}
+    name={job.company}
+    details={<JobDetails job={job} />}
+    moves={moves}
+    canDelete
+    question={<JobQuestion page={page} job={job} />}
+  />
+);
 
 /**
  * The roles of a job in the order of the user, a line above each, and after them "Add a role" or the form of a new one.
@@ -88,9 +83,7 @@ const RoleList = ({ page, job: { id: jobId, company, roles: stored } }: Omit<Job
         <RoleItem key={role.id} page={page} role={role} isOnlyRole={roles.length === 1} moves={movesOf(role)} />
       ))}
       <div className={styles["section"]}>
-        <AddItem page={page} part={addRole} text={t("role.add")} ownerName={company}>
-          <RoleForm page={page} part={addRole} />
-        </AddItem>
+        <AddItem page={page} part={addRole} text={t("role.add")} ownerName={company} />
       </div>
     </>
   );

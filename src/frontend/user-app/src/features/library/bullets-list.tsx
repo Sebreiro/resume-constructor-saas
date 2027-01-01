@@ -2,11 +2,10 @@ import { useOrderBullets } from "@/api";
 import type { RoleResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { AddItem } from "./add-item";
-import { BulletForm } from "./bullet-form";
 import { BulletItem } from "./bullet-item";
 import styles from "./bullets-list.module.css";
 import { useItemOrder } from "./use-item-order";
-import type { PagePartProps } from "./use-item-save";
+import type { PagePartProps } from "./library-page";
 
 /**
  * The props of {@link BulletsList}.
@@ -46,9 +45,7 @@ export const BulletsList = ({ page, role }: BulletsListProps) => {
           ))}
         </ul>
       )}
-      <AddItem text={t("bullet.add")} page={page} part={addBullet} ownerName={role.title}>
-        <BulletForm page={page} part={addBullet} />
-      </AddItem>
+      <AddItem text={t("bullet.add")} page={page} part={addBullet} ownerName={role.title} />
     </div>
   );
 };
