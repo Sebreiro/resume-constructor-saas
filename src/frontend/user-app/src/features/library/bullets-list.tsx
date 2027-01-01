@@ -40,18 +40,13 @@ export const BulletsList = ({ page, role }: BulletsListProps) => {
       {bullets.length === 0 ? (
         <p className={styles["empty"]}>{t("bullet.empty")}</p>
       ) : (
-        <ul className={styles["list"]}>
+        <ul className={styles["list"]} role="list">
           {bullets.map((bullet, index) => (
             <BulletItem key={bullet.id} page={page} bullet={bullet} number={index + 1} moves={movesOf(bullet)} />
           ))}
         </ul>
       )}
-      <AddItem
-        text={t("bullet.add")}
-        page={page}
-        part={addBullet}
-        ownerNameId={page.focus.idOf({ spot: "heading", kind: "role", id: role.id })}
-      >
+      <AddItem text={t("bullet.add")} page={page} part={addBullet} ownerName={role.title}>
         <BulletForm page={page} part={addBullet} />
       </AddItem>
     </div>

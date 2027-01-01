@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { applyLibraryMock, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
-
+import { setLanguage } from "@/shared/i18n";
 import {
   button,
   gapBetween,
@@ -158,6 +158,43 @@ test("the bullets stay under the form of their role", async () => {
 
   await expect.element(page.getByLabelText("Role title", { exact: true })).toHaveFocus();
   expect(bulletsNow()).toEqual(["Led a team", "Cut the cost"]);
+});
+
+test.for([
+  { language: "en", edit: "Edit Senior engineer", field: "Role title", add: "Add a bullet Senior engineer" },
+  {
+    language: "es",
+    edit: "Editar Senior engineer",
+    field: "Nombre del puesto",
+    add: "Añadir una viñeta Senior engineer",
+  },
+] as const)("Add a bullet keeps the stored title in its name under the open form: $add", async (row) => {
+  await renderBullets(first);
+  await setLanguage(row.language);
+
+  await button(row.edit).click();
+  await expect.element(button(row.add)).toBeVisible();
+  await page.getByLabelText(row.field, { exact: true }).fill("Another title");
+
+  await expect.element(button(row.add)).toBeVisible();
+});
+
+test("the disc of a bullet leaves with its text while its form is open, and the list stays a list", async () => {
+  const { container } = await renderBullets(first, second);
+  const markersNow = () =>
+    [...container.querySelectorAll("[role='group'] li")].map((item) => getComputedStyle(item).listStyleType);
+  await expect.element(button("Edit Bullet 1")).toBeVisible();
+  expect(markersNow()).toEqual(["disc", "disc"]);
+
+  await button("Edit Bullet 1").click();
+  await expect.element(page.getByRole("form", { name: "Edit bullet", exact: true })).toBeVisible();
+
+  expect(markersNow()).toEqual(["none", "disc"]);
+  expect(container.querySelector("[role='group'] ul")?.getAttribute("role")).toBe("list");
+
+  await button("Cancel").click();
+  await expect.element(button("Edit Bullet 1")).toHaveFocus();
+  expect(markersNow()).toEqual(["disc", "disc"]);
 });
 
 test("the form of a bullet is up to 560 pixels wide", async () => {

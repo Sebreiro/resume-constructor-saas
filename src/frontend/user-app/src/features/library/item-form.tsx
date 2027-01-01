@@ -40,9 +40,10 @@ interface MessagePlaceProps {
 }
 
 /**
- * The props of {@link PageButton}: its own ones, and the look and the text of a shared button.
+ * The props of {@link PageButton}: its own ones, and the look and the text of a shared button. A button whose item can
+ * lose its name on the page, because a form stands there, gets its whole name as `aria-label` in place of `itemNameId`.
  */
-export interface PageButtonProps extends Pick<ButtonProps, "variant" | "size" | "children"> {
+export interface PageButtonProps extends Pick<ButtonProps, "variant" | "size" | "children" | "aria-label"> {
   /** The library page. */
   readonly page: LibraryPage;
 

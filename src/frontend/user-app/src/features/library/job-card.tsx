@@ -70,7 +70,7 @@ const JobItem = ({ page, job, moves }: JobCardProps) => {
 /**
  * The roles of a job in the order of the user, a line above each, and after them "Add a role" or the form of a new one.
  */
-const RoleList = ({ page, job: { id: jobId, roles: stored } }: Omit<JobCardProps, "moves">) => {
+const RoleList = ({ page, job: { id: jobId, company, roles: stored } }: Omit<JobCardProps, "moves">) => {
   const { t } = useTranslation("library");
   const orderRoles = useOrderRoles();
   const addRole = { spot: "add", kind: "role", id: jobId } as const;
@@ -88,12 +88,7 @@ const RoleList = ({ page, job: { id: jobId, roles: stored } }: Omit<JobCardProps
         <RoleItem key={role.id} page={page} role={role} isOnlyRole={roles.length === 1} moves={movesOf(role)} />
       ))}
       <div className={styles["section"]}>
-        <AddItem
-          page={page}
-          part={addRole}
-          text={t("role.add")}
-          ownerNameId={page.focus.idOf({ spot: "heading", kind: "job", id: jobId })}
-        >
+        <AddItem page={page} part={addRole} text={t("role.add")} ownerName={company}>
           <RoleForm page={page} part={addRole} />
         </AddItem>
       </div>
