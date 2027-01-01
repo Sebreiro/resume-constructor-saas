@@ -44,9 +44,10 @@ interface AccountPairProps {
  * The status block of the account page, shown while the page has no session answer. While the session is not
  * known it holds one status line with the checking text. After a session request failed it holds the problem as an
  * alert, the trace id line when there is one, and the button "Try again". While the session is asked again the
- * block is marked with `aria-busy`, the status line holds the checking text and the old problem is gone; the button
- * stays and waits, 16 px under the form message. A problem that comes back is a new alert element, so it is
- * announced again. The section "Ways to sign in" builds the message of its own status block with the same hooks.
+ * block is marked with `aria-busy`, the status line holds the checking text and the old problem is gone; the trace id
+ * line stays, and the button stays and waits, 16 px under the form message. A problem that comes back is a new alert
+ * element, so it is announced again. The section "Ways to sign in" builds the message of its own status block with
+ * the same hooks.
  *
  * @param props - What the block knows of the session request, and the "Try again" action.
  * @returns The block with the form message and, after a failure, the button.

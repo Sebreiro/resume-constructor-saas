@@ -42,7 +42,7 @@ export interface GoogleNoticeProps {
  */
 export const GoogleNotice = ({ value, onRead }: GoogleNoticeProps) => {
   const [written, setWritten] = useState<GoogleResultCode>();
-  const message = useNoticeMessage(written);
+  const message = useNoticeMessage(written, "signIn");
 
   const read = useEffectEvent((raw: string) => {
     const code = readGoogleResult(raw, "signIn");

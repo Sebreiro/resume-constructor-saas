@@ -63,7 +63,8 @@ imports only that file.
     field carries the server's field errors in its outcome, and every form shows them through the hook of the error
     lines, which also holds the one rule of when a line is an alert. `screen-harness.tsx` and `screen-cases.tsx` are
     for the component tests only: the first renders a screen inside a router and a query client, the second holds
-    the cases every screen test shares, the kinds of a failed request and the check of a running request.
+    the cases every screen test shares, the kinds of a failed request and the check of a running request. The first
+    also checks that "Try again" keeps its place while its request runs.
   - A request goes on after its page was left. An answer that would move keyboard focus or the browser first asks
     whether its part is still on the page (`use-is-on-page.ts`), so it never acts on the page the user went to.
   - The parts of a page sit beside its screen: the sign-up form (`sign-up-form.tsx`), the view that tells a user to

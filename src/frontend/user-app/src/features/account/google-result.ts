@@ -30,6 +30,7 @@ export type GoogleResultPage = "signIn" | "account";
 export type GoogleResultKey =
   | "googleResult.cancelled"
   | "googleResult.failed"
+  | "googleResult.connectFailed"
   | "googleResult.emailNotVerified"
   | "googleResult.accountExists"
   | "googleResult.googleInUse"
@@ -61,7 +62,7 @@ const pageCodes = {
 
 /**
  * The text and the look of each code. Every code has an entry, so a new code fails the type check here until it has
- * a text and a look.
+ * a text and a look. A failed trip reads otherwise on the account page, see {@link connectFailedLook}.
  */
 const looks = {
   cancelled: { key: "googleResult.cancelled", kind: "notice" },
@@ -71,6 +72,12 @@ const looks = {
   "google-in-use": { key: "googleResult.googleInUse", kind: "problem" },
   connected: { key: "googleResult.connected", kind: "success" },
 } as const satisfies Readonly<Record<GoogleResultCode, GoogleResultLook>>;
+
+/**
+ * The text and the look of a failed trip on the account page: the user was signed in and asked to connect Google, so
+ * the text does not speak of a sign-in.
+ */
+const connectFailedLook: GoogleResultLook = { key: "googleResult.connectFailed", kind: "problem" };
 
 /**
  * Reads the `google` value of the address of a page as a result code of that page. The value is only compared with
@@ -87,9 +94,11 @@ export const readGoogleResult = (value: unknown, page: GoogleResultPage): Google
 };
 
 /**
- * Gives the text and the look of a result code.
+ * Gives the text and the look of a result code on a page. Only a failed trip has a text for each page.
  *
  * @param code - The result code.
+ * @param page - The page that shows the result.
  * @returns The key of the text and how it is shown.
  */
-export const googleResultLook = (code: GoogleResultCode): GoogleResultLook => looks[code];
+export const googleResultLook = (code: GoogleResultCode, page: GoogleResultPage): GoogleResultLook =>
+  code === "failed" && page === "account" ? connectFailedLook : looks[code];

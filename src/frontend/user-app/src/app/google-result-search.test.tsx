@@ -43,10 +43,15 @@ const resultTexts = {
 } as const;
 
 /**
+ * The English text of each result code on the account page, where a failed trip has a text of its own.
+ */
+const accountResultTexts = { ...resultTexts, failed: "Google could not be connected. Try again." } as const;
+
+/**
  * Every text a result code has starts with one of these words, and no other text of the pages does.
  */
 const resultTextPattern =
-  /The Google sign-in|The sign-in with Google|Google does not|An account with|Google is con|This Google account/u;
+  /The Google sign-in|The sign-in with Google|Google (does|could) not|An account with|Google is c|This Google account/u;
 
 /**
  * How long a test waits before it reads a page that should not have changed, so a text that should not be written
@@ -330,9 +335,9 @@ test.for(["failed", "google-in-use"] as const)(
     const main = await openApp(`/account?google=${code}`, "signed-in");
     const alert = googleRowOf(main).getByRole("alert");
 
-    await expect.element(alert).toHaveTextContent(resultTexts[code]);
+    await expect.element(alert).toHaveTextContent(accountResultTexts[code]);
     await expect.poll(addressNow).toBe("/account");
-    expect(alert.element().textContent).toBe(resultTexts[code]);
+    expect(alert.element().textContent).toBe(accountResultTexts[code]);
     expect(main.getByText(/Trace ID/u).elements()).toHaveLength(0);
   },
 );
@@ -372,7 +377,7 @@ test("a result that arrives while the account page is open is shown, and focus s
 
   await router.navigate({ to: "/account", search: { google: "failed" } });
 
-  await expect.element(googleRowOf(main).getByRole("alert")).toHaveTextContent(resultTexts.failed);
+  await expect.element(googleRowOf(main).getByRole("alert")).toHaveTextContent(accountResultTexts.failed);
   await expect.poll(addressNow).toBe("/account");
   await expect.element(connect).toHaveFocus();
 });

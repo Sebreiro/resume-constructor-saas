@@ -36,7 +36,7 @@ interface Verification {
   /** Whether the page waits for an answer: before the first one, and while "Try again" runs. */
   readonly isRunning: boolean;
 
-  /** The problem of the last request, as the form message shows it; absent when the last request had none. */
+  /** The problem of the last request that ended, as the form message shows it; absent when that request had none. */
   readonly problem: FormMessageProps["problem"];
 
   /** The trace id of a request the server refused for a value of the link; absent otherwise. */
@@ -77,7 +77,7 @@ const stateOf = (outcome: FormRequestOutcome<unknown>): VerifyState => {
  */
 const useVerification = (link: AddressLink): Verification => {
   const { mutateAsync } = useVerifyEmail();
-  const { send, isSending, message } = useFormRequest("verify");
+  const { send, isSending, lastProblem } = useFormRequest("verify");
   const [state, setState] = useState<VerifyState>(link === undefined ? "link-invalid" : "checking");
   const [refusedTraceId, setRefusedTraceId] = useState<string>();
   const hasStartedRef = useRef(false);
@@ -115,7 +115,7 @@ const useVerification = (link: AddressLink): Verification => {
     }
   };
 
-  return { state, isRunning: isSending || state === "checking", problem: message.problem, refusedTraceId, tryAgain };
+  return { state, isRunning: isSending || state === "checking", problem: lastProblem, refusedTraceId, tryAgain };
 };
 
 /**
@@ -123,7 +123,8 @@ const useVerification = (link: AddressLink): Verification => {
  * success text for a verified address, the text of a link that does not work as a problem, and otherwise the
  * problem of the last request, which is the shared text of its kind with the trace id line when the server sent a
  * trace id. A failed request with no problem of its own shows the failed text, with the trace id line when the
- * server refused a value of the link and sent a trace id.
+ * server refused a value of the link and sent a trace id. While "Try again" runs, the trace id line of the failure
+ * stays under the progress text, so the button under the message keeps its place.
  *
  * @param verification - The verification as the page shows it.
  * @returns The props of the form message.
@@ -132,9 +133,13 @@ const useStatusMessage = ({ state, isRunning, problem, refusedTraceId }: Verific
   const { t } = useTranslation("account");
   const problemProps = useProblemProps();
   const alertKey = problem?.alertKey ?? 0;
+  const failed =
+    refusedTraceId === undefined ? failedProblem : { ...failedProblem, traceIdLine: { traceId: refusedTraceId } };
+  const failure = problem ?? problemProps(failed, alertKey);
 
   if (isRunning) {
-    return { status: { tone: "progress", text: t("verify.checking") } };
+    const traceIdLine = state === "failed" ? failure.traceIdLine : undefined;
+    return { status: { tone: "progress", text: t("verify.checking"), traceIdLine } };
   }
   if (state === "verified") {
     return { status: { tone: "success", text: t("verify.verified") } };
@@ -142,9 +147,7 @@ const useStatusMessage = ({ state, isRunning, problem, refusedTraceId }: Verific
   if (state === "link-invalid") {
     return { problem: problemProps(linkInvalidProblem, alertKey) };
   }
-  const failed =
-    refusedTraceId === undefined ? failedProblem : { ...failedProblem, traceIdLine: { traceId: refusedTraceId } };
-  return { problem: problem ?? problemProps(failed, alertKey) };
+  return { problem: failure };
 };
 
 /**

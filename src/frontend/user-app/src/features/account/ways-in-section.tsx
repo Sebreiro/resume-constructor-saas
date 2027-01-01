@@ -40,7 +40,8 @@ interface WaysInStatusProps {
  * they are not known it holds one status line with the checking text, 16 px under the heading. After a request for
  * them failed it holds the problem as an alert, the trace id line when there is one, and the button "Try again" 16
  * px under it. While they are asked again the status line holds the checking text and the old problem is gone; the
- * button stays and waits. A problem that comes back is a new alert element, so it is announced again.
+ * trace id line and the button stay in their places, and the button waits. A problem that comes back is a new alert
+ * element, so it is announced again.
  *
  * @param props - What the block knows of the request, and the "Try again" action.
  * @returns The block with the form message and, after a failure, the button.

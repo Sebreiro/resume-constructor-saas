@@ -6,7 +6,7 @@ import { applyAccountMock, sentAccountRequests } from "@/api";
 import type { AccountCallAnswer } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases, requestTests } from "./screen-cases";
-import { renderScreen } from "./screen-harness";
+import { expectRetryStaysInPlace, renderScreen } from "./screen-harness";
 import { VerifyEmailScreen } from "./verify-email-screen";
 
 const accountId = "0b9d7e52-4a1f-4f6e-9c38-5d2a7e1b6f04";
@@ -472,7 +472,6 @@ test("'Try again' sends the same request again, and a second press sends nothing
   await expectRunningRequest({ block, button: retry, text: english.checking });
   await expect.poll(() => sentAccountRequests()).toEqual([verifyRequest, verifyRequest]);
   expect(screen.getByRole("alert").elements()).toHaveLength(0);
-  expect(document.body.textContent).not.toMatch(/Trace ID/u);
 
   await retry.click({ force: true });
   await userEvent.keyboard("{Enter}");
@@ -481,6 +480,21 @@ test("'Try again' sends the same request again, and a second press sends nothing
   await expectRunningRequest({ block, button: retry, text: english.checking });
   await expect.element(retry).toHaveFocus();
 });
+
+test.for([
+  { name: "a request that failed", answer: "failed" },
+  { name: "a refused value of the link", answer: [{ field: "accountId", code: "Invalid" }] },
+] as const)(
+  "after $name 'Try again' stays in its place while its request runs, under the trace id line",
+  async (row) => {
+    const { retry } = await openWithAnswer(row.answer);
+    await expect.element(retry).toBeVisible();
+    await applyAccountMock({ calls: { verifyEmail: "loading" } });
+
+    await expectRetryStaysInPlace(retry, english.checking);
+    expect(await arrivedRequests()).toEqual([verifyRequest, verifyRequest]);
+  },
+);
 
 test("when 'Try again' succeeds, the verified view shows and the title has focus", async () => {
   const { status, title, retry, signInLink } = await openAndTryAgain("ok");

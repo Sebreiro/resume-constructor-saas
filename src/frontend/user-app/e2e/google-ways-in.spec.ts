@@ -44,6 +44,11 @@ const lastWayIn = {
   google: { button: waysInSection.disconnectGoogle, sentence: waysInSection.googleOnly },
 } as const;
 
+/**
+ * The text of the server's refusal to remove the last way in.
+ */
+const lastWayInRefusal = "This is your only way to sign in, so it cannot be removed. Add another way first.";
+
 const wrongCredentials = "The e-mail address or the password is wrong. Check both and try again.";
 
 /**
@@ -312,6 +317,37 @@ test("with both ways, disconnecting Google leaves the password as the last way i
   expect(await sessionStateOf(page)).toBe("SignedOut");
 
   await signIn(page, address, testPassword);
+});
+
+/**
+ * Both tabs belong to one browser, so they share its session and a change in one leaves the other signed in. The
+ * first tab learns of the change only from the answer to its own next request.
+ */
+test("no row keeps a message that a change in another tab made untrue", async ({ page }) => {
+  const address = newAddress();
+  const password = wayInGroup(page, "password");
+  const google = wayInGroup(page, "google");
+  await signUpWithGoogle(page, address);
+  await addPassword(page, addedPassword);
+  await expect(password.getByRole("status")).toHaveText(waysInSection.passwordAdded);
+  const otherTab = await page.context().newPage();
+  await otherTab.goto(accountPath);
+  await wayInGroup(otherTab, "password")
+    .getByRole("button", { name: waysInSection.removePassword, exact: true })
+    .click();
+  await expectNoPassword(otherTab);
+
+  await googleButton(page, waysInSection.disconnectGoogle).click();
+
+  await expect(google.getByRole("alert")).toHaveText(lastWayInRefusal);
+  await expectNoPassword(page);
+  await expect(password.getByRole("status")).toHaveText("");
+
+  await addPassword(page, addedPassword);
+
+  await expect(password.getByRole("status")).toHaveText(waysInSection.passwordAdded);
+  await expect(googleButton(page, waysInSection.disconnectGoogle)).toHaveAttribute("aria-disabled", "false");
+  await expect(google.getByRole("alert")).toHaveCount(0);
 });
 
 test("a Google account of another account cannot be connected", async ({ page }) => {

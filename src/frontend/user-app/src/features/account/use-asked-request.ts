@@ -52,6 +52,8 @@ export const useKeptFailure = (error: Error | null, isAsking: boolean): Error | 
  * answer is not known or is asked again, and else the problem of the failed request. The problem is the shared text
  * of the request kind, with the trace id line when the server sent a trace id; an aborted request is shown as a
  * failed one, so the block never waits without a way on. Neither the title nor the detail of a problem is shown.
+ * While the request is asked again, the trace id line of the failure stays under the checking text, so the button
+ * "Try again" under the message keeps its place.
  *
  * @param asked - What the block knows of the request.
  * @param page - The page of the texts.
@@ -65,10 +67,11 @@ export const useAskedMessage = (
 ): FormMessageProps => {
   const { t } = useTranslation("account");
   const problemProps = useProblemProps();
-  const shown = failure === undefined || isAsking ? undefined : toRequestDisplayState(failure, "failed");
-  const problem = shown === undefined ? undefined : toFormProblem(shown, page);
+  const shown = failure === undefined ? undefined : toRequestDisplayState(failure, "failed");
+  const formProblem = shown === undefined ? undefined : toFormProblem(shown, page);
+  const problem = formProblem === undefined ? undefined : problemProps(formProblem, failedTimes);
 
-  return problem === undefined
-    ? { status: { tone: "progress", text: t(checkingKey) } }
-    : { problem: problemProps(problem, failedTimes) };
+  return problem === undefined || isAsking
+    ? { status: { tone: "progress", text: t(checkingKey), traceIdLine: problem?.traceIdLine } }
+    : { problem };
 };

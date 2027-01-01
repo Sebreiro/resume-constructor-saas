@@ -20,6 +20,8 @@ import { useFormRequest } from "./use-form-request";
 import type { FormRequestOutcome, ProgressKey, SuccessKey } from "./use-form-request";
 import { useGoogleTrip } from "./use-google-trip";
 import { afterNextPaint, useNoticeMessage } from "./use-notice-message";
+import { contradictsWaysIn } from "./ways-in-claims";
+import type { WayIn } from "./ways-in-claims";
 
 /**
  * What the section "Ways to sign in" gives its Password row: the message of the row and its two changes.
@@ -99,9 +101,13 @@ export interface WaysIn {
 }
 
 /**
- * What every row of the section shares: the heading that takes focus, and the mark of the one running change.
+ * What every row of the section shares: the ways in, the heading that takes focus, and the mark of the one running
+ * change.
  */
 interface SectionParts {
+  /** The ways in the rows show; nothing while the section shows no rows. */
+  readonly ways: SignInMethodsResponseDto | undefined;
+
   /** The ref of the heading of the section. */
   readonly headingRef: RefObject<HTMLHeadingElement | null>;
 
@@ -148,18 +154,21 @@ const readAgain = (queryClient: QueryClient): Promise<void> =>
  * after a change that went well, when the section fell to its failed state, and when the answer took the control
  * of the row away; after any other problem, and after a trip that ended, it stays where it was.
  *
+ * The row's message also leaves, for good, as soon as the ways in on the page say the opposite of it, whichever
+ * request brought them: a request of this row or of the other one, or "Try again". A message that is still true stays.
+ *
  * @param way - The member of the ways in that tells which control the row shows.
- * @param section - The heading of the section and the mark of its one running change.
+ * @param section - The ways in, the heading of the section and the mark of its one running change.
  * @param progressKey - The key of the text shown while the request runs; the sending text when absent.
  * @returns The request of the row, and `change` and `leave`, which start nothing while a request of a row runs.
  */
-const useWayChange = (
-  way: keyof SignInMethodsResponseDto,
-  { headingRef, isChangingRef }: SectionParts,
-  progressKey?: ProgressKey,
-) => {
+const useWayChange = (way: WayIn, { ways, headingRef, isChangingRef }: SectionParts, progressKey?: ProgressKey) => {
   const queryClient = useQueryClient();
   const request = useFormRequest("waysIn", progressKey);
+
+  if (contradictsWaysIn(request.claim, way, ways)) {
+    request.clear();
+  }
 
   const readWhenOld = async (send: () => Promise<unknown>): Promise<void> => {
     try {
@@ -221,7 +230,7 @@ const useWayChange = (
  * password" sends a call with no body. Each writes its result text when the change went well and the ways in were
  * read again. The password is passed on to the call and kept nowhere.
  *
- * @param section - The heading of the section and the mark of its one running change.
+ * @param section - The ways in, the heading of the section and the mark of its one running change.
  * @returns Whether a change of the row runs, and what the row gets.
  */
 const usePasswordWayIn = (section: SectionParts) => {
@@ -252,10 +261,11 @@ const usePasswordWayIn = (section: SectionParts) => {
  * as the development build mounts it, gives up the first wait and writes once.
  *
  * The value is only compared with the fixed codes of the account page and never rendered: every text comes from
- * the `account` translation files by the key of the code. The code `connected` is written only when the ways in
- * on the page hold a Google account, so an address alone never makes the page say that Google is connected. Every
- * value that was read, a code or not, written or not, is reported through `onRead` once, so the page removes it
- * from its address. Without a value nothing is read and nothing is reported.
+ * the `account` translation files by the key of the code. A result the ways in on the page say the opposite of is
+ * never shown, and leaves when they come to say so later. So `connected` shows only while the account has a Google
+ * account, and an address alone never makes the page say that Google is connected. Every value that was read, a code
+ * or not, shown or not, is reported through `onRead` once, so the page removes it from its address. Without a value
+ * nothing is read and nothing is reported.
  *
  * @param result - The value of the address and the callback.
  * @param ways - The ways in the rows show; nothing while the section shows no rows.
@@ -263,12 +273,16 @@ const usePasswordWayIn = (section: SectionParts) => {
  */
 const useTripResult = ({ value, onRead }: GoogleTripResult, ways: SignInMethodsResponseDto | undefined) => {
   const [written, setWritten] = useState<GoogleResultCode>();
-  const message = useNoticeMessage(written);
+  const message = useNoticeMessage(written, "account");
   const areRowsShown = ways !== undefined;
+
+  if (contradictsWaysIn(written, "hasGoogle", ways)) {
+    setWritten(undefined);
+  }
 
   const read = useEffectEvent((raw: string) => {
     const code = readGoogleResult(raw, "account");
-    if (code !== undefined && (code !== "connected" || ways?.hasGoogle === true)) {
+    if (code !== undefined) {
       setWritten(code);
     }
     onRead?.();
@@ -307,7 +321,7 @@ const useTripResult = ({ value, onRead }: GoogleTripResult, ways: SignInMethodsR
  * that starts removes what the other one left and the text of that result, and while neither action has a message
  * the row shows the result.
  *
- * @param section - The heading of the section and the mark of its one running change.
+ * @param section - The ways in, the heading of the section and the mark of its one running change.
  * @param result - The message of the result of a trip, and the function that removes it.
  * @returns Whether a request of the row runs, and what the row gets.
  */
@@ -354,6 +368,8 @@ const useGoogleWayIn = (section: SectionParts, result: ReturnType<typeof useTrip
  * `isBusy` is set, and a row starts nothing. A `401` of any of its requests gets no message of its own: the app's
  * rule for a lost session asks the session again and moves a signed-out user to the sign-in page.
  *
+ * A row's message that an answer about the ways in makes untrue leaves, in either row.
+ *
  * The section also gets the result of a trip to Google that the address of the account page holds, and shows its
  * text in the message of the Google row once the rows are on the page.
  *
@@ -367,9 +383,10 @@ export const useWaysIn = (result: GoogleTripResult = {}): WaysIn => {
   const failure = useKeptFailure(error, isFetching);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const isChangingRef = useRef(false);
-  const password = usePasswordWayIn({ headingRef, isChangingRef });
   const ways = failure === undefined ? data : undefined;
-  const google = useGoogleWayIn({ headingRef, isChangingRef }, useTripResult(result, ways));
+  const section: SectionParts = { ways, headingRef, isChangingRef };
+  const password = usePasswordWayIn(section);
+  const google = useGoogleWayIn(section, useTripResult(result, ways));
 
   const tryAgain = (): void => {
     if (isFetching) {

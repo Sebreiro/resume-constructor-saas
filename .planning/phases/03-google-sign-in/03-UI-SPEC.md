@@ -168,10 +168,11 @@ Semantic status colors, as in Phase 2, with one added use of the muted dot:
 
 The state is always said by a text; the dot repeats it and is hidden from assistive technology.
 
-Contrast: this phase adds no new pair of colors. The pairs it uses are in the table of the Phase 2 contract:
+Contrast: this phase adds one pair of colors, `--muted` on `--surface-2` (`#eaedf1`) 5.67, the label of a button that
+waits or is unavailable (changed after the screen review). The other pairs are in the table of the Phase 2 contract:
 `--muted` on `--bg` 6.16 (the word "or", a row name, the sentence under an unavailable button); `--on-chip` on
-`--chip` and on `--chip-hover` 10.59 and 9.69 (the tonal buttons); `--text` on `--line-strong` 9.17 (a button that
-waits or is unavailable); `--on-blue` on `--blue` 5.90. The known limit of the input border (1.60:1) carries over.
+`--chip` and on `--chip-hover` 10.59 and 9.69 (the tonal buttons); `--on-blue` on `--blue` 5.90. The known limit of
+the input border (1.60:1) carries over.
 
 ---
 
@@ -313,7 +314,7 @@ Google is your only way to sign in. Add a password ...    13/400 --muted, 8px un
 | Password, not set | State value row 97; 16 px under it the add-password form: one password field with the label "New password" (row 10), the hint (row 11) and "Show password" (row 19), then "Add a password" (row 101) as the `PrimaryButton`, 24 px under the field's last line. The form is at most 400 px wide | CONTEXT, default |
 | Google, connected | State value row 98; the tonal button "Disconnect Google" (row 103) | CONTEXT |
 | Google, not connected | State value row 99; the tonal button "Connect Google" (row 102) | CONTEXT |
-| The last way in | When the account has one way in, its remove button is shown as unavailable: `aria-disabled="true"`, the existing disabled look of `Button` (`--line-strong` background, `--text`, `not-allowed` cursor). 8 px under it one sentence in label style says why and what to do first (row 104 or 105), and the button is described by it (`aria-describedby`). A press sends nothing. The button stays in the tab order, so the sentence is read when focus reaches it | CONTEXT, default |
+| The last way in | When the account has one way in, its remove button is shown as unavailable: `aria-disabled="true"`, the disabled look of `Button` (`--surface-2` background, `--muted`, `not-allowed` cursor). 8 px under it one sentence in label style says why and what to do first (row 104 or 105), and the button is described by it (`aria-describedby`). A press sends nothing. The button stays in the tab order, so the sentence is read when focus reaches it | CONTEXT, default |
 | Row message | One form message per row, 16 px under the row's control, or under the sentence of an unavailable button. It is a part of the row, not of the form: it stays on the page when the row's control changes, so the result of a change is written into the `status` element that was there before | P2, default |
 | Section, checking | While the first answer about the ways in is not there: 16 px under the heading, one `status` line with the muted dot and row 106. No row, no skeleton | default |
 | Section, request failed | 16 px under the heading: the red dot, the shared text of the kind as an `alert`, the trace id line, and "Try again" (`PrimaryButton`) 16 px under it. No row | P2, default |
@@ -359,7 +360,7 @@ The callback always sends the browser to a page of the app, and a refusal or a f
 | Meaning of the code | Lands on | Text | Shown as |
 |---------------------|----------|------|----------|
 | The visitor cancelled at the provider | `/sign-in` or `/account` | Row 83 | The muted dot, in the `status` element |
-| The sign-in failed (the provider, the state check, an old flow) | `/sign-in` or `/account` | Row 84 | The red dot, an `alert` |
+| The sign-in failed (the provider, the state check, an old flow) | `/sign-in` or `/account` | Row 84 on `/sign-in`, row 113 on `/account` | The red dot, an `alert` |
 | Google does not say the address is verified | `/sign-in` | Row 85 | The red dot, an `alert` |
 | An account with that address exists and is not linked to this Google account: it has no Google link, or it is linked to another Google account with the same address | `/sign-in` | Row 86 | The red dot, an `alert` |
 | The Google account is linked to another account | `/account` | Row 87 | The red dot, an `alert` |
@@ -385,9 +386,9 @@ The callback always sends the browser to a page of the app, and a refusal or a f
   connected. When it says otherwise, nothing is written.
 - **How long it stays.** The page notice of `/sign-in` stays until the page is left; nothing on the page removes
   it: the form moves down once, when the notice is written, and never after. The text in the Google row leaves
-  when that row starts a new request.
-- **No trace id line.** The callback answers with a redirect, so no trace id reaches the app. Row 84 is a text of
-  its own, not the request text `failed` of Phase 1.
+  when that row starts a new request, and when an answer about the ways in makes it untrue (see "A row's message").
+- **No trace id line.** The callback answers with a redirect, so no trace id reaches the app. Rows 84 and 113
+  are texts of their own, not the request text `failed` of Phase 1.
 - **A visitor on `/account`.** When the guard moves a visitor from `/account` to `/sign-in`, the value is dropped
   and no text is shown.
 - **A signed-in user on `/sign-in`.** The guard moves on, to the return address when it is a page of the app and
@@ -431,7 +432,7 @@ The callback always sends the browser to a page of the app, and a refusal or a f
 | A failed request | The four kinds show their Phase 1 texts in the row's message, with the trace id line when the server sent one. The button works again and is the retry; the password stays in the field | P1, P2 |
 | Field errors of the server | Shown on the password field with the texts of the browser's checks; a number in a text is the server's value. An error for a field the form does not have shows the `failed` text with the trace id line | P2, review |
 | This browser stays signed in | The server issues the session cookie again after a change (CONTEXT), so the header and the page do not change. A `401` without a known code follows the session rule of Phase 2: the session is asked again, and a signed-out answer sends the user to `/sign-in`, with no message | CONTEXT, P2 |
-| A row's message | Leaves when that row starts a new request, and when the page is left. A request of the other row does not remove it, so nothing above a pressed button moves | default |
+| A row's message | Leaves when that row starts a new request, and when the page is left. It also leaves, in either row, when an answer about the ways in makes it untrue: a row never says the opposite of a state value (added after the screen review). Untrue are: row 107 and row 111 when no password is set; row 108 when one is set; row 109 and row 113 when Google is connected; row 88 and row 112 when it is not; row 110 when the way in of the row is no longer the only one. This holds for the message of the request that just ended too: when the answer read after a refusal says the opposite of it, the rows alone are shown. A message that left does not come back. Every other message stays: a request of the other row by itself removes nothing, so nothing above a button moves when it is pressed | default, screen review |
 
 ### Focus
 
@@ -480,6 +481,8 @@ Stated openly, so nothing is changed by accident. Everything else of `02-UI-SPEC
 | The password field sets no guard for a shown password | A password shown as text carries `autoCapitalize="none"`, `autoCorrect="off"` and `spellCheck={false}`. The part is shared, so the fields of Phase 2 gain them too | Review, fix 4 |
 | The muted dot means "a request runs" or "the page checks something" | Also a notice that is neither good nor bad: a cancelled Google sign-in. The notice uses the existing muted tone of `FormMessage`: the tone `progress` of its `status` element, the one of its two tones (`progress`, `success`) that draws the muted dot. If the plan renames or adds a tone, it is a change to the shared part, not a new part | The cancel is the visitor's own choice, not a problem |
 | `Button` sets no rule for the wrapping of its label; the modules of the screens set `white-space: nowrap` on their own classes | Every button label of this phase stays on one line by CSS. The plan may put `white-space: nowrap` into `Button` itself and drop it from the modules; that is a change to the shared part, and the buttons of Phases 1 and 2 follow it | Review, fix 5 |
+| While "Try again" runs, the old problem text and its trace id line are gone | The problem text is gone; the trace id line stays under the checking text until the answer. This holds for every block that shows "Try again" under a problem: the consent page, the account page and its section, and `/verify-email` | Screen review: the button moved up by the height of the line when it was pressed, and back when the request failed again |
+| A button that waits or is disabled has a `--line-strong` background and `--text` | `--surface-2` and `--muted`, and the `outlined` variant a `--line` border. It is a change to the shared part, so the buttons of Phases 1 and 2 and the waiting look follow it | Screen review: beside a working tonal button the old look was the heavier of the two, and the two labels had almost the same color |
 | Focus goes to the title when the control that had it leaves | On `/account` it goes to the heading of the section after a change of the ways in | The heading is the nearest name of what changed |
 | "No screen says whether an address has an account" | Rows 86 and 87 say that an account exists, to a person for whom Google states that the address is verified, or who is signed in and has just signed in to that Google account. Every other text keeps the rule | The linking rule (CONTEXT) |
 
@@ -497,7 +500,7 @@ that read the same may share one key. Row numbers continue those of the Phase 2 
 | Primary CTA | "Continue with Google" / "Continuar con Google" is the action of the phase, on `/sign-in` and `/sign-up`. The filled buttons: "Create account" / "Crear cuenta" on the consent page, "Add a password" / "Añadir una contraseña" on the account page |
 | Empty state heading | Not applicable: this phase shows no list. The nearest cases are a row with nothing in it, "Not set" / "No configurada" and "Not connected" / "No conectado", each with the action that fills it |
 | Empty state body | The consent page with no pending sign-up: "There is no Google sign-up to finish here: it was already finished, or it waited too long. Start again from the sign-up page." / "Aquí no hay ningún registro con Google por terminar: ya se terminó o esperó demasiado tiempo. Empieza de nuevo desde la página de registro.", with the link "Back to sign up" / "Volver al registro" |
-| Error state | Each a problem and a way out: five results of a trip to Google (rows 83 to 87), three problem texts of the account page (rows 110 to 112), the ended text of the consent page (row 92), the texts of Phase 2 that come back (rows 6, 14 to 18, 23) and the four request texts of Phase 1 |
+| Error state | Each a problem and a way out: six results of a trip to Google (rows 83 to 87 and 113), three problem texts of the account page (rows 110 to 112), the ended text of the consent page (row 92), the texts of Phase 2 that come back (rows 6, 14 to 18, 23) and the four request texts of Phase 1 |
 | Destructive confirmation | None. "Remove password" and "Disconnect Google" ask no confirmation: a way in can be added again (CONTEXT). The last way in cannot be removed: its button is unavailable and a sentence says why (rows 104, 105), and the server refuses it anyway (row 110) |
 
 ### New texts
@@ -537,6 +540,7 @@ that read the same may share one key. Row numbers continue those of the Phase 2 
 | 110 | Account problem: the last way in cannot be removed | This is your only way to sign in, so it cannot be removed. Add another way first. | Esta es tu única forma de iniciar sesión, así que no se puede quitar. Añade otra forma primero. |
 | 111 | Account problem: the account already has a password | This account already has a password, so no new one was saved. To change it, sign out and ask for a new one on the sign-in page. | Esta cuenta ya tiene una contraseña, así que no se guardó ninguna nueva. Para cambiarla, cierra sesión y pide una nueva en la página de inicio de sesión. |
 | 112 | Account problem: a Google account is already connected to this account | A Google account is already connected to this account. Disconnect it first to connect another one. | Ya hay una cuenta de Google conectada a esta cuenta. Desconéctala primero para conectar otra. |
+| 113 | Account result: connecting Google failed (added after the screen review) | Google could not be connected. Try again. | No se pudo conectar Google. Vuelve a intentarlo. |
 
 ### Changed texts
 
@@ -560,17 +564,20 @@ address" (row 8, the term of the address on the consent page), "Password" (row 9
 
 Rules for the texts:
 
-- **Counts.** 33 new rows (80 to 112) and 4 changed rows (54, 71, 75, 77): 37 texts, each in two languages.
+- **Counts.** 34 new rows (80 to 113) and 4 changed rows (54, 71, 75, 77): 38 texts, each in two languages.
 - **Placeholders.** No new text holds a placeholder or a link mark. Rows 11, 15 and 16 keep `{{min}}` and
   `{{max}}`, and row 21 keeps its two link marks.
 - **Which answer shows which text.** The meanings are fixed, the names of the codes are the plan's choice. The
-  six results of the callback: rows 83 to 88, by the table in "The result of a trip to Google". The new problem
+  six results of the callback: rows 83 to 88 and, for a failed connect, row 113, by the table in "The result of a trip to Google". The new problem
   codes: the last way in cannot be removed (row 110), a password is already set (row 111), a Google account is
   already connected (row 112), the pending Google sign-up is missing or too old (the ended state with row 92).
   Every other problem code, and a refused request with no code, is the Phase 1 text `failed`, with the trace id
   line when the server sent one.
 - **Trace id line.** It is shown under the four request texts only, and always when the server sent a trace id
-  (review, fix 2). It is never shown under a known problem text or under a result of the callback.
+  (review, fix 2). One case is added after the screen review: while "Try again" runs, the line stays under the
+  checking text, so the button does not move by the height of the line. Known limit: where the problem text takes
+  more lines than the checking text, as the offline text does in a narrow window, the button still moves by the
+  difference. It is never shown under a known problem text or under a result of the callback.
 - **Who has an account.** Rows 86 and 87 are the two texts that say an account exists, and only to a person
   Google vouches for. Row 35 of Phase 2 stays one text for a wrong address, a wrong password and an account that
   has only a Google link.

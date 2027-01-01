@@ -7,7 +7,9 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import type { ReactElement } from "react";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
+import { page } from "vitest/browser";
+import type { Locator } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { LeaveForProviderContext } from "@/api";
 import type { LeaveForProvider } from "@/api";
@@ -95,4 +97,29 @@ export const renderScreenOfTrip = async (element: ReactElement, options: RenderS
   );
 
   return { ...rendered, leave };
+};
+
+/**
+ * For component tests only. Presses "Try again" under a failed request that has a trace id line, with a next request
+ * that stays open, and expects that the button does not move: while the request runs the status element holds the
+ * checking text, the old problem is gone, and the trace id line is still between the two, outside the status element.
+ *
+ * @param retry - The button "Try again", on the page with the failure above it.
+ * @param checking - The text of the status element while the request runs.
+ * @returns A promise that settles when the button was pressed and the page was read.
+ */
+export const expectRetryStaysInPlace = async (retry: Locator, checking: string): Promise<void> => {
+  const topOfRetry = (): number => retry.element().getBoundingClientRect().top;
+  const traceLine = page.getByText(/Trace ID:/u);
+  await expect.element(traceLine).toBeVisible();
+  const atRest = { top: topOfRetry(), traceText: traceLine.element().textContent };
+
+  await retry.click();
+
+  const status = page.getByRole("status").filter({ hasText: checking });
+  await expect.element(status).toBeVisible();
+  await expect.element(retry).toHaveAttribute("aria-disabled", "true");
+  expect(page.getByRole("alert").elements()).toHaveLength(0);
+  expect({ top: topOfRetry(), traceText: traceLine.element().textContent }).toEqual(atRest);
+  expect(status.element().contains(traceLine.element())).toBe(false);
 };

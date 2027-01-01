@@ -12,7 +12,7 @@ import { setLanguage } from "@/shared/i18n";
 import { documentVersions } from "@/shared/legal";
 import { GoogleSignUpScreen } from "./google-sign-up-screen";
 import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases, requestTests } from "./screen-cases";
-import { renderScreen } from "./screen-harness";
+import { expectRetryStaysInPlace, renderScreen } from "./screen-harness";
 
 const pagePath = "/sign-up/google";
 
@@ -379,13 +379,12 @@ test("'Try again' is 16 px under the message of the failed request and keeps its
 });
 
 test("'Try again' asks again: the block is busy, the button waits, and a second press asks nothing", async () => {
-  const { screen, retry, blockElement, everyText, askedSincePress } = await openAndTryAgain("loading");
+  const { screen, retry, blockElement, askedSincePress } = await openAndTryAgain("loading");
   const block = page.elementLocator(blockElement() ?? screen.container);
 
   await expectRunningRequest({ block, button: retry, text: english.checking });
   await expect.poll(askedSincePress).toBe(1);
   expect(screen.getByRole("alert").elements()).toHaveLength(0);
-  expect(everyText()).not.toMatch(/Trace ID/u);
 
   await retry.click({ force: true });
   await userEvent.keyboard("{Enter}");
@@ -394,6 +393,14 @@ test("'Try again' asks again: the block is busy, the button waits, and a second 
   expect(askedSincePress()).toBe(1);
   await expectRunningRequest({ block, button: retry, text: english.checking });
   await expect.element(retry).toHaveFocus();
+});
+
+test("'Try again' stays in its place while the page asks again: the trace id line stays above it", async () => {
+  const { retry } = await openPage({ pendingSignUp: "failed" });
+  await expect.element(retry).toBeVisible();
+  await applyAccountMock({ pendingSignUp: "loading" });
+
+  await expectRetryStaysInPlace(retry, english.checking);
 });
 
 test("when 'Try again' finds a pending sign-up, the form shows and the title has focus", async () => {

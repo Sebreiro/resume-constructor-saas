@@ -85,6 +85,7 @@
   "googleResult": {
     "cancelled": "The Google sign-in was cancelled. Nothing was changed.",
     "failed": "The sign-in with Google did not work. Try again.",
+    "connectFailed": "Google could not be connected. Try again.",
     "emailNotVerified": "Google does not confirm the e-mail address of this Google account, so it cannot be used here. Verify the address at Google, or use an e-mail address and a password.",
     "accountExists": "An account with the e-mail address of this Google account already exists, and this Google account is not connected to it. Sign in with your password, or reset it, and then connect Google on the account page.",
     "googleInUse": "This Google account is already connected to another Resume Constructor account. Disconnect it there first, or choose another Google account.",

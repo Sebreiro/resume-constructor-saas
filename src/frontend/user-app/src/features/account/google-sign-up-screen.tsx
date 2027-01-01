@@ -12,7 +12,7 @@ import { ConsentLabel } from "./consent-label";
 import { checkConsent } from "./field-checks";
 import styles from "./google-sign-up-screen.module.css";
 import { TryAgainButton } from "./try-again-button";
-import { useAskedMessage } from "./use-asked-request";
+import { useAskedMessage, useKeptFailure } from "./use-asked-request";
 import { useErrorLines } from "./use-error-lines";
 import { useFormRequest } from "./use-form-request";
 import { useIsOnPage } from "./use-is-on-page";
@@ -37,8 +37,8 @@ interface PendingSignUp {
   /** Whether a request for the pending sign-up runs. */
   readonly isAsking: boolean;
 
-  /** The error the last request ended with; `null` while a request runs and after an answer. */
-  readonly error: Error | null;
+  /** The error the last request ended with, kept while it is asked again; `undefined` after an answer. */
+  readonly failure: Error | undefined;
 
   /** How many requests have failed so far: the alert key of the problem. */
   readonly failedTimes: number;
@@ -95,6 +95,7 @@ const viewOf = (state: "Pending" | "None" | undefined, hasEnded: boolean, hasFai
  */
 const usePendingSignUp = (): PendingSignUp => {
   const { data, error, errorUpdateCount, isFetching, refetch } = useQuery(googlePendingSignUpQueryOptions());
+  const failure = useKeptFailure(error, isFetching);
   const [hasEnded, setHasEnded] = useState(false);
   const isOnPage = useIsOnPage();
 
@@ -115,7 +116,7 @@ const usePendingSignUp = (): PendingSignUp => {
     view: viewOf(data?.state, hasEnded, errorUpdateCount > 0),
     email: data?.email,
     isAsking: isFetching,
-    error,
+    failure,
     failedTimes: errorUpdateCount,
     askAgain,
     end,
@@ -130,10 +131,9 @@ const usePendingSignUp = (): PendingSignUp => {
  * @param pending - The pending sign-up as the page shows it.
  * @returns The props of the form message.
  */
-const useStatusMessage = ({ view, isAsking, error, failedTimes }: PendingSignUp): FormMessageProps => {
+const useStatusMessage = ({ view, isAsking, failure, failedTimes }: PendingSignUp): FormMessageProps => {
   const { t } = useTranslation("account");
-  const asked = { failure: error ?? undefined, failedTimes, isAsking };
-  const message = useAskedMessage(asked, "googleSignUp", "googleSignUp.checking");
+  const message = useAskedMessage({ failure, failedTimes, isAsking }, "googleSignUp", "googleSignUp.checking");
 
   return view === "ended" && !isAsking
     ? { problem: { text: t("googleSignUp.ended"), alertKey: failedTimes } }
@@ -145,9 +145,9 @@ const useStatusMessage = ({ view, isAsking, error, failedTimes }: PendingSignUp)
  * pending sign-up it holds one status line with the checking text. When no sign-up is pending it holds the ended
  * text as an alert, which is added after the answer and so is never part of the first paint. After a failed request
  * it holds the problem as an alert, the trace id line when there is one, and "Try again" 16 px under them; while
- * the page asks again the block is marked with `aria-busy`, the status line holds the checking text and the button
- * waits. A problem that comes back is a new alert element, so it is announced again. The block is at most 560 px
- * wide and its texts wrap.
+ * the page asks again the block is marked with `aria-busy`, the status line holds the checking text with the trace id
+ * line still under it, and the button waits in its place. A problem that comes back is a new alert element, so it is
+ * announced again. The block is at most 560 px wide and its texts wrap.
  *
  * @param props - The pending sign-up as the page shows it.
  * @returns The block with the form message and, after a failure, the button.
