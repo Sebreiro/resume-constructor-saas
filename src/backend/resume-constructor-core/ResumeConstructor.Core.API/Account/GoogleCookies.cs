@@ -117,11 +117,22 @@ internal sealed class GoogleCookies
     internal GoogleFlowState? TakeFlow(HttpContext httpContext)
     {
         string? value = httpContext.Request.Cookies[key: FlowCookieName];
-        httpContext.Response.Cookies.Delete(key: FlowCookieName, options: OptionsOf(httpContext: httpContext));
+        DeleteFlow(httpContext: httpContext);
         GoogleFlowState? flow = Read<GoogleFlowState>(value: value, protector: _flowProtector);
         return flow is not null && IsYoungerThan(issuedAt: flow.IssuedAt, lifetime: _flowOptions.Value.FlowLifetime)
                 ? flow
                 : null;
+    }
+
+    /// <summary>
+    /// Deletes the flow cookie on the answer of a request, with the path it was set with, whatever the request
+    /// carries, and reads nothing. A request that is refused before its flow cookie is taken ends its sign-in
+    /// with it.
+    /// </summary>
+    /// <param name="httpContext">The request whose answer deletes the cookie.</param>
+    internal void DeleteFlow(HttpContext httpContext)
+    {
+        httpContext.Response.Cookies.Delete(key: FlowCookieName, options: OptionsOf(httpContext: httpContext));
     }
 
     /// <summary>

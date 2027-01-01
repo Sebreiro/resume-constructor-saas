@@ -9,7 +9,7 @@ The application layer: the use cases of the product. A use case is a class that 
 | Folder | What it holds |
 |--------|---------------|
 | `ServiceStatus/` | `ServiceStatusService`, which tells whether the service can read its database |
-| `Account/` | The use cases of the account, one class per port: `SignUpService`, `EmailVerificationService`, `SignInService`, `SessionService` and `PasswordResetService`. With them the rules of the values of an account request (`AccountRules`), the settings of those rules and of the document versions (`AccountOptions`, `DocumentOptions`, each with its validator), and `AccountMailRequest`, through which a use case queues an e-mail a user asks for |
+| `Account/` | The use cases of the account, one class per port: `SignUpService`, `EmailVerificationService`, `SignInService`, `SessionService`, `PasswordResetService` and `GoogleSignInService`. With them the rules of the values of an account request (`AccountRules`), the settings of those rules and of the document versions (`AccountOptions`, `DocumentOptions`, each with its validator), and `AccountMailRequest`, through which a use case queues an e-mail a user asks for |
 | `Mail/` | What turns a row of the e-mail queue into a sent e-mail: the settings of the sender and of the public address of the app, the texts of the e-mails, the builder of their links, the composer of an e-mail, the sender that runs one pass over the queue, the delay between two tries of a failed e-mail, the signal by which a use case tells the worker of a queued e-mail, and the hosted worker that runs a pass after each wait on the signal |
 
 The use cases of the account answer what happened and nothing more. They make no session and end none: the HTTP
@@ -39,6 +39,19 @@ password and no token reaches a log through them.
 - `PasswordResetService` takes the request for the reset e-mail, which every account gets, verified or not, and
   sets a new password with the token of a reset link. It checks the rules of the password first, so a password
   that breaks one does not spend the link.
+- `GoogleSignInService` starts and finishes a sign-in with Google through the identity port of
+  `Integration.Abstractions`, and names no provider. `StartAsync` asks the port for the address the browser is
+  sent to, with the state, the nonce and the PKCE verifier the caller keeps for that browser. `CompleteAsync`
+  redeems the code the browser came back with and applies the
+  [linking rule](../../../docs/code-architecture.md#the-linking-rule), which reads from top to bottom in that
+  one method. An account that stores a link to the subject of the Google account is the account of the
+  sign-in: it is found by the subject, never by an e-mail address, and it is opened whatever Google says about
+  the address, but never while its own address is not verified. Without a link, an address that Google does not
+  call verified makes nothing, an account whose address is verified and equals the address of Google is neither
+  opened nor linked, and anything else starts a sign-up. The use case only reports that: it makes no account
+  and links nothing. It neither asks nor changes the lockout after wrong passwords, which belongs to the
+  password, and it takes the security stamp of the account from the sign-in port for the session the HTTP layer
+  makes.
 
 A request for an e-mail ends alike for an address with an account and for one without, and an account gets an
 e-mail of one kind at most once in `Account:MailInterval`.
