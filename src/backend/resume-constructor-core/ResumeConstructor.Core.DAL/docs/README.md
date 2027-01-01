@@ -189,6 +189,12 @@ hosted services and of health checks.
   the taken number is the usual sign. Each beaten try but the last writes one log line, and the error of the last one
   reaches the caller. Every other failure of a save reaches the caller at the first try, without that line. An account
   that is gone ends the call without an answer, also when it was deleted during the call.
+- EF Core writes a line at `Error` for every save and every command that fails (events 10000 and 20102), before the code
+  around it can decide. A beaten save is then made again and stored, so these lines would report an error that is none.
+  `DatabaseProvider.Configure` lowers both to `Debug`, for every context. A failure that stays is thrown on, and the
+  exception handler of the host or the worker that catches it writes the line with the exception. The one class that
+  keeps an error of the database for itself is `DatabaseStatusReader`: its answer says only that the database is not
+  ready, so the reason is found at `Debug`. `LibrarySecretLogTests` in the integration tests prove both halves.
 - Time has one convention: every `DateTimeOffset` of the model is stored as its UTC ticks, in a whole-number
   column, by `UtcTicksConverter`. The convention is set once, in `ResumeDbContext`, for every property of that
   type, so the database compares and orders moments, and no mapping sets a conversion of its own for a time.

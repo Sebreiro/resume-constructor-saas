@@ -15,8 +15,8 @@ internal static class DatabaseProvider
     /// Points the context options at the database file. The connection string is built from the path by the
     /// engine's own builder, so no character of the path is read as a connection setting. EF Core writes a line at
     /// <c>Error</c> for every save and every command that fails, before the code around it can decide: a save that
-    /// another one beat is made again and is then stored. Those two lines are written at <c>Debug</c> here. Nothing is
-    /// lost: an error that nobody handles is thrown on, and the one who catches it at the end writes it.
+    /// another one beat is made again and is then stored. Those two lines are written at <c>Debug</c> here. An error
+    /// that stays is thrown on, and the one who catches it at the end writes it.
     /// </summary>
     /// <param name="builder">The options builder of the context.</param>
     /// <param name="file">The database file to open.</param>

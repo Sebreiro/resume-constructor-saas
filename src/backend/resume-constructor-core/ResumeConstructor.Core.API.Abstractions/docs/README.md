@@ -60,13 +60,22 @@ The folder `Library/` holds the types of the library routes:
 | `ApiRoutes.LibraryJob` | `PUT /api/library/jobs/{jobId}` | `editJob` | `EditJobRequestDto` and `JobResponseDto` |
 | `ApiRoutes.LibraryJob` | `DELETE /api/library/jobs/{jobId}` | `deleteJob` | The query value `version`; no body |
 | `ApiRoutes.LibraryJobsOrder` | `PUT /api/library/jobs/order` | `orderJobs` | `OrderRequestDto` |
+| `ApiRoutes.LibraryJobRoles` | `POST /api/library/jobs/{jobId}/roles` | `addRole` | `RoleRequestDto` and `RoleResponseDto` |
+| `ApiRoutes.LibraryRole` | `PUT /api/library/roles/{roleId}` | `editRole` | `EditRoleRequestDto` and `RoleResponseDto` |
+| `ApiRoutes.LibraryRole` | `DELETE /api/library/roles/{roleId}` | `deleteRole` | The query value `version`; no body |
+| `ApiRoutes.LibraryJobRolesOrder` | `PUT /api/library/jobs/{jobId}/roles/order` | `orderRoles` | `OrderRequestDto` |
+| `ApiRoutes.LibraryRoleBullets` | `POST /api/library/roles/{roleId}/bullets` | `addBullet` | `AddBulletRequestDto` with `TextRunRequestDto`, and `BulletResponseDto` |
+| `ApiRoutes.LibraryBullet` | `PUT /api/library/bullets/{bulletId}` | `editBullet` | `EditBulletRequestDto` with `TextRunRequestDto`, and `BulletResponseDto` |
+| `ApiRoutes.LibraryBullet` | `DELETE /api/library/bullets/{bulletId}` | `deleteBullet` | The query value `version`; no body |
+| `ApiRoutes.LibraryRoleBulletsOrder` | `PUT /api/library/roles/{roleId}/bullets/order` | `orderBullets` | `OrderRequestDto` |
 
 Every stored item has an `id`, which never changes, and a `version`, which the next change of the item names; the
 profile has a version only, because an account has one. A list is in the order its user gave it. The text of a bullet
 is a list of runs, each with its marks: `text` is plain and holds no markup. A request that names no stored item
-carries the `libraryId` of the answer it was made from. A text that a rule requires, such as `fullName`, `value`,
-`company`, `title` or `start`, is not in the required list of its request, so a body without it is answered with a
-field error and not with a `400` without a code. `OrderRequestDto` is the one request of every order: the ids of the
+carries the `libraryId` of the answer it was made from. A value that a rule requires, such as `fullName`, `value`,
+`company`, `title`, `start` or `runs`, is not in the required list of its request, so a body without it is answered
+with a field error and not with a `400` without a code. A `TextRunRequestDto` is made by the editor and not typed, so
+its `text` and `bold` are required. `OrderRequestDto` is the one request of every order: the ids of the
 whole list.
 [Library routes](../../ResumeConstructor.Core.API/docs/README.md#library-routes) in the API project's document states
 what each route answers.

@@ -564,11 +564,34 @@ route reaches its use case through a port of `Application.Abstractions`.
 | `PUT /api/library/jobs/{jobId}` | `editJob` | `200` with the stored job, its roles and their bullets, which an edit leaves as they are; `400` `ValidationFailed` with field errors on `company` and `description`; the rest as `editContact` |
 | `DELETE /api/library/jobs/{jobId}?version=` | `deleteJob` | `204`; the roles of the job and their bullets go with it; the rest as `deleteContact` |
 | `PUT /api/library/jobs/order` | `orderJobs` | as `orderContacts` |
+| `POST /api/library/jobs/{jobId}/roles` | `addRole` | `200` with the stored role, which stands last and has no bullet; `400` `ValidationFailed` with field errors on `title`, `start`, `end` and `location`; `401` `NotSignedIn`; `404` `NotFound` for a job that is not in the library; `409` `ListFull` or `LibraryFull`; `429` `RateLimited` |
+| `PUT /api/library/roles/{roleId}` | `editRole` | `200` with the stored role and its bullets, which an edit leaves as they are; `400` `ValidationFailed` with the field errors of `addRole`; the rest as `editContact` |
+| `DELETE /api/library/roles/{roleId}?version=` | `deleteRole` | `204`; the bullets of the role go with it; `409` `LastRole` for the only role of its job, which stays; the rest as `deleteContact` |
+| `PUT /api/library/jobs/{jobId}/roles/order` | `orderRoles` | as `orderContacts`, and `404` `NotFound` for a job that is not in the library |
+| `POST /api/library/roles/{roleId}/bullets` | `addBullet` | `200` with the stored bullet, which stands last; `400` `ValidationFailed` with a field error on `runs` or `runs.link`; `404` `NotFound` for a role that is not in the library; the rest as `addRole` |
+| `PUT /api/library/bullets/{bulletId}` | `editBullet` | `200` with the stored bullet; `400` `ValidationFailed` with the field errors of `addBullet`; the rest as `editContact` |
+| `DELETE /api/library/bullets/{bulletId}?version=` | `deleteBullet` | as `deleteContact` |
+| `PUT /api/library/roles/{roleId}/bullets/order` | `orderBullets` | as `orderContacts`, and `404` `NotFound` for a role that is not in the library |
 
 **An item in a request.** An edit sends every own value of the item and the `version` the user saw. Values that the
 item already has answer `200` with the same version, and nothing is stored. A deletion carries the version in the query
 of its address. An order carries none: it names every item of the list once, and the order the list already has is a
 success that stores nothing. An id in the address that is no id is an unknown path, so it answers `404` without a code.
+
+**A role** is added under its job and is edited and deleted under its own id. An edit that leaves out `end` makes the
+role the one the person still holds. A start and an end are `YYYY-MM` or `YYYY`, from 1900 to 2100, and are answered as
+they were sent.
+
+**The text of a bullet** is a list of runs. The answer holds the stored form, which can differ from what was sent:
+neighbours with the same marks are one run, an empty run is gone, and every stretch of white space, a line break too,
+is one blank. The signs themselves come back as they were typed, because no part of the text is read as markup. The
+limits count the stored form: a field error `TooLong` on `runs` names the limit that was passed, 2000 characters, 80
+runs or 4000 characters together with the addresses. The greatest bullet fits into the
+[limit of a body](#request-protection). A run that is `null` has the field error `Invalid` on `runs`, and a run without
+`text` or `bold` cannot be read.
+
+**A link of a bullet** is an address that starts with `https://`, `http://` or `mailto:`, and a mail address names one
+person. Everything else has the field error `Invalid` on `runs.link`.
 
 **A link of a contact** is the address of a web page: it starts with `https://` or `http://`. Everything else, such as
 `javascript:`, `data:` and `mailto:`, is refused with the field error `Invalid` on `value`.
@@ -586,8 +609,8 @@ added to that group and has it. The read stands outside and has no limit.
 1. The [request header](#request-protection): `400` `RequestHeaderMissing`. A `GET` needs none.
 2. The session: `401` `NotSignedIn`.
 3. A body that can be read as the JSON of the route: `400` without a code, or `415` for another media type. A body
-   without `libraryId`, a job without a `role`, a contact with a `type` the contract does not name, a number in place
-   of a text and half of a surrogate pair end here.
+   without `libraryId`, a job without a `role`, a contact with a `type` the contract does not name, a run without
+   `text` or `bold`, a number in place of a text and half of a surrogate pair end here.
 4. The limit: `429` `RateLimited`.
 5. The rules of the values: `400` `ValidationFailed` with every broken rule. A name that is missing ends here, as a
    blank one does, and so does an order that names an id twice, none, or more than 200.
@@ -595,7 +618,7 @@ added to that group and has it. The read stands outside and has no limit.
 7. The account still exists: `401` `NotSignedIn`, and the answer ends the session.
 8. The items the request names, in the address and in an order: `404` `NotFound`.
 9. The version: `409` `ItemChanged`; the list of an order: `409` `OrderChanged`; the room for a new item: `409`
-   `ListFull` or `LibraryFull`.
+   `ListFull` or `LibraryFull`; the last role of a job: `409` `LastRole`.
 
 An empty body, the JSON value `null` and a deletion without a version pass the third step and are refused after the
 limit, with `400` without a code.
@@ -613,8 +636,12 @@ exception, are not written by the group; they hold no data of a user.
 A session whose principal names no account passes the limit without a count, and the endpoint answers `401`
 `NotSignedIn` and ends it.
 
-`LibraryReadTests`, `ProfileTests`, `ContactTests`, `JobTests` and `LibraryOrderTests` in `IntegrationTests/Library/`,
-and `LibraryChangeLimitTests` and `WrongUserTests` in `IntegrationTests/Protection/`, prove this part.
+**No log holds what a user wrote.** The line of a request holds its address with the ids of the items, and never its
+body.
+
+`LibraryReadTests`, `ProfileTests`, `ContactTests`, `JobTests`, `RoleTests`, `BulletTests`, `LibraryOrderTests` and
+`LibrarySecretLogTests` in `IntegrationTests/Library/`, and `LibraryChangeLimitTests` and `WrongUserTests` in
+`IntegrationTests/Protection/`, prove this part.
 
 ## Request protection
 
