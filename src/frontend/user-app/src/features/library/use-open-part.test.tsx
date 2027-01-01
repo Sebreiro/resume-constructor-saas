@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { mockEmptyLibrary, mockFilledLibrary } from "@/api";
 import type { LibraryChange, LibraryResponseDto } from "@/api";
-import { renderScreen } from "@/shared/testing";
+import { renderScreen, waitForArrival } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
 import { ItemForm, PageButton } from "./item-form";
 import { useItemSave } from "./use-item-save";
@@ -208,11 +208,14 @@ test("the sentence leaves with the next save, and every button waits while it ru
 
 test("the library of another account after a save is not announced and moves no focus", async () => {
   const another = { ...mockFilledLibrary, libraryId: "01980000-0000-7000-8000-0000000000ff" };
-  await renderOpen(() => Promise.resolve({ kind: "saved", item: { version: 2 }, library: another }));
+  const save = vi.fn<Save>().mockResolvedValue({ kind: "saved", item: { version: 2 }, library: another });
+  await renderOpen(save);
   await field.fill("typed");
 
   await button("Save").click();
 
+  await expect.poll(() => save.mock.calls).toEqual([["typed"]]);
+  await waitForArrival();
   await expect.element(button("Save")).toHaveAttribute("aria-disabled", "false");
   await expect.element(button("Save")).toHaveFocus();
   await expect.element(page.getByText("Saved.", { exact: true })).not.toBeInTheDocument();

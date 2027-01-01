@@ -444,8 +444,8 @@ const watchSteps = (kindsNow: () => readonly unknown[]): readonly string[] => {
 const gapUnder = (upper: Locator): number =>
   Math.round(alert.element().getBoundingClientRect().top - upper.element().getBoundingClientRect().bottom);
 
-test("a move shows the new order at once and sends the whole list", async () => {
-  const { kindsNow } = await startMove();
+test("a move shows the new order at once, sends the whole list, and then follows the library again", async () => {
+  const { queryClient, kindsNow } = await startMove();
 
   expect(sentLibraryRequests()).toEqual([
     { operation: "orderContacts", body: { ids: [talks.id, testEmail.id, testPhone.id] } },
@@ -455,6 +455,9 @@ test("a move shows the new order at once and sends the whole list", async () => 
   await expect.element(button(`Move down ${names.email}`)).toHaveAttribute("aria-disabled", "false");
   expect(kindsNow()).toEqual(["Talks", "E-mail", "Phone"]);
   await expect.element(alert).not.toBeInTheDocument();
+  await applyLibraryMock({ library: withContacts([testPhone, talks, testEmail]) });
+  await queryClient.refetchQueries();
+  await expect.poll(kindsNow).toEqual(["Phone", "Talks", "E-mail"]);
 });
 
 test("a move lets the move buttons of this list wait and nothing else", async () => {
