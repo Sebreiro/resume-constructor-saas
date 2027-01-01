@@ -11,11 +11,11 @@ import {
   useSetPassword,
 } from "@/api";
 import type { LeaveForProvider, ProblemCode, SignInMethodsResponseDto } from "@/api";
+import { useKeptFailure } from "@/shared/forms";
+import type { AskedRequest } from "@/shared/forms";
 import type { FormMessageProps } from "@/shared/ui";
 import { readGoogleResult } from "./google-result";
 import type { GoogleResultCode } from "./google-result";
-import { useKeptFailure } from "./use-asked-request";
-import type { AskedRequest } from "./use-asked-request";
 import { useFormRequest } from "./use-form-request";
 import type { FormRequestOutcome, ProgressKey, SuccessKey } from "./use-form-request";
 import { useGoogleTrip } from "./use-google-trip";

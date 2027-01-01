@@ -1,16 +1,15 @@
 import { Link } from "@tanstack/react-router";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { useVerifyEmail } from "@/api";
+import { TryAgainButton, useIsOnPage } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
 import { focusPageTitle, FormMessage, PageTitle, textLinkClassName } from "@/shared/ui";
 import type { FormMessageProps } from "@/shared/ui";
 import styles from "./account-pages.module.css";
 import type { FormProblem } from "./form-texts";
 import { useLinkFragment } from "./link-fragment";
-import { TryAgainButton } from "./try-again-button";
 import { useFormRequest, useProblemProps } from "./use-form-request";
 import type { FormRequestOutcome } from "./use-form-request";
-import { useIsOnPage } from "./use-is-on-page";
 import { VerifyEmailResend } from "./verify-email-resend";
 
 /**

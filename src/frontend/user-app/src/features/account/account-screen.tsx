@@ -1,13 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { sessionQueryOptions } from "@/api";
 import type { SessionResponseDto } from "@/api";
+import { TryAgainButton, useIsOnPage, useKeptFailure } from "@/shared/forms";
+import type { AskedRequest } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
 import { FormMessage, PageTitle, focusPageTitle } from "@/shared/ui";
 import styles from "./account-screen.module.css";
-import { TryAgainButton } from "./try-again-button";
-import { useAskedMessage, useKeptFailure } from "./use-asked-request";
-import type { AskedRequest } from "./use-asked-request";
-import { useIsOnPage } from "./use-is-on-page";
+import { useAskedMessage } from "./use-asked-request";
 import { WaysInSection } from "./ways-in-section";
 
 /**

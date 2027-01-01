@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { RefObject } from "react";
 import type { FieldError } from "./field-error";
 import type { FormRequestOutcome } from "./use-form-request";
@@ -55,21 +56,65 @@ export interface ErrorLines<Field extends string> {
 }
 
 /**
- * Keeps the error lines of the fields of a form. It shows no line yet.
+ * The lines the hook keeps between renders, as codes.
+ */
+interface ShownLines<Field extends string> {
+  /** The shown error of each field. */
+  readonly errors: FieldErrorsOf<Field>;
+
+  /** The field whose line is an alert, which it is when focus was already on the first field with an error. */
+  readonly alertField: Field | undefined;
+
+  /** How many times lines were set: the alert key of the line that is an alert. */
+  readonly count: number;
+}
+
+/**
+ * Keeps the error lines of the fields of a form: the one place of the rule every form follows. Showing errors moves
+ * keyboard focus to the first field that has one, in the order of the form, so a screen reader reads its line as the
+ * field's description. When focus is already on that field no focus move would read the line, so the line is then an
+ * alert, and a new element each time it is shown. A check of the browser and a field error of the server are shown
+ * the same way. The hook keeps codes and asks the form for every text at render, so a line follows a language change.
  *
  * @typeParam Field - The fields of the form.
- * @param _order - The fields in the order of the form.
- * @param _inputs - The element of each field.
- * @param _errorText - Gives the text of an error on a field.
- * @returns The four actions, which do nothing.
+ * @param order - The fields in the order of the form.
+ * @param inputs - The element of each field.
+ * @param errorText - Gives the finished text of an error on a field, in the active language.
+ * @returns `show` for the errors of a submit, `showRefused` for the outcome of a request, `hide` for the line of one
+ * field, and `lineOf` for the props of a field.
  */
 export const useErrorLines = <Field extends string>(
-  _order: readonly Field[],
-  _inputs: FieldInputs<Field>,
-  _errorText: (field: Field, error: FieldError) => string,
-): ErrorLines<Field> => ({
-  show: () => false,
-  showRefused: () => undefined,
-  hide: () => undefined,
-  lineOf: () => ({}),
-});
+  order: readonly Field[],
+  inputs: FieldInputs<Field>,
+  errorText: (field: Field, error: FieldError) => string,
+): ErrorLines<Field> => {
+  const [shown, setShown] = useState<ShownLines<Field>>({ errors: {}, alertField: undefined, count: 0 });
+
+  const show = (errors: FieldErrorsOf<Field>): boolean => {
+    const first = order.find((field) => errors[field] !== undefined);
+    const input = first === undefined ? null : inputs[first].current;
+    const alertField = input !== null && document.activeElement === input ? first : undefined;
+    setShown(({ count }) => ({ errors, alertField, count: count + 1 }));
+    input?.focus();
+    return first !== undefined;
+  };
+
+  const showRefused: ErrorLines<Field>["showRefused"] = (outcome) => {
+    if (outcome?.kind === "fieldErrors") {
+      show(outcome.errors);
+    }
+  };
+
+  const hide = (field: Field): void => {
+    setShown((last) => ({ ...last, errors: { ...last.errors, [field]: undefined } }));
+  };
+
+  const lineOf = (field: Field): ErrorLineProps => {
+    const error = shown.errors[field];
+    return error === undefined
+      ? {}
+      : { error: errorText(field, error), errorAlertKey: shown.alertField === field ? shown.count : undefined };
+  };
+
+  return { show, showRefused, hide, lineOf };
+};
