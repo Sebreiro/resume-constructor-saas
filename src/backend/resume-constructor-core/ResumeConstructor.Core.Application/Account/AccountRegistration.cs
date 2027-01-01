@@ -11,7 +11,7 @@ internal static class AccountRegistration
     /// <summary>
     /// Adds the use cases of the account, one per request, because the account ports they ask are one per request:
     /// the sign-up, the sign-in, the session, the verification of an address, the password reset, the sign-in
-    /// with Google, which asks the identity port, and the sign-up with Google, with
+    /// with Google, which asks the identity port, the sign-up with Google and the ways to sign in, with
     /// <see cref="AccountMailRequest"/>, through which a use case queues an e-mail a user asks for. It also binds
     /// the settings they read:
     /// <see cref="AccountOptions"/> from the section <c>Account</c> and <see cref="DocumentOptions"/> from the
@@ -37,6 +37,7 @@ internal static class AccountRegistration
         services.AddScoped<IPasswordResetService, PasswordResetService>();
         services.AddScoped<IGoogleSignInService, GoogleSignInService>();
         services.AddScoped<IGoogleSignUpService, GoogleSignUpService>();
+        services.AddScoped<ISignInMethodsService, SignInMethodsService>();
         services.AddScoped<AccountMailRequest>();
         return services;
     }

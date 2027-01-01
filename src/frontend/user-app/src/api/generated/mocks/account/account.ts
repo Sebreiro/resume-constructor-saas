@@ -24,6 +24,10 @@ import type { SessionResponseDto } from "../model/session-response-dto";
 
 import type { SetLanguageRequestDto } from "../model/set-language-request-dto";
 
+import type { SetPasswordRequestDto } from "../model/set-password-request-dto";
+
+import type { SignInMethodsResponseDto } from "../model/sign-in-methods-response-dto";
+
 import type { SignInRequestDto } from "../model/sign-in-request-dto";
 
 import type { SignUpRequestDto } from "../model/sign-up-request-dto";
@@ -734,4 +738,171 @@ export const googleSignUp = async (
 
   const data: googleSignUpResponse["data"] = body ? JSON.parse(body) : undefined;
   return { data, status: res.status, headers: res.headers } as googleSignUpResponse;
+};
+
+export type getSignInMethodsResponse200 = {
+  data: SignInMethodsResponseDto;
+  status: 200;
+};
+
+export type getSignInMethodsResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type getSignInMethodsResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type getSignInMethodsResponseSuccess = getSignInMethodsResponse200 & {
+  headers: Headers;
+};
+export type getSignInMethodsResponseError = (getSignInMethodsResponse401 | getSignInMethodsResponse500) & {
+  headers: Headers;
+};
+
+export type getSignInMethodsResponse = getSignInMethodsResponseSuccess | getSignInMethodsResponseError;
+
+export const getGetSignInMethodsUrl = () => {
+  return `/api/account/sign-in-methods`;
+};
+
+export const getSignInMethods = async (options?: RequestInit): Promise<getSignInMethodsResponse> => {
+  const res = await fetch(getGetSignInMethodsUrl(), {
+    ...options,
+    method: "GET",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: getSignInMethodsResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as getSignInMethodsResponse;
+};
+
+export type setPasswordResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type setPasswordResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type setPasswordResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type setPasswordResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type setPasswordResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type setPasswordResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type setPasswordResponseSuccess = setPasswordResponse204 & {
+  headers: Headers;
+};
+export type setPasswordResponseError = (
+  | setPasswordResponse400
+  | setPasswordResponse401
+  | setPasswordResponse409
+  | setPasswordResponse429
+  | setPasswordResponse500
+) & {
+  headers: Headers;
+};
+
+export type setPasswordResponse = setPasswordResponseSuccess | setPasswordResponseError;
+
+export const getSetPasswordUrl = () => {
+  return `/api/account/set-password`;
+};
+
+export const setPassword = async (
+  setPasswordRequestDto: SetPasswordRequestDto,
+  options?: RequestInit,
+): Promise<setPasswordResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getSetPasswordUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(setPasswordRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: setPasswordResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as setPasswordResponse;
+};
+
+export type removePasswordResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type removePasswordResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type removePasswordResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type removePasswordResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type removePasswordResponseSuccess = removePasswordResponse204 & {
+  headers: Headers;
+};
+export type removePasswordResponseError = (
+  removePasswordResponse401 | removePasswordResponse409 | removePasswordResponse500
+) & {
+  headers: Headers;
+};
+
+export type removePasswordResponse = removePasswordResponseSuccess | removePasswordResponseError;
+
+export const getRemovePasswordUrl = () => {
+  return `/api/account/remove-password`;
+};
+
+export const removePassword = async (options?: RequestInit): Promise<removePasswordResponse> => {
+  const res = await fetch(getRemovePasswordUrl(), {
+    ...options,
+    method: "POST",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: removePasswordResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as removePasswordResponse;
 };

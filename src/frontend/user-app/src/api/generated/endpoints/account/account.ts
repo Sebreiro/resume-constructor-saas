@@ -40,6 +40,10 @@ import { SessionResponseDto } from "../../model/session-response-dto.zod";
 
 import type { SetLanguageRequestDto } from "../../model/set-language-request-dto.zod";
 
+import type { SetPasswordRequestDto } from "../../model/set-password-request-dto.zod";
+
+import { SignInMethodsResponseDto } from "../../model/sign-in-methods-response-dto.zod";
+
 import type { SignInRequestDto } from "../../model/sign-in-request-dto.zod";
 
 import type { SignUpRequestDto } from "../../model/sign-up-request-dto.zod";
@@ -1007,4 +1011,223 @@ export const useGoogleSignUp = <TError = ProblemDetails, TContext = unknown>(
   queryClient?: QueryClient,
 ): UseMutationResult<Awaited<ReturnType<typeof googleSignUp>>, TError, GoogleSignUpMutationVariables, TContext> => {
   return useMutation(getGoogleSignUpMutationOptions(options), queryClient);
+};
+export const getGetSignInMethodsUrl = () => {
+  return `/api/account/sign-in-methods`;
+};
+
+export const getSignInMethods = async (
+  options?: Parameters<typeof httpClient>[1],
+): Promise<SignInMethodsResponseDto> => {
+  return httpClient<SignInMethodsResponseDto>(getGetSignInMethodsUrl(), {
+    ...options,
+    method: "GET",
+
+    schema: SignInMethodsResponseDto,
+  });
+};
+
+export const getGetSignInMethodsQueryKey = () => {
+  return [`/api/account/sign-in-methods`] as const;
+};
+
+export const getGetSignInMethodsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getSignInMethods>>,
+  TError = ProblemDetails,
+>(options?: {
+  query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignInMethods>>, TError, TData>>;
+  request?: SecondParameter<typeof httpClient>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetSignInMethodsQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getSignInMethods>>> = ({ signal }) =>
+    getSignInMethods({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getSignInMethods>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetSignInMethodsQueryResult = NonNullable<Awaited<ReturnType<typeof getSignInMethods>>>;
+export type GetSignInMethodsQueryError = ProblemDetails;
+
+export function useGetSignInMethods<TData = Awaited<ReturnType<typeof getSignInMethods>>, TError = ProblemDetails>(
+  options: {
+    query: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignInMethods>>, TError, TData>> &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSignInMethods>>,
+          TError,
+          Awaited<ReturnType<typeof getSignInMethods>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetSignInMethods<TData = Awaited<ReturnType<typeof getSignInMethods>>, TError = ProblemDetails>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignInMethods>>, TError, TData>> &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getSignInMethods>>,
+          TError,
+          Awaited<ReturnType<typeof getSignInMethods>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+export function useGetSignInMethods<TData = Awaited<ReturnType<typeof getSignInMethods>>, TError = ProblemDetails>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignInMethods>>, TError, TData>>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+export function useGetSignInMethods<TData = Awaited<ReturnType<typeof getSignInMethods>>, TError = ProblemDetails>(
+  options?: {
+    query?: Partial<UseQueryOptions<Awaited<ReturnType<typeof getSignInMethods>>, TError, TData>>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+  const queryOptions = getGetSignInMethodsQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<TData, TError> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export const getSetPasswordUrl = () => {
+  return `/api/account/set-password`;
+};
+
+export const setPassword = async (
+  setPasswordRequestDto: SetPasswordRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<void>(getSetPasswordUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(setPasswordRequestDto),
+  });
+};
+
+export const getSetPasswordMutationKey = () => ["setPassword"] as const;
+
+export const getSetPasswordMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setPassword>>,
+    TError,
+    SetPasswordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof setPassword>>, TError, SetPasswordMutationVariables, TContext> => {
+  const mutationKey = getSetPasswordMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof setPassword>>, SetPasswordMutationVariables> = (
+    props,
+  ) => {
+    const { data } = props ?? {};
+
+    return setPassword(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetPasswordMutationResult = NonNullable<Awaited<ReturnType<typeof setPassword>>>;
+export type SetPasswordMutationBody = SetPasswordRequestDto;
+export type SetPasswordMutationError = ProblemDetails;
+export type SetPasswordMutationVariables = { data: SetPasswordRequestDto };
+
+export const useSetPassword = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof setPassword>>,
+      TError,
+      SetPasswordMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof setPassword>>, TError, SetPasswordMutationVariables, TContext> => {
+  return useMutation(getSetPasswordMutationOptions(options), queryClient);
+};
+export const getRemovePasswordUrl = () => {
+  return `/api/account/remove-password`;
+};
+
+export const removePassword = async (options?: Parameters<typeof httpClient>[1]): Promise<void> => {
+  return httpClient<void>(getRemovePasswordUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getRemovePasswordMutationKey = () => ["removePassword"] as const;
+
+export const getRemovePasswordMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof removePassword>>, TError, void, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof removePassword>>, TError, void, TContext> => {
+  const mutationKey = getRemovePasswordMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof removePassword>>, void> = () => {
+    return removePassword(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RemovePasswordMutationResult = NonNullable<Awaited<ReturnType<typeof removePassword>>>;
+
+export type RemovePasswordMutationError = ProblemDetails;
+
+export const useRemovePassword = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof removePassword>>, TError, void, TContext>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof removePassword>>, TError, void, TContext> => {
+  return useMutation(getRemovePasswordMutationOptions(options), queryClient);
 };

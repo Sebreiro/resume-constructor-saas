@@ -25,6 +25,10 @@ import type { SessionResponseDto } from "../model/session-response-dto";
 
 import type { SetLanguageRequestDto } from "../model/set-language-request-dto";
 
+import type { SetPasswordRequestDto } from "../model/set-password-request-dto";
+
+import type { SignInMethodsResponseDto } from "../model/sign-in-methods-response-dto";
+
 import type { SignInRequestDto } from "../model/sign-in-request-dto";
 
 import type { SignUpRequestDto } from "../model/sign-up-request-dto";
@@ -34,6 +38,7 @@ import type { VerifyEmailRequestDto } from "../model/verify-email-request-dto";
 import {
   getGetGooglePendingSignUpResponseMock,
   getGetSessionResponseMock,
+  getGetSignInMethodsResponseMock,
   getGoogleStartResponseMock,
 } from "./account.faker";
 
@@ -41,6 +46,7 @@ export {
   getGetSessionResponseMock,
   getGoogleStartResponseMock,
   getGetGooglePendingSignUpResponseMock,
+  getGetSignInMethodsResponseMock,
 } from "./account.faker";
 
 export const getSignUpMockHandler = (
@@ -274,6 +280,63 @@ export const getGoogleSignUpMockHandler = (
     options,
   );
 };
+
+export const getGetSignInMethodsMockHandler = (
+  overrideResponse?:
+    | SignInMethodsResponseDto
+    | ((info: Parameters<HttpResponseResolver>[0]) => Promise<SignInMethodsResponseDto> | SignInMethodsResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/account/sign-in-methods",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGetSignInMethodsResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getSetPasswordMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<PathParams, SetPasswordRequestDto>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, SetPasswordRequestDto>(
+    "*/api/account/set-password",
+    async (info: Parameters<HttpResponseResolver<PathParams, SetPasswordRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getRemovePasswordMockHandler = (
+  overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post(
+    "*/api/account/remove-password",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
 export const getAccountMock = () => [
   getSignUpMockHandler(),
   getVerifyEmailMockHandler(),
@@ -287,4 +350,7 @@ export const getAccountMock = () => [
   getGoogleStartMockHandler(),
   getGetGooglePendingSignUpMockHandler(),
   getGoogleSignUpMockHandler(),
+  getGetSignInMethodsMockHandler(),
+  getSetPasswordMockHandler(),
+  getRemovePasswordMockHandler(),
 ];

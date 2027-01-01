@@ -7,6 +7,7 @@ import { GooglePendingSignUpResponseDto } from "./generated/model/google-pending
 import { GoogleStartResponseDto } from "./generated/model/google-start-response-dto.zod";
 import { ServiceStatusResponseDto } from "./generated/model/service-status-response-dto.zod";
 import { SessionResponseDto } from "./generated/model/session-response-dto.zod";
+import { SignInMethodsResponseDto } from "./generated/model/sign-in-methods-response-dto.zod";
 
 const seeds = [1, 2, 3, 17, 42, 1000, 65_535];
 
@@ -14,6 +15,7 @@ const schemaOfMock: Readonly<Record<string, ZodMiniType>> = {
   getGetGooglePendingSignUpResponseMock: GooglePendingSignUpResponseDto,
   getGetServiceStatusResponseMock: ServiceStatusResponseDto,
   getGetSessionResponseMock: SessionResponseDto,
+  getGetSignInMethodsResponseMock: SignInMethodsResponseDto,
   getGoogleStartResponseMock: GoogleStartResponseDto,
 };
 
