@@ -57,7 +57,7 @@ so the advisory decided. A new version of either package is taken on purpose, wi
   - the configuration is loaded when it is first needed, and again when it is older than twelve hours;
   - for a token whose key id the configuration does not hold it is loaded once more, and only when the last
     load, or the last try of one, is older than thirty seconds, so a stream of forged tokens cannot make the
-    host call the provider for each one;
+    host call the provider for each one; the token is then validated once more, against the new keys;
   - a reload that fails keeps the old configuration and is tried again after thirty seconds at the earliest;
   - one load runs at a time;
   - `IsLoaded` says whether a configuration is held, and makes no call.
@@ -80,8 +80,9 @@ so the advisory decided. A new version of either package is taken on purpose, wi
     asked for: the caller bounds the age of a sign-in.
 - The identity that leaves the project holds the subject, the e-mail address and the verified flag, and nothing
   else of a token. A token without `sub` or without `email`, or with a subject longer than 255 characters, is a
-  failed sign-in. The verified flag is true for the JSON value `true` and for the text `true`; anything else is
-  "not verified".
+  failed sign-in. The verified flag is read with the truth-value reader of the library: it is true for the JSON
+  value `true` and for the text `true` in any letter case; anything else, also a missing claim, is "not
+  verified".
 - Every failure is the one failed outcome with no detail: a refused exchange, a timeout, an answer that is not
   JSON, a token that does not pass a check. A request that its caller cancelled is not a failure: the
   cancellation is passed on.

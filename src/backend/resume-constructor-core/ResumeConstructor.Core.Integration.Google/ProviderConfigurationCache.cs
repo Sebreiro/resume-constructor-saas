@@ -11,10 +11,12 @@ namespace ResumeConstructor.Core.Integration.Google;
 /// The configuration of the identity provider, one for the whole host: the endpoints, the issuer and the signing
 /// keys that the token library reads from the discovery document and the key set. The cache keeps one
 /// configuration and the time it was loaded on the clock of the host. It loads the configuration when it is
-/// first needed and again when it is older than twelve hours. A reload that fails keeps the old configuration
-/// and is tried again after thirty seconds at the earliest. One load runs at a time. A configuration is kept
-/// only when it names its endpoints, its issuer and a signing key, and when every endpoint the client calls is
-/// allowed under the authority.
+/// first needed and again when it is older than twelve hours. For a token whose key id the configuration does
+/// not hold it loads once more, and only when the last load, or the last try of one, is older than thirty
+/// seconds, so a stream of forged tokens cannot make the host call the provider for each one. A reload that
+/// fails keeps the old configuration and is tried again after thirty seconds at the earliest. One load runs at
+/// a time. A configuration is kept only when it names its endpoints, its issuer and a signing key, and when
+/// every endpoint the client calls is allowed under the authority.
 /// </summary>
 internal sealed class ProviderConfigurationCache : IDisposable
 {
@@ -57,26 +59,22 @@ internal sealed class ProviderConfigurationCache : IDisposable
     /// </summary>
     /// <param name="cancellationToken">A token that cancels the call; a cancelled call is not a failed load.</param>
     /// <returns>The configuration, or <see langword="null"/> when the provider could not be reached yet.</returns>
-    internal async Task<OpenIdConnectConfiguration?> GetAsync(CancellationToken cancellationToken)
+    internal Task<OpenIdConnectConfiguration?> GetAsync(CancellationToken cancellationToken)
     {
-        Kept? kept = _kept;
-        if (IsFresh(kept: kept))
-        {
-            return kept?.Configuration;
-        }
+        return GetAsync(unknownKey: false, cancellationToken: cancellationToken);
+    }
 
-        await _gate.WaitAsync(cancellationToken: cancellationToken);
-        try
-        {
-            kept = _kept;
-            return IsFresh(kept: kept)
-                    ? kept?.Configuration
-                    : await ReloadAsync(kept: kept, cancellationToken: cancellationToken);
-        }
-        finally
-        {
-            _ = _gate.Release();
-        }
+    /// <summary>
+    /// Gets the configuration of the provider for a token that was signed with a key the kept configuration does
+    /// not hold: the provider may have changed its keys. The configuration is loaded again when the last load,
+    /// or the last try of one, is older than thirty seconds; inside that time the kept one is the answer and
+    /// nothing is asked of the provider.
+    /// </summary>
+    /// <param name="cancellationToken">A token that cancels the call; a cancelled call is not a failed load.</param>
+    /// <returns>The configuration, or <see langword="null"/> when the provider could not be reached yet.</returns>
+    internal Task<OpenIdConnectConfiguration?> GetAfterUnknownKeyAsync(CancellationToken cancellationToken)
+    {
+        return GetAsync(unknownKey: true, cancellationToken: cancellationToken);
     }
 
     private const string IncompleteConfiguration =
@@ -94,7 +92,34 @@ internal sealed class ProviderConfigurationCache : IDisposable
 
     private volatile Kept? _kept;
 
-    private bool IsFresh(Kept? kept)
+    private async Task<OpenIdConnectConfiguration?> GetAsync(bool unknownKey, CancellationToken cancellationToken)
+    {
+        Kept? kept = _kept;
+        if (IsFresh(kept: kept, unknownKey: unknownKey))
+        {
+            return kept?.Configuration;
+        }
+
+        await _gate.WaitAsync(cancellationToken: cancellationToken);
+        try
+        {
+            kept = _kept;
+            return IsFresh(kept: kept, unknownKey: unknownKey)
+                    ? kept?.Configuration
+                    : await ReloadAsync(kept: kept, cancellationToken: cancellationToken);
+        }
+        finally
+        {
+            _ = _gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// Says whether the kept configuration is the answer without a load. A load or a try of one in the last
+    /// thirty seconds always is enough. Beyond that a configuration younger than twelve hours is enough, unless
+    /// a token named a key id it does not hold.
+    /// </summary>
+    private bool IsFresh(Kept? kept, bool unknownKey)
     {
         if (kept is null)
         {
@@ -102,7 +127,7 @@ internal sealed class ProviderConfigurationCache : IDisposable
         }
 
         DateTimeOffset now = _timeProvider.GetUtcNow();
-        return now - kept.LoadedAt < _maxAge || now - kept.TriedAt < _retryAfter;
+        return now - kept.TriedAt < _retryAfter || (!unknownKey && now - kept.LoadedAt < _maxAge);
     }
 
     private async Task<OpenIdConnectConfiguration?> ReloadAsync(Kept? kept, CancellationToken cancellationToken)
@@ -124,7 +149,7 @@ internal sealed class ProviderConfigurationCache : IDisposable
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested)
         {
-            GoogleLog.ConfigurationLoadFailed(logger: _logger, exceptionType: TypeName(exception: exception));
+            GoogleLog.ConfigurationLoadFailed(logger: _logger, exception: exception);
             if (kept is null)
             {
                 return null;
@@ -147,12 +172,6 @@ internal sealed class ProviderConfigurationCache : IDisposable
                 && configuration.SigningKeys.Count > 0
                 && options.Allows(address: configuration.AuthorizationEndpoint)
                 && options.Allows(address: configuration.TokenEndpoint);
-    }
-
-    private static string TypeName(Exception exception)
-    {
-        Type type = exception.GetType();
-        return type.FullName ?? type.Name;
     }
 
     /// <summary>
