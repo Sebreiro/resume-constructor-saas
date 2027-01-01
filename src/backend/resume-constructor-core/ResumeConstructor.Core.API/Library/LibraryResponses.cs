@@ -63,6 +63,21 @@ internal static class LibraryResponses
                 roles: [.. job.Roles.Select(selector: RoleOf)]);
     }
 
+    /// <summary>Maps a role with its bullets.</summary>
+    /// <param name="role">The stored role.</param>
+    /// <returns>The role of the contract.</returns>
+    internal static RoleResponseDto RoleOf(RoleDto role)
+    {
+        return new RoleResponseDto(
+                id: role.Id,
+                version: role.Version,
+                title: role.Title,
+                start: role.Start,
+                end: role.End,
+                location: role.Location,
+                bullets: [.. role.Bullets.Select(selector: BulletOf)]);
+    }
+
     /// <summary>Maps a bullet.</summary>
     /// <param name="bullet">The stored bullet.</param>
     /// <returns>The bullet of the contract.</returns>
@@ -111,18 +126,6 @@ internal static class LibraryResponses
             ContactType.Unknown => StoredContactType.Unknown,
             _ => StoredContactType.Unknown,
         };
-    }
-
-    private static RoleResponseDto RoleOf(RoleDto role)
-    {
-        return new RoleResponseDto(
-                id: role.Id,
-                version: role.Version,
-                title: role.Title,
-                start: role.Start,
-                end: role.End,
-                location: role.Location,
-                bullets: [.. role.Bullets.Select(selector: BulletOf)]);
     }
 
     private static TextRunResponseDto RunOf(TextRunDto run)

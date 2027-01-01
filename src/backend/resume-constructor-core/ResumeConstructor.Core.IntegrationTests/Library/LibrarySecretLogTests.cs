@@ -96,7 +96,7 @@ public sealed class LibrarySecretLogTests
             LibraryAnswer answer = await SendAsync(client: client, step: step, call: step.Stored);
 
             answer.StatusCode.ShouldBe(expected: HttpStatusCode.InternalServerError, customMessage: step.Route);
-            string traceId = answer.Body["traceId"].ShouldNotBeNull().GetValue<string>();
+            string traceId = TraceOf(answer: answer);
             secrets.Where(predicate: secret => answer.Text.Contains(
                     value: secret.Value,
                     comparisonType: secret.Comparison))
@@ -242,6 +242,17 @@ public sealed class LibrarySecretLogTests
         entries.Any(predicate: entry => entry.Level < LogLevel.Information).ShouldBeTrue();
     }
 
+    /// <summary>
+    /// Gives the trace of a problem answer. Its trace id is <c>version-trace-span-flags</c>, and a log writes the parts
+    /// one by one.
+    /// </summary>
+    private static string TraceOf(LibraryAnswer answer)
+    {
+        string trace = answer.Body["traceId"].ShouldNotBeNull().GetValue<string>().Split(separator: '-')[1];
+        trace.Length.ShouldBe(expected: 32);
+        return trace;
+    }
+
     private static string[] ErrorsIn(IReadOnlyList<LoggedEntry> entries)
     {
         return
@@ -283,12 +294,12 @@ public sealed class LibrarySecretLogTests
     }
 
     /// <summary>
-    /// Names a text by its member. An id is no text of a user, and a control character at the end is left out, because
-    /// a log could leave it out too.
+    /// Names a text by its member. An id and a run of one blank are no text that could be found. A control character at
+    /// the end is left out, because a log could leave it out too.
     /// </summary>
     private static LoggedSecret[] SecretOf(string member, string text)
     {
-        return Guid.TryParse(input: text, result: out _)
+        return Guid.TryParse(input: text, result: out _) || string.IsNullOrWhiteSpace(value: text)
                 ? []
                 : [new LoggedSecret(name: $"a value of {member}", value: text.TrimEnd(trimChar: Bell).Trim())];
     }
