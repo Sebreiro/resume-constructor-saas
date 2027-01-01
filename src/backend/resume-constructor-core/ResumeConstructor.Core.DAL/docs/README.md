@@ -8,16 +8,17 @@ of the context on that database file, the start-up step `DatabaseMigrator`, the 
 health check of the database, the accounts and the key ring. The accounts are the user manager of ASP.NET Core
 Identity with its EF Core stores and the token providers of the two links. The key ring is ASP.NET Core Data
 Protection with its keys in the database. `DatabaseStatusReader` implements the port `IDatabaseStatusReader`: it
-tells whether the file opens and every committed migration is applied in it. Four classes implement the four
+tells whether the file opens and every committed migration is applied in it. Five classes implement the five
 account ports on Identity's user manager: `AccountStore` implements `IAccountStore`, `AccountSignInStore`
 implements the sign-in port `IAccountSignInStore`, `AccountLinkStore` implements the link port
-`IAccountLinkStore`, and `AccountLoginStore` implements the login port `IAccountLoginStore`. The model is the
+`IAccountLinkStore`, `AccountLoginStore` implements the login port `IAccountLoginStore`, and
+`AccountRestartStore` implements the restart port `IAccountRestartStore`. The model is the
 six tables that [Tables](#tables) lists.
 
 | Folder | What it holds |
 |--------|---------------|
 | `Persistence/` | The context `ResumeDbContext`, the time convention `UtcTicksConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
-| `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the mapping `AccountLoginMapping` of Identity's login row, which is a type of Identity and no entity of the product; the implementations of the four account ports, `AccountStore`, `AccountSignInStore`, `AccountLinkStore` and `AccountLoginStore`; the form of a token in a link `LinkToken`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
+| `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the mapping `AccountLoginMapping` of Identity's login row, which is a type of Identity and no entity of the product; the implementations of the five account ports, `AccountStore`, `AccountSignInStore`, `AccountLinkStore`, `AccountLoginStore` and `AccountRestartStore`; the form of a token in a link `LinkToken`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
 | `Outbox/` | The row of the e-mail queue `OutboxMessage`, its mapping `OutboxMessageMapping` and its state `OutboxState` |
 | `Migrations/` | The migration files that EF Core scaffolds, and nothing else |
 
@@ -85,7 +86,7 @@ hosted services and of health checks.
   setting gives, stops the start with an error that names the setting and never its value. Identity requires one
   account per address. It checks no rule of a password and no character of a user name, because the user name is
   the address. `IdentitySettingsTests` in the integration tests enforce the numbers.
-- The four account adapters are scoped, on the user manager and the context of the request, and none of them
+- The five account adapters are scoped, on the user manager and the context of the request, and none of them
   writes a log entry, so no password, no token and no subject reaches a log through them. `AccountSignInStore` checks a
   password with the password hasher and not with the user manager's own check, because that check renews the
   security stamp when it stores a stronger hash and would end every session of the account; the adapter stores
@@ -98,7 +99,8 @@ hosted services and of health checks.
   account again and try again, a fixed number of times, and so does the change of the language in
   `AccountStore`. `AccountSignInStoreTests`, `AccountLinkStoreTests` and `LanguageConcurrentWriteTests` in the
   integration tests enforce this.
-- `AccountLoginStore` is the only class that calls the login methods of the user manager. It finds an account by
+- `AccountLoginStore` is the only class that finds an account by a link and that changes the ways into an
+  account that exists. It finds an account by
   the provider name and the subject through the user manager's login lookup, and no member of it looks an account
   up by an address. Every change of the ways into an account is one try that is repeated, a fixed number of
   times: the account row is read first, then its links; the change is judged on what was read; and the user
@@ -111,6 +113,21 @@ hosted services and of health checks.
   as an error. Removing a link, adding a password and removing a password renew the stamp inside the user
   manager's own write. `AccountLoginStoreTests` and `AccountPasswordStoreTests` in the integration tests enforce
   this.
+- `AccountRestartStore` makes each of its two changes in one transaction, as a try that is repeated a fixed
+  number of times. A try reads the account, judges it on what was read, and writes through the user manager on
+  the version of the account row that was read. A try that another request beat, or whose row the database
+  refuses, stores nothing, clears the context of the request and is made again, so an account that was verified
+  in between is judged as verified and is left as it is. The restart of a sign-up removes the password through
+  the user manager, which renews the security stamp and stores the new language in the same write, also for an
+  account that has no password; it deletes the consent rows and adds the given ones; and it moves the mail
+  stamp of the verification e-mail and adds the queue row only when the stamp is at least the given interval
+  old or the account has none. It applies
+  that rule itself, inside its transaction, and does not go through the mail step of `AccountStore`, which opens
+  a transaction of its own. Making a linked account deletes the unverified account of the address through the
+  user manager, so the database removes its consents, its mail stamps, its queue rows and its links with it,
+  and then stores the new account, its consents and its link; it is the one other class that adds a link. A
+  verified account that holds the address, and a subject that another account holds, end as answers of the port
+  with nothing stored. `AccountRestartStoreTests` in the integration tests enforce this.
 - Identity counts the lifetimes of the two links and the time of a lock on the system clock, not on the injected
   `TimeProvider`. It is the one exception of the [time rule](../../../docs/code-architecture.md#time).
 - The account entity `Account` derives from Identity's user type, whose setters are public. It is the one

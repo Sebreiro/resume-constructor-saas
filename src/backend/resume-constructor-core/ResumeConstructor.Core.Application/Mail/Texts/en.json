@@ -9,6 +9,6 @@
   },
   "accountExists": {
     "subject": "You already have an account",
-    "body": "Somebody tried to create a Resume Constructor account with this e-mail address, and the address already has one.\n\nIf it was you, sign in here:\n\n{signInLink}\n\nIf you forgot your password, set a new one here:\n\n{forgotPasswordLink}\n\nIf it was not you, ignore this e-mail. Nothing changed.\n"
+    "body": "Somebody tried to create a Resume Constructor account with this e-mail address, and the address already has one.\n\nIf it was you, sign in here:\n\n{signInLink}\n\nYou can sign in with your password or with Google, whichever your account has.\n\nIf you forgot your password, set a new one here:\n\n{forgotPasswordLink}\n\nIf it was not you, ignore this e-mail. Nothing changed.\n"
   }
 }
