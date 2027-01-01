@@ -8,6 +8,7 @@ using ResumeConstructor.Core.Integration.GoogleStandIn;
 using ResumeConstructor.Core.Integration.MailCatcher;
 
 WebApplicationBuilder builder = WebApplication.CreateBuilder(args: args);
+builder.Logging.AddRequestLineFloor();
 builder.Services.AddDal(configuration: builder.Configuration, contentRootPath: builder.Environment.ContentRootPath);
 builder.Services.AddApplication();
 builder.Services.AddMailCatcher();

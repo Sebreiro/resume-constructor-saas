@@ -42,6 +42,21 @@ creates it.
 - It is the only production project that may resolve services from `IServiceProvider`; the layer ban list is not
   applied to it.
 - Its log messages are source-generated in `Hosting/HostingLog` with fixed event ids.
+- The request lines of the web host are closed in code. The category `Microsoft.AspNetCore.Hosting.Diagnostics`
+  writes "Request starting" and "Request finished" with the path and the query of a request, and the query of
+  the callback of a Google sign-in holds the code and the state value. `Program.cs` calls
+  `AddRequestLineFloor` of `Hosting/HostLogging` right after the builder is made, before the layers are
+  registered. It adds one filter rule after the rules of the configuration: nothing of that category is written
+  below `Warning`. The rule wins over every level that a settings file, an environment variable or a
+  command-line argument sets under `Logging:LogLevel` for the category, by its name or by a pattern with a
+  star, so no such setting brings the lines back. It silences no other category, and the
+  [request log](../../../docs/code-architecture.md#request-log) of the product is unchanged.
+- The limit of that floor: a level rule under a named log provider, such as `Logging:Console:LogLevel:Default`
+  or the environment variable `Logging__Console__LogLevel__Default`, is more specific than any rule without a
+  provider and wins over the floor. With a level below `Warning` it makes that provider write the request
+  lines, and with them the code and the state value of every callback. No settings file of the host holds a
+  rule under a log provider, and none is added. `GoogleSecretLogTests` in the integration tests prove the
+  floor and that the settings files hold no such rule.
 - A setting has one home: `appsettings.json` when it holds in every environment, `appsettings.Development.json`
   when it is a default of the local run only, or an environment variable in deployment. Secrets are never
   committed.
@@ -116,7 +131,9 @@ the setting has no default there and the host does not start without it.
 | `Mail` | `TakeTimeout` | `00:05:00` | base | Application | How long a taken row of the queue belongs to its taker | Default |
 | `MailCatcher` | `Folder` | `../../../../.local/mail` | Development | The mail catcher | The folder the local mail catcher writes the e-mails into | Given |
 
-The base file also holds two sections of the framework, `Logging` and `AllowedHosts`.
+The base file also holds two sections of the framework, `Logging` and `AllowedHosts`. The level that `Logging`
+sets for the category `Microsoft.AspNetCore.Hosting.Diagnostics` is the same as the floor the host sets in
+code; the rule above says why a setting cannot lower it.
 
 What a host outside the Development environment has to be given, and what it must not weaken:
 
