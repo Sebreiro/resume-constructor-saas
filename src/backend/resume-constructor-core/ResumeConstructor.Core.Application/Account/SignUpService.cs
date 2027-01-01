@@ -18,35 +18,45 @@ namespace ResumeConstructor.Core.Application.Account;
 /// service and the privacy policy. A refused sign-up never reaches the port. The password goes to the port and
 /// nowhere else: no result, no exception message and no log line holds it.
 /// <para>
-/// When the port answers that the address already has an account, the use case tells the owner of the address by
-/// e-mail and ends like a sign-up for a new address: it finds the account and queues "you already have an
-/// account" for a verified address and the verification e-mail for one that is not verified, each at most once in
-/// the mail interval of <see cref="AccountOptions"/>. The address is never looked up before the port is asked to
-/// make the account: the port hashes the password before it looks for the address, so a known address costs the
-/// hash a new one costs, and the time of the answer does not tell the two apart.
+/// When the port answers that the address already has an account, the use case ends like a sign-up for a new
+/// address, and what it does depends on the account it finds. An account whose address is verified is not
+/// changed: its owner gets "you already have an account", at most once in the mail interval of
+/// <see cref="AccountOptions"/>. An account whose address is not verified belongs to nobody yet, so the use case
+/// asks the restart port to start its sign-up again with the documents, the language and the time of this
+/// request: the stored password is removed and the password of this request is not stored, every earlier
+/// verification link stops working, and the verification e-mail is queued again, at most once in the mail
+/// interval. So no password of an account that two sign-ups touched survives, and whoever reads the mailbox sets
+/// the password later. When the restart port answers that the account was verified in the meantime, the account
+/// is treated as a verified one. The address is never looked up before the account port is asked to make the
+/// account: that port hashes the password before it looks for the address, so a known address costs the hash a
+/// new one costs, and the time of the answer does not tell the two apart.
 /// </para>
 /// <para>
-/// After the port stored a queue row, for the new account or for the owner of a known address, the use case
-/// notifies <see cref="OutboxSignal"/>, so the mail worker sends the e-mail at once and not at its next poll. A
-/// sign-up that queued nothing notifies nobody.
+/// After a port stored a queue row, for the new account or for the owner of a known address, the use case
+/// notifies <see cref="OutboxSignal"/>, so the mail worker sends the e-mail at once and not at its next poll. It
+/// notifies after every restart too, because the restart port does not tell whether the mail interval held the
+/// e-mail back; the worker then finds nothing to send. A sign-up that stored nothing notifies nobody.
 /// </para>
 /// </summary>
 internal sealed class SignUpService : ISignUpService
 {
     /// <summary>Initializes a new instance of the <see cref="SignUpService"/> class.</summary>
     /// <param name="accountStore">The port that stores accounts.</param>
+    /// <param name="restartStore">The port that starts the sign-up of an unverified account again.</param>
     /// <param name="timeProvider">The clock that gives the current time.</param>
     /// <param name="accountOptions">The numbers of the account rules.</param>
     /// <param name="documentOptions">The current version names of the two legal documents.</param>
     /// <param name="outboxSignal">The signal that tells the mail worker of a queued e-mail.</param>
     public SignUpService(
             IAccountStore accountStore,
+            IAccountRestartStore restartStore,
             TimeProvider timeProvider,
             IOptions<AccountOptions> accountOptions,
             IOptions<DocumentOptions> documentOptions,
             OutboxSignal outboxSignal)
     {
         _accountStore = accountStore;
+        _restartStore = restartStore;
         _timeProvider = timeProvider;
         _accountOptions = accountOptions.Value;
         _documentOptions = documentOptions.Value;
@@ -82,7 +92,7 @@ internal sealed class SignUpService : ISignUpService
                 ]);
 
         bool isNew = await _accountStore.CreateAsync(account: account, cancellationToken: cancellationToken);
-        bool isQueued = isNew || await TellTheOwnerAsync(email: email, cancellationToken: cancellationToken);
+        bool isQueued = isNew || await TellTheOwnerAsync(account: account, cancellationToken: cancellationToken);
         if (isQueued)
         {
             _outboxSignal.Notify();
@@ -92,6 +102,7 @@ internal sealed class SignUpService : ISignUpService
     }
 
     private readonly IAccountStore _accountStore;
+    private readonly IAccountRestartStore _restartStore;
     private readonly TimeProvider _timeProvider;
     private readonly AccountOptions _accountOptions;
     private readonly DocumentOptions _documentOptions;
@@ -150,19 +161,43 @@ internal sealed class SignUpService : ISignUpService
         };
     }
 
-    private async Task<bool> TellTheOwnerAsync(string email, CancellationToken cancellationToken)
+    /// <summary>
+    /// Handles a sign-up for an address that already has an account: it starts the sign-up of an unverified
+    /// account again, and queues "you already have an account" for a verified one, also for one that was
+    /// verified while this request ran. It answers whether the mail worker has to be told.
+    /// </summary>
+    private async Task<bool> TellTheOwnerAsync(NewAccountDto account, CancellationToken cancellationToken)
     {
-        AccountDto? known = await _accountStore.FindByEmailAsync(email: email, cancellationToken: cancellationToken);
+        AccountDto? known = await _accountStore.FindByEmailAsync(
+                email: account.Email,
+                cancellationToken: cancellationToken);
         if (known is null)
         {
             return false;
         }
 
+        if (!known.EmailVerified
+                && await RestartAsync(accountId: known.Id, account: account, cancellationToken: cancellationToken))
+        {
+            return true;
+        }
+
         return await _accountStore.QueueMailAsync(
                 accountId: known.Id,
-                kind: known.EmailVerified ? MailKind.AccountExists : MailKind.VerifyEmail,
+                kind: MailKind.AccountExists,
                 minimumInterval: _accountOptions.MailInterval,
                 cancellationToken: cancellationToken);
+    }
+
+    private async Task<bool> RestartAsync(Guid accountId, NewAccountDto account, CancellationToken cancellationToken)
+    {
+        var restart = new RestartSignUpDto(
+                accountId: accountId,
+                language: account.Language,
+                consents: account.Consents,
+                createdAt: account.CreatedAt,
+                mailInterval: _accountOptions.MailInterval);
+        return await _restartStore.RestartSignUpAsync(restart: restart, cancellationToken: cancellationToken);
     }
 
     private bool NamesTheCurrentVersions(SignUpCommandDto command)
