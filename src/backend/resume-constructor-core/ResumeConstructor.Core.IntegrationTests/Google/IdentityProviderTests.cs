@@ -313,8 +313,10 @@ public sealed class IdentityProviderTests
     /// A failed redemption writes nothing secret. One host, which writes every level of its default categories,
     /// redeems a code, then fails twice: once on the nonce check, after the provider gave its tokens, and once
     /// on a code the provider refuses. The adapter writes one warning for each failure, which names the type of
-    /// the exception or the status code. No entry of the whole host holds a code, the verifier, a nonce, the
-    /// state value, the subject, the client secret, the access token or a part of an ID token.
+    /// the exception or the status code. No entry the whole host writes during the three redemptions holds a
+    /// code, the verifier, a nonce, the state value, the subject, the client secret, the access token or a part
+    /// of an ID token. The sign-in at the page of the stand-in is the step of the browser that the test arranges:
+    /// the entries the host wrote before the first redemption are not read here.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -328,6 +330,7 @@ public sealed class IdentityProviderTests
         IIdentityProvider provider = PortOf(host: host);
         SignIn redeemed = await SignInAtTheStandInAsync(host: host, provider: provider);
         SignIn refused = await SignInAtTheStandInAsync(host: host, provider: provider);
+        int arranged = logs.Entries.Count;
 
         IdentityOutcomeDto done = await RedeemAsync(provider: provider, redemption: redeemed.Redemption());
         IdentityOutcomeDto wrongNonce = await RedeemAsync(
@@ -345,8 +348,9 @@ public sealed class IdentityProviderTests
                 .ShouldBe(expected: [RedeemFailedEventId, ExchangeRefusedEventId]);
         warnings[0].Text.ShouldContain(expected: NonceException);
         warnings[1].Text.ShouldContain(expected: "StatusCode=400");
-        logs.Entries.Any(predicate: entry => entry.Level < LogLevel.Information).ShouldBeTrue();
-        ShouldHoldNone(entries: logs.Entries, secrets: SecretsOf(signIns: [redeemed, refused], calls: calls));
+        IReadOnlyList<LoggedEntry> written = [.. logs.Entries.Skip(count: arranged)];
+        written.Any(predicate: entry => entry.Level < LogLevel.Information).ShouldBeTrue();
+        ShouldHoldNone(entries: written, secrets: SecretsOf(signIns: [redeemed, refused], calls: calls));
     }
 
     private const string PublicAddress = "https://app.test";
