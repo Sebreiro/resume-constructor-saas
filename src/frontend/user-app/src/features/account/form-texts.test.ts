@@ -26,6 +26,7 @@ const pages = [
   "verify",
   "account",
   "googleSignUp",
+  "waysIn",
 ] as const satisfies readonly AccountPage[];
 
 const generalFieldKey = "fieldError.unknown";
@@ -63,6 +64,9 @@ const ownProblemKeys: Readonly<Partial<Record<ProblemCode, string>>> = {
   DocumentsChanged: "problem.documentsChanged",
   InvalidCredentials: "problem.invalidCredentials",
   EmailNotVerified: "problem.emailNotVerified",
+  LastSignInMethod: "problem.lastSignInMethod",
+  PasswordAlreadySet: "problem.passwordAlreadySet",
+  GoogleAlreadyConnected: "problem.googleAlreadyConnected",
 };
 
 const linkKeys: Readonly<Partial<Record<AccountPage, string>>> = {
@@ -73,15 +77,11 @@ const linkKeys: Readonly<Partial<Record<AccountPage, string>>> = {
 const problemCases = pages.flatMap((page) => ProblemCode.options.map((code) => ({ page, code })));
 
 /**
- * The problem codes of the ways to sign in. None has a text of its own: no form of the app calls a route that
- * answers one of the first three yet, and the consent page of a Google sign-up shows its ended view for the last.
+ * The problem codes of the ways to sign in that have no text of their own: the consent page of a Google sign-up
+ * shows its ended view for the one there is. The other three have their texts, which the rows of the section "Ways
+ * to sign in" show.
  */
-const signInMethodCodes = [
-  "LastSignInMethod",
-  "PasswordAlreadySet",
-  "GoogleAlreadyConnected",
-  "GoogleSignUpExpired",
-] as const satisfies readonly ProblemCode[];
+const signInMethodCodes = ["GoogleSignUpExpired"] as const satisfies readonly ProblemCode[];
 
 const signInMethodCases = pages.flatMap((page) => signInMethodCodes.map((code) => ({ page, code })));
 
@@ -153,6 +153,7 @@ test("a failed check of the browser and the same field code of the server give t
     ["reset", "newPassword", checkNewPassword("a".repeat(200))],
     ["signUp", "acceptsDocuments", checkConsent(false)],
     ["googleSignUp", "acceptsDocuments", checkConsent(false)],
+    ["waysIn", "newPassword", checkNewPassword("eleven char")],
   ];
 
   for (const [page, field, checkError = { code: laterFieldCode }] of checked) {
@@ -218,13 +219,17 @@ test.for(signInMethodCases)(
 );
 
 test.for([
-  ["RateLimited", "problem.rateLimited"],
-  ["InvalidCredentials", "problem.invalidCredentials"],
-] as const)("the code %s has a text on the sign-in page: that text shows, with no trace id line", ([code, key]) => {
+  ["RateLimited", "signIn", "problem.rateLimited"],
+  ["InvalidCredentials", "signIn", "problem.invalidCredentials"],
+  ["RateLimited", "waysIn", "problem.rateLimited"],
+  ["LastSignInMethod", "waysIn", "problem.lastSignInMethod"],
+  ["PasswordAlreadySet", "waysIn", "problem.passwordAlreadySet"],
+  ["GoogleAlreadyConnected", "waysIn", "problem.googleAlreadyConnected"],
+] as const)("the code %s has a text on the page %s: that text shows, with no trace id line", ([code, page, key]) => {
   const state = problemOf(code);
 
   expect(state).toMatchObject({ kind: "problem", traceId });
-  expect(toFormProblem(state, "signIn")).toStrictEqual({ text: { namespace: "account", key } });
+  expect(toFormProblem(state, page)).toStrictEqual({ text: { namespace: "account", key } });
 });
 
 test.for([
@@ -330,6 +335,20 @@ test("the consent page of a Google sign-up has one field, the acceptance, and th
     text: { namespace: "account", key: "problem.documentsChanged" },
   });
   expect(problemTextKey("LinkInvalid", "googleSignUp")).toBeUndefined();
+});
+
+test("the section of the ways in has one field, the new password", () => {
+  const ownError = { field: "newPassword", code: "TooShort", limit: 16 } as const;
+  const alone = problemOf("ValidationFailed", [ownError]);
+  const withAnother = problemOf("ValidationFailed", [{ field: "password", code: "Required" }, ownError]);
+
+  expect(fieldErrorsOfPage(alone, "waysIn")).toEqual({
+    errors: { newPassword: { code: "TooShort", limit: 16 } },
+    hasOtherField: false,
+  });
+  expect(fieldErrorsOfPage(withAnother, "waysIn").hasOtherField).toBe(true);
+  expect(toFormProblem(alone, "waysIn")).toBeUndefined();
+  expect(toFormProblem(withAnother, "waysIn")).toStrictEqual(failedWithLine);
 });
 
 test("only a refused request holds field errors", () => {

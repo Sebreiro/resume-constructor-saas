@@ -5,9 +5,9 @@ import type * as AccountMswModule from "./generated/mocks/account/account.msw";
 import type { ProblemCodeOutput } from "./generated/model/problem-code.zod";
 
 /**
- * The names of the ten account calls a mock can answer, as the contract names the operations. The session route
- * and the route of the pending Google sign-up are not among them: their answers are the `session` and the
- * `pendingSignUp` of an {@link AccountMock}.
+ * The names of the twelve account calls a mock can answer, as the contract names the operations. The session route,
+ * the route of the pending Google sign-up and the route of the ways in are not among them: their answers are the
+ * `session`, the `pendingSignUp` and the `waysIn` of an {@link AccountMock}.
  */
 export const accountOperationNames = [
   "signUp",
@@ -20,6 +20,8 @@ export const accountOperationNames = [
   "setLanguage",
   "googleStart",
   "googleSignUp",
+  "setPassword",
+  "removePassword",
 ] as const;
 
 /**
@@ -53,6 +55,22 @@ export type AccountSessionMock = "signed-in" | "signed-out" | "loading" | "faile
 export type AccountPendingSignUpMock = "pending" | "none" | "loading" | "failed" | "offline" | "invalid-response";
 
 /**
+ * For component tests only. What the route of the ways in answers, which tells how the signed-in account can be
+ * opened: `password-only` answers a password and no Google account, `google-only` a Google account and no
+ * password, and `both` the two. `loading` holds the request until the mocks are reset, and then answers as
+ * `password-only` does; `failed` answers {@link failedAccountProblem} with the status 500; `offline` ends the
+ * request with a network error; and `invalid-response` answers 200 with {@link invalidCallBody}.
+ *
+ * The answer follows the two password calls, as it does on the server: a `setPassword` that answers `ok` turns
+ * `google-only` into `both`, and a `removePassword` that answers `ok` turns `both` into `google-only`. So a
+ * test of a change sets no ways-in answer after the page is on the screen. A call with any other answer changes
+ * nothing, and every other value stays as the test set it: the mock does not refuse a call by itself, so a test
+ * that wants the refusal of the server names it as the answer of the call.
+ */
+export type AccountWaysInMock =
+  "password-only" | "google-only" | "both" | "loading" | "failed" | "offline" | "invalid-response";
+
+/**
  * For component tests only. What one account call answers.
  *
  * - `ok` answers 204 with no body, as the server does for every account call but one: the Google start answers 200
@@ -78,9 +96,9 @@ export type AccountCallAnswer =
   | readonly ApiFieldError[];
 
 /**
- * For component tests only. The state of the account API for a test: what the session route and the route of the
- * pending Google sign-up answer from now on, until an accepted call or a later mock changes it, and what each named
- * call answers. A member that is left out keeps what was in place before.
+ * For component tests only. The state of the account API for a test: what the session route, the route of the
+ * pending Google sign-up and the route of the ways in answer from now on, until an accepted call or a later mock
+ * changes it, and what each named call answers. A member that is left out keeps what was in place before.
  */
 export interface AccountMock {
   /** What the session route answers. */
@@ -88,6 +106,9 @@ export interface AccountMock {
 
   /** What the route of the pending Google sign-up answers. */
   readonly pendingSignUp?: AccountPendingSignUpMock;
+
+  /** What the route of the ways in answers. */
+  readonly waysIn?: AccountWaysInMock;
 
   /** What each named call answers. */
   readonly calls?: Readonly<Partial<Record<AccountOperationName, AccountCallAnswer>>>;
@@ -165,13 +186,23 @@ export const pendingGoogleSignUp = { state: "Pending", email: mockPendingSignUpA
 export const noGoogleSignUp = { state: "None" } as const;
 
 /**
+ * The bodies of the three ways-in mocks that answer the ways in.
+ */
+const waysInBodies = {
+  "password-only": { hasPassword: true, hasGoogle: false },
+  "google-only": { hasPassword: false, hasGoogle: true },
+  both: { hasPassword: true, hasGoogle: true },
+} as const;
+
+/**
  * The account mock the worker starts with and returns to at every reset: the session is signed out, no Google
- * sign-up is pending and every call answers success, so a test of a screen that does not care about the account
- * needs no setup.
+ * sign-up is pending, the account has a password and no Google account, and every call answers success, so a test
+ * of a screen that does not care about the account needs no setup.
  */
 export const defaultAccountMock: AccountMock = {
   session: "signed-out",
   pendingSignUp: "none",
+  waysIn: "password-only",
   calls: {
     signUp: "ok",
     verifyEmail: "ok",
@@ -183,6 +214,8 @@ export const defaultAccountMock: AccountMock = {
     setLanguage: "ok",
     googleStart: "ok",
     googleSignUp: "ok",
+    setPassword: "ok",
+    removePassword: "ok",
   },
 };
 
@@ -227,6 +260,17 @@ const sessionChanges: Readonly<
   resetPassword: { from: "signed-in", to: "signed-out" },
 };
 
+/**
+ * How an accepted call changes what the route of the ways in answers: from the one state to the other, and nothing
+ * from any other state. A call that is not in the list never changes the ways in.
+ */
+const waysInChanges: Readonly<
+  Partial<Record<AccountOperationName, { readonly from: AccountWaysInMock; readonly to: AccountWaysInMock }>>
+> = {
+  setPassword: { from: "google-only", to: "both" },
+  removePassword: { from: "both", to: "google-only" },
+};
+
 const firstSession: AccountSessionMock = "signed-out";
 
 /**
@@ -242,6 +286,14 @@ const firstPendingSignUp: AccountPendingSignUpMock = "none";
  * the handler of the session route reads {@link sessionNow}.
  */
 let pendingSignUpNow: AccountPendingSignUpMock = firstPendingSignUp;
+
+const firstWaysIn = "password-only" satisfies AccountWaysInMock;
+
+/**
+ * What the route of the ways in answers now. Its one handler reads it when a request arrives, as the handler of the
+ * session route reads {@link sessionNow}.
+ */
+let waysInNow: AccountWaysInMock = firstWaysIn;
 
 const sentRequests: SentAccountRequest[] = [];
 
@@ -276,18 +328,21 @@ export const recordedAccountRequests = (): readonly SentAccountRequest[] => [...
 
 /**
  * For component tests only. Empties the list of the sent account calls, answers every held account request and
- * makes the session route answer signed out and the route of the pending Google sign-up answer none again.
+ * makes the session route answer signed out, the route of the pending Google sign-up answer none and the route of
+ * the ways in answer a password alone again.
  */
 export const resetAccountMockState = (): void => {
   sentRequests.length = 0;
   sessionNow = firstSession;
   pendingSignUpNow = firstPendingSignUp;
+  waysInNow = firstWaysIn;
   releaseHeldAccountRequests();
 };
 
 /**
  * Changes what the session route answers after a call the mock worker accepted, as {@link sessionChanges} says,
- * and ends a pending Google sign-up after an accepted Google sign-up.
+ * ends a pending Google sign-up after an accepted Google sign-up, and changes what the route of the ways in answers,
+ * as {@link waysInChanges} says.
  *
  * @param operation - The accepted call.
  */
@@ -298,6 +353,10 @@ const followAcceptedCall = (operation: AccountOperationName): void => {
   }
   if (operation === "googleSignUp" && pendingSignUpNow === "pending") {
     pendingSignUpNow = "none";
+  }
+  const waysInChange = waysInChanges[operation];
+  if (waysInChange?.from === waysInNow) {
+    waysInNow = waysInChange.to;
   }
 };
 
@@ -361,6 +420,8 @@ const callHandlerFactories = (
       return { address: mockProviderAddress };
     }),
   googleSignUp: generated.getGoogleSignUpMockHandler,
+  setPassword: generated.getSetPasswordMockHandler,
+  removePassword: generated.getRemovePasswordMockHandler,
 });
 
 /**
@@ -437,14 +498,36 @@ const pendingSignUpHandler = (tools: MockTools): HttpHandler =>
   });
 
 /**
+ * Builds the handler of the route of the ways in. It answers what the mock says when the request arrives, and not
+ * what it said when the handler was built, as the handler of the session route does. A held request answers a
+ * password alone once it is released.
+ *
+ * @param tools - MSW and the generated account mocks.
+ * @returns The handler.
+ */
+const waysInHandler = (tools: MockTools): HttpHandler =>
+  tools.http.get(tools.generated.getGetSignInMethodsMockHandler().info.path, async () => {
+    const waysIn = waysInNow;
+    if (waysIn === "failed" || waysIn === "offline" || waysIn === "invalid-response") {
+      return responseOf(tools, waysIn);
+    }
+    if (waysIn === "loading") {
+      await holdUntilReleased();
+    }
+    return tools.HttpResponse.json(waysInBodies[waysIn === "loading" ? firstWaysIn : waysIn], { status: 200 });
+  });
+
+/**
  * For component tests only. Puts an account mock in place and builds its MSW handlers: one for the session route
- * when the mock names a session, one for the route of the pending Google sign-up when the mock names its answer,
- * and one for each call it names. A session or a pending answer the mock names is what its route answers from then
- * on; whatever the mock leaves out gets no handler and keeps what was in place before. MSW and the generated mocks
- * are loaded with dynamic imports, so the production bundle carries no mock code.
+ * when the mock names a session, one for the route of the pending Google sign-up and one for the route of the ways
+ * in when the mock names their answers, and one for each call it names. A session, a pending answer or a ways-in
+ * answer the mock names is what its route answers from then on; whatever the mock leaves out gets no handler and
+ * keeps what was in place before. MSW and the generated mocks are loaded with dynamic imports, so the production
+ * bundle carries no mock code.
  *
  * @param mock - The state of the account API.
- * @returns The handlers: the session's first, then the one of the pending sign-up, then the calls'.
+ * @returns The handlers: the session's first, then the one of the pending sign-up, the one of the ways in, and the
+ * calls'.
  */
 export const createAccountMockHandlers = async (mock: AccountMock): Promise<readonly RequestHandler[]> => {
   const [generated, { HttpResponse, http }] = await Promise.all([
@@ -454,11 +537,13 @@ export const createAccountMockHandlers = async (mock: AccountMock): Promise<read
   const tools: MockTools = { HttpResponse, http, generated };
   sessionNow = mock.session ?? sessionNow;
   pendingSignUpNow = mock.pendingSignUp ?? pendingSignUpNow;
+  waysInNow = mock.waysIn ?? waysInNow;
   const sessionHandlers = mock.session === undefined ? [] : [sessionHandler(tools)];
   const pendingHandlers = mock.pendingSignUp === undefined ? [] : [pendingSignUpHandler(tools)];
+  const waysInHandlers = mock.waysIn === undefined ? [] : [waysInHandler(tools)];
   const callHandlers = accountOperationNames.flatMap((operation) => {
     const answer = mock.calls?.[operation];
     return answer === undefined ? [] : [callHandler(tools, operation, answer)];
   });
-  return [...sessionHandlers, ...pendingHandlers, ...callHandlers];
+  return [...sessionHandlers, ...pendingHandlers, ...waysInHandlers, ...callHandlers];
 };

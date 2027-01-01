@@ -1,36 +1,18 @@
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
-import { sessionQueryOptions, toRequestDisplayState } from "@/api";
+import { sessionQueryOptions } from "@/api";
 import type { SessionResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { FormMessage, PageTitle, focusPageTitle } from "@/shared/ui";
-import type { FormMessageProps } from "@/shared/ui";
 import styles from "./account-screen.module.css";
-import { toFormProblem } from "./form-texts";
 import { TryAgainButton } from "./try-again-button";
-import { useProblemProps } from "./use-form-request";
-
-/**
- * What the status block knows of the session request.
- */
-interface SessionAsk {
-  /**
-   * The error the last session request ended with, kept while the session is asked again; `undefined` while no
-   * request has failed.
-   */
-  readonly failure: Error | undefined;
-
-  /** How many session requests have failed so far: the alert key of the problem. */
-  readonly failedTimes: number;
-
-  /** Whether a session request runs. */
-  readonly isAsking: boolean;
-}
+import { useAskedMessage, useKeptFailure } from "./use-ways-in";
+import type { AskedRequest } from "./use-ways-in";
+import { WaysInSection } from "./ways-in-section";
 
 /**
  * The props of {@link SessionStatus}: what it knows of the session request, and the "Try again" action.
  */
-interface SessionStatusProps extends SessionAsk {
+interface SessionStatusProps extends AskedRequest {
   /** Asks the session again. */
   readonly onTryAgain: () => void;
 }
@@ -44,57 +26,19 @@ interface AccountPairProps {
 }
 
 /**
- * Keeps the error of the session query while the query asks again. A query that failed with no answer loses its
- * error as soon as it is asked again, and the page would fall back to its first look and drop the button that has
- * keyboard focus. The kept error is dropped when the query rests without one.
- *
- * @param error - The error the query holds now, or `null`.
- * @param isAsking - Whether a request of the query runs.
- * @returns The error the query holds now, else the last one while a request runs, else `undefined`.
- */
-const useKeptFailure = (error: Error | null, isAsking: boolean): Error | undefined => {
-  const [kept, setKept] = useState<Error>();
-  const failure = error ?? (isAsking ? kept : undefined);
-
-  if (failure !== kept) {
-    setKept(failure);
-  }
-  return failure;
-};
-
-/**
- * Builds the two props of the form message of the status block, in the active language: the checking text while
- * the session is not known or is asked again, and else the problem of the failed request. The problem is the shared
- * text of the request kind, with the trace id line when the server sent a trace id; an aborted request is shown as
- * a failed one, so the page never waits without a way on. Neither the title nor the detail of a problem is shown.
- *
- * @param ask - What the status block knows of the session request.
- * @returns The props of the form message.
- */
-const useSessionMessage = ({ failure, failedTimes, isAsking }: SessionAsk): FormMessageProps => {
-  const { t } = useTranslation("account");
-  const problemProps = useProblemProps();
-  const shown = failure === undefined || isAsking ? undefined : toRequestDisplayState(failure, "failed");
-  const problem = shown === undefined ? undefined : toFormProblem(shown, "account");
-
-  return problem === undefined
-    ? { status: { tone: "progress", text: t("account.checking") } }
-    : { problem: problemProps(problem, failedTimes) };
-};
-
-/**
  * The status block of the account page, shown while the page has no session answer. While the session is not
  * known it holds one status line with the checking text. After a session request failed it holds the problem as an
  * alert, the trace id line when there is one, and the button "Try again". While the session is asked again the
  * block is marked with `aria-busy`, the status line holds the checking text and the old problem is gone; the button
  * stays and waits, 16 px under the form message. A problem that comes back is a new alert element, so it is
- * announced again.
+ * announced again. The section "Ways to sign in" builds the message of its own status block the same way, so the
+ * two hooks the blocks share sit beside the state of that section.
  *
  * @param props - What the block knows of the session request, and the "Try again" action.
  * @returns The block with the form message and, after a failure, the button.
  */
 const SessionStatus = ({ onTryAgain, ...ask }: SessionStatusProps) => {
-  const message = useSessionMessage(ask);
+  const message = useAskedMessage(ask, "account", "account.checking");
   const hasFailed = ask.failure !== undefined;
 
   return (
@@ -139,11 +83,12 @@ const addressOf = (session: SessionResponseDto | undefined): string | undefined 
  * While the session is not known, a status line says so. When the session request failed and left no answer, the
  * page shows the shared text of the request kind as an alert, the trace id line when the server sent a trace id,
  * and "Try again", which asks the session again; when that gives an answer, keyboard focus goes to the title,
- * because the button has left. With a signed-in answer the page shows the e-mail address of the account and
- * nothing else of it. With a signed-out answer it shows the title only: the guard of the route moves a visitor to
- * the sign-in page. While the session is asked again with an answer on the page, the page keeps what it shows.
+ * because the button has left. With a signed-in answer the page shows the e-mail address of the account and,
+ * under it, the section "Ways to sign in", which gets that address; the section is on the page in this state only.
+ * With a signed-out answer the page shows the title only: the guard of the route moves a visitor to the sign-in
+ * page. While the session is asked again with an answer on the page, the page keeps what it shows.
  *
- * @returns The section with the title and the status block or the pair.
+ * @returns The section with the title and the status block, or the pair and the section of the ways in.
  */
 export const AccountScreen = () => {
   const { t } = useTranslation("account");
@@ -168,7 +113,12 @@ export const AccountScreen = () => {
       {session === undefined ? (
         <SessionStatus failure={failure} failedTimes={errorUpdateCount} isAsking={isFetching} onTryAgain={tryAgain} />
       ) : null}
-      {address === undefined ? null : <AccountPair email={address} />}
+      {address === undefined ? null : (
+        <>
+          <AccountPair email={address} />
+          <WaysInSection email={address} />
+        </>
+      )}
     </section>
   );
 };

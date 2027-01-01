@@ -11,9 +11,10 @@ import {
 } from "./account-mock-scenarios";
 import type { AccountCallAnswer, AccountOperationName } from "./account-mock-scenarios";
 import { ApiHttpError, ApiNetworkError, ApiValidationError } from "./errors";
-import { getGooglePendingSignUp, googleStart } from "./generated/endpoints/account/account";
+import { getGooglePendingSignUp, getSignInMethods, googleStart } from "./generated/endpoints/account/account";
 import { GooglePendingSignUpResponseDto } from "./generated/model/google-pending-sign-up-response-dto.zod";
 import { GoogleStartResponseDto } from "./generated/model/google-start-response-dto.zod";
+import { SignInMethodsResponseDto } from "./generated/model/sign-in-methods-response-dto.zod";
 import { httpClient } from "./http-client";
 import {
   applyAccountMock,
@@ -41,7 +42,24 @@ const routes: Readonly<Record<AccountOperationName, readonly [method: string, pa
   setLanguage: ["PUT", "/api/account/language"],
   googleStart: ["POST", "/api/account/google/start"],
   googleSignUp: ["POST", "/api/account/google/sign-up"],
+  setPassword: ["POST", "/api/account/set-password"],
+  removePassword: ["POST", "/api/account/remove-password"],
 };
+
+const waysInRoute = "/api/account/sign-in-methods";
+
+const passwordOnly = { hasPassword: true, hasGoogle: false } as const;
+
+const googleOnly = { hasPassword: false, hasGoogle: true } as const;
+
+const bothWays = { hasPassword: true, hasGoogle: true } as const;
+
+const newPassword = { newPassword: "the words of a new password" } as const;
+
+/**
+ * The two calls that send no body.
+ */
+const callsWithoutRequestBody: readonly AccountOperationName[] = ["signOut", "removePassword"];
 
 const pendingRoute = "/api/account/google/pending-sign-up";
 
@@ -97,18 +115,22 @@ const send = (operation: AccountOperationName, body?: unknown): Promise<Response
 };
 
 /**
- * Sends one account call with the body a test does not care about: none for the sign-out, which has none, and the
+ * Sends one account call with the body a test does not care about: none for the two calls that have none, and the
  * credentials for every other call.
  *
  * @param operation - The operation to call.
  * @returns What the mock worker answered.
  */
 const call = (operation: AccountOperationName): Promise<Answer> =>
-  answerOf(send(operation, operation === "signOut" ? undefined : credentials));
+  answerOf(send(operation, callsWithoutRequestBody.includes(operation) ? undefined : credentials));
 
 const askSession = (): Promise<Answer> => answerOf(fetch("/api/account/session"));
 
 const askPending = (): Promise<Answer> => answerOf(fetch(pendingRoute));
+
+const askWaysIn = (): Promise<Answer> => answerOf(fetch(waysInRoute));
+
+const waysInThroughTheApiModule = (): Promise<unknown> => getSignInMethods().catch((reason: unknown) => reason);
 
 const pendingThroughTheApiModule = (): Promise<unknown> => getGooglePendingSignUp().catch((reason: unknown) => reason);
 
@@ -174,10 +196,140 @@ test.each(callsWithoutAnswerBody)("with no mock applied %s answers success with 
   expect(answer).toMatchObject({ status: 204, body: undefined });
 });
 
-test("the mock names ten calls, and the Google start and the Google sign-up are two of them", () => {
-  expect(accountOperationNames).toHaveLength(10);
-  expect(callsWithoutAnswerBody).toHaveLength(9);
-  expect(callsWithoutAnswerBody).toContain("googleSignUp");
+test("the mock names twelve calls, and the two password calls of the account page are among them", () => {
+  expect(accountOperationNames).toHaveLength(12);
+  expect(callsWithoutAnswerBody).toHaveLength(11);
+  expect(callsWithoutAnswerBody).toEqual(expect.arrayContaining(["googleSignUp", "setPassword", "removePassword"]));
+});
+
+test("with no mock applied the ways-in route answers a password and no Google, which passes the schema", async () => {
+  const answer = await askWaysIn();
+
+  expect(answer).toMatchObject({ status: 200, type: "application/json" });
+  expect(answer.body).toStrictEqual(passwordOnly);
+  expect(SignInMethodsResponseDto.safeParse(answer.body).success).toBe(true);
+});
+
+test.each([
+  ["password-only", passwordOnly],
+  ["google-only", googleOnly],
+  ["both", bothWays],
+] as const)("the %s ways-in mock answers its two flags, also through the api module", async (waysIn, flags) => {
+  await applyAccountMock({ waysIn });
+
+  const answer = await askWaysIn();
+
+  expect(answer.status).toBe(200);
+  expect(answer.body).toStrictEqual(flags);
+  await expect(waysInThroughTheApiModule()).resolves.toStrictEqual(flags);
+});
+
+test("the three failing ways-in mocks answer a 500 problem, no answer and a body outside the contract", async () => {
+  await applyAccountMock({ waysIn: "failed" });
+  const failed = await askWaysIn();
+  await applyAccountMock({ waysIn: "offline" });
+  const offline = await askWaysIn();
+  const offlineInTheApp = await waysInThroughTheApiModule();
+  await applyAccountMock({ waysIn: "invalid-response" });
+  const invalid = await askWaysIn();
+
+  expect(failed).toMatchObject({ status: 500, type: "application/problem+json", body: failedAccountProblem });
+  expect(offline.status).toBe("no answer");
+  expect(offlineInTheApp).toBeInstanceOf(ApiNetworkError);
+  expect(invalid).toMatchObject({ status: 200, body: invalidCallBody });
+  await expect(waysInThroughTheApiModule()).resolves.toBeInstanceOf(ApiValidationError);
+});
+
+test.each([
+  { start: "google-only", operation: "setPassword", body: newPassword, end: bothWays },
+  { start: "both", operation: "removePassword", body: undefined, end: googleOnly },
+] as const)(
+  "an accepted $operation changes the $start ways in, as the server does",
+  async ({ start, operation, body, end }) => {
+    await applyAccountMock({ waysIn: start });
+    const accepted = await answerOf(send(operation, body));
+
+    expect(accepted).toMatchObject({ status: 204, body: undefined });
+    await expect(askWaysIn()).resolves.toMatchObject({ status: 200, body: end });
+    expect(sentAccountRequests()).toStrictEqual([{ operation, body }]);
+  },
+);
+
+test.each([
+  { start: "google-only", operation: "setPassword", answer: "PasswordAlreadySet", status: 409, kept: googleOnly },
+  { start: "google-only", operation: "setPassword", answer: "RateLimited", status: 429, kept: googleOnly },
+  { start: "google-only", operation: "setPassword", answer: "failed", status: 500, kept: googleOnly },
+  { start: "google-only", operation: "setPassword", answer: "offline", status: "no answer", kept: googleOnly },
+  { start: "google-only", operation: "setPassword", answer: "invalid-response", status: 200, kept: googleOnly },
+  { start: "both", operation: "removePassword", answer: "LastSignInMethod", status: 409, kept: bothWays },
+  { start: "both", operation: "removePassword", answer: "failed", status: 500, kept: bothWays },
+  { start: "both", operation: "removePassword", answer: "offline", status: "no answer", kept: bothWays },
+  { start: "both", operation: "setPassword", answer: "ok", status: 204, kept: bothWays },
+  { start: "password-only", operation: "setPassword", answer: "ok", status: 204, kept: passwordOnly },
+  { start: "password-only", operation: "removePassword", answer: "ok", status: 204, kept: passwordOnly },
+  { start: "google-only", operation: "removePassword", answer: "ok", status: 204, kept: googleOnly },
+  { start: "both", operation: "signOut", answer: "ok", status: 204, kept: bothWays },
+] as const)(
+  "a $operation that answers $answer leaves the $start ways in as they were",
+  async ({ start, operation, answer, status, kept }) => {
+    await applyAccountMock({ waysIn: start, calls: { [operation]: answer } });
+
+    const answered = await call(operation);
+
+    expect(answered.status).toBe(status);
+    await expect(askWaysIn()).resolves.toMatchObject({ status: 200, body: kept });
+  },
+);
+
+test("the two password calls answer their own refusals with the status 409 and the code", async () => {
+  await applyAccountMock({ calls: { setPassword: "PasswordAlreadySet", removePassword: "LastSignInMethod" } });
+
+  const refusals = await Promise.all([call("setPassword"), call("removePassword")]);
+
+  expect(refusals.map(({ status, type }) => [status, type])).toStrictEqual([
+    [409, "application/problem+json"],
+    [409, "application/problem+json"],
+  ]);
+  expect(refusals.map(({ body }) => body)).toMatchObject([
+    { code: "PasswordAlreadySet", traceId: refusedProblemTraceId },
+    { code: "LastSignInMethod", traceId: refusedProblemTraceId },
+  ]);
+});
+
+test("the set-password mock answers field errors for the new password", async () => {
+  const errors = [{ field: "newPassword", code: "TooShort", limit: 12 }] as const;
+  await applyAccountMock({ calls: { setPassword: errors } });
+
+  const refused = await answerOf(send("setPassword", { newPassword: "short" }));
+
+  expect(refused).toMatchObject({ status: 400, body: { status: 400, code: "ValidationFailed", errors } });
+  expect(sentAccountRequests()).toStrictEqual([{ operation: "setPassword", body: { newPassword: "short" } }]);
+});
+
+test("a held set-password changes nothing, and the reset answers it and brings the first ways in back", async () => {
+  await applyAccountMock({ waysIn: "google-only", calls: { setPassword: "loading" } });
+  const held = answerOf(send("setPassword", newPassword));
+
+  const openBefore = await stillOpenAfter(held, 300);
+  const waysWhileOpen = await askWaysIn();
+  await applyAccountMock({ waysIn: "failed" });
+  const failing = await askWaysIn();
+  resetMockScenarios();
+
+  expect(openBefore).toBe(true);
+  expect(waysWhileOpen.body).toStrictEqual(googleOnly);
+  expect(failing.status).toBe(500);
+  await expect(held).resolves.toMatchObject({ status: 204 });
+  await expect(askWaysIn()).resolves.toMatchObject({ status: 200, body: passwordOnly });
+});
+
+test("a ways-in mock leaves the session route and the pending route as they were", async () => {
+  await applyAccountMock({ session: "signed-in", pendingSignUp: "pending" });
+  await applyAccountMock({ waysIn: "both" });
+
+  const answers = await Promise.all([askWaysIn(), askSession(), askPending()]);
+
+  expect(answers.map(({ body }) => body)).toStrictEqual([bothWays, signedInSession, pendingBody]);
 });
 
 test("with no mock applied the pending sign-up route answers that there is none", async () => {
@@ -373,6 +525,7 @@ test("the signed-out session mock answers signed out after a signed-in one", asy
 test.each([
   { route: "session", mock: { session: "loading" }, ask: askSession, body: signedOutSession },
   { route: "pending sign-up", mock: { pendingSignUp: "loading" }, ask: askPending, body: noPendingBody },
+  { route: "ways-in", mock: { waysIn: "loading" }, ask: askWaysIn, body: passwordOnly },
 ] as const)("the loading $route mock holds the request until the reset", async ({ mock, ask, body }) => {
   await applyAccountMock(mock);
   const held = ask();

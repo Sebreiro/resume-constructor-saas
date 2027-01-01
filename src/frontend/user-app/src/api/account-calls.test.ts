@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { UseMutationResult } from "@tanstack/react-query";
 import { createElement } from "react";
 import type { ReactNode } from "react";
@@ -6,7 +6,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
 import * as calls from "./account-calls";
 import { ApiHttpError, ApiValidationError } from "./errors";
-import { sessionQueryOptions } from "./session-query";
+import { isSessionLostError, sessionQueryOptions } from "./session-query";
 
 type Answer = () => Response | Promise<Response>;
 
@@ -182,7 +182,32 @@ const googleSignUp: CallCase = [
  */
 const signingIn: readonly CallCase[] = [signIn, googleSignUp];
 
+const setPasswordRoute = "/api/account/set-password";
+
+const removePasswordRoute = "/api/account/remove-password";
+
+const setPassword: CallCase = [
+  "set-password",
+  "POST",
+  setPasswordRoute,
+  (client) => call(calls.useSetPassword, client, { data: { newPassword: secret } }),
+];
+
+const removePassword: CallCase = [
+  "remove-password",
+  "POST",
+  removePasswordRoute,
+  (client) => call(calls.useRemovePassword, client, undefined),
+];
+
+/**
+ * The two calls that change the password way in. Neither asks for the ways in or for the session: the section of
+ * the account page asks for the ways in itself.
+ */
+const passwordCalls: readonly CallCase[] = [setPassword, removePassword];
+
 const quietCalls: readonly CallCase[] = [
+  ...passwordCalls,
   ["sign-up", "POST", "/api/account/sign-up", (client) => call(calls.useSignUp, client, { data: signUpData })],
   ["verify", "POST", "/api/account/verify-email", (client) => call(calls.useVerifyEmail, client, { data: link })],
   [
@@ -435,6 +460,118 @@ test("a refused Google sign-up is sent again by the next call", async () => {
 
   expect(failure).toMatchObject({ status: 409, code: "DocumentsChanged" });
   expect(sent).toEqual([`POST ${googleSignUpRoute}`, `POST ${googleSignUpRoute}`, `GET ${sessionRoute}`]);
+});
+
+test("set-password sends the new password and nothing else, and remove-password sends no body", async () => {
+  const sent: Request[] = [];
+  vi.stubGlobal("fetch", (request: Request): Promise<Response> => {
+    sent.push(request.clone());
+    return Promise.resolve(noContent());
+  });
+
+  await setPassword[3](clientWith(grace));
+  await removePassword[3](clientWith(grace));
+  const [adding, removing] = sent;
+
+  expect(sent.map(({ method, url }) => `${method} ${new URL(url).pathname}`)).toEqual([
+    `POST ${setPasswordRoute}`,
+    `POST ${removePasswordRoute}`,
+  ]);
+  expect(sent.map(({ headers }) => headers.get("X-RC-Request"))).toEqual(["1", "1"]);
+  await expect(adding?.json()).resolves.toStrictEqual({ newPassword: secret });
+  await expect(removing?.text()).resolves.toBe("");
+});
+
+/**
+ * Makes one call twice from one mounted hook before the server answers, as two fast presses on one button do, and
+ * then lets the server accept every request it got.
+ *
+ * @param useCall - The hook of the call.
+ * @param variables - What the call sends.
+ * @param route - The path of the call.
+ * @returns The requests the page sent.
+ */
+const pressTwice = async <TVariables>(
+  useCall: () => UseMutationResult<void, Error, TVariables>,
+  variables: TVariables,
+  route: string,
+): Promise<readonly string[]> => {
+  const waiting: ((answer: Response) => void)[] = [];
+  const sent = serve({
+    [route]: () =>
+      new Promise<Response>((resolve) => {
+        waiting.push(resolve);
+      }),
+  });
+  const { result } = await rendered(useCall, clientWith(grace));
+
+  const presses = [result.current.mutateAsync(variables), result.current.mutateAsync(variables)];
+  await new Promise((resolve) => {
+    setTimeout(resolve, 50);
+  });
+  waiting.forEach((answer) => {
+    answer(new Response(null, { status: 204 }));
+  });
+  await Promise.all(presses);
+  return sent;
+};
+
+test("a second set-password while the first runs is not sent and ends as the first does", async () => {
+  const sent = await pressTwice(calls.useSetPassword, { data: { newPassword: secret } }, setPasswordRoute);
+
+  expect(sent).toEqual([`POST ${setPasswordRoute}`]);
+});
+
+test("a second remove-password while the first runs is not sent and ends as the first does", async () => {
+  const sent = await pressTwice(calls.useRemovePassword, undefined, removePasswordRoute);
+
+  expect(sent).toEqual([`POST ${removePasswordRoute}`]);
+});
+
+test.each([
+  [...setPassword, "PasswordAlreadySet"],
+  [...removePassword, "LastSignInMethod"],
+] as const)("a %s the server refuses rejects with the code of the refusal", async (_name, method, path, run, code) => {
+  const sent = serve({ [path]: body({ status: 409, code, traceId }, 409) });
+
+  const failure = await failureOf(run(clientWith(grace)));
+
+  expect(failure).toBeInstanceOf(ApiHttpError);
+  expect(failure).toMatchObject({ status: 409, code, traceId });
+  expect(sent).toEqual([`${method} ${path}`]);
+});
+
+test.each(passwordCalls)(
+  "a %s refused with a 401 and no known code reaches the mutation cache as a lost session",
+  async (_name, _method, path, run) => {
+    serve({ [path]: body({ status: 401, title: "Unauthorized" }, 401) });
+    const seen: unknown[] = [];
+    const client = new QueryClient({
+      mutationCache: new MutationCache({
+        onError: (error) => {
+          seen.push(error);
+        },
+      }),
+    });
+
+    const failure = await failureOf(run(client));
+
+    expect(isSessionLostError(failure)).toBe(true);
+    expect(seen).toEqual([failure]);
+  },
+);
+
+test("a settled set-password keeps the password in no cache once no screen reads it", async () => {
+  serve({ [setPasswordRoute]: noContent });
+  const client = clientWith(grace);
+  const { result, unmount } = await rendered(calls.useSetPassword, client);
+
+  await result.current.mutateAsync({ data: { newPassword: secret } });
+  await unmount();
+
+  await vi.waitFor(() => {
+    expect(client.getMutationCache().findAll()).toHaveLength(0);
+  });
 });
 
 test("sign-out sets the session to signed out and sends no session request", async () => {

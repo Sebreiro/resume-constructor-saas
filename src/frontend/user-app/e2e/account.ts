@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 import { linkOf, waitForMail } from "./caught-mail.ts";
 import type { CaughtMail } from "./caught-mail.ts";
 import { expect, test } from "./fixtures.ts";
@@ -79,6 +79,26 @@ export const googleSignUpPage = {
     "Start again from the sign-up page.",
   ].join(" "),
   back: "Back to sign up",
+} as const;
+
+/**
+ * The section "Ways to sign in" of the account page: the English texts a test looks for. `password` and `google`
+ * are the names of its two rows.
+ */
+export const waysInSection = {
+  title: "Ways to sign in",
+  password: "Password",
+  google: "Google",
+  passwordSet: "Set",
+  passwordNotSet: "Not set",
+  googleConnected: "Connected",
+  googleNotConnected: "Not connected",
+  newPassword: "New password",
+  addPassword: "Add a password",
+  removePassword: "Remove password",
+  passwordOnly: "The password is your only way to sign in. Connect Google first, and then you can remove it.",
+  passwordAdded: "Your password is saved. You can now sign in with it. Your other devices are signed out.",
+  passwordRemoved: "Your password is removed. From now on, sign in with Google. Your other devices are signed out.",
 } as const;
 
 /**
@@ -386,6 +406,45 @@ export const signUpWithGoogle = async (page: Page, address: string): Promise<voi
   await main.getByRole("button", { name: googleSignUpPage.createAccount, exact: true }).click();
 
   await expectAccountPage(page, address);
+};
+
+/**
+ * Finds the heading of the section "Ways to sign in" of the account page, which takes focus after a change.
+ *
+ * @param page - A page that shows the account page.
+ * @returns The heading of level 2.
+ */
+export const waysInHeading = (page: Page): Locator =>
+  page.getByRole("heading", { level: 2, name: waysInSection.title, exact: true });
+
+/**
+ * Finds the group of one row of the section "Ways to sign in" of the account page. A test finds the state value,
+ * the control and the message of a row inside its group, because the page holds one message for each row.
+ *
+ * @param page - A page that shows the account page.
+ * @param row - The row: the password or Google.
+ * @returns The group named by the name of the row, inside the section.
+ */
+export const wayInGroup = (page: Page, row: "password" | "google"): Locator =>
+  page
+    .getByRole("region", { name: waysInSection.title, exact: true })
+    .getByRole("group", { name: waysInSection[row], exact: true });
+
+/**
+ * Gives the account of the open account page a password, as its user does: the password in the field of the
+ * Password row, and the button "Add a password". The account must have no password. It ends when the row shows
+ * "Set" and its message holds the result.
+ *
+ * @param page - A page that shows the account page of a signed-in user.
+ * @param password - The password to add.
+ */
+export const addPassword = async (page: Page, password: string): Promise<void> => {
+  const group = wayInGroup(page, "password");
+  await group.getByLabel(waysInSection.newPassword, { exact: true }).fill(password);
+  await group.getByRole("button", { name: waysInSection.addPassword, exact: true }).click();
+
+  await expect(group.getByText(waysInSection.passwordSet, { exact: true })).toBeVisible();
+  await expect(group.getByRole("status")).toHaveText(waysInSection.passwordAdded);
 };
 
 /**

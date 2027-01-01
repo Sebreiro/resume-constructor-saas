@@ -582,7 +582,7 @@ test("a field error of the server for the acceptance shows the consent error on 
 });
 
 test.for([
-  { name: "a code the page has no text for", answer: "GoogleAlreadyConnected" },
+  { name: "a code the page has no text for", answer: "RequestHeaderMissing" },
   { name: "a field error for a field the form does not have", answer: [{ field: "email", code: "Invalid" }] },
 ] as const)("$name shows the failed text with the trace id line", async ({ answer }) => {
   const { consent, form, everyText } = await sendAcceptance(answer);

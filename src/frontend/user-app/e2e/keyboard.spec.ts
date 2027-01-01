@@ -9,6 +9,8 @@ import {
   signIn,
   tabReachesLinks,
   testPassword,
+  wayInGroup,
+  waysInSection,
 } from "./account.ts";
 import type { FocusStop } from "./account.ts";
 import { waitForMail } from "./caught-mail.ts";
@@ -91,7 +93,13 @@ const signInStops: readonly FocusStop[] = [
   ...footerStops,
 ];
 
-const accountStops: readonly FocusStop[] = [...signedInHeaderStops, ...footerStops];
+const removePassword: FocusStop = { landmark: "main", role: "button", name: waysInSection.removePassword };
+
+/**
+ * The stops of the account page of an account whose only way in is its password: the button of the Password row is
+ * unavailable there, and stays a stop. The Google row has no control.
+ */
+const accountStops: readonly FocusStop[] = [...signedInHeaderStops, removePassword, ...footerStops];
 
 const forgotPasswordStops: readonly FocusStop[] = [
   ...headerStops,
@@ -312,6 +320,9 @@ test("a signed-in user reaches a footer link by Tab, and Enter opens the documen
   const reachesLinks = await tabReachesLinks(page);
   await openSettled(page, accountPath, accountStops);
   await expect(page.getByRole("main").getByText(address, { exact: true })).toBeVisible();
+  await expect(
+    wayInGroup(page, "password").getByRole(removePassword.role, { name: removePassword.name }),
+  ).toBeVisible();
   const pageLoad = await page.evaluate(() => performance.timeOrigin);
 
   await tabThrough(page, reachableStops(stopsThrough(accountStops, termsLink), reachesLinks));
