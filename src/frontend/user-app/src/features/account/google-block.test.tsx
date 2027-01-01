@@ -5,8 +5,8 @@ import { page, userEvent } from "vitest/browser";
 import { applyAccountMock, mockProviderAddress, resetMockScenarios, sentAccountRequests } from "@/api";
 import type { AccountOperationName } from "@/api";
 import { setLanguage } from "@/shared/i18n";
-import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases } from "./screen-cases";
-import { renderScreenOfTrip } from "./screen-harness";
+import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases } from "@/shared/testing";
+import { renderScreenOfTrip } from "@/shared/testing";
 import { SignInScreen } from "./sign-in-screen";
 import { SignUpScreen } from "./sign-up-screen";
 

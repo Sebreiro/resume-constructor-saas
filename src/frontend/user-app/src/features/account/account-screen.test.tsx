@@ -4,10 +4,10 @@ import { page, userEvent } from "vitest/browser";
 import { applyAccountMock, markSessionStale, resetMockScenarios, sessionQueryOptions } from "@/api";
 import type { AccountSessionMock, SessionResponseDto } from "@/api";
 import { setLanguage } from "@/shared/i18n";
+import { expectRequestProblem, expectRunningRequest, requestKindCases } from "@/shared/testing";
+import { expectRetryStaysInPlace, renderScreen } from "@/shared/testing";
 import { AccountScreen } from "./account-screen";
 import type { AccountScreenProps } from "./account-screen";
-import { expectRequestProblem, expectRunningRequest, requestKindCases } from "./screen-cases";
-import { expectRetryStaysInPlace, renderScreen } from "./screen-harness";
 
 const titleText = "Your account";
 const checkingText = "Checking your session…";

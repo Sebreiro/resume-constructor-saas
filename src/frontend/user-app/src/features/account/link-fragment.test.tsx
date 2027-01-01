@@ -1,8 +1,8 @@
 import { useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { expect, test, vi } from "vitest";
+import { renderScreen } from "@/shared/testing";
 import { readLinkFragment, useLinkFragment } from "./link-fragment";
-import { renderScreen } from "./screen-harness";
 
 const accountId = "6f1c2a34-9b7e-4c1d-8a55-0e3f9d2b7c10";
 

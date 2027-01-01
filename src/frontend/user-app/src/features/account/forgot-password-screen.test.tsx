@@ -1,9 +1,8 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyAccountMock, sentAccountRequests } from "@/api";
+import { renderScreen, requestTests } from "@/shared/testing";
 import { ForgotPasswordScreen } from "./forgot-password-screen";
-import { requestTests } from "./screen-cases";
-import { renderScreen } from "./screen-harness";
 
 const address = "grace@example.test";
 

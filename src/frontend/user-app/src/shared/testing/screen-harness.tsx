@@ -16,8 +16,8 @@ import type { LeaveForProvider } from "@/api";
 import { I18nProvider } from "@/shared/i18n";
 
 /**
- * The paths of the app's pages, as the app's router has them. A feature may not import the app shell, so the harness
- * keeps its own list.
+ * The paths of the app's pages, as the app's router has them. A shared module may not import the app shell, so the
+ * harness keeps its own list.
  */
 const appPaths = [
   "/",
@@ -43,7 +43,7 @@ export interface RenderScreenOptions {
 const pathOf = (address: string): string => new URL(address, window.location.origin).pathname;
 
 /**
- * For component tests only. Renders a screen of the feature as the app shows it, without the app shell: inside a
+ * For component tests only. Renders a screen of a feature as the app shows it, without the app shell: inside a
  * memory router, the translation provider and a query client of its own, which does not retry, as the app's does not.
  * The router has the screen at the path of the given address, and every other path of the app as a marker: one
  * paragraph whose text is that path. So a link or a redirect of the screen works, and a test sees where the app

@@ -3,9 +3,8 @@ import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { applyAccountMock, sentAccountRequests, sessionQueryOptions } from "@/api";
 import type { AccountCallAnswer } from "@/api";
+import { renderScreen, requestTests } from "@/shared/testing";
 import { ResetPasswordScreen } from "./reset-password-screen";
-import { requestTests } from "./screen-cases";
-import { renderScreen } from "./screen-harness";
 
 const accountId = "6f1c2a34-9b7e-4c1d-8a55-0e3f9d2b7c10";
 

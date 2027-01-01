@@ -54,24 +54,20 @@ imports only that file.
     `/forgot-password`, reset-password at `/reset-password`, e-mail verification at `/verify-email` and the
     account page at `/account`. The router of the shell shows the sign-up page, the consent page and the sign-in
     page only to a visitor and the account page only to a signed-in user; the other three are open to both.
-  - Every account form shares the feature's helpers: the browser's field checks (`field-checks.ts`), the maps from
-    the server's field codes and problem codes to texts (`form-texts.ts`), the hook of a running request, its
-    message and the submit of a form (`use-form-request.ts`), the hook of the error lines of the fields
-    (`use-error-lines.ts`), the e-mail field (`email-field.tsx`), the field for a new password
-    (`new-password-field.tsx`), which the sign-up form, the reset form and the add-password form share, and the
-    one-field form with an e-mail address (`email-request-form.tsx`). A request the server refuses for a value of a
-    field carries the server's field errors in its outcome, and every form shows them through the hook of the error
-    lines, which also holds the one rule of when a line is an alert. `screen-harness.tsx` and `screen-cases.tsx` are
-    for the component tests only: the first renders a screen inside a router and a query client, the second holds
-    the cases every screen test shares, the kinds of a failed request and the check of a running request. The first
-    also checks that "Try again" keeps its place while its request runs.
+  - The account forms are built from the shared form parts of `src/shared/forms/`, and the feature binds those
+    parts to its own fields and texts: the checks of the passwords and of the consent box (`field-checks.ts`), the
+    maps from the server's field codes and problem codes to the keys of the account texts (`form-texts.ts`), and the
+    hooks that call the shared ones with these maps (`use-form-request.ts`, `use-error-lines.ts` and
+    `use-asked-request.ts`). The forms also share the e-mail field (`email-field.tsx`), the field for a new password
+    (`new-password-field.tsx`), which the sign-up form, the reset form and the add-password form have, and the
+    one-field form with an e-mail address (`email-request-form.tsx`).
   - A request goes on after its page was left. An answer that would move keyboard focus or the browser first asks
-    whether its part is still on the page (`use-is-on-page.ts`), so it never acts on the page the user went to.
+    whether its part is still on the page (`useIsOnPage` of `src/shared/forms/`), so it never acts on the page the user
+    went to.
   - The parts of a page sit beside its screen: the sign-up form (`sign-up-form.tsx`), the view that tells a user to
     open the e-mail, with "Send the e-mail again" (`inbox-view.tsx`), the blocks that send the verification
     e-mail again from the sign-in page and from the verification page (`sign-in-resend.tsx`,
-    `verify-email-resend.tsx`), the button "Try again" of the account page, the verification page and the
-    consent page (`try-again-button.tsx`), and the label of the consent box with its two document links
+    `verify-email-resend.tsx`), and the label of the consent box with its two document links
     (`consent-label.tsx`), which the sign-up form and the consent page share.
   - The consent page (`google-sign-up-screen.tsx`) finishes a Google sign-up. The server opens it after a trip
     to Google for an address that has no account yet, and keeps the pending sign-up in a cookie of its own. The
@@ -95,7 +91,7 @@ imports only that file.
     move the user gives up, with Escape or the stop button of the browser, leaves the page where it was: the wait
     ends 15 seconds after the move began, with no text, and the button is the retry. The trip is one hook
     (`use-google-trip.ts`), which the account page uses too. It ends without a move when the user has left the page
-    before the server answered (`use-is-on-page.ts`). A page sends one request at a time: while the start runs the
+    before the server answered (`useIsOnPage`). A page sends one request at a time: while the start runs the
     controls of the password form wait, and while the password form sends the Google button waits. The consent box
     of the sign-up form is not needed for a press.
   - The result of a trip to Google comes back in the address of the page, in the search value `google`, which the
@@ -136,8 +132,8 @@ imports only that file.
     of the section after a change.
   - A part that asks the server on its own, with no press of the user, shows that request in a status block: the
     account page does so for the session, its section for the ways in, and the consent page for the pending
-    sign-up. The hooks of `use-asked-request.ts` build the message of each block, which is the checking text or the
-    text of the failure, and keep the error of the last request while the request is sent again.
+    sign-up. The shared form parts build the message of each block and the button "Try again" under a failure, and
+    `use-asked-request.ts` gives them the texts of the account pages.
   - `link-fragment.ts` reads the account id and the token of an e-mail link from the fragment of the address,
     after `#`, and removes the fragment from the address at once, with a replacing move, so the token is in no
     address the address bar or "Back" shows. The history list of the browser has by then recorded the address the
@@ -152,6 +148,29 @@ imports only that file.
   (`TextLink`) and the title of a page (`PageTitle`, which the focus rule of the shell moves focus to). The error
   line of a field is one part inside the module (`field-error-line.tsx`), so the text field and the checkbox field
   follow the same alert rule: the line is an alert only when the screen passes an alert key.
+- `src/shared/forms/`: the parts every form and every block that loads its data share. They name no feature and hold
+  no text of one: a feature passes its fields and its texts as arguments, as a finished text or as a function from a
+  code to one. The parts keep codes only and read a text at every render, so a shown message follows a language
+  change. The texts of a
+  failed request, "Try again" and the trace id line come from the shared translation files.
+  - `field-error.ts` holds the error of a field as codes, the check that a field has a value, and the check of an
+    e-mail address by the server's rule.
+  - `request-problem.ts` turns the display state of a failed request into what a message shows: the page's own text
+    of a problem code, or the shared text of the request kind with the trace id line. A code the page has no text for
+    and a field error for a field the page does not have show the text of a failed request.
+  - `use-form-request.ts` is the hook of a running request: one request at a time, its message, and the submit of a
+    form. A request the server refuses for a value of a field carries the server's field errors in its outcome.
+  - `use-error-lines.ts` is the hook of the error lines of the fields, for the checks of the browser and the field
+    errors of the server alike. It moves focus to the first field with an error, which may be an input, a select or an
+    editing area, and holds the one rule of when a line is an alert.
+  - `use-asked-request.ts` builds the message of a status block, for a request a page sends on its own: the checking
+    text or the text of the failure. It keeps the error of the last request while the request is sent again.
+    `try-again-button.tsx` is the button "Try again" under it.
+  - `use-is-on-page.ts` tells an answer that arrives late whether its part is still on the page.
+- `src/shared/testing/`: helpers for the component tests only, which no production file imports. The production type
+  check leaves the folder out. `screen-harness.tsx` renders a screen inside a router and a query client and checks
+  that "Try again" keeps its place while its request runs. `screen-cases.tsx` holds the cases every screen test
+  shares: the kinds of a failed request and the check of a running request.
 - `src/shared/i18n/`: the interface texts. It holds the translation files
   (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
   module that imports the translation library.

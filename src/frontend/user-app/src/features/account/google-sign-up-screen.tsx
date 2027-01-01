@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { SubmitEventHandler } from "react";
 import { googlePendingSignUpQueryOptions, useGoogleSignUp } from "@/api";
+import { TryAgainButton, useIsOnPage, useKeptFailure } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
 import { documentVersions } from "@/shared/legal";
 import { CheckboxField, focusPageTitle, FormMessage, PageTitle, PrimaryButton, textLinkClassName } from "@/shared/ui";
@@ -11,11 +12,9 @@ import pageStyles from "./account-pages.module.css";
 import { ConsentLabel } from "./consent-label";
 import { checkConsent } from "./field-checks";
 import styles from "./google-sign-up-screen.module.css";
-import { TryAgainButton } from "./try-again-button";
-import { useAskedMessage, useKeptFailure } from "./use-asked-request";
+import { useAskedMessage } from "./use-asked-request";
 import { useErrorLines } from "./use-error-lines";
 import { useFormRequest } from "./use-form-request";
-import { useIsOnPage } from "./use-is-on-page";
 
 /**
  * What the page shows under its title: `checking` until the first answer about the pending sign-up, `form` for a
