@@ -393,7 +393,52 @@ with PostgreSQL in Phase 33.
      or no query filter.
   5. Every change to the library is written to the change log in the same save, and an item keeps its identity
      when it is edited or moved. The screen that shows the history comes with the history and undo phase.
-**Plans**: TBD
+**Plans**: 21 plans
+
+Plans:
+**Wave 1**
+- [ ] 04-01-PLAN.md — The Domain project with the rules for an address, a text, formatted text and a date (wave 1)
+- [ ] 04-02-PLAN.md — The general parts of the account forms and of the screen tests move to shared modules (wave 1)
+- [ ] 04-03-PLAN.md — Every text of the phase in both languages, the select field, the red button (wave 1)
+- [ ] 04-04-PLAN.md — The editor package proved, the core of the formatted text module, two lint rules (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 04-05-PLAN.md — The library as domain classes, with the port of its store (wave 2)
+- [ ] 04-06-PLAN.md — The ways around the isolation are banned; six problem codes and record 0008 (wave 2)
+- [ ] 04-07-PLAN.md — The display of formatted text and the bullet field; app record 0004 (wave 2)
+- [ ] 04-08-PLAN.md — The privacy policy texts and their new version name (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 04-09-PLAN.md — The owned tables, the owner filter, the check on save and the check over the whole model (wave 3)
+- [ ] 04-10-PLAN.md — The use cases of the library for every kind of item (wave 3)
+- [ ] 04-11-PLAN.md — The fields of the five library forms, their checks and their texts (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 04-12-PLAN.md — The change log inside the save, the store with its tries, record 0009 (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 04-13-PLAN.md — The library and the profile over HTTP; the wrong-user test over every route (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 04-14-PLAN.md — The routes of contacts and jobs (wave 6)
+- [ ] 04-15-PLAN.md — The page `/library` with its link, its query and the rule that drops user data (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 04-16-PLAN.md — The routes of roles and bullets; no content of a library in a log (wave 7)
+- [ ] 04-17-PLAN.md — The profile on the page, with the frame of every form and the conflict of two tabs (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 04-18-PLAN.md — Contacts on the page: actions, moves, the delete question; two users on one browser (wave 8)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 04-19-PLAN.md — Jobs, roles and bullets on the page (wave 9)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 04-20-PLAN.md — Browser proofs: the bullet editor, the keyboard, a narrow window, two tabs (wave 10)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 04-21-PLAN.md — Every document read against the code of the phase (wave 11)
+
 **UI hint**: yes
 
 ### Phase 5: Library sections
