@@ -1,11 +1,11 @@
 import { useId } from "react";
-import type { SignInMethodsResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { FormMessage } from "@/shared/ui";
-import { PasswordRow, WayInRow } from "./password-row";
+import { GoogleRow } from "./google-row";
+import { PasswordRow } from "./password-row";
 import { TryAgainButton } from "./try-again-button";
 import { useAskedMessage, useWaysIn } from "./use-ways-in";
-import type { AskedRequest } from "./use-ways-in";
+import type { AskedRequest, GoogleTripResult } from "./use-ways-in";
 import styles from "./ways-in-section.module.css";
 
 /**
@@ -14,6 +14,12 @@ import styles from "./ways-in-section.module.css";
 export interface WaysInSectionProps {
   /** The e-mail address of the account, as the session answer holds it. */
   readonly email: string;
+
+  /**
+   * The result of a trip to Google that connects a Google account: the `google` value of the address of the
+   * account page, and the callback for a value the section has read. None when absent.
+   */
+  readonly googleResult?: GoogleTripResult;
 }
 
 /**
@@ -25,14 +31,6 @@ interface WaysInStatusProps {
 
   /** Asks for the ways in again. */
   readonly onTryAgain: () => void;
-}
-
-/**
- * The props of {@link GoogleRow}.
- */
-interface GoogleRowProps {
-  /** The ways in the account has. */
-  readonly ways: SignInMethodsResponseDto;
 }
 
 /**
@@ -59,24 +57,6 @@ const WaysInStatus = ({ asked, onTryAgain }: WaysInStatusProps) => {
 };
 
 /**
- * The Google row of the section: the name of the row and "Connected" or "Not connected". It has no control and no
- * message yet.
- *
- * @param props - The ways in.
- * @returns The group of the row.
- */
-const GoogleRow = ({ ways }: GoogleRowProps) => {
-  const { t } = useTranslation("account");
-
-  return (
-    <WayInRow
-      name={t("waysIn.google")}
-      state={t(ways.hasGoogle ? "waysIn.googleConnected" : "waysIn.googleNotConnected")}
-    />
-  );
-};
-
-/**
  * The section "Ways to sign in" of the account page: which ways the account has to sign in, and the controls that
  * change them. The account page shows it in its loaded state only, 32 px under the e-mail line.
  *
@@ -88,13 +68,17 @@ const GoogleRow = ({ ways }: GoogleRowProps) => {
  * While a request of the section runs the section is marked with `aria-busy`, and every button of it waits: the
  * section sends one request at a time.
  *
- * @param props - The address of the account.
+ * The section also shows how a trip to Google that started on "Connect Google" ended: it reads the `google` value
+ * of the address once its rows are on the page, and writes the text of the result into the message of the Google
+ * row.
+ *
+ * @param props - The address of the account, and the `google` value of the address of the page with its callback.
  * @returns The section.
  */
-export const WaysInSection = ({ email }: WaysInSectionProps) => {
+export const WaysInSection = ({ email, googleResult }: WaysInSectionProps) => {
   const { t } = useTranslation("account");
   const headingId = useId();
-  const { ways, asked, isBusy, headingRef, tryAgain, password } = useWaysIn();
+  const { ways, asked, isBusy, headingRef, tryAgain, password, google } = useWaysIn(googleResult);
 
   return (
     <section className={styles["section"]} aria-labelledby={headingId} aria-busy={isBusy}>
@@ -106,7 +90,7 @@ export const WaysInSection = ({ email }: WaysInSectionProps) => {
       ) : (
         <>
           <PasswordRow ways={ways} email={email} isBusy={isBusy} row={password} />
-          <GoogleRow ways={ways} />
+          <GoogleRow ways={ways} isBusy={isBusy} row={google} />
         </>
       )}
     </section>

@@ -5,6 +5,7 @@ import {
   getForgotPasswordMutationOptions,
   getGoogleSignUpMutationOptions,
   getGoogleStartMutationOptions,
+  getGoogleUnlinkMutationOptions,
   getRemovePasswordMutationOptions,
   getResendVerificationMutationOptions,
   getResetPasswordMutationOptions,
@@ -15,6 +16,7 @@ import {
   getSignUpMutationOptions,
   getVerifyEmailMutationOptions,
   googleSignUp,
+  googleUnlink,
   removePassword,
   setPassword,
 } from "./generated/endpoints/account/account";
@@ -309,5 +311,23 @@ export const useRemovePassword = () => {
     ...getRemovePasswordMutationOptions<Error>(),
     ...sentOnce,
     mutationFn: (): Promise<void> => sendUnlessRunning(runningRef, () => removePassword()),
+  });
+};
+
+/**
+ * The call of the `googleUnlink` operation, as a mutation with no variables and no request body. It needs a session
+ * and takes the Google account from the account. It resolves with nothing and rejects with one of the api module's
+ * errors, with the code `LastSignInMethod` when Google is the only way into the account. A second call while the
+ * first runs sends nothing and ends as the first does. The call is not retried, and it touches neither the session
+ * nor the ways in, as {@link useSetPassword} does not.
+ *
+ * @returns The mutation.
+ */
+export const useGoogleUnlink = () => {
+  const runningRef = useRef<Promise<void> | undefined>(undefined);
+  return useMutation({
+    ...getGoogleUnlinkMutationOptions<Error>(),
+    ...sentOnce,
+    mutationFn: (): Promise<void> => sendUnlessRunning(runningRef, () => googleUnlink()),
   });
 };

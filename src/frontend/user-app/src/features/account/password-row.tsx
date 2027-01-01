@@ -40,17 +40,23 @@ export interface PasswordRowProps {
 }
 
 /**
- * The props of {@link RemovePassword}.
+ * The props of {@link WayInButton}.
  */
-interface RemovePasswordProps {
-  /** Whether the password is the only way in of the account, so it cannot be removed. */
-  readonly isOnlyWayIn: boolean;
+export interface WayInButtonProps {
+  /** The label of the button. */
+  readonly label: string;
+
+  /**
+   * The sentence that says why the way in cannot be removed and what to do first, when the way in is the only one
+   * of the account; nothing for a button that is available.
+   */
+  readonly onlyWayInReason?: string | undefined;
 
   /** Whether a request of the section runs. */
   readonly isBusy: boolean;
 
-  /** Takes the password from the account. */
-  readonly onRemove: () => void;
+  /** Runs the action of the button. */
+  readonly onPress: () => void;
 }
 
 /**
@@ -86,25 +92,26 @@ export const WayInRow = ({ name, state, children }: WayInRowProps) => {
 };
 
 /**
- * The control of a Password row whose account has a password: the tonal button "Remove password", 8 px under the
- * state value. One press takes the password away; there is no confirmation.
+ * The one button of a row of the section "Ways to sign in": a tonal button 8 px under the state value, as "Remove
+ * password" of the Password row and "Connect Google" and "Disconnect Google" of the Google row are. One press runs
+ * the action; there is no confirmation.
  *
- * A password that is the only way in cannot be removed. The button then has the unavailable look through
+ * A way in that is the only one of the account cannot be removed. The button then has the unavailable look through
  * `aria-disabled`, and 8 px under it one sentence says why and what to do first; the button is described by that
  * sentence. It is never disabled, so it stays a tab stop and the sentence is read when focus reaches it. A press
  * on an unavailable button, and a press while a request of the section runs, does nothing.
  *
- * @param props - Whether the password is the only way in, whether the section is busy, and the removal.
+ * @param props - The label, the sentence of the only way in, whether the section is busy, and the action.
  * @returns The button and, for the only way in, the sentence.
  */
-const RemovePassword = ({ isOnlyWayIn, isBusy, onRemove }: RemovePasswordProps) => {
-  const { t } = useTranslation("account");
+export const WayInButton = ({ label, onlyWayInReason, isBusy, onPress }: WayInButtonProps) => {
   const reasonId = useId();
+  const isOnlyWayIn = onlyWayInReason !== undefined;
   const isUnavailable = isOnlyWayIn || isBusy;
 
   const press = (): void => {
     if (!isUnavailable) {
-      onRemove();
+      onPress();
     }
   };
 
@@ -117,11 +124,11 @@ const RemovePassword = ({ isOnlyWayIn, isBusy, onRemove }: RemovePasswordProps) 
         aria-describedby={isOnlyWayIn ? reasonId : undefined}
         onClick={press}
       >
-        {t("waysIn.removePassword")}
+        {label}
       </Button>
       {isOnlyWayIn ? (
         <p id={reasonId} className={styles["reason"]}>
-          {t("waysIn.passwordOnly")}
+          {onlyWayInReason}
         </p>
       ) : null}
     </>
@@ -203,7 +210,8 @@ const AddPasswordForm = ({ email, isBusy, row }: AddPasswordFormProps) => {
 
 /**
  * The Password row of the section "Ways to sign in": the name of the row, "Set" or "Not set", the control, and the
- * row's message. With a password the control is "Remove password"; without one it is the add-password form.
+ * row's message. With a password the control is "Remove password", which is unavailable with its sentence while the
+ * password is the only way in; without one it is the add-password form.
  *
  * The message is a part of the row and not of the control: it stays on the page when the control changes, so the
  * result of a change is written into the status element that was there before. It sits 16 px under the control, or
@@ -218,7 +226,12 @@ export const PasswordRow = ({ ways, email, isBusy, row }: PasswordRowProps) => {
   return (
     <WayInRow name={t("field.password")} state={t(ways.hasPassword ? "waysIn.passwordSet" : "waysIn.passwordNotSet")}>
       {ways.hasPassword ? (
-        <RemovePassword isOnlyWayIn={!ways.hasGoogle} isBusy={isBusy} onRemove={row.remove} />
+        <WayInButton
+          label={t("waysIn.removePassword")}
+          onlyWayInReason={ways.hasGoogle ? undefined : t("waysIn.passwordOnly")}
+          isBusy={isBusy}
+          onPress={row.remove}
+        />
       ) : (
         <AddPasswordForm email={email} isBusy={isBusy} row={row} />
       )}

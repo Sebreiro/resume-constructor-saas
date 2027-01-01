@@ -65,6 +65,21 @@ export const googleResultTexts = {
 } as const;
 
 /**
+ * The English texts the Google row of the account page shows after a trip to Google that started on "Connect
+ * Google", one for each result code of the page: a connect that went well, a cancel at the provider, a trip that
+ * failed, and a Google account that is connected to another account.
+ */
+export const connectResultTexts = {
+  connected: "Google is connected. You can now sign in with Google. Your other devices are signed out.",
+  cancelled: googleResultTexts.cancelled,
+  failed: googleResultTexts.failed,
+  googleInUse: [
+    "This Google account is already connected to another Resume Constructor account.",
+    "Disconnect it there first, or choose another Google account.",
+  ].join(" "),
+} as const;
+
+/**
  * The consent page of a Google sign-up: its path and the English texts a test looks for. The label of the consent
  * box and the name of the button are the ones of the sign-up form.
  */
@@ -99,6 +114,11 @@ export const waysInSection = {
   passwordOnly: "The password is your only way to sign in. Connect Google first, and then you can remove it.",
   passwordAdded: "Your password is saved. You can now sign in with it. Your other devices are signed out.",
   passwordRemoved: "Your password is removed. From now on, sign in with Google. Your other devices are signed out.",
+  connectGoogle: "Connect Google",
+  disconnectGoogle: "Disconnect Google",
+  googleOnly: "Google is your only way to sign in. Add a password first, and then you can disconnect it.",
+  googleDisconnected:
+    "Google is disconnected. From now on, sign in with your password. Your other devices are signed out.",
 } as const;
 
 /**
@@ -445,6 +465,21 @@ export const addPassword = async (page: Page, password: string): Promise<void> =
 
   await expect(group.getByText(waysInSection.passwordSet, { exact: true })).toBeVisible();
   await expect(group.getByRole("status")).toHaveText(waysInSection.passwordAdded);
+};
+
+/**
+ * Makes a whole trip to Google from the account page, as a user who connects a Google account does: it presses
+ * "Connect Google" in the Google row and answers the page of the stand-in with {@link passStandIn}. The account
+ * must have no Google account. It ends with the press on the stand-in's button: the test waits for the account
+ * page the server sends the browser back to, and asserts on what its Google row shows.
+ *
+ * @param page - A page that shows the account page of a signed-in user.
+ * @param answer - The address, and when the test sets them the verified box, the subject and the button.
+ */
+export const connectGoogle = async (page: Page, answer: StandInAnswer): Promise<void> => {
+  await wayInGroup(page, "google").getByRole("button", { name: waysInSection.connectGoogle, exact: true }).click();
+
+  await passStandIn(page, answer);
 };
 
 /**

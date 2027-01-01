@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useGoogleStart, useLeaveForProvider } from "@/api";
-import type { GoogleStartRequestDto } from "@/api";
+import type { GoogleStartRequestDto, LeaveForProvider } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { Button, FormMessage } from "@/shared/ui";
 import styles from "./google-block.module.css";
@@ -62,6 +62,30 @@ const useShownAgain = (): (() => Promise<void>) => {
 };
 
 /**
+ * Gives the one trip to the sign-in provider, which "Continue with Google" and "Connect Google" both start. The
+ * trip sends the start request with what it is given, hands the address the server answered to the given function,
+ * which a part reads from `useLeaveForProvider`, and to nothing else, and then waits until the browser shows the
+ * page again from its history. So its promise stays open while the page is being left, and the part that started
+ * it keeps its waiting look. A start request that fails rejects the trip with the error of the api module, and the
+ * function is not called.
+ *
+ * @returns A function that makes the trip with the body of the start request and the function that leaves.
+ */
+export const useGoogleTrip = (): ((
+  data: GoogleStartRequestDto,
+  leaveForProvider: LeaveForProvider,
+) => Promise<void>) => {
+  const start = useGoogleStart();
+  const untilShownAgain = useShownAgain();
+
+  return async (data, leaveForProvider) => {
+    const { address } = await start.mutateAsync({ data });
+    leaveForProvider(address);
+    await untilShownAgain();
+  };
+};
+
+/**
  * The Google block of the sign-in page and of the sign-up page: the word "or", the tonal button "Continue with
  * Google" with text only, and the message of the block under it. It sits under the password form and is the second
  * way in; it shows no logo and loads nothing of the provider.
@@ -83,23 +107,16 @@ const useShownAgain = (): (() => Promise<void>) => {
  */
 export const GoogleBlock = ({ page, returnTo, isOtherSending, onSendingChange }: GoogleBlockProps) => {
   const { t } = useTranslation("account");
-  const start = useGoogleStart();
   const leaveForProvider = useLeaveForProvider();
+  const trip = useGoogleTrip();
   const { send, isSending, message } = useFormRequest(page, "google.opening");
-  const untilShownAgain = useShownAgain();
-
-  const leave = async (): Promise<void> => {
-    const { address } = await start.mutateAsync({ data: startDataOf(returnTo) });
-    leaveForProvider(address);
-    await untilShownAgain();
-  };
 
   const press = async (): Promise<void> => {
     if (isOtherSending) {
       return;
     }
     onSendingChange(true);
-    const outcome = await send(leave);
+    const outcome = await send(() => trip(startDataOf(returnTo), leaveForProvider));
     if (outcome !== undefined) {
       onSendingChange(false);
     }

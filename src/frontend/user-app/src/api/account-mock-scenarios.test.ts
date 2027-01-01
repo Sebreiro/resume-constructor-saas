@@ -44,6 +44,7 @@ const routes: Readonly<Record<AccountOperationName, readonly [method: string, pa
   googleSignUp: ["POST", "/api/account/google/sign-up"],
   setPassword: ["POST", "/api/account/set-password"],
   removePassword: ["POST", "/api/account/remove-password"],
+  googleUnlink: ["POST", "/api/account/google/unlink"],
 };
 
 const waysInRoute = "/api/account/sign-in-methods";
@@ -57,9 +58,9 @@ const bothWays = { hasPassword: true, hasGoogle: true } as const;
 const newPassword = { newPassword: "the words of a new password" } as const;
 
 /**
- * The two calls that send no body.
+ * The three calls that send no body.
  */
-const callsWithoutRequestBody: readonly AccountOperationName[] = ["signOut", "removePassword"];
+const callsWithoutRequestBody: readonly AccountOperationName[] = ["signOut", "removePassword", "googleUnlink"];
 
 const pendingRoute = "/api/account/google/pending-sign-up";
 
@@ -115,7 +116,7 @@ const send = (operation: AccountOperationName, body?: unknown): Promise<Response
 };
 
 /**
- * Sends one account call with the body a test does not care about: none for the two calls that have none, and the
+ * Sends one account call with the body a test does not care about: none for the three calls that have none, and the
  * credentials for every other call.
  *
  * @param operation - The operation to call.
@@ -196,10 +197,10 @@ test.each(callsWithoutAnswerBody)("with no mock applied %s answers success with 
   expect(answer).toMatchObject({ status: 204, body: undefined });
 });
 
-test("the mock names twelve calls, and the two password calls of the account page are among them", () => {
-  expect(accountOperationNames).toHaveLength(12);
-  expect(callsWithoutAnswerBody).toHaveLength(11);
-  expect(callsWithoutAnswerBody).toEqual(expect.arrayContaining(["googleSignUp", "setPassword", "removePassword"]));
+test("the mock names thirteen calls, and the three calls that change a way in are among them", () => {
+  expect(accountOperationNames).toHaveLength(13);
+  expect(callsWithoutAnswerBody).toHaveLength(12);
+  expect(callsWithoutAnswerBody).toEqual(expect.arrayContaining(["setPassword", "removePassword", "googleUnlink"]));
 });
 
 test("with no mock applied the ways-in route answers a password and no Google, which passes the schema", async () => {
@@ -243,6 +244,7 @@ test("the three failing ways-in mocks answer a 500 problem, no answer and a body
 test.each([
   { start: "google-only", operation: "setPassword", body: newPassword, end: bothWays },
   { start: "both", operation: "removePassword", body: undefined, end: googleOnly },
+  { start: "both", operation: "googleUnlink", body: undefined, end: passwordOnly },
 ] as const)(
   "an accepted $operation changes the $start ways in, as the server does",
   async ({ start, operation, body, end }) => {
@@ -269,6 +271,10 @@ test.each([
   { start: "password-only", operation: "removePassword", answer: "ok", status: 204, kept: passwordOnly },
   { start: "google-only", operation: "removePassword", answer: "ok", status: 204, kept: googleOnly },
   { start: "both", operation: "signOut", answer: "ok", status: 204, kept: bothWays },
+  { start: "both", operation: "googleUnlink", answer: "LastSignInMethod", status: 409, kept: bothWays },
+  { start: "both", operation: "googleUnlink", answer: "offline", status: "no answer", kept: bothWays },
+  { start: "google-only", operation: "googleUnlink", answer: "ok", status: 204, kept: googleOnly },
+  { start: "password-only", operation: "googleUnlink", answer: "ok", status: 204, kept: passwordOnly },
 ] as const)(
   "a $operation that answers $answer leaves the $start ways in as they were",
   async ({ start, operation, answer, status, kept }) => {

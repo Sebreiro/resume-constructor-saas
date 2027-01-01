@@ -2,6 +2,7 @@ export {
   useForgotPassword,
   useGoogleSignUp,
   useGoogleStart,
+  useGoogleUnlink,
   useRemovePassword,
   useResendVerification,
   useResetPassword,

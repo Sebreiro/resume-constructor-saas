@@ -30,7 +30,7 @@ const statusTones = { notice: "progress", success: "success" } as const;
  * @param run - The function to run.
  * @returns A function that gives the run up, for the time before it ran.
  */
-const afterNextPaint = (run: () => void): (() => void) => {
+export const afterNextPaint = (run: () => void): (() => void) => {
   let frame = requestAnimationFrame(() => {
     frame = requestAnimationFrame(run);
   });
@@ -41,14 +41,15 @@ const afterNextPaint = (run: () => void): (() => void) => {
 };
 
 /**
- * Builds the two props of the form message for the code the notice has written, in the active language. A problem
- * is the alert, with the place of its code in the list as the alert key, so another problem is a new alert. It
- * never has a trace id line: the result came with a redirect, and no trace id reached the app.
+ * Builds the two props of the form message for the code a part has written, in the active language: the page
+ * notice of the sign-in page, and the Google row of the account page. A problem is the alert, with the place of
+ * its code in the list as the alert key, so another problem is a new alert. It never has a trace id line: the
+ * result came with a redirect, and no trace id reached the app.
  *
  * @param code - The written code; nothing before a code was written.
  * @returns The props of the form message; empty without a code.
  */
-const useNoticeMessage = (code: GoogleResultCode | undefined): FormMessageProps => {
+export const useNoticeMessage = (code: GoogleResultCode | undefined): FormMessageProps => {
   const { t } = useTranslation("account");
   if (code === undefined) {
     return {};

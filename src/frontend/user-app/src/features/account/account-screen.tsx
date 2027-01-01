@@ -10,6 +10,20 @@ import type { AskedRequest } from "./use-ways-in";
 import { WaysInSection } from "./ways-in-section";
 
 /**
+ * The props of {@link AccountScreen}.
+ */
+export interface AccountScreenProps {
+  /**
+   * The `google` value of the address of the page, as it is: the result of a trip to Google that connects a Google
+   * account, which the callback of the server writes there. Nothing when the address holds none.
+   */
+  readonly google?: string | undefined;
+
+  /** Called when the page has read the `google` value, so the route takes the value out of the address. */
+  readonly onGoogleRead?: () => void;
+}
+
+/**
  * The props of {@link SessionStatus}: what it knows of the session request, and the "Try again" action.
  */
 interface SessionStatusProps extends AskedRequest {
@@ -88,9 +102,14 @@ const addressOf = (session: SessionResponseDto | undefined): string | undefined 
  * With a signed-out answer the page shows the title only: the guard of the route moves a visitor to the sign-in
  * page. While the session is asked again with an answer on the page, the page keeps what it shows.
  *
+ * The page hands the `google` value of its address and the callback to the section "Ways to sign in", which shows
+ * the result of a connect in its Google row. So a value is read only when a signed-in answer has put the section
+ * on the page, and a visitor never gets a text for it.
+ *
+ * @param props - The `google` value of the address and the callback for a value that was read.
  * @returns The section with the title and the status block, or the pair and the section of the ways in.
  */
-export const AccountScreen = () => {
+export const AccountScreen = ({ google, onGoogleRead }: AccountScreenProps) => {
   const { t } = useTranslation("account");
   const { data: session, error, errorUpdateCount, isFetching, refetch } = useQuery(sessionQueryOptions());
   const failure = useKeptFailure(error, isFetching);
@@ -116,7 +135,7 @@ export const AccountScreen = () => {
       {address === undefined ? null : (
         <>
           <AccountPair email={address} />
-          <WaysInSection email={address} />
+          <WaysInSection email={address} googleResult={{ value: google, onRead: onGoogleRead }} />
         </>
       )}
     </section>

@@ -96,7 +96,29 @@ imports only that file.
     stays until the page is left. When it has read the value, the route removes the value from the address with a
     replacing move that keeps the return address, so a reload and "Back" do not show the text again. A value that
     is no code of the page shows nothing and is removed the same way. A signed-in user is moved on by the guard
-    of the page and sees no result text.
+    of the page and sees no result text. The account page is the second page that reads the value, so `/sign-in`
+    and `/account` are the two routes with a `google` value: after a trip that started on "Connect Google" the
+    section "Ways to sign in" shows the four codes of a connect in the message of its Google row, a connect that
+    went well and a cancel in the status element, and a failed trip and a Google account that is connected to
+    another account each as an alert. The section reads the value once its rows are on the page and writes the
+    text after that, and it writes the text of a connect that went well only when the answer about the ways in
+    holds a Google account, so an address alone never makes the page say that Google is connected. The route of
+    `/account` then removes the value with a replacing move, whatever it holds. A visitor who opens `/account`
+    with a value is moved to the sign-in page by the guard, whose move carries no `google` value.
+  - The section "Ways to sign in" of the account page (`ways-in-section.tsx`) shows how the account can be opened
+    and lets its user change that. It asks the server for the ways in (`signInMethodsQueryOptions`) when it is put
+    on the page and again after every change, and shows two rows, Password and then Google. Each row is a group
+    with its name, its state, one control and a message of its own. The Password row (`password-row.tsx`) shows
+    "Set" with the button "Remove password", or "Not set" with the add-password form. The Google row
+    (`google-row.tsx`) shows "Connected" with the button "Disconnect Google", or "Not connected" with the button
+    "Connect Google". A way in that is the only one of the account cannot be removed: its button is unavailable
+    through `aria-disabled`, stays a tab stop, and a sentence under it says what to do first; the server refuses
+    such a removal too. "Connect Google" starts the same trip as the Google block, with the purpose "connect"
+    and no return address (`useGoogleTrip` of `google-block.tsx`), and "Disconnect Google" sends one call, with
+    no confirmation. The state of the section (`use-ways-in.ts`) sends one request at a time, so while one runs
+    every button of the section waits. It asks for the ways in again after a change and after a refusal that says
+    the page is old, writes the result of a change into the message of its row, and moves focus to the heading
+    of the section after a change.
   - `link-fragment.ts` reads the account id and the token of an e-mail link from the fragment of the address,
     after `#`, and removes the fragment from the address at once, with a replacing move, so the token is in no
     address the address bar or "Back" shows. The history list of the browser has by then recorded the address the
@@ -129,15 +151,19 @@ imports only that file.
     again on window focus or on reconnect, and again only after `markSessionStale` or after an account call that
     changes the session. The query client of the shell runs `markSessionStale` for an error that
     `isSessionLostError` accepts.
-  - The account calls are ten hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
+  - The account calls are thirteen hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
-    `useSetLanguage`, `useGoogleStart` and `useGoogleSignUp`): each is sent once, a sign-in, a Google sign-up and
+    `useSetLanguage`, `useGoogleStart`, `useGoogleSignUp`, `useSetPassword`, `useRemovePassword` and
+    `useGoogleUnlink`): each is sent once, a sign-in, a Google sign-up and
     a password reset ask the session again before they report success, and a sign-out sets the session to signed
     out. An accepted sign-in whose session request fails is reported as that failure, so the sign-in form shows
     it; the cached session answer stays as it was and stale. The Google sign-up does the same, and it remembers
     that the server accepted it for as long as the page that called it is mounted: a later call sends no sign-up
     and only asks the session again. The Google start is the one call whose success has a body, the address of
-    the provider's page, and it leaves the session as it was.
+    the provider's page, and it leaves the session as it was. The three calls that change a way in
+    (`useSetPassword`, `useRemovePassword` and `useGoogleUnlink`) touch neither the session nor the ways in: the
+    section "Ways to sign in" asks for the ways in again itself. A second call of one of them while the first
+    runs sends nothing and ends as the first does.
   - The query of the pending Google sign-up (`googlePendingSignUpQueryOptions`) asks the server whose sign-up
     waits in this browser: the answer is "pending" with the address that came from Google, or "none". It is asked
     once by the consent page, also when the development build mounts the page twice, is not repeated by the
@@ -151,7 +177,10 @@ imports only that file.
     the screen. The mock also sets what the route of the pending Google sign-up answers (`pendingSignUp`): a
     pending sign-up with the fixed address `mockPendingSignUpAddress`, none, a held request, or one of the three
     failures. With no mock applied it answers none, and an accepted Google sign-up turns a pending answer into
-    none, as the server does.
+    none, as the server does. The mock sets what the route of the ways in answers too (`waysIn`): a password
+    alone, which it answers with no mock applied, a Google account alone, both, a held request, or one of the
+    three failures. An accepted call that changes a way in changes that answer as the server does, and the mock
+    refuses no call by itself.
   - `leave-for-provider.ts` holds the one function of the app that assigns the window's location:
     `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. A screen
     reads the function from `useLeaveForProvider`, and a component test wraps the screen in
@@ -167,11 +196,11 @@ imports only that file.
   folder of that file and removes it when the run ends. A run also gives the backend its own mail folder, the folder
   `mail` beside the database file (`mail-folder.ts`), the app's address on port 5174 as the public address of the
   links, a poll time of 200 ms for the e-mail worker, a low password hash iteration count, no wait between two
-  e-mails to one account, high rate limits and a stamp check interval of one second, so a password reset ends the
-  session of another browser within the test. These values are fit only for a test and are set only in
-  `playwright.config.ts`, as environment variables of the backend the run starts, never in a settings file of the
-  backend. `caught-mail.ts` reads the e-mails the backend caught: `waitForMail` waits for the newest e-mail for an
-  address and `linkOf` gives the link in it.
+  e-mails to one account, high rate limits and a stamp check interval of one second, so a password reset and a
+  change of the ways in end the session of another browser within the test. These values are fit only for a test
+  and are set only in `playwright.config.ts`, as environment variables of the backend the run starts, never in a
+  settings file of the backend. `caught-mail.ts` reads the e-mails the backend caught: `waitForMail` waits for the
+  newest e-mail for an address and `linkOf` gives the link in it.
   - `account.ts` holds the steps the account tests share: a new address under `example.test` (`newAddress`), the
     sign-up form (`fillSignUpForm`, `signUp`), the link of a caught e-mail opened in the page (`openMailLink`), the
     sign-in form (`submitSignInForm`, `sendSignInForm`, `signIn`), sign-out from the header (`signOut`), the
@@ -187,7 +216,11 @@ imports only that file.
     step of a whole Google sign-up (`signUpWithGoogle`) makes the trip from the sign-up page, ticks the consent
     box of the consent page and presses "Create account"; it ends on the account page, which a shared check sees
     (`expectAccountPage`). The path and the texts of the consent page are constants of the file
-    (`googleSignUpPage`).
+    (`googleSignUpPage`). For the section "Ways to sign in" the file holds its texts (`waysInSection`), the
+    finders of its heading and of the group of a row (`waysInHeading`, `wayInGroup`), the step that adds a
+    password (`addPassword`), the step of a whole connect, which presses "Connect Google" in the Google row and
+    answers the stand-in (`connectGoogle`), and the texts the Google row shows after that trip
+    (`connectResultTexts`).
   - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
     `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link,
     and what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the
@@ -203,9 +236,15 @@ imports only that file.
     exists; a later Google sign-in with the same address opens the same account every time, and lands on the
     return address when the sign-in page has one; a Google sign-up replaces an account of the address that was
     never verified, so its password opens nothing afterwards; the consent page with no pending sign-up shows the
-    way back; and a signed-in user is sent from the consent page to the account page), `keyboard.spec.ts` (the
-    pages with the keyboard alone: the tab order and where focus goes) and `foreign-origin-guard.spec.ts` (the
-    guard of `fixtures.ts` itself).
+    way back; and a signed-in user is sent from the consent page to the account page), `google-ways-in.spec.ts`
+    (the ways into an account on the account page, which proves two things. A user with a password connects
+    Google and signs in with it, and a user who came through Google adds a password and signs in with it. And
+    with both ways a user removes either one while the other stays, and cannot remove the last one: its button is
+    unavailable with its sentence, also after a reload, and a press sends nothing. The spec also holds that a
+    Google account of another account cannot be connected, that a cancelled connect shows its notice, that the
+    browser that made a change stays signed in, and that another browser of the account is signed out),
+    `keyboard.spec.ts` (the pages with the keyboard alone: the tab order and where focus goes) and
+    `foreign-origin-guard.spec.ts` (the guard of `fixtures.ts` itself).
   - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a
     setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the
     test leaves the link stops out of the tab order it expects, and its report carries the annotation "Tab stops

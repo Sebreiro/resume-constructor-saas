@@ -5,7 +5,7 @@ import type * as AccountMswModule from "./generated/mocks/account/account.msw";
 import type { ProblemCodeOutput } from "./generated/model/problem-code.zod";
 
 /**
- * The names of the twelve account calls a mock can answer, as the contract names the operations. The session route,
+ * The names of the thirteen account calls a mock can answer, as the contract names the operations. The session route,
  * the route of the pending Google sign-up and the route of the ways in are not among them: their answers are the
  * `session`, the `pendingSignUp` and the `waysIn` of an {@link AccountMock}.
  */
@@ -22,6 +22,7 @@ export const accountOperationNames = [
   "googleSignUp",
   "setPassword",
   "removePassword",
+  "googleUnlink",
 ] as const;
 
 /**
@@ -61,9 +62,11 @@ export type AccountPendingSignUpMock = "pending" | "none" | "loading" | "failed"
  * `password-only` does; `failed` answers {@link failedAccountProblem} with the status 500; `offline` ends the
  * request with a network error; and `invalid-response` answers 200 with {@link invalidCallBody}.
  *
- * The answer follows the two password calls, as it does on the server: a `setPassword` that answers `ok` turns
- * `google-only` into `both`, and a `removePassword` that answers `ok` turns `both` into `google-only`. So a
- * test of a change sets no ways-in answer after the page is on the screen. A call with any other answer changes
+ * The answer follows the three calls that change a way in, as it does on the server: a `setPassword` that answers
+ * `ok` turns `google-only` into `both`, a `removePassword` that answers `ok` turns `both` into `google-only`, and a
+ * `googleUnlink` that answers `ok` turns `both` into `password-only`. So a test of a change sets no ways-in answer
+ * after the page is on the screen. A connect changes nothing here: it ends on the server, after a trip the mock
+ * does not make, so a test of its result names the ways in itself. A call with any other answer changes
  * nothing, and every other value stays as the test set it: the mock does not refuse a call by itself, so a test
  * that wants the refusal of the server names it as the answer of the call.
  */
@@ -216,6 +219,7 @@ export const defaultAccountMock: AccountMock = {
     googleSignUp: "ok",
     setPassword: "ok",
     removePassword: "ok",
+    googleUnlink: "ok",
   },
 };
 
@@ -269,6 +273,7 @@ const waysInChanges: Readonly<
 > = {
   setPassword: { from: "google-only", to: "both" },
   removePassword: { from: "both", to: "google-only" },
+  googleUnlink: { from: "both", to: "password-only" },
 };
 
 const firstSession: AccountSessionMock = "signed-out";
@@ -422,6 +427,7 @@ const callHandlerFactories = (
   googleSignUp: generated.getGoogleSignUpMockHandler,
   setPassword: generated.getSetPasswordMockHandler,
   removePassword: generated.getRemovePasswordMockHandler,
+  googleUnlink: generated.getGoogleUnlinkMockHandler,
 });
 
 /**
