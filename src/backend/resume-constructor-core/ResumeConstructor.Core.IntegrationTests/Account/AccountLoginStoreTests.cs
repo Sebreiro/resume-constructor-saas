@@ -1,12 +1,10 @@
 using System;
-using System.Data.Common;
 using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using ResumeConstructor.Core.DAL.Abstractions.Account;
 using ResumeConstructor.Core.DAL.Persistence;
@@ -417,9 +415,6 @@ public sealed class AccountLoginStoreTests
     private const string Subject = "subject-of-the-test-1";
     private const string OtherSubject = "subject-of-the-test-2";
     private const string NewPassword = "New-Password-No-003";
-    private const int Pair = 2;
-
-    private static readonly TimeSpan _gateTimeout = TimeSpan.FromSeconds(seconds: 10);
 
     private static CancellationToken Token
     {
@@ -428,9 +423,7 @@ public sealed class AccountLoginStoreTests
 
     private static ResumeApiFactory CreateFactory(WriteSeam seam)
     {
-        return new ResumeApiFactory(testServices: services => services.ConfigureDbContext<ResumeDbContext>(
-                optionsAction: options => options.AddInterceptors(new HeldTransactionInterceptor(seam: seam)),
-                optionsLifetime: ServiceLifetime.Singleton));
+        return new ResumeApiFactory(testServices: seam.AddTo);
     }
 
     private static async Task<Guid> AddAccountAsync(ResumeApiFactory factory, string email, bool withPassword)
@@ -545,77 +538,5 @@ public sealed class AccountLoginStoreTests
     {
         await using ResumeDbContext context = await CreateContextAsync(factory: factory);
         return await context.Set<IdentityUserLogin<Guid>>().AsNoTracking().ToArrayAsync(cancellationToken: Token);
-    }
-
-    /// <summary>
-    /// What a test does at the moment a context of its host starts a transaction, which is where a change of the
-    /// links starts its write, after it has read the account. With nothing set, a transaction starts at once.
-    /// </summary>
-    private sealed class WriteSeam
-    {
-        /// <summary>Gets or sets what runs before a transaction starts, or nothing.</summary>
-        internal Func<Task>? BeforeWrite
-        {
-            get { return Volatile.Read(location: ref _beforeWrite); }
-            set { Volatile.Write(location: ref _beforeWrite, value: value); }
-        }
-
-        private Func<Task>? _beforeWrite;
-    }
-
-    /// <summary>
-    /// A gate for two calls: the first call waits until the second arrives, or until the time-out, and every
-    /// later call passes at once.
-    /// </summary>
-    private sealed class PairGate
-    {
-        /// <summary>Passes the gate, after a wait for the other call.</summary>
-        /// <returns>A task that completes when the call may go on.</returns>
-        internal async Task PassAsync()
-        {
-            if (Interlocked.Increment(location: ref _arrived) >= Pair)
-            {
-                _ = _open.TrySetResult();
-            }
-
-            await _open.Task.WaitAsync(timeout: _gateTimeout, cancellationToken: Token);
-        }
-
-        private readonly TaskCompletionSource _open = new(
-                creationOptions: TaskCreationOptions.RunContinuationsAsynchronously);
-
-        private int _arrived;
-    }
-
-    /// <summary>
-    /// An interceptor of the context of the host. It changes nothing; it only runs what the seam of the test
-    /// holds, just before a transaction starts.
-    /// </summary>
-    private sealed class HeldTransactionInterceptor : DbTransactionInterceptor
-    {
-        /// <summary>Initializes a new instance of the <see cref="HeldTransactionInterceptor"/> class.</summary>
-        /// <param name="seam">The seam of the test.</param>
-        public HeldTransactionInterceptor(WriteSeam seam)
-        {
-            _seam = seam;
-        }
-
-        /// <inheritdoc />
-        public override async ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(
-                DbConnection connection,
-                TransactionStartingEventData eventData,
-                InterceptionResult<DbTransaction> result,
-                CancellationToken cancellationToken = default)
-        {
-            Func<Task>? beforeWrite = _seam.BeforeWrite;
-            if (beforeWrite is not null)
-            {
-                await beforeWrite();
-            }
-
-            return result;
-        }
-
-        private readonly WriteSeam _seam;
     }
 }

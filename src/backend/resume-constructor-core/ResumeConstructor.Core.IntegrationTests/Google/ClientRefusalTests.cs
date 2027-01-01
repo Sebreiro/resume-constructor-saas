@@ -2,7 +2,6 @@ using System;
 using System.Buffers.Text;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Reflection;
@@ -231,13 +230,13 @@ public sealed class ClientRefusalTests
         IdentityOutcomeDto outcome = await harness.RedeemAsync(signIn: signIn);
 
         ShouldHaveFailed(outcome: outcome);
-        LoggedEntry warning = harness.Logs.OfTheAdapter().ShouldHaveSingleItem();
+        LoggedEntry warning = harness.Logs.InNamespace(rootNamespace: AdapterNamespace).ShouldHaveSingleItem();
         warning.Level.ShouldBe(expected: LogLevel.Warning);
         warning.EventId.ShouldBe(expected: RedeemFailedEventId);
-        warning.Text.ShouldContain(expected: $": {exceptionType}{WholeLog.Separator}");
+        warning.Text.ShouldContain(expected: $": {exceptionType}{EveryLogEntry.Separator}");
         IReadOnlyList<LoggedEntry> entries = harness.Logs.Entries;
         entries.Any(predicate: entry => entry.Level < LogLevel.Information).ShouldBeTrue();
-        ShouldHoldNone(entries: entries, secrets: harness.SecretsOf(signIn: signIn));
+        EveryLogEntry.ShouldHoldNone(entries: entries, secrets: harness.SecretsOf(signIn: signIn));
     }
 
     /// <summary>
@@ -311,7 +310,7 @@ public sealed class ClientRefusalTests
         IReadOnlyList<LoggedEntry> entries = harness.Logs.Entries;
         entries.Count(predicate: IsARedirectOfThePage).ShouldBe(expected: 2);
         entries.Any(predicate: entry => entry.Level < LogLevel.Information).ShouldBeTrue();
-        Secret[] secrets =
+        LoggedSecret[] secrets =
         [
             new(name: "the code", value: signIn.Code),
             new(name: "the state value", value: signIn.Request.State),
@@ -319,7 +318,7 @@ public sealed class ClientRefusalTests
             new(name: "the state value of the cancelled sign-in", value: cancelled.Request.State),
             new(name: "the nonce of the cancelled sign-in", value: cancelled.Request.Nonce),
         ];
-        ShouldHoldNone(entries: entries, secrets: secrets);
+        EveryLogEntry.ShouldHoldNone(entries: entries, secrets: secrets);
     }
 
     private const string PublicAddress = "https://app.test";
@@ -452,20 +451,6 @@ public sealed class ClientRefusalTests
                 && entry.Text.Contains(value: "StatusCode=302", comparisonType: StringComparison.Ordinal);
     }
 
-    private static void ShouldHoldNone(IReadOnlyList<LoggedEntry> entries, IReadOnlyList<Secret> secrets)
-    {
-        secrets.ShouldAllBe(elementPredicate: secret => secret.Value.Length > 0);
-        string[] found =
-        [
-            .. secrets.SelectMany(selector: secret => entries
-                    .Where(predicate: entry => entry.Text.Contains(
-                            value: secret.Value,
-                            comparisonType: StringComparison.Ordinal))
-                    .Select(selector: entry => $"{secret.Name} in {entry.Describe()}")),
-        ];
-        found.ShouldBeEmpty();
-    }
-
     /// <summary>
     /// One test host with what the tests of this class share: a test clock, the whole log, the calls of the
     /// client to its provider, and the steps of a sign-in. The host is started by the first step that needs it.
@@ -503,7 +488,7 @@ public sealed class ClientRefusalTests
 
         internal TestClock Clock { get; } = new(now: _start);
 
-        internal WholeLog Logs { get; } = new();
+        internal EveryLogEntry Logs { get; } = new();
 
         internal WebApplicationFactory<Program> Host { get; }
 
@@ -609,7 +594,7 @@ public sealed class ClientRefusalTests
         /// The values no log entry may hold after a redemption, each with the name a failed test calls it by:
         /// what the sign-in used, and what the provider answered, the ID token in its three parts.
         /// </summary>
-        internal Secret[] SecretsOf(SignIn signIn)
+        internal LoggedSecret[] SecretsOf(SignIn signIn)
         {
             AnsweredToken token = ReadTheToken();
             return
@@ -622,7 +607,7 @@ public sealed class ClientRefusalTests
                 new(name: "the address", value: Email),
                 new(name: "the client secret", value: ClientSecret),
                 new(name: "the access token", value: token.AccessToken),
-                .. token.Parts.Select(selector: part => new Secret(name: "a part of the ID token", value: part)),
+                .. token.Parts.Select(selector: part => new LoggedSecret(name: "a part of the ID token", value: part)),
             ];
         }
 
@@ -773,176 +758,6 @@ public sealed class ClientRefusalTests
         {
             byte[] json = Base64Url.DecodeFromChars(source: part);
             return JsonNode.Parse(utf8Json: json).ShouldNotBeNull().AsObject();
-        }
-    }
-
-    /// <summary>A value that no log entry may hold, with the name a failed test calls it by.</summary>
-    private sealed class Secret
-    {
-        internal Secret(string name, string value)
-        {
-            Name = name;
-            Value = value;
-        }
-
-        internal string Name { get; }
-
-        internal string Value { get; }
-    }
-
-    /// <summary>
-    /// One log entry of a host, whole: its category, its level, its event id and one text that holds the
-    /// written message, every named value, the exception and the values of the scopes around it.
-    /// </summary>
-    private sealed class LoggedEntry
-    {
-        internal LoggedEntry(string category, LogLevel level, int eventId, string text)
-        {
-            Category = category;
-            Level = level;
-            EventId = eventId;
-            Text = text;
-        }
-
-        internal string Category { get; }
-
-        internal LogLevel Level { get; }
-
-        internal int EventId { get; }
-
-        internal string Text { get; }
-
-        /// <summary>Names the entry without its text, so a failed test prints no secret.</summary>
-        internal string Describe()
-        {
-            return $"{Category} (level {Level}, event {EventId})";
-        }
-    }
-
-    /// <summary>
-    /// A logger provider that keeps every entry of a host whole, at every level. It takes the scopes of the
-    /// host, so the values of the scopes around an entry are part of its text, as a log that writes scopes
-    /// would hold them.
-    /// </summary>
-    private sealed class WholeLog : ILoggerProvider, ISupportExternalScope
-    {
-        /// <inheritdoc />
-        public ILogger CreateLogger(string categoryName)
-        {
-            return new CategoryLogger(owner: this, category: categoryName);
-        }
-
-        /// <inheritdoc />
-        public void SetScopeProvider(IExternalScopeProvider scopeProvider)
-        {
-            _scopes = scopeProvider;
-        }
-
-        /// <inheritdoc />
-        public void Dispose()
-        {
-            _entries.Clear();
-        }
-
-        /// <summary>The text between two parts of the text of an entry.</summary>
-        internal const string Separator = " | ";
-
-        /// <summary>Gets every entry the host wrote so far, oldest first.</summary>
-        internal IReadOnlyList<LoggedEntry> Entries
-        {
-            get { return [.. _entries]; }
-        }
-
-        /// <summary>Finds the entries the project of the identity adapter wrote so far, oldest first.</summary>
-        internal IReadOnlyList<LoggedEntry> OfTheAdapter()
-        {
-            return
-            [
-                .. _entries.Where(predicate: entry => entry.Category.StartsWith(
-                        value: AdapterNamespace + ".",
-                        comparisonType: StringComparison.Ordinal)),
-            ];
-        }
-
-        private readonly ConcurrentQueue<LoggedEntry> _entries = new();
-        private IExternalScopeProvider? _scopes;
-
-        private static void AppendValues(StringBuilder text, object? state)
-        {
-            if (state is not IEnumerable<KeyValuePair<string, object?>> pairs)
-            {
-                text.Append(value: Separator).Append(value: state);
-                return;
-            }
-
-            foreach (KeyValuePair<string, object?> pair in pairs)
-            {
-                text.Append(value: Separator)
-                        .Append(value: pair.Key)
-                        .Append(value: '=')
-                        .Append(value: Convert.ToString(value: pair.Value, provider: CultureInfo.InvariantCulture));
-            }
-        }
-
-        private void Add<TState>(
-                string category,
-                LogLevel level,
-                EventId eventId,
-                TState state,
-                Exception? exception,
-                Func<TState, Exception?, string> formatter)
-        {
-            var text = new StringBuilder();
-            text.Append(value: formatter(state, exception));
-            AppendValues(text: text, state: state);
-            text.Append(value: Separator).Append(value: exception);
-            _scopes?.ForEachScope(
-                    callback: static (scope, builder) => AppendValues(text: builder, state: scope),
-                    state: text);
-            _entries.Enqueue(item: new LoggedEntry(
-                    category: category,
-                    level: level,
-                    eventId: eventId.Id,
-                    text: text.ToString()));
-        }
-
-        private sealed class CategoryLogger : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state)
-                    where TState : notnull
-            {
-                return null;
-            }
-
-            public bool IsEnabled(LogLevel logLevel)
-            {
-                return true;
-            }
-
-            public void Log<TState>(
-                    LogLevel logLevel,
-                    EventId eventId,
-                    TState state,
-                    Exception? exception,
-                    Func<TState, Exception?, string> formatter)
-            {
-                _owner.Add(
-                        category: _category,
-                        level: logLevel,
-                        eventId: eventId,
-                        state: state,
-                        exception: exception,
-                        formatter: formatter);
-            }
-
-            internal CategoryLogger(WholeLog owner, string category)
-            {
-                _owner = owner;
-                _category = category;
-            }
-
-            private readonly WholeLog _owner;
-            private readonly string _category;
         }
     }
 }

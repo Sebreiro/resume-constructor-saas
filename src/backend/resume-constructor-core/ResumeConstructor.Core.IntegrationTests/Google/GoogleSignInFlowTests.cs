@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net;
@@ -308,7 +307,7 @@ public sealed class GoogleSignInFlowTests
     [Fact]
     public async Task Callback_AnyOutcome_WritesNoSecretToALog()
     {
-        using var logs = new EveryLogLine();
+        using var logs = new EveryLogEntry();
         await using var shared = new ResumeApiFactory(
                 testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: logs));
         await using WebApplicationFactory<Program> host = shared.WithWebHostBuilder(
@@ -329,15 +328,13 @@ public sealed class GoogleSignInFlowTests
                 subject: OtherSubject,
                 page: GoogleFlow.SignUpPage);
 
-        logs.Lines.ShouldNotBeEmpty();
         string[] secrets = [Subject, OtherSubject, .. ofTheSignIn, .. ofTheSignUp];
-        foreach (string secret in secrets)
-        {
-            secret.ShouldNotBeNullOrWhiteSpace();
-            logs.Lines.Where(predicate: line => Holds(text: line, value: secret)).ShouldBeEmpty();
-        }
+        EveryLogEntry.ShouldHoldNone(
+                entries: logs.Entries,
+                secrets: [.. secrets.Select(selector: secret => new LoggedSecret(name: SecretName, value: secret))]);
     }
 
+    private const string SecretName = "a value of the sign-in";
     private const string Email = "ada.lovelace@example.test";
     private const string OtherEmail = "grace.hopper@example.test";
     private const string Subject = "google-subject-of-ada-000000000001";
@@ -423,60 +420,5 @@ public sealed class GoogleSignInFlowTests
         request.Request.Headers.Cookie = $"{GoogleFlow.FlowCookie}={cookieValue}";
         GoogleCookies cookies = host.Services.GetRequiredService<GoogleCookies>();
         return cookies.TakeFlow(httpContext: request).ShouldNotBeNull();
-    }
-
-    private sealed class EveryLogLine : ILoggerProvider
-    {
-        public ILogger CreateLogger(string categoryName)
-        {
-            return new LineLogger(lines: _lines);
-        }
-
-        public void Dispose()
-        {
-            _lines.Clear();
-        }
-
-        internal IReadOnlyList<string> Lines
-        {
-            get { return [.. _lines]; }
-        }
-
-        private readonly ConcurrentQueue<string> _lines = new();
-
-        private sealed class LineLogger : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state)
-                    where TState : notnull
-            {
-                return null;
-            }
-
-            public bool IsEnabled(LogLevel logLevel)
-            {
-                return true;
-            }
-
-            public void Log<TState>(
-                    LogLevel logLevel,
-                    EventId eventId,
-                    TState state,
-                    Exception? exception,
-                    Func<TState, Exception?, string> formatter)
-            {
-                IEnumerable<string> values = state is IEnumerable<KeyValuePair<string, object?>> pairs
-                        ? pairs.Select(selector: pair => $"{pair.Key}={pair.Value}")
-                        : [];
-                string[] parts = [formatter(state, exception), .. values, exception?.ToString() ?? string.Empty];
-                _lines.Enqueue(item: string.Join(separator: " | ", value: parts));
-            }
-
-            internal LineLogger(ConcurrentQueue<string> lines)
-            {
-                _lines = lines;
-            }
-
-            private readonly ConcurrentQueue<string> _lines;
-        }
     }
 }

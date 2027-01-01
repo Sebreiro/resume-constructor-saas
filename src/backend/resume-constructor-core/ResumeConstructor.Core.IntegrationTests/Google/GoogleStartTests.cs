@@ -1,6 +1,5 @@
 using System;
 using System.Buffers.Text;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -191,14 +190,14 @@ public sealed class GoogleStartTests
 
     /// <summary>
     /// No value of the sign-in reaches a log. After a start, no log entry of the host, in its message, its
-    /// named values or its exception, holds the state value, the nonce, the PKCE verifier or the value of the
-    /// flow cookie.
+    /// named values, its exception or the scopes around it, holds the state value, the nonce, the PKCE verifier
+    /// or the value of the flow cookie.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task PostGoogleStart_SignIn_WritesNoValueOfTheFlowToALog()
     {
-        using var logs = new EveryLogLine();
+        using var logs = new EveryLogEntry();
         await using var host = new ResumeApiFactory(
                 testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: logs));
         using HttpClient client = GoogleFlow.CreateClient(factory: host);
@@ -206,12 +205,14 @@ public sealed class GoogleStartTests
         Answer answer = await PostAsync(client: client, body: GoogleFlow.SignInBody(returnTo: ReturnPath));
         GoogleFlowState flow = Take(host: host, cookieValue: answer.Cookie().Value).ShouldNotBeNull();
 
-        logs.Lines.ShouldNotBeEmpty();
-        string[] secrets = [flow.State, flow.Nonce, flow.CodeVerifier, answer.Cookie().Value];
-        foreach (string secret in secrets)
-        {
-            logs.Lines.Where(predicate: line => Holds(text: line, value: secret)).ShouldBeEmpty();
-        }
+        LoggedSecret[] secrets =
+        [
+            new(name: "the state value", value: flow.State),
+            new(name: "the nonce", value: flow.Nonce),
+            new(name: "the verifier", value: flow.CodeVerifier),
+            new(name: "the flow cookie", value: answer.Cookie().Value),
+        ];
+        EveryLogEntry.ShouldHoldNone(entries: logs.Entries, secrets: secrets);
     }
 
     /// <summary>
@@ -777,68 +778,6 @@ public sealed class GoogleStartTests
             return equals < 0
                     ? (Name: part, Value: string.Empty)
                     : (Name: part[..equals], Value: part[(equals + 1)..]);
-        }
-    }
-
-    /// <summary>
-    /// A logger provider that keeps every entry of a host as one line: the written message, every named value
-    /// and the exception. A test looks in the lines for a value that no log may hold.
-    /// </summary>
-    private sealed class EveryLogLine : ILoggerProvider
-    {
-        /// <inheritdoc />
-        public ILogger CreateLogger(string categoryName)
-        {
-            return new LineLogger(lines: _lines);
-        }
-
-        /// <inheritdoc />
-        public void Dispose()
-        {
-            _lines.Clear();
-        }
-
-        /// <summary>Gets every line the host wrote so far, oldest first.</summary>
-        internal IReadOnlyList<string> Lines
-        {
-            get { return [.. _lines]; }
-        }
-
-        private readonly ConcurrentQueue<string> _lines = new();
-
-        private sealed class LineLogger : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state)
-                    where TState : notnull
-            {
-                return null;
-            }
-
-            public bool IsEnabled(LogLevel logLevel)
-            {
-                return true;
-            }
-
-            public void Log<TState>(
-                    LogLevel logLevel,
-                    EventId eventId,
-                    TState state,
-                    Exception? exception,
-                    Func<TState, Exception?, string> formatter)
-            {
-                IEnumerable<string> values = state is IEnumerable<KeyValuePair<string, object?>> pairs
-                        ? pairs.Select(selector: pair => $"{pair.Key}={pair.Value}")
-                        : [];
-                string[] parts = [formatter(state, exception), .. values, exception?.ToString() ?? string.Empty];
-                _lines.Enqueue(item: string.Join(separator: " | ", value: parts));
-            }
-
-            internal LineLogger(ConcurrentQueue<string> lines)
-            {
-                _lines = lines;
-            }
-
-            private readonly ConcurrentQueue<string> _lines;
         }
     }
 }

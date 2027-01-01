@@ -82,9 +82,10 @@ The project file also copies the shared banned-API list, `build/BannedSymbols.tx
   test-only route that throws (`ThrowingRoute`), the test-only middleware that gives a request a client address
   (`ClientAddress`), the repository root (`RepositoryRoot`), the settings files of the host without the
   environment variables of the machine (`HostSettingsFiles`), the login port that runs a step of a test inside a
-  use case (`HookedLoginStore` with `LoginStoreHooks`) and the helpers of the account tests, `TestAccounts`,
-  `CaughtMail`, `MailLink`, `TestClock` and `ScriptedMailSender`. [Account
-  tests](../../../docs/testing.md#account-tests) says how each is used.
+  use case (`HookedLoginStore` with `LoginStoreHooks`), the gate at which two calls meet (`PairGate`), the step
+  of a test before a transaction of the host (`WriteSeam` with `HeldTransactionInterceptor`) and the helpers of
+  the account tests, `TestAccounts`, `CaughtMail`, `MailLink`, `TestClock` and `ScriptedMailSender`.
+  [Account tests](../../../docs/testing.md#account-tests) says how each is used.
 - Every host of a `ResumeApiFactory` gets the test values of the settings, in every environment: a public
   address, the local mail catcher with a sender and the mail folder of the factory, a low password hash iteration
   count, no wait between two e-mails to one account, a mail poll time of one hour and rate limits that no test

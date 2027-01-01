@@ -236,9 +236,9 @@ records the decision.
   to a page of the web app under `App:PublicAddress`, never to an address a request names, also when the work of
   the callback fails with an exception, which `GoogleCallbackErrorTests` prove. A reviewer of a new `GET` route
   checks that it is not a second exception. `GoogleCallbackRefusalTests` and `GoogleSignInFlowTests` in
-  `IntegrationTests/Google/` and `UnpublishedRouteTests` in `IntegrationTests/OpenApi/` enforce it, and [0007
-  Google sign-in through an identity port](decisions/0007-google-sign-in-through-an-identity-port.md) records
-  the decision.
+  `IntegrationTests/Google/` and `UnpublishedRouteTests` in `IntegrationTests/OpenApi/` enforce it, and
+  [0007 Google sign-in through an identity port](decisions/0007-google-sign-in-through-an-identity-port.md)
+  records the decision.
 - A request body is JSON only. A body that a plain HTML form can send, such as a form body, answers `415`.
 - The check stands after request logging, so a request it refuses writes its request log line, and before the
   rate limiter, so a request it refuses takes no permit of a limit. Otherwise a page of another site, which
@@ -425,9 +425,9 @@ records the decision.
   `Microsoft.AspNetCore.Hosting.Diagnostics`, and both hold the query. The host keeps them out with a floor that
   is set in code, `AddRequestLineFloor` of `Hosting/HostLogging` in CompositionRoot: nothing of that category is
   written below `Warning`, whatever level a setting asks for, under `Logging:LogLevel` or under the name of a
-  log provider. The [host
-  document](../resume-constructor-core/ResumeConstructor.Core.CompositionRoot/docs/README.md#rules) describes
-  the floor.
+  log provider. The
+  [host document](../resume-constructor-core/ResumeConstructor.Core.CompositionRoot/docs/README.md#rules)
+  describes the floor.
 - A route that sends a browser to an address with a secret in it, as the page of the stand-in does with the
   code and the state value, writes the redirect to the response itself. A redirect result of the framework
   logs its destination.

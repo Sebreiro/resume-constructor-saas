@@ -322,9 +322,6 @@ public sealed class AccountPasswordStoreTests
     private const string RemovesThePassword = "removes the password";
     private const string RemovesTheLink = "removes the link";
     private const int AccountsOfTheRace = 5;
-    private const int Pair = 2;
-
-    private static readonly TimeSpan _gateTimeout = TimeSpan.FromSeconds(seconds: 10);
 
     private static CancellationToken Token
     {
@@ -500,30 +497,6 @@ public sealed class AccountPasswordStoreTests
         }
 
         private Func<Task>? _beforeStore;
-    }
-
-    /// <summary>
-    /// A gate for two calls: the first call waits until the second arrives, or until the time-out, and every
-    /// later call passes at once.
-    /// </summary>
-    private sealed class PairGate
-    {
-        /// <summary>Passes the gate, after a wait for the other call.</summary>
-        /// <returns>A task that completes when the call may go on.</returns>
-        internal async Task PassAsync()
-        {
-            if (Interlocked.Increment(location: ref _arrived) >= Pair)
-            {
-                _ = _open.TrySetResult();
-            }
-
-            await _open.Task.WaitAsync(timeout: _gateTimeout, cancellationToken: Token);
-        }
-
-        private readonly TaskCompletionSource _open = new(
-                creationOptions: TaskCreationOptions.RunContinuationsAsynchronously);
-
-        private int _arrived;
     }
 
     /// <summary>

@@ -80,11 +80,11 @@ password and no token reaches a log through them.
   and to no other. `CheckAsync` tells, before the browser is sent to the identity provider, whether the account
   may start a connect: an account that has a Google link may not (`AlreadyConnected`), and it stores nothing.
   `ConnectAsync` redeems the code through the identity port and asks `IAccountLoginStore.AddLoginAsync` to store
-  the link by the subject of the Google account. The [linking
-  rule](../../../docs/code-architecture.md#the-linking-rule) of a sign-in is not applied: a connect compares no
-  address. Of the identity the provider vouches for, only the subject is read, so neither an equal nor a
-  different address, nor what Google says about the address, changes an outcome. The user proves the account by
-  the session and the Google account by the sign-in at Google.
+  the link by the subject of the Google account. The
+  [linking rule](../../../docs/code-architecture.md#the-linking-rule) of a sign-in is not applied: a connect
+  compares no address. Of the identity the provider vouches for, only the subject is read, so neither an equal
+  nor a different address, nor what Google says about the address, changes an outcome. The user proves the
+  account by the session and the Google account by the sign-in at Google.
   - A code the provider does not redeem for a person, and a subject that is empty or longer than 255
     characters, is the outcome `Failed`, with nothing stored.
   - A stored link is the outcome `Connected` with the new security stamp of the account, with which the HTTP

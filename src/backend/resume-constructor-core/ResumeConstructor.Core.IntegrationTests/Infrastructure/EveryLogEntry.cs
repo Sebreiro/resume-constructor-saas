@@ -2,8 +2,10 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 using Microsoft.Extensions.Logging;
+using Shouldly;
 
 namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 
@@ -35,13 +37,55 @@ internal sealed class EveryLogEntry : ILoggerProvider, ISupportExternalScope
         _entries.Clear();
     }
 
+    /// <summary>The text between two parts of the text of an entry.</summary>
+    internal const string Separator = " | ";
+
     /// <summary>Gets the entries written so far, oldest first.</summary>
     internal IReadOnlyList<LoggedEntry> Entries
     {
         get { return [.. _entries]; }
     }
 
-    private const string Separator = " | ";
+    /// <summary>
+    /// Expects that no entry holds a secret. A failure names the secret and the entry that holds it, and prints
+    /// neither the value nor the text. A secret without a value would be found nowhere, so it fails too.
+    /// </summary>
+    /// <param name="entries">The entries to look through; an empty list proves nothing and fails.</param>
+    /// <param name="secrets">The values that no entry may hold.</param>
+    internal static void ShouldHoldNone(IReadOnlyList<LoggedEntry> entries, IReadOnlyList<LoggedSecret> secrets)
+    {
+        entries.Count.ShouldBeGreaterThan(expected: 0);
+        secrets.Count.ShouldBeGreaterThan(expected: 0);
+        string[] withoutAValue =
+        [
+            .. secrets.Where(predicate: secret => string.IsNullOrWhiteSpace(value: secret.Value))
+                    .Select(selector: secret => secret.Name),
+        ];
+        withoutAValue.ShouldBeEmpty();
+        string[] found =
+        [
+            .. secrets.SelectMany(selector: secret => entries
+                    .Where(predicate: entry => entry.Holds(secret: secret))
+                    .Select(selector: entry => $"{secret.Name} in {entry.Describe()}")),
+        ];
+        found.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// Finds the entries written so far by the loggers of one namespace, oldest first: the loggers whose
+    /// category starts with the namespace and a dot.
+    /// </summary>
+    /// <param name="rootNamespace">The namespace, such as the root namespace of a project.</param>
+    /// <returns>The entries of every category in the namespace.</returns>
+    internal IReadOnlyList<LoggedEntry> InNamespace(string rootNamespace)
+    {
+        return
+        [
+            .. _entries.Where(predicate: entry => entry.Category.StartsWith(
+                    value: rootNamespace + ".",
+                    comparisonType: StringComparison.Ordinal)),
+        ];
+    }
 
     private readonly ConcurrentQueue<LoggedEntry> _entries = new();
     private IExternalScopeProvider? _scopes;

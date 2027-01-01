@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -78,11 +77,13 @@ public sealed class GoogleHealthTests
     [Fact]
     public async Task Start_ProviderNotReachable_LogsOneWarningWithoutAValue()
     {
-        using var log = new AdapterLog();
-        await using var host = new ResumeApiFactory(environment: Environments.Production, testServices: log.AddTo);
+        using var log = new EveryLogEntry();
+        await using var host = new ResumeApiFactory(
+                environment: Environments.Production,
+                testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: log));
         using HttpClient client = host.CreateClient();
 
-        LoggedEntry warning = log.Entries.ShouldHaveSingleItem();
+        LoggedEntry warning = log.InNamespace(rootNamespace: AdapterNamespace).ShouldHaveSingleItem();
 
         warning.Level.ShouldBe(expected: LogLevel.Warning);
         warning.EventId.ShouldBe(expected: ConfigurationLoadFailedEventId);
@@ -102,17 +103,17 @@ public sealed class GoogleHealthTests
     [Fact]
     public async Task Start_ProviderDoesNotAnswer_StartsWithOneWarningAndReadsDegraded()
     {
-        using var log = new AdapterLog();
+        using var log = new EveryLogEntry();
         await using var host = new ResumeApiFactory(testServices: services =>
         {
-            log.AddTo(services: services);
+            services.AddSingleton<ILoggerProvider>(implementationInstance: log);
             SilentProvider.AddTo(services: services);
         });
         using HttpClient client = host.CreateClient();
 
         Health health = await ReadHealthAsync(client: client);
 
-        LoggedEntry warning = log.Entries.ShouldHaveSingleItem();
+        LoggedEntry warning = log.InNamespace(rootNamespace: AdapterNamespace).ShouldHaveSingleItem();
         warning.Level.ShouldBe(expected: LogLevel.Warning);
         warning.EventId.ShouldBe(expected: WarmUpFailedEventId);
         warning.Text.ShouldContain(expected: "CanceledException", caseSensitivity: Case.Sensitive);
@@ -323,102 +324,6 @@ public sealed class GoogleHealthTests
         {
             var never = new TaskCompletionSource<HttpResponseMessage>();
             return never.Task.WaitAsync(cancellationToken: cancellationToken);
-        }
-    }
-
-    /// <summary>
-    /// One log entry of the client of the identity provider, whole: its level, its event id and one text that
-    /// holds the written message, every named value and the exception.
-    /// </summary>
-    private sealed class LoggedEntry
-    {
-        internal LoggedEntry(LogLevel level, int eventId, string text)
-        {
-            Level = level;
-            EventId = eventId;
-            Text = text;
-        }
-
-        internal LogLevel Level { get; }
-
-        internal int EventId { get; }
-
-        internal string Text { get; }
-    }
-
-    /// <summary>
-    /// A logger provider that keeps every entry the client of the identity provider writes on one host, whole,
-    /// so a test can look for a value that no entry may hold in the written message, in the named values and
-    /// in the exception. Entries of other categories are not kept.
-    /// </summary>
-    private sealed class AdapterLog : ILoggerProvider
-    {
-        /// <inheritdoc />
-        public ILogger CreateLogger(string categoryName)
-        {
-            bool ofTheAdapter = categoryName.StartsWith(
-                    value: AdapterNamespace + ".",
-                    comparisonType: StringComparison.Ordinal);
-            return new CategoryLogger(entries: ofTheAdapter ? _entries : null);
-        }
-
-        /// <inheritdoc />
-        public void Dispose()
-        {
-            _entries.Clear();
-        }
-
-        /// <summary>Gets every entry the client wrote so far, oldest first.</summary>
-        internal IReadOnlyList<LoggedEntry> Entries
-        {
-            get { return [.. _entries]; }
-        }
-
-        internal void AddTo(IServiceCollection services)
-        {
-            services.AddSingleton<ILoggerProvider>(implementationInstance: this);
-        }
-
-        private const string Separator = " | ";
-
-        private readonly ConcurrentQueue<LoggedEntry> _entries = new();
-
-        private sealed class CategoryLogger : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state)
-                    where TState : notnull
-            {
-                return null;
-            }
-
-            public bool IsEnabled(LogLevel logLevel)
-            {
-                return _entries is not null;
-            }
-
-            public void Log<TState>(
-                    LogLevel logLevel,
-                    EventId eventId,
-                    TState state,
-                    Exception? exception,
-                    Func<TState, Exception?, string> formatter)
-            {
-                IEnumerable<string> values = state is IEnumerable<KeyValuePair<string, object?>> pairs
-                        ? pairs.Select(selector: pair => $"{pair.Key}={pair.Value}")
-                        : [];
-                string[] parts = [formatter(state, exception), .. values, exception?.ToString() ?? string.Empty];
-                _entries?.Enqueue(item: new LoggedEntry(
-                        level: logLevel,
-                        eventId: eventId.Id,
-                        text: string.Join(separator: Separator, value: parts)));
-            }
-
-            internal CategoryLogger(ConcurrentQueue<LoggedEntry>? entries)
-            {
-                _entries = entries;
-            }
-
-            private readonly ConcurrentQueue<LoggedEntry>? _entries;
         }
     }
 }
