@@ -1,12 +1,9 @@
 using System;
-using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
-using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -46,7 +43,9 @@ public sealed class SecretLogTests
         await using ResumeApiFactory shared = CreateFactory(logs: logs);
         await using WebApplicationFactory<Program> factory = WritingEveryLevel(shared: shared);
 
-        IReadOnlyList<Secret> secrets = await RunTheAccountFlowAsync(factory: factory, mailFolder: shared.MailFolder);
+        IReadOnlyList<LoggedSecret> secrets = await RunTheAccountFlowAsync(
+                factory: factory,
+                mailFolder: shared.MailFolder);
 
         IReadOnlyList<LoggedEntry> entries = logs.Entries;
         ShouldHoldTheFlow(entries: entries);
@@ -207,7 +206,7 @@ public sealed class SecretLogTests
     /// Runs the account flow of one browser through the routes, from sign-up to sign-out, and expects the
     /// planned status of every step. It answers the secrets the flow used, each with its name.
     /// </summary>
-    private static async Task<IReadOnlyList<Secret>> RunTheAccountFlowAsync(
+    private static async Task<IReadOnlyList<LoggedSecret>> RunTheAccountFlowAsync(
             WebApplicationFactory<Program> factory,
             string mailFolder)
     {
@@ -235,16 +234,16 @@ public sealed class SecretLogTests
         await PostAsync(client: client, route: ApiRoutes.AccountSignOut, body: null);
         return
         [
-            new Secret(name: "the address", value: Email, ignoresCase: true),
-            new Secret(name: "the password", value: TestAccounts.Password),
-            new Secret(name: "the wrong password", value: WrongPassword),
-            new Secret(name: "the new password", value: NewPassword),
-            new Secret(name: "the verification token", value: verification.Token),
-            new Secret(name: "the reset token", value: reset.Token),
-            new Secret(name: "the token of a link", value: TokenOfALink),
-            new Secret(name: "the public address", value: PublicAddress, ignoresCase: true),
-            new Secret(name: "the first session cookie", value: firstCookie),
-            new Secret(name: "the second session cookie", value: secondCookie),
+            new LoggedSecret(name: "the address", value: Email, ignoresCase: true),
+            new LoggedSecret(name: "the password", value: TestAccounts.Password),
+            new LoggedSecret(name: "the wrong password", value: WrongPassword),
+            new LoggedSecret(name: "the new password", value: NewPassword),
+            new LoggedSecret(name: "the verification token", value: verification.Token),
+            new LoggedSecret(name: "the reset token", value: reset.Token),
+            new LoggedSecret(name: "the token of a link", value: TokenOfALink),
+            new LoggedSecret(name: "the public address", value: PublicAddress, ignoresCase: true),
+            new LoggedSecret(name: "the first session cookie", value: firstCookie),
+            new LoggedSecret(name: "the second session cookie", value: secondCookie),
         ];
     }
 
@@ -328,177 +327,5 @@ public sealed class SecretLogTests
         return response.Headers.TryGetValues(name: SetCookieHeader, values: out IEnumerable<string>? values)
                 ? [.. values]
                 : [];
-    }
-
-    /// <summary>
-    /// A value that no log entry may hold, with the name a failed test calls it by. It is looked for letter by
-    /// letter, or without regard to letter case when it says so.
-    /// </summary>
-    private sealed class Secret
-    {
-        internal Secret(string name, string value, bool ignoresCase = false)
-        {
-            Name = name;
-            Value = value;
-            Comparison = ignoresCase ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        }
-
-        internal string Name { get; }
-
-        internal string Value { get; }
-
-        internal StringComparison Comparison { get; }
-    }
-
-    /// <summary>
-    /// One log entry the host wrote, whole: its category, its level, its event id and one text that holds the
-    /// category, the written message, every named value, the exception and the values of the scopes around it.
-    /// </summary>
-    private sealed class LoggedEntry
-    {
-        internal LoggedEntry(string category, LogLevel level, int eventId, string text)
-        {
-            Category = category;
-            Level = level;
-            EventId = eventId;
-            Text = text;
-        }
-
-        internal string Category { get; }
-
-        internal LogLevel Level { get; }
-
-        internal int EventId { get; }
-
-        internal string Text { get; }
-
-        internal bool Holds(Secret secret)
-        {
-            return Text.Contains(value: secret.Value, comparisonType: secret.Comparison);
-        }
-
-        /// <summary>Names the entry without its text, so a failed test prints no secret.</summary>
-        internal string Describe()
-        {
-            return $"{Category} (level {Level}, event {EventId})";
-        }
-    }
-
-    /// <summary>
-    /// A logger provider that keeps every entry of a host whole, at every level. It takes the scopes of the
-    /// host, so the values of the scopes around an entry are part of its text, as a log that writes scopes
-    /// would hold them.
-    /// </summary>
-    private sealed class EveryLogEntry : ILoggerProvider, ISupportExternalScope
-    {
-        /// <inheritdoc />
-        public ILogger CreateLogger(string categoryName)
-        {
-            return new CategoryLogger(owner: this, category: categoryName);
-        }
-
-        /// <inheritdoc />
-        public void SetScopeProvider(IExternalScopeProvider scopeProvider)
-        {
-            _scopes = scopeProvider;
-        }
-
-        /// <inheritdoc />
-        public void Dispose()
-        {
-            _entries.Clear();
-        }
-
-        internal IReadOnlyList<LoggedEntry> Entries
-        {
-            get { return [.. _entries]; }
-        }
-
-        private const string Separator = " | ";
-
-        private readonly ConcurrentQueue<LoggedEntry> _entries = new();
-        private IExternalScopeProvider? _scopes;
-
-        private static void AppendValues(StringBuilder text, object? state)
-        {
-            if (state is not IEnumerable<KeyValuePair<string, object?>> pairs)
-            {
-                text.Append(value: Separator).Append(value: state);
-                return;
-            }
-
-            foreach (KeyValuePair<string, object?> pair in pairs)
-            {
-                text.Append(value: Separator)
-                        .Append(value: pair.Key)
-                        .Append(value: '=')
-                        .Append(value: Convert.ToString(value: pair.Value, provider: CultureInfo.InvariantCulture));
-            }
-        }
-
-        private void Add<TState>(
-                string category,
-                LogLevel level,
-                EventId eventId,
-                TState state,
-                Exception? exception,
-                Func<TState, Exception?, string> formatter)
-        {
-            var text = new StringBuilder();
-            text.Append(value: category).Append(value: Separator).Append(value: formatter(state, exception));
-            AppendValues(text: text, state: state);
-            if (exception is not null)
-            {
-                text.Append(value: Separator).Append(value: exception);
-            }
-
-            _scopes?.ForEachScope(
-                    callback: static (scope, builder) => AppendValues(text: builder, state: scope),
-                    state: text);
-            _entries.Enqueue(item: new LoggedEntry(
-                    category: category,
-                    level: level,
-                    eventId: eventId.Id,
-                    text: text.ToString()));
-        }
-
-        private sealed class CategoryLogger : ILogger
-        {
-            public IDisposable? BeginScope<TState>(TState state)
-                    where TState : notnull
-            {
-                return null;
-            }
-
-            public bool IsEnabled(LogLevel logLevel)
-            {
-                return true;
-            }
-
-            public void Log<TState>(
-                    LogLevel logLevel,
-                    EventId eventId,
-                    TState state,
-                    Exception? exception,
-                    Func<TState, Exception?, string> formatter)
-            {
-                _owner.Add(
-                        category: _category,
-                        level: logLevel,
-                        eventId: eventId,
-                        state: state,
-                        exception: exception,
-                        formatter: formatter);
-            }
-
-            internal CategoryLogger(EveryLogEntry owner, string category)
-            {
-                _owner = owner;
-                _category = category;
-            }
-
-            private readonly EveryLogEntry _owner;
-            private readonly string _category;
-        }
     }
 }

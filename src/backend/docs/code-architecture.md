@@ -406,6 +406,24 @@ records the decision.
 - Each request writes one log line with the method, the path, the duration and the status code that the client
   gets, also when an endpoint throws. The health endpoint writes none. Enforced by the tests in
   `IntegrationTests/Http/`.
+- The query of a request is never logged. The line of the request log holds the path without the query, and
+  no header and no body. The reason is the callback of a Google sign-in: its query carries the code and the
+  state value, and the query of the page of the stand-in carries the state value and the nonce.
+- The web host has request lines of its own, "Request starting" and "Request finished" in the category
+  `Microsoft.AspNetCore.Hosting.Diagnostics`, and both hold the query. The host keeps them out with a floor
+  that is set in code, `AddRequestLineFloor` of `Hosting/HostLogging` in CompositionRoot: nothing of that
+  category is written below `Warning`, whatever level a setting under `Logging:LogLevel` asks for. The
+  [host document](../resume-constructor-core/ResumeConstructor.Core.CompositionRoot/docs/README.md#rules)
+  states the one limit of the floor, a level rule under a named log provider.
+- A route that sends a browser to an address with a secret in it, as the page of the stand-in does with the
+  code and the state value, writes the redirect to the response itself. A redirect result of the framework
+  logs its destination.
+- Enforced by `GoogleSecretLogTests` in `IntegrationTests/Google/`. Every flow with Google runs on a host that
+  is asked for every level of every category, and no entry holds a code, a state value, a nonce, a Google
+  subject, the client secret, a cookie value or a password.
+  `Host_RequestLineCategorySetToTheLowestLevel_WritesNoLineOfThatCategoryBelowWarning` proves the floor and
+  `Callback_AnyRequest_IsLoggedWithItsPathAndWithoutItsQuery` the line of the callback. `SecretLogTests` in
+  `IntegrationTests/Account/` is the same proof for the account flow with a password.
 
 ## Health checks
 
