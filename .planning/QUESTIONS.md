@@ -116,6 +116,7 @@ How to read an entry:
 | 98 | 4 | decision | The library is one page, `/library`, called 'Library' and 'Biblioteca'; each item has its own 'Save', and a delete asks in place. After sign-in the account page still opens. Is that right? | Yes; the page after sign-in is decided again in Phase 6 | small |
 | 99 | 4 | decision | Are the bounds against misuse right: 200 items in a list, 2,000 in a library, 2,000 characters in a bullet, 200 in a name or title, 300 in a job description? | Yes; they are technical bounds, not plan limits | small |
 | 100 | 4 | input | The final texts of the library screens in both languages, and the privacy policy that now names the profile, the contacts, the work history and the history of changes | Drafts; the privacy policy gets a new version name, and users are not asked to accept it again | small |
+| 101 | 4 | decision | A session that a password reset ended works on for at most five minutes, until its next check. Since Phase 4 it can read and change the library in that time. Is the window short enough? | Yes, as in Phase 2; a shorter time costs more reads of the database | small |
 
 ## Answered
 

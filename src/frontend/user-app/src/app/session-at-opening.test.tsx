@@ -1,7 +1,13 @@
 import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 import { applyAccountMock, applyLibraryMock, mockFilledLibrary, sentAccountRequests, libraryReads } from "@/api";
-import { libraryQueryOptions, markSessionStale, signInMethodsQueryOptions, userDataKey } from "@/api";
+import {
+  libraryQueryOptions,
+  markSessionStale,
+  sessionQueryOptions,
+  signInMethodsQueryOptions,
+  userDataKey,
+} from "@/api";
 import type { LibraryResponseDto } from "@/api";
 import { loadFormattedTextEditor } from "@/shared/formatted-text";
 import { waitForArrival } from "@/shared/testing";
@@ -262,3 +268,56 @@ test("a tab that knows a visitor opens the page of the user who signed in in ano
   await expect.element(main.getByText(nameOfLin, { exact: true })).toBeVisible();
   expect(header.getByRole("navigation").element().textContent).toBe(userItems);
 });
+
+/**
+ * Tells the app that its tab is shown again, as the browser does after the user was in another tab.
+ */
+const showTabAgain = (): void => {
+  document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+};
+
+test("a tab that is shown again after a sign-out in another tab shows nothing of the user any more", async () => {
+  await openAsAda("/library");
+  await expect.element(main.getByText("Ada Pérez", { exact: true })).toBeVisible();
+  await applyAccountMock({ session: "signed-out" });
+
+  showTabAgain();
+
+  await expect.element(titleOf("Sign in")).toBeVisible();
+  expect(document.body.textContent).not.toMatch(/ada@example\.test|Ada Pérez/u);
+});
+
+test("a tab that is shown again after another user signed in shows the library of that user", async () => {
+  await openAsAda("/library");
+  await expect.element(main.getByText("Ada Pérez", { exact: true })).toBeVisible();
+  await signInLinElsewhere();
+
+  showTabAgain();
+
+  await expect.element(main.getByText(nameOfLin, { exact: true })).toBeVisible();
+  expect(document.body.textContent).not.toMatch(/ada@example\.test|Ada Pérez/u);
+});
+
+test.for([ada, { session: "failed" }] as const)(
+  "a tab that is shown again keeps an open form and its text when the session answer is $session",
+  async (account) => {
+    await openAsAda("/library");
+    await main.getByRole("button", { name: "Edit Profile", exact: true }).click();
+    const name = main.getByRole("textbox", { name: "Full name", exact: true });
+    await name.fill("Ada Lovelace");
+    const field = name.element();
+    await applyAccountMock(account);
+    const requests = countRequestsTo(sessionRoute);
+
+    showTabAgain();
+
+    await expect.poll(() => queryClient.isFetching({ queryKey: sessionQueryOptions().queryKey })).toBe(1);
+    await expect
+      .poll(() => queryClient.isFetching({ queryKey: sessionQueryOptions().queryKey }), { timeout: 8000 })
+      .toBe(0);
+    expect(requests()).toBeGreaterThan(0);
+    await expect.element(name).toHaveValue("Ada Lovelace");
+    expect(name.element()).toBe(field);
+    expect(libraryReads()).toBe(1);
+  },
+);

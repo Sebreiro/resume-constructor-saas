@@ -86,9 +86,9 @@ test("a signed-out answer with only the state is valid data", async () => {
   await expect(newQueryClient().query(sessionQueryOptions())).resolves.toEqual(signedOut);
 });
 
-test("the options turn the refetch on focus and on reconnect off and never go stale by time", () => {
+test("the options ask again when the tab is shown, not on reconnect, and never go stale by time", () => {
   expect(sessionQueryOptions()).toMatchObject({
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: "always",
     refetchOnReconnect: false,
     staleTime: Infinity,
   });

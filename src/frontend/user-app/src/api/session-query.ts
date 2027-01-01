@@ -13,10 +13,14 @@ export { SessionState } from "./generated/model/session-state.zod";
  * for who is signed in: the header and the guards read the same answer. The query function sends the request through
  * the api module's mutator, so the data is the validated session answer, with the state `SignedIn` or `SignedOut`
  * and, for a signed-in user, the address and the language of the account; a signed-out answer may hold the state
- * alone. The error is one of the api module's errors. The session is asked once: the refetch on window focus and the
- * refetch on reconnect are off, and the answer never goes stale by time. It is asked again only when a page that needs
- * a session opens, with {@link askSessionAnew}, after {@link markSessionStale}, after an account call that changes the
- * session, and when the browser shows a page it kept, where the app shell asks every query again.
+ * alone. The error is one of the api module's errors.
+ *
+ * The answer never goes stale by time, and it is not asked again on reconnect. It is asked again each time the browser
+ * shows the tab again: the user may have signed out in another tab, and the next person at the same computer must not
+ * read what this one still holds. The page keeps what it shows until the answer is there, and when the request fails.
+ * It is asked again too when a page that needs a session opens, with {@link askSessionAnew}, after
+ * {@link markSessionStale}, after an account call that changes the session, and when the browser shows a page it kept,
+ * where the app shell asks every query again.
  *
  * @returns The query key, the query function, the defaults of the generated client, the two refetch settings and
  * the stale time without end.
@@ -25,7 +29,7 @@ export const sessionQueryOptions = () =>
   queryOptions({
     ...getGetSessionQueryOptions<SessionResponseDto, Error>(),
     queryKey: getGetSessionQueryKey(),
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: "always",
     refetchOnReconnect: false,
     staleTime: Infinity,
   });
