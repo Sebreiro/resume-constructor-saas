@@ -16,4 +16,11 @@ public enum GooglePurpose
     /// <summary>The visitor signs in, or signs up, with the Google account.</summary>
     [JsonStringEnumMemberName("SignIn")]
     SignIn = 1,
+
+    /// <summary>
+    /// The signed-in user connects the Google account to the account of the session, as a second way to sign
+    /// in. It needs a session, and it keeps no return path: a connect ends on the account page.
+    /// </summary>
+    [JsonStringEnumMemberName("Connect")]
+    Connect = 2,
 }

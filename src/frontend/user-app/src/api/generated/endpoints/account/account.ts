@@ -1231,3 +1231,47 @@ export const useRemovePassword = <TError = ProblemDetails, TContext = unknown>(
 ): UseMutationResult<Awaited<ReturnType<typeof removePassword>>, TError, void, TContext> => {
   return useMutation(getRemovePasswordMutationOptions(options), queryClient);
 };
+export const getGoogleUnlinkUrl = () => {
+  return `/api/account/google/unlink`;
+};
+
+export const googleUnlink = async (options?: Parameters<typeof httpClient>[1]): Promise<void> => {
+  return httpClient<void>(getGoogleUnlinkUrl(), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getGoogleUnlinkMutationKey = () => ["googleUnlink"] as const;
+
+export const getGoogleUnlinkMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof googleUnlink>>, TError, void, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof googleUnlink>>, TError, void, TContext> => {
+  const mutationKey = getGoogleUnlinkMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof googleUnlink>>, void> = () => {
+    return googleUnlink(requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GoogleUnlinkMutationResult = NonNullable<Awaited<ReturnType<typeof googleUnlink>>>;
+
+export type GoogleUnlinkMutationError = ProblemDetails;
+
+export const useGoogleUnlink = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof googleUnlink>>, TError, void, TContext>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof googleUnlink>>, TError, void, TContext> => {
+  return useMutation(getGoogleUnlinkMutationOptions(options), queryClient);
+};

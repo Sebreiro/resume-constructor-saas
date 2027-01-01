@@ -9,4 +9,5 @@ export type GooglePurpose = (typeof GooglePurpose)[keyof typeof GooglePurpose];
 
 export const GooglePurpose = {
   SignIn: "SignIn",
+  Connect: "Connect",
 } as const;

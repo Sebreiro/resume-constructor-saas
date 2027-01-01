@@ -29,6 +29,12 @@ internal static class GoogleFlow
     /// <summary>The wire name of the purpose of a sign-in, as the body of the start route carries it.</summary>
     internal const string SignInPurpose = "SignIn";
 
+    /// <summary>
+    /// The wire name of the purpose of a connect, with which a signed-in user links a Google account to the
+    /// account of the session.
+    /// </summary>
+    internal const string ConnectPurpose = "Connect";
+
     /// <summary>The name of the member of the body of the start route that holds the purpose.</summary>
     internal const string PurposeMember = "purpose";
 
@@ -43,6 +49,9 @@ internal static class GoogleFlow
 
     /// <summary>The address of the page of the app that finishes a sign-up with Google, on a test host.</summary>
     internal const string SignUpPage = PublicAddress + "/sign-up/google";
+
+    /// <summary>The address of the account page of the app on a test host, where a connect ends.</summary>
+    internal const string AccountPage = PublicAddress + "/account";
 
     /// <summary>The name of the value of an address of the app that holds the return path.</summary>
     internal const string ReturnToName = "returnTo";
@@ -85,15 +94,28 @@ internal static class GoogleFlow
     /// <returns>A task whose result is the address the browser goes to.</returns>
     internal static async Task<string> StartAsync(HttpClient client, string? returnTo = null)
     {
+        return await StartAsync(client: client, body: SignInBody(returnTo: returnTo));
+    }
+
+    /// <summary>
+    /// Starts a flow through the start route with a given body, expects the answer 200 and returns the address
+    /// of the identity provider the answer holds. A client of <see cref="CreateClient"/> keeps the flow cookie
+    /// of the answer.
+    /// </summary>
+    /// <param name="client">A client of the host under test.</param>
+    /// <param name="body">The body of the request, of <see cref="SignInBody"/> or <see cref="ConnectBody"/>.</param>
+    /// <returns>A task whose result is the address the browser goes to.</returns>
+    internal static async Task<string> StartAsync(HttpClient client, JsonObject body)
+    {
         using HttpResponseMessage response = await client.PostAsJsonAsync(
                 requestUri: ApiRoutes.AccountGoogleStart,
-                value: SignInBody(returnTo: returnTo),
+                value: body,
                 cancellationToken: TestContext.Current.CancellationToken);
 
         response.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
-        JsonNode? body = await response.Content.ReadFromJsonAsync<JsonNode>(
+        JsonNode? answer = await response.Content.ReadFromJsonAsync<JsonNode>(
                 cancellationToken: TestContext.Current.CancellationToken);
-        return body.ShouldNotBeNull()[AddressMember].ShouldNotBeNull().GetValue<string>();
+        return answer.ShouldNotBeNull()[AddressMember].ShouldNotBeNull().GetValue<string>();
     }
 
     /// <summary>
@@ -104,13 +126,18 @@ internal static class GoogleFlow
     /// <returns>The body of the request.</returns>
     internal static JsonObject SignInBody(string? returnTo = null)
     {
-        var body = new JsonObject { [PurposeMember] = SignInPurpose };
-        if (returnTo is not null)
-        {
-            body[ReturnToMember] = returnTo;
-        }
+        return BodyOf(purpose: SignInPurpose, returnTo: returnTo);
+    }
 
-        return body;
+    /// <summary>
+    /// Makes the body of a start for a connect: the purpose, and a return path only when one is given. The app
+    /// sends none with a connect; a test gives one to show that the product does not keep it.
+    /// </summary>
+    /// <param name="returnTo">A return path, or nothing.</param>
+    /// <returns>The body of the request.</returns>
+    internal static JsonObject ConnectBody(string? returnTo = null)
+    {
+        return BodyOf(purpose: ConnectPurpose, returnTo: returnTo);
     }
 
     /// <summary>
@@ -170,6 +197,33 @@ internal static class GoogleFlow
             string? returnTo = null)
     {
         string address = await StartAsync(client: client, returnTo: returnTo);
+        Uri callback = await StandInPage.SubmitAsync(
+                client: client,
+                address: address,
+                email: email,
+                verified: verified,
+                subject: subject);
+        return await CallbackAsync(client: client, address: callback);
+    }
+
+    /// <summary>
+    /// Takes the browser of a signed-in user through a whole connect: the start with the purpose of a connect,
+    /// the form of the page of the stand-in with the button continue, and the callback the stand-in sends the
+    /// browser to. It returns the answer of the callback, which the test disposes. The client has to hold the
+    /// session of the account that connects, or the start is refused and the helper fails.
+    /// </summary>
+    /// <param name="client">A client of <see cref="CreateClient"/> that is signed in.</param>
+    /// <param name="email">The e-mail address typed into the page of the stand-in.</param>
+    /// <param name="verified">Whether the stand-in says that the address is verified.</param>
+    /// <param name="subject">The subject of the Google account, or nothing to let the stand-in derive one.</param>
+    /// <returns>A task whose result is the answer of the callback.</returns>
+    internal static async Task<HttpResponseMessage> ConnectAsync(
+            HttpClient client,
+            string email,
+            bool verified = true,
+            string? subject = null)
+    {
+        string address = await StartAsync(client: client, body: ConnectBody());
         Uri callback = await StandInPage.SubmitAsync(
                 client: client,
                 address: address,
@@ -397,4 +451,15 @@ internal static class GoogleFlow
     private const string EmailMember = "email";
     private const string SignedIn = "SignedIn";
     private const string SetCookieHeader = "Set-Cookie";
+
+    private static JsonObject BodyOf(string purpose, string? returnTo)
+    {
+        var body = new JsonObject { [PurposeMember] = purpose };
+        if (returnTo is not null)
+        {
+            body[ReturnToMember] = returnTo;
+        }
+
+        return body;
+    }
 }

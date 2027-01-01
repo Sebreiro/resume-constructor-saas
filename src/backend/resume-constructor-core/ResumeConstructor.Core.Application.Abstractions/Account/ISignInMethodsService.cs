@@ -54,4 +54,19 @@ public interface ISignInMethodsService
     /// <param name="cancellationToken">A token that cancels the call before the password is removed.</param>
     /// <returns>A task whose result says how the change ended, with what belongs to that outcome.</returns>
     Task<WayInChangeResultDto> RemovePasswordAsync(Guid accountId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Removes the link of an account to its Google account, so that it opens only through its password. An
+    /// account that has no Google link is left as it is, and the change ends as
+    /// <see cref="WayInChangeOutcome.NothingToRemove"/>: the state that was asked for holds already. An account
+    /// that has a Google link and no password keeps the link, and the change ends as
+    /// <see cref="WayInChangeOutcome.LastWayIn"/>, because the link is its last way in. An id without an
+    /// account ends as <see cref="WayInChangeOutcome.AccountMissing"/>. Otherwise the link is removed and the
+    /// change ends as <see cref="WayInChangeOutcome.Done"/> with the new security stamp of the account. The
+    /// Google account is then linked to no account, so it can be connected again, to this account or to another.
+    /// </summary>
+    /// <param name="accountId">The id of the account.</param>
+    /// <param name="cancellationToken">A token that cancels the call before the link is removed.</param>
+    /// <returns>A task whose result says how the change ended, with what belongs to that outcome.</returns>
+    Task<WayInChangeResultDto> DisconnectGoogleAsync(Guid accountId, CancellationToken cancellationToken);
 }

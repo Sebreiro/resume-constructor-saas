@@ -6,7 +6,7 @@
  */
 import * as zod from "zod/mini";
 
-export const GooglePurpose = /*#__PURE__*/ zod.enum(["SignIn"]);
+export const GooglePurpose = /*#__PURE__*/ zod.enum(["SignIn", "Connect"]);
 
 export type GooglePurpose = zod.input<typeof GooglePurpose>;
 export type GooglePurposeOutput = zod.output<typeof GooglePurpose>;

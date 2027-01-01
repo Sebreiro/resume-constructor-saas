@@ -7,7 +7,7 @@
 import * as zod from "zod/mini";
 
 export const GoogleStartRequestDto = /*#__PURE__*/ zod.object({
-  purpose: /*#__PURE__*/ zod.enum(["SignIn"]),
+  purpose: /*#__PURE__*/ zod.enum(["SignIn", "Connect"]),
   returnTo: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
 });
 

@@ -572,6 +572,16 @@ export type googleStartResponse400 = {
   status: 400;
 };
 
+export type googleStartResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type googleStartResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
 export type googleStartResponse429 = {
   data: ProblemDetails;
   status: 429;
@@ -591,7 +601,12 @@ export type googleStartResponseSuccess = googleStartResponse200 & {
   headers: Headers;
 };
 export type googleStartResponseError = (
-  googleStartResponse400 | googleStartResponse429 | googleStartResponse500 | googleStartResponse503
+  | googleStartResponse400
+  | googleStartResponse401
+  | googleStartResponse409
+  | googleStartResponse429
+  | googleStartResponse500
+  | googleStartResponse503
 ) & {
   headers: Headers;
 };
@@ -905,4 +920,51 @@ export const removePassword = async (options?: RequestInit): Promise<removePassw
 
   const data: removePasswordResponse["data"] = body ? JSON.parse(body) : undefined;
   return { data, status: res.status, headers: res.headers } as removePasswordResponse;
+};
+
+export type googleUnlinkResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type googleUnlinkResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type googleUnlinkResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type googleUnlinkResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type googleUnlinkResponseSuccess = googleUnlinkResponse204 & {
+  headers: Headers;
+};
+export type googleUnlinkResponseError = (
+  googleUnlinkResponse401 | googleUnlinkResponse409 | googleUnlinkResponse500
+) & {
+  headers: Headers;
+};
+
+export type googleUnlinkResponse = googleUnlinkResponseSuccess | googleUnlinkResponseError;
+
+export const getGoogleUnlinkUrl = () => {
+  return `/api/account/google/unlink`;
+};
+
+export const googleUnlink = async (options?: RequestInit): Promise<googleUnlinkResponse> => {
+  const res = await fetch(getGoogleUnlinkUrl(), {
+    ...options,
+    method: "POST",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: googleUnlinkResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as googleUnlinkResponse;
 };

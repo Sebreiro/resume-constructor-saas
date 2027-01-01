@@ -19,20 +19,23 @@ using ResumeConstructor.Core.Application.Abstractions.Account;
 namespace ResumeConstructor.Core.API.Account;
 
 /// <summary>
-/// The endpoint the identity provider sends the browser back to after a sign-in at Google. It is the one
-/// <c>GET</c> of the product that changes something, and no request of the app: a browser arrives here from
-/// another site. So it is protected by the state value, which must equal the one in the flow cookie of this
-/// browser, and it never answers with a problem body or a page of its own: every answer is a redirect to a page
-/// of the app, built by <see cref="GoogleRedirects"/> from the public address of the settings. It reads the
-/// values <c>state</c>, <c>error</c> and <c>code</c> of the query, in this order, and nothing else of the
-/// request.
+/// The endpoint the identity provider sends the browser back to after a trip to Google, for a sign-in and for a
+/// connect of a Google account to a signed-in account. It is the one <c>GET</c> of the product that changes
+/// something, and no request of the app: a browser arrives here from another site. So it is protected by the
+/// state value, which must equal the one in the flow cookie of this browser, and it never answers with a
+/// problem body or a page of its own: every answer is a redirect to a page of the app, built by
+/// <see cref="GoogleRedirects"/> from the public address of the settings. It reads the values <c>state</c>,
+/// <c>error</c> and <c>code</c> of the query, in this order, and nothing else of the query. The account a
+/// connect links is never a value of the request: it is the account of the session of this browser, and only
+/// when the flow cookie names the same account.
 /// </summary>
 internal static class GoogleCallbackEndpoint
 {
     /// <summary>
     /// Maps the callback at <see cref="ApiRoutes.AccountGoogleCallback"/> for <c>GET</c>, with the limit of
     /// callbacks per client address, <see cref="GoogleCallbackLimitPolicy"/>. The route is not part of the
-    /// published contract: the app never calls it, and it has no answer a client could read.
+    /// published contract: the app never calls it, and it has no answer a client could read. It does not
+    /// require authorization: a sign-in arrives without a session, and a connect reads the session itself.
     /// </summary>
     /// <param name="app">The route builder to map the route on.</param>
     internal static void Map(IEndpointRouteBuilder app)
@@ -43,21 +46,36 @@ internal static class GoogleCallbackEndpoint
     }
 
     /// <summary>
-    /// Finishes a sign-in with Google, in this order. The flow cookie is taken, which deletes it, so it is
-    /// used once. The state value of the query is compared, in fixed time, with the one of the flow cookie:
-    /// without a readable flow cookie, and with another state value, the answer is the sign-in page with
+    /// Finishes a trip to Google, in this order. The flow cookie is taken, which deletes it, so it is used
+    /// once. The state value of the query is compared, in fixed time, with the one of the flow cookie: without
+    /// a readable flow cookie, and with another state value, the answer is a redirect with
     /// <see cref="GoogleResultCodes.Failed"/>, and nothing else of the request was read and nothing else was
     /// changed. Only then the cookie of a pending sign-up is deleted, and the other values are read. A flow
-    /// that was not started for a sign-in ends as failed. An <c>error</c> value of the provider ends the
-    /// sign-in without a call to the provider: as <see cref="GoogleResultCodes.Cancelled"/> when it says that
-    /// the person cancelled, and as failed otherwise, also when a code comes with it. A missing code ends it as
-    /// failed. Then the use case redeems the code and applies the linking rule. A linked account is signed in
+    /// that was started neither for a sign-in nor for a connect ends as failed. An <c>error</c> value of the
+    /// provider ends the trip without a call to the provider: as <see cref="GoogleResultCodes.Cancelled"/>
+    /// when it says that the person cancelled, and as failed otherwise, also when a code comes with it. A
+    /// missing code ends it as failed. Then the purpose of the flow cookie decides what the code is for.
+    /// <para>
+    /// A sign-in: the use case redeems the code and applies the linking rule. A linked account is signed in
     /// with the session scheme, which sets the session cookie, and the browser goes to the sign-in page with
     /// the return path of the start and no result. A sign-up that starts sets the cookie of a pending sign-up,
     /// and the browser goes to the page that finishes a sign-up. Every other outcome goes to the sign-in page
     /// with the return path and its result, one of <see cref="GoogleResultCodes"/>.
+    /// </para>
+    /// <para>
+    /// A connect: every answer is a redirect to the account page with one result, and never to another page.
+    /// This holds from the moment the flow cookie is read, so also for another state value. The session of
+    /// this browser must be the account the flow cookie names; without a session, and with the session of
+    /// another account, the connect ends as failed before the provider is called, so the code is not redeemed
+    /// and nothing is linked. Otherwise the use case redeems the code and links the Google account to the
+    /// account of the session. A link that is stored gives the account a new security stamp, and the session
+    /// cookie is issued again with it; the result is <see cref="GoogleResultCodes.Connected"/>. A Google
+    /// account that another account holds ends as <see cref="GoogleResultCodes.GoogleInUse"/>. A connect
+    /// never sets the cookie of a pending sign-up and never signs another account in.
+    /// </para>
     /// </summary>
     /// <param name="googleSignInService">The application service that finishes a sign-in.</param>
+    /// <param name="googleConnectService">The application service that finishes a connect.</param>
     /// <param name="cookies">The helper that reads and writes the cookies of the flow.</param>
     /// <param name="options">The settings that hold the public address of the app.</param>
     /// <param name="authenticationService">The service that signs a principal in with a scheme.</param>
@@ -66,6 +84,7 @@ internal static class GoogleCallbackEndpoint
     /// <returns>A task whose result is the empty result, after the redirect was written on the response.</returns>
     internal static async Task<EmptyHttpResult> HandleAsync(
             IGoogleSignInService googleSignInService,
+            IGoogleConnectService googleConnectService,
             GoogleCookies cookies,
             IOptions<GoogleFlowOptions> options,
             IAuthenticationService authenticationService,
@@ -76,22 +95,90 @@ internal static class GoogleCallbackEndpoint
         GoogleFlowState? flow = cookies.TakeFlow(httpContext: httpContext);
         if (flow is null || !IsTheStateOf(flow: flow, state: query[key: StateName].ToString()))
         {
-            return ToSignIn(httpContext: httpContext, options: options, flow: flow, code: GoogleResultCodes.Failed);
+            return Ended(httpContext: httpContext, options: options, flow: flow, code: GoogleResultCodes.Failed);
         }
 
         cookies.DeletePendingSignUp(httpContext: httpContext);
         string code = query[key: CodeName].ToString();
         if (EndedBeforeACode(flow: flow, query: query, code: code) is string ended)
         {
-            return ToSignIn(httpContext: httpContext, options: options, flow: flow, code: ended);
+            return Ended(httpContext: httpContext, options: options, flow: flow, code: ended);
         }
 
+        var completion = new GoogleCompletionDto(
+                code: code,
+                redirectAddress: GoogleStartEndpoint.RedirectAddressOf(options: options.Value),
+                nonce: flow.Nonce,
+                codeVerifier: flow.CodeVerifier);
+        if (flow.Purpose == GooglePurpose.Connect)
+        {
+            string result = await ConnectAsync(
+                    flow: flow,
+                    completion: completion,
+                    googleConnectService: googleConnectService,
+                    authenticationService: authenticationService,
+                    httpContext: httpContext,
+                    cancellationToken: cancellationToken);
+            return Ended(httpContext: httpContext, options: options, flow: flow, code: result);
+        }
+
+        return await SignInAsync(
+                flow: flow,
+                completion: completion,
+                googleSignInService: googleSignInService,
+                cookies: cookies,
+                options: options,
+                authenticationService: authenticationService,
+                httpContext: httpContext,
+                cancellationToken: cancellationToken);
+    }
+
+    private const string CodeName = "code";
+    private const string StateName = "state";
+    private const string ErrorName = "error";
+    private const string AccessDenied = "access_denied";
+
+    private static bool IsTheStateOf(GoogleFlowState flow, string state)
+    {
+        return state.Length > 0
+                && CryptographicOperations.FixedTimeEquals(
+                        left: Encoding.UTF8.GetBytes(s: state),
+                        right: Encoding.UTF8.GetBytes(s: flow.State));
+    }
+
+    private static string? EndedBeforeACode(GoogleFlowState flow, IQueryCollection query, string code)
+    {
+        if (flow.Purpose is not (GooglePurpose.SignIn or GooglePurpose.Connect))
+        {
+            return GoogleResultCodes.Failed;
+        }
+
+        if (query.TryGetValue(key: ErrorName, value: out StringValues error))
+        {
+            return string.Equals(a: error.ToString(), b: AccessDenied, comparisonType: StringComparison.Ordinal)
+                    ? GoogleResultCodes.Cancelled
+                    : GoogleResultCodes.Failed;
+        }
+
+        return code.Length == 0 ? GoogleResultCodes.Failed : null;
+    }
+
+    /// <summary>
+    /// Finishes a sign-in: the use case redeems the code and applies the linking rule, a linked account is
+    /// signed in, a sign-up that starts gets its cookie, and the answer is the redirect of the outcome.
+    /// </summary>
+    private static async Task<EmptyHttpResult> SignInAsync(
+            GoogleFlowState flow,
+            GoogleCompletionDto completion,
+            IGoogleSignInService googleSignInService,
+            GoogleCookies cookies,
+            IOptions<GoogleFlowOptions> options,
+            IAuthenticationService authenticationService,
+            HttpContext httpContext,
+            CancellationToken cancellationToken)
+    {
         GoogleCallbackResultDto result = await googleSignInService.CompleteAsync(
-                completion: new GoogleCompletionDto(
-                        code: code,
-                        redirectAddress: GoogleStartEndpoint.RedirectAddressOf(options: options.Value),
-                        nonce: flow.Nonce,
-                        codeVerifier: flow.CodeVerifier),
+                completion: completion,
                 cancellationToken: cancellationToken);
         if (result is
             {
@@ -100,11 +187,11 @@ internal static class GoogleCallbackEndpoint
                 SecurityStamp: string stamp,
             })
         {
-            await authenticationService.SignInAsync(
-                    context: httpContext,
-                    scheme: SessionAuthentication.Scheme,
-                    principal: SessionAuthentication.CreatePrincipal(accountId: accountId, securityStamp: stamp),
-                    properties: new AuthenticationProperties { IsPersistent = true });
+            await IssueTheSessionAsync(
+                    accountId: accountId,
+                    stamp: stamp,
+                    authenticationService: authenticationService,
+                    httpContext: httpContext);
             return ToSignIn(httpContext: httpContext, options: options, flow: flow, code: null);
         }
 
@@ -123,34 +210,59 @@ internal static class GoogleCallbackEndpoint
                 code: CodeOf(outcome: result.Outcome));
     }
 
-    private const string CodeName = "code";
-    private const string StateName = "state";
-    private const string ErrorName = "error";
-    private const string AccessDenied = "access_denied";
-
-    private static bool IsTheStateOf(GoogleFlowState flow, string state)
+    /// <summary>
+    /// Finishes a connect and tells its result, one of <see cref="GoogleResultCodes"/>. The account is the one
+    /// of the session of this browser, and only when the flow cookie names the same account: without a session,
+    /// and with the session of another account, the result is failed and the use case is not called, so the
+    /// provider is not asked and the code is not redeemed. A link that is stored now comes with the new
+    /// security stamp of the account, and the session cookie is issued again with it.
+    /// </summary>
+    private static async Task<string> ConnectAsync(
+            GoogleFlowState flow,
+            GoogleCompletionDto completion,
+            IGoogleConnectService googleConnectService,
+            IAuthenticationService authenticationService,
+            HttpContext httpContext,
+            CancellationToken cancellationToken)
     {
-        return state.Length > 0
-                && CryptographicOperations.FixedTimeEquals(
-                        left: Encoding.UTF8.GetBytes(s: state),
-                        right: Encoding.UTF8.GetBytes(s: flow.State));
-    }
-
-    private static string? EndedBeforeACode(GoogleFlowState flow, IQueryCollection query, string code)
-    {
-        if (flow.Purpose != GooglePurpose.SignIn)
+        if (!SessionAuthentication.TryGetAccountId(principal: httpContext.User, accountId: out Guid accountId)
+                || flow.AccountId != accountId)
         {
             return GoogleResultCodes.Failed;
         }
 
-        if (query.TryGetValue(key: ErrorName, value: out StringValues error))
+        GoogleConnectResultDto result = await googleConnectService.ConnectAsync(
+                accountId: accountId,
+                completion: completion,
+                cancellationToken: cancellationToken);
+        if (result is { Outcome: GoogleConnectOutcome.Connected, SecurityStamp: string stamp })
         {
-            return string.Equals(a: error.ToString(), b: AccessDenied, comparisonType: StringComparison.Ordinal)
-                    ? GoogleResultCodes.Cancelled
-                    : GoogleResultCodes.Failed;
+            await IssueTheSessionAsync(
+                    accountId: accountId,
+                    stamp: stamp,
+                    authenticationService: authenticationService,
+                    httpContext: httpContext);
         }
 
-        return code.Length == 0 ? GoogleResultCodes.Failed : null;
+        return result.Outcome switch
+        {
+            GoogleConnectOutcome.Connected => GoogleResultCodes.Connected,
+            GoogleConnectOutcome.GoogleInUse => GoogleResultCodes.GoogleInUse,
+            _ => GoogleResultCodes.Failed,
+        };
+    }
+
+    private static async Task IssueTheSessionAsync(
+            Guid accountId,
+            string stamp,
+            IAuthenticationService authenticationService,
+            HttpContext httpContext)
+    {
+        await authenticationService.SignInAsync(
+                context: httpContext,
+                scheme: SessionAuthentication.Scheme,
+                principal: SessionAuthentication.CreatePrincipal(accountId: accountId, securityStamp: stamp),
+                properties: new AuthenticationProperties { IsPersistent = true });
     }
 
     private static string CodeOf(GoogleCallbackOutcome outcome)
@@ -161,6 +273,27 @@ internal static class GoogleCallbackEndpoint
             GoogleCallbackOutcome.AccountExists => GoogleResultCodes.AccountExists,
             _ => GoogleResultCodes.Failed,
         };
+    }
+
+    /// <summary>
+    /// Sends the browser to the page where a trip ends with a result: the account page for a flow cookie of a
+    /// connect, and the sign-in page, with the return path of the start, for every other flow cookie and
+    /// without one.
+    /// </summary>
+    private static EmptyHttpResult Ended(
+            HttpContext httpContext,
+            IOptions<GoogleFlowOptions> options,
+            GoogleFlowState? flow,
+            string code)
+    {
+        if (flow is { Purpose: GooglePurpose.Connect })
+        {
+            return GoogleRedirects.Send(
+                    response: httpContext.Response,
+                    address: GoogleRedirects.AccountPage(options: options.Value, code: code));
+        }
+
+        return ToSignIn(httpContext: httpContext, options: options, flow: flow, code: code);
     }
 
     private static EmptyHttpResult ToSignIn(
