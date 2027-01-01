@@ -122,19 +122,23 @@ public sealed class OwnedSaveTests
     }
 
     /// <summary>
-    /// The check compares the owner a row was read with too. In the tables of today the owner is part of every key,
-    /// so EF Core already refuses another one; a row whose key does not hold it is refused by the check.
+    /// The check compares both owners of a changed row, the one it was read with and the one it would get, so a row is
+    /// neither taken over nor given away. In the tables of today the owner is part of every key, so EF Core already
+    /// refuses another one; a row whose key does not hold it is refused by the check.
     /// </summary>
+    /// <param name="isGivenAway">Whether the own row is given away; otherwise the foreign one is taken over.</param>
     /// <returns>A task that completes when the test has run.</returns>
-    [Fact]
-    public async Task Run_OwnerOutsideTheKeyChanges_Throws()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Run_OwnerOutsideTheKeyChanges_Throws(bool isGivenAway)
     {
         var own = Guid.NewGuid();
         var foreign = Guid.NewGuid();
         await using var context = new LooseKeyContext();
-        var row = new LooseRow(id: Guid.NewGuid(), accountId: foreign);
+        var row = new LooseRow(id: Guid.NewGuid(), accountId: isGivenAway ? own : foreign);
         context.Attach(entity: row);
-        row.AccountId = own;
+        row.AccountId = isGivenAway ? foreign : own;
         context.ChangeTracker.DetectChanges();
 
         InvalidOperationException exception = Should.Throw<InvalidOperationException>(
