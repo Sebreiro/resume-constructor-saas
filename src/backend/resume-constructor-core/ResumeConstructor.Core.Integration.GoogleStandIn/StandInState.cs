@@ -35,6 +35,12 @@ internal sealed class StandInState : IDisposable
         _key.Dispose();
     }
 
+    /// <summary>
+    /// Gets the misbehaviours a test can ask of the stand-in, every one off at first. A test takes the state
+    /// from the services of its host to reach them; no route sets one.
+    /// </summary>
+    internal StandInSwitches Switches { get; } = new();
+
     /// <summary>Gets the id of the signing key, a random value made with the key.</summary>
     internal string KeyId { get; }
 
