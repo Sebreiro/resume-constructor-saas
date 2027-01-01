@@ -13,8 +13,9 @@ public sealed class LibraryChangeResult
     public bool HasChanged { get; }
 
     /// <summary>
-    /// Gets the item that was added, edited or deleted, or nothing for a refusal, an order and a profile. For a new
-    /// job it is the job; its first role is read from <see cref="Library"/>.
+    /// Gets the item that was added, edited or deleted, or nothing for a refusal, an order and a profile. What
+    /// stands under the item, such as the first role of a new job, and the saved profile are read from
+    /// <see cref="Library"/>.
     /// </summary>
     public LibraryItem? Item { get; }
 

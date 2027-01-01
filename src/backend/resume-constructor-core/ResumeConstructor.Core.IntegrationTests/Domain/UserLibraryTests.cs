@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using ResumeConstructor.Core.Domain.Library;
+using ResumeConstructor.Core.Domain.Text;
 using Shouldly;
 using Xunit;
 
@@ -51,7 +52,7 @@ public sealed class UserLibraryTests
     {
         UserLibrary earlier = NewLibrary();
         Job job = AddJob(library: earlier);
-        var library = new UserLibrary(accountId: _accountId, items: earlier.AddedItems);
+        var library = new UserLibrary(accountId: _accountId, profile: null, items: earlier.AddedItems);
 
         LibraryChangeResult result = library.AddRole(
                 jobId: job.Id,
@@ -77,6 +78,17 @@ public sealed class UserLibraryTests
         library.ListOf<Role>(parentId: job.Id).Count.ShouldBe(expected: 1);
     }
 
+    /// <summary>A library takes no profile of another account.</summary>
+    [Fact]
+    public void Constructor_ProfileOfAnotherAccount_Throws()
+    {
+        UserLibrary library = NewLibrary();
+        library.SaveProfile(version: null, values: ProfileOf(fullName: "Ada Example"));
+
+        Should.Throw<ArgumentException>(
+                actual: () => new UserLibrary(accountId: NewSeed().Id, profile: library.Profile, items: []));
+    }
+
     /// <summary>A library takes no item of another account and no deleted one.</summary>
     [Fact]
     public void Constructor_ItemOfAnotherAccountOrDeletedItem_Throws()
@@ -85,9 +97,10 @@ public sealed class UserLibraryTests
         Job job = AddJob(library: library);
 
         Should.Throw<ArgumentException>(
-                actual: () => new UserLibrary(accountId: Guid.CreateVersion7(timestamp: _createdAt), items: [job]));
+                actual: () => new UserLibrary(accountId: NewSeed().Id, profile: null, items: [job]));
         library.Delete<Job>(id: job.Id, version: job.Version, deletedAt: _deletedAt);
-        Should.Throw<ArgumentException>(actual: () => new UserLibrary(accountId: _accountId, items: [job]));
+        Should.Throw<ArgumentException>(
+                actual: () => new UserLibrary(accountId: _accountId, profile: null, items: [job]));
     }
 
     /// <summary>An edit keeps the id and the place and raises the version by one.</summary>
@@ -257,7 +270,7 @@ public sealed class UserLibraryTests
     public void OrderJobs_TwoWithOnePosition_TakeTheNewOrder()
     {
         Job[] jobs = [JobAt(position: 3), JobAt(position: 3), JobAt(position: 4)];
-        var library = new UserLibrary(accountId: _accountId, items: jobs);
+        var library = new UserLibrary(accountId: _accountId, profile: null, items: jobs);
         Guid[] reversed = [.. library.ListOf<Job>(parentId: null).Reverse().Select(selector: job => job.Id)];
 
         library.Order<Job>(parentId: null, ids: reversed).Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
@@ -391,6 +404,247 @@ public sealed class UserLibraryTests
         job.DeletedAt.ShouldBeNull();
     }
 
+    /// <summary>The first save names no version and makes the profile.</summary>
+    [Fact]
+    public void SaveProfile_FirstSaveWithoutAVersion_MakesIt()
+    {
+        UserLibrary library = NewLibrary();
+        library.Profile.ShouldBeNull();
+
+        LibraryChangeResult result = library.SaveProfile(version: null, values: ProfileOf(fullName: "Ada Example"));
+
+        ShouldBeDone(result: result, hasChanged: true);
+        Profile profile = library.Profile.ShouldNotBeNull();
+        profile.AccountId.ShouldBe(expected: _accountId);
+        profile.FullName.ShouldBe(expected: "Ada Example");
+        profile.Location.ShouldBe(expected: "Madrid");
+        profile.Version.ShouldBe(expected: 1);
+        profile.Language.ShouldBeNull();
+        library.AddedItems.ShouldBeEmpty();
+    }
+
+    /// <summary>A profile that was made meanwhile is not written over by a first save.</summary>
+    [Fact]
+    public void SaveProfile_WithoutAVersionWhenOneExists_AnswersVersionChanged()
+    {
+        UserLibrary library = NewLibrary();
+        library.SaveProfile(version: null, values: ProfileOf(fullName: "Ada Example"));
+
+        LibraryChangeResult result = library.SaveProfile(version: null, values: ProfileOf(fullName: "Bob Example"));
+
+        ShouldBeRefused(result: result, outcome: LibraryChangeOutcome.VersionChanged);
+        library.Profile.ShouldNotBeNull().FullName.ShouldBe(expected: "Ada Example");
+        library.Profile.Version.ShouldBe(expected: 1);
+    }
+
+    /// <summary>A save that names a version makes no profile.</summary>
+    [Fact]
+    public void SaveProfile_WithAVersionWhenNoneExists_AnswersVersionChanged()
+    {
+        UserLibrary library = NewLibrary();
+
+        LibraryChangeResult result = library.SaveProfile(version: 1, values: ProfileOf(fullName: "Ada Example"));
+
+        ShouldBeRefused(result: result, outcome: LibraryChangeOutcome.VersionChanged);
+        library.Profile.ShouldBeNull();
+    }
+
+    /// <summary>A save with the stored version changes the profile once, and the old version is refused then.</summary>
+    [Fact]
+    public void SaveProfile_OtherValues_RaisesTheVersion()
+    {
+        UserLibrary library = NewLibrary();
+        library.SaveProfile(version: null, values: ProfileOf(fullName: "Ada Example"));
+
+        LibraryChangeResult result = library.SaveProfile(
+                version: 1,
+                values: ProfileValues.Check(fullName: "Ada Example", location: null).Values.ShouldNotBeNull());
+
+        ShouldBeDone(result: result, hasChanged: true);
+        library.Profile.ShouldNotBeNull().Location.ShouldBeNull();
+        library.Profile.Version.ShouldBe(expected: 2);
+        ShouldBeRefused(
+                result: library.SaveProfile(version: 1, values: ProfileOf(fullName: "Bob Example")),
+                outcome: LibraryChangeOutcome.VersionChanged);
+    }
+
+    /// <summary>The values a profile already has change nothing, and the answer says so.</summary>
+    [Fact]
+    public void SaveProfile_TheSameValues_ChangesNothing()
+    {
+        UserLibrary library = NewLibrary();
+        library.SaveProfile(version: null, values: ProfileOf(fullName: "Ada Example"));
+
+        LibraryChangeResult result = library.SaveProfile(version: 1, values: ProfileOf(fullName: " Ada  Example"));
+
+        ShouldBeDone(result: result, hasChanged: false);
+        library.Profile.ShouldNotBeNull().Version.ShouldBe(expected: 1);
+    }
+
+    /// <summary>A contact is added at the end, and every field of it counts as a change.</summary>
+    [Fact]
+    public void EditContact_Values_RaiseTheVersionOnlyWhenOneDiffers()
+    {
+        UserLibrary library = NewLibrary();
+        Contact phone = AddContact(library: library);
+        ItemSeed seed = NewSeed();
+        Contact link = library.AddContact(seed: seed, values: OtherLink(path: "a", label: "Blog"))
+                .Item.ShouldBeOfType<Contact>();
+
+        ShouldBeNew(item: link, kind: LibraryItemKind.Contact, seed: seed, parentId: null);
+        library.ListOf<Contact>(parentId: null).ShouldBe(expected: [phone, link]);
+        EditContact(library: library, contact: link, values: OtherLink(path: "a", label: "Blog")).ShouldBe(expected: 1);
+        EditContact(library: library, contact: link, values: OtherLink(path: "b", label: "Blog")).ShouldBe(expected: 2);
+        EditContact(library: library, contact: link, values: OtherLink(path: "b", label: "Page")).ShouldBe(expected: 3);
+        EditContact(library: library, contact: link, values: PhoneOf(number: "+34 600 000 000")).ShouldBe(expected: 4);
+        link.Type.ShouldBe(expected: ContactType.Phone);
+        link.Value.ShouldBe(expected: "+34 600 000 000");
+        link.Label.ShouldBeNull();
+    }
+
+    /// <summary>A bullet is added at the end of a role; only another text or another mark changes it.</summary>
+    [Fact]
+    public void EditBullet_Text_RaisesTheVersionOnlyWhenItDiffers()
+    {
+        UserLibrary library = NewLibrary();
+        Role role = library.ListOf<Role>(parentId: AddJob(library: library).Id)[0];
+        Bullet first = AddBullet(library: library, role: role);
+        ItemSeed seed = NewSeed();
+        Bullet bullet = library.AddBullet(roleId: role.Id, seed: seed, text: TextOf(text: "Led a team", isBold: false))
+                .Item.ShouldBeOfType<Bullet>();
+
+        ShouldBeNew(item: bullet, kind: LibraryItemKind.Bullet, seed: seed, parentId: role.Id);
+        library.ListOf<Bullet>(parentId: role.Id).ShouldBe(expected: [first, bullet]);
+        ShouldBeDone(
+                result: library.EditBullet(
+                        id: bullet.Id,
+                        version: 1,
+                        text: TextOf(text: " Led  a team ", isBold: false)),
+                hasChanged: false);
+        ShouldBeDone(
+                result: library.EditBullet(id: bullet.Id, version: 1, text: TextOf(text: "Led a team", isBold: true)),
+                hasChanged: true);
+        bullet.Version.ShouldBe(expected: 2);
+        bullet.Text.ShouldBe(expected: TextOf(text: "Led a team", isBold: true));
+    }
+
+    /// <summary>A bullet stands under a role only.</summary>
+    [Fact]
+    public void AddBullet_UnderAJob_AnswersNotFound()
+    {
+        UserLibrary library = NewLibrary();
+        Job job = AddJob(library: library);
+        Contact contact = AddContact(library: library);
+
+        ShouldBeRefused(
+                result: library.AddBullet(roleId: job.Id, seed: NewSeed(), text: TextOf(text: "x", isBold: false)),
+                outcome: LibraryChangeOutcome.NotFound);
+        ShouldBeRefused(
+                result: library.AddBullet(roleId: contact.Id, seed: NewSeed(), text: TextOf(text: "x", isBold: false)),
+                outcome: LibraryChangeOutcome.NotFound);
+    }
+
+    /// <summary>A role stands under a job only.</summary>
+    [Fact]
+    public void AddRole_UnderARole_AnswersNotFound()
+    {
+        UserLibrary library = NewLibrary();
+        Role role = library.ListOf<Role>(parentId: AddJob(library: library).Id)[0];
+
+        ShouldBeRefused(
+                result: library.AddRole(jobId: role.Id, seed: NewSeed(), values: RoleOf(title: "Lead")),
+                outcome: LibraryChangeOutcome.NotFound);
+    }
+
+    /// <summary>Nothing is added under an item that was deleted.</summary>
+    [Fact]
+    public void AddRole_UnderADeletedJob_AnswersNotFound()
+    {
+        UserLibrary library = NewLibrary();
+        Job job = AddJob(library: library);
+        Role role = library.ListOf<Role>(parentId: job.Id)[0];
+        library.Delete<Job>(id: job.Id, version: 1, deletedAt: _deletedAt);
+
+        ShouldBeRefused(
+                result: library.AddRole(jobId: job.Id, seed: NewSeed(), values: RoleOf(title: "Lead")),
+                outcome: LibraryChangeOutcome.NotFound);
+        ShouldBeRefused(
+                result: library.AddBullet(roleId: role.Id, seed: NewSeed(), text: TextOf(text: "x", isBold: false)),
+                outcome: LibraryChangeOutcome.NotFound);
+    }
+
+    /// <summary>A deleted job takes its bullets with it, two levels down, and another job keeps its own.</summary>
+    [Fact]
+    public void DeleteJob_WithBullets_MarksThemWithTheSameMoment()
+    {
+        UserLibrary library = NewLibrary();
+        Job job = AddJob(library: library);
+        Bullet bullet = AddBullet(library: library, role: library.ListOf<Role>(parentId: job.Id)[0]);
+        Bullet kept = AddBullet(
+                library: library,
+                role: library.ListOf<Role>(parentId: AddJob(library: library).Id)[0]);
+
+        library.Delete<Job>(id: job.Id, version: 1, deletedAt: _deletedAt);
+
+        bullet.DeletedAt.ShouldBe(expected: _deletedAt);
+        kept.DeletedAt.ShouldBeNull();
+    }
+
+    /// <summary>A list takes 200 items and no more, whatever room the library has.</summary>
+    [Fact]
+    public void AddContact_ListWith200Items_AnswersListFull()
+    {
+        UserLibrary library = NewLibrary();
+        AddContacts(library: library, count: 200);
+
+        ShouldBeRefused(
+                result: library.AddContact(seed: NewSeed(), values: PhoneOf(number: "1")),
+                outcome: LibraryChangeOutcome.ListFull);
+        library.ListOf<Contact>(parentId: null).Count.ShouldBe(expected: 200);
+    }
+
+    /// <summary>A library takes 2000 items and no more, also when the list has room.</summary>
+    [Fact]
+    public void AddContact_LibraryWith2000Items_AnswersLibraryFull()
+    {
+        UserLibrary library = LibraryWithBullets(count: 1997);
+        AddContact(library: library);
+
+        ShouldBeRefused(
+                result: library.AddContact(seed: NewSeed(), values: PhoneOf(number: "1")),
+                outcome: LibraryChangeOutcome.LibraryFull);
+    }
+
+    /// <summary>A job with its first role needs room for two items.</summary>
+    [Fact]
+    public void AddJob_RoomForOneItemOnly_AnswersLibraryFull()
+    {
+        UserLibrary library = LibraryWithBullets(count: 1997);
+
+        LibraryChangeResult result = library.AddJob(
+                jobSeed: NewSeed(),
+                jobValues: JobOf(company: "Other Ltd"),
+                roleSeed: NewSeed(),
+                roleValues: RoleOf(title: "Lead"));
+
+        ShouldBeRefused(result: result, outcome: LibraryChangeOutcome.LibraryFull);
+        library.ListOf<Job>(parentId: null).Count.ShouldBe(expected: 1);
+    }
+
+    /// <summary>A deleted item is not counted.</summary>
+    [Fact]
+    public void AddContact_AfterADeletionInAFullList_IsDone()
+    {
+        UserLibrary library = NewLibrary();
+        AddContacts(library: library, count: 200);
+        Contact first = library.ListOf<Contact>(parentId: null)[0];
+        library.Delete<Contact>(id: first.Id, version: 1, deletedAt: _deletedAt);
+
+        ShouldBeDone(
+                result: library.AddContact(seed: NewSeed(), values: PhoneOf(number: "1")),
+                hasChanged: true);
+    }
+
     private static readonly DateTimeOffset _createdAt = new(
             year: 2027,
             month: 1,
@@ -405,12 +659,34 @@ public sealed class UserLibraryTests
 
     private static UserLibrary NewLibrary()
     {
-        return new UserLibrary(accountId: _accountId, items: []);
+        return new UserLibrary(accountId: _accountId, profile: null, items: []);
     }
 
     private static ItemSeed NewSeed()
     {
         return new ItemSeed(id: Guid.CreateVersion7(timestamp: _createdAt), createdAt: _createdAt);
+    }
+
+    private static ProfileValues ProfileOf(string fullName)
+    {
+        return ProfileValues.Check(fullName: fullName, location: "Madrid").Values.ShouldNotBeNull();
+    }
+
+    private static ContactValues PhoneOf(string number)
+    {
+        return ContactValues.Check(type: ContactType.Phone, value: number, label: null).Values.ShouldNotBeNull();
+    }
+
+    private static ContactValues OtherLink(string path, string label)
+    {
+        return ContactValues.Check(type: ContactType.Other, value: $"https://example.test/{path}", label: label)
+                .Values.ShouldNotBeNull();
+    }
+
+    private static FormattedText TextOf(string text, bool isBold)
+    {
+        return BulletRules.Check(runs: [new TextRun(text: text, isBold: isBold, link: null)])
+                .Values.ShouldNotBeNull();
     }
 
     private static JobValues JobOf(string company)
@@ -446,6 +722,45 @@ public sealed class UserLibraryTests
     {
         return library.AddRole(jobId: job.Id, seed: NewSeed(), values: RoleOf(title: "Lead"))
                 .Item.ShouldBeOfType<Role>();
+    }
+
+    private static Contact AddContact(UserLibrary library)
+    {
+        return library.AddContact(seed: NewSeed(), values: PhoneOf(number: "+34 600 000 001"))
+                .Item.ShouldBeOfType<Contact>();
+    }
+
+    private static void AddContacts(UserLibrary library, int count)
+    {
+        for (int index = 0; index < count; index++)
+        {
+            AddContact(library: library);
+        }
+    }
+
+    private static int EditContact(UserLibrary library, Contact contact, ContactValues values)
+    {
+        library.EditContact(id: contact.Id, version: contact.Version, values: values)
+                .Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
+        return contact.Version;
+    }
+
+    private static Bullet AddBullet(UserLibrary library, Role role)
+    {
+        return library.AddBullet(roleId: role.Id, seed: NewSeed(), text: TextOf(text: "Built it", isBold: false))
+                .Item.ShouldBeOfType<Bullet>();
+    }
+
+    private static UserLibrary LibraryWithBullets(int count)
+    {
+        Job job = JobAt(position: 1);
+        var role = new Role(seed: NewSeed(), job: job, position: 1, values: RoleOf(title: "Engineer"));
+        IEnumerable<Bullet> bullets = Enumerable.Range(start: 1, count: count).Select(selector: position => new Bullet(
+                seed: NewSeed(),
+                role: role,
+                position: position,
+                text: TextOf(text: "Built it", isBold: false)));
+        return new UserLibrary(accountId: _accountId, profile: null, items: [job, role, .. bullets]);
     }
 
     private static void ShouldBeNew(LibraryItem item, LibraryItemKind kind, ItemSeed seed, Guid? parentId)

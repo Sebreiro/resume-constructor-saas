@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ResumeConstructor.Core.Domain.Text;
 
 namespace ResumeConstructor.Core.Domain.Library;
 
@@ -13,10 +14,20 @@ public sealed class UserLibrary
 {
     /// <summary>Initializes a new instance of the <see cref="UserLibrary"/> class.</summary>
     /// <param name="accountId">The id of the account that owns the library.</param>
+    /// <param name="profile">The profile of the account, or nothing when it has none yet.</param>
     /// <param name="items">The items of the account that are not deleted, in any order.</param>
-    /// <exception cref="ArgumentException">An item belongs to another account or is deleted.</exception>
-    public UserLibrary(Guid accountId, IEnumerable<LibraryItem> items)
+    /// <exception cref="ArgumentException">
+    /// The profile or an item belongs to another account, or an item is deleted.
+    /// </exception>
+    public UserLibrary(Guid accountId, Profile? profile, IEnumerable<LibraryItem> items)
     {
+        if (profile is not null && profile.AccountId != accountId)
+        {
+            throw new ArgumentException(
+                    message: "A library holds only the profile of its account.",
+                    paramName: nameof(profile));
+        }
+
         LibraryItem[] all = [.. items];
         if (all.Any(predicate: item => item.AccountId != accountId || item.DeletedAt is not null))
         {
@@ -26,11 +37,15 @@ public sealed class UserLibrary
         }
 
         AccountId = accountId;
+        Profile = profile;
         _list = new LibraryList(items: all);
     }
 
     /// <summary>Gets the id of the account that owns the library. It is the id of the library too.</summary>
     public Guid AccountId { get; }
+
+    /// <summary>Gets the profile, or nothing when none was saved yet.</summary>
+    public Profile? Profile { get; private set; }
 
     /// <summary>
     /// Gets the items that were added since the library was loaded, a parent before what stands under it.
@@ -47,6 +62,27 @@ public sealed class UserLibrary
             where TItem : LibraryItem
     {
         return _list.ListOf<TItem>(parentId: parentId);
+    }
+
+    /// <summary>
+    /// Saves the profile. The first save makes it and names no version, because the user saw none. A profile that
+    /// exists is changed only when its version is named, so one that was made meanwhile is never written over.
+    /// </summary>
+    /// <param name="version">The version the user saw, or nothing when there was no profile.</param>
+    /// <param name="values">The values, all of them.</param>
+    /// <returns>That the profile has the values, or why it has not.</returns>
+    public LibraryChangeResult SaveProfile(int? version, ProfileValues values)
+    {
+        return Refuse(outcome: LibraryChangeOutcome.Unknown);
+    }
+
+    /// <summary>Adds a contact at the end of the contacts.</summary>
+    /// <param name="seed">The id and the time of creation.</param>
+    /// <param name="values">The values of the contact.</param>
+    /// <returns>The contact, or why it was not added.</returns>
+    public LibraryChangeResult AddContact(ItemSeed seed, ContactValues values)
+    {
+        return Refuse(outcome: LibraryChangeOutcome.Unknown);
     }
 
     /// <summary>Adds a job with its first role at the end of the jobs.</summary>
@@ -67,13 +103,14 @@ public sealed class UserLibrary
             return Refuse(outcome: room);
         }
 
-        var job = new Job(
-                seed: jobSeed,
-                accountId: AccountId,
-                position: _list.NextPosition<Job>(parentId: null),
-                values: jobValues);
-        LibraryChangeResult result = Add(item: job);
-        Add(item: NewRole(seed: roleSeed, job: job, values: roleValues));
+        LibraryChangeResult result = AddTo(
+                parentId: null,
+                make: position => new Job(
+                        seed: jobSeed,
+                        accountId: AccountId,
+                        position: position,
+                        values: jobValues));
+        AddRole(jobId: jobSeed.Id, seed: roleSeed, values: roleValues);
         return result;
     }
 
@@ -84,15 +121,31 @@ public sealed class UserLibrary
     /// <returns>The role, or why it was not added.</returns>
     public LibraryChangeResult AddRole(Guid jobId, ItemSeed seed, RoleValues values)
     {
-        if (_list.Find<Job>(id: jobId) is not Job job)
-        {
-            return Refuse(outcome: LibraryChangeOutcome.NotFound);
-        }
+        return _list.Find<Job>(id: jobId) is Job job
+                ? AddTo(
+                        parentId: jobId,
+                        make: position => new Role(seed: seed, job: job, position: position, values: values))
+                : Refuse(outcome: LibraryChangeOutcome.NotFound);
+    }
 
-        LibraryChangeOutcome room = _list.CheckRoom<Role>(parentId: jobId, newItems: 1);
-        return room is LibraryChangeOutcome.Done
-                ? Add(item: NewRole(seed: seed, job: job, values: values))
-                : Refuse(outcome: room);
+    /// <summary>Adds a bullet at the end of the bullets of a role.</summary>
+    /// <param name="roleId">The id of the role.</param>
+    /// <param name="seed">The id and the time of creation.</param>
+    /// <param name="text">The text of the bullet.</param>
+    /// <returns>The bullet, or why it was not added.</returns>
+    public LibraryChangeResult AddBullet(Guid roleId, ItemSeed seed, FormattedText text)
+    {
+        return Refuse(outcome: LibraryChangeOutcome.Unknown);
+    }
+
+    /// <summary>Gives a contact other values.</summary>
+    /// <param name="id">The id of the contact.</param>
+    /// <param name="version">The version the user saw.</param>
+    /// <param name="values">The values, all of them.</param>
+    /// <returns>The contact, or why it was not changed.</returns>
+    public LibraryChangeResult EditContact(Guid id, int version, ContactValues values)
+    {
+        return Refuse(outcome: LibraryChangeOutcome.Unknown);
     }
 
     /// <summary>Gives a job other values.</summary>
@@ -113,6 +166,16 @@ public sealed class UserLibrary
     public LibraryChangeResult EditRole(Guid id, int version, RoleValues values)
     {
         return Edit<Role>(id: id, version: version, edit: role => role.Edit(values: values));
+    }
+
+    /// <summary>Gives a bullet another text.</summary>
+    /// <param name="id">The id of the bullet.</param>
+    /// <param name="version">The version the user saw.</param>
+    /// <param name="text">The text, as a whole.</param>
+    /// <returns>The bullet, or why it was not changed.</returns>
+    public LibraryChangeResult EditBullet(Guid id, int version, FormattedText text)
+    {
+        return Refuse(outcome: LibraryChangeOutcome.Unknown);
     }
 
     /// <summary>
@@ -176,17 +239,16 @@ public sealed class UserLibrary
 
     private readonly LibraryList _list;
 
-    private Role NewRole(ItemSeed seed, Job job, RoleValues values)
+    private LibraryChangeResult AddTo<TItem>(Guid? parentId, Func<int, TItem> make)
+            where TItem : LibraryItem
     {
-        return new Role(
-                seed: seed,
-                job: job,
-                position: _list.NextPosition<Role>(parentId: job.Id),
-                values: values);
-    }
+        LibraryChangeOutcome room = _list.CheckRoom<TItem>(parentId: parentId, newItems: 1);
+        if (room is not LibraryChangeOutcome.Done)
+        {
+            return Refuse(outcome: room);
+        }
 
-    private LibraryChangeResult Add(LibraryItem item)
-    {
+        TItem item = make(_list.NextPosition<TItem>(parentId: parentId));
         _list.Add(item: item);
         return Done(hasChanged: true, item: item);
     }
