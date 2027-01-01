@@ -69,7 +69,11 @@ imports only that file.
       library, another account signed in elsewhere in the browser: the page drops everything of the first one, asks the
       session again and then loads the library of that account.
     - `library-load.tsx` is the one block that stands in their place until then: one loading text for every wait, and
-      after a failure the text of its kind, the trace id line and "Try again", which asks only what failed.
+      after a failure the text of its kind, the trace id line and "Try again", which asks only what failed. After a
+      change that was stored and could not be read again, the text says that the change is saved.
+    - `use-library-page.ts` builds what every part of the page works with. It holds a library back that no longer has the
+      item of the open form, or the job or the role a new item belongs to, until that form is closed. `headingNear`
+      names the heading that takes focus after something has left the page.
     - One thing is open on the page at a time, a form or a question (`use-open-part.ts`). Every button of the page is a
       `PageButton`, so every press goes through its `press`: it closes an unchanged form and does what was pressed, and
       a changed form stays, says that its text is not saved, and gets focus on its "Save". While a request runs every
@@ -77,11 +81,25 @@ imports only that file.
     - `use-leaving-guard.ts` does the same for a link and for "Back", and lets the browser ask before a reload, each
       only while the form is changed. It holds nothing once the session is not signed in, so "Sign out" and the move of
       a guard always work, and the typed text is gone then.
-    - `item-form.tsx` is the frame of every form and `use-item-save.ts` its save, for any kind of item. A form passes its
-      fields, how to find its item in a library, its check, its call and the place that gets focus after the save. The
-      form keeps the values and the version it was opened with, and closes only when the change is stored and the
-      library was read again. No refusal and no failure takes a typed text away. After a save
-      that got no answer the library is read again behind the form, because the change may be stored all the same.
+    - `item-form.tsx` is the frame of every form and `use-item-save.ts` its save, for any kind of item. The form keeps the
+      values and the version it was opened with, and closes only when the change is stored and the library was read
+      again. No refusal and no failure takes a typed text away. A save ends in one of these ways:
+      - The item was changed in another tab: the form shows the stored item beside the typed text and two choices
+        (`conflict-block.tsx`). "Save mine over it" sends the version of the item that is shown and no newer one, so
+        nothing is written over unseen. A stored item that says the same closes the form.
+      - Something was not found: the session is asked first. Another account drops the page with the form. For the same
+        account the form says that the item, or its job or role, is gone; only "Cancel" is left, which reads the library
+        before the form leaves. The profile, a new contact and a new job depend on nothing that can be deleted, so they
+        show a failed request.
+      - Every other refusal and every failure shows its text, and "Save" is the retry. After a save that got no answer
+        the library is read again behind the form, because the change may be stored all the same.
+    - A new kind of form gives `useItemSave` its fields and their elements, how to find its item in a library
+      (`find`), the values of a stored item (`valuesOf`), whether the typed values are still those (`isSame`), the
+      members of its request (`requestOf`), the stored item as text (`savedText`), its check, its error texts, its call
+      and the place that gets focus after the save. A field that holds something apart from the values, as the field of
+      a formatted text holds a typed link, hands it over in `settle`. The form itself asks no session and no library.
+    - `item-form-cases.tsx` is for the component tests only. The test file of a kind calls `itemFormCases` once for each
+      of its forms, and gets the cases about another account, a gone item and a change in another tab.
     - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings, and moves focus
       after the next drawing. `announcement-region.tsx` is the one hidden text after the title that says how a change
       ended; the next press of a button empties it.
@@ -370,8 +388,9 @@ imports only that file.
     "Ways to sign in" with their tab order and where focus goes; a result of a trip moves no focus; and no page with
     a Google part scrolls sideways at 320 px, in English and in Spanish), `keyboard.spec.ts` (the forms with an
     address, the header and the footer with the keyboard alone: the tab order and where focus goes),
-    `library-profile.spec.ts` (a profile that is added, edited and read after a reload, and a changed form that holds a
-    link and "Back") and
+    `library-profile.spec.ts` (a profile that is added, edited and read after a reload, a changed form that holds a
+    link and "Back", two tabs that edit one profile and never go over each other unseen, and a form of one account
+    that saves nothing into another one) and
     `foreign-origin-guard.spec.ts` (the guard of `fixtures.ts` itself).
   - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a
     setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the

@@ -13,11 +13,16 @@ import {
 } from "@/api";
 import type { LibraryCallAnswer, LibraryMock } from "@/api";
 import { expectRunningRequest, renderScreen, waitForArrival } from "@/shared/testing";
+import { itemFormCases } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 
 const emptyText = "No name yet. Your name and your location stand at the top of every resume.";
 
 const failedText = "The server failed to answer. Try again.";
+
+const fullText =
+  "There is no room for another item. A list can hold 200 items and the library 2,000. " +
+  "Delete something you no longer need first.";
 
 const { libraryId } = mockEmptyLibrary;
 
@@ -99,6 +104,33 @@ const renderHeldSave = async (answer: LibraryCallAnswer) => {
 
   return rendered;
 };
+
+itemFormCases({
+  name: "an edit of the profile",
+  page: <LibraryScreen />,
+  operation: "saveProfile",
+  library: mockFilledLibrary,
+  open: () => editButton.click(),
+  field: nameField,
+  typed: "Ada Lovelace",
+  changed: {
+    library: { ...mockFilledLibrary, profile: { version: 4, fullName: "Ada Byron", location: null } },
+    savedText: "Ada Byron",
+    version: 4,
+    edit: editButton,
+  },
+});
+
+itemFormCases({
+  name: "the first profile",
+  page: <LibraryScreen />,
+  operation: "saveProfile",
+  library: mockEmptyLibrary,
+  open: () => addButton.click(),
+  field: nameField,
+  typed: "Ada Lovelace",
+  changed: { library: mockFilledLibrary, savedText: "Ada Pérez", version: 1, edit: editButton },
+});
 
 test("shows the empty text and the add button", async () => {
   const { listNow } = await renderLibrary();
@@ -220,9 +252,7 @@ test("Cancel of a new profile gives focus back to the add button", async () => {
 });
 
 test.for([
-  { answer: "ItemChanged", status: 409, traceId: "00-mock-trace-02" },
   { answer: "NotFound", status: 404, traceId: "00-mock-trace-02" },
-  { answer: "RateLimited", status: 429, traceId: "00-mock-trace-02" },
   { answer: "failed", status: 500, traceId: "00-mock-trace-01" },
 ] as const)(
   "keeps the typed text after any other refusal and shows a failed request with its trace id: $status",
@@ -245,6 +275,38 @@ test.for([
     expect(sentBodies()[1]).toEqual({ libraryId, fullName: "Ada Lovelace", location: "London", version: 1 });
   },
 );
+
+test.for([
+  { answer: "RateLimited", text: "Too many attempts. Wait a few minutes and try again." },
+  { answer: "LibraryFull", text: fullText },
+  { answer: "ListFull", text: fullText },
+] as const)(
+  "shows the text of a refusal that has one of its own, with no trace id: $answer",
+  async ({ answer, text }) => {
+    await renderTyped(answer);
+
+    await save.click();
+
+    await expect.element(form.getByRole("alert")).toHaveTextContent(text);
+    await expect.element(form.getByText(/Trace ID/u)).not.toBeInTheDocument();
+    await expectTyped();
+    await expect.element(save).toHaveFocus();
+    await applyLibraryMock({ calls: { saveProfile: "ok" } });
+    await save.click();
+    await expect.element(editButton).toHaveFocus();
+  },
+);
+
+test("a field error for a field the form does not have is a failure with a trace id", async () => {
+  await renderTyped([{ field: "company", code: "Required" }]);
+
+  await save.click();
+
+  await expect.element(form.getByRole("alert")).toHaveTextContent(failedText);
+  await expect.element(form.getByText("Trace ID: 00-mock-trace-02", { exact: true })).toBeVisible();
+  await expectTyped();
+  await expect.element(save).toHaveAttribute("aria-disabled", "false");
+});
 
 test.for([{ late: "ItemChanged" }, { late: "offline" }] as const)(
   "keeps what was typed while the save ran when its answer $late arrives late",
@@ -447,13 +509,17 @@ test("keeps the form when neither the save nor the read after it gets an answer"
   await expect.element(form.getByRole("alert")).toBeVisible();
 });
 
-test("drops everything when the library that is read after a failed save is the one of another account", async () => {
-  const { listNow } = await renderTyped("failed");
-  await applyLibraryMock({ library: anotherLibrary });
+test.for(["ItemChanged", "failed"] as const)(
+  "drops everything when the library that is read after a save without success is the one of another account: %s",
+  async (answer) => {
+    const { listNow, announced } = await renderTyped(answer);
+    await applyLibraryMock({ library: anotherLibrary });
 
-  await save.click();
+    await save.click();
 
-  await expect.poll(listNow).toEqual(["Full name", "Lin Chen"]);
-  await expect.element(form).not.toBeInTheDocument();
-  await expect.element(title).toHaveFocus();
-});
+    await expect.poll(listNow).toEqual(["Full name", "Lin Chen"]);
+    await expect.element(form).not.toBeInTheDocument();
+    await expect.element(title).toHaveFocus();
+    expect([announced(), document.body.textContent.includes("Ada")]).toEqual(["", false]);
+  },
+);

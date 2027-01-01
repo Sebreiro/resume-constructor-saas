@@ -25,5 +25,11 @@
     "noUnusedParameters": true
   },
   "include": ["src/**/*"],
-  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/app/app-harness.tsx", "src/shared/testing/**/*"]
+  "exclude": [
+    "src/**/*.test.ts",
+    "src/**/*.test.tsx",
+    "src/app/app-harness.tsx",
+    "src/features/library/item-form-cases.tsx",
+    "src/shared/testing/**/*"
+  ]
 }

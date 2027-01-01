@@ -3,14 +3,13 @@ import type { RefObject } from "react";
 import { expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { mockEmptyLibrary, mockFilledLibrary } from "@/api";
-import type { LibraryChange } from "@/api";
+import type { LibraryChange, LibraryResponseDto } from "@/api";
 import { renderScreen } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
 import { ItemForm, PageButton } from "./item-form";
 import { useItemSave } from "./use-item-save";
 import type { LibraryPage } from "./use-item-save";
-import { useLibraryFocus } from "./use-library-focus";
-import { useOpenPart } from "./use-open-part";
+import { useLibraryPage } from "./use-library-page";
 import type { OpenPart } from "./use-open-part";
 
 /**
@@ -35,6 +34,11 @@ const first = { spot: "edit", kind: "contact", id: "first" } as const;
 
 const second = { spot: "edit", kind: "contact", id: "second" } as const;
 
+const library: LibraryResponseDto = {
+  ...mockEmptyLibrary,
+  contacts: [first, second].map(({ id }) => ({ id, version: 1, type: "Email", value: id, label: null })),
+};
+
 /**
  * A form with one field, built as the form of any kind of item is.
  */
@@ -48,6 +52,8 @@ const TestForm = ({ page: libraryPage, part, save }: TestFormProps) => {
     find: () => ({ version: 1 }),
     valuesOf: () => ({ text: part.id ?? "" }),
     isSame: ({ text }) => text === part.id,
+    requestOf: (typed) => typed,
+    savedText: () => null,
     check: () => ({}),
     errorText: () => "",
     save: ({ text }) => save(text),
@@ -73,10 +79,9 @@ const TestForm = ({ page: libraryPage, part, save }: TestFormProps) => {
  * A page with two items that can be edited, and a button that does something else.
  */
 const TestPage = ({ save, onMove }: TestPageProps) => {
-  const openPart = useOpenPart();
-  const focus = useLibraryFocus();
   const [announced, setAnnounced] = useState("");
-  const libraryPage: LibraryPage = { library: mockEmptyLibrary, openPart, focus, announce: setAnnounced };
+  const libraryPage = useLibraryPage(library, { announce: setAnnounced, onSavedNotRead: vi.fn() });
+  const { openPart } = libraryPage;
 
   return (
     <>
@@ -194,7 +199,7 @@ test("the sentence leaves with the next save, and every button waits while it ru
   await expect.element(form("Form second")).not.toBeInTheDocument();
   expect(onMove).not.toHaveBeenCalled();
 
-  answer({ kind: "saved", item: { version: 2 }, library: mockEmptyLibrary });
+  answer({ kind: "saved", item: { version: 2 }, library });
   await expect.element(button("Edit first")).toHaveFocus();
   await expect.element(page.getByText("Saved.", { exact: true })).toBeVisible();
   await expect.element(button("Edit second")).toHaveAttribute("aria-disabled", "false");
@@ -202,8 +207,8 @@ test("the sentence leaves with the next save, and every button waits while it ru
 });
 
 test("the library of another account after a save is not announced and moves no focus", async () => {
-  const library = { ...mockFilledLibrary, libraryId: "01980000-0000-7000-8000-0000000000ff" };
-  await renderOpen(() => Promise.resolve({ kind: "saved", item: { version: 2 }, library }));
+  const another = { ...mockFilledLibrary, libraryId: "01980000-0000-7000-8000-0000000000ff" };
+  await renderOpen(() => Promise.resolve({ kind: "saved", item: { version: 2 }, library: another }));
   await field.fill("typed");
 
   await button("Save").click();

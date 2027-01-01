@@ -13,10 +13,8 @@ import { LibraryLoad } from "./library-load";
 import type { LibraryLoadProps } from "./library-load";
 import styles from "./library-screen.module.css";
 import { ProfilePart } from "./profile-part";
-import type { LibraryPage } from "./use-item-save";
 import { useLeavingGuard } from "./use-leaving-guard";
-import { useLibraryFocus } from "./use-library-focus";
-import { useOpenPart } from "./use-open-part";
+import { useLibraryPage } from "./use-library-page";
 
 /**
  * The props of {@link LibraryPart}.
@@ -47,10 +45,14 @@ interface LibraryPartsProps {
 
   /** Puts a text into the announcement region. */
   readonly announce: Announcement["announce"];
+
+  /** Says that a change was stored and the library could not be read after it. */
+  readonly onSavedNotRead: () => void;
 }
 
 /**
- * One part of the library page: a section named by its heading, with the text of an empty part 16 px under it.
+ * One part of the library page: a section named by its heading, with the text of an empty part 16 px under it. The
+ * heading takes focus after something has left its part, and is no stop of the Tab key.
  *
  * @param props - The level, the id and the text of the heading, the text of an empty part, and what the part holds.
  * @returns The section.
@@ -60,7 +62,7 @@ const LibraryPart = ({ level, headingId, heading, empty, children }: LibraryPart
 
   return (
     <section className={styles["part"]} aria-labelledby={headingId}>
-      <Heading id={headingId} className={styles["heading"]}>
+      <Heading id={headingId} className={styles["heading"]} tabIndex={-1}>
         {heading}
       </Heading>
       {empty === undefined ? null : <p className={styles["empty"]}>{empty}</p>}
@@ -74,15 +76,14 @@ const LibraryPart = ({ level, headingId, heading, empty, children }: LibraryPart
  * with nothing in it says so under its heading. What is open on the page is kept here, so it leaves with the library,
  * and the announcement region is emptied then.
  *
- * @param props - The library and the function of the announcement region.
+ * @param props - The library and the functions that take what a change of it ended with.
  * @returns The two parts.
  */
-const LibraryParts = ({ library, announce }: LibraryPartsProps) => {
+const LibraryParts = ({ library, announce, onSavedNotRead }: LibraryPartsProps) => {
   const { t } = useTranslation("library");
-  const openPart = useOpenPart();
-  const focus = useLibraryFocus();
-  useLeavingGuard(openPart);
-  const page: LibraryPage = { library, openPart, focus, announce };
+  const page = useLibraryPage(library, { announce, onSavedNotRead });
+  const { focus } = page;
+  useLeavingGuard(page.openPart);
   const hasProfile = library.profile !== undefined && library.profile !== null;
 
   useEffect(
@@ -141,6 +142,9 @@ interface LibraryLoadState {
 
   /** What the load block gets; nothing when a visitor has the page open, for whom nothing is loaded. */
   readonly load: LibraryLoadProps | undefined;
+
+  /** Takes that a change was stored and the library could not be read after it. */
+  readonly onSavedNotRead: () => void;
 }
 
 /**
@@ -188,7 +192,8 @@ const useOwnLibrary = () => {
  * failed is not given out, because its rows may be old.
  *
  * "Try again" asks only what failed. When everything is there after it, keyboard focus goes to the title of the page,
- * because the button has left; a first load moves no focus. Focus also goes to the title when a library leaves the
+ * because the button has left; a first load moves no focus. A read that failed after a stored change says so until a
+ * library was read, however often that is tried again. Focus also goes to the title when a library leaves the
  * page, because an open form or a button that had it is gone.
  *
  * @returns The library and what the load block gets.
@@ -196,6 +201,7 @@ const useOwnLibrary = () => {
 const useLibraryLoad = (): LibraryLoadState => {
   const { session, library, isSignedIn, own } = useOwnLibrary();
   const editor = useQuery({ ...editorQueryOptions, enabled: isSignedIn });
+  const [savedAfter, setSavedAfter] = useState<number>();
   const waitsForTitleRef = useRef(false);
   const wasShownRef = useRef(false);
 
@@ -221,11 +227,16 @@ const useLibraryLoad = (): LibraryLoadState => {
     requests.filter(({ isError }) => isError).forEach(({ refetch }) => void refetch({ cancelRefetch: false }));
   };
 
+  const isChangeSaved = savedAfter === library.dataUpdatedAt;
   const failedTimes = [session, library, editor].reduce((sum, { errorUpdateCount }) => sum + errorUpdateCount, 0);
 
   return {
     library: shown,
-    load: session.data?.state === "SignedOut" ? undefined : { failure, failedTimes, isAsking, onTryAgain },
+    load:
+      session.data?.state === "SignedOut" ? undefined : { failure, failedTimes, isAsking, onTryAgain, isChangeSaved },
+    onSavedNotRead: () => {
+      setSavedAfter(library.dataUpdatedAt);
+    },
   };
 };
 
@@ -242,7 +253,7 @@ const useLibraryLoad = (): LibraryLoadState => {
  */
 export const LibraryScreen = () => {
   const { t } = useTranslation("library");
-  const { library, load } = useLibraryLoad();
+  const { library, load, onSavedNotRead } = useLibraryLoad();
   const { text, announce } = useAnnouncement();
 
   return (
@@ -250,7 +261,9 @@ export const LibraryScreen = () => {
       <PageTitle>{t("page.title")}</PageTitle>
       <AnnouncementRegion text={text} />
       <p className={styles["sentence"]}>{t("page.sentence")}</p>
-      {library === undefined ? null : <LibraryParts key={library.libraryId} library={library} announce={announce} />}
+      {library === undefined ? null : (
+        <LibraryParts key={library.libraryId} library={library} announce={announce} onSavedNotRead={onSavedNotRead} />
+      )}
       {library !== undefined || load === undefined ? null : <LibraryLoad {...load} />}
     </section>
   );
