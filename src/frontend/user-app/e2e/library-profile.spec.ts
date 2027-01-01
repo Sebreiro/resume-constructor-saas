@@ -1,7 +1,16 @@
 import type { Page } from "@playwright/test";
-import { expectFocusOn, makeVerifiedAccount, signIn, signOut, tabThrough, testPassword } from "./account.ts";
+import { expectFocusOn, makeVerifiedAccount, signOut, submitSignInForm, tabThrough, testPassword } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
-import { itemNamed, libraryPath, libraryTexts, openLibrary, openNewLibrary, partOf, saveForm } from "./library.ts";
+import {
+  expectLibrary,
+  itemNamed,
+  libraryPath,
+  libraryTexts,
+  openLibrary,
+  openNewLibrary,
+  partOf,
+  saveForm,
+} from "./library.ts";
 
 const fullNameLabel = "Full name";
 const locationLabel = "Location (optional)";
@@ -9,10 +18,6 @@ const addText = "Add your profile";
 const firstName = "Олена Ковальчук 🚀";
 const laterName = "Олена Ковальчук-Лінн 🧭";
 const firstLocation = "Łódź";
-const changedText =
-  "This was changed in another tab or on another device after you opened it. " +
-  "Your text is not saved yet. Choose which one to keep.";
-const finishFirst = "This text is not saved yet. Save it or press Cancel first.";
 
 test("a new user adds a profile, edits it, and reads it after a reload", async ({ page }) => {
   await openNewLibrary(page);
@@ -52,7 +57,7 @@ test("a changed form holds the link to the account page and the Back of the brow
   await nameField.fill(firstName);
 
   await page.getByRole("banner").getByRole("link", { name: "Account", exact: true }).click();
-  await expect(message).toHaveText(finishFirst);
+  await expect(message).toHaveText(libraryTexts.finishFirst);
   await expectFocusOn(page, saveButton);
   await nameField.focus();
   await page.evaluate(() => {
@@ -102,7 +107,7 @@ test("two tabs that edit one profile never go over each other unseen", async ({ 
     await saveForm(otherPage);
     await page.keyboard.press("Enter");
 
-    await expect(form.getByRole("alert")).toHaveText(changedText);
+    await expect(form.getByRole("alert")).toHaveText(libraryTexts.changed);
     await expect(savedNow.getByRole("definition")).toHaveText([theirs]);
     await expect(page.getByLabel(fullNameLabel, { exact: true })).toHaveValue(mine);
     await savedNow.getByRole("button", { name: button, exact: true }).press("Enter");
@@ -123,7 +128,8 @@ test("a form of one account saves nothing into another one and leaves with its t
   const otherPage = await context.newPage();
   await openLibrary(otherPage);
   await signOut(otherPage);
-  await signIn(otherPage, laterAddress, testPassword);
+  await submitSignInForm(otherPage, laterAddress, testPassword);
+  await expectLibrary(otherPage);
 
   await page.keyboard.press("Enter");
 

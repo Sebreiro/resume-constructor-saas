@@ -79,6 +79,20 @@ test("edits the company in place while the roles stay, and sends every value", a
   ]);
 });
 
+test.for([
+  { language: "en", edit: "Edit Example Works", field: "Company", add: "Add a role Example Works" },
+  { language: "es", edit: "Editar Example Works", field: "Empresa", add: "Añadir un puesto Example Works" },
+] as const)("Add a role keeps the stored company in its name under the open form: $add", async (row) => {
+  await renderLibraryScreen({ library: withJobs(works) });
+  await setLanguage(row.language);
+
+  await button(row.edit).click();
+  await expect.element(button(row.add)).toBeVisible();
+  await field(row.field).fill("Sample Labs");
+
+  await expect.element(button(row.add)).toBeVisible();
+});
+
 test("closes the unchanged form of a job without a request", async () => {
   await renderLibraryScreen({ library: withJobs(works) });
   await button("Edit Example Works").click();

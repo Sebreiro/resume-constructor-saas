@@ -24,6 +24,10 @@
   min-width: 0;
 }
 
+.item:has(> form) {
+  list-style: none;
+}
+
 .text {
   min-width: 0;
   max-width: 560px;
