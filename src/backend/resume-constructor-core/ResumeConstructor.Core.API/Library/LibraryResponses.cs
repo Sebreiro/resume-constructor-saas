@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using ResumeConstructor.Core.API.Abstractions.Library;
 using ResumeConstructor.Core.Application.Abstractions.Library;
@@ -62,12 +63,34 @@ internal static class LibraryResponses
                 roles: [.. job.Roles.Select(selector: RoleOf)]);
     }
 
+    /// <summary>Maps a bullet.</summary>
+    /// <param name="bullet">The stored bullet.</param>
+    /// <returns>The bullet of the contract.</returns>
+    internal static BulletResponseDto BulletOf(BulletDto bullet)
+    {
+        return new BulletResponseDto(
+                id: bullet.Id,
+                version: bullet.Version,
+                runs: [.. bullet.Runs.Select(selector: RunOf)]);
+    }
+
     /// <summary>Maps the values of a role that a request holds.</summary>
     /// <param name="role">The role of the contract.</param>
     /// <returns>The values of the use cases, not checked yet.</returns>
     internal static RoleValuesDto RoleValuesOf(RoleRequestDto role)
     {
         return new RoleValuesDto(title: role.Title, start: role.Start, end: role.End, location: role.Location);
+    }
+
+    /// <summary>
+    /// Maps the runs of a text that a request holds. The JSON contract does not look at the elements of a list, so a
+    /// run can be nothing here. It stays nothing, and the use case refuses it.
+    /// </summary>
+    /// <param name="runs">The runs of the contract, or nothing for a body without them.</param>
+    /// <returns>The runs of the use cases, not checked yet, or nothing.</returns>
+    internal static IReadOnlyList<TextRunDto?>? RunsOf(IReadOnlyList<TextRunRequestDto?>? runs)
+    {
+        return runs is null ? null : [.. runs.Select(selector: TypedRunOf)];
     }
 
     /// <summary>Maps the type of a contact that a request names.</summary>
@@ -102,17 +125,14 @@ internal static class LibraryResponses
                 bullets: [.. role.Bullets.Select(selector: BulletOf)]);
     }
 
-    private static BulletResponseDto BulletOf(BulletDto bullet)
-    {
-        return new BulletResponseDto(
-                id: bullet.Id,
-                version: bullet.Version,
-                runs: [.. bullet.Runs.Select(selector: RunOf)]);
-    }
-
     private static TextRunResponseDto RunOf(TextRunDto run)
     {
         return new TextRunResponseDto(text: run.Text, bold: run.IsBold, link: run.Link);
+    }
+
+    private static TextRunDto? TypedRunOf(TextRunRequestDto? run)
+    {
+        return run is null ? null : new TextRunDto(text: run.Text, isBold: run.Bold, link: run.Link);
     }
 
     private static ContactType TypeOf(StoredContactType type)
