@@ -1,0 +1,4 @@
+.select {
+  composes: input from "./text-field.module.css";
+  cursor: pointer;
+}
