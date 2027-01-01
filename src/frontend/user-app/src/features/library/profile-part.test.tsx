@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   applyAccountMock,
@@ -331,6 +331,7 @@ test.for(["$t(page.title)", "{{x}} {{name}}", "<b>Ada</b>"])(
 );
 
 test("wraps a name without a space inside the card, and every text takes its own direction", async () => {
+  onTestFinished(() => page.viewport(414, 896));
   await page.viewport(320, 640);
   await renderLibrary({
     library: {
@@ -348,6 +349,7 @@ test("wraps a name without a space inside the card, and every text takes its own
 });
 
 test("puts the actions beside the text on a wide page and under it on a narrow one", async () => {
+  onTestFinished(() => page.viewport(414, 896));
   const gapOf = () => {
     const list = profile.element().querySelector("dl")?.getBoundingClientRect();
     const button = editButton.element().getBoundingClientRect();
