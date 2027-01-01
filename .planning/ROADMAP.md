@@ -393,7 +393,7 @@ with PostgreSQL in Phase 33.
      or no query filter.
   5. Every change to the library is written to the change log in the same save, and an item keeps its identity
      when it is edited or moved. The screen that shows the history comes with the history and undo phase.
-**Plans**: 4/24 plans executed
+**Plans**: 8/24 plans executed
 
 Plans:
 **Wave 1**
@@ -403,10 +403,10 @@ Plans:
 - [x] 04-04-PLAN.md — The editor package proved, the core of the formatted text module, two lint rules (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 04-05-PLAN.md — The library as domain classes, with the port of its store (wave 2)
-- [ ] 04-06-PLAN.md — The ways around the isolation are banned; six problem codes and record 0008 (wave 2)
-- [ ] 04-07-PLAN.md — The display of formatted text and the bullet field; app record 0004 (wave 2)
-- [ ] 04-08-PLAN.md — The privacy policy texts and their new version name (wave 2)
+- [x] 04-05-PLAN.md — The library as domain classes, with the port of its store (wave 2)
+- [x] 04-06-PLAN.md — The ways around the isolation are banned; six problem codes and record 0008 (wave 2)
+- [x] 04-07-PLAN.md — The display of formatted text and the bullet field; app record 0004 (wave 2)
+- [x] 04-08-PLAN.md — The privacy policy texts and their new version name (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 04-09-PLAN.md — The owned tables, the owner filter, the check on save and the check over the whole model (wave 3)
@@ -1048,7 +1048,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
 | 2. Accounts | 35/35 | Complete    | 2026-12-31 |
 | 3. Google sign-in | 25/25 | Complete    | 2027-01-01 |
-| 4. Library core | 4/24 | In Progress | - |
+| 4. Library core | 8/24 | In Progress | - |
 | 5. Library sections | 0/TBD | Not started | - |
 | 6. Resume selection | 0/TBD | Not started | - |
 | 7. PDF and live preview | 0/TBD | Not started | - |
