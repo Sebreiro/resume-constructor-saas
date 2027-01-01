@@ -10,6 +10,7 @@ import { useLinkFragment } from "./link-fragment";
 import { TryAgainButton } from "./try-again-button";
 import { useFormRequest, useProblemProps } from "./use-form-request";
 import type { FormRequestOutcome } from "./use-form-request";
+import { useIsOnPage } from "./use-is-on-page";
 import { VerifyEmailResend } from "./verify-email-resend";
 
 /**
@@ -68,7 +69,8 @@ const stateOf = (outcome: FormRequestOutcome<unknown>): VerifyState => {
  * Verifies the address of the account of a link. With a link the request is sent by the page itself when the part
  * is mounted: once per link, also when the development build mounts the page twice, because a ref marks that it was
  * started. With no link nothing is sent. `tryAgain` sends the same request again; when the button that started it
- * leaves the page with the answer, keyboard focus goes to the title. The first request moves no focus.
+ * leaves the page with the answer, keyboard focus goes to the title, unless the user has left the page by then. The
+ * first request moves no focus.
  *
  * @param link - The account id and the token of the link; nothing for an address with no link.
  * @returns The state, whether the page waits, the problem of the last request, and `tryAgain`.
@@ -79,6 +81,7 @@ const useVerification = (link: AddressLink): Verification => {
   const [state, setState] = useState<VerifyState>(link === undefined ? "link-invalid" : "checking");
   const [refusedTraceId, setRefusedTraceId] = useState<string>();
   const hasStartedRef = useRef(false);
+  const isOnPage = useIsOnPage();
 
   const verify = async (): Promise<VerifyState | undefined> => {
     if (link === undefined) {
@@ -107,7 +110,7 @@ const useVerification = (link: AddressLink): Verification => {
 
   const tryAgain = async (): Promise<void> => {
     const next = await verify();
-    if (next === "verified" || next === "link-invalid") {
+    if ((next === "verified" || next === "link-invalid") && isOnPage()) {
       focusPageTitle();
     }
   };

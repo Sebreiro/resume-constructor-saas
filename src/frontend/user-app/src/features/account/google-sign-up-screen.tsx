@@ -15,6 +15,7 @@ import { TryAgainButton } from "./try-again-button";
 import { useAskedMessage } from "./use-asked-request";
 import { useErrorLines } from "./use-error-lines";
 import { useFormRequest } from "./use-form-request";
+import { useIsOnPage } from "./use-is-on-page";
 
 /**
  * What the page shows under its title: `checking` until the first answer about the pending sign-up, `form` for a
@@ -87,23 +88,27 @@ const viewOf = (state: "Pending" | "None" | undefined, hasEnded: boolean, hasFai
  * Reads the pending Google sign-up of this browser through the query of the api module, which asks once, also when
  * the development build mounts the page twice. A request that failed leaves the page in its failed view while the
  * page asks again, so the button that has keyboard focus stays. When an answer takes the place of that view,
- * keyboard focus goes to the title, and so it does when the ended view takes the place of the form.
+ * keyboard focus goes to the title, and so it does when the ended view takes the place of the form. An answer that
+ * comes after the page was left moves no focus.
  *
  * @returns The view, the address, the state of the request, and the two actions.
  */
 const usePendingSignUp = (): PendingSignUp => {
   const { data, error, errorUpdateCount, isFetching, refetch } = useQuery(googlePendingSignUpQueryOptions());
   const [hasEnded, setHasEnded] = useState(false);
+  const isOnPage = useIsOnPage();
 
   const askAgain = (): void => {
     if (!isFetching) {
-      void refetch().then(({ isSuccess }) => isSuccess && focusPageTitle());
+      void refetch().then(({ isSuccess }) => isSuccess && isOnPage() && focusPageTitle());
     }
   };
 
   const end = (): void => {
-    setHasEnded(true);
-    focusPageTitle();
+    if (isOnPage()) {
+      setHasEnded(true);
+      focusPageTitle();
+    }
   };
 
   return {
