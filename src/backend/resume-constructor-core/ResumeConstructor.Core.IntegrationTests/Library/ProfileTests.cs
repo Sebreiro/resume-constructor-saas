@@ -102,6 +102,37 @@ public sealed class ProfileTests
         saved.Text.ShouldBe(expected: """{"version":2,"fullName":"Ada Other"}""");
     }
 
+    /// <summary>
+    /// Each save that changes something raises the revision of the library by one and writes one change with one entry,
+    /// for the profile.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PutProfile_Saved_WritesOneChangeSet()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = factory.CreateClient();
+        Guid libraryId = await LibraryCalls.SignInNewAsync(factory: factory, client: client, email: Email);
+
+        await LibraryCalls.PutProfileAsync(client: client, body: LibraryCalls.ProfileBody(libraryId: libraryId));
+        IReadOnlyList<string> first = await StoredLibraryRows.ReadAsync(factory: factory, accountId: libraryId);
+        await LibraryCalls.PutProfileAsync(
+                client: client,
+                body: LibraryCalls.ProfileBody(libraryId: libraryId, fullName: "Ada Other", version: 1));
+        IReadOnlyList<string> second = await StoredLibraryRows.ReadAsync(factory: factory, accountId: libraryId);
+
+        StoredLibraryRows.CountOf(rows: first, table: "change_set").ShouldBe(expected: 1);
+        StoredLibraryRows.CountOf(rows: first, table: "change_entry").ShouldBe(expected: 1);
+        first.ShouldContain(
+                expected: $"library: account_id={libraryId}; revision=1",
+                comparer: StringComparer.Ordinal);
+        StoredLibraryRows.CountOf(rows: second, table: "change_set").ShouldBe(expected: 2);
+        StoredLibraryRows.CountOf(rows: second, table: "change_entry").ShouldBe(expected: 2);
+        second.ShouldContain(
+                expected: $"library: account_id={libraryId}; revision=2",
+                comparer: StringComparer.Ordinal);
+    }
+
     /// <summary>A save of the values that are stored already is a success that stores and records nothing.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
