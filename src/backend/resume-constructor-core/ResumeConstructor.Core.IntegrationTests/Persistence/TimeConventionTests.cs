@@ -27,7 +27,7 @@ public sealed class TimeConventionTests
     /// <summary>
     /// Every property of the model that holds a moment, nullable or not, has the UTC ticks conversion and a
     /// whole-number column. The model has such properties, and the time columns of every table of the accounts
-    /// are among them.
+    /// and of the library are among them.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -164,6 +164,9 @@ public sealed class TimeConventionTests
         "account.lockout_end",
         "account_consent.accepted_at",
         "account_mail_stamp.last_queued_at",
+        "change_set.created_at",
+        "library_item.created_at",
+        "library_item.deleted_at",
         "outbox_message.created_at",
         "outbox_message.due_at",
         "outbox_message.taken_at",
