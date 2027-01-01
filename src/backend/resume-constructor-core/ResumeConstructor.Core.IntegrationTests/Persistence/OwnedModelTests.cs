@@ -7,6 +7,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using Microsoft.Extensions.DependencyInjection;
+using ResumeConstructor.Core.DAL.ChangeLog;
 using ResumeConstructor.Core.DAL.Persistence;
 using ResumeConstructor.Core.Domain.Ownership;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
@@ -78,6 +79,32 @@ public sealed class OwnedModelTests
         IReadOnlyList<string> findings = OwnedModelCheck.Find(model: ModelOf(factory: factory));
 
         findings.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// Every owned table is recorded by the change log, so each class that it stores has a writer of its state, or it
+    /// is on the second list, where each of the three entries has a sentence as its reason. So a later kind of item
+    /// and a later table cannot be stored without a record.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Model_OwnedTable_IsRecordedOrOnTheSecondList()
+    {
+        await using var factory = new ResumeApiFactory();
+        IEntityType[] stored =
+        [
+            .. ModelOf(factory: factory).GetEntityTypes().Where(predicate: entity =>
+                    IsOwned(entity: entity) && !entity.ClrType.IsAbstract),
+        ];
+
+        string[] recorded = [.. TablesOf(entities: stored.Where(predicate: IsRecorded))];
+        string[] notRecorded = [.. TablesOf(entities: stored.Where(predicate: entity => !IsRecorded(entity: entity)))];
+
+        recorded.ShouldBe(expected: ["library_item", "profile"], ignoreOrder: true);
+        notRecorded.ShouldBe(expected: OwnedModelCheck.NotRecorded.Keys, ignoreOrder: true);
+        OwnedModelCheck.NotRecorded.Count.ShouldBe(expected: 3);
+        OwnedModelCheck.NotRecorded.Values.ShouldAllBe(elementPredicate: reason =>
+                reason.Length > ShortestReason && reason.EndsWith(value: '.'));
     }
 
     /// <summary>
@@ -222,10 +249,20 @@ public sealed class OwnedModelTests
 
     private static IEnumerable<string> TablesOf(IModel model, bool isOwned)
     {
-        return model.GetEntityTypes()
-                .Where(predicate: entity => IsOwned(entity: entity) == isOwned)
+        return TablesOf(entities: model.GetEntityTypes()
+                .Where(predicate: entity => IsOwned(entity: entity) == isOwned));
+    }
+
+    private static IEnumerable<string> TablesOf(IEnumerable<IEntityType> entities)
+    {
+        return entities
                 .Select(selector: entity => entity.GetTableName() ?? entity.DisplayName())
                 .Distinct(comparer: StringComparer.Ordinal);
+    }
+
+    private static bool IsRecorded(IEntityType entity)
+    {
+        return StateWriters.Find(rowType: entity.ClrType) is not null;
     }
 
     private static bool IsOwned(IEntityType entity)

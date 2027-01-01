@@ -12,7 +12,8 @@ tells whether the file opens and every committed migration is applied in it. Fiv
 account ports on Identity's user manager: `AccountStore` implements `IAccountStore`, `AccountSignInStore`
 implements the sign-in port `IAccountSignInStore`, `AccountLinkStore` implements the link port
 `IAccountLinkStore`, `AccountLoginStore` implements the login port `IAccountLoginStore`, and
-`AccountRestartStore` implements the restart port `IAccountRestartStore`. The model is the
+`AccountRestartStore` implements the restart port `IAccountRestartStore`. `LibraryStore` implements the port
+`ILibraryStore`, which reads and changes the library of one account. The model is the
 eleven tables that [Tables](#tables) lists. Five of them hold user data, and `OwnedContexts` opens a context on them
 for one account.
 
@@ -20,8 +21,8 @@ for one account.
 |--------|---------------|
 | `Persistence/` | The context `ResumeDbContext`, the owner of user data with the opener `OwnedContexts`, the filter `OwnerFilter` and the check on save `OwnerCheck`, the time convention `UtcTicksConverter`, the converters of a formatted text and of a date, `FormattedTextConverter` and `PartialDateConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
 | `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the mapping `AccountLoginMapping` of Identity's login row, which is a type of Identity and no entity of the product; the implementations of the five account ports, `AccountStore`, `AccountSignInStore`, `AccountLinkStore`, `AccountLoginStore` and `AccountRestartStore`; the form of a token in a link `LinkToken`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
-| `Library/` | The mapping of the library: `ProfileMapping`, `LibraryItemMapping` for what every item has, `LibraryKindMapping` for what each kind adds, and the row `LibraryCounter` with its mapping. The profile and the items are entities of the domain |
-| `ChangeLog/` | The change log of user data: the change `ChangeSet` and its entries `ChangeEntry`, each with its mapping, and the two enums `ChangeScope` and `ChangedItemKind` |
+| `Library/` | The store `LibraryStore`, and the mapping of the library: `ProfileMapping`, `LibraryItemMapping` for what every item has, `LibraryKindMapping` for what each kind adds, and the row `LibraryCounter` with its mapping. The profile and the items are entities of the domain |
+| `ChangeLog/` | The change log of user data: the change `ChangeSet` and its entries `ChangeEntry`, each with its mapping, and the two enums `ChangeScope` and `ChangedItemKind`. `ChangeCapture` makes these rows inside a save, from the action in a `ChangeStamp`. `StateWriters` writes the states, with one `IStateWriter` for the profile and for each kind of item |
 | `Outbox/` | The row of the e-mail queue `OutboxMessage`, its mapping `OutboxMessageMapping` and its state `OutboxState` |
 | `Migrations/` | The migration files that EF Core scaffolds, and nothing else |
 
@@ -171,6 +172,20 @@ hosted services and of health checks.
   its context with `OwnedContexts`. `ResumeDbContext` puts the filter of `OwnerFilter` on every entity that implements
   `IOwnedEntity`, and no mapping class writes that filter; both forms of its save run `OwnerCheck` first. Contexts are
   not pooled. `OwnedContextTests`, `OwnedSaveTests` and `OwnedModelTests` in the integration tests enforce this.
+- A change of a library is stored together with its record, as
+  [decision record 0009](../../../docs/decisions/0009-library-items-and-the-change-log.md) states. Both forms of the save
+  of `ResumeDbContext` run `ChangeCapture` after `OwnerCheck`. It raises the revision of the library and adds one change
+  with one entry for each item that was touched. It throws, and nothing is stored, when nobody named an action with
+  `BeginChange`, when the context does not hold the counter of the library, and when the save brings, changes or deletes
+  a row of the log. So a context whose save failed cannot be saved again. `ChangeLogTests` and `LibrarySaveTests` in the
+  integration tests enforce this. [User data](../../../docs/user-data.md#recording-a-change) says how a new kind is
+  recorded.
+- `LibraryStore` is a singleton that opens one context for each call, and one for each try of a change. A try looks for
+  the account, reads the counter and then the items, runs the change of the caller, and saves. The counter comes first,
+  so a save between the two reads is noticed. A change that is refused or that changes nothing is not saved. When the
+  save fails, the change is made again on fresh rows, five times at most, because of saves at one moment at least one is
+  stored. Each failed try but the last writes one log line, and the error of the last one reaches the caller. An account
+  that is gone ends the call without an answer, also when it was deleted between two tries.
 - Time has one convention: every `DateTimeOffset` of the model is stored as its UTC ticks, in a whole-number
   column, by `UtcTicksConverter`. The convention is set once, in `ResumeDbContext`, for every property of that
   type, so the database compares and orders moments, and no mapping sets a conversion of its own for a time.
@@ -193,7 +208,8 @@ hosted services and of health checks.
   that cannot migrate fails. When the file cannot be made or opened, one error line names its full path first.
 - The layer's log messages are source-generated in `DalLog`, each with a fixed event id. The error line of a
   database file that cannot be made or opened has the event id `2000`. The path goes to the log only; no HTTP
-  answer holds it.
+  answer holds it. The line of a failed try to save a library has the event id `2001` and the level Information. It
+  holds the number of the try and no account, no item and no exception.
 - A class that reads or writes data takes the factory of the context and makes a short-lived context for each
   call.
 - The database has a health check, `DatabaseHealthCheck`, which `AddDal` registers by hand under the name

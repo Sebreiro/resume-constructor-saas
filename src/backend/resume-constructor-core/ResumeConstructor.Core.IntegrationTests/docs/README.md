@@ -6,7 +6,8 @@ The integration tests of the backend, an xUnit v3 test executable. They run the 
 HTTP behaviour: the health endpoint, the service status endpoint, the seventeen account routes, the session, the
 request protection, the JSON contract, the published contract, the error responses and the request log. They
 also prove what the host does with its database: the start-up step, the migration chain, the ban on raw SQL, the
-stored key ring, the ports of the account and of the e-mail queue, and the user data that stays with its account. They prove the e-mail too: the worker that
+stored key ring, the ports of the account, of the library and of the e-mail queue, and the user data that stays with
+its account. They prove the e-mail too: the worker that
 sends the queue, its retries, and the local mail catcher with the file it writes and the start it refuses when a
 host does not name it. They prove the Google stand-in as well, over HTTP only: the provider a Development host
 serves when its settings name it. They prove the client of the identity provider against that stand-in, in
@@ -23,6 +24,7 @@ Their run also measures the coverage gate of the product assemblies.
 | `Hosting/` | The host itself: the defaults of the settings files, the values of every test host with the four Google values that no machine can change, and the user secrets id of the host project (`HostSettingsTests`), a start on a new database without an error line (`FreshHostLogTests`), and the start that a host outside Development is refused when its session cookie is not always `Secure` (`SessionStartupTests`) |
 | `Http/` | The pipeline as a whole: the problem bodies, the codes of an error answer and the request log |
 | `Json/` | The JSON contract and the enum converter |
+| `Library/` | The use cases of the library on a store in memory, `InMemoryLibraryStore`: what every use case has in common (`LibraryUseCaseTests`), the profile and the contacts (`ProfileAndContactUseCaseTests`), and the jobs, the roles and the bullets (`WorkUseCaseTests`); that the store of the product answers the same calls alike (`LibraryUseCaseStoreTests`); what the change log holds after a change (`ChangeLogTests`); and the saves that fail, that another save beats, or that bring no record or one made by hand (`LibrarySaveTests`) |
 | `Mail/` | The e-mail: the mail worker that sends a queued e-mail (`OutboxWorkerTests`), the retries and the parking of a failed one (`OutboxRetryTests`), a failure of the account port while an e-mail is composed (`OutboxComposeFailureTests`), the signal between a use case and the worker (`OutboxSignalTests`), the settings an e-mail needs (`MailSettingsTests`) and the local mail catcher (`LocalMailCatcherTests`) |
 | `OpenApi/` | The published contract and its copy in the web app (`ApiContractTests`), how it describes error answers (`ProblemDocumentTests`), the search for comment texts in it (`DocumentTextTests`), and the routes it leaves out: the callback of Google sign-in and the routes of the stand-in (`UnpublishedRouteTests`) |
 | `Outbox/` | The queue port of the data access layer: which rows are due, one taker per row, and the end of a row (`OutboxStoreTests`) |
@@ -81,17 +83,18 @@ The project file also copies two banned-API lists beside the test assembly, the 
   documents and keys documents were served. A test that needs a switch on before the host starts adds a state of
   its own to the test services. A test sets back what it turned on, or uses a host of its own. The
   [testing document](../../../docs/testing.md#answers-of-external-providers) describes the harness.
-- Tests sit in feature folders. A test folder has the name of the production folder it tests, in whichever
-  product project that folder is; the table above lists them. `Domain/` holds the direct tests of the domain
-  project, `Http/` holds the tests of the pipeline as a whole, and `Infrastructure/` holds what the tests share: the factory `ResumeApiFactory`, the captured log
-  (`CapturedLogs`, with its entry `CapturedLogEntry`), the capture of the secrecy tests, which keeps every entry whole at every level
-  (`EveryLogEntry`, with its entry `LoggedEntry` and the value that no entry may hold, `LoggedSecret`), the
-  test-only route that throws (`ThrowingRoute`), the test-only middleware that gives a request a client address
-  (`ClientAddress`), the repository root (`RepositoryRoot`), the settings files of the host without the
-  environment variables of the machine (`HostSettingsFiles`), the login port that runs a step of a test inside a
-  use case (`HookedLoginStore` with `LoginStoreHooks`), the gate at which two calls meet (`PairGate`), the step
-  of a test before a transaction of the host (`WriteSeam` with `HeldTransactionInterceptor`), the two helpers of
-  the Google sign-in, `GoogleFlow` and `StandInPage`, and the helpers of the account tests, `TestAccounts`,
+- Tests sit in feature folders. A test folder has the name of the production folder it tests, in whichever product
+  project that folder is; the table above lists them. `Domain/` holds the direct tests of the domain project, `Http/`
+  holds the tests of the pipeline as a whole, and `Infrastructure/` holds what the tests share: the factory
+  `ResumeApiFactory`, the captured log (`CapturedLogs`, with its entry `CapturedLogEntry`), the capture of the secrecy
+  tests, which keeps every entry whole at every level (`EveryLogEntry`, with its entry `LoggedEntry` and the value
+  that no entry may hold, `LoggedSecret`), the test-only route that throws (`ThrowingRoute`), the test-only middleware
+  that gives a request a client address (`ClientAddress`), the repository root (`RepositoryRoot`), the settings files
+  of the host without the environment variables of the machine (`HostSettingsFiles`), the login port that runs a step
+  of a test inside a use case (`HookedLoginStore` with `LoginStoreHooks`), the gate at which two calls meet
+  (`PairGate`), the step of a test before a transaction of the host (`WriteSeam` with `HeldTransactionInterceptor`),
+  the failing write of a record (`FailingLogInterceptor`), the full library of an account (`LibraryFiller`), the two
+  helpers of the Google sign-in, `GoogleFlow` and `StandInPage`, and the helpers of the account tests, `TestAccounts`,
   `CaughtMail`, `MailLink`, `TestClock` and `ScriptedMailSender`.
   [Account tests](../../../docs/testing.md#account-tests) says how each is used.
 - Every host of a `ResumeApiFactory` gets the test values of the settings, in every environment: a public
