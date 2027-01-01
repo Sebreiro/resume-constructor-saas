@@ -325,3 +325,21 @@ test.for(readEnds)("Cancel of a gone item whose read $end never shows the item a
   await expect.element(page.getByText("https://ada.example.test/talks", { exact: true })).toBeVisible();
   await expect.element(address).not.toBeInTheDocument();
 });
+
+test("says that the change is saved when another read came between the press and the failed read", async () => {
+  const { queryClient } = await renderLibrary(mockFilledLibrary);
+  const { queryKey } = libraryQueryOptions();
+  await press("Edit Profile");
+  await page.getByLabelText("Full name", { exact: true }).fill("Ada Lovelace");
+  await applyLibraryMock({ calls: { saveProfile: "loading" } });
+  await press("Save");
+  await expect.poll(() => sentLibraryRequests().length).toBe(1);
+  const loadedAt = queryClient.getQueryState(queryKey)?.dataUpdatedAt ?? 0;
+  await expect.poll(() => Date.now()).toBeGreaterThan(loadedAt);
+  queryClient.setQueryData(queryKey, { ...mockFilledLibrary });
+  await applyLibraryMock({ library: "failed" });
+
+  releaseHeldLibraryRequests();
+
+  await expect.element(page.getByRole("alert")).toHaveTextContent(savedText);
+});

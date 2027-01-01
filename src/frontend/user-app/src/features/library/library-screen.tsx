@@ -154,7 +154,10 @@ interface LibraryLoadState {
   /** What the load block gets; nothing when a visitor has the page open, for whom nothing is loaded. */
   readonly load: LibraryLoadProps | undefined;
 
-  /** Takes that a change was stored and the library could not be read after it. */
+  /**
+   * Takes that a change was stored and the library could not be read after it. The library in the cache at that time is
+   * the old one, and not the one of the press: another read may have come between. One of another account is not old.
+   */
   readonly onSavedNotRead: () => void;
 }
 
@@ -210,6 +213,7 @@ const useOwnLibrary = () => {
  * @returns The library and what the load block gets.
  */
 const useLibraryLoad = (): LibraryLoadState => {
+  const queryClient = useQueryClient();
   const { session, library, isSignedIn, own } = useOwnLibrary();
   const editor = useQuery({ ...editorQueryOptions, enabled: isSignedIn });
   const [savedAfter, setSavedAfter] = useState<number>();
@@ -246,7 +250,10 @@ const useLibraryLoad = (): LibraryLoadState => {
     load:
       session.data?.state === "SignedOut" ? undefined : { failure, failedTimes, isAsking, onTryAgain, isChangeSaved },
     onSavedNotRead: () => {
-      setSavedAfter(library.dataUpdatedAt);
+      const now = queryClient.getQueryState(libraryQueryOptions().queryKey);
+      if (now?.data?.libraryId === library.data?.libraryId) {
+        setSavedAfter(now?.dataUpdatedAt);
+      }
     },
   };
 };
