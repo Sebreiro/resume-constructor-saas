@@ -175,7 +175,7 @@ actuals:
 plan_head_before: 3c7345f166f8120bbf8fd56a63148ec717bc47b3
 plan_head_after: ed9635a19bc4566191a1aab7c132fa1f4111d111
 
-duration: 27min
+duration: 28min
 completed: 2027-01-01
 status: complete
 ---
@@ -188,9 +188,9 @@ two documents, and replaces an unverified account of the address whole.**
 
 ## Performance
 
-- **Duration:** 27 min
+- **Duration:** 28 min
 - **Started:** 2027-01-01T01:53:09Z
-- **Completed:** 2027-01-01T02:20:00Z
+- **Completed:** 2027-01-01T02:21:08Z
 - **Tasks:** 3
 - **Commits:** 5 (measured from the recorded base)
 - **Files changed:** 31 (12 backend source and test files created, 6 backend files modified, 13 files of the
@@ -255,10 +255,11 @@ Two points a reader should know:
 - The RED commit of task 1 holds one production file, `ApiRoutes.cs`, with the two route constants. The tests
   name the routes by these constants, so the test project would not compile without them. No behaviour came
   with them: both routes answered `404`.
-- Of the 26 cases that passed at the RED of task 2, 10 are the cases of task 1 and 16 are new cases that were
+- Of the 26 cases that passed at the RED of task 2, 9 are the cases of task 1 and 17 are new cases that were
   green from the start: the three of `UnverifiedReplacementTests`, the eight of
   `PostGoogleSignUp_AnyRefusal_SetsNoSessionCookie`, and the tests of the trimmed address, the subject of the
-  greatest length, the missing request header, the missing cookie and the second request after a success. The
+  greatest length, the missing request header, the two of the missing cookie and the second request after a
+  success. The
   behaviour they prove came with task 1: the one store call of `CreateLinkedAsync` replaces an unverified
   account, and the interim route answered every refusal `409` without a session cookie. They are proofs the
   plan asks for, and they hold the behaviour in place; they did not drive new code.
