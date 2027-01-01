@@ -363,3 +363,13 @@ test("keeps what was typed when the form renders again", async () => {
   await expect.element(screen.getByRole("button", { name: "Count 1" })).toBeVisible();
   expect(area.element().textContent).toBe("Led a team");
 });
+
+test("starts with the cursor at the end of the text when a form gives it focus", async () => {
+  const { screen, area } = await renderForm([plainRun("Led a "), boldRun("team")]);
+
+  await screen.getByRole("button", { name: focusArea }).click();
+  await userEvent.keyboard("!");
+
+  await expect.element(area).toHaveTextContent("Led a team!");
+  expect(onChange).toHaveBeenLastCalledWith([plainRun("Led a "), boldRun("team!")]);
+});
