@@ -53,6 +53,8 @@ public static class LinkAddress
     private const char EncodedSign = '%';
     private const string SubjectName = "subject";
     private const string BodyName = "body";
+    private const string LineFeed = "%0A";
+    private const string CarriageReturn = "%0D";
 
     private static bool HoldsAllowedSignsOnly(string value)
     {
@@ -113,12 +115,15 @@ public static class LinkAddress
 
     /// <summary>
     /// Tells whether a part after the <c>?</c> of a mail link is the subject or the body. The name is compared as it is
-    /// written, so an encoded one is refused.
+    /// written, so an encoded one is refused. A subject with an encoded line break is refused too: a mail program that
+    /// decodes it could read the next line as a header of its own, such as another recipient.
     /// </summary>
     private static bool AddsNobody(string part)
     {
         string name = part.Split(separator: QueryNameEnd, count: 2)[0];
-        return string.Equals(a: name, b: SubjectName, comparisonType: StringComparison.OrdinalIgnoreCase)
-                || string.Equals(a: name, b: BodyName, comparisonType: StringComparison.OrdinalIgnoreCase);
+        return string.Equals(a: name, b: BodyName, comparisonType: StringComparison.OrdinalIgnoreCase)
+                || (string.Equals(a: name, b: SubjectName, comparisonType: StringComparison.OrdinalIgnoreCase)
+                        && !part.Contains(value: LineFeed, comparisonType: StringComparison.OrdinalIgnoreCase)
+                        && !part.Contains(value: CarriageReturn, comparisonType: StringComparison.OrdinalIgnoreCase));
     }
 }

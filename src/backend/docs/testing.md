@@ -157,8 +157,8 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
 - Two classes in `Library/` prove that a change of a library and its record are stored together. `ChangeLogTests` prove
   what the record holds: one entry for each item that was touched, every stored field before and after, and nothing for
   a change that changes nothing or is refused. `LibrarySaveTests` prove the saves that go wrong: a record that cannot be
-  written, another save in between, five saves at once, and a save that names no action or brings a row of the log of
-  its own. `LibraryFiller` fills a library with every kind of item through the port of the product, and
+  written, another save in between, five saves at once, and a save that names no action, brings a row of the log of
+  its own or changes the counter by hand, and a failure that is tried only once. `LibraryFiller` fills a library with every kind of item through the port of the product, and
   `FailingLogInterceptor` lets the write of a record fail in the middle of a save.
 - The tests of the use cases of the library run on `InMemoryLibraryStore`. `LibraryUseCaseStoreTests` make the same calls
   on that store and on the one of the product and expect the same answers, so what the others prove holds for the

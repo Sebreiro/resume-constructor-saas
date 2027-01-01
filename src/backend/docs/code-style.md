@@ -97,7 +97,8 @@ Banned APIs are reported as `RS0030`. The lists and their scopes are in the
 - no `Console`, no `Thread.Sleep`, no blocking on a task (`.Result`, `.Wait()`, `GetAwaiter().GetResult()`);
 - `HttpClient` comes from `IHttpClientFactory`;
 - data access goes through EF Core queries and committed migrations: no raw SQL through EF Core (the
-  `ExecuteSql…`, `SqlQuery…` and `FromSql…` methods, and `MigrationBuilder.Sql`) and no `EnsureCreated`. An
+  `ExecuteSql…`, `SqlQuery…` and `FromSql…` methods, and `MigrationBuilder.Sql`), no raw connection
+  (`GetDbConnection`, `SetDbConnection`, `CreateDbCommand`, `GetDbTransaction`) and no `EnsureCreated`. An
   integration test, `RawSqlBanTests`, proves that these entries name members that exist;
 - no production code lifts a query filter (`IgnoreQueryFilters`) or writes in bulk
   (`ExecuteUpdate`, `ExecuteDelete` and their async forms), because both go around what keeps the data of one

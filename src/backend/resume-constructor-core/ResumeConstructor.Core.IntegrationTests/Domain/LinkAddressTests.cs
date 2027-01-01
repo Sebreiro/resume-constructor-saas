@@ -23,6 +23,7 @@ public sealed class LinkAddressTests
     [InlineData("MailTo:ada@example.test")]
     [InlineData("mailto:ada@example.test?subject=x")]
     [InlineData("mailto:a@example.test?subject=x")]
+    [InlineData("mailto:a@example.test?subject=x&body=a%0D%0Ab")]
     [InlineData("mailto:a@example.test?SUBJECT=x&body=y")]
     [InlineData("mailto:a@example.test?body=y")]
     [InlineData("mailto:a@example.test?subject")]
@@ -91,6 +92,8 @@ public sealed class LinkAddressTests
     [InlineData("mailto:a@example.test?\u017Fubject=x")]
     [InlineData("mailto:a@example.test?")]
     [InlineData("mailto:a@example.test?subject=x&")]
+    [InlineData("mailto:a@example.test?subject=x%0D%0ABcc:b@example.test")]
+    [InlineData("mailto:a@example.test?body=y&SUBJECT=x%0aBcc:b@example.test")]
     [InlineData("")]
     public void IsTextLink_RefusedAddress_IsFalse(string value)
     {

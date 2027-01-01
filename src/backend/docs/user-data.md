@@ -67,7 +67,8 @@ loaded library. The function can run several times, each time on fresh rows, so 
 nothing.
 
 **Another class of DAL that changes recorded rows** reads the `LibraryCounter` into its context before the other rows,
-names the action with `BeginChange` and saves once. One action counts for one save. A context whose save failed is thrown
+names the action with `BeginChange` and saves once. It never raises or deletes the counter itself: the save does that,
+and refuses a counter that was changed by hand. One action counts for one save. A context whose save failed is thrown
 away, because it still holds the record of the lost change.
 
 ## Naming the owner

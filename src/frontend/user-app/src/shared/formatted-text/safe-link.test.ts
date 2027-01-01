@@ -15,6 +15,7 @@ const mailAddresses = [
   "MAILTO:ada@example.test",
   "mailto:ada@example.test?subject=x",
   "mailto:a@example.test?subject=x",
+  "mailto:a@example.test?subject=x&body=a%0D%0Ab",
   "mailto:a@example.test?SUBJECT=x&body=y",
   "mailto:a@example.test?body=y",
   "mailto:a@example.test?subject",
@@ -69,6 +70,8 @@ const refusedAddresses = [
   "mailto:a@example.test?\u017fubject=x",
   "mailto:a@example.test?",
   "mailto:a@example.test?subject=x&",
+  "mailto:a@example.test?subject=x%0D%0ABcc:b@example.test",
+  "mailto:a@example.test?body=y&SUBJECT=x%0aBcc:b@example.test",
   "",
 ];
 

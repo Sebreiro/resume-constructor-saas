@@ -57,19 +57,21 @@ into the compiler and adds no assembly reference, so no project lists it.
   of the database engine; the test host factory is the one other file that names it. Every other layer reaches
   stored data through the ports of `DAL.Abstractions`. Enforced by `PackageReferenceTests`.
 - Data access goes through EF Core queries and the migration chain. Raw SQL through EF Core and schema creation
-  without migrations are banned (`RS0030`), by the seventeen EF Core entries of
+  without migrations are banned (`RS0030`), by the twenty-one EF Core entries of
   [`BannedSymbols.txt`](../resume-constructor-core/build/BannedSymbols.txt): the raw SQL method of the migration
-  builder, the `ExecuteSql…`, `SqlQuery…` and `FromSql…` methods, and `EnsureCreated`. `RawSqlBanTests` proves
+  builder, the `ExecuteSql…`, `SqlQuery…` and `FromSql…` methods, `EnsureCreated`, and the four methods that hand
+  out or set the raw connection (`GetDbConnection`, `SetDbConnection`, `CreateDbCommand` and `GetDbTransaction`),
+  because a command on it passes the filter, the check on save and the change log. `RawSqlBanTests` proves
   that every entry names a member that exists and that no overload on those types is left out. SQL text given
-  another way is not in the list: through the model builder, as with `HasDefaultValueSql` and
-  `HasComputedColumnSql`, or through the connection of the context. That is a review item.
+  through the model builder, as with `HasDefaultValueSql` and `HasComputedColumnSql`, is not in the list, and
+  neither is the connection service of EF Core resolved from the context. That is a review item.
 - No production code lifts a query filter or writes in bulk, CompositionRoot included. Both forms of
   `IgnoreQueryFilters`, and `ExecuteUpdate`, `ExecuteDelete` and their async forms, are banned (`RS0030`) by the
   six entries of [`BannedSymbols.Isolation.txt`](../resume-constructor-core/build/BannedSymbols.Isolation.txt),
   because they go around the filter and the check on save that keep the data of one account from another
   ([record 0008](decisions/0008-user-data-belongs-to-one-account.md)). `IsolationBanTests` proves that every entry
-  names a method that exists and that no overload is left out. Test projects may use both. An exemption is a review
-  item and is never given for a table with user data.
+  names a method that exists and that no overload is left out. Test projects may use both. An exemption is never
+  given for a table with user data, and `BulkWriteExemptionTests` fails on one that is not among the eight it names.
 - Every table of user data names its account, and a context reads and saves only the rows of the account it was
   opened for. [User data](user-data.md) says what a new table needs. Enforced by the filter and the check on save of
   `ResumeDbContext`, which `OwnedContextTests` and `OwnedSaveTests` prove, and by `OwnedModelTests`, which fail on a
