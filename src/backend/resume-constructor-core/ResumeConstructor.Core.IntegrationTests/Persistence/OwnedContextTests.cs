@@ -14,6 +14,7 @@ using ResumeConstructor.Core.Domain.Text;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
 using Xunit;
+using StoredAccount = ResumeConstructor.Core.DAL.Accounts.Account;
 
 namespace ResumeConstructor.Core.IntegrationTests.Persistence;
 
@@ -147,6 +148,62 @@ public sealed class OwnedContextTests
         storedRole.Start.ToString().ShouldBe(expected: "2021");
         storedRole.End.ShouldNotBeNull().ToString().ShouldBe(expected: "2021-03");
         reading.ChangeTracker.HasChanges().ShouldBeFalse();
+    }
+
+    /// <summary>
+    /// No context is opened for the empty id, which no account has: a missing id fails loudly and is no owner.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task OpenAsync_EmptyGuid_Throws()
+    {
+        await using var factory = new ResumeApiFactory();
+
+        ArgumentException exception = await Should.ThrowAsync<ArgumentException>(
+                actual: () => OpenAsync(factory: factory, accountId: Guid.Empty));
+
+        exception.ParamName.ShouldBe(expected: "accountId");
+    }
+
+    /// <summary>A context keeps its owner: giving it another one throws, and so does giving it the same.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SetOwner_ContextWithAnOwner_Throws()
+    {
+        await using var factory = new ResumeApiFactory();
+        var owner = Guid.NewGuid();
+        await using ResumeDbContext context = await OpenAsync(factory: factory, accountId: owner);
+
+        _ = Should.Throw<InvalidOperationException>(actual: () => context.SetOwner(accountId: Guid.NewGuid()));
+        _ = Should.Throw<InvalidOperationException>(actual: () => context.SetOwner(accountId: owner));
+
+        context.OwnerId.ShouldBe(expected: owner);
+    }
+
+    /// <summary>
+    /// An account with a full library is deleted by one statement, and the database leaves no row of it in any owned
+    /// table: no item, no item that is marked as deleted, no change and no entry. The library of another account
+    /// keeps all its rows.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task DeleteAccount_WithAFullLibrary_LeavesNoRow()
+    {
+        await using var factory = new ResumeApiFactory();
+        StoredLibrary deleted = await AddFullLibraryAsync(factory: factory, email: Email);
+        StoredLibrary kept = await AddFullLibraryAsync(factory: factory, email: OtherEmail);
+        await using ResumeDbContext context = await CreateWithoutOwnerAsync(factory: factory);
+        Guid[][] before = await ReadOwnersAsync(context: context, ofEveryOwner: true);
+
+        int accounts = await context.Set<StoredAccount>()
+                .Where(predicate: account => account.Id == deleted.AccountId)
+                .ExecuteDeleteAsync(cancellationToken: Token);
+        Guid[][] after = await ReadOwnersAsync(context: context, ofEveryOwner: true);
+
+        accounts.ShouldBe(expected: 1);
+        Counts(owners: before).ShouldBe(expected: _storedRows.Select(selector: rows => rows * 2));
+        Counts(owners: after).ShouldBe(expected: _storedRows);
+        after.SelectMany(selector: rows => rows).ShouldAllBe(elementPredicate: owner => owner == kept.AccountId);
     }
 
     private const string Email = "ada.lovelace@example.test";
