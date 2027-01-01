@@ -10,6 +10,7 @@ import {
 } from "@/api";
 import type { ContactResponseDto, LibraryCallAnswer, LibraryResponseDto } from "@/api";
 import { mockedRequestKindCases, waitForArrival } from "@/shared/testing";
+import { isInSight, makeTallPage, putAtLowerEdge } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 import { button, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
 
@@ -121,6 +122,20 @@ test("another button closes the question and does what it says", async () => {
 
   await expect.element(page.getByLabelText("Kind", { exact: true })).toHaveFocus();
   await expect.element(question).not.toBeInTheDocument();
+});
+
+test("brings the text of a failed deletion into the window, with the red button", async () => {
+  await makeTallPage(300);
+  await openQuestion("failed");
+  await userEvent.tab();
+  await expect.element(confirm).toHaveFocus();
+  putAtLowerEdge(confirm);
+
+  await userEvent.keyboard("{Enter}");
+
+  await expect.element(alert).toBeVisible();
+  await expect.poll(() => [alert, confirm].map(isInSight)).toEqual([true, true]);
+  await expect.element(confirm).toHaveFocus();
 });
 
 test("deletes, announces it and gives focus to the heading", async () => {

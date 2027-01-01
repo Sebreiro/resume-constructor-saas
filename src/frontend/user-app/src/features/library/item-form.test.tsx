@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { applyAccountMock, applyLibraryMock, mockFilledLibrary, sentLibraryRequests } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { renderScreen, waitForArrival } from "@/shared/testing";
+import { isInSight, makeTallPage } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 
 const form = page.getByRole("form");
@@ -85,4 +86,35 @@ test("scrolls the sentence of a held form into view", async () => {
   await expect.element(form.getByRole("alert")).toBeInTheDocument();
   const bottom = () => form.getByRole("alert").element().getBoundingClientRect().bottom;
   await expect.poll(() => Math.floor(bottom())).toBeLessThanOrEqual(240);
+});
+
+test("a press far below a changed form shows its sentence and Save", async () => {
+  await makeTallPage(400);
+  await renderForm();
+  await form.getByLabelText("Full name", { exact: true }).fill("Ada Lovelace");
+
+  await page.getByRole("button", { name: "Add a job", exact: true }).click();
+
+  await expect.element(form.getByRole("alert")).toBeInTheDocument();
+  await expect.element(button("Save")).toHaveFocus();
+  await waitForArrival();
+  expect([form.getByRole("alert"), button("Save")].map(isInSight)).toEqual([true, true]);
+});
+
+test("the page stays where it is when an answer changes its language", async () => {
+  await makeTallPage(300);
+  await renderForm();
+  await applyLibraryMock({ calls: { saveProfile: "failed" } });
+  await form.getByLabelText("Full name", { exact: true }).fill("Ada Lovelace");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(form.getByText("The server failed to answer. Try again.", { exact: true })).toBeVisible();
+  await waitForArrival();
+  window.scrollBy({ top: -400, behavior: "instant" });
+  const before = window.scrollY;
+
+  await setLanguage("es");
+
+  await expect.element(page.getByRole("form", { name: "Editar perfil", exact: true })).toBeInTheDocument();
+  await waitForArrival();
+  expect(window.scrollY).toBe(before);
 });

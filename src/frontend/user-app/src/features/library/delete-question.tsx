@@ -2,6 +2,7 @@ import { useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useRef } f
 import type { RefObject } from "react";
 import { useTranslation } from "@/shared/i18n";
 import { Button, FormMessage } from "@/shared/ui";
+import { useAnswerInSight } from "./answer-in-sight";
 import styles from "./delete-question.module.css";
 import { headingsAround } from "./library-rows";
 import { useItemDelete } from "./use-item-delete";
@@ -75,6 +76,7 @@ export const DeleteQuestion = ({ question, confirm, isOnlyRole = true, ...option
   const { openPart, focus } = page;
   const groupRef = useQuestionElement(options);
   const { message, isSending, isLastRole, onDelete } = useItemDelete(options);
+  const answerRef = useAnswerInSight<HTMLDivElement>(message, isSending);
   const isBlocked = isLastRole && isOnlyRole;
 
   const onKeep = (): void => {
@@ -114,7 +116,7 @@ export const DeleteQuestion = ({ question, confirm, isOnlyRole = true, ...option
           {t("action.keep")}
         </Button>
       </div>
-      <div id={messageId}>
+      <div ref={answerRef} id={messageId}>
         <FormMessage {...message} />
       </div>
     </div>

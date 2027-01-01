@@ -3,6 +3,7 @@ import type { ReactNode, SubmitEvent } from "react";
 import { useTranslation } from "@/shared/i18n";
 import { Button, FormMessage, PrimaryButton } from "@/shared/ui";
 import type { ButtonProps, FormMessageProps } from "@/shared/ui";
+import { useAnswerInSight } from "./answer-in-sight";
 import { ConflictBlock } from "./conflict-block";
 import styles from "./item-form.module.css";
 import type { LibraryPage } from "./library-page";
@@ -88,7 +89,7 @@ const MessagePlace = ({ id, message, keepsHeight }: MessagePlaceProps) => {
  * While a request of the form runs the form is busy and its buttons are unavailable and keep focus; the fields are not
  * touched. After a refusal that "Save" cannot answer, "Save" is unavailable and described by the message, and the two
  * choices of a conflict stand under the message. Every message and the choices stand under "Save" and "Cancel", so
- * those two never move.
+ * those two never move. An answer comes into the window together with its choices: see {@link useAnswerInSight}.
  *
  * @param props - The title, what the save gives the frame, and the fields.
  * @returns The form.
@@ -98,6 +99,8 @@ export const ItemForm = ({ title, form, children, isWide = false }: ItemFormProp
   const id = useId();
   const [titleId, messageId] = [`${id}-title`, `${id}-message`];
   const { formRef, isWaiting, isBlocked, message, choice, onSubmit, onCancel } = form;
+
+  const answerRef = useAnswerInSight<HTMLDivElement>(message, isWaiting);
 
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();
@@ -129,8 +132,10 @@ export const ItemForm = ({ title, form, children, isWide = false }: ItemFormProp
           {t("action.cancel")}
         </Button>
       </div>
-      <MessagePlace id={messageId} message={message} keepsHeight={choice !== undefined} />
-      {choice === undefined ? null : <ConflictBlock choice={choice} isWaiting={isWaiting} />}
+      <div ref={answerRef}>
+        <MessagePlace id={messageId} message={message} keepsHeight={choice !== undefined} />
+        {choice === undefined ? null : <ConflictBlock choice={choice} isWaiting={isWaiting} />}
+      </div>
     </form>
   );
 };
