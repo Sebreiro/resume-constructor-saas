@@ -1,11 +1,12 @@
+/* The border is not seen until a contrast theme of the system takes the backgrounds away and paints it. */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
   height: 40px;
-  padding: 0 20px;
-  border: 0;
+  padding: 0 19px;
+  border: 1px solid transparent;
   border-radius: 20px;
   font: inherit;
   font-size: 15px;
@@ -63,8 +64,14 @@
 .button:disabled:hover,
 .button[aria-disabled="true"],
 .button[aria-disabled="true"]:hover {
-  border-color: var(--line);
   background: var(--surface-2);
   color: var(--muted);
   cursor: not-allowed;
+}
+
+.outlined:disabled,
+.outlined:disabled:hover,
+.outlined[aria-disabled="true"],
+.outlined[aria-disabled="true"]:hover {
+  border-color: var(--line);
 }

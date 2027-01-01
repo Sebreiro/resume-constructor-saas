@@ -1,8 +1,8 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyLibraryMock, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
 import { waitForArrival } from "@/shared/testing";
-import { changedSinceText } from "./item-form-cases";
+import { changedSinceText, isInSight, makeTallPage, putAtLowerEdge } from "./item-form-cases";
 import { button, formCases, heading, otherRole, renderBullets, testBullet, withBullets } from "./library-test-page";
 
 const [first, second] = [testBullet(1, "Led a team"), testBullet(2, "Cut the cost")];
@@ -195,6 +195,58 @@ test("puts the cursor at the end of the text", async () => {
   await userEvent.keyboard(" of four");
 
   await expect.element(area).toHaveTextContent("Led a team of four");
+});
+
+/**
+ * Tells whether the whole height of the cursor is in the window.
+ */
+const isCursorInSight = (): boolean => {
+  const { top, bottom } = document.getSelection()?.getRangeAt(0).getClientRects()[0] ?? new DOMRect(0, -1);
+  return top >= 0 && bottom <= window.innerHeight;
+};
+
+/**
+ * The width of the page in a window of 375 pixels. In the app it has 24 pixels on each side.
+ */
+const columnPx = 375 - 2 * 24;
+
+test.for([
+  { length: 900, press: "click" },
+  { length: 900, press: "Enter" },
+  { length: 2000, press: "click" },
+  { length: 2000, press: "Enter" },
+] as const)("a bullet of $length characters opens with its cursor in the window: $press", async ({ length, press }) => {
+  onTestFinished(() => page.viewport(414, 896));
+  await page.viewport(columnPx, 667);
+  const text = "Built and tested a list of things with many people. ".repeat(40).slice(0, length - 1);
+  await renderBullets(first, testBullet(2, `${text}.`), testBullet(3, "Cut the cost"));
+  const editLong = button("Edit Bullet 2");
+
+  if (press === "click") {
+    await editLong.click();
+  } else {
+    (editLong.element() as HTMLElement).focus();
+    await userEvent.keyboard("{Enter}");
+  }
+
+  await expect.element(area).toHaveFocus();
+  await waitForArrival();
+  expect(isCursorInSight()).toBe(true);
+  await userEvent.keyboard("!");
+  expect(area.element().textContent).toBe(`${text}.!`);
+});
+
+test("the form of a new bullet opens with its buttons in the window from an add button at the lower edge", async () => {
+  await makeTallPage(667);
+  await renderBullets(first);
+  await expect.element(addButton).toBeVisible();
+  putAtLowerEdge(addButton);
+
+  await addButton.click();
+
+  await expect.element(area).toHaveFocus();
+  await waitForArrival();
+  expect([area, save].map(isInSight)).toEqual([true, true]);
 });
 
 const mixedRuns = Array.from({ length: 81 }, (_, index) => ({ text: "a", bold: index % 2 === 0 }));

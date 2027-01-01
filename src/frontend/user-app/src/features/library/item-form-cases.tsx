@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
 import { Fragment, StrictMode } from "react";
 import type { ReactElement } from "react";
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import {
@@ -436,9 +436,124 @@ const keptGoneCase = (kind: ItemFormKind, { library, focus }: NonNullable<KeptFo
 };
 
 /**
+ * For component tests only. Makes the page longer than the window on both sides and sets the size of the window, until
+ * the test ends.
+ *
+ * @param height - The height of the window in pixels.
+ */
+export const makeTallPage = async (height: number): Promise<void> => {
+  const { style } = document.body;
+  style.paddingBlock = "2000px";
+  onTestFinished(async () => {
+    style.paddingBlock = "";
+    window.scrollTo(0, 0);
+    await page.viewport(414, 896);
+  });
+  await page.viewport(414, height);
+};
+
+/**
+ * For component tests only. Scrolls the page until the lower edge of an element is the one of the window, so what comes
+ * under it is out of sight.
+ *
+ * @param part - The element.
+ */
+export const putAtLowerEdge = (part: Locator): void => {
+  const { bottom } = part.element().getBoundingClientRect();
+  window.scrollBy({ top: Math.ceil(bottom) - window.innerHeight, behavior: "instant" });
+};
+
+/**
+ * For component tests only. Tells whether the whole of an element is in the window.
+ *
+ * @param part - The element.
+ * @returns Whether no part of its height is above or below the window. A part of a pixel does not count.
+ */
+export const isInSight = (part: Locator): boolean => {
+  const { top, bottom, height } = part.element().getBoundingClientRect();
+  return height > 0 && top > -1 && bottom < window.innerHeight + 1;
+};
+
+/**
+ * Presses Enter in the field of the form while "Save" stands at the lower edge of the window, so the message that comes
+ * is out of sight unless the page is scrolled.
+ *
+ * @param kind - The form.
+ */
+const saveAtLowerEdge = async (kind: ItemFormKind): Promise<void> => {
+  await expect.element(kind.field).toHaveFocus();
+  putAtLowerEdge(save);
+  await userEvent.keyboard("{Enter}");
+};
+
+const conflictChoice = button("Save mine over it");
+
+const inSightCases = (kind: ItemFormKind): void => {
+  const answers = [
+    { answer: "failed", text: failedText, library: kind.library },
+    ...(kind.gone === undefined
+      ? []
+      : [{ answer: "NotFound", text: goneTexts[kind.gone.what], library: kind.library } as const]),
+  ] as const;
+
+  test.for(answers)(`${kind.name}, $answer: the message is in the window`, async ({ answer, text }) => {
+    await makeTallPage(300);
+    await renderTypedForm(kind);
+    await applyLibraryMock({ calls: { [kind.operation]: answer } });
+
+    await saveAtLowerEdge(kind);
+
+    await expect.element(message).toHaveTextContent(text);
+    await expect.poll(() => isInSight(message)).toBe(true);
+    await expect.element(kind.field).toHaveFocus();
+  });
+
+  test(`${kind.name}, typed on while the save ran: the message is in the window`, async () => {
+    await makeTallPage(300);
+    await renderTypedForm(kind);
+    await holdSave(kind, () => saveAtLowerEdge(kind));
+    await userEvent.keyboard("s");
+    putAtLowerEdge(save);
+
+    releaseHeldLibraryRequests();
+
+    const status = form.getByRole("status");
+    await expect.element(status).toHaveTextContent(changedSinceText);
+    await expect.poll(() => isInSight(status)).toBe(true);
+    await expect.element(kind.field).toHaveFocus();
+  });
+};
+
+const conflictInSightCases = (kind: ItemFormKind, { library }: ChangedItem): void => {
+  const renderConflict = async (height: number): Promise<void> => {
+    await makeTallPage(height);
+    await renderTypedForm(kind);
+    await applyLibraryMock({ library, calls: { [kind.operation]: "ItemChanged" } });
+    await saveAtLowerEdge(kind);
+    await expect.element(conflictChoice).toBeInTheDocument();
+  };
+
+  test(`${kind.name}, changed elsewhere: the whole choice is in a window with the height for it`, async () => {
+    await renderConflict(600);
+
+    await expect.poll(() => [message, conflictChoice].map(isInSight)).toEqual([true, true]);
+    await expect.element(kind.field).toHaveFocus();
+  });
+
+  test(`${kind.name}, changed elsewhere: a lower window shows the text from its first line`, async () => {
+    await renderConflict(150);
+
+    await expect.poll(() => Math.floor(message.element().getBoundingClientRect().top)).toBe(0);
+    expect(isInSight(message)).toBe(true);
+    await expect.element(kind.field).toHaveFocus();
+  });
+};
+
+/**
  * For component tests only. The cases every form of the library passes, whatever it holds: a text that is typed while
- * the save runs, the save of a form whose account, item or parent is another one or gone by then, and the save over a
- * change of another tab. The test file of a kind calls it once for each of its forms, at its top level.
+ * the save runs, the save of a form whose account, item or parent is another one or gone by then, the save over a
+ * change of another tab, and the place of the message of each in the window. The test file of a kind calls it once for
+ * each of its forms, at its top level.
  *
  * @param kind - The form, and what it can say.
  */
@@ -449,10 +564,12 @@ export const itemFormCases = (kind: ItemFormKind): void => {
     keptGoneCase(kind, kind.kept.gone);
   }
   accountCases(kind);
+  inSightCases(kind);
   if (kind.gone !== undefined) {
     goneCase(kind, kind.gone);
   }
   if (kind.changed !== undefined) {
     changedCases(kind, kind.changed);
+    conflictInSightCases(kind, kind.changed);
   }
 };

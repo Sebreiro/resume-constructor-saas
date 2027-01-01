@@ -76,12 +76,18 @@ interface FocusTarget {
   readonly isRescue: boolean;
 }
 
+/**
+ * Moves keyboard focus to the first of the places that is on the page, and scrolls it into view. WebKit scrolls to an
+ * element that took focus only after the running step. When that step also made the page shorter, as the delete of an
+ * item far down does, the browser moves the page to its new end first and drops the scroll. So it is asked for here.
+ */
 const focusFirst = (ids: readonly string[]): void => {
   const [element] = ids.flatMap((id) => document.getElementById(id) ?? []);
   if (element === undefined) {
     focusPageTitle();
   } else {
     element.focus();
+    element.scrollIntoView({ block: "nearest" });
   }
 };
 

@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { expect, test, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { server, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { I18nProvider, initI18n } from "@/shared/i18n";
+import { showContrastTheme } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
 import { FormattedTextField, loadFormattedTextEditor } from "./index";
 import type { FormattedTextHandle } from "./index";
@@ -408,3 +409,26 @@ test("starts with the cursor at the end of the text when a form gives it focus",
   await expect.element(area).toHaveTextContent("Led a team!");
   expect(onChange).toHaveBeenLastCalledWith([plainRun("Led a "), boldRun("team!")]);
 });
+
+if (server.browser === "chromium") {
+  test("a pressed Bold looks like no other button with a contrast theme of the system", async () => {
+    await showContrastTheme();
+    const { area, bold } = await renderForm([boldRun("Led "), plainRun("a team")]);
+    const lookOf = () => {
+      const { borderTopColor, borderTopWidth, backgroundColor } = getComputedStyle(bold.element());
+      const { width, height } = bold.element().getBoundingClientRect();
+      return { edge: [borderTopColor, borderTopWidth], backgroundColor, size: [width, height] };
+    };
+    await expect.element(bold).toHaveAttribute("aria-pressed", "false");
+    const atRest = lookOf();
+
+    await select(area, 1, 0);
+
+    await expect.element(bold).toHaveAttribute("aria-pressed", "true");
+    const pressed = lookOf();
+    expect([atRest.edge[1], pressed.edge[1]]).toEqual(["1px", "3px"]);
+    expect(pressed.edge[0]).not.toBe(atRest.edge[0]);
+    expect(pressed.backgroundColor).toBe(atRest.backgroundColor);
+    expect(pressed.size).toEqual(atRest.size);
+  });
+}

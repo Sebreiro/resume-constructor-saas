@@ -1,5 +1,5 @@
 import { notifyManager, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { ReactNode, RefObject } from "react";
 import { readPageLibrary, showStoredLibrary } from "@/api";
 import type { LibraryChange, LibraryResponseDto } from "@/api";
@@ -70,6 +70,12 @@ export interface ItemSaveOptions<Item, Values, Field extends string> extends Ope
    * fields hold nothing apart leaves it out.
    */
   readonly settle?: () => boolean;
+
+  /**
+   * Puts keyboard focus into the first field when the form opens, for a field that has to do more for it than an input.
+   * A form whose first field is an input leaves it out.
+   */
+  readonly enter?: () => void;
 
   /** Checks the values before they are sent, and gives the error of each field that failed. */
   readonly check: (values: Values) => FieldErrorsOf<Field>;
@@ -184,11 +190,11 @@ const useTypedValues = <Item, Values, Field extends string>(
   const [values, setValues] = useState(() => options.valuesOf(opened));
   const latestRef = useRef(values);
   const lines = useErrorLines(fields, inputs, (field, error) => options.errorText(field, error, values));
-  const firstInputRef = inputs[fields[0]];
+  const enterFirst = useEffectEvent(options.enter ?? (() => inputs[fields[0]].current?.focus()));
 
   useEffect(() => {
-    firstInputRef.current?.focus();
-  }, [firstInputRef]);
+    enterFirst();
+  }, []);
 
   const onChange = (change: Partial<Values>, changedFields: readonly Field[]): void => {
     changedFields.forEach(lines.hide);

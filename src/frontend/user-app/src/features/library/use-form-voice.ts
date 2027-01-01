@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useState } from "react";
 import { useTranslation } from "@/shared/i18n";
 import type { FormMessageProps } from "@/shared/ui";
+import { bringIntoSight } from "./answer-in-sight";
 import type { ItemFormState } from "./use-item-save";
 import type { OpenPartState } from "./use-open-part";
 
@@ -36,9 +37,9 @@ export interface FormVoiceOptions {
  * else the one that asks for a choice, else the calm one that says that what was typed on is not saved.
  *
  * For a press elsewhere, a link or "Back" the message says that the text is not saved yet, in place of what it said
- * before, and is scrolled into view; focus goes to "Save". While "Save" cannot be used the message stays and is said
- * again instead, and focus goes to "Cancel". While the request runs such a press changes no text. Every answer and
- * every held press is a new alert, so the same text twice is read twice.
+ * before, and comes into the window together with "Save", which gets focus. While "Save" cannot be used the message
+ * stays and is said again instead, and focus goes to "Cancel". While the request runs such a press changes no text.
+ * Every answer and every held press is a new alert, so the same text twice is read twice.
  *
  * When something is gone, the two choices leave. Focus that was on one of them goes to "Save".
  *
@@ -65,10 +66,8 @@ export const useFormVoice = (options: FormVoiceOptions) => {
   }));
 
   useEffect(() => {
-    if (said.isHeld) {
-      const alerts = formRef.current?.querySelectorAll("[role='alert']") ?? [];
-      [...alerts].at(-1)?.scrollIntoView({ block: "nearest" });
-    }
+    const alert = [...(formRef.current?.querySelectorAll("[role='alert']") ?? [])].at(-1);
+    return said.isHeld && alert !== undefined ? bringIntoSight(alert) : undefined;
   }, [formRef, said]);
 
   useEffect(() => {

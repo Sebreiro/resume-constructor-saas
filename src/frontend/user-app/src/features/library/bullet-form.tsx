@@ -50,6 +50,7 @@ export const BulletForm = ({ page, part }: OwnedItemProps) => {
     isSame: isSameBullet,
     requestOf: (typed) => ({ ...toBulletRequest(typed), isLinkTyped: typed.isLinkTyped }),
     savedText: ({ runs }) => <FormattedText runs={toTextRuns(runs)} />,
+    enter: () => handleRef.current?.focus(),
     settle: () => handleRef.current?.settleLink() ?? true,
     check: checkBullet,
     errorText: (field, error) => fieldErrorText(field, error),

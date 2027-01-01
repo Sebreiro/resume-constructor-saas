@@ -13,7 +13,7 @@ import {
 import type { ContactResponseDto, LibraryCallAnswer, LibraryMock, LibraryResponseDto } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
-import { changedSinceText, itemFormCases } from "./item-form-cases";
+import { changedSinceText, isInSight, itemFormCases, makeTallPage, putAtLowerEdge } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 import { button, languageRows, listChangedText, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
 
@@ -652,6 +652,26 @@ test("scrolls the pressed button into view when its item leaves the window", asy
   expect(bottomNow()).toBeLessThanOrEqual(window.innerHeight);
 });
 
+test("brings the text of a failed move into the window, with the pressed button", async () => {
+  await makeTallPage(300);
+  await renderContacts({ library: threeContacts, calls: { orderContacts: { late: "failed" } } });
+  const moveDown = button(`Move down ${names.email}`);
+  await expect.element(moveDown).toBeVisible();
+  const placeNow = () => moveDown.element().getBoundingClientRect().top + window.scrollY;
+  const before = placeNow();
+  await moveDown.click();
+  await expect.poll(sentLibraryRequests).toHaveLength(1);
+  await expect.element(moveDown).toHaveFocus();
+  putAtLowerEdge(moveDown);
+  window.scrollBy({ top: before - placeNow(), behavior: "instant" });
+
+  releaseHeldLibraryRequests();
+
+  await expect.element(alert).toHaveTextContent(failedText);
+  await expect.poll(() => [alert, moveDown].map(isInSight)).toEqual([true, true]);
+  await expect.element(moveDown).toHaveFocus();
+});
+
 const topOfForm = (): number => Math.round(form.element().getBoundingClientRect().top);
 
 test("keeps an open form in its place when the text of a move comes above it", async () => {
@@ -721,6 +741,7 @@ test.for(["ok", "OrderChanged"] as const)(
   "a read after a move (%s) without the contact of an open form: the form says so and keeps its place",
   async (answer) => {
     await makeRoomToScroll();
+    await page.viewport(414, 700);
     const { kindsNow } = await startMove(answer === "ok" ? "loading" : { late: answer });
     await button(`Edit ${names.phone}`).click();
     await field("Phone number").fill("+351 900 000 009");

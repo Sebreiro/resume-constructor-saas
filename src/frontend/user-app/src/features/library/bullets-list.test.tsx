@@ -1,7 +1,9 @@
-import { expect, test } from "vitest";
-import { page } from "vitest/browser";
+import { expect, onTestFinished, test } from "vitest";
+import { page, userEvent } from "vitest/browser";
 import { applyLibraryMock, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
 import { setLanguage } from "@/shared/i18n";
+import { waitForArrival } from "@/shared/testing";
+import { isInSight } from "./item-form-cases";
 import {
   button,
   gapBetween,
@@ -215,3 +217,31 @@ test("shows 200 bullets on the page, in their order and with no paging", async (
   await expect.poll(bulletsNow).toEqual(many.map(({ runs }) => runs[0]?.text));
   await expect.element(button("Delete Bullet 200")).toBeVisible();
 });
+
+test.for(["click", "Enter"] as const)(
+  "after the delete of the last of many bullets the title of the role has focus and is in the window: %s",
+  async (press) => {
+    onTestFinished(() => page.viewport(414, 896));
+    await page.viewport(375, 667);
+    const text = "Built and tested a list of things with many people. ".repeat(15).trim();
+    await renderBullets(...Array.from({ length: 6 }, (_, index) => testBullet(index + 1, `${text} ${String(index)}`)));
+    const title = heading("Senior engineer");
+    const activate = async (name: string): Promise<void> => {
+      if (press === "click") {
+        await button(name).click();
+      } else {
+        (button(name).element() as HTMLElement).focus();
+        await userEvent.keyboard("{Enter}");
+      }
+    };
+    await activate("Delete Bullet 6");
+    await expect.element(page.getByRole("group", { name: /^Delete this bullet/u })).toHaveFocus();
+    expect(isInSight(title)).toBe(false);
+
+    await activate("Delete the bullet");
+
+    await expect.element(title).toHaveFocus();
+    await waitForArrival();
+    expect(isInSight(title)).toBe(true);
+  },
+);
