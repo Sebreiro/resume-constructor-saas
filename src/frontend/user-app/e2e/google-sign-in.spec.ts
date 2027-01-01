@@ -45,7 +45,8 @@ const expectResult = async (page: Page, text: string, path: string = signInPath)
 /**
  * Makes an account with a password and a verified address, and then a trip to Google from the sign-in page with the
  * address of that account, which the provider calls verified. The app refuses the trip, because the Google account
- * is not connected to the account.
+ * is not connected to the account. The trip is the shared step `continueWithGoogleAs`, which presses the button of
+ * the page and answers the page of the stand-in to its end with `passStandIn`.
  *
  * @param page - The page of the test.
  * @returns The e-mail address of the account; its password is the test password.
