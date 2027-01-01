@@ -13,12 +13,15 @@ account ports on Identity's user manager: `AccountStore` implements `IAccountSto
 implements the sign-in port `IAccountSignInStore`, `AccountLinkStore` implements the link port
 `IAccountLinkStore`, `AccountLoginStore` implements the login port `IAccountLoginStore`, and
 `AccountRestartStore` implements the restart port `IAccountRestartStore`. The model is the
-six tables that [Tables](#tables) lists.
+eleven tables that [Tables](#tables) lists. Five of them hold user data, and `OwnedContexts` opens a context on them
+for one account.
 
 | Folder | What it holds |
 |--------|---------------|
-| `Persistence/` | The context `ResumeDbContext`, the time convention `UtcTicksConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
+| `Persistence/` | The context `ResumeDbContext`, the owner of user data with the opener `OwnedContexts`, the filter `OwnerFilter` and the check on save `OwnerCheck`, the time convention `UtcTicksConverter`, the converters of a formatted text and of a date, `FormattedTextConverter` and `PartialDateConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
 | `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the mapping `AccountLoginMapping` of Identity's login row, which is a type of Identity and no entity of the product; the implementations of the five account ports, `AccountStore`, `AccountSignInStore`, `AccountLinkStore`, `AccountLoginStore` and `AccountRestartStore`; the form of a token in a link `LinkToken`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
+| `Library/` | The mapping of the library: `ProfileMapping`, `LibraryItemMapping` for what every item has, `LibraryKindMapping` for what each kind adds, and the row `LibraryCounter` with its mapping. The profile and the items are entities of the domain |
+| `ChangeLog/` | The change log of user data: the change `ChangeSet` and its entries `ChangeEntry`, each with its mapping, and the two enums `ChangeScope` and `ChangedItemKind` |
 | `Outbox/` | The row of the e-mail queue `OutboxMessage`, its mapping `OutboxMessageMapping` and its state `OutboxState` |
 | `Migrations/` | The migration files that EF Core scaffolds, and nothing else |
 
@@ -26,7 +29,8 @@ six tables that [Tables](#tables) lists.
 
 The migration `Accounts` makes the table `account`. The migration `AccountMailAndKeys` makes the tables
 `account_consent`, `account_mail_stamp`, `outbox_message` and `data_protection_key`. The migration
-`AccountLogins` makes the table `account_login`. Each table is named by its mapping class.
+`AccountLogins` makes the table `account_login`. The migration `Library` makes the tables `library`, `profile`,
+`library_item`, `change_set` and `change_entry`. Each table is named by its mapping class.
 
 | Table | Mapping class | What it stores |
 |-------|---------------|----------------|
@@ -36,9 +40,15 @@ The migration `Accounts` makes the table `account`. The migration `AccountMailAn
 | `account_login` | `AccountLoginMapping` | The link of an account to an identity provider: one row per link, with the provider name, the subject the provider gives the person, and the account. The row holds no address, no name and no token |
 | `outbox_message` | `OutboxMessageMapping` | The e-mail queue: one row per e-mail that waits to be sent, with its kind, its account, its language, its state, the moments it was queued, is due and was last taken, and its number of attempts |
 | `data_protection_key` | `DataProtectionKeyMapping` | The key ring of ASP.NET Core Data Protection: one row per key, as the XML text that Data Protection writes |
+| `library` | `LibraryCounterMapping` | One row per account with the revision of its library. A save that raises the revision is refused when another one raised it since it was read |
+| `profile` | `ProfileMapping` | One row per account with the name and the texts a person gives about themselves |
+| `library_item` | `LibraryItemMapping`, `LibraryKindMapping` | The contacts, jobs, roles and bullets of an account, one row each, with the kind in a column. A deleted item keeps its row with the moment it was deleted |
+| `change_set` | `ChangeSetMapping` | One row per change that a user made, numbered within what it changed |
+| `change_entry` | `ChangeEntryMapping` | One row per item that a change touched, with the item before and after |
 
-`account_consent`, `account_mail_stamp`, `account_login` and `outbox_message` name their account by a foreign
-key, and their rows are deleted with the account.
+Every table except `account` and `data_protection_key` names its account by a foreign key, and its rows are deleted
+with the account. In the five tables of user data the owner also starts the primary key and every foreign key between
+two rows.
 
 The key of `account_login` is the provider name with the subject, so a subject belongs to one account. A unique
 index on the account with the provider name gives an account one link of a provider. The display name that
@@ -155,6 +165,12 @@ hosted services and of health checks.
   of the assembly, so a new entity does not change the context. The mapping names the table, every column, the
   key, every index and every foreign key in snake_case; no naming package is used, and no name is left to a
   default of the provider.
+- User data belongs to one account, as
+  [decision record 0008](../../../docs/decisions/0008-user-data-belongs-to-one-account.md) states, and
+  [User data](../../../docs/user-data.md) says what a new table needs. A class that reads or writes user data opens
+  its context with `OwnedContexts`. `ResumeDbContext` puts the filter of `OwnerFilter` on every entity that implements
+  `IOwnedEntity`, and no mapping class writes that filter; both forms of its save run `OwnerCheck` first. Contexts are
+  not pooled. `OwnedContextTests`, `OwnedSaveTests` and `OwnedModelTests` in the integration tests enforce this.
 - Time has one convention: every `DateTimeOffset` of the model is stored as its UTC ticks, in a whole-number
   column, by `UtcTicksConverter`. The convention is set once, in `ResumeDbContext`, for every property of that
   type, so the database compares and orders moments, and no mapping sets a conversion of its own for a time.

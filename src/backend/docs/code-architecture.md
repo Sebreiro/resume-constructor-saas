@@ -70,6 +70,11 @@ into the compiler and adds no assembly reference, so no project lists it.
   ([record 0008](decisions/0008-user-data-belongs-to-one-account.md)). `IsolationBanTests` proves that every entry
   names a method that exists and that no overload is left out. Test projects may use both. An exemption is a review
   item and is never given for a table with user data.
+- Every table of user data names its account, and a context reads and saves only the rows of the account it was
+  opened for. [User data](user-data.md) says what a new table needs. Enforced by the filter and the check on save of
+  `ResumeDbContext`, which `OwnedContextTests` and `OwnedSaveTests` prove, and by `OwnedModelTests`, which fail on a
+  table that has no owner and is not on their list. That a use case and a port take the account id as an argument
+  is a review item.
 - The layers stay pure: Domain uses only the base class library, and Application uses no infrastructure type,
   such as a database, HTTP or file-system type. This is a review item.
 - Packages under `packages/` name nothing of the product.
@@ -527,6 +532,7 @@ No tool checks these rules yet, so a reviewer does:
 - Domain uses only the base class library, and Application uses no infrastructure type;
 - no code gives SQL text to the model builder or to the connection of the context;
 - no exemption allows a bulk write or a lifted filter on a table with user data;
+- a use case, a port and a job that touch user data take the account id as an argument;
 - an `.Abstractions` project other than the HTTP contract holds no behaviour;
 - an implementation project has exactly one public type, its registration class, besides the scaffolded
   migration classes of DAL;

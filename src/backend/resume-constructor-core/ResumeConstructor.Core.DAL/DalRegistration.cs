@@ -18,8 +18,9 @@ public static class DalRegistration
 {
     /// <summary>
     /// Adds the services of the data access layer: the factory of the EF Core context on the database file that
-    /// the setting <c>Database:Path</c> names, the step that makes and migrates that file when the host starts,
-    /// the reader that tells whether the database can be used, the e-mail queue, the health check named
+    /// the setting <c>Database:Path</c> names, the type that opens such a context for the owner of user data,
+    /// the step that makes and migrates that file when the host starts, the reader that tells
+    /// whether the database can be used, the e-mail queue, the health check named
     /// <c>database</c>, tagged <c>critical</c>, which asks that reader, the accounts and the key ring. The e-mail
     /// queue is the queue port on the factory of the context, one for the whole host. The accounts are
     /// Identity's user manager with its EF Core stores on that context, its default token providers and the
@@ -59,6 +60,7 @@ public static class DalRegistration
         services.AddSingleton(implementationInstance: file);
         services.AddDbContextFactory<ResumeDbContext>(
                 optionsAction: builder => DatabaseProvider.Configure(builder: builder, file: file));
+        services.AddSingleton<OwnedContexts>();
         services.AddHostedService<DatabaseMigrator>();
         services.AddSingleton<IDatabaseStatusReader, DatabaseStatusReader>();
         services.AddSingleton<IOutboxStore, OutboxStore>();
