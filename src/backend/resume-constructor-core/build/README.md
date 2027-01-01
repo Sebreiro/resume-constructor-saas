@@ -41,7 +41,8 @@ case is how a new overload of a later EF Core version is found.
 ## The ways around the isolation
 
 The layer list holds six more EF Core entries. They close the two ways to pass by what keeps the data of one
-account from another:
+account from another, which
+[decision record 0008](../../docs/decisions/0008-user-data-belongs-to-one-account.md) states:
 
 - both forms of `IgnoreQueryFilters`, because a query that lifts a filter reads the rows of every account;
 - the bulk writes `ExecuteUpdate`, `ExecuteUpdateAsync`, `ExecuteDelete` and `ExecuteDeleteAsync`, because they

@@ -36,7 +36,7 @@ sit in `resume-constructor-core/`, reusable packages in `resume-constructor-core
 - No production code outside CompositionRoot resolves services from `IServiceProvider`; test projects may.
 - Only DAL references an EF Core package and names the database provider.
 - Data access goes through EF Core queries and committed migrations. Raw SQL through EF Core and `EnsureCreated`
-  are a build error.
+  are a build error, and so are lifting a query filter and the bulk writes of EF Core.
 - Packages under `packages/` are product-agnostic: nothing in them names `ResumeConstructor`.
 
 ## Code rules
@@ -65,6 +65,8 @@ sit in `resume-constructor-core/`, reusable packages in `resume-constructor-core
 - [0007 Google sign-in through an identity port](docs/decisions/0007-google-sign-in-through-an-identity-port.md):
   one port and one OpenID Connect adapter reach the identity provider, a stand-in serves local runs and tests,
   and a stored link decides which account a sign-in opens.
+- [0008 User data belongs to one account](docs/decisions/0008-user-data-belongs-to-one-account.md): every row of
+  user data names its account, the context filters and checks the owner, and the ways around both do not compile.
 
 ## Commands
 
