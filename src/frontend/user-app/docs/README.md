@@ -199,7 +199,9 @@ imports only that file.
     three failures. An accepted call that changes a way in changes that answer as the server does, and the mock
     refuses no call by itself.
   - `leave-for-provider.ts` holds the one function of the app that assigns the window's location:
-    `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. A screen
+    `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. It
+    follows only an absolute `https` address or an address of the app's own origin, which the local stand-in has, and
+    throws for every other one, so the screen shows the text of a failed request. A screen
     reads the function from `useLeaveForProvider`, and a component test wraps the screen in
     `LeaveForProviderContext` with a stand-in as its value, because a real move would unload the test page. The
     stand-in comes through a context because a test cannot replace a module of the api module: the setup of the

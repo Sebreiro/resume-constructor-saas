@@ -414,6 +414,21 @@ test.for(pages)("$name: when the move does not happen the wait ends, and the but
   await expect.poll(() => leave.mock.calls).toHaveLength(2);
 });
 
+test("an address the browser may not follow shows the failed text, and the button is the retry", async () => {
+  const { leave, google, block, alertTexts } = await renderPage(signInPage);
+  leave.mockImplementationOnce(() => {
+    throw new Error("No page of a sign-in provider.");
+  });
+
+  await google.click();
+
+  await expect.element(block.getByRole("alert")).toHaveTextContent(texts.failed);
+  await expect.element(google).toHaveAttribute("aria-disabled", "false");
+  expect(alertTexts()).toEqual([texts.failed]);
+  await google.click();
+  await expect.poll(() => leave.mock.calls).toHaveLength(2);
+});
+
 test.for(pages)("$name: a page that was left before the start answered is not pulled away", async (pageCase) => {
   await applyAccountMock({ calls: { googleStart: "loading" } });
   const { screen, leave } = await pressGoogle(pageCase);

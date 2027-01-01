@@ -41,10 +41,32 @@ test("the helper assigns the window's location", () => {
 
   expect(window.location.hash).toBe("");
 
-  leaveForProvider(fragment);
+  leaveForProvider(new URL(fragment, window.location.href).href);
 
   expect(window.location.hash).toBe(fragment);
   expect(window.location.pathname).toBe(pathname);
+});
+
+test.for([
+  { name: "a script", address: "javascript:void (document.title = 'moved')" },
+  { name: "a document of its own", address: "data:text/html,<p>moved</p>" },
+  { name: "a page without encryption on another site", address: "http://accounts.provider.test/authorize" },
+  { name: "an object of the app's own origin", address: `blob:${window.location.origin}/0f8fad5b` },
+  { name: "a path", address: "/sign-up" },
+  { name: "nothing", address: "" },
+])("the helper refuses $name and the page stays", async ({ address }) => {
+  const before = window.location.href;
+  const title = document.title;
+
+  expect(() => {
+    leaveForProvider(address);
+  }).toThrow();
+  await new Promise((resolve) => {
+    setTimeout(resolve, 50);
+  });
+
+  expect(window.location.href).toBe(before);
+  expect(document.title).toBe(title);
 });
 
 test("with no stand-in a screen gets the helper itself", async () => {
