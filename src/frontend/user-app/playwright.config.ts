@@ -75,6 +75,8 @@ export default defineConfig({
   retries: 0,
   use: {
     baseURL: appUrl,
+    // A failed test leaves the record of every step, page and request beside its result, which CI keeps.
+    trace: "retain-on-failure",
   },
   webServer: [
     {

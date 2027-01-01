@@ -350,6 +350,7 @@ Each job installs the browser it needs with `playwright install --with-deps`. Th
 `setup-dotnet` action, before the `setup-frontend` action: it installs the .NET SDK of `global.json`, restores the
 backend in locked mode and builds it in Release, so the browser tests can start the backend. No job uses a container
 or Docker.
+A failed browser test leaves its trace, the record of every step, page and request, among the results the job uploads.
 
 `pnpm check` runs `check:static` and then `test:component`, so a local run checks what the `static` and `component`
 jobs check, and `pnpm check:full` adds the e2e tests. `WorkflowTests` in the backend ArchitectureTests check the
