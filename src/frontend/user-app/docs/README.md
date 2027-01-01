@@ -56,12 +56,13 @@ imports only that file.
   - Every account form shares the feature's helpers: the browser's field checks (`field-checks.ts`), the maps from
     the server's field codes and problem codes to texts (`form-texts.ts`), the hook of a running request, its
     message and the submit of a form (`use-form-request.ts`), the hook of the error lines of the fields
-    (`use-error-lines.ts`), the e-mail field (`email-field.tsx`) and the one-field form with an e-mail address
-    (`email-request-form.tsx`). A request the server refuses for a value of a field carries the server's field
-    errors in its outcome, and every form shows them through the hook of the error lines, which also holds the
-    one rule of when a line is an alert. `screen-harness.tsx` and `screen-cases.tsx` are for the component tests
-    only: the first renders a screen inside a router and a query client, the second holds the cases every screen
-    test shares, the kinds of a failed request and the check of a running request.
+    (`use-error-lines.ts`), the e-mail field (`email-field.tsx`), the field for a new password
+    (`new-password-field.tsx`), which the sign-up form, the reset form and the add-password form share, and the
+    one-field form with an e-mail address (`email-request-form.tsx`). A request the server refuses for a value of a
+    field carries the server's field errors in its outcome, and every form shows them through the hook of the error
+    lines, which also holds the one rule of when a line is an alert. `screen-harness.tsx` and `screen-cases.tsx` are
+    for the component tests only: the first renders a screen inside a router and a query client, the second holds
+    the cases every screen test shares, the kinds of a failed request and the check of a running request.
   - The parts of a page sit beside its screen: the sign-up form (`sign-up-form.tsx`), the view that tells a user to
     open the e-mail, with "Send the e-mail again" (`inbox-view.tsx`), the blocks that send the verification
     e-mail again from the sign-in page and from the verification page (`sign-in-resend.tsx`,

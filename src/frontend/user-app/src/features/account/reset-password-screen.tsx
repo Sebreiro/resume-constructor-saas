@@ -3,11 +3,12 @@ import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
 import { useResetPassword } from "@/api";
 import { useTranslation } from "@/shared/i18n";
-import { focusPageTitle, FormMessage, PageTitle, PasswordField, PrimaryButton, textLinkClassName } from "@/shared/ui";
+import { focusPageTitle, FormMessage, PageTitle, PrimaryButton, textLinkClassName } from "@/shared/ui";
 import styles from "./account-pages.module.css";
-import { checkNewPassword, passwordMinLength } from "./field-checks";
+import { checkNewPassword } from "./field-checks";
 import { useLinkFragment } from "./link-fragment";
 import type { LinkFragment } from "./link-fragment";
+import { NewPasswordField } from "./new-password-field";
 import { useErrorLines } from "./use-error-lines";
 import { useFormRequest } from "./use-form-request";
 
@@ -154,17 +155,7 @@ const ResetForm = (props: ResetFormProps) => {
   return (
     <form className={styles["form"]} noValidate aria-busy={isSending} onSubmit={submit}>
       <div className={styles["fields"]}>
-        <PasswordField
-          ref={fieldRef}
-          label={t("field.newPassword")}
-          hint={t("field.passwordHint", { min: passwordMinLength })}
-          showLabel={t("field.showPassword")}
-          autoComplete="new-password"
-          required
-          value={password}
-          {...line}
-          onChange={change}
-        />
+        <NewPasswordField ref={fieldRef} label={t("field.newPassword")} value={password} {...line} onChange={change} />
       </div>
       <PrimaryButton type="submit" className={styles["submit"]} aria-disabled={isSending}>
         {t("reset.submit")}
