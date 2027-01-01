@@ -6,6 +6,8 @@
  */
 import { faker } from "@faker-js/faker";
 
+import type { GoogleStartResponseDto } from "../model/google-start-response-dto";
+
 import type { SessionResponseDto } from "../model/session-response-dto";
 
 import { SessionState } from "../model/session-state";
@@ -18,3 +20,7 @@ export const getGetSessionResponseMock = (
   language: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
   ...overrideResponse,
 });
+
+export const getGoogleStartResponseMock = (
+  overrideResponse: Partial<Extract<GoogleStartResponseDto, object>> = {},
+): GoogleStartResponseDto => ({ address: faker.string.alpha({ length: { min: 10, max: 20 } }), ...overrideResponse });

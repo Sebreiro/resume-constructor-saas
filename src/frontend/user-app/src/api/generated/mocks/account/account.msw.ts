@@ -9,6 +9,10 @@ import type { HttpResponseResolver, PathParams, RequestHandlerOptions } from "ms
 
 import type { ForgotPasswordRequestDto } from "../model/forgot-password-request-dto";
 
+import type { GoogleStartRequestDto } from "../model/google-start-request-dto";
+
+import type { GoogleStartResponseDto } from "../model/google-start-response-dto";
+
 import type { ResendVerificationRequestDto } from "../model/resend-verification-request-dto";
 
 import type { ResetPasswordRequestDto } from "../model/reset-password-request-dto";
@@ -23,9 +27,9 @@ import type { SignUpRequestDto } from "../model/sign-up-request-dto";
 
 import type { VerifyEmailRequestDto } from "../model/verify-email-request-dto";
 
-import { getGetSessionResponseMock } from "./account.faker";
+import { getGetSessionResponseMock, getGoogleStartResponseMock } from "./account.faker";
 
-export { getGetSessionResponseMock } from "./account.faker";
+export { getGetSessionResponseMock, getGoogleStartResponseMock } from "./account.faker";
 
 export const getSignUpMockHandler = (
   overrideResponse?:
@@ -192,6 +196,30 @@ export const getSetLanguageMockHandler = (
     options,
   );
 };
+
+export const getGoogleStartMockHandler = (
+  overrideResponse?:
+    | GoogleStartResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, GoogleStartRequestDto>>[0],
+      ) => Promise<GoogleStartResponseDto> | GoogleStartResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, GoogleStartRequestDto>(
+    "*/api/account/google/start",
+    async (info: Parameters<HttpResponseResolver<PathParams, GoogleStartRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getGoogleStartResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
 export const getAccountMock = () => [
   getSignUpMockHandler(),
   getVerifyEmailMockHandler(),
@@ -202,4 +230,5 @@ export const getAccountMock = () => [
   getForgotPasswordMockHandler(),
   getResetPasswordMockHandler(),
   getSetLanguageMockHandler(),
+  getGoogleStartMockHandler(),
 ];

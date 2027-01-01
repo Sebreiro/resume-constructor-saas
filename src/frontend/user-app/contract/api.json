@@ -458,6 +458,74 @@
           }
         }
       }
+    },
+    "/api/account/google/start": {
+      "post": {
+        "tags": ["account"],
+        "operationId": "googleStart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GoogleStartRequestDto"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GoogleStartResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Internal Server Error",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -487,6 +555,31 @@
         "type": "object",
         "properties": {
           "email": {
+            "type": "string"
+          }
+        }
+      },
+      "GooglePurpose": {
+        "enum": ["SignIn"],
+        "type": "string"
+      },
+      "GoogleStartRequestDto": {
+        "required": ["purpose"],
+        "type": "object",
+        "properties": {
+          "purpose": {
+            "$ref": "#/components/schemas/GooglePurpose"
+          },
+          "returnTo": {
+            "type": ["null", "string"]
+          }
+        }
+      },
+      "GoogleStartResponseDto": {
+        "required": ["address"],
+        "type": "object",
+        "properties": {
+          "address": {
             "type": "string"
           }
         }

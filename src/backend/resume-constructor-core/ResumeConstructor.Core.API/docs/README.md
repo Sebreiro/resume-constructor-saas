@@ -4,23 +4,25 @@
 
 The HTTP layer: middleware, endpoints, the JSON contract and the published contract. `ApiRegistration.AddApi`
 registers health checks, ProblemDetails, the shared JSON settings, request logging, the generator of the OpenAPI
-document, the limits per client address and the [session](#session), and `ApiRegistration.UseApi` adds the
+document, the limits per client address, the [session](#session) and the
+[cookies of a sign-in with Google](#cookies-of-a-sign-in-with-google), and `ApiRegistration.UseApi` adds the
 middleware in the [pipeline order](#pipeline-order) and maps the endpoints. Endpoints answer with
 the DTOs of `API.Abstractions`, and a product endpoint reaches its use case through a port of
-`Application.Abstractions`. Today the endpoints are the health endpoint, the service status endpoint, the nine
+`Application.Abstractions`. Today the endpoints are the health endpoint, the service status endpoint, the ten
 [account routes](#account-routes) (sign-up, the verification of an address, the request for a new verification
-e-mail, sign-in, sign-out, the session, the request for a reset e-mail, the reset of a password and the language
-of the account) and, in the Development environment only, the OpenAPI document.
+e-mail, sign-in, sign-out, the session, the request for a reset e-mail, the reset of a password, the language
+of the account and the start of a sign-in with Google) and, in the Development environment only, the OpenAPI
+document.
 
 ## Folders
 
 | Folder | What it holds |
 |--------|---------------|
-| `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each of the nine routes is one class (`SignUpEndpoint`, `VerifyEmailEndpoint`, `ResendVerificationEndpoint`, `SignInEndpoint`, `SignOutEndpoint`, `SessionEndpoint`, `ForgotPasswordEndpoint`, `ResetPasswordEndpoint`, `LanguageEndpoint`), and `FieldErrorMapping` maps the field errors of a use case to the contract |
+| `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each of the ten routes is one class (`SignUpEndpoint`, `VerifyEmailEndpoint`, `ResendVerificationEndpoint`, `SignInEndpoint`, `SignOutEndpoint`, `SessionEndpoint`, `ForgotPasswordEndpoint`, `ResetPasswordEndpoint`, `LanguageEndpoint`, `GoogleStartEndpoint`), `FieldErrorMapping` maps the field errors of a use case to the contract, and the cookies of a sign-in with Google have their helper (`GoogleCookies`), the payload of the flow cookie (`GoogleFlowState`) and their settings with their check (`GoogleFlowOptions`, `GoogleFlowOptionsValidator`) |
 | `Health/` | The writer of the health answer |
 | `Json/` | The shared JSON settings and the enum converter |
 | `OpenApi/` | The shape of the published OpenAPI document |
-| `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer with a code or with field errors |
+| `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer: with a code, with field errors, or the one answer `503` without a code |
 | `Protection/` | The request header check, the limit policies per client address with their settings, the answer of a request over a limit, and the greatest size of a request body |
 | `ServiceStatus/` | The service status endpoint |
 | `Session/` | The session: the names of the scheme, the cookie and the claims with the maker of the principal (`SessionAuthentication`), the settings with their check (`SessionOptions`, `SessionOptionsValidator`), the attributes of the cookie (`SessionCookieSetup`) and the events that answer `401` and `403` in place of a redirect and check the security stamp at an interval (`SessionCookieEvents`) |
@@ -45,9 +47,9 @@ generator of the OpenAPI document, pinned exactly.
   It names no server address, holds no text taken from the code and never offers `Unknown`.
 - A product route is mapped with an operation name and one tag, and an error answer with `ProblemDetails`.
 - An endpoint writes an error answer only through `ProblemResults` in `Problems/`: `Problem` for a status with a
-  code of `ProblemCode`, and `Validation` for `400` with the code `ValidationFailed` and the field errors. The
-  answer has no detail. A review item of the [errors](../../../docs/code-architecture.md#errors) section of the
-  code architecture.
+  code of `ProblemCode`, `Validation` for `400` with the code `ValidationFailed` and the field errors, and
+  `Unavailable` for the one [answer without a code](#errors), `503`. The answer has no detail. A review item of
+  the [errors](../../../docs/code-architecture.md#errors) section of the code architecture.
 - A response carries codes and values, never a sentence for a person to read.
 - Authentication is one plain cookie scheme, registered here. API names no type of ASP.NET Core Identity, uses
   no sign-in manager and no cookie scheme of Identity: a use case of `Application.Abstractions` confirms the
@@ -73,6 +75,18 @@ A problem body may carry the member `code`, a value of `ProblemCode`, and the me
 that has no code one by its status, for two statuses only: `NotSignedIn` for `401` and `RateLimited` for `429`.
 `AddApi` also sets the route handlers not to throw for a request body that cannot be bound, so such a request
 answers `400` as a problem body in the Development environment too.
+
+Some error answers carry no code, and the app shows its general failure text for each of them:
+
+- A request body that cannot be bound answers `400` without a code and without field errors, before the route
+  runs: a body that is not JSON, a body without a member the contract requires, and an enum member with a value
+  the contract does not name. So the start of a sign-in with Google answers this `400` for a body whose
+  `purpose` is missing, is `Unknown` or is any other name or a number.
+- `ProblemResults.Unavailable` answers `503`, the one answer of an endpoint without a code and the one `503` of
+  the product routes: a service outside the product did not answer. Nothing in the request was wrong, and the
+  same request may succeed later, so a client has nothing to decide by a code. Today only the start of a sign-in
+  with Google gives it, when the identity provider cannot be reached.
+- A `404` for an unknown path, a `413` for a body over the greatest size and a `500` carry none either.
 
 ```json
 {"type":"https://tools.ietf.org/html/rfc9110#section-15.5.1","title":"Bad Request","status":400,"code":"ValidationFailed","errors":[{"field":"password","code":"TooShort","limit":12},{"field":"email","code":"Required"}],"traceId":"00-…"}
@@ -170,11 +184,73 @@ An address of more than 254 characters and a password longer than `Account:Passw
 answer, and no password is hashed for them: sign-up and the reset of a password refuse such values, so no
 account has them.
 
+## Cookies of a sign-in with Google
+
+A sign-in with Google takes two requests of one browser: the start, and the callback the identity provider
+sends the browser back to. The service stores nothing between them. What it has to keep rests in a cookie of
+that browser, and `GoogleCookies` in `Account/` is the one class that writes, reads and deletes such a cookie.
+`AddApi` registers one instance of it for the host.
+
+- **The flow cookie** holds `GoogleFlowState`: the state value, the nonce and the PKCE verifier of the sign-in,
+  its purpose (`GooglePurpose`), the id of the account for a purpose that has one and nothing for a sign-in, the
+  return path the app gave, and the time the sign-in was started.
+
+  | Attribute | Value | From |
+  |-----------|-------|------|
+  | Name | `rc_google_flow` | `GoogleCookies.FlowCookieName` |
+  | `HttpOnly` | always, so no script reads the cookie | fixed |
+  | `SameSite` | `Lax`, so the browser sends the cookie when the identity provider sends it back to the callback | fixed |
+  | Path | `/api/account/google`, so only the routes of the sign-in with Google get the cookie | `GoogleCookies.CookiePath` |
+  | `Secure` | as the session cookie: always, or only on an answer to a request over HTTPS | `Session:CookieSecure` |
+  | Max age | the time a sign-in at Google may take | `Google:FlowLifetime` |
+
+- **The value is protected**: the payload is JSON that Data Protection encrypts and signs, with the keys that
+  DAL stores and with a purpose of the cookie's own, `GoogleCookies.FlowPurpose`. So a browser can neither read
+  the state value, the nonce and the verifier nor change them, and no other protected value of the service
+  reads as a flow cookie.
+- **The lifetime is counted by the service**: the time the sign-in was started is inside the payload, and
+  `GoogleCookies.TakeFlow` compares it with the clock of the service. The max age only asks the browser to drop
+  the cookie. A cookie that was issued `Google:FlowLifetime` ago or earlier reads as none.
+- **The cookie is used once**: `TakeFlow` deletes the cookie on the answer before it reads it, whatever the
+  request carries. A request without the cookie, a value that was changed or made by a client and a cookie that
+  is too old all read as none, and no read throws. A second start of the same browser replaces the cookie, so
+  the earlier sign-in of that browser has ended.
+- **The return path** is kept as the app gave it when it has at most 512 characters
+  (`GoogleStartEndpoint.MaxReturnToLength`), and is not kept when it is longer. The service never reads it and
+  never sends the browser to it: it gives it back to the app, which decides by its own list of paths.
+- **The settings**, `GoogleFlowOptions`, are bound from two sections: `Google:FlowLifetime` and
+  `Google:SignUpLifetime` from the section `Google`, and `App:PublicAddress` from the section `App`.
+  `GoogleFlowOptionsValidator` refuses a host whose `Google:FlowLifetime` or `Google:SignUpLifetime` is not
+  greater than zero, and names the setting. `Google:SignUpLifetime` is the lifetime of the cookie of a sign-up
+  with Google that waits for the acceptance of the documents; the change that adds that sign-up adds the cookie
+  to `GoogleCookies`.
+- **No value of a cookie reaches a log**: neither `GoogleCookies` nor the start route writes a log line, and
+  request logging writes no header and no body.
+
+`GoogleStartEndpoint` sets the flow cookie: `POST /api/account/google/start` (`ApiRoutes.AccountGoogleStart`,
+the operation `googleStart`) asks `IGoogleSignInService` of `Application.Abstractions` for the address of the
+identity provider, sets the cookie and answers `200` with that address, which the app moves the browser to. The
+answer carries `Cache-Control: no-store`. A caller who is signed in may start a sign-in too. Every other outcome
+is a problem body and sets no cookie:
+
+| Outcome | Status | Code |
+|---------|--------|------|
+| A body whose `purpose` is missing or is no value of the contract | `400` | none: the body [cannot be bound](#errors) |
+| A request without the request header | `400` | `RequestHeaderMissing` |
+| A client address over the limit of starts | `429` | `RateLimited`, with a `Retry-After` header |
+| The identity provider cannot be reached | `503` | none: `ProblemResults.Unavailable` |
+
+The redirect address the route gives the identity provider is `App:PublicAddress`, without a slash at its end,
+followed by `ApiRoutes.AccountGoogleCallback` (`GoogleStartEndpoint.RedirectAddressOf`). It is never built from
+the `Host` header or the scheme of a request, so a request with a forged header cannot make the provider send a
+code to another site. `GoogleStartTests` in `IntegrationTests/Google/` prove this part.
+
 ## Account routes
 
-`AccountEndpoints.MapAccount` maps nine routes under `/api/account/`, all with the tag `account`. Each is one
+`AccountEndpoints.MapAccount` maps ten routes under `/api/account/`, all with the tag `account`. Each is one
 class of `Account/` with its operation name, and each reaches its use case through a port of
-`Application.Abstractions`. An answer that is not `200` or `204` is a problem body with the code of the table.
+`Application.Abstractions`. An answer that is not `200` or `204` is a problem body with the code of the table;
+the one answer without a code is the `503` of `googleStart`.
 
 | Route | Operation | Answers |
 |-------|-----------|---------|
@@ -187,6 +263,7 @@ class of `Account/` with its operation name, and each reaches its use case throu
 | `POST /api/account/forgot-password` | `forgotPassword` | `204`, the same for every address shaped like one; `400` `ValidationFailed` with a field error on `email`; `429` `RateLimited` |
 | `POST /api/account/reset-password` | `resetPassword` | `204`, which deletes the session cookie of the browser that did the reset, whether it was signed in or not; `400` `ValidationFailed` with a field error on `newPassword`, which leaves the link usable; `400` `LinkInvalid` for every link that cannot be used; `429` `RateLimited`. No answer signs anybody in |
 | `PUT /api/account/language` | `setLanguage` | `204`; `400` `ValidationFailed` with a field error on `language`; `401` `NotSignedIn` |
+| `POST /api/account/google/start` | `googleStart` | `200` with the address of the identity provider and the [flow cookie](#cookies-of-a-sign-in-with-google); `400` without a code for a body whose `purpose` cannot be read; `429` `RateLimited`; `503` without a code when the identity provider cannot be reached |
 
 Every other session of an account whose password was reset ends at its first call after the stamp check
 interval, as the [session](#session) section says of the stamp check.
@@ -240,8 +317,9 @@ states the rules in full and names what enforces each.
   of `RateLimits:GoogleStart`, the callback the identity provider sends the browser back to with those of
   `RateLimits:GoogleCallback`, and the sign-up with Google with those of `RateLimits:GoogleSignUp`. Each call of
   the first two can reach the identity provider, so one client address gets a bound. The three policies are
-  registered with their settings and checked when the host starts. No route takes one yet: the start route, the
-  callback and the sign-up with Google take them in the changes that add those routes.
+  registered with their settings and checked when the host starts. The start route takes
+  `GoogleStartLimitPolicy`. No route takes the other two yet: the callback and the sign-up with Google take
+  them in the changes that add those routes.
 - `RateLimitRejection` writes the answer of a request over a limit: `429` as a problem body, which gets the code
   `RateLimited` by its status, with a `Retry-After` header in whole seconds. The header holds the time the
   limiter names; the limiter of a sliding window names none, so the header then holds the window of the limit.
@@ -252,11 +330,13 @@ states the rules in full and names what enforces each.
   read; the body of a request that says no length is read up to one byte over the limit. No request of the
   product needs more; a route that does gets a bound of its own when it is added.
 
-Six of the [account routes](#account-routes) take a limit policy: the sign-up route, the sign-in route, the
-route that sends the verification e-mail again, the route that sends the e-mail with a reset link, and the two
-routes that use a link, `verifyEmail` and `resetPassword`. A token cannot be guessed, so the limit of the last
-two does not stand against guessing: it bounds the work one client address can ask for, since each use of a
-link reads the account and checks the token, and a reset also hashes a password.
+Seven of the [account routes](#account-routes) take a limit policy: the sign-up route, the sign-in route, the
+route that sends the verification e-mail again, the route that sends the e-mail with a reset link, the two
+routes that use a link, `verifyEmail` and `resetPassword`, and the route that starts a sign-in with Google. A
+token cannot be guessed, so the limit of the two routes that use a link does not stand against guessing: it
+bounds the work one client address can ask for, since each use of a link reads the account and checks the
+token, and a reset also hashes a password. The limit of the start bounds the calls one client address can make
+the service send to the identity provider.
 
 ## Request logging
 
