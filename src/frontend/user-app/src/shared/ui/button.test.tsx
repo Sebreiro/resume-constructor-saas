@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
-import { userEvent } from "vitest/browser";
+import { server, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { Button } from "./button";
 import type { ButtonVariant } from "./button";
+import { showContrastTheme } from "@/shared/testing";
 import { PrimaryButton } from "./primary-button";
 
 /**
@@ -267,3 +268,54 @@ test("a button with aria-disabled keeps focus", async () => {
   await expect.element(button).toHaveFocus();
   expect(document.activeElement).toBe(button.element());
 });
+
+test.for([
+  { variant: "filled", size: "default", height: 40, aroundLabel: 40 },
+  { variant: "tonal", size: "default", height: 40, aroundLabel: 40 },
+  { variant: "danger", size: "default", height: 40, aroundLabel: 40 },
+  { variant: "filled", size: "compact", height: 36, aroundLabel: 40 },
+  { variant: "outlined", size: "compact", height: 36, aroundLabel: 18 },
+] as const)(
+  "a button is as high as its size and as wide as its label with the space around it: $variant, $size",
+  async ({ variant, size, height, aroundLabel }) => {
+    const screen = await render(
+      <Button variant={variant} size={size}>
+        Save
+      </Button>,
+    );
+    const button = screen.getByRole("button", { name: "Save" }).element();
+    const label = document.createRange();
+    label.selectNodeContents(button);
+
+    const box = button.getBoundingClientRect();
+
+    expect(box.height).toBe(height);
+    expect(box.width - label.getBoundingClientRect().width).toBeCloseTo(aroundLabel, 1);
+  },
+);
+
+if (server.browser === "chromium") {
+  test.for(["filled", "tonal", "outlined", "danger"] as const)(
+    "a button keeps its shape with a contrast theme of the system: %s",
+    async (variant) => {
+      await showContrastTheme();
+      const screen = await render(
+        <>
+          <Button variant={variant}>At rest</Button>
+          <Button variant={variant} aria-disabled="true">
+            Waiting
+          </Button>
+        </>,
+      );
+
+      for (const name of ["At rest", "Waiting"]) {
+        const style = getComputedStyle(screen.getByRole("button", { name }).element());
+        expect([style.borderTopWidth, style.borderTopStyle]).toEqual(["1px", "solid"]);
+        expect(luminanceOf(style.borderTopColor)).not.toBeCloseTo(
+          luminanceOf(getComputedStyle(document.body).backgroundColor),
+          1,
+        );
+      }
+    },
+  );
+}

@@ -1,3 +1,4 @@
+export { showContrastTheme } from "./contrast-theme";
 export { expectRetryStaysInPlace, renderScreen, renderScreenOfTrip, waitForArrival } from "./screen-harness";
 export type { RenderScreenOptions } from "./screen-harness";
 export {
