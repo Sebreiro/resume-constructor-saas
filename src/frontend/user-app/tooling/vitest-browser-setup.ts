@@ -1,42 +1,10 @@
-import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { cleanup } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
+import { callsEnded } from "./open-calls";
 import { resetMockScenarios, startMockWorker, stopMockWorker } from "@/api";
 import "@/app/global.css";
 import { initI18n } from "@/shared/i18n";
-
-/**
- * The calls of the api module that have not ended. A call ends after its last try: a failed read is sent again after a
- * pause, in which no request runs.
- */
-const openCalls = vi.hoisted(() => new Set<Promise<unknown>>());
-
-vi.mock(import("../src/api/http-client"), async (importOriginal) => {
-  const original = await importOriginal();
-  const httpClient: typeof original.httpClient = (url, options) => {
-    const call = original.httpClient(url, options);
-    const ended = call
-      .catch(() => undefined)
-      .finally(() => {
-        openCalls.delete(ended);
-      });
-    openCalls.add(ended);
-    return call;
-  };
-  return { ...original, httpClient };
-});
-
-/**
- * Waits until no call runs, also none that the app makes because of the end of another one.
- */
-const callsEnded = async (): Promise<void> => {
-  while (openCalls.size > 0) {
-    await Promise.all(openCalls);
-    await new Promise<void>((resolve) => {
-      setTimeout(resolve);
-    });
-  }
-};
 
 beforeAll(async () => {
   await startMockWorker();

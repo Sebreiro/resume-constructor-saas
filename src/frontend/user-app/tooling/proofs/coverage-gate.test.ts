@@ -5,7 +5,12 @@ import { type CommandResult, runCommand } from "../proof-runner.ts";
 
 const appDirectory = fileURLToPath(new URL("../..", import.meta.url));
 const vitestPath = join(appDirectory, "node_modules", "vitest", "vitest.mjs");
-const coverageRunTimeout = 180_000;
+
+/**
+ * How long a coverage run may take. The real run takes every component test of the app, so it grows with the app; the
+ * limit only ends a run that hangs.
+ */
+const coverageRunTimeout = 600_000;
 
 /**
  * How many characters of the end of the error output a failed assertion shows: the failed tests of the child run and
@@ -25,7 +30,7 @@ const runComponentCoverage = (extraArgs: readonly string[]): CommandResult =>
 test(
   "the coverage run fails when the lines of the measured set fall below the threshold",
   () => {
-    const run = runComponentCoverage(["--config", "proofs/coverage-drop/vitest.config.ts"]);
+    const run = runComponentCoverage(["--config", "proofs/coverage-drop/vitest.config.ts", "src/shared/ui"]);
     const output = `${run.stdout}\n${run.stderr}`;
 
     expect(run.exitCode).not.toBe(0);

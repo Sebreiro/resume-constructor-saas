@@ -19,6 +19,22 @@ const readComponentBrowser = (): ComponentBrowser => {
   return browser;
 };
 
+/**
+ * Reads the port the component tests are served on from the variable `COMPONENT_PORT`, so two checkouts on one machine
+ * can run them at the same time. CI does not set it.
+ *
+ * @returns The port of the variable, and nothing when it is not set: then the one port of Vitest is used.
+ */
+const readComponentPort = (): number | undefined => {
+  const text = process.env["COMPONENT_PORT"];
+  if (text !== undefined && !/^[1-9]\d{3,4}$/.test(text)) {
+    throw new Error(`COMPONENT_PORT is "${text}"; it takes a port number from 1000.`);
+  }
+  return text === undefined ? undefined : Number(text);
+};
+
+const componentPort = readComponentPort();
+
 export default defineConfig({
   test: {
     coverage: {
@@ -70,6 +86,7 @@ export default defineConfig({
           name: "component",
           include: ["src/**/*.test.{ts,tsx}"],
           setupFiles: ["tooling/vitest-browser-setup.ts"],
+          ...(componentPort === undefined ? {} : { api: { port: componentPort, strictPort: true } }),
           browser: {
             enabled: true,
             provider: playwright(),

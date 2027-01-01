@@ -11,6 +11,7 @@
     "src/features/library/item-form-cases.tsx",
     "src/features/library/library-test-page.tsx",
     "src/shared/testing/**/*",
+    "tooling/open-calls.ts",
     "tooling/vitest-browser-setup.ts"
   ],
   "exclude": []
