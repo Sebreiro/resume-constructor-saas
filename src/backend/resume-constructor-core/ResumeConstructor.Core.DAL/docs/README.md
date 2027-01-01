@@ -97,8 +97,10 @@ hosted services and of health checks.
   setting gives, stops the start with an error that names the setting and never its value. Identity requires one
   account per address. It checks no rule of a password and no character of a user name, because the user name is
   the address. `IdentitySettingsTests` in the integration tests enforce the numbers.
-- The five account adapters are scoped, on the user manager and the context of the request, and none of them
-  writes a log entry, so no password, no token and no subject reaches a log through them. `AccountSignInStore` checks a
+- The five account adapters are scoped, on the user manager and the context of the request. Two of them,
+  `AccountLoginStore` and `AccountRestartStore`, write a log line, for a try of a change that was not stored: it holds
+  the number of the try and the kind of the error. So no password, no token and no subject reaches a log through an
+  adapter. `AccountSignInStore` checks a
   password with the password hasher and not with the user manager's own check, because that check renews the
   security stamp when it stores a stronger hash and would end every session of the account; the adapter stores
   the stronger hash itself and keeps the stamp. A check of an address that has no account still verifies one
@@ -192,10 +194,13 @@ hosted services and of health checks.
 - EF Core writes a line at `Error` for every save and every command that fails (events 10000 and 20102), before the code
   around it can decide. A beaten save is then made again and stored, so these lines would report an error that is none.
   `DatabaseProvider.Configure` lowers both to `Debug`, for every context. A failure that stays is thrown on, and the
-  exception handler of the host or the worker that catches it writes the line with the exception. The one class that
-  gives an error of the database to nobody is `DatabaseStatusReader`: its answer says only that the database is not
-  ready, so it writes the error to the log itself. `LibrarySecretLogTests` and `ServiceStatusEndpointTests` in the
-  integration tests prove this.
+  exception handler of the host or the worker that catches it writes the line with the exception. The classes that
+  keep an error of the database from their caller write a line of their own. `DatabaseStatusReader` answers only that
+  the database is not ready, so it writes the reason. `LibraryStore`, `AccountLoginStore` and `AccountRestartStore`
+  make a beaten try again, so they write one line for it. The two account stores take every refusal of the database as
+  a beaten try, whatever its cause, so their line names the cause. An account that is gone when `LibraryStore` saves
+  is an answer of the port and no failure, so it has no line. `LibrarySecretLogTests`, `AccountLoginStoreTests`,
+  `AccountRestartStoreTests` and `ServiceStatusEndpointTests` in the integration tests prove this.
 - Time has one convention: every `DateTimeOffset` of the model is stored as its UTC ticks, in a whole-number
   column, by `UtcTicksConverter`. The convention is set once, in `ResumeDbContext`, for every property of that
   type, so the database compares and orders moments, and no mapping sets a conversion of its own for a time.
@@ -219,8 +224,12 @@ hosted services and of health checks.
 - The layer's log messages are source-generated in `DalLog`, each with a fixed event id. The error line of a
   database file that cannot be made or opened has the event id `2000`. The path goes to the log only; no HTTP
   answer holds it. The line of a beaten try to save a library has the event id `2001` and the level Information. It
-  holds the number of the try and no account, no item and no exception. The error line of a database that fails when
-  it is asked whether it is ready has the event id `2002` and holds the error of the engine.
+  holds the number of the try and no account, no item and no exception. When the database is asked whether it is
+  ready and is not, one error line says why: `2002` for a database that fails, with the error of the engine, `2003`
+  for one that cannot be opened, also when its file is missing, and `2004` for one that lacks a migration. The line
+  of a try to change an account that was not stored has the event id `2005` and the level Information. It holds the
+  number of the try and the kind of the error, which is a code of Identity, the result code of the engine or the type
+  of the error, and no account, no address and no exception.
 - A class that reads or writes data takes the factory of the context and makes a short-lived context for each
   call.
 - The database has a health check, `DatabaseHealthCheck`, which `AddDal` registers by hand under the name

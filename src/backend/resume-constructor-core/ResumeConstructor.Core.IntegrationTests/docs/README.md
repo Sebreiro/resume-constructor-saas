@@ -95,7 +95,8 @@ The project file also copies two banned-API lists beside the test assembly, the 
   of the host without the environment variables of the machine (`HostSettingsFiles`), the login port that runs a step
   of a test inside a use case (`HookedLoginStore` with `LoginStoreHooks`), the gate at which two calls meet
   (`PairGate`), the step of a test before a transaction of the host (`WriteSeam` with `HeldTransactionInterceptor`),
-  the failing write of a record (`FailingLogInterceptor`), the full library of an account (`LibraryFiller`), the calls
+  the failing write of a record (`FailingLogInterceptor`), the inserts into one table that fail a given number of times
+  (`FailingInsertInterceptor`), the full library of an account (`LibraryFiller`), the calls
   of the library routes with their answers (`LibraryCalls`, `LibraryAnswer`), every stored row of user data of an
   account (`StoredLibraryRows`), a session that names no account (`SessionWithoutAccount`), the two helpers of the
   Google sign-in, `GoogleFlow` and `StandInPage`, and the helpers of the account tests, `TestAccounts`, `CaughtMail`,

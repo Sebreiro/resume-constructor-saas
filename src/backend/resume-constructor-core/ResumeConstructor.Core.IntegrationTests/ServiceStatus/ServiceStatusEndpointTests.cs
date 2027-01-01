@@ -72,8 +72,7 @@ public sealed class ServiceStatusEndpointTests
         await using var factory = new ResumeApiFactory();
         using HttpClient client = factory.CreateClient();
         string databasePath = factory.Services.GetRequiredService<DatabaseFile>().FullPath;
-        ResumeApiFactory.ClearConnectionPools();
-        File.Delete(path: databasePath);
+        await RemoveTheFileAsync(factory: factory);
 
         StatusResult result = await GetStatusAsync(client: client);
 
@@ -107,23 +106,52 @@ public sealed class ServiceStatusEndpointTests
     [Fact]
     public async Task GetServiceStatus_FileIsNotADatabase_WritesTheReasonToTheLog()
     {
+        await ShouldWriteTheReasonAsync(
+                breakTheDatabase: BreakTheFileAsync,
+                eventId: DatabaseUnreadableEventId,
+                text: NotADatabaseError);
+    }
+
+    /// <summary>
+    /// One question to a database whose file is gone writes exactly one entry of the reader, at error level, with the
+    /// event id 2003. The engine reports no error for it that the entry could hold.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetServiceStatus_DatabaseFileRemoved_WritesTheReasonToTheLog()
+    {
+        await ShouldWriteTheReasonAsync(
+                breakTheDatabase: RemoveTheFileAsync,
+                eventId: DatabaseUnopenedEventId,
+                text: "The database cannot be opened, so it is not ready");
+    }
+
+    /// <summary>
+    /// One question to a database that lacks every committed migration writes exactly one entry of the reader, at error
+    /// level, with the event id 2004.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetServiceStatus_PendingMigration_WritesTheReasonToTheLog()
+    {
+        await ShouldWriteTheReasonAsync(
+                breakTheDatabase: MigrateDownAsync,
+                eventId: MigrationMissingEventId,
+                text: "The database lacks a migration, so it is not ready");
+    }
+
+    /// <summary>A database that is ready writes no entry of the reader.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetServiceStatus_MigratedDatabase_WritesNothingToTheLog()
+    {
         using var logs = new EveryLogEntry();
-        await using var factory = new ResumeApiFactory(
-                testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: logs));
+        await using ResumeApiFactory factory = CreateFactory(logs: logs);
         using HttpClient client = factory.CreateClient();
-        await BreakTheFileAsync(factory: factory);
 
         await GetStatusAsync(client: client);
 
-        LoggedEntry entry = logs.Entries
-                .Where(predicate: entry => string.Equals(
-                        a: entry.Category,
-                        b: typeof(DatabaseStatusReader).FullName,
-                        comparisonType: StringComparison.Ordinal))
-                .ShouldHaveSingleItem();
-        entry.Level.ShouldBe(expected: LogLevel.Error);
-        entry.EventId.ShouldBe(expected: DatabaseUnreadableEventId);
-        entry.Text.ShouldContain(expected: NotADatabaseError);
+        LinesOfTheReader(logs: logs).ShouldBeEmpty();
     }
 
     /// <summary>
@@ -191,6 +219,54 @@ public sealed class ServiceStatusEndpointTests
     private const string NotADatabaseText = "This file is not a database. ";
     private const string NotADatabaseError = "SQLite Error 26";
     private const int DatabaseUnreadableEventId = 2002;
+    private const int DatabaseUnopenedEventId = 2003;
+    private const int MigrationMissingEventId = 2004;
+
+    private static ResumeApiFactory CreateFactory(EveryLogEntry logs)
+    {
+        return new ResumeApiFactory(
+                testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: logs));
+    }
+
+    private static LoggedEntry[] LinesOfTheReader(EveryLogEntry logs)
+    {
+        return
+        [
+            .. logs.Entries.Where(predicate: entry => string.Equals(
+                    a: entry.Category,
+                    b: typeof(DatabaseStatusReader).FullName,
+                    comparisonType: StringComparison.Ordinal)),
+        ];
+    }
+
+    /// <summary>
+    /// Asks a host whose database was broken after its start once, and expects exactly one entry of the reader, at
+    /// error level, with the given event id and text.
+    /// </summary>
+    private static async Task ShouldWriteTheReasonAsync(
+            Func<ResumeApiFactory, Task> breakTheDatabase,
+            int eventId,
+            string text)
+    {
+        using var logs = new EveryLogEntry();
+        await using ResumeApiFactory factory = CreateFactory(logs: logs);
+        using HttpClient client = factory.CreateClient();
+        await breakTheDatabase(factory);
+
+        await GetStatusAsync(client: client);
+
+        LoggedEntry entry = LinesOfTheReader(logs: logs).ShouldHaveSingleItem();
+        entry.Level.ShouldBe(expected: LogLevel.Error);
+        entry.EventId.ShouldBe(expected: eventId);
+        entry.Text.ShouldContain(expected: text);
+    }
+
+    private static Task RemoveTheFileAsync(ResumeApiFactory factory)
+    {
+        ResumeApiFactory.ClearConnectionPools();
+        File.Delete(path: factory.Services.GetRequiredService<DatabaseFile>().FullPath);
+        return Task.CompletedTask;
+    }
 
     private static async Task<StatusResult> GetStatusAsync(HttpClient client)
     {
