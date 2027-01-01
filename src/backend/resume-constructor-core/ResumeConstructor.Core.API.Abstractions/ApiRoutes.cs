@@ -96,4 +96,10 @@ public static class ApiRoutes
     /// sign in.
     /// </summary>
     public const string AccountRemovePassword = "/api/account/remove-password";
+
+    /// <summary>
+    /// The route of the endpoint that disconnects the Google account of the signed-in account, which keeps its
+    /// password as the way to sign in.
+    /// </summary>
+    public const string AccountGoogleUnlink = "/api/account/google/unlink";
 }
