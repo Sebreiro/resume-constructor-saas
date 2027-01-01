@@ -1,0 +1,162 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.Http;
+using System.Text.Json.Nodes;
+using ResumeConstructor.Core.API.Abstractions;
+using ResumeConstructor.Core.Domain.Library;
+using ResumeConstructor.Core.IntegrationTests.Infrastructure;
+
+namespace ResumeConstructor.Core.IntegrationTests.Protection;
+
+/// <summary>
+/// The table with one row for each mapped route that needs a session. A new route gets its row here, with the ids it
+/// takes by name and, when it changes the library, the action of its change set. A route without a row fails
+/// <see cref="WrongUserTests"/>.
+/// </summary>
+internal static class RouteSamples
+{
+    /// <summary>What a failed walk says about a route without a row.</summary>
+    internal const string HowToAddARow =
+            "Each route named here needs a session and has no row. Add one to RouteSamples: the ids it takes by name, "
+                    + "or the reason why it takes none, its body, and the action of its change set when it changes "
+                    + "the library.";
+
+    /// <summary>What a failed walk says about a changing route of the library without an action.</summary>
+    internal const string HowToAddAnAction =
+            "Each route named here changes the library, and its row in RouteSamples names no action. Add the "
+                    + "ChangeAction of the change set that it writes.";
+
+    /// <summary>The name of the id of the library, which is the id of its account.</summary>
+    internal const string LibraryId = "libraryId";
+
+    /// <summary>The name of the id of the first contact.</summary>
+    internal const string ContactId = "contactId";
+
+    /// <summary>The name of the id of the second contact.</summary>
+    internal const string SecondContactId = "secondContactId";
+
+    /// <summary>The name of the id of the first job, which has two roles.</summary>
+    internal const string JobId = "jobId";
+
+    /// <summary>The name of the id of the second job.</summary>
+    internal const string SecondJobId = "secondJobId";
+
+    /// <summary>The name of the id of the first role of the first job, which has two bullets.</summary>
+    internal const string RoleId = "roleId";
+
+    /// <summary>The name of the id of the second role of the first job.</summary>
+    internal const string SecondRoleId = "secondRoleId";
+
+    /// <summary>The name of the id of the first bullet of the first role.</summary>
+    internal const string BulletId = "bulletId";
+
+    /// <summary>The name of the id of the second bullet of the first role.</summary>
+    internal const string SecondBulletId = "secondBulletId";
+
+    /// <summary>Gets the rows.</summary>
+    internal static IReadOnlyList<RouteSample> All
+    {
+        get { return _all; }
+    }
+
+    /// <summary>Finds the row of a route.</summary>
+    /// <param name="route">The name of the route, its method and its pattern.</param>
+    /// <returns>The row.</returns>
+    internal static RouteSample Find(string route)
+    {
+        return _all.Single(predicate: sample => IsOf(sample: sample, route: route));
+    }
+
+    /// <summary>Gives the ids of a full library by the names that the rows use.</summary>
+    /// <param name="filled">The library.</param>
+    /// <returns>The ids.</returns>
+    internal static IReadOnlyDictionary<string, Guid> IdsOf(LibraryFiller.Filled filled)
+    {
+        return new Dictionary<string, Guid>(comparer: StringComparer.Ordinal)
+        {
+            [LibraryId] = filled.LibraryId,
+            [ContactId] = filled.ContactIds[0],
+            [SecondContactId] = filled.ContactIds[1],
+            [JobId] = filled.JobIds[0],
+            [SecondJobId] = filled.JobIds[1],
+            [RoleId] = filled.RoleIds[0],
+            [SecondRoleId] = filled.RoleIds[1],
+            [BulletId] = filled.BulletIds[0],
+            [SecondBulletId] = filled.BulletIds[1],
+        };
+    }
+
+    /// <summary>Finds the routes that need a session and have no row.</summary>
+    /// <param name="routes">The mapped routes of a host.</param>
+    /// <returns>The names of the routes.</returns>
+    internal static IReadOnlyList<string> RoutesWithoutARow(IReadOnlyList<MappedRoutes.MappedRoute> routes)
+    {
+        return
+        [
+            .. routes.Where(predicate: route => route.NeedsSession)
+                    .Select(selector: route => route.ToString())
+                    .Where(predicate: route => !_all.Any(predicate: sample => IsOf(sample: sample, route: route))),
+        ];
+    }
+
+    /// <summary>Finds the routes that change the library and have no row with an action.</summary>
+    /// <param name="routes">The mapped routes of a host.</param>
+    /// <returns>The names of the routes.</returns>
+    internal static IReadOnlyList<string> ChangesWithoutAnAction(IReadOnlyList<MappedRoutes.MappedRoute> routes)
+    {
+        return
+        [
+            .. routes.Where(predicate: route => route.ChangesSomething && route.IsUnder(address: ApiRoutes.Library))
+                    .Select(selector: route => route.ToString())
+                    .Where(predicate: route => !_all.Any(predicate: sample =>
+                            sample.Action is not null && IsOf(sample: sample, route: route))),
+        ];
+    }
+
+    private const string OnlyTheSession = "It works on the account of the session and names nothing else.";
+
+    private static readonly RouteSample[] _all =
+    [
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.AccountLanguage)
+        {
+            ReasonWithoutIds = OnlyTheSession,
+            Body = _ => new JsonObject { ["language"] = "es" },
+        },
+        new RouteSample(method: HttpMethod.Get, pattern: ApiRoutes.AccountSignInMethods)
+        {
+            ReasonWithoutIds = OnlyTheSession,
+        },
+        new RouteSample(method: HttpMethod.Post, pattern: ApiRoutes.AccountSetPassword)
+        {
+            ReasonWithoutIds = OnlyTheSession,
+            Body = _ => new JsonObject { ["newPassword"] = "Another-Password-No-002" },
+        },
+        new RouteSample(method: HttpMethod.Post, pattern: ApiRoutes.AccountRemovePassword)
+        {
+            ReasonWithoutIds = OnlyTheSession,
+        },
+        new RouteSample(method: HttpMethod.Post, pattern: ApiRoutes.AccountGoogleUnlink)
+        {
+            ReasonWithoutIds = OnlyTheSession,
+        },
+        new RouteSample(method: HttpMethod.Get, pattern: ApiRoutes.Library)
+        {
+            ReasonWithoutIds = "It answers the whole library of the account of the session.",
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryProfile)
+        {
+            Ids = [LibraryId],
+            Action = ChangeAction.ProfileSaved,
+            Body = ids => LibraryCalls.ProfileBody(
+                    libraryId: ids[LibraryId],
+                    fullName: "Ada Changed",
+                    version: 1),
+        },
+    ];
+
+    private static bool IsOf(RouteSample sample, string route)
+    {
+        return string.Equals(a: sample.ToString(), b: route, comparisonType: StringComparison.Ordinal);
+    }
+}
