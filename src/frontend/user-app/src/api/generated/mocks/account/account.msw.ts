@@ -337,6 +337,23 @@ export const getRemovePasswordMockHandler = (
     options,
   );
 };
+
+export const getGoogleUnlinkMockHandler = (
+  overrideResponse?: void | ((info: Parameters<HttpResponseResolver>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post(
+    "*/api/account/google/unlink",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
 export const getAccountMock = () => [
   getSignUpMockHandler(),
   getVerifyEmailMockHandler(),
@@ -353,4 +370,5 @@ export const getAccountMock = () => [
   getGetSignInMethodsMockHandler(),
   getSetPasswordMockHandler(),
   getRemovePasswordMockHandler(),
+  getGoogleUnlinkMockHandler(),
 ];

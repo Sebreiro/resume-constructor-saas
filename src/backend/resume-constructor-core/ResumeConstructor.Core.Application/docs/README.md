@@ -9,7 +9,7 @@ The application layer: the use cases of the product. A use case is a class that 
 | Folder | What it holds |
 |--------|---------------|
 | `ServiceStatus/` | `ServiceStatusService`, which tells whether the service can read its database |
-| `Account/` | The use cases of the account, one class per port: `SignUpService`, `EmailVerificationService`, `SignInService`, `SessionService`, `PasswordResetService`, `GoogleSignInService`, `GoogleSignUpService` and `SignInMethodsService`. With them the rules of the values of an account request (`AccountRules`), the settings of those rules and of the document versions (`AccountOptions`, `DocumentOptions`, each with its validator), and `AccountMailRequest`, through which a use case queues an e-mail a user asks for |
+| `Account/` | The use cases of the account, one class per port: `SignUpService`, `EmailVerificationService`, `SignInService`, `SessionService`, `PasswordResetService`, `GoogleSignInService`, `GoogleSignUpService`, `GoogleConnectService` and `SignInMethodsService`. With them the rules of the values of an account request (`AccountRules`), the settings of those rules and of the document versions (`AccountOptions`, `DocumentOptions`, each with its validator), and `AccountMailRequest`, through which a use case queues an e-mail a user asks for |
 | `Mail/` | What turns a row of the e-mail queue into a sent e-mail: the settings of the sender and of the public address of the app, the texts of the e-mails, the builder of their links, the composer of an e-mail, the sender that runs one pass over the queue, the delay between two tries of a failed e-mail, the signal by which a use case tells the worker of a queued e-mail, and the hosted worker that runs a pass after each wait on the signal |
 
 The use cases of the account answer what happened and nothing more. They make no session and end none: the HTTP
@@ -75,6 +75,26 @@ password and no token reaches a log through them.
   `Created`. It sends no e-mail, queues none and does not tell the mail worker: Google vouches for the
   address, so there is nothing to verify. It writes no log line, so the subject of a Google account reaches no
   log.
+- `GoogleConnectService` links a Google account to the account of a signed-in user, as a second way in. The
+  caller passes the id of the account of the session, and the link goes to that account and to no other.
+  `CheckAsync` tells, before the browser is sent to the identity provider, whether the account may start a
+  connect: an account that has a Google link may not (`AlreadyConnected`), and it stores nothing.
+  `ConnectAsync` redeems the code through the identity port and asks `IAccountLoginStore.AddLoginAsync` to store
+  the link by the subject of the Google account. The
+  [linking rule](../../../docs/code-architecture.md#the-linking-rule) of a sign-in is not applied: a connect
+  compares no address. Of the identity the provider vouches for, only the subject is read, so neither an equal
+  nor a different address, nor what Google says about the address, changes an outcome. The user proves the
+  account by the session and the Google account by the sign-in at Google.
+  - A code the provider does not redeem for a person, and a subject that is empty or longer than 255
+    characters, is the outcome `Failed`, with nothing stored.
+  - A stored link is the outcome `Connected` with the new security stamp of the account, with which the HTTP
+    layer issues the session of the caller again.
+  - The login port judges on the stored rows at the moment of the change, and its outcome is the outcome of the
+    connect: a Google account that another account holds is `GoogleInUse`, and an account that got a Google
+    link since the start is `Connected` without a stamp and without a change when that link is to this same
+    Google account, and `Failed` otherwise.
+  - The use case signs nobody in, makes no account, sends no e-mail and writes no log line, so no subject and
+    no value of a connect reaches a log.
 - `SignInMethodsService` tells which ways to sign in an account has, and changes them. A way in is a password
   or a link to a Google account; the link of a reset e-mail is not one. It reads the ways in through
   `IAccountLoginStore` of `DAL.Abstractions` and decides first, so the caller gets a clear outcome, and then
@@ -86,11 +106,15 @@ password and no token reaches a log through them.
     outcome is `PasswordAlreadySet`, so a password that exists changes only through a reset link.
   - `RemovePasswordAsync` leaves an account without a password as it is, with the outcome `NothingToRemove`,
     and refuses to remove a password that is the last way in, with the outcome `LastWayIn`.
+  - `DisconnectGoogleAsync` does the same from the other side: it leaves an account without a Google link as
+    it is, with the outcome `NothingToRemove`, and refuses to remove a link that is the last way in, with the
+    outcome `LastWayIn`. A link that is removed frees the Google account, which can be connected again.
   - The last-way-in rule is checked twice. The use case checks it on the ways in it read, and
-    `IAccountLoginStore.RemovePasswordAsync` checks it again on the stored row at the moment of the change.
-    The outcome of the port wins: `WouldLeaveNoWayIn` becomes `LastWayIn`, `PasswordNotSet` becomes
-    `NothingToRemove`, and `PasswordAlreadySet` of `AddPasswordAsync` stays `PasswordAlreadySet`. So two
-    changes that arrive at the same moment cannot leave an account without a way in.
+    `IAccountLoginStore.RemovePasswordAsync` and `RemoveLoginAsync` check it again on the stored row at the
+    moment of the change. The outcome of the port wins: `WouldLeaveNoWayIn` becomes `LastWayIn`,
+    `PasswordNotSet` and `NotLinked` become `NothingToRemove`, and `PasswordAlreadySet` of `AddPasswordAsync`
+    stays `PasswordAlreadySet`. So two changes that arrive at the same moment, also the removal of the password
+    and the disconnect, cannot leave an account without a way in.
   - A change that is made is the outcome `Done` with the new security stamp of the account, which ended every
     session of the account. The HTTP layer issues the session of the caller again with that stamp. Every other
     outcome stored nothing. The use case sends no e-mail and queues none.
