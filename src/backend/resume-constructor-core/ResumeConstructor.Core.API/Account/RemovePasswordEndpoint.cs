@@ -45,14 +45,15 @@ internal static class RemovePasswordEndpoint
     }
 
     /// <summary>
-    /// Removes the password of the account of the session. The id of the account is read from the principal of
-    /// the request through <see cref="SessionAuthentication.TryGetAccountId"/>. A password that is removed
-    /// answers 204 with no body and sets the session cookie again, so this browser stays signed in while every
-    /// other session of the account ends. An account that has no password answers 204 with no body too, and
-    /// that answer changes nothing and sets no cookie. A password that is the last way in of the account stays
-    /// and answers 409 with the code <see cref="ProblemCode.LastSignInMethod"/>. A session whose account is
-    /// gone, or whose principal names no account, is ended and answers 401 with the code
-    /// <see cref="ProblemCode.NotSignedIn"/>. No refusal stores anything or sets the session cookie.
+    /// Removes the password of the account of the session. The id of the account and the security stamp are
+    /// read from the principal of the request through <see cref="SessionAuthentication.TryGetSession"/>. A
+    /// password that is removed answers 204 with no body and sets the session cookie again, so this browser
+    /// stays signed in while every other session of the account ends. An account that has no password answers
+    /// 204 with no body too, and that answer changes nothing and sets no cookie. A password that is the last
+    /// way in of the account stays and answers 409 with the code <see cref="ProblemCode.LastSignInMethod"/>. A
+    /// session whose account is gone, whose security stamp is outdated, as after a password reset, or whose
+    /// principal names no account is ended and answers 401 with the code <see cref="ProblemCode.NotSignedIn"/>.
+    /// No refusal stores anything or sets the session cookie.
     /// </summary>
     /// <param name="signInMethodsService">The application service that changes the ways into an account.</param>
     /// <param name="authenticationService">The service that signs a principal in or out with a scheme.</param>
@@ -65,7 +66,10 @@ internal static class RemovePasswordEndpoint
             HttpContext httpContext,
             CancellationToken cancellationToken)
     {
-        if (!SessionAuthentication.TryGetAccountId(principal: httpContext.User, accountId: out Guid accountId))
+        if (!SessionAuthentication.TryGetSession(
+                principal: httpContext.User,
+                accountId: out Guid accountId,
+                securityStamp: out string securityStamp))
         {
             return await WayInAnswers.EndTheSessionAsync(
                     authenticationService: authenticationService,
@@ -74,6 +78,7 @@ internal static class RemovePasswordEndpoint
 
         WayInChangeResultDto result = await signInMethodsService.RemovePasswordAsync(
                 accountId: accountId,
+                securityStamp: securityStamp,
                 cancellationToken: cancellationToken);
         return await WayInAnswers.ToAnswerAsync(
                 result: result,

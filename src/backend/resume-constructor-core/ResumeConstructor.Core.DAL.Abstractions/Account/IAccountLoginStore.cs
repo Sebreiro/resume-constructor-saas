@@ -10,8 +10,12 @@ namespace ResumeConstructor.Core.DAL.Abstractions.Account;
 /// provider gives its account, and nothing else of that account. An account is found by a link only through the
 /// provider name and the subject, never through an e-mail address. One account at a provider is linked to at
 /// most one account, and one account has at most one link per provider. Every change that is made gives the
-/// account a new security stamp and answers it, so every session that holds an older stamp ends. No member
-/// leaves an account without a password and without a link. No member signs anybody in.
+/// account a new security stamp and answers it, so every session that holds an older stamp ends. Every change
+/// is asked for with the security stamp of the session that wants it. When the account has another stamp at the
+/// moment of the write, as after a password reset, nothing is stored and the answer is
+/// <see cref="LoginChangeOutcome.SessionOutdated"/>. A change that the ways in themselves refuse is answered
+/// with that reason, whatever the stamp. No member leaves an account without a password and without a link. No
+/// member signs anybody in.
 /// </summary>
 public interface IAccountLoginStore
 {
@@ -47,6 +51,7 @@ public interface IAccountLoginStore
     /// <param name="accountId">The id of the account.</param>
     /// <param name="provider">The name of the identity provider, one of <see cref="AccountLoginProviders"/>.</param>
     /// <param name="providerKey">The subject: the identifier the provider gives its account.</param>
+    /// <param name="securityStamp">The security stamp of the session that asks for the change.</param>
     /// <param name="cancellationToken">A token that cancels the call before the link is stored.</param>
     /// <returns>
     /// A task whose result is <see cref="LoginChangeOutcome.Done"/> with the new security stamp, or the outcome
@@ -56,6 +61,7 @@ public interface IAccountLoginStore
             Guid accountId,
             string provider,
             string providerKey,
+            string securityStamp,
             CancellationToken cancellationToken);
 
     /// <summary>
@@ -66,12 +72,17 @@ public interface IAccountLoginStore
     /// </summary>
     /// <param name="accountId">The id of the account.</param>
     /// <param name="provider">The name of the identity provider, one of <see cref="AccountLoginProviders"/>.</param>
+    /// <param name="securityStamp">The security stamp of the session that asks for the change.</param>
     /// <param name="cancellationToken">A token that cancels the call before the link is removed.</param>
     /// <returns>
     /// A task whose result is <see cref="LoginChangeOutcome.Done"/> with the new security stamp, or the outcome
     /// that tells why nothing was removed.
     /// </returns>
-    Task<LoginChangeResultDto> RemoveLoginAsync(Guid accountId, string provider, CancellationToken cancellationToken);
+    Task<LoginChangeResultDto> RemoveLoginAsync(
+            Guid accountId,
+            string provider,
+            string securityStamp,
+            CancellationToken cancellationToken);
 
     /// <summary>
     /// Gives a password to an account that has none. An account that has a password keeps it and is answered
@@ -80,12 +91,17 @@ public interface IAccountLoginStore
     /// </summary>
     /// <param name="accountId">The id of the account.</param>
     /// <param name="password">The password of the account.</param>
+    /// <param name="securityStamp">The security stamp of the session that asks for the change.</param>
     /// <param name="cancellationToken">A token that cancels the call before the password is stored.</param>
     /// <returns>
     /// A task whose result is <see cref="LoginChangeOutcome.Done"/> with the new security stamp, or the outcome
     /// that tells why nothing was stored.
     /// </returns>
-    Task<LoginChangeResultDto> AddPasswordAsync(Guid accountId, string password, CancellationToken cancellationToken);
+    Task<LoginChangeResultDto> AddPasswordAsync(
+            Guid accountId,
+            string password,
+            string securityStamp,
+            CancellationToken cancellationToken);
 
     /// <summary>
     /// Removes the password of an account. An account that has no password is answered
@@ -94,10 +110,14 @@ public interface IAccountLoginStore
     /// <see cref="LoginChangeOutcome.WouldLeaveNoWayIn"/>, also when its link is removed at the same moment.
     /// </summary>
     /// <param name="accountId">The id of the account.</param>
+    /// <param name="securityStamp">The security stamp of the session that asks for the change.</param>
     /// <param name="cancellationToken">A token that cancels the call before the password is removed.</param>
     /// <returns>
     /// A task whose result is <see cref="LoginChangeOutcome.Done"/> with the new security stamp, or the outcome
     /// that tells why nothing was removed.
     /// </returns>
-    Task<LoginChangeResultDto> RemovePasswordAsync(Guid accountId, CancellationToken cancellationToken);
+    Task<LoginChangeResultDto> RemovePasswordAsync(
+            Guid accountId,
+            string securityStamp,
+            CancellationToken cancellationToken);
 }

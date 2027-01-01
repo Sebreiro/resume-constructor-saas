@@ -296,6 +296,7 @@ public sealed class GoogleUnlinkTests
         for (int round = 0; round < Rounds; round++)
         {
             await GiveBothWaysAsync(host: host, accountId: accountId);
+            await TestAccounts.SignInAsync(client: client, email: Email);
 
             string[] answers = await SendBothAtOnceAsync(client: client, unlinkFirst: round % 2 == 0);
             JsonNode waysIn = await WaysInAsync(client: client);
@@ -320,6 +321,7 @@ public sealed class GoogleUnlinkTests
         using HttpClient client = GoogleFlow.CreateClient(factory: host);
         Guid accountId = await SignInWithGoogleAloneAsync(host: host, client: client);
         await GiveBothWaysAsync(host: host, accountId: accountId);
+        await TestAccounts.SignInAsync(client: client, email: Email);
 
         using HttpResponseMessage answer = await UnlinkAsync(client: client);
 
@@ -438,6 +440,10 @@ public sealed class GoogleUnlinkTests
         return (await response.Content.ReadFromJsonAsync<JsonNode>(cancellationToken: Token)).ShouldNotBeNull();
     }
 
+    /// <summary>
+    /// Gives the account the way in it lacks, through the login port. The change renews the security stamp, so
+    /// a browser that was signed in before signs in again before it changes a way in.
+    /// </summary>
     private static async Task GiveBothWaysAsync(WebApplicationFactory<Program> host, Guid accountId)
     {
         await using AsyncServiceScope scope = host.Services.CreateAsyncScope();
@@ -451,6 +457,7 @@ public sealed class GoogleUnlinkTests
             LoginChangeResultDto added = await logins.AddPasswordAsync(
                     accountId: accountId,
                     password: TestAccounts.Password,
+                    securityStamp: await TestAccounts.SecurityStampOfAsync(factory: host, accountId: accountId),
                     cancellationToken: Token);
             added.Outcome.ShouldBe(expected: LoginChangeOutcome.Done);
         }
@@ -461,6 +468,7 @@ public sealed class GoogleUnlinkTests
                     accountId: accountId,
                     provider: AccountLoginProviders.Google,
                     providerKey: Subject,
+                    securityStamp: await TestAccounts.SecurityStampOfAsync(factory: host, accountId: accountId),
                     cancellationToken: Token);
             linked.Outcome.ShouldBe(expected: LoginChangeOutcome.Done);
         }

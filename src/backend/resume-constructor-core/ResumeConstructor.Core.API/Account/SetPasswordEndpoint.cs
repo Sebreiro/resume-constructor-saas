@@ -54,14 +54,15 @@ internal static class SetPasswordEndpoint
     }
 
     /// <summary>
-    /// Gives the account of the session a password. The id of the account is read from the principal of the
-    /// request through <see cref="SessionAuthentication.TryGetAccountId"/>. A password that is added answers
-    /// 204 with no body and sets the session cookie again, so this browser stays signed in while every other
-    /// session of the account ends. A password that breaks the length rule answers 400 with the code
-    /// <see cref="ProblemCode.ValidationFailed"/> and one field error on the new password. An account that has
-    /// a password keeps it and answers 409 with the code <see cref="ProblemCode.PasswordAlreadySet"/>. A
-    /// session whose account is gone, or whose principal names no account, is ended and answers 401 with the
-    /// code <see cref="ProblemCode.NotSignedIn"/>. No refusal stores anything or sets the session cookie.
+    /// Gives the account of the session a password. The id of the account and the security stamp are read from
+    /// the principal of the request through <see cref="SessionAuthentication.TryGetSession"/>. A password that
+    /// is added answers 204 with no body and sets the session cookie again, so this browser stays signed in
+    /// while every other session of the account ends. A password that breaks the length rule answers 400 with
+    /// the code <see cref="ProblemCode.ValidationFailed"/> and one field error on the new password. An account
+    /// that has a password keeps it and answers 409 with the code <see cref="ProblemCode.PasswordAlreadySet"/>.
+    /// A session whose account is gone, whose security stamp is outdated, as after a password reset, or whose
+    /// principal names no account is ended and answers 401 with the code <see cref="ProblemCode.NotSignedIn"/>.
+    /// No refusal stores anything or sets the session cookie.
     /// </summary>
     /// <param name="request">The body of the request.</param>
     /// <param name="signInMethodsService">The application service that changes the ways into an account.</param>
@@ -76,7 +77,10 @@ internal static class SetPasswordEndpoint
             HttpContext httpContext,
             CancellationToken cancellationToken)
     {
-        if (!SessionAuthentication.TryGetAccountId(principal: httpContext.User, accountId: out Guid accountId))
+        if (!SessionAuthentication.TryGetSession(
+                principal: httpContext.User,
+                accountId: out Guid accountId,
+                securityStamp: out string securityStamp))
         {
             return await WayInAnswers.EndTheSessionAsync(
                     authenticationService: authenticationService,
@@ -85,6 +89,7 @@ internal static class SetPasswordEndpoint
 
         WayInChangeResultDto result = await signInMethodsService.SetPasswordAsync(
                 accountId: accountId,
+                securityStamp: securityStamp,
                 newPassword: request.NewPassword,
                 cancellationToken: cancellationToken);
         return await WayInAnswers.ToAnswerAsync(

@@ -27,7 +27,7 @@ the coverage gate of the product assemblies.
 | `Persistence/` | The database: the start-up step, the exit code of the real process, the migration chain, the ban on raw SQL, the key ring that is stored in the database (`KeyRingTests`) and the time convention of every stored moment (`TimeConventionTests`) |
 | `Protection/` | The request protection: the request header check (`RequestHeaderTests`), the limits per client address (`RateLimitTests`) and the greatest size of a request body (`RequestBodyLimitTests`) |
 | `ServiceStatus/` | The service status endpoint |
-| `Session/` | The life of a session on a test clock: the sliding lifetime of the cookie (`SessionLifetimeTests`) and the stamp check that ends a session after a password reset (`SessionStampTests`) |
+| `Session/` | The life of a session on a test clock: the sliding lifetime of the cookie (`SessionLifetimeTests`) and the stamp check that ends a session after a password reset (`SessionStampTests`); and, with two browsers and a reset between them, that a session the reset ended changes no way in before its stamp check (`OutdatedSessionTests`) |
 | `Infrastructure/` | Nothing: it holds what the tests share |
 
 ## Allowed dependencies

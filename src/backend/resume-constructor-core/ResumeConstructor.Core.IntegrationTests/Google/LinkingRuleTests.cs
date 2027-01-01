@@ -300,6 +300,7 @@ public sealed class LinkingRuleTests
                 accountId: accountId,
                 provider: AccountLoginProviders.Google,
                 providerKey: subject,
+                securityStamp: await TestAccounts.SecurityStampOfAsync(factory: host, accountId: accountId),
                 cancellationToken: Token);
         result.Outcome.ShouldBe(expected: LoginChangeOutcome.Done);
     }

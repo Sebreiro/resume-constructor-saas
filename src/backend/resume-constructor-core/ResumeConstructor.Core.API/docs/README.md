@@ -165,7 +165,10 @@ records why the session is built this way.
   the stamp of the session with the stored one through `ISessionService.IsStampCurrentAsync`, issues the cookie
   again for a current stamp, and ends the session and deletes the cookie for an outdated stamp or a missing
   account, which leaves the sessions of other browsers a window of at most one interval after a password reset
-  and which `SessionStampTests` in `IntegrationTests/Session/` prove.
+  and which `SessionStampTests` in `IntegrationTests/Session/` prove. In that window such a session changes no
+  way in: the routes that do so read the stamp with `SessionAuthentication.TryGetSession` and pass it to the use
+  case, and a stamp that is outdated when the change would be stored ends the session with `401` `NotSignedIn`,
+  which `OutdatedSessionTests` in `IntegrationTests/Session/` prove.
 - **A change of a way in**: adding or removing the password of an account, and connecting or disconnecting
   Google, gives the account a new security stamp, which outdates every session of the account, the session of
   the request included. So the route that made the change issues the cookie of this browser again:
@@ -264,13 +267,14 @@ is a problem body and sets no flow cookie:
 | A body whose `purpose` is missing or is no value of the contract | `400` | none: the body [cannot be bound](#errors) |
 | A request without the request header | `400` | `RequestHeaderMissing` |
 | The purpose `Connect` without a session | `401` | `NotSignedIn` |
-| The purpose `Connect` with a session whose account is gone | `401` | `NotSignedIn`; the session is ended and its cookie deleted |
+| The purpose `Connect` with a session whose account is gone, or whose security stamp is outdated, as after a password reset | `401` | `NotSignedIn`; the session is ended and its cookie deleted |
 | The purpose `Connect` for an account that has a Google link | `409` | `GoogleAlreadyConnected` |
 | A client address over the limit of starts | `429` | `RateLimited`, with a `Retry-After` header |
 | The identity provider cannot be reached | `503` | none: `ProblemResults.Unavailable` |
 
 The purpose `Connect` starts a connect. The route does not require authorization, because a sign-in starts
-without a session; for a connect the handler reads the account from the session and from nowhere else, and asks
+without a session; for a connect the handler reads the account from the session and from nowhere else, asks
+`ISessionService.IsStampCurrentAsync` whether the session is still current, and asks
 `IGoogleConnectService.CheckAsync` of `Application.Abstractions` before the identity provider is asked. The flow
 cookie of a connect holds the id of that account, which the callback compares with its own session, and no
 return path, whatever the body holds: a connect ends on the account page. `GoogleConnectTests` in
@@ -302,11 +306,13 @@ ends the sign-in or the connect runs none of the later ones:
 7. A missing code ends as `failed`.
 8. For a sign-in, `IGoogleSignInService.CompleteAsync` redeems the code and applies the
    [linking rule](../../../docs/code-architecture.md#the-linking-rule).
-9. For a connect, the session of this browser must be the account the flow cookie names. Without a session,
-   and with the session of another account, the connect ends as `failed` before the provider is called: the
-   code is not redeemed and nothing is linked. Otherwise `IGoogleConnectService.ConnectAsync` redeems the code
-   and links the Google account to the account of the session, by its subject. The linking rule is not applied:
-   no address is compared, and what Google says about the address is not asked.
+9. For a connect, the session of this browser must be the account the flow cookie names. Without a session, and
+   with the session of another account, the connect ends as `failed` before the provider is called: the code is
+   not redeemed and nothing is linked. Otherwise `IGoogleConnectService.ConnectAsync` redeems the code and links
+   the Google account to the account of the session, by its subject. The security stamp of the session is
+   compared when the link is stored, so a password reset between the start and that moment ends the connect as
+   `failed`, and the browser gets no new session. The linking rule is not applied: no address is compared, and
+   what Google says about the address is not asked.
 
 The callback reads the values `state`, `error` and `code` of its address and nothing else; any other value is
 ignored. The account a connect links is never a value of the request.
@@ -331,7 +337,7 @@ A connect always ends on the account page, from the moment its flow cookie is re
 | The account got the link to this same Google account since the start, as from a second tab | `/account?google=connected` | None is set, and nothing is changed |
 | Another account is linked to the Google account | `/account?google=google-in-use` | None is set |
 | The person cancelled at Google | `/account?google=cancelled` | None is set |
-| Anything else: another state, an error of the provider, no code, no session, the session of another account, a code the provider does not redeem, an account that is linked to another Google account by now, an account that is gone | `/account?google=failed` | None is set |
+| Anything else: another state, an error of the provider, no code, no session, the session of another account, a code the provider does not redeem, an account that is linked to another Google account by now, an account that is gone, a session whose security stamp is outdated | `/account?google=failed` | None is set |
 | The client address is over the limit of callbacks | `/sign-in?google=failed`, as for a sign-in: the limit reads nothing of the request, so it does not know the purpose | None is set; the flow cookie is deleted |
 
 No connect sets the cookie of a pending sign-up, makes an account or signs another account in, and no connect
@@ -457,10 +463,11 @@ An account has up to two ways in: a password, and a link to a Google account. Th
 one. Four routes serve the part "Ways to sign in" of the account page. Each requires a session, reads the
 account from the session and from nowhere else, and asks `ISignInMethodsService` of `Application.Abstractions`.
 Connecting Google is not one of the four: it is a trip to Google, which begins at the start route with the
-purpose `Connect` and ends at [the callback](#the-callback).
-No body names an account or an address. A request without a session answers `401` `NotSignedIn` and sets no
-cookie. A session whose account is gone is ended: the answer is `401` `NotSignedIn` and deletes the session
-cookie. No answer is a redirect, and no route sends an e-mail.
+purpose `Connect` and ends at [the callback](#the-callback). No body names an account or an address. A request
+without a session answers `401` `NotSignedIn` and sets no cookie. A session whose account is gone is ended: the
+answer is `401` `NotSignedIn` and deletes the session cookie. The three changes answer a session whose security
+stamp is outdated in the same way and store nothing, unless a row below refuses the change first. No answer is a
+redirect, and no route sends an e-mail.
 
 `SignInMethodsEndpoint`, `GET /api/account/sign-in-methods` (`ApiRoutes.AccountSignInMethods`, the operation
 `getSignInMethods`), answers `200` with `SignInMethodsResponseDto`: `hasPassword` and `hasGoogle`, and nothing
@@ -513,8 +520,8 @@ The removal of the password and the disconnect, sent at the same moment, leave o
 answer alike. An answer that made a change sets the session cookie again, as the [session](#session) section
 says of a change of a way in: the browser that made the change stays signed in, and every other session of the
 account ends at its next stamp check. `SignInMethodsTests` and `PasswordWayInTests` in
-`IntegrationTests/Account/`, `GoogleUnlinkTests` in `IntegrationTests/Google/` and `WayInStampTests` in
-`IntegrationTests/Session/` prove this part.
+`IntegrationTests/Account/`, `GoogleUnlinkTests` in `IntegrationTests/Google/`, and `WayInStampTests` and
+`OutdatedSessionTests` in `IntegrationTests/Session/` prove this part.
 
 ## Request protection
 

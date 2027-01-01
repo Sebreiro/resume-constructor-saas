@@ -76,23 +76,24 @@ password and no token reaches a log through them.
   address, so there is nothing to verify. It writes no log line, so the subject of a Google account reaches no
   log.
 - `GoogleConnectService` links a Google account to the account of a signed-in user, as a second way in. The
-  caller passes the id of the account of the session, and the link goes to that account and to no other.
-  `CheckAsync` tells, before the browser is sent to the identity provider, whether the account may start a
-  connect: an account that has a Google link may not (`AlreadyConnected`), and it stores nothing.
+  caller passes the id of the account and the security stamp of the session, and the link goes to that account
+  and to no other. `CheckAsync` tells, before the browser is sent to the identity provider, whether the account
+  may start a connect: an account that has a Google link may not (`AlreadyConnected`), and it stores nothing.
   `ConnectAsync` redeems the code through the identity port and asks `IAccountLoginStore.AddLoginAsync` to store
-  the link by the subject of the Google account. The
-  [linking rule](../../../docs/code-architecture.md#the-linking-rule) of a sign-in is not applied: a connect
-  compares no address. Of the identity the provider vouches for, only the subject is read, so neither an equal
-  nor a different address, nor what Google says about the address, changes an outcome. The user proves the
-  account by the session and the Google account by the sign-in at Google.
+  the link by the subject of the Google account. The [linking
+  rule](../../../docs/code-architecture.md#the-linking-rule) of a sign-in is not applied: a connect compares no
+  address. Of the identity the provider vouches for, only the subject is read, so neither an equal nor a
+  different address, nor what Google says about the address, changes an outcome. The user proves the account by
+  the session and the Google account by the sign-in at Google.
   - A code the provider does not redeem for a person, and a subject that is empty or longer than 255
     characters, is the outcome `Failed`, with nothing stored.
   - A stored link is the outcome `Connected` with the new security stamp of the account, with which the HTTP
     layer issues the session of the caller again.
   - The login port judges on the stored rows at the moment of the change, and its outcome is the outcome of the
-    connect: a Google account that another account holds is `GoogleInUse`, and an account that got a Google
-    link since the start is `Connected` without a stamp and without a change when that link is to this same
-    Google account, and `Failed` otherwise.
+    connect: a Google account that another account holds is `GoogleInUse`, and an account that got a Google link
+    since the start is `Connected` without a stamp and without a change when that link is to this same Google
+    account, and `Failed` otherwise. A session whose security stamp is outdated at that moment, as after a
+    password reset during the trip, is `SessionOutdated`, and nothing is stored.
   - The use case signs nobody in, makes no account, sends no e-mail and writes no log line, so no subject and
     no value of a connect reaches a log.
 - `SignInMethodsService` tells which ways to sign in an account has, and changes them. A way in is a password
@@ -115,6 +116,8 @@ password and no token reaches a log through them.
     `PasswordNotSet` and `NotLinked` become `NothingToRemove`, and `PasswordAlreadySet` of `AddPasswordAsync`
     stays `PasswordAlreadySet`. So two changes that arrive at the same moment, also the removal of the password
     and the disconnect, cannot leave an account without a way in.
+  - Each change passes the security stamp of the session to the port. A stamp that is outdated at the moment of
+    the change, as after a password reset, is the outcome `SessionOutdated`, and nothing is stored.
   - A change that is made is the outcome `Done` with the new security stamp of the account, which ended every
     session of the account. The HTTP layer issues the session of the caller again with that stamp. Every other
     outcome stored nothing. The use case sends no e-mail and queues none.

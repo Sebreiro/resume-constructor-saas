@@ -100,19 +100,19 @@ hosted services and of health checks.
   `AccountStore`. `AccountSignInStoreTests`, `AccountLinkStoreTests` and `LanguageConcurrentWriteTests` in the
   integration tests enforce this.
 - `AccountLoginStore` is the only class that finds an account by a link and that changes the ways into an
-  account that exists. It finds an account by
-  the provider name and the subject through the user manager's login lookup, and no member of it looks an account
-  up by an address. Every change of the ways into an account is one try that is repeated, a fixed number of
-  times: the account row is read first, then its links; the change is judged on what was read; and the user
-  manager stores it only on the version of the account row that was read. A try that another request beat stores
-  nothing, clears the context of the request and is made again, so the rule that an account keeps a way in is
-  judged again on the stored state. Two requests that remove the password and the link of one account at the
-  same moment therefore leave one of the two. The user manager's own add of a login does not renew the security
-  stamp, so the adapter stores the link and a new stamp in one transaction. A row that the database refuses,
-  because another request stored a link in between, is a beaten try too and ends as an answer of the port, not
-  as an error. Removing a link, adding a password and removing a password renew the stamp inside the user
-  manager's own write. `AccountLoginStoreTests` and `AccountPasswordStoreTests` in the integration tests enforce
-  this.
+  account that exists. It finds an account by the provider name and the subject through the user manager's login
+  lookup, and no member of it looks an account up by an address. Every change of the ways into an account is one
+  try that is repeated, a fixed number of times: the account row is read first, then its links; the change is
+  judged on what was read; the security stamp of the session that asks is compared with the one that was read;
+  and the user manager stores the change only on the version of the account row that was read, so a password
+  reset in between is never overtaken. A try that another request beat stores nothing, clears the context of the
+  request and is made again, so the rule that an account keeps a way in is judged again on the stored state. Two
+  requests that remove the password and the link of one account at the same moment therefore leave one of the
+  two. The user manager's own add of a login does not renew the security stamp, so the adapter stores the link
+  and a new stamp in one transaction. A row that the database refuses, because another request stored a link in
+  between, is a beaten try too and ends as an answer of the port, not as an error. Removing a link, adding a
+  password and removing a password renew the stamp inside the user manager's own write. `AccountLoginStoreTests`
+  and `AccountPasswordStoreTests` in the integration tests enforce this.
 - `AccountRestartStore` makes each of its two changes in one transaction, as a try that is repeated a fixed
   number of times. A try reads the account, judges it on what was read, and writes through the user manager on
   the version of the account row that was read. A try that another request beat, or whose row the database

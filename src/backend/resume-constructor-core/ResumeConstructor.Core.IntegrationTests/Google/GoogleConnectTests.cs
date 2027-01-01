@@ -865,6 +865,7 @@ public sealed class GoogleConnectTests
                 accountId: accountId,
                 provider: AccountLoginProviders.Google,
                 providerKey: subject,
+                securityStamp: await TestAccounts.SecurityStampOfAsync(factory: host, accountId: accountId),
                 cancellationToken: Token);
         linked.Outcome.ShouldBe(expected: LoginChangeOutcome.Done);
     }
@@ -877,10 +878,12 @@ public sealed class GoogleConnectTests
         LoginChangeResultDto added = await logins.AddPasswordAsync(
                 accountId: accountId,
                 password: TestAccounts.Password,
+                securityStamp: await TestAccounts.SecurityStampOfAsync(factory: host, accountId: accountId),
                 cancellationToken: Token);
         LoginChangeResultDto unlinked = await logins.RemoveLoginAsync(
                 accountId: accountId,
                 provider: AccountLoginProviders.Google,
+                securityStamp: added.SecurityStamp.ShouldNotBeNull(),
                 cancellationToken: Token);
         added.Outcome.ShouldBe(expected: LoginChangeOutcome.Done);
         unlinked.Outcome.ShouldBe(expected: LoginChangeOutcome.Done);

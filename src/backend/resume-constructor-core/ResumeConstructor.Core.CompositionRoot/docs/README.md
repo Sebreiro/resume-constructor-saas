@@ -198,8 +198,9 @@ Which class reads a section, and what it refuses when the host starts:
   starts. Nine tenths of `RateLimits:SignIn:Window` are longer than `Account:LockoutDuration`, so the sign-in limit
   holds a client address longer than an account stays locked.
 - `Session:StampCheckInterval` is the longest time a session of another browser still works after a password
-  reset. A shorter interval narrows that window and reads the account more often.
-  [Sessions](../../../docs/code-architecture.md#sessions) in the code architecture states the rules of a session.
+  reset. In that time it changes no way in. A shorter interval narrows that window and reads the account more
+  often. [Sessions](../../../docs/code-architecture.md#sessions) in the code architecture states the rules of a
+  session.
 - The mail worker runs a pass at once when a use case queued an e-mail, so `Mail:PollInterval` is only the
   fallback: the time after which a row that nobody announced, such as one whose retry is due, is found.
 - `MailCatcher:Folder` is resolved against the content root, as `Database:Path` is: from the project folder it is

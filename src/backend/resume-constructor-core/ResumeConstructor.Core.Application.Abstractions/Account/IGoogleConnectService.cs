@@ -33,15 +33,19 @@ public interface IGoogleConnectService
     /// Google account that another account is linked to ends as <see cref="GoogleConnectOutcome.GoogleInUse"/>.
     /// An account that got a Google link since the start ends as connected, without a stamp and without a
     /// change, when its link is to this same Google account, and as failed otherwise. An id without an account
-    /// ends as <see cref="GoogleConnectOutcome.AccountMissing"/>. Neither the address of the Google account nor
+    /// ends as <see cref="GoogleConnectOutcome.AccountMissing"/>. A session whose security stamp is outdated at
+    /// the moment the link would be stored, as after a password reset since the start, links nothing and ends
+    /// as <see cref="GoogleConnectOutcome.SessionOutdated"/>. Neither the address of the Google account nor
     /// what Google says about it changes an outcome.
     /// </summary>
     /// <param name="accountId">The id of the account of the session, which gets the link.</param>
+    /// <param name="securityStamp">The security stamp the session of the caller was made with.</param>
     /// <param name="completion">The code of the provider and the values the caller kept since the start.</param>
     /// <param name="cancellationToken">A token that cancels the call before the link is stored.</param>
     /// <returns>A task whose result says how the connect ended, with what belongs to that outcome.</returns>
     Task<GoogleConnectResultDto> ConnectAsync(
             Guid accountId,
+            string securityStamp,
             GoogleCompletionDto completion,
             CancellationToken cancellationToken);
 }

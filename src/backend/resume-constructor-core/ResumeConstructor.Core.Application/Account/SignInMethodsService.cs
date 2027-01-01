@@ -29,6 +29,10 @@ namespace ResumeConstructor.Core.Application.Account;
 /// too, so the removal of the password and the disconnect at the same moment leave one way in.
 /// </para>
 /// <para>
+/// The port also compares the security stamp of the session with the one of the account, right before it
+/// writes, so a session that a password reset ended changes nothing.
+/// </para>
+/// <para>
 /// The use cases sign nobody in, send no e-mail and write no log line, so no id and no password reach a log.
 /// </para>
 /// </summary>
@@ -55,6 +59,7 @@ internal sealed class SignInMethodsService : ISignInMethodsService
     /// <inheritdoc />
     public async Task<WayInChangeResultDto> SetPasswordAsync(
             Guid accountId,
+            string securityStamp,
             string newPassword,
             CancellationToken cancellationToken)
     {
@@ -85,12 +90,16 @@ internal sealed class SignInMethodsService : ISignInMethodsService
         LoginChangeResultDto change = await _loginStore.AddPasswordAsync(
                 accountId: accountId,
                 password: newPassword,
+                securityStamp: securityStamp,
                 cancellationToken: cancellationToken);
         return ResultOf(change: change);
     }
 
     /// <inheritdoc />
-    public async Task<WayInChangeResultDto> RemovePasswordAsync(Guid accountId, CancellationToken cancellationToken)
+    public async Task<WayInChangeResultDto> RemovePasswordAsync(
+            Guid accountId,
+            string securityStamp,
+            CancellationToken cancellationToken)
     {
         SignInMethodsDto? methods = await ReadAsync(accountId: accountId, cancellationToken: cancellationToken);
         if (methods is null)
@@ -110,12 +119,16 @@ internal sealed class SignInMethodsService : ISignInMethodsService
 
         LoginChangeResultDto change = await _loginStore.RemovePasswordAsync(
                 accountId: accountId,
+                securityStamp: securityStamp,
                 cancellationToken: cancellationToken);
         return ResultOf(change: change);
     }
 
     /// <inheritdoc />
-    public async Task<WayInChangeResultDto> DisconnectGoogleAsync(Guid accountId, CancellationToken cancellationToken)
+    public async Task<WayInChangeResultDto> DisconnectGoogleAsync(
+            Guid accountId,
+            string securityStamp,
+            CancellationToken cancellationToken)
     {
         SignInMethodsDto? methods = await ReadAsync(accountId: accountId, cancellationToken: cancellationToken);
         if (methods is null)
@@ -136,6 +149,7 @@ internal sealed class SignInMethodsService : ISignInMethodsService
         LoginChangeResultDto change = await _loginStore.RemoveLoginAsync(
                 accountId: accountId,
                 provider: AccountLoginProviders.Google,
+                securityStamp: securityStamp,
                 cancellationToken: cancellationToken);
         return ResultOf(change: change);
     }
@@ -166,6 +180,7 @@ internal sealed class SignInMethodsService : ISignInMethodsService
             LoginChangeOutcome.PasswordNotSet => WayInChangeOutcome.NothingToRemove,
             LoginChangeOutcome.NotLinked => WayInChangeOutcome.NothingToRemove,
             LoginChangeOutcome.WouldLeaveNoWayIn => WayInChangeOutcome.LastWayIn,
+            LoginChangeOutcome.SessionOutdated => WayInChangeOutcome.SessionOutdated,
             _ => WayInChangeOutcome.AccountMissing,
         };
     }

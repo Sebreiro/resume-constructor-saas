@@ -64,14 +64,15 @@ internal static class GoogleCallbackEndpoint
     /// </para>
     /// <para>
     /// A connect: every answer is a redirect to the account page with one result, and never to another page.
-    /// This holds from the moment the flow cookie is read, so also for another state value. The session of
-    /// this browser must be the account the flow cookie names; without a session, and with the session of
-    /// another account, the connect ends as failed before the provider is called, so the code is not redeemed
-    /// and nothing is linked. Otherwise the use case redeems the code and links the Google account to the
-    /// account of the session. A link that is stored gives the account a new security stamp, and the session
-    /// cookie is issued again with it; the result is <see cref="GoogleResultCodes.Connected"/>. A Google
-    /// account that another account holds ends as <see cref="GoogleResultCodes.GoogleInUse"/>. A connect
-    /// never sets the cookie of a pending sign-up and never signs another account in.
+    /// This holds from the moment the flow cookie is read, so also for another state value. The session of this
+    /// browser must be the account the flow cookie names; without a session, and with the session of another
+    /// account, the connect ends as failed before the provider is called, so the code is not redeemed and
+    /// nothing is linked. Otherwise the use case redeems the code and links the Google account to the account
+    /// of the session. A link that is stored gives the account a new security stamp, and the session cookie is
+    /// issued again with it; the result is <see cref="GoogleResultCodes.Connected"/>. A Google account that
+    /// another account holds ends as <see cref="GoogleResultCodes.GoogleInUse"/>. A session that ended since
+    /// the start, as by a password reset, links nothing and ends as failed. A connect never sets the cookie of
+    /// a pending sign-up and never signs another account in.
     /// </para>
     /// </summary>
     /// <param name="googleSignInService">The application service that finishes a sign-in.</param>
@@ -214,8 +215,10 @@ internal static class GoogleCallbackEndpoint
     /// Finishes a connect and tells its result, one of <see cref="GoogleResultCodes"/>. The account is the one
     /// of the session of this browser, and only when the flow cookie names the same account: without a session,
     /// and with the session of another account, the result is failed and the use case is not called, so the
-    /// provider is not asked and the code is not redeemed. A link that is stored now comes with the new
-    /// security stamp of the account, and the session cookie is issued again with it.
+    /// provider is not asked and the code is not redeemed. A session whose security stamp is outdated at the
+    /// moment the link would be stored links nothing, and the result is failed without a new cookie. A link
+    /// that is stored now comes with the new security stamp of the account, and the session cookie is issued
+    /// again with it.
     /// </summary>
     private static async Task<string> ConnectAsync(
             GoogleFlowState flow,
@@ -225,7 +228,10 @@ internal static class GoogleCallbackEndpoint
             HttpContext httpContext,
             CancellationToken cancellationToken)
     {
-        if (!SessionAuthentication.TryGetAccountId(principal: httpContext.User, accountId: out Guid accountId)
+        if (!SessionAuthentication.TryGetSession(
+                principal: httpContext.User,
+                accountId: out Guid accountId,
+                securityStamp: out string securityStamp)
                 || flow.AccountId != accountId)
         {
             return GoogleResultCodes.Failed;
@@ -233,6 +239,7 @@ internal static class GoogleCallbackEndpoint
 
         GoogleConnectResultDto result = await googleConnectService.ConnectAsync(
                 accountId: accountId,
+                securityStamp: securityStamp,
                 completion: completion,
                 cancellationToken: cancellationToken);
         if (result is { Outcome: GoogleConnectOutcome.Connected, SecurityStamp: string stamp })

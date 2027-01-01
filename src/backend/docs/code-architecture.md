@@ -300,13 +300,12 @@ records the decision.
 
 ## Sessions
 
-A signed-in browser holds one cookie, and the service keeps no list of sessions. `SessionTests`, `LanguageTests`,
-`SignInTests` and `ResetPasswordTests` in `IntegrationTests/Account/`, `SessionLifetimeTests`,
-`SessionStampTests` and `WayInStampTests` in `IntegrationTests/Session/` and `SessionStartupTests` in
-`IntegrationTests/Hosting/`
-enforce the rules below, unless a rule says that it is a review item.
-[0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records why the session
-is built this way.
+A signed-in browser holds one cookie, and the service keeps no list of sessions. `SessionTests`,
+`LanguageTests`, `SignInTests` and `ResetPasswordTests` in `IntegrationTests/Account/`, `SessionLifetimeTests`,
+`SessionStampTests`, `WayInStampTests` and `OutdatedSessionTests` in `IntegrationTests/Session/` and
+`SessionStartupTests` in `IntegrationTests/Hosting/` enforce the rules below, unless a rule says that it is a
+review item. [0005 Accounts on Identity inside DAL](decisions/0005-accounts-on-identity-inside-dal.md) records
+why the session is built this way.
 
 - The session is one cookie, `rc_session`: `HttpOnly`, `SameSite=Lax`, the path `/`, and an expiry, so it
   outlives the browser session. The section `Session` of the settings gives its lifetime
@@ -358,7 +357,20 @@ is built this way.
   with the code `NotSignedIn`, and the answer deletes the cookie. `SessionStampTests` prove the check, and
   `ResetPasswordTests` prove it after a reset through the route, on a test clock.
 - The stamp check leaves a window: between a password reset and the next check, at most one interval, a session
-  of another browser still works. A shorter interval narrows the window and reads the account more often.
+  of another browser still works. A shorter interval narrows the window and reads the account more often. In
+  that window the session reads, and it changes the language, but it changes no way in, as the next rule says.
+- A session that has ended changes no way in, also before its next stamp check. Adding or removing a password,
+  and storing or removing a link to a Google account, is asked for with the security stamp of the session, and
+  the data access layer compares it with the stored stamp in the try that makes the change, right before the
+  write. The write holds only for the version of the account row that was read, so a password reset that commits
+  in between makes the try repeat and then fail the comparison. Nothing is stored, and the answer is the one of
+  a session whose account is gone: `401` with the code `NotSignedIn` and the end of the session, and the result
+  `failed` with no new cookie at the callback of a connect. The start of a connect compares the stamp too. So
+  whoever holds a session that a reset should have ended cannot turn it into a lasting way into the account. A
+  change that the ways in themselves refuse, such as the removal of the last one, is answered with that refusal,
+  whatever the stamp. `OutdatedSessionTests` prove it with two browsers and a reset between them. A new route
+  that changes a way in reads the stamp with `SessionAuthentication.TryGetSession` and passes it on. A review
+  item.
 - A change of a way in renews the security stamp. A way in is a password or a link to a Google account, and
   adding or removing one gives the account a new stamp, which outdates every session of the account. The route
   that made the change issues the cookie of this browser again, with the new stamp, through `WayInAnswers`, so

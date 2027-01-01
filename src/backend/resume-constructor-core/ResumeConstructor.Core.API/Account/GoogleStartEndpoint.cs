@@ -82,9 +82,10 @@ internal static class GoogleStartEndpoint
     /// A start with the purpose of a connect is judged before the provider is asked. Without a session the
     /// answer is 401 with the code <see cref="ProblemCode.NotSignedIn"/>. An account that has a Google link
     /// answers 409 with the code <see cref="ProblemCode.GoogleAlreadyConnected"/>. A session whose account is
-    /// gone is ended and answers 401. None of these sets a flow cookie. Otherwise the flow cookie holds the
-    /// purpose and the id of the account of the session, which the callback compares with its own session, and
-    /// no return path, whatever the body holds: a connect ends on the account page.
+    /// gone, or whose security stamp is outdated, as after a password reset, is ended and answers 401. None of
+    /// these sets a flow cookie. Otherwise the flow cookie holds the purpose and the id of the account of the
+    /// session, which the callback compares with its own session, and no return path, whatever the body holds:
+    /// a connect ends on the account page.
     /// </para>
     /// <para>
     /// When the identity provider cannot be reached the answer is <see cref="ProblemResults.Unavailable"/>, 503
@@ -96,6 +97,7 @@ internal static class GoogleStartEndpoint
     /// <param name="request">The body of the request.</param>
     /// <param name="googleSignInService">The application service that starts a trip to the provider.</param>
     /// <param name="googleConnectService">The application service that tells whether an account may connect.</param>
+    /// <param name="sessionService">The application service that tells whether a session is current.</param>
     /// <param name="cookies">The helper that writes the flow cookie.</param>
     /// <param name="options">The settings that hold the public address of the app.</param>
     /// <param name="authenticationService">The service that signs a request out of a scheme.</param>
@@ -106,6 +108,7 @@ internal static class GoogleStartEndpoint
             GoogleStartRequestDto request,
             IGoogleSignInService googleSignInService,
             IGoogleConnectService googleConnectService,
+            ISessionService sessionService,
             GoogleCookies cookies,
             IOptions<GoogleFlowOptions> options,
             IAuthenticationService authenticationService,
@@ -115,7 +118,10 @@ internal static class GoogleStartEndpoint
         Guid? connectingAccountId = null;
         if (request.Purpose == GooglePurpose.Connect)
         {
-            if (!SessionAuthentication.TryGetAccountId(principal: httpContext.User, accountId: out Guid accountId))
+            if (!SessionAuthentication.TryGetSession(
+                    principal: httpContext.User,
+                    accountId: out Guid accountId,
+                    securityStamp: out string securityStamp))
             {
                 return ProblemResults.Problem(
                         statusCode: StatusCodes.Status401Unauthorized,
@@ -124,7 +130,9 @@ internal static class GoogleStartEndpoint
 
             ProblemHttpResult? refusal = await RefusalOfAConnectAsync(
                     accountId: accountId,
+                    securityStamp: securityStamp,
                     googleConnectService: googleConnectService,
+                    sessionService: sessionService,
                     authenticationService: authenticationService,
                     httpContext: httpContext,
                     cancellationToken: cancellationToken);
@@ -169,15 +177,28 @@ internal static class GoogleStartEndpoint
 
     /// <summary>
     /// Tells why an account may not start a connect, or nothing when it may: 409 for an account that has a
-    /// Google link, and the end of the session with 401 for a session whose account is gone.
+    /// Google link, and the end of the session with 401 for a session whose security stamp is outdated or whose
+    /// account is gone.
     /// </summary>
     private static async Task<ProblemHttpResult?> RefusalOfAConnectAsync(
             Guid accountId,
+            string securityStamp,
             IGoogleConnectService googleConnectService,
+            ISessionService sessionService,
             IAuthenticationService authenticationService,
             HttpContext httpContext,
             CancellationToken cancellationToken)
     {
+        if (!await sessionService.IsStampCurrentAsync(
+                accountId: accountId,
+                securityStamp: securityStamp,
+                cancellationToken: cancellationToken))
+        {
+            return await WayInAnswers.EndTheSessionAsync(
+                    authenticationService: authenticationService,
+                    httpContext: httpContext);
+        }
+
         GoogleConnectOutcome outcome = await googleConnectService.CheckAsync(
                 accountId: accountId,
                 cancellationToken: cancellationToken);

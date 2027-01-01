@@ -50,14 +50,18 @@ internal sealed class GoogleConnectService : IGoogleConnectService
     /// person, and a subject the store cannot hold, end as failed, and nothing is stored. Then the login port
     /// is asked to link the account to the subject, and its outcome is mapped: a stored link is connected with
     /// the new stamp, a subject that another account holds is in use, and an account that has a link already is
-    /// connected without a change when that link is to this subject and failed otherwise.
+    /// connected without a change when that link is to this subject and failed otherwise. The port compares the
+    /// security stamp of the session right before it stores the link, so a password reset during the trip or
+    /// during the redemption ends the connect as an outdated session.
     /// </summary>
     /// <param name="accountId">The id of the account of the session, which gets the link.</param>
+    /// <param name="securityStamp">The security stamp the session of the caller was made with.</param>
     /// <param name="completion">The code of the provider and the values the caller kept since the start.</param>
     /// <param name="cancellationToken">A token that cancels the call before the link is stored.</param>
     /// <returns>A task whose result says how the connect ended, with what belongs to that outcome.</returns>
     public async Task<GoogleConnectResultDto> ConnectAsync(
             Guid accountId,
+            string securityStamp,
             GoogleCompletionDto completion,
             CancellationToken cancellationToken)
     {
@@ -77,6 +81,7 @@ internal sealed class GoogleConnectService : IGoogleConnectService
                 accountId: accountId,
                 provider: AccountLoginProviders.Google,
                 providerKey: subject,
+                securityStamp: securityStamp,
                 cancellationToken: cancellationToken);
         if (change is { Outcome: LoginChangeOutcome.Done, SecurityStamp: string stamp })
         {
@@ -87,6 +92,7 @@ internal sealed class GoogleConnectService : IGoogleConnectService
         {
             LoginChangeOutcome.KeyInUse => Ended(outcome: GoogleConnectOutcome.GoogleInUse),
             LoginChangeOutcome.AccountMissing => Ended(outcome: GoogleConnectOutcome.AccountMissing),
+            LoginChangeOutcome.SessionOutdated => Ended(outcome: GoogleConnectOutcome.SessionOutdated),
             LoginChangeOutcome.AlreadyLinked => await EndedWithALinkAsync(
                     accountId: accountId,
                     subject: subject,

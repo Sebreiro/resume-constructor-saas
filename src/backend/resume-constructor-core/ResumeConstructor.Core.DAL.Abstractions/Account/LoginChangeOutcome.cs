@@ -34,4 +34,10 @@ public enum LoginChangeOutcome
     /// The removal would have left the account without a password and without a link, so nothing was removed.
     /// </summary>
     WouldLeaveNoWayIn = 8,
+
+    /// <summary>
+    /// The security stamp of the caller is not the one the account has now, so the session that asked has ended
+    /// and nothing was stored.
+    /// </summary>
+    SessionOutdated = 9,
 }

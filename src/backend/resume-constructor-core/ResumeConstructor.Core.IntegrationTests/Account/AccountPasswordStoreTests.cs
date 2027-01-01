@@ -119,11 +119,13 @@ public sealed class AccountPasswordStoreTests
                 actual: () => store.AddPasswordAsync(
                         accountId: accountId,
                         password: string.Empty,
+                        securityStamp: before.SecurityStamp.ShouldNotBeNull(),
                         cancellationToken: Token));
         StoredAccount afterRefusal = await ReadAccountAsync(factory: factory, accountId: accountId);
         LoginChangeResultDto next = await store.AddPasswordAsync(
                 accountId: accountId,
                 password: NewPassword,
+                securityStamp: before.SecurityStamp.ShouldNotBeNull(),
                 cancellationToken: Token);
 
         exception.Message.ShouldBe(
@@ -211,6 +213,60 @@ public sealed class AccountPasswordStoreTests
     }
 
     /// <summary>
+    /// A change that is asked for with an outdated security stamp is answered "session outdated", with no
+    /// stamp, and stores nothing: the hash, the link and the stamp of the account stay. This holds for a stamp
+    /// that was outdated before the call, and for one that is renewed after the call has read the account and
+    /// compared it, just before the change is stored.
+    /// </summary>
+    /// <param name="change">The change that is asked for.</param>
+    /// <param name="renewedWhileItRuns">Whether the stamp is renewed during the call, and not before it.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData(AddsThePassword, false)]
+    [InlineData(AddsThePassword, true)]
+    [InlineData(RemovesThePassword, false)]
+    [InlineData(RemovesThePassword, true)]
+    [InlineData(RemovesTheLink, false)]
+    [InlineData(RemovesTheLink, true)]
+    public async Task ChangeAWayIn_OutdatedStamp_AnswersSessionOutdatedAndStoresNothing(
+            string change,
+            bool renewedWhileItRuns)
+    {
+        var seam = new StoreSeam();
+        await using ResumeApiFactory factory = CreateFactory(seam: seam);
+        bool withPassword = !string.Equals(a: change, b: AddsThePassword, comparisonType: StringComparison.Ordinal);
+        Guid accountId = await AddAccountAsync(factory: factory, email: Email, withPassword: withPassword);
+        await AddLinkAsync(factory: factory, accountId: accountId);
+        StoredAccount before = await ReadAccountAsync(factory: factory, accountId: accountId);
+        string stamp = before.SecurityStamp.ShouldNotBeNull();
+        if (renewedWhileItRuns)
+        {
+            seam.BeforeStore = () =>
+            {
+                seam.BeforeStore = null;
+                return RenewTheStampAsync(factory: factory, accountId: accountId);
+            };
+        }
+        else
+        {
+            await RenewTheStampAsync(factory: factory, accountId: accountId);
+        }
+
+        LoginChangeResultDto result = await ChangeAsync(
+                factory: factory,
+                accountId: accountId,
+                change: change,
+                stamp: stamp);
+        StoredAccount after = await ReadAccountAsync(factory: factory, accountId: accountId);
+
+        result.Outcome.ShouldBe(expected: LoginChangeOutcome.SessionOutdated);
+        result.SecurityStamp.ShouldBeNull();
+        after.PasswordHash.ShouldBe(expected: before.PasswordHash);
+        after.SecurityStamp.ShouldNotBe(expected: stamp, comparer: StringComparer.Ordinal);
+        (await ReadLinksAsync(factory: factory)).ShouldHaveSingleItem().UserId.ShouldBe(expected: accountId);
+    }
+
+    /// <summary>
     /// The password and the link of one account, removed at the same moment by two requests, leave one way in:
     /// one removal is done, the other is answered "would leave no way in", and none throws. It is repeated for
     /// several accounts, and each account has exactly one of the two ways in afterwards, with the security stamp
@@ -262,6 +318,9 @@ public sealed class AccountPasswordStoreTests
     private const string Provider = AccountLoginProviders.Google;
     private const string OtherProvider = "ProviderOfTheTest";
     private const string Subject = "subject-of-the-test";
+    private const string AddsThePassword = "adds the password";
+    private const string RemovesThePassword = "removes the password";
+    private const string RemovesTheLink = "removes the link";
     private const int AccountsOfTheRace = 5;
     private const int Pair = 2;
 
@@ -333,31 +392,77 @@ public sealed class AccountPasswordStoreTests
         return await change(scope.ServiceProvider.GetRequiredService<IAccountLoginStore>());
     }
 
-    private static async Task<LoginChangeResultDto> AddPasswordAsync(ResumeApiFactory factory, Guid accountId)
+    private static async Task<LoginChangeResultDto> AddPasswordAsync(
+            ResumeApiFactory factory,
+            Guid accountId,
+            string? securityStamp = null)
     {
+        string stamp = securityStamp
+                ?? await TestAccounts.SecurityStampOfAsync(factory: factory, accountId: accountId);
         return await ChangeAsync(
                 factory: factory,
                 change: store => store.AddPasswordAsync(
                         accountId: accountId,
                         password: NewPassword,
+                        securityStamp: stamp,
                         cancellationToken: Token));
     }
 
-    private static async Task<LoginChangeResultDto> RemovePasswordAsync(ResumeApiFactory factory, Guid accountId)
+    private static async Task<LoginChangeResultDto> RemovePasswordAsync(
+            ResumeApiFactory factory,
+            Guid accountId,
+            string? securityStamp = null)
     {
+        string stamp = securityStamp
+                ?? await TestAccounts.SecurityStampOfAsync(factory: factory, accountId: accountId);
         return await ChangeAsync(
                 factory: factory,
-                change: store => store.RemovePasswordAsync(accountId: accountId, cancellationToken: Token));
+                change: store => store.RemovePasswordAsync(
+                        accountId: accountId,
+                        securityStamp: stamp,
+                        cancellationToken: Token));
     }
 
-    private static async Task<LoginChangeResultDto> RemoveLoginAsync(ResumeApiFactory factory, Guid accountId)
+    private static async Task<LoginChangeResultDto> RemoveLoginAsync(
+            ResumeApiFactory factory,
+            Guid accountId,
+            string? securityStamp = null)
     {
+        string stamp = securityStamp
+                ?? await TestAccounts.SecurityStampOfAsync(factory: factory, accountId: accountId);
         return await ChangeAsync(
                 factory: factory,
                 change: store => store.RemoveLoginAsync(
                         accountId: accountId,
                         provider: Provider,
+                        securityStamp: stamp,
                         cancellationToken: Token));
+    }
+
+    private static async Task<LoginChangeResultDto> ChangeAsync(
+            ResumeApiFactory factory,
+            Guid accountId,
+            string change,
+            string stamp)
+    {
+        return change switch
+        {
+            AddsThePassword => await AddPasswordAsync(factory: factory, accountId: accountId, securityStamp: stamp),
+            RemovesThePassword => await RemovePasswordAsync(
+                    factory: factory,
+                    accountId: accountId,
+                    securityStamp: stamp),
+            _ => await RemoveLoginAsync(factory: factory, accountId: accountId, securityStamp: stamp),
+        };
+    }
+
+    private static async Task RenewTheStampAsync(ResumeApiFactory factory, Guid accountId)
+    {
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        UserManager<StoredAccount> accounts = scope.ServiceProvider.GetRequiredService<UserManager<StoredAccount>>();
+        StoredAccount? account = await accounts.FindByIdAsync(userId: accountId.ToString());
+        IdentityResult renewed = await accounts.UpdateSecurityStampAsync(user: account.ShouldNotBeNull());
+        renewed.Succeeded.ShouldBeTrue();
     }
 
     private static async Task<PasswordCheckResultDto> CheckAsync(ResumeApiFactory factory, string password)

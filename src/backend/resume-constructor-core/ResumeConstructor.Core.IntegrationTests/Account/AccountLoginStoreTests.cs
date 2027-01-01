@@ -314,6 +314,31 @@ public sealed class AccountLoginStoreTests
     }
 
     /// <summary>
+    /// A password reset that commits after the call has read the account, and before it writes, wins: the call
+    /// is answered "session outdated", with no stamp, and stores no link. The reset is made at the moment the
+    /// call starts its write, so the stamp was still the one of the account when the call compared it first.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task AddLoginAsync_ResetAfterTheAccountWasRead_AnswersSessionOutdated()
+    {
+        var seam = new WriteSeam();
+        await using ResumeApiFactory factory = CreateFactory(seam: seam);
+        Guid accountId = await AddAccountAsync(factory: factory, email: Email, withPassword: true);
+        seam.BeforeWrite = () =>
+        {
+            seam.BeforeWrite = null;
+            return ResetPasswordAsync(factory: factory, accountId: accountId);
+        };
+
+        LoginChangeResultDto result = await AddLoginAsync(factory: factory, accountId: accountId, subject: Subject);
+
+        result.Outcome.ShouldBe(expected: LoginChangeOutcome.SessionOutdated);
+        result.SecurityStamp.ShouldBeNull();
+        (await ReadLinksAsync(factory: factory)).ShouldBeEmpty();
+    }
+
+    /// <summary>
     /// The link of an account that has a password is removed: the row is gone, the answer is done with a stamp
     /// that differs from the old one and equals the stored one, and the password of the account stays.
     /// </summary>
@@ -391,6 +416,7 @@ public sealed class AccountLoginStoreTests
     private const string OtherProvider = "ProviderOfTheTest";
     private const string Subject = "subject-of-the-test-1";
     private const string OtherSubject = "subject-of-the-test-2";
+    private const string NewPassword = "New-Password-No-003";
     private const int Pair = 2;
 
     private static readonly TimeSpan _gateTimeout = TimeSpan.FromSeconds(seconds: 10);
@@ -462,25 +488,49 @@ public sealed class AccountLoginStoreTests
     private static async Task<LoginChangeResultDto> AddLoginAsync(
             ResumeApiFactory factory,
             Guid accountId,
-            string subject)
+            string subject,
+            string? securityStamp = null)
     {
+        string stamp = securityStamp
+                ?? await TestAccounts.SecurityStampOfAsync(factory: factory, accountId: accountId);
         return await AskAsync(
                 factory: factory,
                 question: store => store.AddLoginAsync(
                         accountId: accountId,
                         provider: Provider,
                         providerKey: subject,
+                        securityStamp: stamp,
                         cancellationToken: Token));
     }
 
-    private static async Task<LoginChangeResultDto> RemoveLoginAsync(ResumeApiFactory factory, Guid accountId)
+    private static async Task<LoginChangeResultDto> RemoveLoginAsync(
+            ResumeApiFactory factory,
+            Guid accountId,
+            string? securityStamp = null)
     {
+        string stamp = securityStamp
+                ?? await TestAccounts.SecurityStampOfAsync(factory: factory, accountId: accountId);
         return await AskAsync(
                 factory: factory,
                 question: store => store.RemoveLoginAsync(
                         accountId: accountId,
                         provider: Provider,
+                        securityStamp: stamp,
                         cancellationToken: Token));
+    }
+
+    private static async Task ResetPasswordAsync(ResumeApiFactory factory, Guid accountId)
+    {
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        IAccountStore accounts = scope.ServiceProvider.GetRequiredService<IAccountStore>();
+        IAccountLinkStore links = scope.ServiceProvider.GetRequiredService<IAccountLinkStore>();
+        string? token = await accounts.CreatePasswordResetTokenAsync(accountId: accountId, cancellationToken: Token);
+        LinkOutcome outcome = await links.ResetPasswordAsync(
+                accountId: accountId,
+                token: token.ShouldNotBeNull(),
+                newPassword: NewPassword,
+                cancellationToken: Token);
+        outcome.ShouldBe(expected: LinkOutcome.Done);
     }
 
     private static async Task<StoredAccount> ReadAccountAsync(ResumeApiFactory factory, Guid accountId)
