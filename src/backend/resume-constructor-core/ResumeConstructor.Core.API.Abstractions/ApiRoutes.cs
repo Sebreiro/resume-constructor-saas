@@ -132,6 +132,15 @@ public static class ApiRoutes
     /// <summary>The route of the endpoint that puts the jobs into another order.</summary>
     public const string LibraryJobsOrder = "/api/library/jobs/order";
 
+    /// <summary>The route of the endpoint that adds a role at the end of the roles of a job.</summary>
+    public const string LibraryJobRoles = "/api/library/jobs/{jobId:guid}/roles";
+
+    /// <summary>The route of the endpoint that puts the roles of a job into another order.</summary>
+    public const string LibraryJobRolesOrder = "/api/library/jobs/{jobId:guid}/roles/order";
+
+    /// <summary>The route of the endpoints that edit and delete one role.</summary>
+    public const string LibraryRole = "/api/library/roles/{roleId:guid}";
+
     /// <summary>The route of the endpoint that adds a bullet at the end of the bullets of a role.</summary>
     public const string LibraryRoleBullets = "/api/library/roles/{roleId:guid}/bullets";
 

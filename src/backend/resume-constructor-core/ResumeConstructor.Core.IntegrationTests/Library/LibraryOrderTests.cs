@@ -27,6 +27,7 @@ public sealed class LibraryOrderTests
     [Theory]
     [InlineData(Contacts)]
     [InlineData(Jobs)]
+    [InlineData(Roles)]
     [InlineData(Bullets)]
     public async Task PutOrder_NewOrder_Answers204AndMovesTheItemsOnly(string list)
     {
@@ -54,6 +55,7 @@ public sealed class LibraryOrderTests
     [Theory]
     [InlineData(Contacts)]
     [InlineData(Jobs)]
+    [InlineData(Roles)]
     [InlineData(Bullets)]
     public async Task PutOrder_TheSameOrder_Answers204AndWritesNoChangeSet(string list)
     {
@@ -80,6 +82,7 @@ public sealed class LibraryOrderTests
     [Theory]
     [InlineData(Contacts)]
     [InlineData(Jobs)]
+    [InlineData(Roles)]
     [InlineData(Bullets)]
     public async Task PutOrder_OneLeftOut_Answers409AndMovesNothing(string list)
     {
@@ -105,6 +108,7 @@ public sealed class LibraryOrderTests
     [Theory]
     [InlineData(Contacts)]
     [InlineData(Jobs)]
+    [InlineData(Roles)]
     [InlineData(Bullets)]
     public async Task PutOrder_IdThatIsNotInTheList_Answers404AndMovesNothing(string list)
     {
@@ -150,6 +154,7 @@ public sealed class LibraryOrderTests
     [Theory]
     [InlineData(Contacts)]
     [InlineData(Jobs)]
+    [InlineData(Roles)]
     [InlineData(Bullets)]
     public async Task PutOrder_IdsThatAreNoOrder_Answers400WithTheField(string list)
     {
@@ -184,6 +189,7 @@ public sealed class LibraryOrderTests
     [Theory]
     [InlineData(Contacts)]
     [InlineData(Jobs)]
+    [InlineData(Roles)]
     [InlineData(Bullets)]
     public async Task PutOrder_BodyDoesNotBind_Answers400WithoutACode(string list)
     {
@@ -206,6 +212,7 @@ public sealed class LibraryOrderTests
 
     private const string Contacts = "contacts";
     private const string Jobs = "jobs";
+    private const string Roles = "roles";
     private const string Bullets = "bullets";
     private const string Email = "ada.lovelace@example.test";
     private const string OtherEmail = "grace.hopper@example.test";
@@ -239,6 +246,7 @@ public sealed class LibraryOrderTests
         {
             Contacts => ApiRoutes.LibraryContacts,
             Jobs => ApiRoutes.LibraryJobs,
+            Roles => LibraryCalls.RolesOf(jobId: filled.JobIds[0]),
             Bullets => LibraryCalls.BulletsOf(roleId: filled.RoleIds[0]),
             _ => throw new ArgumentOutOfRangeException(paramName: nameof(list)),
         };
@@ -250,17 +258,23 @@ public sealed class LibraryOrderTests
         {
             Contacts => filled.ContactIds,
             Jobs => filled.JobIds,
+            Roles => [.. filled.RoleIds.Take(count: 2)],
             Bullets => filled.BulletIds,
             _ => throw new ArgumentOutOfRangeException(paramName: nameof(list)),
         };
     }
 
     /// <summary>
-    /// Gives items of the same library that do not stand in a list: for the bullets one of the same kind under another
-    /// parent, and for every list one of another kind.
+    /// Gives items of the same library that do not stand in a list: for the roles and the bullets one of the same kind
+    /// under another parent, and for every list one of another kind.
     /// </summary>
     private static async Task<Guid[]> IdsOfOtherListsAsync(HttpClient client, LibraryFiller.Filled filled, string list)
     {
+        if (string.Equals(a: list, b: Roles, comparisonType: StringComparison.Ordinal))
+        {
+            return [filled.RoleIds[2], filled.BulletIds[0]];
+        }
+
         if (!string.Equals(a: list, b: Bullets, comparisonType: StringComparison.Ordinal))
         {
             return [filled.RoleIds[0]];
@@ -284,6 +298,7 @@ public sealed class LibraryOrderTests
                     libraryId: libraryId,
                     company: "Third Ltd",
                     role: LibraryCalls.RoleBody(title: "Engineer", start: "2022")),
+            Roles => LibraryCalls.RoleBody(title: "Architect", start: "2022"),
             Bullets => LibraryCalls.AddBulletBody(runs: LibraryCalls.Run(text: "Added it")),
             _ => throw new ArgumentOutOfRangeException(paramName: nameof(list)),
         };
@@ -304,7 +319,8 @@ public sealed class LibraryOrderTests
         LibraryAnswer library = await LibraryCalls.GetLibraryAsync(client: client);
         JsonNode? items = list switch
         {
-            Bullets => library.Body[Jobs]?[0]?["roles"]?[0]?[Bullets],
+            Roles => library.Body[Jobs]?[0]?[Roles],
+            Bullets => library.Body[Jobs]?[0]?[Roles]?[0]?[Bullets],
             _ => library.Body[list],
         };
         return

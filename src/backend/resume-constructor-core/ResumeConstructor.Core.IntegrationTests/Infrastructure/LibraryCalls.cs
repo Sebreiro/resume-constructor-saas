@@ -145,6 +145,16 @@ internal static class LibraryCalls
         return body;
     }
 
+    /// <summary>Makes the body of an edit of a role.</summary>
+    /// <param name="version">The version the user saw.</param>
+    /// <param name="role">The values, such as those of <see cref="RoleBody"/>. The version is added to them.</param>
+    /// <returns>The body.</returns>
+    internal static JsonObject EditRoleBody(int version, JsonObject role)
+    {
+        role["version"] = version;
+        return role;
+    }
+
     /// <summary>Makes the body of an edit of a job. A value that is nothing is left out.</summary>
     /// <param name="version">The version the user saw.</param>
     /// <param name="company">The name of the company.</param>
