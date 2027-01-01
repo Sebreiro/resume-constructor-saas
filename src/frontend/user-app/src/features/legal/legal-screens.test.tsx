@@ -53,9 +53,14 @@ const libraryFacts = [
     es: "tu nombre, tu ubicación, tus contactos y tu historial laboral",
   },
   {
-    fact: "earlier wordings and deleted items stay stored until the account is deleted",
-    en: "Earlier wordings and deleted items stay stored as the history of your changes until your account is deleted",
-    es: "Los textos anteriores y los elementos eliminados se conservan como historial de tus cambios hasta que se elimine tu cuenta",
+    fact: "earlier wordings and deleted items stay stored",
+    en: "Earlier wordings and deleted items stay stored",
+    es: "Los textos anteriores y los elementos eliminados se conservan",
+  },
+  {
+    fact: "the history of the changes is kept until the account is deleted",
+    en: "as the history of your changes until your account is deleted",
+    es: "como historial de tus cambios hasta que se elimine tu cuenta",
   },
   {
     fact: "the product keeps the library to build resumes from it",
