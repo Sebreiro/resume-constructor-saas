@@ -9,7 +9,7 @@ A SaaS for building resumes: a .NET 10 backend and a React single-page app, in o
 | Path | What it holds |
 |------|---------------|
 | `src/backend/` | The backend: the .NET solution in `resume-constructor-core/`, its code rules and its docs. Its one host serves the API under `/api/` and keeps its data in a SQLite file |
-| `src/frontend/` | The frontend: the browser app in `user-app/`, its checks and its docs. Its dev server gives the one address the product is opened at, and forwards `/api/` to the backend |
+| `src/frontend/` | The frontend: the browser app in `user-app/`, its checks and its docs. Its dev server gives the one address the product is opened at, and forwards `/api/` and the page of the local Google stand-in to the backend |
 | `docs/` | Repository-wide docs: architecture and decisions in `architecture/`, working rules in `workflow/` |
 | `.github/` | The CI workflows and the local actions they share |
 | `tools/node-setup/` | Scripts that give GSD a local Node after cloning |
@@ -97,7 +97,7 @@ The account pages of the local run, each under `http://localhost:5173`:
 | `/sign-in` | Signs in; an address that is not verified yet can ask for the e-mail again here |
 | `/forgot-password` | Asks for the e-mail with the link that sets a new password |
 | `/reset-password` | Opened by the link of that e-mail; sets the new password |
-| `/account` | The page of the signed-in user; a visitor is sent to `/sign-in` |
+| `/account` | The page of the signed-in user, who adds and removes the ways to sign in here, a password and Google; a visitor is sent to `/sign-in` |
 | `/terms`, `/privacy` | The two documents a sign-up accepts |
 
 Three numbers show on a local run, each a setting of the backend:
@@ -106,8 +106,9 @@ Three numbers show on a local run, each a setting of the backend:
   within that minute writes no new file.
 - Five wrong passwords in a row lock an account for five minutes (`Account:LockoutMaxFailedAttempts`,
   `Account:LockoutDuration`).
-- One client address may send five sign-ins in ten minutes, and as many sign-ups, resent verification e-mails and
-  forgotten-password requests (`RateLimits`).
+- One client address may send five sign-ins in ten minutes, and as many sign-ups, resent verification e-mails,
+  forgotten-password requests and sign-ups with Google, and it may start a Google sign-in twenty times
+  (`RateLimits`).
 
 A setting is changed for one run by an environment variable with the name of the setting and two underscores in
 place of each colon, set before `dotnet run`: `Account__MailInterval`, `Mail__PollInterval`. The

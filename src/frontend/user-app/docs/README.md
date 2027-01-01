@@ -42,8 +42,9 @@ imports only that file.
   - `focus-after-move.ts` holds the focus rule: after a move the user started, focus goes to the title of the
     screen, and a first load moves no focus.
   - `fresh-after-return.ts` holds the rule for a page the browser kept: when "Back" shows a page of the app without
-    loading it, as it can after a trip to Google, every query of the page is asked again, so the page does not go on
-    showing the session and the ways in of before the trip.
+    loading it, as it can after a trip to Google, every answer of the query cache is dropped first and then asked
+    again. So nothing of the old answers, such as the session and the ways in of before the trip, stays on the page
+    while the new ones are awaited or when a request fails.
   - `app-harness.tsx` is for the component tests only: it opens the whole app at an address.
 - `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
   reads data only through the api module. `src/features/legal/` holds the document pages, the terms at `/terms`
@@ -218,16 +219,20 @@ imports only that file.
   `mail` beside the database file (`mail-folder.ts`), the app's address on port 5174 as the public address of the
   links, a poll time of 200 ms for the e-mail worker, a low password hash iteration count, no wait between two
   e-mails to one account, high rate limits and a stamp check interval of one second, so a password reset and a
-  change of the ways in end the session of another browser within the test. These values are fit only for a test
-  and are set only in `playwright.config.ts`, as environment variables of the backend the run starts, never in a
-  settings file of the backend. `caught-mail.ts` reads the e-mails the backend caught: `waitForMail` waits for the
+  change of the ways in end the session of another browser within the test. It also names the local stand-in as the
+  provider of Google sign-in, at the address of that backend, with the two fixed client values of the stand-in, so
+  a developer's own Google values never reach a run and no run asks Google. These values are fit only for a test
+  and are set only in `playwright.config.ts`, as environment variables of the backend the run starts; of them, the
+  provider and the two client values are also in the Development settings file of the backend. `caught-mail.ts` reads the e-mails the backend caught: `waitForMail` waits for the
   newest e-mail for an address and `linkOf` gives the link in it.
   - `account.ts` holds the steps the account tests share: a new address under `example.test` (`newAddress`), the
     sign-up form (`fillSignUpForm`, `signUp`), the link of a caught e-mail opened in the page (`openMailLink`), the
     sign-in form (`submitSignInForm`, `sendSignInForm`, `signIn`), sign-out from the header (`signOut`), the
     forgot-password form (`askForReset`), what the session route answers for the page (`sessionStateOf`), a
     verified account with nobody signed in (`makeVerifiedAccount`), the requests of a page to one path
-    (`requestsTo`) and the helpers of the keyboard tests (`focusedStop`, `tabReachesLinks`). It also holds the step
+    (`requestsTo`) and the helpers of the keyboard tests: what has focus (`focusedStop`, `expectFocusOn`), whether
+    Tab stops on links (`tabReachesLinks`), the stops a test expects (`reachableStops`, `stopsThrough`) and the walk
+    over them (`tabThrough`). It also holds the step
     that answers the page of the local stand-in for Google sign-in (`passStandIn`): it waits for the page by its
     title, types the address, sets the box of the verified address and the subject when the test gives them, and
     presses "Continue" or "Cancel". The texts of that page and the start of its path are constants of the file
@@ -265,7 +270,11 @@ imports only that file.
     unavailable with its sentence, also after a reload, and a press sends nothing. The spec also holds that a
     Google account of another account cannot be connected, that a cancelled connect shows its notice, that the
     browser that made a change stays signed in, and that another browser of the account is signed out),
-    `keyboard.spec.ts` (the pages with the keyboard alone: the tab order and where focus goes) and
+    `google-keyboard.spec.ts` (the Google parts with the keyboard alone: "Continue with Google" comes after the
+    submit button, Enter in a field never starts a trip, a whole Google sign-up, the consent page and the section
+    "Ways to sign in" with their tab order and where focus goes; a result of a trip moves no focus; and no page with
+    a Google part scrolls sideways at 320 px, in English and in Spanish), `keyboard.spec.ts` (the forms with an
+    address, the header and the footer with the keyboard alone: the tab order and where focus goes) and
     `foreign-origin-guard.spec.ts` (the guard of `fixtures.ts` itself).
   - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a
     setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the
