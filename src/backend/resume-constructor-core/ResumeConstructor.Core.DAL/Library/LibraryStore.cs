@@ -15,7 +15,8 @@ namespace ResumeConstructor.Core.DAL.Library;
 /// <summary>
 /// Reads and changes the library of one account, in a context that is opened for that account and closed at the end of
 /// the call. The save of the context writes the record of the change. A change that another save beat is made again
-/// from the start, in a new context on fresh rows: a context whose save failed is never saved again.
+/// from the start, in a new context on fresh rows: a context whose save failed is never saved again. Every other error
+/// of a save reaches the caller at once, because a second try would meet it again.
 /// </summary>
 internal sealed class LibraryStore : ILibraryStore
 {
@@ -59,9 +60,18 @@ internal sealed class LibraryStore : ILibraryStore
                         change: change,
                         cancellationToken: cancellationToken);
             }
-            catch (DbUpdateException) when (attempt < Tries)
+            catch (DbUpdateException error) when (attempt < Tries && IsBeaten(error: error))
             {
                 DalLog.LibrarySaveBeaten(logger: _logger, attempt: attempt);
+            }
+            catch (DbUpdateException error) when (DatabaseProvider.IsNamedRowMissing(error: error))
+            {
+                if (await IsStoredAsync(accountId: accountId, cancellationToken: cancellationToken))
+                {
+                    throw;
+                }
+
+                return null;
             }
         }
     }
@@ -75,6 +85,18 @@ internal sealed class LibraryStore : ILibraryStore
     private readonly OwnedContexts _contexts;
     private readonly TimeProvider _clock;
     private readonly ILogger<LibraryStore> _logger;
+
+    /// <summary>
+    /// Tells whether a save failed because another save of the library was stored since this one read it. The counter
+    /// has another revision then, or another save made the first counter. Both saves took the same number for their
+    /// change, and EF Core writes the change before the counter, so the taken number is the usual sign.
+    /// </summary>
+    private static bool IsBeaten(DbUpdateException error)
+    {
+        return error is DbUpdateConcurrencyException
+                || (DatabaseProvider.IsKeyTaken(error: error)
+                        && error.Entries is [{ Entity: LibraryCounter or ChangeSet }]);
+    }
 
     private static Task<bool> HasAccountAsync(
             ResumeDbContext context,
@@ -121,6 +143,15 @@ internal sealed class LibraryStore : ILibraryStore
         {
             context.Add(entity: profile);
         }
+    }
+
+    /// <summary>Tells whether an account is stored now, read in a context of its own.</summary>
+    private async Task<bool> IsStoredAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        await using ResumeDbContext context = await _contexts.OpenAsync(
+                accountId: accountId,
+                cancellationToken: cancellationToken);
+        return await HasAccountAsync(context: context, accountId: accountId, cancellationToken: cancellationToken);
     }
 
     /// <summary>

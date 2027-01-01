@@ -176,16 +176,19 @@ hosted services and of health checks.
   [decision record 0009](../../../docs/decisions/0009-library-items-and-the-change-log.md) states. Both forms of the save
   of `ResumeDbContext` run `ChangeCapture` after `OwnerCheck`. It raises the revision of the library and adds one change
   with one entry for each item that was touched. It throws, and nothing is stored, when nobody named an action with
-  `BeginChange`, when the context does not hold the counter of the library, and when the save brings, changes or deletes
-  a row of the log. So a context whose save failed cannot be saved again. `ChangeLogTests` and `LibrarySaveTests` in the
-  integration tests enforce this. [User data](../../../docs/user-data.md#recording-a-change) says how a new kind is
-  recorded.
+  `BeginChange`, when the context does not hold the counter of the library, when the save brings, changes or deletes
+  a row of the log, and when other code changed the revision of the counter or deletes the counter. So a context whose
+  save failed cannot be saved again. `ChangeLogTests` and `LibrarySaveTests` in the integration tests enforce this.
+  [User data](../../../docs/user-data.md#recording-a-change) says how a new kind is recorded.
 - `LibraryStore` is a singleton that opens one context for each call, and one for each try of a change. A try looks for
   the account, reads the counter and then the items, runs the change of the caller, and saves. The counter comes first,
-  so a save between the two reads is noticed. A change that is refused or that changes nothing is not saved. When the
-  save fails, the change is made again on fresh rows, five times at most, because of saves at one moment at least one is
-  stored. Each failed try but the last writes one log line, and the error of the last one reaches the caller. An account
-  that is gone ends the call without an answer, also when it was deleted between two tries.
+  so a save between the two reads is noticed. A change that is refused or that changes nothing is not saved. When
+  another save beat this one, the change is made again on fresh rows, five times at most, because of saves at one moment
+  at least one is stored. A save is beaten when the counter has another revision than the one it read, when the number
+  of its change is taken, or when another save made the first counter. EF Core writes the change before the counter, so
+  the taken number is the usual sign. Each beaten try but the last writes one log line, and the error of the last one
+  reaches the caller. Every other failure of a save reaches the caller at the first try, without that line. An account
+  that is gone ends the call without an answer, also when it was deleted during the call.
 - Time has one convention: every `DateTimeOffset` of the model is stored as its UTC ticks, in a whole-number
   column, by `UtcTicksConverter`. The convention is set once, in `ResumeDbContext`, for every property of that
   type, so the database compares and orders moments, and no mapping sets a conversion of its own for a time.
@@ -196,9 +199,9 @@ hosted services and of health checks.
 - The schema changes only through committed migrations. `EnsureCreated` is never used. The files in `Migrations/`
   are committed as EF Core scaffolds them, under the rules for
   [generated code](../../../docs/code-style.md#generated-code).
-- Data is read and written through EF Core queries only. Raw SQL through EF Core and `EnsureCreated` are banned
-  API (`RS0030`), also in a migration; the [build policy files](../../build/README.md) list the entries and the
-  test that proves them.
+- Data is read and written through EF Core queries only. Raw SQL through EF Core, the raw connection under a context
+  and `EnsureCreated` are banned API (`RS0030`), also in a migration; the
+  [build policy files](../../build/README.md) list the entries and the test that proves them.
 - The path of the database file comes from the setting `Database:Path` only; the layer has no default of its own.
   A value that is missing, empty or only white space fails `AddDal` with an error that names the setting, so the
   host does not start. The host gives the setting a default in the Development environment only, as the
@@ -208,7 +211,7 @@ hosted services and of health checks.
   that cannot migrate fails. When the file cannot be made or opened, one error line names its full path first.
 - The layer's log messages are source-generated in `DalLog`, each with a fixed event id. The error line of a
   database file that cannot be made or opened has the event id `2000`. The path goes to the log only; no HTTP
-  answer holds it. The line of a failed try to save a library has the event id `2001` and the level Information. It
+  answer holds it. The line of a beaten try to save a library has the event id `2001` and the level Information. It
   holds the number of the try and no account, no item and no exception.
 - A class that reads or writes data takes the factory of the context and makes a short-lived context for each
   call.

@@ -54,9 +54,12 @@ change itself, in the same transaction.
   when a stored row of the log changes or is deleted. Only the deletion of the account removes the log.
 - **The revision.** A library has one counter row, made with its first change. Each change raises the revision by one,
   and the new revision is the number of the change. The save is refused when another one raised the revision since it
-  was read. So the changes of a library have an order without a gap that depends on no clock.
+  was read. Only the record of a change raises it: a save throws when other code changed the revision or deletes the
+  counter. So the changes of a library have an order without a gap that depends on no clock.
 - **A beaten save is made again.** The change runs again on fresh rows in a new context, five times at most. It judges
-  the versions again, so it never writes over what the other save stored.
+  the versions again, so it never writes over what the other save stored. Only a save that another save beat is made
+  again: one that finds another revision, the number of its change taken, or the first counter made already. Every
+  other failure is an error at once, because a second try would fail in the same way.
 - **Nothing changed, nothing recorded.** A change that leaves every field as it was is a success. It writes no record
   and raises no number.
 - **Every table is recorded, or says why not.** A test walks the model. Each table of user data has a class that

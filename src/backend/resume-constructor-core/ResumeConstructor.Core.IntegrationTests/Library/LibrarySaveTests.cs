@@ -44,7 +44,8 @@ public sealed class LibrarySaveTests : IAsyncDisposable
 
     /// <summary>
     /// When the record of a change cannot be written, nothing of the change is stored: the edited job keeps its
-    /// values, and the revision and the changes are as before. The error reaches the caller after the last try.
+    /// values, and the revision and the changes are as before. No other save came in between, so the change is tried
+    /// once: the error reaches the caller at once, and no line of the log says that the save was beaten.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -62,7 +63,8 @@ public sealed class LibrarySaveTests : IAsyncDisposable
                 accountId: accountId,
                 company: "Third Ltd"));
 
-        _failingLog.Failures.ShouldBe(expected: 2 * Tries);
+        _failingLog.Failures.ShouldBe(expected: 2);
+        BeatenLines().ShouldBeEmpty();
         await ShouldHoldAsync(accountId: accountId, companies: ["First Ltd"], changes: 1);
     }
 
@@ -82,9 +84,7 @@ public sealed class LibrarySaveTests : IAsyncDisposable
 
         runs.ShouldBe(expected: 2);
         await ShouldHoldAsync(accountId: accountId, companies: ["Other Ltd", "Own Ltd"], changes: 2);
-        LoggedEntry line = _logs.Entries
-                .Where(predicate: entry => entry.EventId == DalLog.LibrarySaveBeatenEventId)
-                .ShouldHaveSingleItem();
+        LoggedEntry line = BeatenLines().ShouldHaveSingleItem();
         line.Level.ShouldBe(expected: LogLevel.Information);
         line.Text.ShouldContain(expected: "The try 1 to save a library", caseSensitivity: Case.Sensitive);
         line.Text.ShouldNotContain(expected: "Ltd", caseSensitivity: Case.Insensitive);
@@ -147,6 +147,118 @@ public sealed class LibrarySaveTests : IAsyncDisposable
     }
 
     /// <summary>
+    /// The counter of a library that another save makes in between is a beaten save too, also when no change came with
+    /// it: the change is made again on the stored counter.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_CounterMadeMeanwhile_IsMadeAgain()
+    {
+        Guid accountId = await AddAccountAsync();
+        DoBeforeTheNextWrite(act: () => AddCounterAsync(accountId: accountId));
+
+        int runs = await AddJobAndCountRunsAsync(accountId: accountId, company: "Own Ltd");
+
+        runs.ShouldBe(expected: 2);
+        BeatenLines().Length.ShouldBe(expected: 1);
+        await ShouldHoldAsync(accountId: accountId, companies: ["Own Ltd"], changes: 1);
+    }
+
+    /// <summary>
+    /// A revision that another writer raised in between without a change of its own, as no code of the product can, is
+    /// found by the counter alone: the change is made again and takes the number after it.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_CounterRaisedAloneMeanwhile_IsMadeAgain()
+    {
+        Guid accountId = await AddAccountAsync();
+        await AddJobAsync(accountId: accountId, company: "First Ltd");
+        DoBeforeTheNextWrite(act: () => ChangeRowsAsync<LibraryCounter>(
+                accountId: accountId,
+                change: rows => rows.ExecuteUpdateAsync(
+                        setPropertyCalls: setters => setters.SetProperty(
+                                propertyExpression: row => row.Revision,
+                                valueExpression: 5),
+                        cancellationToken: Token)));
+
+        int runs = await AddJobAndCountRunsAsync(accountId: accountId, company: "Own Ltd");
+
+        runs.ShouldBe(expected: 2);
+        BeatenLines().Length.ShouldBe(expected: 1);
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        int[] numbers = await context.Set<ChangeSet>()
+                .Select(selector: change => change.Number)
+                .ToArrayAsync(cancellationToken: Token);
+        numbers.ShouldBe(expected: [1, 6], ignoreOrder: true);
+    }
+
+    /// <summary>
+    /// A row under a parent that is gone is no beaten save while the account is there: the error is thrown at the first
+    /// try and is not taken for a deleted account.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_ParentGoneMeanwhile_ThrowsAtTheFirstTry()
+    {
+        Guid accountId = await AddAccountAsync();
+        Guid jobId = await AddJobAsync(accountId: accountId, company: "First Ltd");
+        DoBeforeTheNextWrite(act: () => ChangeRowsAsync<LibraryItem>(
+                accountId: accountId,
+                change: rows => rows.ExecuteDeleteAsync(cancellationToken: Token)));
+        ItemSeed seed = LibraryFiller.NewSeeds(count: 1)[0];
+
+        _ = await Should.ThrowAsync<DbUpdateException>(actual: () => LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: ChangeAction.RoleAdded,
+                change: library => library.AddRole(
+                        jobId: jobId,
+                        seed: seed,
+                        values: RoleValues.Check(title: "Lead", start: "2020", end: null, location: null)
+                                .Values.ShouldNotBeNull())));
+
+        BeatenLines().ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// A new item with the id of a stored one is no beaten save, although the database refuses it for a key as well: a
+    /// second try could not store it either, so the error is thrown at the first one.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_IdOfADeletedItem_ThrowsAtTheFirstTry()
+    {
+        Guid accountId = await AddAccountAsync();
+        await AddJobAsync(accountId: accountId, company: "First Ltd");
+        Guid deletedId = await AddJobAsync(accountId: accountId, company: "Second Ltd");
+        await LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: ChangeAction.JobDeleted,
+                change: library => library.Delete<Job>(id: deletedId, version: 1, deletedAt: _changedAt));
+        int runs = 0;
+
+        _ = await Should.ThrowAsync<DbUpdateException>(actual: () => LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: ChangeAction.JobAdded,
+                change: library =>
+                {
+                    runs++;
+                    return LibraryFiller.AddJob(
+                            library: library,
+                            job: new ItemSeed(id: deletedId, createdAt: _changedAt),
+                            role: LibraryFiller.NewSeeds(count: 1)[0],
+                            company: "Third Ltd");
+                }));
+
+        runs.ShouldBe(expected: 1);
+        BeatenLines().ShouldBeEmpty();
+        await ShouldHoldAsync(accountId: accountId, companies: ["First Ltd"], changes: 3);
+    }
+
+    /// <summary>
     /// Five changes that all read the library before the first of them writes are all stored, and their numbers have
     /// no gap. None of them needs more tries than there are writers.
     /// </summary>
@@ -190,14 +302,22 @@ public sealed class LibrarySaveTests : IAsyncDisposable
     }
 
     /// <summary>
-    /// When the account is deleted in between, the next try finds no account: the answer is nothing, and no row of a
-    /// library is stored.
+    /// When the account is deleted in between, the answer is nothing, as for an account that never was, and no row of a
+    /// library is stored. The change is not made again.
     /// </summary>
+    /// <param name="hasLibrary">Whether the account had a library before; otherwise this is its first change.</param>
     /// <returns>A task that completes when the test has run.</returns>
-    [Fact]
-    public async Task Change_AccountDeletedMeanwhile_AnswersNothingAndStoresNothing()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Change_AccountDeletedMeanwhile_AnswersNothingAndStoresNothing(bool hasLibrary)
     {
         Guid accountId = await AddAccountAsync();
+        if (hasLibrary)
+        {
+            await AddJobAsync(accountId: accountId, company: "First Ltd");
+        }
+
         ItemSeed[] seeds = LibraryFiller.NewSeeds(count: 2);
         DoBeforeTheNextWrite(act: () => DeleteAccountAsync(accountId: accountId));
         int runs = 0;
@@ -216,6 +336,7 @@ public sealed class LibrarySaveTests : IAsyncDisposable
         result.ShouldBeNull();
         library.ShouldBeNull();
         runs.ShouldBe(expected: 1);
+        BeatenLines().ShouldBeEmpty();
         (await CountRowsOfEveryoneAsync()).ShouldBe(expected: 0);
     }
 
@@ -391,6 +512,60 @@ public sealed class LibrarySaveTests : IAsyncDisposable
         await ShouldHoldAsync(accountId: accountId, companies: ["First Ltd"], changes: 1);
     }
 
+    /// <summary>
+    /// A revision that somebody raises or lowers by hand, and a counter that somebody deletes, are not saved: the save
+    /// throws, also under an action and beside a real change. So every revision has its change, and the order of the
+    /// changes has no gap.
+    /// </summary>
+    /// <param name="revision">The revision to set, where 1 is stored, or nothing for a counter that is deleted.</param>
+    /// <param name="hasAction">Whether the context has an action and a real change.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(2, false)]
+    [InlineData(0, true)]
+    [InlineData(0, false)]
+    [InlineData(null, true)]
+    [InlineData(null, false)]
+    public async Task SaveChanges_CounterChangedByHand_Throws(int? revision, bool hasAction)
+    {
+        Guid accountId = await AddAccountAsync();
+        await AddJobAsync(accountId: accountId, company: "First Ltd");
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        LibraryCounter counter = await context.Set<LibraryCounter>().SingleAsync(cancellationToken: Token);
+        if (revision is int number)
+        {
+            context.Entry(entity: counter).Property(propertyExpression: row => row.Revision).CurrentValue = number;
+        }
+        else
+        {
+            context.Remove(entity: counter);
+        }
+
+        if (hasAction)
+        {
+            await ChangeTheJobAsync(context: context);
+        }
+
+        await ShouldBeRefusedAsync(context: context, isAsync: true, kind: nameof(LibraryCounter));
+        await ShouldHoldAsync(accountId: accountId, companies: ["First Ltd"], changes: 1);
+    }
+
+    /// <summary>A new counter starts at zero: one that somebody raised before its first save is not stored.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SaveChanges_NewCounterRaisedByHand_Throws()
+    {
+        Guid accountId = await AddAccountAsync();
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        var counter = new LibraryCounter(accountId: accountId);
+        counter.RaiseRevision();
+        context.Add(entity: counter);
+
+        await ShouldBeRefusedAsync(context: context, isAsync: true, kind: nameof(LibraryCounter));
+        (await CountRowsOfEveryoneAsync()).ShouldBe(expected: 0);
+    }
+
     /// <summary>An action counts for one save, and a second one before that save throws.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -518,6 +693,15 @@ public sealed class LibrarySaveTests : IAsyncDisposable
         return error;
     }
 
+    /// <summary>Gives the lines that say that a save was beaten and is made again.</summary>
+    private LoggedEntry[] BeatenLines()
+    {
+        return
+        [
+            .. _logs.Entries.Where(predicate: entry => entry.EventId == DalLog.LibrarySaveBeatenEventId),
+        ];
+    }
+
     private void DoBeforeTheNextWrite(Func<Task> act)
     {
         _seam.BeforeWrite = async () =>
@@ -539,6 +723,22 @@ public sealed class LibrarySaveTests : IAsyncDisposable
     private async Task<Guid> AddAccountAsync()
     {
         return await TestAccounts.AddStoredAsync(factory: _host, email: "ada.lovelace@example.test");
+    }
+
+    /// <summary>Stores the counter of a library without a change.</summary>
+    private async Task AddCounterAsync(Guid accountId)
+    {
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        context.Add(entity: new LibraryCounter(accountId: accountId));
+        await context.SaveChangesAsync(cancellationToken: Token);
+    }
+
+    /// <summary>Changes the rows of an account in bulk, past the save of the product.</summary>
+    private async Task ChangeRowsAsync<TEntity>(Guid accountId, Func<IQueryable<TEntity>, Task<int>> change)
+            where TEntity : class
+    {
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        (await change(context.Set<TEntity>())).ShouldBeGreaterThan(expected: 0);
     }
 
     private async Task DeleteAccountAsync(Guid accountId)

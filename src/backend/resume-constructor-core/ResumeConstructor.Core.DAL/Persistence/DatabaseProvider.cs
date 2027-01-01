@@ -20,4 +20,37 @@ internal static class DatabaseProvider
         var connection = new SqliteConnectionStringBuilder { DataSource = file.FullPath };
         builder.UseSqlite(connectionString: connection.ConnectionString);
     }
+
+    /// <summary>
+    /// Tells whether the database refused a save because a row with the same key, or with the same value in a unique
+    /// index, is stored already.
+    /// </summary>
+    /// <param name="error">The error of the save.</param>
+    /// <returns>True when the key or the value is taken.</returns>
+    internal static bool IsKeyTaken(DbUpdateException error)
+    {
+        return error.InnerException is SqliteException
+        {
+            SqliteExtendedErrorCode: PrimaryKeyConstraint or UniqueConstraint,
+        };
+    }
+
+    /// <summary>
+    /// Tells whether the database refused a save because a row names another one that is not stored, or not any more.
+    /// </summary>
+    /// <param name="error">The error of the save.</param>
+    /// <returns>True when a foreign key points at nothing.</returns>
+    internal static bool IsNamedRowMissing(DbUpdateException error)
+    {
+        return error.InnerException is SqliteException { SqliteExtendedErrorCode: ForeignKeyConstraint };
+    }
+
+    /// <summary>The extended result code SQLITE_CONSTRAINT_FOREIGNKEY of the engine.</summary>
+    private const int ForeignKeyConstraint = 787;
+
+    /// <summary>The extended result code SQLITE_CONSTRAINT_PRIMARYKEY of the engine.</summary>
+    private const int PrimaryKeyConstraint = 1555;
+
+    /// <summary>The extended result code SQLITE_CONSTRAINT_UNIQUE of the engine.</summary>
+    private const int UniqueConstraint = 2067;
 }

@@ -4,7 +4,9 @@ const refusedSign = /[\p{White_Space}\p{Cc}\\]/u;
 
 const webStart = /^https?:\/\/([^/?#]+)/i;
 
-const mailStart = /^mailto:([^?]*)/i;
+const mailLink = /^mailto:([^?]*)(?:\?(.*))?$/is;
+
+const subjectOrBody = /^(?:subject|body)(?:=|$)/i;
 
 const schemeStart = /^[a-z][a-z0-9+.-]*:/i;
 
@@ -23,17 +25,26 @@ export const isSafeWebLink = (address: string): boolean => {
   return host !== undefined && !host.includes("@") && !refusedSign.test(address) && URL.canParse(address);
 };
 
+const reachesOnePerson = (mailbox: string, query: string | undefined): boolean => {
+  const addsNobody = query === undefined || query.split("&").every((part) => subjectOrBody.test(part));
+  return addsNobody && !mailbox.includes("%") && isEmailAddress(mailbox);
+};
+
 /**
  * Tells whether a run of a formatted text may link to an address: an address {@link isSafeWebLink} accepts, or a
- * `mailto` address of one mailbox. Every other scheme, such as `javascript`, is refused. The server has the same rule
- * and the last word; the app checks before it makes a link.
+ * `mailto` address that reaches one person. Every other scheme, such as `javascript`, is refused. In a `mailto`
+ * address a `%` in the mailbox is refused, because a mail program decodes it and may find a second address there, and
+ * after a `?` only `subject` and `body` may follow, because `to`, `cc` and `bcc` add people. The server has the same
+ * rule and the last word; the app checks before it makes a link.
  *
  * @param address - The address, as it is stored, pasted or was typed.
  * @returns Whether the address may be used as a link.
  */
 export const isSafeLink = (address: string): boolean => {
-  const mailbox = mailStart.exec(address)?.[1];
-  return mailbox === undefined ? isSafeWebLink(address) : isEmailAddress(mailbox) && !refusedSign.test(address);
+  const [, mailbox, query] = mailLink.exec(address) ?? [];
+  return mailbox === undefined
+    ? isSafeWebLink(address)
+    : reachesOnePerson(mailbox, query) && !refusedSign.test(address);
 };
 
 /**
