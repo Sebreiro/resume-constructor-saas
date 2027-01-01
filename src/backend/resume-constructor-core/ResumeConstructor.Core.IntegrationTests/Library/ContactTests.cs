@@ -421,7 +421,7 @@ public sealed class ContactTests
 
     /// <summary>
     /// A deletion with another version than the stored one answers 409 with the code <c>ItemChanged</c> and deletes
-    /// nothing.
+    /// nothing. The stored version then deletes it.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -441,6 +441,8 @@ public sealed class ContactTests
 
         answer.ShouldRefuse(statusCode: HttpStatusCode.Conflict, code: "ItemChanged");
         (await ReadRowsAsync(factory: factory, filled: filled)).ShouldBe(expected: before);
+        LibraryAnswer deleted = await DeleteAsync(client: client, id: id, version: 2);
+        deleted.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent, customMessage: deleted.Text);
     }
 
     /// <summary>
