@@ -1,10 +1,7 @@
 import { expect, test } from "vitest";
 import { haveSameText, toCanonicalRuns } from "./canonical-runs";
+import { boldRun, plainRun } from "./text-run";
 import type { TextRun } from "./text-run";
-
-const plain = (text: string): TextRun => ({ text, isBold: false, link: undefined });
-
-const bold = (text: string): TextRun => ({ text, isBold: true, link: undefined });
 
 const link = (text: string): TextRun => ({ text, isBold: false, link: "https://example.test" });
 
@@ -17,28 +14,44 @@ type CanonicalCase = readonly [name: string, runs: readonly TextRun[], canonical
 const cases: readonly CanonicalCase[] = [
   [
     "neighbours with the same marks are joined",
-    [plain("Led "), plain("a team"), bold("of "), bold("five")],
-    [plain("Led a team"), bold("of five")],
+    [plainRun("Led "), plainRun("a team"), boldRun("of "), boldRun("five")],
+    [plainRun("Led a team"), boldRun("of five")],
   ],
-  ["an empty run is dropped", [plain(""), plain("one"), bold(""), plain("two")], [plain("onetwo")]],
-  ["blanks at both ends are removed", [bold(" \u00a0"), plain("  one two "), bold("\n")], [plain("one two")]],
-  ["a line break and a tab become one space", [plain("one\r\ntwo\tthree\u2028four")], [plain("one two three four")]],
-  ["blanks across two runs become one space", [plain("one "), bold("  two")], [plain("one "), bold("two")]],
-  ["a bold space before a plain run is not bold", [bold("bold "), plain("next")], [bold("bold"), plain(" next")]],
-  ["a plain space after a bold run stays plain", [bold("bold"), plain(" next")], [bold("bold"), plain(" next")]],
+  ["an empty run is dropped", [plainRun(""), plainRun("one"), boldRun(""), plainRun("two")], [plainRun("onetwo")]],
+  [
+    "blanks at both ends are removed",
+    [boldRun(" \u00a0"), plainRun("  one two "), boldRun("\n")],
+    [plainRun("one two")],
+  ],
+  [
+    "a line break and a tab become one space",
+    [plainRun("one\r\ntwo\tthree\u2028four")],
+    [plainRun("one two three four")],
+  ],
+  ["blanks across two runs become one space", [plainRun("one "), boldRun("  two")], [plainRun("one "), boldRun("two")]],
+  [
+    "a bold space before a plain run is not bold",
+    [boldRun("bold "), plainRun("next")],
+    [boldRun("bold"), plainRun(" next")],
+  ],
+  [
+    "a plain space after a bold run stays plain",
+    [boldRun("bold"), plainRun(" next")],
+    [boldRun("bold"), plainRun(" next")],
+  ],
   [
     "a bold space after a plain run is not bold",
-    [plain("last"), bold(" bold text")],
-    [plain("last "), bold("bold text")],
+    [plainRun("last"), boldRun(" bold text")],
+    [plainRun("last "), boldRun("bold text")],
   ],
-  ["blanks at the end of a link keep the link", [link("site "), plain(" next")], [link("site "), plain("next")]],
-  ["blanks before a link stay outside the link", [plain("see "), link(" site")], [plain("see "), link("site")]],
+  ["blanks at the end of a link keep the link", [link("site "), plainRun(" next")], [link("site "), plainRun("next")]],
+  ["blanks before a link stay outside the link", [plainRun("see "), link(" site")], [plainRun("see "), link("site")]],
   [
     "a plain space between bold words stays plain",
-    [bold("bold"), plain(" "), bold("bold")],
-    [bold("bold"), plain(" "), bold("bold")],
+    [boldRun("bold"), plainRun(" "), boldRun("bold")],
+    [boldRun("bold"), plainRun(" "), boldRun("bold")],
   ],
-  ["only blanks give no run", [plain(" \t"), bold("\n")], []],
+  ["only blanks give no run", [plainRun(" \t"), boldRun("\n")], []],
   ["no run gives no run", [], []],
 ];
 
@@ -64,12 +77,14 @@ test.each(cases)("leaves a canonical text as it is: %s", (_name, _runs, canonica
 });
 
 test.each(codeLikeTexts)("keeps every sign of a text that looks like code: %j", (text) => {
-  expect(toCanonicalRuns([plain(text)])).toEqual([plain(text)]);
+  expect(toCanonicalRuns([plainRun(text)])).toEqual([plainRun(text)]);
 });
 
 test("finds two texts the same when they look the same", () => {
-  expect(haveSameText([bold("a team "), plain("of  five ")], [bold("a"), bold(" team"), plain(" of five")])).toBe(true);
-  expect(haveSameText([], [plain(" ")])).toBe(true);
+  expect(
+    haveSameText([boldRun("a team "), plainRun("of  five ")], [boldRun("a"), boldRun(" team"), plainRun(" of five")]),
+  ).toBe(true);
+  expect(haveSameText([], [plainRun(" ")])).toBe(true);
 });
 
 test("finds a changed link different", () => {
@@ -77,11 +92,11 @@ test("finds a changed link different", () => {
 
   expect(haveSameText([link("site")], [link("site")])).toBe(true);
   expect(haveSameText([link("site")], [changed])).toBe(false);
-  expect(haveSameText([link("site")], [plain("site")])).toBe(false);
+  expect(haveSameText([link("site")], [plainRun("site")])).toBe(false);
 });
 
 test("finds a changed word, a changed mark and a longer text different", () => {
-  expect(haveSameText([plain("one")], [plain("two")])).toBe(false);
-  expect(haveSameText([plain("one")], [bold("one")])).toBe(false);
-  expect(haveSameText([plain("one")], [plain("one "), bold("two")])).toBe(false);
+  expect(haveSameText([plainRun("one")], [plainRun("two")])).toBe(false);
+  expect(haveSameText([plainRun("one")], [boldRun("one")])).toBe(false);
+  expect(haveSameText([plainRun("one")], [plainRun("one "), boldRun("two")])).toBe(false);
 });

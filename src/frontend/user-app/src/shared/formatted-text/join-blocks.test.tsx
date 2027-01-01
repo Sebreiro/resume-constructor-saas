@@ -3,31 +3,26 @@ import type { Locator } from "vitest/browser";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { BareEditor } from "./bare-editor";
-import type { TextRun } from "./text-run";
-
-const label = "What you did";
+import type { BareEditorProps } from "./bare-editor";
+import { boldRun, plainRun } from "./text-run";
 
 const ranMark = "pasteRan";
-
-const plain = (text: string): TextRun => ({ text, isBold: false, link: undefined });
-
-const bold = (text: string): TextRun => ({ text, isBold: true, link: undefined });
 
 /**
  * Renders the editor and puts the cursor into it.
  *
- * @param initialRuns - The runs the editor starts with.
+ * @param initialText - The plain text the editor starts with.
  * @returns The text area and the change function it calls.
  */
-const renderFocusedEditor = async (initialRuns: readonly TextRun[] = []) => {
-  const onChange = vi.fn<(runs: TextRun[]) => void>();
+const renderFocusedEditor = async (initialText = "") => {
+  const onChange = vi.fn<BareEditorProps["onChange"]>();
   const screen = await render(
     <>
-      <span id="label">{label}</span>
-      <BareEditor initialRuns={initialRuns} onChange={onChange} labelId="label" lineIds={undefined} />
+      <span id="label">Pasted text</span>
+      <BareEditor initialRuns={[plainRun(initialText)]} onChange={onChange} labelId="label" lineIds={undefined} />
     </>,
   );
-  const area = screen.getByRole("textbox", { name: label });
+  const area = screen.getByRole("textbox", { name: "Pasted text" });
   await userEvent.click(area);
   await expect.element(area).toHaveFocus();
   return { area, onChange };
@@ -62,7 +57,7 @@ test("joins two pasted paragraphs with a space", async () => {
 
   paste(area, { "text/html": "<p>one</p><p>two</p>" });
 
-  expect(onChange).toHaveBeenLastCalledWith([plain("one two")]);
+  expect(onChange).toHaveBeenLastCalledWith([plainRun("one two")]);
   expect(area.element().querySelectorAll("p")).toHaveLength(1);
 });
 
@@ -76,7 +71,7 @@ test.each([
 
   paste(area, { "text/html": html });
 
-  expect(onChange).toHaveBeenLastCalledWith([plain(text)]);
+  expect(onChange).toHaveBeenLastCalledWith([plainRun(text)]);
 });
 
 test("joins the lines of a plain text paste with a space", async () => {
@@ -84,7 +79,7 @@ test("joins the lines of a plain text paste with a space", async () => {
 
   paste(area, { "text/plain": "one\r\ntwo\n\nthree" });
 
-  expect(onChange).toHaveBeenLastCalledWith([plain("one two three")]);
+  expect(onChange).toHaveBeenLastCalledWith([plainRun("one two three")]);
 });
 
 test("keeps bold and an https link of a pasted page", async () => {
@@ -98,9 +93,9 @@ test("keeps bold and an https link of a pasted page", async () => {
   });
 
   expect(onChange).toHaveBeenLastCalledWith([
-    plain("Led "),
-    bold("a team"),
-    plain(" and wrote "),
+    plainRun("Led "),
+    boldRun("a team"),
+    plainRun(" and wrote "),
     { text: "the work", isBold: false, link: "https://example.test/work" },
   ]);
   expect(area.element().querySelector("a")?.getAttributeNames().toSorted()).toEqual(["href", "rel"]);
@@ -112,7 +107,7 @@ test("drops a javascript: link and keeps its text", async () => {
 
   paste(area, { "text/html": '<p>see <a href="javascript:alert(1)">this page</a></p>' });
 
-  expect(onChange).toHaveBeenLastCalledWith([plain("see this page")]);
+  expect(onChange).toHaveBeenLastCalledWith([plainRun("see this page")]);
   expect(area.element().querySelectorAll("a")).toHaveLength(0);
 });
 
@@ -127,7 +122,7 @@ test("drops an image, a script and a handler, and runs nothing", async () => {
   await userEvent.click(area);
   await waitForLateHandlers();
 
-  expect(onChange).toHaveBeenLastCalledWith([plain("beforeafter")]);
+  expect(onChange).toHaveBeenLastCalledWith([plainRun("beforeafter")]);
   expect(area.element().querySelectorAll("script, svg, img[src], [onclick], [onerror]")).toHaveLength(0);
   expect(document.documentElement.dataset[ranMark]).toBeUndefined();
 });
@@ -138,15 +133,15 @@ test("keeps markup signs of a plain text paste as text", async () => {
 
   paste(area, { "text/plain": text });
 
-  expect(onChange).toHaveBeenLastCalledWith([plain(text)]);
+  expect(onChange).toHaveBeenLastCalledWith([plainRun(text)]);
   expect(area.element().querySelectorAll("a, b, strong")).toHaveLength(0);
 });
 
 test("replaces the selected text with the pasted one", async () => {
-  const { area, onChange } = await renderFocusedEditor([plain("old text")]);
+  const { area, onChange } = await renderFocusedEditor("old text");
 
   await userEvent.keyboard("{Control>}a{/Control}");
   paste(area, { "text/html": "<p>new</p><p>text</p>" });
 
-  expect(onChange).toHaveBeenLastCalledWith([plain("new text")]);
+  expect(onChange).toHaveBeenLastCalledWith([plainRun("new text")]);
 });

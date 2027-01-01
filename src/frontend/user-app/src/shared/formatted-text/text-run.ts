@@ -12,3 +12,19 @@ export interface TextRun {
   /** The address the run links to; the run is no link when undefined. */
   readonly link: string | undefined;
 }
+
+/**
+ * Makes a run that is not bold and links to nothing.
+ *
+ * @param text - The text of the run.
+ * @returns The run.
+ */
+export const plainRun = (text: string): TextRun => ({ text, isBold: false, link: undefined });
+
+/**
+ * Makes a bold run that links to nothing.
+ *
+ * @param text - The text of the run.
+ * @returns The run.
+ */
+export const boldRun = (text: string): TextRun => ({ text, isBold: true, link: undefined });

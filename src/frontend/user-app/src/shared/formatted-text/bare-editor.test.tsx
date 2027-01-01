@@ -4,20 +4,17 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { BareEditor } from "./bare-editor";
+import { boldRun, plainRun } from "./text-run";
 import type { TextRun } from "./text-run";
 
 const label = "What you did";
 const hint = "One sentence.";
 const other = "Save";
 
-const plain = (text: string): TextRun => ({ text, isBold: false, link: undefined });
-
-const bold = (text: string): TextRun => ({ text, isBold: true, link: undefined });
-
 const startRuns: readonly TextRun[] = [
-  plain("Led "),
-  bold("a team"),
-  plain(", see "),
+  plainRun("Led "),
+  boldRun("a team"),
+  plainRun(", see "),
   { text: "the work", isBold: false, link: "https://example.test/work" },
 ];
 
@@ -89,7 +86,7 @@ test("gives typed text as runs", async () => {
   await userEvent.click(area);
   await userEvent.keyboard("Led a team");
 
-  expect(onChange).toHaveBeenLastCalledWith([plain("Led a team")]);
+  expect(onChange).toHaveBeenLastCalledWith([plainRun("Led a team")]);
 });
 
 test("keeps typed text that looks like markup as text", async () => {
@@ -99,7 +96,7 @@ test("keeps typed text that looks like markup as text", async () => {
   await userEvent.click(area);
   await userEvent.keyboard(typed);
 
-  expect(onChange).toHaveBeenLastCalledWith([plain(typed)]);
+  expect(onChange).toHaveBeenLastCalledWith([plainRun(typed)]);
   expect(area.element().querySelectorAll("a, b, strong, em")).toHaveLength(0);
 });
 
@@ -109,18 +106,18 @@ test("stays one paragraph when Enter is pressed", async () => {
   await userEvent.click(area);
   await userEvent.keyboard("a{Enter}b{Shift>}{Enter}{/Shift}c");
 
-  expect(onChange).toHaveBeenLastCalledWith([plain("abc")]);
+  expect(onChange).toHaveBeenLastCalledWith([plainRun("abc")]);
   expect(area.element().querySelectorAll("p")).toHaveLength(1);
 });
 
 test("makes selected text bold with Ctrl+B", async () => {
-  const { area, onChange } = await renderEditor([plain("a team")]);
+  const { area, onChange } = await renderEditor([plainRun("a team")]);
 
   await userEvent.click(area);
   await userEvent.keyboard("{Control>}a{/Control}");
   await userEvent.keyboard("{Control>}b{/Control}");
 
-  expect(onChange).toHaveBeenLastCalledWith([bold("a team")]);
+  expect(onChange).toHaveBeenLastCalledWith([boldRun("a team")]);
 });
 
 test("brings a cleared text back with undo", async () => {
@@ -159,7 +156,7 @@ test("has one editor under StrictMode", async () => {
   await userEvent.keyboard("once");
 
   expect(screen.container.querySelectorAll("[contenteditable]")).toHaveLength(1);
-  expect(onChange).toHaveBeenLastCalledWith([plain("once")]);
+  expect(onChange).toHaveBeenLastCalledWith([plainRun("once")]);
   expect(onChange).toHaveBeenCalledTimes("once".length);
   expect(error).not.toHaveBeenCalled();
   expect(warn).not.toHaveBeenCalled();
