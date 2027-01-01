@@ -295,6 +295,10 @@ and `expect` from `e2e/fixtures.ts`, which fails the test on any request to an o
 that needs one more browser context, for a second browser or for the same browser opened again from a saved storage
 state, opens it only with `openGuardedContext` of the same file, so that context is guarded too.
 
+`tooling/vitest-browser-setup.ts` gives every component test the same start: the mocks answer as at the start, the
+browser's storage is empty, the interface is English, and the mouse pointer stands in the last corner of the window.
+The browser keeps one pointer for all tests, and a control that is drawn under it takes its hover look.
+
 ## Commands
 
 Run each command in `src/frontend/user-app/`.
