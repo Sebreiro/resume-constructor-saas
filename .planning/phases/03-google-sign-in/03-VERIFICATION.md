@@ -395,10 +395,12 @@ covered_files:
   - src/frontend/user-app/src/shared/ui/password-field.test.tsx
   - src/frontend/user-app/src/shared/ui/password-field.tsx
   - src/frontend/user-app/tooling/dev-server-forward.test.ts
+  - src/frontend/user-app/tooling/proofs/coverage-gate.test.ts
+  - src/frontend/user-app/tooling/vitest-browser-setup.ts
   - src/frontend/user-app/tsconfig.app.json
   - src/frontend/user-app/tsconfig.test.json
   - src/frontend/user-app/vite.config.ts
-covered_digest: "v4:sha256:e7aa3cce102bfc956fe64aa7e7e02adb91d2ee9db7dda944451b76317f46e367"
+covered_digest: "v4:sha256:8426d8fd404e3e7a96b9fc687de92d50a3810a78f4900ec335b196973aace874"
 behavior_unverified: 0
 overrides_applied: 0
 gaps: []
@@ -834,11 +836,20 @@ on `74d4057`:
 | Tooling tests | 223 passed; 7 cannot run on the developer machine and pass in the CI job `static` |
 | `generate:check` | cannot run on the developer machine; passes in the CI job `static` |
 
-**One Firefox run in CI failed once**, on `74d4057`, in "after a reset by a signed-in user…" of
-`e2e/password-reset.spec.ts`: after the press on "Send the link" the page kept its title for five seconds. Firefox passed in
-every other completed run of the phase. The cause is not known. Eighty repeats on Chromium and WebKit passed, a cold
-start of the dev server reloads no page, and the late header neither moves the button nor empties the field. A failed
-browser test now keeps its trace, so a second case can be read.
+**Two checks failed from time to time in CI after that run, and both causes are found and fixed.** Neither is in the
+product.
+
+- *Firefox, "after a reset by a signed-in user…" of `e2e/password-reset.spec.ts`:* red in two of three runs. The trace
+  shows that the page got the release of the mouse button and no press. Firefox does that now and then when the field
+  before the press holds a value it remembers from an earlier form: 20 of 880 presses with the form memory on, 0 of 880
+  with it off, in CI. The same fault is reported to the browser tool and has no fix. The Firefox of the browser tests
+  remembers no form entries now. A person who meets this in their own Firefox has to press once more.
+- *The coverage proof in the job `static`:* three tests read the color of a control at rest while the mouse pointer still
+  stood where an earlier test had left it. Every component test starts with the pointer out of the way now: 18 of 18
+  runs of the tooling tests passed in CI, and 5 of 18 had failed before. The component tests were run again in whole,
+  twice: 1472 passed each time.
+
+A failed browser test keeps its trace now, and the coverage proof shows the errors of the run it starts.
 
 **The four findings of `03-UI-REVIEW.md`** are fixed and merged, and the refusal of a plain address in the provider's
 documents has its test (`ProviderAddressTests`).

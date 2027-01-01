@@ -293,7 +293,9 @@ Tests live in two places. A component test sits beside the file it tests (`butto
 `button.test.tsx`). A browser test that opens the whole app lives in `e2e/`, and every e2e test imports `test`
 and `expect` from `e2e/fixtures.ts`, which fails the test on any request to an origin other than the app's. A test
 that needs one more browser context, for a second browser or for the same browser opened again from a saved storage
-state, opens it only with `openGuardedContext` of the same file, so that context is guarded too.
+state, opens it only with `openGuardedContext` of the same file, so that context is guarded too. The Firefox of a run
+remembers no form entries: with that memory on, Firefox sometimes keeps a press of a test for itself
+(`playwright.config.ts` has the numbers).
 
 `tooling/vitest-browser-setup.ts` gives every component test the same start: the mocks answer as at the start, the
 browser's storage is empty, the interface is English, and the mouse pointer stands in the last corner of the window.

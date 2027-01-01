@@ -69,6 +69,16 @@ const sessionSettings = {
   Session__StampCheckInterval: "00:00:01",
 };
 
+/**
+ * The settings of the Firefox the browser tests start. Firefox remembers what a form was sent with. When a test fills a
+ * field with a remembered value and presses a button right after it, Firefox now and then keeps the press for itself:
+ * the page gets the release of the mouse button and no press, so nothing happens. That was 20 of 880 presses with the
+ * memory on and 0 of 880 with it off. The memory is a feature of the browser and no part of the app, so it is off here.
+ */
+const firefoxSettings = {
+  "browser.formfill.enable": false,
+};
+
 export default defineConfig({
   testDir: "e2e",
   forbidOnly: isCi,
@@ -111,7 +121,7 @@ export default defineConfig({
     },
     {
       name: "firefox",
-      use: { ...devices["Desktop Firefox"] },
+      use: { ...devices["Desktop Firefox"], launchOptions: { firefoxUserPrefs: firefoxSettings } },
     },
     {
       name: "webkit",
