@@ -1,0 +1,10 @@
+.area {
+  position: relative;
+  min-width: 0;
+  white-space: break-spaces;
+  overflow-wrap: anywhere;
+}
+
+.area p {
+  margin: 0;
+}
