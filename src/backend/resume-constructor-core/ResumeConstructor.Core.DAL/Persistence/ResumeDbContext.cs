@@ -3,6 +3,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using ResumeConstructor.Core.DAL.ChangeLog;
 
 namespace ResumeConstructor.Core.DAL.Persistence;
 
@@ -34,21 +35,21 @@ internal sealed class ResumeDbContext : DbContext, IDataProtectionKeyContext
     }
 
     /// <summary>
-    /// Saves the changes after <see cref="OwnerCheck"/> looked at every row of user data among them. The form without
-    /// parameters calls this one.
+    /// Saves the changes after <see cref="OwnerCheck"/> looked at every row of user data among them and
+    /// <see cref="ChangeCapture"/> added their record. The form without parameters calls this one.
     /// </summary>
     /// <param name="acceptAllChangesOnSuccess">Whether the saved rows count as unchanged afterwards.</param>
     /// <returns>The number of rows that were written.</returns>
     /// <exception cref="InvalidOperationException">A row belongs to another account than the owner.</exception>
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
-        CheckOwners();
+        PrepareSave();
         return base.SaveChanges(acceptAllChangesOnSuccess: acceptAllChangesOnSuccess);
     }
 
     /// <summary>
-    /// Saves the changes after <see cref="OwnerCheck"/> looked at every row of user data among them. The form with
-    /// the token alone calls this one.
+    /// Saves the changes after <see cref="OwnerCheck"/> looked at every row of user data among them and
+    /// <see cref="ChangeCapture"/> added their record. The form with the token alone calls this one.
     /// </summary>
     /// <param name="acceptAllChangesOnSuccess">Whether the saved rows count as unchanged afterwards.</param>
     /// <param name="cancellationToken">A token that cancels the save.</param>
@@ -58,7 +59,7 @@ internal sealed class ResumeDbContext : DbContext, IDataProtectionKeyContext
             bool acceptAllChangesOnSuccess,
             CancellationToken cancellationToken = default)
     {
-        CheckOwners();
+        PrepareSave();
         return base.SaveChangesAsync(
                 acceptAllChangesOnSuccess: acceptAllChangesOnSuccess,
                 cancellationToken: cancellationToken);
@@ -86,6 +87,22 @@ internal sealed class ResumeDbContext : DbContext, IDataProtectionKeyContext
     }
 
     /// <summary>
+    /// Says what the next save of the context is: the change of a user that <see cref="ChangeCapture"/> records. It
+    /// counts for one save.
+    /// </summary>
+    /// <param name="stamp">What the change says about itself.</param>
+    /// <exception cref="InvalidOperationException">The context has a change that was not saved yet.</exception>
+    internal void BeginChange(ChangeStamp stamp)
+    {
+        if (_stamp is not null)
+        {
+            throw new InvalidOperationException(message: "The context has a change that was not saved yet.");
+        }
+
+        _stamp = stamp;
+    }
+
+    /// <summary>
     /// Sets the time convention of the model: every <see cref="DateTimeOffset"/> property, nullable ones and
     /// those of library types included, is stored through <see cref="UtcTicksConverter"/>.
     /// </summary>
@@ -106,9 +123,13 @@ internal sealed class ResumeDbContext : DbContext, IDataProtectionKeyContext
         OwnerFilter.Apply(modelBuilder: modelBuilder, context: this);
     }
 
-    private void CheckOwners()
+    private ChangeStamp? _stamp;
+
+    private void PrepareSave()
     {
         ChangeTracker.DetectChanges();
         OwnerCheck.Run(changes: ChangeTracker, ownerId: OwnerId);
+        ChangeCapture.Run(changes: ChangeTracker, ownerId: OwnerId, stamp: _stamp);
+        _stamp = null;
     }
 }

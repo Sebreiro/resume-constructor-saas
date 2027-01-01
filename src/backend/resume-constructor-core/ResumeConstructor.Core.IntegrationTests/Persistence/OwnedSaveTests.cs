@@ -217,7 +217,8 @@ public sealed class OwnedSaveTests
     /// <summary>
     /// A row that names a parent of another account passes the check, because its own owner is right, and the
     /// database refuses it: a role under a job of somebody else, and an entry of a change of somebody else. The same
-    /// rows under a parent of the own account are stored.
+    /// rows under a parent of the own account are stored. The entries are saved by a context without the guards of the
+    /// product, which lets nobody add one by hand.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -227,32 +228,25 @@ public sealed class OwnedSaveTests
         (Guid own, Guid foreign) = await AddAccountsAsync(factory: factory);
         ItemSeed foreignJob = NewSeed();
         ItemSeed ownJob = NewSeed();
-        var foreignChangeId = Guid.NewGuid();
-        var ownChangeId = Guid.NewGuid();
-        await AddAsync(
-                factory: factory,
-                accountId: foreign,
-                NewJob(seed: foreignJob, accountId: foreign),
-                NewChange(id: foreignChangeId, accountId: foreign));
-        await AddAsync(
-                factory: factory,
-                accountId: own,
-                NewJob(seed: ownJob, accountId: own),
-                NewChange(id: ownChangeId, accountId: own));
+        await AddAsync(factory: factory, accountId: foreign, rows: NewJob(seed: foreignJob, accountId: foreign));
+        await AddAsync(factory: factory, accountId: own, rows: NewJob(seed: ownJob, accountId: own));
+        Guid foreignChangeId = await ReadChangeIdAsync(factory: factory, accountId: foreign);
+        Guid ownChangeId = await ReadChangeIdAsync(factory: factory, accountId: own);
 
-        await ShouldBeRefusedByTheKeyAsync(
+        await ShouldBeRefusedByTheKeyAsync(add: () => AddAsync(
                 factory: factory,
                 accountId: own,
-                row: NewRole(job: NewJob(seed: foreignJob, accountId: own)));
-        await ShouldBeRefusedByTheKeyAsync(
+                rows: NewRole(job: NewJob(seed: foreignJob, accountId: own))));
+        await ShouldBeRefusedByTheKeyAsync(add: () => AddUnguardedAsync(
                 factory: factory,
-                accountId: own,
-                row: NewEntry(change: NewChange(id: foreignChangeId, accountId: own)));
+                row: NewEntry(change: NewChange(id: foreignChangeId, accountId: own))));
         await AddAsync(
                 factory: factory,
                 accountId: own,
-                NewRole(job: NewJob(seed: ownJob, accountId: own)),
-                NewEntry(change: NewChange(id: ownChangeId, accountId: own)));
+                rows: NewRole(job: NewJob(seed: ownJob, accountId: own)));
+        await AddUnguardedAsync(
+                factory: factory,
+                row: NewEntry(change: NewChange(id: ownChangeId, accountId: own)));
     }
 
     /// <summary>
@@ -325,10 +319,18 @@ public sealed class OwnedSaveTests
         return (own, foreign);
     }
 
+    /// <summary>
+    /// Opens a context for an account and names an action, so a refusal is never the one of a save without an action.
+    /// </summary>
     private static async Task<ResumeDbContext> OpenAsync(ResumeApiFactory factory, Guid accountId)
     {
         OwnedContexts contexts = factory.Services.GetRequiredService<OwnedContexts>();
-        return await contexts.OpenAsync(accountId: accountId, cancellationToken: Token);
+        ResumeDbContext context = await contexts.OpenAsync(accountId: accountId, cancellationToken: Token);
+        context.BeginChange(stamp: new ChangeStamp(
+                scope: ChangeScope.Library,
+                action: ChangeAction.JobAdded,
+                changedAt: _createdAt));
+        return context;
     }
 
     private static async Task<ResumeDbContext> CreateWithoutOwnerAsync(ResumeApiFactory factory)
@@ -352,8 +354,29 @@ public sealed class OwnedSaveTests
     private static async Task AddAsync(ResumeApiFactory factory, Guid accountId, params object[] rows)
     {
         await using ResumeDbContext context = await OpenAsync(factory: factory, accountId: accountId);
+        bool hasCounter = await context.Set<LibraryCounter>()
+                .SingleOrDefaultAsync(cancellationToken: Token) is not null;
+        if (!hasCounter && rows.OfType<LibraryItem>().Any())
+        {
+            context.Add(entity: new LibraryCounter(accountId: accountId));
+        }
+
         context.AddRange(entities: rows);
         await context.SaveChangesAsync(cancellationToken: Token);
+    }
+
+    /// <summary>Saves a row with the mapping of the product and without the guards of its context.</summary>
+    private static async Task AddUnguardedAsync(ResumeApiFactory factory, object row)
+    {
+        await using var context = new UnguardedContext(file: factory.Services.GetRequiredService<DatabaseFile>());
+        context.Add(entity: row);
+        await context.SaveChangesAsync(cancellationToken: Token);
+    }
+
+    private static async Task<Guid> ReadChangeIdAsync(ResumeApiFactory factory, Guid accountId)
+    {
+        await using ResumeDbContext context = await OpenAsync(factory: factory, accountId: accountId);
+        return (await context.Set<ChangeSet>().SingleAsync(cancellationToken: Token)).Id;
     }
 
     private static async Task<Contact> ReadContactOfAnyoneAsync(ResumeDbContext context)
@@ -442,14 +465,33 @@ public sealed class OwnedSaveTests
                 caseSensitivity: Case.Sensitive);
     }
 
-    private static async Task ShouldBeRefusedByTheKeyAsync(ResumeApiFactory factory, Guid accountId, object row)
+    private static async Task ShouldBeRefusedByTheKeyAsync(Func<Task> add)
     {
-        DbUpdateException exception = await Should.ThrowAsync<DbUpdateException>(
-                actual: () => AddAsync(factory: factory, accountId: accountId, rows: row));
+        DbUpdateException exception = await Should.ThrowAsync<DbUpdateException>(actual: add);
 
         exception.InnerException.ShouldNotBeNull().Message.ShouldContain(
                 expected: "FOREIGN KEY constraint failed",
                 caseSensitivity: Case.Sensitive);
+    }
+
+    private sealed class UnguardedContext : DbContext
+    {
+        public UnguardedContext(DatabaseFile file)
+        {
+            _file = file;
+        }
+
+        protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
+        {
+            DatabaseProvider.Configure(builder: optionsBuilder, file: _file);
+        }
+
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        {
+            modelBuilder.ApplyConfigurationsFromAssembly(assembly: typeof(ResumeDbContext).Assembly);
+        }
+
+        private readonly DatabaseFile _file;
     }
 
     private sealed class LooseRow : IOwnedEntity

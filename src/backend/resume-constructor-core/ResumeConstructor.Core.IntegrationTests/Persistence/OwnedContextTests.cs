@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using ResumeConstructor.Core.DAL.Abstractions.Library;
 using ResumeConstructor.Core.DAL.ChangeLog;
 using ResumeConstructor.Core.DAL.Library;
 using ResumeConstructor.Core.DAL.Persistence;
@@ -130,6 +131,11 @@ public sealed class OwnedContextTests
                 expected: LibraryChangeOutcome.Done);
         await using (ResumeDbContext writing = await OpenAsync(factory: factory, accountId: accountId))
         {
+            writing.BeginChange(stamp: new ChangeStamp(
+                    scope: ChangeScope.Library,
+                    action: ChangeAction.JobAdded,
+                    changedAt: _createdAt));
+            writing.Add(entity: new LibraryCounter(accountId: accountId));
             writing.AddRange(entities: library.AddedItems);
             await writing.SaveChangesAsync(cancellationToken: Token);
         }
@@ -222,10 +228,10 @@ public sealed class OwnedContextTests
     /// The rows of one full library, in the order of <see cref="ReadOwnersAsync"/>: the counter, the profile, the
     /// items, the contacts, the jobs, the roles, the bullets, the changes and their entries.
     /// </summary>
-    private static readonly int[] _storedRows = [1, 1, 7, 2, 1, 2, 2, 1, 2];
+    private static readonly int[] _storedRows = [1, 1, 7, 2, 1, 2, 2, 1, 8];
 
     /// <summary>The same without the bullet that is marked as deleted.</summary>
-    private static readonly int[] _visibleRows = [1, 1, 6, 2, 1, 2, 1, 1, 2];
+    private static readonly int[] _visibleRows = [1, 1, 6, 2, 1, 2, 1, 1, 8];
 
     private static CancellationToken Token
     {
@@ -285,23 +291,46 @@ public sealed class OwnedContextTests
                 .Values.ShouldNotBeNull();
     }
 
-    private static Bullet AddBullet(UserLibrary library, Guid roleId, string text)
+    private static LibraryChangeResult AddBullet(UserLibrary library, Guid roleId, string text)
     {
-        LibraryChangeResult result = library.AddBullet(
+        return library.AddBullet(
                 roleId: roleId,
                 seed: NewSeed(),
                 text: TextOf(new TextRun(text: text, isBold: false, link: null)));
-        return result.Item.ShouldBeOfType<Bullet>();
     }
 
     /// <summary>
-    /// Makes an account and stores a full library for it: the counter, a profile, two contacts, a job with two
-    /// roles, a bullet under each role, of which one is marked as deleted, and a change with two entries.
+    /// Makes an account and stores a full library for it, by one change through the library port: the counter, a
+    /// profile, two contacts, a job with two roles, a bullet under each role, and the change with an entry for each
+    /// item. One bullet is then marked as deleted by a bulk write, which leaves the change the only one.
     /// </summary>
     private static async Task<StoredLibrary> AddFullLibraryAsync(ResumeApiFactory factory, string email)
     {
         Guid accountId = await TestAccounts.AddStoredAsync(factory: factory, email: email);
-        UserLibrary library = NewLibrary(accountId: accountId);
+        LibraryChangeResult? result = await factory.Services.GetRequiredService<ILibraryStore>().ChangeAsync(
+                accountId: accountId,
+                action: ChangeAction.BulletAdded,
+                change: (library, _) => Fill(library: library),
+                cancellationToken: Token);
+        Guid deletedBulletId = result.ShouldNotBeNull().Item.ShouldBeOfType<Bullet>().Id;
+        await using ResumeDbContext context = await OpenAsync(factory: factory, accountId: accountId);
+        int marked = await context.Set<LibraryItem>()
+                .Where(predicate: item => item.Id == deletedBulletId)
+                .ExecuteUpdateAsync(
+                        setPropertyCalls: setters => setters.SetProperty(
+                                propertyExpression: item => item.DeletedAt,
+                                valueExpression: _createdAt),
+                        cancellationToken: Token);
+        marked.ShouldBe(expected: 1);
+        return new StoredLibrary(
+                accountId: accountId,
+                jobId: (await context.Set<Job>().SingleAsync(cancellationToken: Token)).Id,
+                deletedBulletId: deletedBulletId,
+                changeId: (await context.Set<ChangeSet>().SingleAsync(cancellationToken: Token)).Id);
+    }
+
+    private static LibraryChangeResult Fill(UserLibrary library)
+    {
         library.SaveProfile(
                 version: null,
                 values: ProfileValues.Check(fullName: "Ada Example", location: null).Values.ShouldNotBeNull());
@@ -314,36 +343,7 @@ public sealed class OwnedContextTests
                 seed: NewSeed(),
                 values: RoleOf(title: "Lead", start: "2022", end: null)).Item.ShouldNotBeNull().Id;
         AddBullet(library: library, roleId: firstRoleId, text: "Kept");
-        Bullet deleted = AddBullet(library: library, roleId: secondRoleId, text: "Deleted");
-        LibraryItem[] items = [.. library.AddedItems];
-        library.Delete<Bullet>(id: deleted.Id, version: deleted.Version, deletedAt: _createdAt);
-
-        var change = new ChangeSet(
-                accountId: accountId,
-                id: Guid.CreateVersion7(timestamp: _createdAt),
-                scope: ChangeScope.Library,
-                scopeId: accountId,
-                number: 1,
-                action: ChangeAction.JobAdded,
-                createdAt: _createdAt);
-        await using ResumeDbContext context = await OpenAsync(factory: factory, accountId: accountId);
-        context.Add(entity: new LibraryCounter(accountId: accountId));
-        context.Add(entity: library.Profile.ShouldNotBeNull());
-        context.AddRange(entities: items);
-        context.Add(entity: change);
-        context.Add(entity: NewEntry(change: change, kind: ChangedItemKind.Job, itemId: job.Id));
-        context.Add(entity: NewEntry(change: change, kind: ChangedItemKind.Profile, itemId: accountId));
-        await context.SaveChangesAsync(cancellationToken: Token);
-        return new StoredLibrary(
-                accountId: accountId,
-                jobId: job.Id,
-                deletedBulletId: deleted.Id,
-                changeId: change.Id);
-    }
-
-    private static ChangeEntry NewEntry(ChangeSet change, ChangedItemKind kind, Guid itemId)
-    {
-        return new ChangeEntry(changeSet: change, kind: kind, itemId: itemId, before: null, after: "{}");
+        return AddBullet(library: library, roleId: secondRoleId, text: "Deleted");
     }
 
     /// <summary>
@@ -394,7 +394,7 @@ public sealed class OwnedContextTests
         owners.SelectMany(selector: rows => rows).ShouldAllBe(elementPredicate: owner => owner == own.AccountId);
         ChangeSet change = changes.ShouldHaveSingleItem();
         change.Id.ShouldBe(expected: own.ChangeId);
-        change.Entries.Count.ShouldBe(expected: 2);
+        change.Entries.Count.ShouldBe(expected: 8);
         change.Entries.ShouldAllBe(elementPredicate: entry => entry.AccountId == own.AccountId);
         await ShouldFindAsync<Job>(context: context, isFound: true, own.AccountId, own.JobId);
         await ShouldFindAsync<Job>(context: context, isFound: false, foreign.AccountId, foreign.JobId);
