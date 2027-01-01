@@ -111,27 +111,40 @@ public sealed class IdentityProviderTests
     /// <summary>
     /// A host whose provider cannot be reached answers no address. A Production host asks its own process for
     /// the discovery document of its authority and gets <c>404</c>. The host asked once already, right after
-    /// its start, and holds no configuration, so the call of the port asks again: the port answers
-    /// <see langword="null"/>, the request log holds one request of the call, so the call stayed in the
-    /// process, and the adapter writes one warning for it, which names the type of the exception and nothing
-    /// of the request. The load at the start wrote the same two entries, one warning and one request line, so
-    /// every load that fails writes one warning.
+    /// its start, and holds no configuration. Inside the next thirty seconds the port answers
+    /// <see langword="null"/> without a call and without a log entry. Past them the call of the port asks
+    /// again: the port answers <see langword="null"/>, the request log holds one request of the call, so the
+    /// call stayed in the process, and the adapter writes one warning for it, which names the type of the
+    /// exception and nothing of the request. The load at the start wrote the same two entries, one warning and
+    /// one request line, so every load that fails writes one warning.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task StartAsync_ProviderNotReachable_ReturnsNull()
     {
         using var logs = new WholeLog();
+        var clock = new TestClock(now: _start);
         await using var host = new ResumeApiFactory(
                 environment: Environments.Production,
-                testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: logs));
+                testServices: services =>
+                {
+                    services.AddSingleton<TimeProvider>(implementationInstance: clock);
+                    services.AddSingleton<ILoggerProvider>(implementationInstance: logs);
+                });
         IIdentityProvider provider = PortOf(host: host);
         int started = logs.Entries.Count;
 
+        IdentityRequestDto? inside = await provider.StartAsync(
+                redirectAddress: RedirectAddress,
+                cancellationToken: Token);
+        int writtenInside = logs.Entries.Count - started;
+        clock.Advance(by: _pastTheLeastReloadTime);
         IdentityRequestDto? request = await provider.StartAsync(
                 redirectAddress: RedirectAddress,
                 cancellationToken: Token);
 
+        inside.ShouldBeNull();
+        writtenInside.ShouldBe(expected: 0);
         request.ShouldBeNull();
         IReadOnlyList<LoggedEntry> entries = logs.Entries;
         ShouldBeOneFailedLoad(entries: [.. entries.Take(count: started)]);
@@ -379,6 +392,18 @@ public sealed class IdentityProviderTests
     private const int ExchangeRefusedEventId = 6002;
     private const int RandomLength = 43;
     private const int ManyCalls = 5;
+
+    private static readonly DateTimeOffset _start = new(
+            year: 2026,
+            month: 12,
+            day: 31,
+            hour: 12,
+            minute: 0,
+            second: 0,
+            offset: TimeSpan.Zero);
+
+    /// <summary>A load that failed is tried again after thirty seconds at the earliest.</summary>
+    private static readonly TimeSpan _pastTheLeastReloadTime = TimeSpan.FromSeconds(seconds: 31);
 
     private static readonly string[] _queryNames =
     [
