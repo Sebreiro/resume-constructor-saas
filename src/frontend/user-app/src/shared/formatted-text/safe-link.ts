@@ -6,6 +6,8 @@ const webStart = /^https?:\/\/([^/?#]+)/i;
 
 const mailLink = /^mailto:([^?]*)(?:\?(.*))?$/is;
 
+const secondAddressSign = /[%,;]/;
+
 const subjectOrBody = /^(?:body(?:=|$)|subject(?:=(?!.*%0[ad])|$))/is;
 
 const schemeStart = /^[a-z][a-z0-9+.-]*:/i;
@@ -27,16 +29,17 @@ export const isSafeWebLink = (address: string): boolean => {
 
 const reachesOnePerson = (mailbox: string, query: string | undefined): boolean => {
   const addsNobody = query === undefined || query.split("&").every((part) => subjectOrBody.test(part));
-  return addsNobody && !mailbox.includes("%") && isEmailAddress(mailbox);
+  return addsNobody && !secondAddressSign.test(mailbox) && isEmailAddress(mailbox);
 };
 
 /**
  * Tells whether a run of a formatted text may link to an address: an address {@link isSafeWebLink} accepts, or a
  * `mailto` address that reaches one person. Every other scheme, such as `javascript`, is refused. In a `mailto`
  * address a `%` in the mailbox is refused, because a mail program decodes it and may find a second address there, and
- * after a `?` only `subject` and `body` may follow, because `to`, `cc` and `bcc` add people; a subject with an
- * encoded line break is refused, because the line after it could add people too. The server has the same rule and the
- * last word; the app checks before it makes a link.
+ * so is a comma or a semicolon, because a mail program reads it as the end of one address. After a `?` only `subject`
+ * and `body` may follow, because `to`, `cc` and `bcc` add people; a subject with an encoded line break is refused,
+ * because the line after it could add people too. The server has the same rule and the last word; the app checks
+ * before it makes a link.
  *
  * @param address - The address, as it is stored, pasted or was typed.
  * @returns Whether the address may be used as a link.
