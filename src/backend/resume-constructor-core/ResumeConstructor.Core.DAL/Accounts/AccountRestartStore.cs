@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -220,6 +221,10 @@ internal sealed class AccountRestartStore : IAccountRestartStore
         return true;
     }
 
+    [SuppressMessage(
+            category: "ApiDesign",
+            checkId: "RS0030:Do not use banned APIs",
+            Justification = "It writes only account_consent, which holds no data of a library (record 0008).")]
     private async Task ReplaceConsentsAsync(RestartSignUpDto restart, CancellationToken cancellationToken)
     {
         Guid accountId = restart.AccountId;
@@ -235,6 +240,10 @@ internal sealed class AccountRestartStore : IAccountRestartStore
     /// restart when it is at least the interval old, or is added when the account has none; a younger stamp
     /// holds the e-mail back. An interval of zero or less always queues.
     /// </summary>
+    [SuppressMessage(
+            category: "ApiDesign",
+            checkId: "RS0030:Do not use banned APIs",
+            Justification = "It writes only account_mail_stamp, which holds no data of a library (record 0008).")]
     private async Task<bool> TakeMailStampAsync(RestartSignUpDto restart, CancellationToken cancellationToken)
     {
         Guid accountId = restart.AccountId;

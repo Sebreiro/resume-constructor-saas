@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -83,6 +84,10 @@ internal static class AccountMailQueue
         }
     }
 
+    [SuppressMessage(
+            category: "ApiDesign",
+            checkId: "RS0030:Do not use banned APIs",
+            Justification = "It writes only account_mail_stamp, which holds no data of a library (record 0008).")]
     private static async Task<bool> TakeStampAsync(
             ResumeDbContext context,
             OutboxMessage message,
