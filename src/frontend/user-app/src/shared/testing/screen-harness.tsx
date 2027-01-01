@@ -11,7 +11,7 @@ import { expect, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { LeaveForProviderContext } from "@/api";
+import { LeaveForProviderContext, requestDefaults } from "@/api";
 import type { LeaveForProvider } from "@/api";
 import { I18nProvider } from "@/shared/i18n";
 
@@ -45,7 +45,7 @@ const pathOf = (address: string): string => new URL(address, window.location.ori
 
 /**
  * For component tests only. Renders a screen of a feature as the app shows it, without the app shell: inside a
- * memory router, the translation provider and a query client of its own, which does not retry, as the app's does not.
+ * memory router, the translation provider and a query client of its own, which has the defaults of the app's client.
  * The router has the screen at the path of the given address, and every other path of the app as a marker: one
  * paragraph whose text is that path. So a link or a redirect of the screen works, and a test sees where the app
  * moved by the marker on the page and by the router's location. The address may carry the fragment of a link; the
@@ -69,7 +69,7 @@ export const renderScreen = async (element: ReactElement, { path }: RenderScreen
     routeTree: rootRoute.addChildren(routes),
     history: createMemoryHistory({ initialEntries: [path] }),
   });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({ defaultOptions: requestDefaults });
   const screen = await render(
     <QueryClientProvider client={queryClient}>
       <I18nProvider>

@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-query";
 import { createElement, StrictMode } from "react";
 import type { ReactElement } from "react";
-import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
+import { afterEach, expect, expectTypeOf, onTestFinished, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { mockPendingSignUpAddress } from "./account-mock-scenarios";
@@ -41,12 +41,18 @@ const watchRequests = (): (() => readonly string[]) => {
 };
 
 /**
- * Reads the pending sign-up as a part of a page does, with a query client of its own.
+ * Reads the pending sign-up as a part of a page does, with a query client of its own. The client is mounted, as the
+ * provider of the app does it: only then it hears of the focus and of the network.
  *
  * @returns The observer of the query, and the function that ends the reading.
  */
 const startReading = () => {
-  const observer = new QueryObserver(newClient(), googlePendingSignUpQueryOptions());
+  const client = newClient();
+  client.mount();
+  onTestFinished(() => {
+    client.unmount();
+  });
+  const observer = new QueryObserver(client, googlePendingSignUpQueryOptions());
   return { observer, stopReading: observer.subscribe(() => undefined) };
 };
 

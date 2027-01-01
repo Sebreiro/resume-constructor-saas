@@ -103,6 +103,7 @@ export {
   stopMockWorker,
 } from "./mock-worker";
 export type { MockScenarioName } from "./mock-scenarios";
+export { requestDefaults } from "./request-defaults";
 export { toRequestDisplayState } from "./request-display-state";
 export type { AbortDisplay, RequestDisplayState } from "./request-display-state";
 export { serviceStatusQueryOptions } from "./service-status-query";

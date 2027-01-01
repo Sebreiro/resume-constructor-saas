@@ -1,5 +1,5 @@
 import { focusManager, onlineManager, QueryCache, QueryClient, QueryObserver } from "@tanstack/react-query";
-import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
+import { afterEach, expect, expectTypeOf, onTestFinished, test, vi } from "vitest";
 import type { AccountWaysInMock } from "./account-mock-scenarios";
 import { ApiHttpError, ApiNetworkError, ApiValidationError } from "./errors";
 import { applyAccountMock, resetMockScenarios } from "./mock-worker";
@@ -41,7 +41,8 @@ const countRequests = (): (() => number) => {
 
 /**
  * Sets what the ways-in route answers and starts to read the ways in as the section of the account page does, so
- * the answer stays in the cache of the client.
+ * the answer stays in the cache of the client. The client is mounted, as the provider of the app does it: only then
+ * it hears of the focus and of the network.
  *
  * @param waysIn - What the route answers.
  * @returns The query client, the count of the ways-in requests, the function that reads the present state of the
@@ -51,6 +52,10 @@ const startReading = async (waysIn: AccountWaysInMock) => {
   await applyAccountMock({ waysIn });
   const requests = countRequests();
   const client = new QueryClient();
+  client.mount();
+  onTestFinished(() => {
+    client.unmount();
+  });
   const observer = new QueryObserver(client, signInMethodsQueryOptions());
   const leave = observer.subscribe(() => undefined);
   return { client, requests, now: () => observer.getCurrentResult(), leave };
