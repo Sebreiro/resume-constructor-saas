@@ -56,7 +56,19 @@ internal sealed class GoogleSignInService : IGoogleSignInService
                 codeVerifier: request.CodeVerifier);
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Finishes a sign-in and applies the linking rule, which reads from top to bottom. A code the provider
+    /// does not redeem for a person: failed. An account that stores a link to the subject of the Google
+    /// account: it is opened when its own address is verified, whatever Google says about the address, and the
+    /// sign-in fails when it is not, since an account whose address is not verified is never opened. No link,
+    /// and Google does not say that the address is verified: nothing is made. No link, and an account whose
+    /// address is verified holds the address: it is neither opened nor linked, since an equal address opens
+    /// nothing. Otherwise, with no account of the address or one that never verified it, a sign-up starts. The
+    /// lockout after wrong passwords is neither asked nor changed: it belongs to the password.
+    /// </summary>
+    /// <param name="completion">The code of the provider and the values the caller kept since the start.</param>
+    /// <param name="cancellationToken">A token that cancels the call.</param>
+    /// <returns>A task whose result says how the sign-in ended, with what belongs to that outcome.</returns>
     public async Task<GoogleCallbackResultDto> CompleteAsync(
             GoogleCompletionDto completion,
             CancellationToken cancellationToken)
@@ -79,25 +91,27 @@ internal sealed class GoogleSignInService : IGoogleSignInService
                 cancellationToken: cancellationToken);
         if (linked is not null)
         {
-            return await OpenAsync(account: linked, cancellationToken: cancellationToken);
+            return linked.EmailVerified
+                    ? await OpenAsync(account: linked, cancellationToken: cancellationToken)
+                    : Ended(outcome: GoogleCallbackOutcome.Failed);
         }
 
         if (!identity.EmailVerified)
         {
-            return Ended(outcome: GoogleCallbackOutcome.Failed);
+            return Ended(outcome: GoogleCallbackOutcome.EmailNotVerified);
         }
 
         AccountDto? holder = await _accountStore.FindByEmailAsync(
                 email: identity.Email,
                 cancellationToken: cancellationToken);
-        return holder is null
-                ? new GoogleCallbackResultDto(
+        return holder is { EmailVerified: true }
+                ? Ended(outcome: GoogleCallbackOutcome.AccountExists)
+                : new GoogleCallbackResultDto(
                         outcome: GoogleCallbackOutcome.SignUpPending,
                         accountId: null,
                         securityStamp: null,
                         subject: identity.Subject,
-                        email: identity.Email)
-                : Ended(outcome: GoogleCallbackOutcome.Failed);
+                        email: identity.Email);
     }
 
     private readonly IIdentityProvider _identityProvider;

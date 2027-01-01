@@ -26,8 +26,11 @@ public interface IGoogleSignInService
     /// identity of a person and applies the linking rule. A code the provider does not redeem for a person ends
     /// as <see cref="GoogleCallbackOutcome.Failed"/>. An account that stores a link to the Google account ends
     /// as <see cref="GoogleCallbackOutcome.SignedIn"/> with its id and its security stamp; the account is found
-    /// by the subject of the Google account and never by an e-mail address. Without such an account and with an
-    /// address that Google calls verified and that no account holds, the sign-in ends as
+    /// by the subject of the Google account and never by an e-mail address, and it is opened whatever Google
+    /// says about the address, but never while its own address is not verified, which ends as failed. Without
+    /// such an account, the sign-in ends as <see cref="GoogleCallbackOutcome.EmailNotVerified"/> when Google
+    /// does not call the address verified, as <see cref="GoogleCallbackOutcome.AccountExists"/> when an account
+    /// whose address is verified holds the address, and otherwise as
     /// <see cref="GoogleCallbackOutcome.SignUpPending"/> with the subject and the address. The call makes no
     /// account, links nothing, signs nobody in, neither asks nor changes the count of wrong passwords of an
     /// account, and writes no log line.
