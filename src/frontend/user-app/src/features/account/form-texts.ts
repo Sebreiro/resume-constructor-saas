@@ -33,7 +33,10 @@ export type ProblemKey =
   | "problem.invalidCredentials"
   | "problem.emailNotVerified"
   | "problem.resetLinkInvalid"
-  | "problem.verifyLinkInvalid";
+  | "problem.verifyLinkInvalid"
+  | "problem.lastSignInMethod"
+  | "problem.passwordAlreadySet"
+  | "problem.googleAlreadyConnected";
 
 /**
  * The key of the text of a request that failed, in the shared (`common`) translation files.
@@ -113,9 +116,9 @@ const fieldErrorKeys: Readonly<Record<AccountField, Readonly<Record<FieldErrorCo
  * The text of each problem code but the link code, on every page. Every code of the contract has an entry, so a new
  * code fails the type check here until it is decided. A code with `undefined` has no text of its own. A refused
  * request (`ValidationFailed`) shows its field errors, and a form never meets `NotSignedIn` or
- * `RequestHeaderMissing`. The last four codes belong to the ways to sign in. No form of the app calls a route that
- * answers one of the first three yet, so a form that met one would show the failed text. The consent page of a
- * Google sign-up shows its ended view for `GoogleSignUpExpired` and no text of the code.
+ * `RequestHeaderMissing`. The last four codes belong to the ways to sign in. The first three have their texts,
+ * which a row of the section "Ways to sign in" of the account page shows. The consent page of a Google sign-up
+ * shows its ended view for `GoogleSignUpExpired` and no text of the code.
  */
 const problemKeys: Readonly<Record<Exclude<ProblemCode, "LinkInvalid">, ProblemKey | undefined>> = {
   ValidationFailed: undefined,
@@ -125,9 +128,9 @@ const problemKeys: Readonly<Record<Exclude<ProblemCode, "LinkInvalid">, ProblemK
   DocumentsChanged: "problem.documentsChanged",
   RateLimited: "problem.rateLimited",
   RequestHeaderMissing: undefined,
-  LastSignInMethod: undefined,
-  PasswordAlreadySet: undefined,
-  GoogleAlreadyConnected: undefined,
+  LastSignInMethod: "problem.lastSignInMethod",
+  PasswordAlreadySet: "problem.passwordAlreadySet",
+  GoogleAlreadyConnected: "problem.googleAlreadyConnected",
   GoogleSignUpExpired: undefined,
 };
 
@@ -164,7 +167,7 @@ const pageFields: Readonly<Record<AccountPage, readonly AccountField[]>> = {
   verify: ["email"],
   account: [],
   googleSignUp: ["acceptsDocuments"],
-  waysIn: [],
+  waysIn: ["newPassword"],
 };
 
 const noFieldErrors: PageFieldErrors = { errors: {}, hasOtherField: false };

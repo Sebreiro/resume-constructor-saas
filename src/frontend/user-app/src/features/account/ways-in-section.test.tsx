@@ -164,6 +164,10 @@ test("while the ways in are not known: the heading, one checking line under it, 
   await expect.element(heading).toBeVisible();
   expect(section.element().tagName).toBe("SECTION");
   expect(heading.element().tabIndex).toBe(-1);
+  expect([getComputedStyle(heading.element()).fontSize, getComputedStyle(heading.element()).fontWeight]).toEqual([
+    "15px",
+    "700",
+  ]);
   expect(status.elements()).toHaveLength(1);
   expect(roomBetween(heading, status)).toBeCloseTo(16, 1);
   expect(section.getByRole("group").elements()).toHaveLength(0);
@@ -335,6 +339,21 @@ test("when the ways in cannot be read after a change, the failed block takes the
   expect(section.getByRole("alert").elements()).toHaveLength(0);
 });
 
+test("two presses on 'Try again' in one tick, after a change left old ways in, ask for the ways in once", async () => {
+  const { section, tryAgain, waysInRequests } = await addAPassword({}, "invalid-response");
+  await expect.element(tryAgain).toBeVisible();
+  await applyAccountMock({ waysIn: "loading" });
+  const askedBefore = waysInRequests();
+
+  for (const press of [1, 2]) {
+    tryAgain.element().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: press }));
+  }
+
+  await expectRunningRequest({ block: section, button: tryAgain, text: texts.checking });
+  await afterArrival();
+  expect(waysInRequests() - askedBefore).toBe(1);
+});
+
 test("an account that has a password by now: the text of the code, no trace id line, the rows read again", async () => {
   const { section, heading, password, removeButton, waysInRequests } = await addAPassword(
     { setPassword: "PasswordAlreadySet" },
@@ -409,15 +428,17 @@ test("a field error of the server for the new password shows on the field, with 
 });
 
 test("the row's message leaves when the row starts a new request, and the button is the retry", async () => {
-  const { section, password, addButton } = await addAPassword({ setPassword: "offline" });
+  const { section, password, field, addButton } = await addAPassword({ setPassword: "offline" });
   await expect.element(password.getByRole("alert")).toHaveTextContent(texts.offline);
+  await expect.element(addButton).toHaveAttribute("aria-disabled", "false");
+  await expect.element(field).toHaveValue(goodPassword);
   await applyAccountMock({ calls: { setPassword: "loading" } });
 
   await addButton.click();
 
   await expectRunningRequest({ block: section, button: addButton });
+  await expect.poll(() => sentAccountRequests()).toHaveLength(2);
   expect(section.getByRole("alert").elements()).toHaveLength(0);
-  expect(sentAccountRequests()).toHaveLength(2);
 });
 
 requestTests({
@@ -455,6 +476,19 @@ test("a section the development build mounts twice asks once, and not again when
   await afterArrival();
 
   expect(waysInRequests()).toBe(1);
+});
+
+test("in a wide window the section is 560 px wide, and the sentence of the only way in wraps inside it", async () => {
+  onTestFinished(() => page.viewport(414, 896));
+  await page.viewport(1280, 900);
+  const { section, password } = await renderSection("password-only");
+  const sentence = password.getByText(texts.onlyWayIn, { exact: true });
+
+  await expect.element(sentence).toBeVisible();
+  const { width, right } = section.element().getBoundingClientRect();
+  expect(width).toBe(560);
+  expect(sentence.element().getBoundingClientRect().right).toBeLessThanOrEqual(right);
+  expect(sentence.element().scrollWidth).toBeLessThanOrEqual(sentence.element().clientWidth);
 });
 
 test.for(["google-only", "password-only"] as const)(

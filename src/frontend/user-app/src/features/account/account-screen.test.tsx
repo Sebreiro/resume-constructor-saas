@@ -172,7 +172,7 @@ test("signed in: the title, one pair of the label and the address in a descripti
     ["DT", emailLabel],
     ["DD", mockAddress],
   ]);
-  await expect.element(waysIn.getByRole("group", { name: "Password", exact: true })).toHaveTextContent("Set");
+  await expect.element(waysIn.getByRole("group", { name: "Password" }).getByText("Set", { exact: true })).toBeVisible();
   expect(pageText()?.startsWith(`${titleText}${emailLabel}${mockAddress}${waysInTitle}`)).toBe(true);
   expect(waysIn.element().parentElement).toBe(title.element().parentElement);
   expect(waysIn.element().getBoundingClientRect().top - address.element().getBoundingClientRect().bottom).toBeCloseTo(
@@ -216,7 +216,9 @@ test("the section of the ways in gets the address of the account", async () => {
   await applyAccountMock({ waysIn: "google-only" });
   const { screen, waysIn, statusTexts } = await renderAccount("signed-in");
 
-  await expect.element(waysIn.getByRole("group", { name: "Google", exact: true })).toHaveTextContent("Connected");
+  await expect
+    .element(waysIn.getByRole("group", { name: "Google" }).getByText("Connected", { exact: true }))
+    .toBeVisible();
   await expect.element(waysIn.getByRole("button", { name: "Add a password" })).toBeVisible();
   expect(screen.container.querySelector<HTMLInputElement>("input[autocomplete='username']")?.value).toBe(mockAddress);
   expect(screen.getByText(waysInCheckingText).elements()).toHaveLength(0);

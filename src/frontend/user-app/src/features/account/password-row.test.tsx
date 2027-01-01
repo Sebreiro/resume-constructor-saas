@@ -79,6 +79,16 @@ const renderRow = async (look: RowLook, addOutcome: AddOutcome = { kind: "ok", d
   };
 };
 
+/**
+ * Measures the room under a part of the row, up to the part below it.
+ *
+ * @param upper - The part above.
+ * @param lower - The part below.
+ * @returns The distance from the bottom edge of the upper part to the top edge of the lower one, in pixels.
+ */
+const roomUnder = (upper: Element, lower: Element): number =>
+  lower.getBoundingClientRect().top - upper.getBoundingClientRect().bottom;
+
 const accountInputOf = (container: Element): HTMLInputElement | null =>
   container.querySelector<HTMLInputElement>("input[autocomplete='username']");
 
@@ -127,7 +137,7 @@ test("with no password the row shows 'Not set' and the add-password form", async
   await expect.element(addButton).toHaveAttribute("type", "submit");
   await expect.element(addButton).toHaveAttribute("aria-disabled", "false");
   await expect.element(removeButton).not.toBeInTheDocument();
-  expect(group.getByRole("textbox").elements()).toHaveLength(0);
+  expect(group.getByRole("textbox").elements()).toEqual([field.element()]);
 });
 
 test("the form names the account for a password manager in an input nobody sees or reaches", async () => {
@@ -141,7 +151,7 @@ test("the form names the account for a password manager in an input nobody sees 
   expect(accountInput?.getAttribute("aria-hidden")).toBe("true");
   expect(Math.max(box?.width ?? formWidthPx, box?.height ?? formWidthPx)).toBeLessThanOrEqual(1);
   expect(getComputedStyle(accountInput ?? document.body).clipPath).not.toBe("none");
-  expect(group.getByRole("textbox").elements()).toHaveLength(0);
+  expect(group.getByRole("textbox").elements()).toEqual([field.element()]);
 
   await userEvent.tab();
   await expect.element(field).toHaveFocus();
@@ -261,6 +271,26 @@ test("the typed password stays after a failure and is gone once the form left", 
 
   await expect.element(field).toHaveValue("");
   expect(document.body.innerHTML).not.toContain(goodPassword);
+});
+
+test("the distances of the row: the state value 4 px under the name, the control 8 or 16 px under it", async () => {
+  const { group, field, addButton, removeButton, show } = await renderRow({ ways: googleOnly });
+  const name = group.getByText(texts.name, { exact: true }).element();
+  const notSet = group.getByText(texts.notSet, { exact: true }).element();
+  const form = field.element().closest("form") ?? document.body;
+
+  expect(getComputedStyle(name).fontSize).toBe("13px");
+  expect(roomUnder(name, notSet)).toBeCloseTo(4, 1);
+  expect(roomUnder(notSet, form)).toBeCloseTo(16, 1);
+  expect(roomUnder(addButton.element().previousElementSibling ?? form, addButton.element())).toBeCloseTo(24, 1);
+
+  await show({ ways: passwordOnly, message: { status: { tone: "success", text: texts.saved } } });
+  const sentence = group.getByText(texts.onlyWayIn, { exact: true }).element();
+
+  expect(roomUnder(group.getByText(texts.set, { exact: true }).element(), removeButton.element())).toBeCloseTo(8, 1);
+  expect(roomUnder(removeButton.element(), sentence)).toBeCloseTo(8, 1);
+  expect(getComputedStyle(sentence).fontSize).toBe("13px");
+  expect(roomUnder(sentence, group.getByRole("status").element())).toBeCloseTo(16, 1);
 });
 
 test("the form is at most 400 px wide, and each button keeps its label on one line", async () => {
