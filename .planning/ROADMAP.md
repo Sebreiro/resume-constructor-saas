@@ -323,7 +323,7 @@ Plans:
   4. User removes one way in while the other stays, and cannot remove the last one.
   5. A Google sign-in that carries the e-mail address of an existing account opens that account only when the
      written linking rule allows it, and never when the address of that account is not verified.
-**Plans**: 24/25 plans executed
+**Plans**: 25/25 plans executed
 
 Plans:
 **Wave 1**
@@ -369,7 +369,7 @@ Plans:
 - [x] 03-24-PLAN.md — Browser proofs of the keyboard rules of the phase (wave 9)
 
 **Wave 10** *(blocked on Wave 9 completion)*
-- [ ] 03-20-PLAN.md — Every document read against the code of the phase (wave 10)
+- [x] 03-20-PLAN.md — Every document read against the code of the phase (wave 10)
 
 **UI hint**: yes
 
@@ -997,7 +997,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 |-------|----------------|--------|-----------|
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
 | 2. Accounts | 35/35 | Complete    | 2026-12-31 |
-| 3. Google sign-in | 24/25 | In Progress | - |
+| 3. Google sign-in | 25/25 | In Progress | - |
 | 4. Library core | 0/TBD | Not started | - |
 | 5. Library sections | 0/TBD | Not started | - |
 | 6. Resume selection | 0/TBD | Not started | - |
