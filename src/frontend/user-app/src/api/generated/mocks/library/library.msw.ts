@@ -7,15 +7,43 @@
 import { HttpResponse, http } from "msw";
 import type { HttpResponseResolver, PathParams, RequestHandlerOptions } from "msw";
 
+import type { AddContactRequestDto } from "../model/add-contact-request-dto";
+
+import type { AddJobRequestDto } from "../model/add-job-request-dto";
+
+import type { ContactResponseDto } from "../model/contact-response-dto";
+
+import type { EditContactRequestDto } from "../model/edit-contact-request-dto";
+
+import type { EditJobRequestDto } from "../model/edit-job-request-dto";
+
+import type { JobResponseDto } from "../model/job-response-dto";
+
 import type { LibraryResponseDto } from "../model/library-response-dto";
+
+import type { OrderRequestDto } from "../model/order-request-dto";
 
 import type { ProfileResponseDto } from "../model/profile-response-dto";
 
 import type { SaveProfileRequestDto } from "../model/save-profile-request-dto";
 
-import { getGetLibraryResponseMock, getSaveProfileResponseMock } from "./library.faker";
+import {
+  getAddContactResponseMock,
+  getAddJobResponseMock,
+  getEditContactResponseMock,
+  getEditJobResponseMock,
+  getGetLibraryResponseMock,
+  getSaveProfileResponseMock,
+} from "./library.faker";
 
-export { getGetLibraryResponseMock, getSaveProfileResponseMock } from "./library.faker";
+export {
+  getGetLibraryResponseMock,
+  getSaveProfileResponseMock,
+  getAddContactResponseMock,
+  getEditContactResponseMock,
+  getAddJobResponseMock,
+  getEditJobResponseMock,
+} from "./library.faker";
 
 export const getGetLibraryMockHandler = (
   overrideResponse?:
@@ -62,4 +90,182 @@ export const getSaveProfileMockHandler = (
     options,
   );
 };
-export const getLibraryMock = () => [getGetLibraryMockHandler(), getSaveProfileMockHandler()];
+
+export const getAddContactMockHandler = (
+  overrideResponse?:
+    | ContactResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, AddContactRequestDto>>[0],
+      ) => Promise<ContactResponseDto> | ContactResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, AddContactRequestDto>(
+    "*/api/library/contacts",
+    async (info: Parameters<HttpResponseResolver<PathParams, AddContactRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getAddContactResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getEditContactMockHandler = (
+  overrideResponse?:
+    | ContactResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<{ contactId: string }, EditContactRequestDto>>[0],
+      ) => Promise<ContactResponseDto> | ContactResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ contactId: string }, EditContactRequestDto>(
+    "*/api/library/contacts/:contactId",
+    async (info: Parameters<HttpResponseResolver<{ contactId: string }, EditContactRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getEditContactResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getDeleteContactMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<{ contactId: string }>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ contactId: string }>(
+    "*/api/library/contacts/:contactId",
+    async (info: Parameters<HttpResponseResolver<{ contactId: string }>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getOrderContactsMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<PathParams, OrderRequestDto>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<PathParams, OrderRequestDto>(
+    "*/api/library/contacts/order",
+    async (info: Parameters<HttpResponseResolver<PathParams, OrderRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getAddJobMockHandler = (
+  overrideResponse?:
+    | JobResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, AddJobRequestDto>>[0],
+      ) => Promise<JobResponseDto> | JobResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, AddJobRequestDto>(
+    "*/api/library/jobs",
+    async (info: Parameters<HttpResponseResolver<PathParams, AddJobRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getAddJobResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getEditJobMockHandler = (
+  overrideResponse?:
+    | JobResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<{ jobId: string }, EditJobRequestDto>>[0],
+      ) => Promise<JobResponseDto> | JobResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ jobId: string }, EditJobRequestDto>(
+    "*/api/library/jobs/:jobId",
+    async (info: Parameters<HttpResponseResolver<{ jobId: string }, EditJobRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getEditJobResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getDeleteJobMockHandler = (
+  overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ jobId: string }>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ jobId: string }>(
+    "*/api/library/jobs/:jobId",
+    async (info: Parameters<HttpResponseResolver<{ jobId: string }>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getOrderJobsMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<PathParams, OrderRequestDto>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<PathParams, OrderRequestDto>(
+    "*/api/library/jobs/order",
+    async (info: Parameters<HttpResponseResolver<PathParams, OrderRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+export const getLibraryMock = () => [
+  getGetLibraryMockHandler(),
+  getSaveProfileMockHandler(),
+  getAddContactMockHandler(),
+  getEditContactMockHandler(),
+  getDeleteContactMockHandler(),
+  getOrderContactsMockHandler(),
+  getAddJobMockHandler(),
+  getEditJobMockHandler(),
+  getDeleteJobMockHandler(),
+  getOrderJobsMockHandler(),
+];

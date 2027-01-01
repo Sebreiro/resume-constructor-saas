@@ -20,7 +20,25 @@ import type {
   UseQueryResult,
 } from "@tanstack/react-query";
 
+import type { AddContactRequestDto } from "../../model/add-contact-request-dto.zod";
+
+import type { AddJobRequestDto } from "../../model/add-job-request-dto.zod";
+
+import { ContactResponseDto } from "../../model/contact-response-dto.zod";
+
+import type { DeleteContactParams } from "../../model/delete-contact-params.zod";
+
+import type { DeleteJobParams } from "../../model/delete-job-params.zod";
+
+import type { EditContactRequestDto } from "../../model/edit-contact-request-dto.zod";
+
+import type { EditJobRequestDto } from "../../model/edit-job-request-dto.zod";
+
+import { JobResponseDto } from "../../model/job-response-dto.zod";
+
 import { LibraryResponseDto } from "../../model/library-response-dto.zod";
+
+import type { OrderRequestDto } from "../../model/order-request-dto.zod";
 
 import type { ProblemDetails } from "../../model/problem-details.zod";
 
@@ -220,4 +238,573 @@ export const useSaveProfile = <TError = ProblemDetails, TContext = unknown>(
   queryClient?: QueryClient,
 ): UseMutationResult<Awaited<ReturnType<typeof saveProfile>>, TError, SaveProfileMutationVariables, TContext> => {
   return useMutation(getSaveProfileMutationOptions(options), queryClient);
+};
+export const getAddContactUrl = () => {
+  return `/api/library/contacts`;
+};
+
+export const addContact = async (
+  addContactRequestDto: AddContactRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<ContactResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<ContactResponseDto>(getAddContactUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(addContactRequestDto),
+    schema: ContactResponseDto,
+  });
+};
+
+export const getAddContactMutationKey = () => ["addContact"] as const;
+
+export const getAddContactMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof addContact>>, TError, AddContactMutationVariables, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof addContact>>, TError, AddContactMutationVariables, TContext> => {
+  const mutationKey = getAddContactMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof addContact>>, AddContactMutationVariables> = (props) => {
+    const { data } = props ?? {};
+
+    return addContact(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddContactMutationResult = NonNullable<Awaited<ReturnType<typeof addContact>>>;
+export type AddContactMutationBody = AddContactRequestDto;
+export type AddContactMutationError = ProblemDetails;
+export type AddContactMutationVariables = { data: AddContactRequestDto };
+
+export const useAddContact = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof addContact>>,
+      TError,
+      AddContactMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof addContact>>, TError, AddContactMutationVariables, TContext> => {
+  return useMutation(getAddContactMutationOptions(options), queryClient);
+};
+export const getEditContactUrl = (contactId: string) => {
+  return `/api/library/contacts/${contactId}`;
+};
+
+export const editContact = async (
+  contactId: string,
+  editContactRequestDto: EditContactRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<ContactResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<ContactResponseDto>(getEditContactUrl(contactId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editContactRequestDto),
+    schema: ContactResponseDto,
+  });
+};
+
+export const getEditContactMutationKey = () => ["editContact"] as const;
+
+export const getEditContactMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof editContact>>,
+    TError,
+    EditContactMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof editContact>>, TError, EditContactMutationVariables, TContext> => {
+  const mutationKey = getEditContactMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof editContact>>, EditContactMutationVariables> = (
+    props,
+  ) => {
+    const { contactId, data } = props ?? {};
+
+    return editContact(contactId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EditContactMutationResult = NonNullable<Awaited<ReturnType<typeof editContact>>>;
+export type EditContactMutationBody = EditContactRequestDto;
+export type EditContactMutationError = ProblemDetails;
+export type EditContactMutationVariables = { contactId: string; data: EditContactRequestDto };
+
+export const useEditContact = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof editContact>>,
+      TError,
+      EditContactMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof editContact>>, TError, EditContactMutationVariables, TContext> => {
+  return useMutation(getEditContactMutationOptions(options), queryClient);
+};
+export const getDeleteContactUrl = (contactId: string, params: DeleteContactParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/contacts/${contactId}?${stringifiedParams}`
+    : `/api/library/contacts/${contactId}`;
+};
+
+export const deleteContact = async (
+  contactId: string,
+  params: DeleteContactParams,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  return httpClient<void>(getDeleteContactUrl(contactId, params), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteContactMutationKey = () => ["deleteContact"] as const;
+
+export const getDeleteContactMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteContact>>,
+    TError,
+    DeleteContactMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof deleteContact>>, TError, DeleteContactMutationVariables, TContext> => {
+  const mutationKey = getDeleteContactMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteContact>>, DeleteContactMutationVariables> = (
+    props,
+  ) => {
+    const { contactId, params } = props ?? {};
+
+    return deleteContact(contactId, params, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteContactMutationResult = NonNullable<Awaited<ReturnType<typeof deleteContact>>>;
+
+export type DeleteContactMutationError = ProblemDetails;
+export type DeleteContactMutationVariables = { contactId: string; params: DeleteContactParams };
+
+export const useDeleteContact = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteContact>>,
+      TError,
+      DeleteContactMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof deleteContact>>, TError, DeleteContactMutationVariables, TContext> => {
+  return useMutation(getDeleteContactMutationOptions(options), queryClient);
+};
+export const getOrderContactsUrl = () => {
+  return `/api/library/contacts/order`;
+};
+
+export const orderContacts = async (
+  orderRequestDto: OrderRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<void>(getOrderContactsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+};
+
+export const getOrderContactsMutationKey = () => ["orderContacts"] as const;
+
+export const getOrderContactsMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof orderContacts>>,
+    TError,
+    OrderContactsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof orderContacts>>, TError, OrderContactsMutationVariables, TContext> => {
+  const mutationKey = getOrderContactsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof orderContacts>>, OrderContactsMutationVariables> = (
+    props,
+  ) => {
+    const { data } = props ?? {};
+
+    return orderContacts(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type OrderContactsMutationResult = NonNullable<Awaited<ReturnType<typeof orderContacts>>>;
+export type OrderContactsMutationBody = OrderRequestDto;
+export type OrderContactsMutationError = ProblemDetails;
+export type OrderContactsMutationVariables = { data: OrderRequestDto };
+
+export const useOrderContacts = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof orderContacts>>,
+      TError,
+      OrderContactsMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof orderContacts>>, TError, OrderContactsMutationVariables, TContext> => {
+  return useMutation(getOrderContactsMutationOptions(options), queryClient);
+};
+export const getAddJobUrl = () => {
+  return `/api/library/jobs`;
+};
+
+export const addJob = async (
+  addJobRequestDto: AddJobRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<JobResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<JobResponseDto>(getAddJobUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(addJobRequestDto),
+    schema: JobResponseDto,
+  });
+};
+
+export const getAddJobMutationKey = () => ["addJob"] as const;
+
+export const getAddJobMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof addJob>>, TError, AddJobMutationVariables, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof addJob>>, TError, AddJobMutationVariables, TContext> => {
+  const mutationKey = getAddJobMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof addJob>>, AddJobMutationVariables> = (props) => {
+    const { data } = props ?? {};
+
+    return addJob(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddJobMutationResult = NonNullable<Awaited<ReturnType<typeof addJob>>>;
+export type AddJobMutationBody = AddJobRequestDto;
+export type AddJobMutationError = ProblemDetails;
+export type AddJobMutationVariables = { data: AddJobRequestDto };
+
+export const useAddJob = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof addJob>>, TError, AddJobMutationVariables, TContext>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof addJob>>, TError, AddJobMutationVariables, TContext> => {
+  return useMutation(getAddJobMutationOptions(options), queryClient);
+};
+export const getEditJobUrl = (jobId: string) => {
+  return `/api/library/jobs/${jobId}`;
+};
+
+export const editJob = async (
+  jobId: string,
+  editJobRequestDto: EditJobRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<JobResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<JobResponseDto>(getEditJobUrl(jobId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editJobRequestDto),
+    schema: JobResponseDto,
+  });
+};
+
+export const getEditJobMutationKey = () => ["editJob"] as const;
+
+export const getEditJobMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof editJob>>, TError, EditJobMutationVariables, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof editJob>>, TError, EditJobMutationVariables, TContext> => {
+  const mutationKey = getEditJobMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof editJob>>, EditJobMutationVariables> = (props) => {
+    const { jobId, data } = props ?? {};
+
+    return editJob(jobId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EditJobMutationResult = NonNullable<Awaited<ReturnType<typeof editJob>>>;
+export type EditJobMutationBody = EditJobRequestDto;
+export type EditJobMutationError = ProblemDetails;
+export type EditJobMutationVariables = { jobId: string; data: EditJobRequestDto };
+
+export const useEditJob = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof editJob>>, TError, EditJobMutationVariables, TContext>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof editJob>>, TError, EditJobMutationVariables, TContext> => {
+  return useMutation(getEditJobMutationOptions(options), queryClient);
+};
+export const getDeleteJobUrl = (jobId: string, params: DeleteJobParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/jobs/${jobId}?${stringifiedParams}`
+    : `/api/library/jobs/${jobId}`;
+};
+
+export const deleteJob = async (
+  jobId: string,
+  params: DeleteJobParams,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  return httpClient<void>(getDeleteJobUrl(jobId, params), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteJobMutationKey = () => ["deleteJob"] as const;
+
+export const getDeleteJobMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteJob>>, TError, DeleteJobMutationVariables, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof deleteJob>>, TError, DeleteJobMutationVariables, TContext> => {
+  const mutationKey = getDeleteJobMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteJob>>, DeleteJobMutationVariables> = (props) => {
+    const { jobId, params } = props ?? {};
+
+    return deleteJob(jobId, params, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteJobMutationResult = NonNullable<Awaited<ReturnType<typeof deleteJob>>>;
+
+export type DeleteJobMutationError = ProblemDetails;
+export type DeleteJobMutationVariables = { jobId: string; params: DeleteJobParams };
+
+export const useDeleteJob = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof deleteJob>>, TError, DeleteJobMutationVariables, TContext>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof deleteJob>>, TError, DeleteJobMutationVariables, TContext> => {
+  return useMutation(getDeleteJobMutationOptions(options), queryClient);
+};
+export const getOrderJobsUrl = () => {
+  return `/api/library/jobs/order`;
+};
+
+export const orderJobs = async (
+  orderRequestDto: OrderRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<void>(getOrderJobsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+};
+
+export const getOrderJobsMutationKey = () => ["orderJobs"] as const;
+
+export const getOrderJobsMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof orderJobs>>, TError, OrderJobsMutationVariables, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof orderJobs>>, TError, OrderJobsMutationVariables, TContext> => {
+  const mutationKey = getOrderJobsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof orderJobs>>, OrderJobsMutationVariables> = (props) => {
+    const { data } = props ?? {};
+
+    return orderJobs(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type OrderJobsMutationResult = NonNullable<Awaited<ReturnType<typeof orderJobs>>>;
+export type OrderJobsMutationBody = OrderRequestDto;
+export type OrderJobsMutationError = ProblemDetails;
+export type OrderJobsMutationVariables = { data: OrderRequestDto };
+
+export const useOrderJobs = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof orderJobs>>, TError, OrderJobsMutationVariables, TContext>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof orderJobs>>, TError, OrderJobsMutationVariables, TContext> => {
+  return useMutation(getOrderJobsMutationOptions(options), queryClient);
 };
