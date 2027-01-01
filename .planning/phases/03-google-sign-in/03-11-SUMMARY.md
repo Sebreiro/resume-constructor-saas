@@ -217,7 +217,7 @@ of the app with one result code.**
 - A sign-in with a Google account that no account is linked to starts a sign-up: the cookie of a pending
   sign-up holds the subject and the address, protected, for plan 13 to read.
 - A callback over its limit is a redirect too, through a refusal that a limit policy may now replace.
-- 52 new test cases in five classes, and the helper `GoogleFlow` that drives a whole sign-in through the
+- 46 new test cases in five classes (13, 26 and 7 by task), and the helper `GoogleFlow` that drives a whole sign-in through the
   stand-in.
 - The rule, the exception to "a reading request changes nothing" and the unpublished routes are written in the
   code architecture document, the two project documents and as two notes in repository record 0004.
