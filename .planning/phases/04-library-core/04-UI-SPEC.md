@@ -278,7 +278,9 @@ Start month          Start year
   "(optional)" in its label; every other field is required and carries `required`.
 - The month select starts with "No month" and lists the twelve months. The year is a text input with
   `inputMode="numeric"`. The two stand side by side; when the row is narrower than 248 px the
-  year drops under the month with a 16 px gap.
+  year drops under the month with a 16 px gap. The error line of a date stands 4 px under the lower of the two and is as
+  wide as the form (changed while building: in the 96 px of the year field a sentence took up to six lines). The year
+  field is still the one that is marked invalid, described by the line and given focus.
 - An end before its start is refused; when one of the two has no month, only the years are compared (CONTEXT).
 - An address typed without a scheme gets `https://` in front before it is checked, in a contact and in the link part
   (CONTEXT). The hint line `link.hint` stands under both fields.

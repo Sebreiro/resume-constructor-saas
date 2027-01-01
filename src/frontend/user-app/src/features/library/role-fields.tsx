@@ -1,6 +1,7 @@
+import { useId } from "react";
 import { useTranslation } from "@/shared/i18n";
-import { CheckboxField, SelectField, TextField } from "@/shared/ui";
-import type { TextFieldProps } from "@/shared/ui";
+import { CheckboxField, FieldErrorLine, NarrowTextField, SelectField, TextField } from "@/shared/ui";
+import type { NarrowTextFieldProps } from "@/shared/ui";
 import type { FieldGroupProps, RoleField, RoleFormValues } from "./item-values";
 import styles from "./library-fields.module.css";
 import { monthNames } from "./partial-date";
@@ -49,9 +50,9 @@ const MonthField = ({ label, value, onChoose }: MonthFieldProps) => {
 /**
  * The field of a year, 96 px wide, with the keyboard for numbers on a phone.
  */
-const YearField = (props: TextFieldProps) => (
+const YearField = (props: NarrowTextFieldProps) => (
   <div className={styles["year"]}>
-    <TextField {...props} required inputMode="numeric" autoComplete="off" />
+    <NarrowTextField {...props} required inputMode="numeric" autoComplete="off" />
   </div>
 );
 
@@ -69,31 +70,37 @@ interface DateFieldsProps extends RoleFieldsProps {
 }
 
 /**
- * The month and the year of one date, side by side; the year stands under the month in a narrow column.
+ * The month and the year of one date, side by side; the year stands under the month in a narrow column. The error line
+ * of the date stands under both, as wide as the form: the year field is too narrow for a sentence.
  */
 const DateFields = ({ date, values, inputs, lineOf, onChange }: DateFieldsProps) => {
   const { t } = useTranslation("library");
   const { [date]: yearRef } = inputs;
   const [month, year] = [`${date}Month`, `${date}Year`] as const;
+  const errorId = useId();
+  const line = lineOf(date);
 
   return (
-    <div className={styles["date"]}>
-      <MonthField
-        label={t(`field.${month}`)}
-        value={values[month]}
-        onChoose={(chosen) => {
-          onChange({ [month]: chosen }, [date]);
-        }}
-      />
-      <YearField
-        ref={yearRef}
-        label={t(`field.${year}`)}
-        value={values[year]}
-        {...lineOf(date)}
-        onChange={({ target }) => {
-          onChange({ [year]: target.value }, [date]);
-        }}
-      />
+    <div>
+      <div className={styles["date"]}>
+        <MonthField
+          label={t(`field.${month}`)}
+          value={values[month]}
+          onChoose={(chosen) => {
+            onChange({ [month]: chosen }, [date]);
+          }}
+        />
+        <YearField
+          ref={yearRef}
+          label={t(`field.${year}`)}
+          value={values[year]}
+          errorId={line.error === undefined ? undefined : errorId}
+          onChange={({ target }) => {
+            onChange({ [year]: target.value }, [date]);
+          }}
+        />
+      </div>
+      <FieldErrorLine id={errorId} text={line.error} alertKey={line.errorAlertKey} />
     </div>
   );
 };
@@ -129,8 +136,8 @@ export const LocationField = ({
 /**
  * The fields of a role: the title, the location, the month and the year of the start, "I work here now", and the
  * month and the year of the end while the box is not ticked. What was typed in the end fields stays in the values, so
- * it comes back when the box is unticked. The error line of a date stands under its year. No field limits what can be
- * typed or pasted: the check says when a text is too long.
+ * it comes back when the box is unticked. The error line of a date stands under its month and its year. No field
+ * limits what can be typed or pasted: the check says when a text is too long.
  *
  * @param props - The values, the inputs, the error lines and the change handler.
  * @returns The fields.

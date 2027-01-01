@@ -144,13 +144,15 @@ imports only that file.
     it.
 - `src/shared/<name>/`: components and helpers that more than one feature uses, one module per folder.
 - `src/shared/ui/`: the shared controls: the buttons (`Button`, which is red with `variant="danger"` for a deletion,
-  and `PrimaryButton`), the form fields (`TextField`, `PasswordField` with "Show password", `SelectField`,
-  `CheckboxField`), the message of a form (`FormMessage`), the link (`TextLink`), the text that only a screen reader
-  reads (`ScreenReaderText`) and the title of a page (`PageTitle`, which the focus rule of the shell moves focus to).
-  Two parts stay inside the module. The frame of a field (`field-frame.tsx`) is the label, the error line and the hint
-  line around the control of the text field and of the select field. The error line (`field-error-line.tsx`) is one
-  part, so these fields and the checkbox field follow the same alert rule: the line is an alert only when the screen
-  passes an alert key.
+  and `PrimaryButton`), the form fields (`TextField`, `NarrowTextField`, `PasswordField` with "Show password",
+  `SelectField`, `CheckboxField`), the message of a form (`FormMessage`), the link (`TextLink`), the text that only a
+  screen reader reads (`ScreenReaderText`) and the title of a page (`PageTitle`, which the focus rule of the shell
+  moves focus to).
+  The frame of a field (`field-frame.tsx`) stays inside the module: it is the label, the error line and the hint line
+  around the control of the text fields and of the select field. The error line (`FieldErrorLine`) is one part, so these
+  fields and the checkbox field follow the same alert rule: the line is an alert only when the screen passes an alert
+  key. `NarrowTextField` is for an input that is too narrow for a sentence under it, as a year: it renders no error line,
+  and its screen renders that line at a wider place.
 - `src/shared/formatted-text/`: a text with bold words and links, as a list of runs. It is the only module that
   imports the packages of the editor. Record
   [0004](decisions/0004-formatted-text.md) says why.

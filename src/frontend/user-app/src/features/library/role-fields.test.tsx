@@ -182,6 +182,18 @@ test("gives the month what a wide column has left, and drops the year under it i
   expect(yearLabel.top - month.bottom).toBe(16);
 });
 
+test.each([400, 248, 238])("shows the error line of a date under both fields in a column of %i px", async (widthPx) => {
+  const role = await renderRole(roleFormValues(), widthPx);
+
+  await userEvent.click(role.save);
+
+  await expect.element(role.startYear).toHaveAccessibleDescription(texts.startRequired);
+  const [month, year, line] = [boxOf(role.startMonth), boxOf(role.startYear), boxOf(role.textOf(texts.startRequired))];
+  expect(line.top).toBeGreaterThanOrEqual(year.bottom);
+  expect(line.left - month.left).toBeLessThan(24);
+  expect(line.right).toBeGreaterThan(month.left + 200);
+});
+
 test("stands one field 16 px under the other", async () => {
   const role = await renderRole();
 
