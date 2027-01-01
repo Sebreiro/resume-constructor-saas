@@ -53,9 +53,7 @@ const startReading = async (waysIn: AccountWaysInMock) => {
   const requests = countRequests();
   const client = new QueryClient();
   client.mount();
-  onTestFinished(() => {
-    client.unmount();
-  });
+  onTestFinished(client.unmount.bind(client));
   const observer = new QueryObserver(client, signInMethodsQueryOptions());
   const leave = observer.subscribe(() => undefined);
   return { client, requests, now: () => observer.getCurrentResult(), leave };

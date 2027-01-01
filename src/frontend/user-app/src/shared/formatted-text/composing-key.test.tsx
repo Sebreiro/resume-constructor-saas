@@ -58,6 +58,11 @@ const openLink = async (): Promise<void> => {
   await expect.element(address).toHaveFocus();
 };
 
+const expectEnterToSave = async (): Promise<void> => {
+  await userEvent.keyboard("{Enter}");
+  expect(onEnter).toHaveBeenCalledTimes(1);
+};
+
 beforeEach(async () => {
   onEnter.mockClear();
   onChange.mockClear();
@@ -102,9 +107,7 @@ test("the next Enter asks for a save, as soon as the key that ended the composit
   pressComposingKey(area, "Enter");
   area.element().dispatchEvent(new KeyboardEvent("keyup", { key: "Enter", code: "Enter", bubbles: true }));
 
-  await userEvent.keyboard("{Enter}");
-
-  expect(onEnter).toHaveBeenCalledTimes(1);
+  await expectEnterToSave();
 });
 
 test("an Enter long after a composition that no key ended asks for a save", async () => {
@@ -113,7 +116,5 @@ test("an Enter long after a composition that no key ended asks for a save", asyn
     setTimeout(resolve, 600);
   });
 
-  await userEvent.keyboard("{Enter}");
-
-  expect(onEnter).toHaveBeenCalledTimes(1);
+  await expectEnterToSave();
 });

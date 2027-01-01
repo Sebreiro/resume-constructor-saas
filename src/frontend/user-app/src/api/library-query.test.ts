@@ -25,9 +25,7 @@ const readLibrary = async () => {
   await applyLibraryMock({ library: mockFilledLibrary });
   const client = new QueryClient();
   client.mount();
-  onTestFinished(() => {
-    client.unmount();
-  });
+  onTestFinished(client.unmount.bind(client));
   const leave = new QueryObserver(client, libraryQueryOptions()).subscribe(() => undefined);
   await expect.poll(() => client.getQueryData(libraryQueryOptions().queryKey)).toEqual(mockFilledLibrary);
   return { client, leave };

@@ -49,9 +49,7 @@ const watchRequests = (): (() => readonly string[]) => {
 const startReading = () => {
   const client = newClient();
   client.mount();
-  onTestFinished(() => {
-    client.unmount();
-  });
+  onTestFinished(client.unmount.bind(client));
   const observer = new QueryObserver(client, googlePendingSignUpQueryOptions());
   return { observer, stopReading: observer.subscribe(() => undefined) };
 };

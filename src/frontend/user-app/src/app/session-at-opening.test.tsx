@@ -1,22 +1,15 @@
 import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
-import {
-  applyAccountMock,
-  applyLibraryMock,
-  libraryQueryOptions,
-  libraryReads,
-  markSessionStale,
-  mockFilledLibrary,
-  sentAccountRequests,
-  signInMethodsQueryOptions,
-  userDataKey,
-} from "@/api";
+import { applyAccountMock, applyLibraryMock, mockFilledLibrary, sentAccountRequests, libraryReads } from "@/api";
+import { libraryQueryOptions, markSessionStale, signInMethodsQueryOptions, userDataKey } from "@/api";
 import type { LibraryResponseDto } from "@/api";
 import { loadFormattedTextEditor } from "@/shared/formatted-text";
 import { waitForArrival } from "@/shared/testing";
 import { countRequestsTo, holdAnswersOf, openAppAt } from "./app-harness";
 import { queryClient } from "./query-client";
 import { router } from "./router";
+
+const sessionRoute = "/api/account/session";
 
 /**
  * The tab of these tests knows Ada. Lin is the one who signed in after her in another tab of the same browser, so the
@@ -39,8 +32,6 @@ const libraryOfLin: LibraryResponseDto = {
   jobs: [],
 };
 
-const sessionRoute = "/api/account/session";
-
 const libraryTitle = "Your library";
 
 const accountTitle = "Your account";
@@ -51,15 +42,15 @@ const checkingText = "Checking your session…";
 
 const failedText = "The server failed to answer. Try again.";
 
-const userItems = "LibraryAccountSign out";
+const main = page.getByRole("main");
+
+const titleOf = (name: string) => main.getByRole("heading", { name, exact: true, level: 1 });
 
 const header = page.getByRole("banner");
 
-const main = page.getByRole("main");
-
-const titleOf = (name: string) => main.getByRole("heading", { level: 1, name, exact: true });
-
 const pressInHeader = (name: string): Promise<void> => header.getByRole("link", { name, exact: true }).click();
+
+const userItems = "LibraryAccountSign out";
 
 /**
  * Opens a page of the app as Ada, and waits until the header knows her.

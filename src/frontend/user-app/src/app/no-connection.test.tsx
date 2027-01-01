@@ -16,17 +16,17 @@ import { queryClient } from "./query-client";
 
 const offlineText = "The app cannot reach the server. Check your connection and try again.";
 
-const savedNotShownText = "Your change is saved, but your library could not be loaded again. Try again.";
-
 const main = page.getByRole("main");
 
 const alert = main.getByRole("alert");
 
-const button = (name: string) => main.getByRole("button", { name, exact: true });
-
 const fullName = main.getByRole("textbox", { name: "Full name", exact: true });
 
 const libraryTitle = main.getByRole("heading", { level: 1, name: "Your library", exact: true });
+
+const button = (name: string) => main.getByRole("button", { name, exact: true });
+
+const savedNotShownText = "Your change is saved, but your library could not be loaded again. Try again.";
 
 /**
  * Opens a page of the app as a signed-in user with a filled library and two ways to sign in.
@@ -34,7 +34,7 @@ const libraryTitle = main.getByRole("heading", { level: 1, name: "Your library",
  * @param address - The address of the page.
  * @returns A promise that settles when the page is open.
  */
-const openSignedIn = async (address: string): Promise<void> => {
+const openSignedIn = async (address: string) => {
   await applyAccountMock({ session: "signed-in", waysIn: "both" });
   await applyLibraryMock({ library: mockFilledLibrary });
   await openAppAt(address);
