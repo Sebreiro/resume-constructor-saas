@@ -217,9 +217,7 @@ public sealed class ClientRefusalTests
     [InlineData(nameof(StandInSwitches.WrongAudience), TokensNamespace + "SecurityTokenInvalidAudienceException")]
     [InlineData(nameof(StandInSwitches.WrongIssuer), TokensNamespace + "SecurityTokenInvalidIssuerException")]
     [InlineData(nameof(StandInSwitches.Expired), TokensNamespace + "SecurityTokenInvalidLifetimeException")]
-    [InlineData(
-            nameof(StandInSwitches.SignWithUnpublishedKey),
-            TokensNamespace + "SecurityTokenSignatureKeyNotFoundException")]
+    [InlineData(nameof(StandInSwitches.SignWithUnpublishedKey), KeyNotFoundException)]
     [InlineData(nameof(StandInSwitches.OmitSubject), ProtocolNamespace + "OpenIdConnectProtocolException")]
     [InlineData(nameof(StandInSwitches.OmitEmail), ProtocolNamespace + "OpenIdConnectProtocolException")]
     public async Task RedeemAsync_EveryRefusal_LogsOneWarningWithoutAPartOfTheToken(
@@ -355,6 +353,13 @@ public sealed class ClientRefusalTests
 
     private const string TokensNamespace = "Microsoft.IdentityModel.Tokens.";
     private const string ProtocolNamespace = "Microsoft.IdentityModel.Protocols.OpenIdConnect.";
+
+    /// <summary>
+    /// The exception of a token signed with a key the provider does not publish. It has a name of its own so
+    /// that its row of the theory stays on one line, the form in which the test name check reads an attribute.
+    /// </summary>
+    private const string KeyNotFoundException = TokensNamespace + "SecurityTokenSignatureKeyNotFoundException";
+
     private const string AdapterNamespace = "ResumeConstructor.Core.Integration.Google";
     private const string RequestLogCategory = "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware";
     private const string EveryLevel = "Trace";

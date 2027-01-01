@@ -394,7 +394,7 @@ public sealed class OutboxWorkerTests
         {
             builder.UseSetting(key: PollIntervalKey, value: ShortPollInterval);
             builder.UseSetting(key: "Documents:TermsVersion", value: TestAccounts.DocumentVersion);
-            builder.UseSetting(key: "Documents:PrivacyVersion", value: TestAccounts.DocumentVersion);
+            builder.UseSetting(key: "Documents:PrivacyVersion", value: TestAccounts.PrivacyVersion);
         });
     }
 
@@ -418,7 +418,7 @@ public sealed class OutboxWorkerTests
                 password: TestAccounts.Password,
                 acceptsDocuments: true,
                 termsVersion: TestAccounts.DocumentVersion,
-                privacyVersion: TestAccounts.DocumentVersion,
+                privacyVersion: TestAccounts.PrivacyVersion,
                 language: language);
         using HttpResponseMessage response = await client.PostAsJsonAsync(
                 requestUri: ApiRoutes.AccountSignUp,

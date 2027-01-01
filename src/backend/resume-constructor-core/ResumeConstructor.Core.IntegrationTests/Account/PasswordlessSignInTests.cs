@@ -208,7 +208,7 @@ public sealed class PasswordlessSignInTests
                 consents:
                 [
                     new AccountConsentDto(kind: DocumentKind.Terms, version: TestAccounts.DocumentVersion),
-                    new AccountConsentDto(kind: DocumentKind.Privacy, version: TestAccounts.DocumentVersion),
+                    new AccountConsentDto(kind: DocumentKind.Privacy, version: TestAccounts.PrivacyVersion),
                 ],
                 createdAt: now,
                 loginProvider: AccountLoginProviders.Google,

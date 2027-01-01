@@ -294,7 +294,7 @@ public sealed class SignUpTwiceTests
                 password: password,
                 acceptsDocuments: true,
                 termsVersion: TestAccounts.DocumentVersion,
-                privacyVersion: TestAccounts.DocumentVersion,
+                privacyVersion: TestAccounts.PrivacyVersion,
                 language: TestAccounts.Language);
     }
 
