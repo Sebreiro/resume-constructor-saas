@@ -29,14 +29,20 @@ internal static class TestAccounts
     /// <summary>The language of every account a test makes.</summary>
     internal const string Language = "en";
 
-    /// <summary>
-    /// The version name of the terms of service and of the privacy policy that a sign-up of a test carries.
-    /// </summary>
+    /// <summary>The version name of the terms of service that a sign-up of a test carries.</summary>
     internal const string DocumentVersion = "2026-12-draft";
 
     /// <summary>
+    /// The version name of the privacy policy that a sign-up of a test carries. It is newer than
+    /// <see cref="DocumentVersion"/>: the privacy policy changed when Google sign-in arrived, and the terms of
+    /// service did not.
+    /// </summary>
+    internal const string PrivacyVersion = "2026-12-draft-2";
+
+    /// <summary>
     /// Makes the body of a sign-up that the product accepts: the given address, <see cref="Password"/>, the
-    /// acceptance of both documents with <see cref="DocumentVersion"/> for each, and <see cref="Language"/>.
+    /// acceptance of both documents with <see cref="DocumentVersion"/> for the terms of service and
+    /// <see cref="PrivacyVersion"/> for the privacy policy, and <see cref="Language"/>.
     /// </summary>
     /// <param name="email">The e-mail address of the new account.</param>
     /// <returns>The body of the sign-up request.</returns>
@@ -47,7 +53,7 @@ internal static class TestAccounts
                 password: Password,
                 acceptsDocuments: true,
                 termsVersion: DocumentVersion,
-                privacyVersion: DocumentVersion,
+                privacyVersion: PrivacyVersion,
                 language: Language);
     }
 

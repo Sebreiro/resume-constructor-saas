@@ -114,7 +114,7 @@ const failureOf = (running: Promise<void>): Promise<unknown> =>
 
 const signUpData = {
   language: "es",
-  privacyVersion: "2026-12-draft",
+  privacyVersion: "2026-12-draft-2",
   termsVersion: "2026-12-draft",
   acceptsDocuments: true,
   password: secret,
