@@ -94,7 +94,7 @@ export const applyMockScenario = async (name: MockScenarioName): Promise<void> =
 /**
  * For component tests only. Makes the running mock worker answer the account API as the mock says, until
  * {@link resetMockScenarios} runs. The mock names the answer of the session route (`signed-in`, `signed-out`,
- * `loading` or `failed`) and the answer of any of the eight account calls (`ok`, `loading`, `failed`, `offline`,
+ * `loading` or `failed`) and the answer of any of the nine account calls (`ok`, `loading`, `failed`, `offline`,
  * `invalid-response`, a problem code with an optional retry time, or a list of field errors). A second mock
  * replaces the first for the session and the calls it names and keeps the rest. The session follows the calls as
  * it does on the server: an accepted sign-in makes a signed-out session route answer signed in, and an accepted
