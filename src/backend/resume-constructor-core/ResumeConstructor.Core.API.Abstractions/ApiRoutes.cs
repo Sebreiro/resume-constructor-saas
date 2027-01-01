@@ -102,4 +102,13 @@ public static class ApiRoutes
     /// password as the way to sign in.
     /// </summary>
     public const string AccountGoogleUnlink = "/api/account/google/unlink";
+
+    /// <summary>
+    /// The route of the endpoint that answers the whole library of the signed-in account: the profile, the contacts
+    /// and the jobs with their roles and bullets.
+    /// </summary>
+    public const string Library = "/api/library";
+
+    /// <summary>The route of the endpoint that saves the profile of the signed-in account.</summary>
+    public const string LibraryProfile = "/api/library/profile";
 }

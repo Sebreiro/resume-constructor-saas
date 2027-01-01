@@ -9,7 +9,8 @@ namespace ResumeConstructor.Core.API.Account;
 /// <summary>
 /// Maps the field errors of an account use case to the field errors of the HTTP contract: the field becomes the
 /// name of the member of the request body, as it is written in JSON, and the rule becomes the contract's code of
-/// the same name. The limit passes through.
+/// the same name. The limit passes through. The rules are those of every use case, so the library routes map theirs
+/// with <see cref="CodeOf"/> too.
 /// </summary>
 internal static class FieldErrorMapping
 {
@@ -35,6 +36,26 @@ internal static class FieldErrorMapping
                 limit: error.Limit);
     }
 
+    /// <summary>Maps the rule of a field error to the contract's code of the same name.</summary>
+    /// <param name="kind">The rule.</param>
+    /// <returns>The code of the contract.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The rule is not a value this mapping knows.</exception>
+    internal static FieldErrorCode CodeOf(FieldErrorKind kind)
+    {
+        return kind switch
+        {
+            FieldErrorKind.Required => FieldErrorCode.Required,
+            FieldErrorKind.InvalidEmail => FieldErrorCode.InvalidEmail,
+            FieldErrorKind.TooShort => FieldErrorCode.TooShort,
+            FieldErrorKind.TooLong => FieldErrorCode.TooLong,
+            FieldErrorKind.Invalid => FieldErrorCode.Invalid,
+            _ => throw new ArgumentOutOfRangeException(
+                    paramName: nameof(kind),
+                    actualValue: kind,
+                    message: "The rule has no code."),
+        };
+    }
+
     private static string MemberNameOf(AccountField field)
     {
         return field switch
@@ -48,22 +69,6 @@ internal static class FieldErrorMapping
                     paramName: nameof(field),
                     actualValue: field,
                     message: "The field has no member name."),
-        };
-    }
-
-    private static FieldErrorCode CodeOf(FieldErrorKind kind)
-    {
-        return kind switch
-        {
-            FieldErrorKind.Required => FieldErrorCode.Required,
-            FieldErrorKind.InvalidEmail => FieldErrorCode.InvalidEmail,
-            FieldErrorKind.TooShort => FieldErrorCode.TooShort,
-            FieldErrorKind.TooLong => FieldErrorCode.TooLong,
-            FieldErrorKind.Invalid => FieldErrorCode.Invalid,
-            _ => throw new ArgumentOutOfRangeException(
-                    paramName: nameof(kind),
-                    actualValue: kind,
-                    message: "The rule has no code."),
         };
     }
 }

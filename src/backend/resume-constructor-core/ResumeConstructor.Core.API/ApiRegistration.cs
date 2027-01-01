@@ -16,6 +16,7 @@ using ResumeConstructor.Core.API.Abstractions.Problems;
 using ResumeConstructor.Core.API.Account;
 using ResumeConstructor.Core.API.Health;
 using ResumeConstructor.Core.API.Json;
+using ResumeConstructor.Core.API.Library;
 using ResumeConstructor.Core.API.OpenApi;
 using ResumeConstructor.Core.API.Problems;
 using ResumeConstructor.Core.API.Protection;
@@ -108,7 +109,8 @@ public static class ApiRegistration
     /// tags of each check: 200 for Healthy and Degraded and 503 for Unhealthy. The options here set no status
     /// code of their own. The service status endpoint at
     /// <see cref="ApiRoutes.ServiceStatus"/> answers 200 with the readiness of the service. The account routes
-    /// under <c>/api/account/</c> are mapped by <see cref="AccountEndpoints.MapAccount"/>. The OpenAPI document
+    /// under <c>/api/account/</c> are mapped by <see cref="AccountEndpoints.MapAccount"/>, and the library
+    /// routes under <c>/api/library</c> by <see cref="LibraryEndpoints.MapLibrary"/>. The OpenAPI document
     /// of the product routes is served at <c>/openapi/v1.json</c> in the Development environment only; in any
     /// other environment that address is an unknown path.
     /// </summary>
@@ -133,6 +135,7 @@ public static class ApiRegistration
                 .WithTags(ServiceStatusEndpoint.Tag)
                 .ProducesProblem(statusCode: StatusCodes.Status500InternalServerError);
         app.MapAccount();
+        app.MapLibrary();
         if (app.Environment.IsDevelopment())
         {
             app.MapOpenApi();

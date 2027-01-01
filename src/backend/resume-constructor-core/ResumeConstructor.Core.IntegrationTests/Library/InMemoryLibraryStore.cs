@@ -189,8 +189,8 @@ internal sealed class InMemoryLibraryStore : ILibraryStore
     }
 
     /// <summary>
-    /// Starts a host with the use cases of the library, this store behind them and a clock that stands at
-    /// <see cref="Now"/>.
+    /// Starts a host with this store behind the use cases of the library, in place of the one of the product, and a
+    /// clock that stands at <see cref="Now"/>.
     /// </summary>
     /// <param name="testServices">More services of the test, or none.</param>
     /// <returns>The host, which the test disposes.</returns>
@@ -198,17 +198,12 @@ internal sealed class InMemoryLibraryStore : ILibraryStore
     {
         return new ResumeApiFactory(testServices: services =>
         {
-            TypeOf(assembly: UseCaseAssembly, name: $"{UseCaseAssembly}.{Feature}.LibraryRegistration")
-                    .GetMethod(name: "AddLibrary", bindingAttr: BindingFlags.Static | BindingFlags.NonPublic)
-                    .ShouldNotBeNull()
-                    .Invoke(obj: null, parameters: [services]);
             services.AddSingleton<ILibraryStore>(implementationInstance: this);
             services.AddSingleton<TimeProvider>(implementationInstance: _clock);
             testServices?.Invoke(obj: services);
         });
     }
 
-    private const string UseCaseAssembly = "ResumeConstructor.Core.Application";
     private const string PortAssembly = "ResumeConstructor.Core.Application.Abstractions";
     private const string Feature = "Library";
     private const string ResultName = "Result";
