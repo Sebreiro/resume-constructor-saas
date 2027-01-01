@@ -13,6 +13,7 @@ using ResumeConstructor.Core.DAL.ChangeLog;
 using ResumeConstructor.Core.DAL.Library;
 using ResumeConstructor.Core.DAL.Persistence;
 using ResumeConstructor.Core.Domain.Library;
+using ResumeConstructor.Core.Domain.Text;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
 using Xunit;
@@ -259,6 +260,70 @@ public sealed class ChangeLogTests : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// The state before an edit is the row as it was stored before, in every column, for every kind: a profile, a
+    /// contact, a job, a role and a bullet. Every value that a user can edit gets another one here, so a state that
+    /// holds a new value in the place of the old one is found.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task State_BeforeAnEditOfEveryKind_IsTheRowAsItWasStored()
+    {
+        Guid accountId = await AddAccountAsync();
+        LibraryFiller.Filled filled = await LibraryFiller.FillAsync(factory: _host, accountId: accountId);
+        Dictionary<Guid, Dictionary<string, string>> before = await ReadStoredAsync(accountId: accountId);
+
+        await LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: ChangeAction.JobEdited,
+                change: library => EditOneOfEveryKind(library: library, filled: filled));
+
+        Dictionary<Guid, Dictionary<string, string>> after = await ReadStoredAsync(accountId: accountId);
+        ChangeSet change = (await ReadChangesAsync(accountId: accountId))[^1];
+        change.Entries.Select(selector: entry => entry.Kind).ShouldBe(
+                expected: Enum.GetValues<ChangedItemKind>(),
+                ignoreOrder: true);
+        foreach (ChangeEntry entry in change.Entries)
+        {
+            StoredFieldsOf(state: entry.Before).ShouldBe(expected: before[entry.ItemId], ignoreOrder: true);
+            StoredFieldsOf(state: entry.After).ShouldBe(expected: after[entry.ItemId], ignoreOrder: true);
+            before[entry.ItemId].Intersect(second: after[entry.ItemId]).Select(selector: column => column.Key)
+                    .Except(second: _columnsNoEditChanges, comparer: StringComparer.Ordinal)
+                    .ShouldBeEmpty();
+        }
+    }
+
+    /// <summary>
+    /// The state before a deletion is the row as it was stored before, in every column, for every kind that can be
+    /// deleted and for everything that is deleted with it: a contact, a bullet, a role with a bullet, and a job with
+    /// a role.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task State_BeforeADeletionOfEveryKind_IsTheRowAsItWasStored()
+    {
+        Guid accountId = await AddAccountAsync();
+        LibraryFiller.Filled filled = await LibraryFiller.FillAsync(factory: _host, accountId: accountId);
+
+        await ShouldRecordTheDeletionAsync<Contact>(
+                accountId: accountId,
+                id: filled.ContactIds[1],
+                deleted: [filled.ContactIds[1]]);
+        await ShouldRecordTheDeletionAsync<Bullet>(
+                accountId: accountId,
+                id: filled.BulletIds[0],
+                deleted: [filled.BulletIds[0]]);
+        await ShouldRecordTheDeletionAsync<Role>(
+                accountId: accountId,
+                id: filled.RoleIds[0],
+                deleted: [filled.RoleIds[0], filled.BulletIds[1]]);
+        await ShouldRecordTheDeletionAsync<Job>(
+                accountId: accountId,
+                id: filled.JobIds[0],
+                deleted: [filled.JobIds[0], filled.RoleIds[1]]);
+    }
+
     /// <summary>An item keeps its id after an edit and a move, and the library is read in its new order.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -303,6 +368,9 @@ public sealed class ChangeLogTests : IAsyncDisposable
     /// </summary>
     private static readonly string[] _columnsOutsideAState = ["account_id", "kind", "id", "deleted_at"];
 
+    /// <summary>The columns of a row that stay as they are when a user edits it.</summary>
+    private static readonly string[] _columnsNoEditChanges = ["parent_id", "position", "created_at", "language"];
+
     private readonly ResumeApiFactory _host;
 
     private static CancellationToken Token
@@ -340,6 +408,48 @@ public sealed class ChangeLogTests : IAsyncDisposable
                         ? field.Value.GetString().ShouldNotBeNull()
                         : field.Value.GetRawText(),
                 comparer: StringComparer.Ordinal);
+    }
+
+    /// <summary>Reads the fields of a state that are columns of the row, so without the number of its format.</summary>
+    private static Dictionary<string, string> StoredFieldsOf(string? state)
+    {
+        Dictionary<string, string> fields = FieldsOf(state: state);
+        fields.Remove(key: "format").ShouldBeTrue();
+        return fields;
+    }
+
+    /// <summary>Edits one item of every kind and the profile, and gives each of their fields another value.</summary>
+    private static LibraryChangeResult EditOneOfEveryKind(UserLibrary library, LibraryFiller.Filled filled)
+    {
+        LibraryChangeResult[] results =
+        [
+            library.SaveProfile(
+                    version: 1,
+                    values: ProfileValues.Check(fullName: "Ada Byron", location: "Example City")
+                            .Values.ShouldNotBeNull()),
+            library.EditContact(
+                    id: filled.ContactIds[1],
+                    version: 1,
+                    values: ContactValues.Check(type: ContactType.Phone, value: "+00 555 0100", label: null)
+                            .Values.ShouldNotBeNull()),
+            library.EditJob(
+                    id: filled.JobIds[0],
+                    version: 1,
+                    values: JobValues.Check(company: "Other Ltd", description: "Sells examples")
+                            .Values.ShouldNotBeNull()),
+            library.EditRole(
+                    id: filled.RoleIds[0],
+                    version: 1,
+                    values: RoleValues.Check(title: "Architect", start: "2019-02", end: null, location: "Madrid")
+                            .Values.ShouldNotBeNull()),
+            library.EditBullet(
+                    id: filled.BulletIds[0],
+                    version: 1,
+                    text: BulletRules.Check(runs: [new TextRun(text: "Rewrote it", isBold: true, link: null)])
+                            .Values.ShouldNotBeNull()),
+        ];
+        results.ShouldAllBe(elementPredicate: result => result.HasChanged);
+        return results[^1];
     }
 
     /// <summary>Reads the columns of a row with their stored values, without the ones a state leaves out.</summary>
@@ -389,6 +499,44 @@ public sealed class ChangeLogTests : IAsyncDisposable
                 .Include(navigationPropertyPath: change => change.Entries)
                 .OrderBy(keySelector: change => change.Number)
                 .ToArrayAsync(cancellationToken: Token);
+    }
+
+    /// <summary>Reads the columns of every item and of the profile, by the id that an entry gives the row.</summary>
+    private async Task<Dictionary<Guid, Dictionary<string, string>>> ReadStoredAsync(Guid accountId)
+    {
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        LibraryItem[] items = await context.Set<LibraryItem>().ToArrayAsync(cancellationToken: Token);
+        Profile profile = await context.Set<Profile>().SingleAsync(cancellationToken: Token);
+        Dictionary<Guid, Dictionary<string, string>> stored = items.ToDictionary(
+                keySelector: item => item.Id,
+                elementSelector: item => ColumnsOf(context: context, row: item));
+        stored.Add(key: accountId, value: ColumnsOf(context: context, row: profile));
+        return stored;
+    }
+
+    /// <summary>
+    /// Deletes an item and expects one entry for each row that goes with it, with the row as it was stored before and
+    /// with no state after.
+    /// </summary>
+    private async Task ShouldRecordTheDeletionAsync<TItem>(Guid accountId, Guid id, Guid[] deleted)
+            where TItem : LibraryItem
+    {
+        Dictionary<Guid, Dictionary<string, string>> before = await ReadStoredAsync(accountId: accountId);
+
+        LibraryChangeResult result = await LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: ChangeAction.JobDeleted,
+                change: library => library.Delete<TItem>(id: id, version: 1, deletedAt: _now));
+
+        result.Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
+        ChangeSet change = (await ReadChangesAsync(accountId: accountId))[^1];
+        change.Entries.Select(selector: entry => entry.ItemId).ShouldBe(expected: deleted, ignoreOrder: true);
+        foreach (ChangeEntry entry in change.Entries)
+        {
+            StoredFieldsOf(state: entry.Before).ShouldBe(expected: before[entry.ItemId], ignoreOrder: true);
+            entry.After.ShouldBeNull();
+        }
     }
 
     private async Task<int?> ReadRevisionAsync(Guid accountId)
