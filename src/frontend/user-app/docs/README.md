@@ -177,7 +177,9 @@ imports only that file.
     the provider's page, and it leaves the session as it was. The three calls that change a way in
     (`useSetPassword`, `useRemovePassword` and `useGoogleUnlink`) touch neither the session nor the ways in: the
     section "Ways to sign in" asks for the ways in again itself. A second call of one of them while the first
-    runs sends nothing and ends as the first does.
+    runs sends nothing and ends as the first does. The answers of these three write the session cookie again and the
+    answer of a sign-out deletes it, so the four are sent one after another: a sign-out that is pressed during a
+    change waits for the answer of the change, which could otherwise bring the cookie back.
   - The query of the pending Google sign-up (`googlePendingSignUpQueryOptions`) asks the server whose sign-up
     waits in this browser: the answer is "pending" with the address that came from Google, or "none". It is asked
     once by the consent page, also when the development build mounts the page twice, is not repeated by the
