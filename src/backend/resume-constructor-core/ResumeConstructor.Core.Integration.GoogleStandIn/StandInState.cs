@@ -69,6 +69,39 @@ internal sealed class StandInState : IDisposable
         get { return _unpublished.Value.KeyId; }
     }
 
+    /// <summary>Gets how many discovery documents the stand-in served so far.</summary>
+    internal int ConfigurationsServed
+    {
+        get { return Volatile.Read(location: ref _configurationsServed); }
+    }
+
+    /// <summary>Gets how many keys documents the stand-in served so far.</summary>
+    internal int KeySetsServed
+    {
+        get { return Volatile.Read(location: ref _keySetsServed); }
+    }
+
+    /// <summary>
+    /// Changes the signing key, as a provider does from time to time: a new key with a new id signs the tokens
+    /// from now on, and the keys route serves the new key only.
+    /// </summary>
+    internal void RollKey()
+    {
+        _published = NewKey();
+    }
+
+    /// <summary>Counts one discovery document that the stand-in served.</summary>
+    internal void CountAConfiguration()
+    {
+        Interlocked.Increment(location: ref _configurationsServed);
+    }
+
+    /// <summary>Counts one keys document that the stand-in served.</summary>
+    internal void CountAKeySet()
+    {
+        Interlocked.Increment(location: ref _keySetsServed);
+    }
+
     /// <summary>
     /// Signs data with one key of the state, named by its id: RSA with PKCS#1 v1.5 padding over SHA-256. The
     /// caller reads the id first and writes it into what it signs, so a token is always signed by the key its
@@ -148,8 +181,11 @@ internal sealed class StandInState : IDisposable
 
     private readonly ConcurrentDictionary<string, SigningKey> _keys = new(comparer: StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, Grant> _grants = new(comparer: StringComparer.Ordinal);
-    private readonly SigningKey _published;
     private readonly Lazy<SigningKey> _unpublished;
+
+    private volatile SigningKey _published;
+    private int _configurationsServed;
+    private int _keySetsServed;
 
     private static string NewRandomText(int byteCount)
     {
