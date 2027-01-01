@@ -73,6 +73,38 @@ test("shows a bold link bold and as a link", async () => {
   expect(link.element().querySelector("strong")?.textContent).toBe("the work");
 });
 
+test("shows neighbouring runs with one address as one link, with the bold part inside it", async () => {
+  const part = (text: string, isBold: boolean, link = workAddress): TextRun => ({ text, isBold, link });
+  const runs = [
+    part("see the ", false),
+    part("whole", true),
+    part("", false, "https://example.test/nothing"),
+    part(" work", false),
+    part(" and", false, "https://example.test/other"),
+    plainRun(" "),
+    part("more", true),
+  ];
+  const { screen, element } = await renderText(runs);
+
+  expect([...element.querySelectorAll("a")].map(({ href, innerHTML }) => [href, innerHTML])).toEqual([
+    [workAddress, "see the <strong>whole</strong> work"],
+    ["https://example.test/other", " and"],
+    [workAddress, "<strong>more</strong>"],
+  ]);
+  await expect.element(screen.getByRole("link", { name: "see the whole work", exact: true })).toBeVisible();
+  expect(element.textContent).toBe("see the whole work and more");
+});
+
+test("shows neighbouring runs with one address that fails the check as text", async () => {
+  const link = "javascript:alert(1)";
+  const { element } = await renderText([
+    { text: "see ", isBold: false, link },
+    { text: "this", isBold: true, link },
+  ]);
+
+  expect(element.innerHTML).toBe("see <strong>this</strong>");
+});
+
 test("opens a link in a new tab without giving the page to it", async () => {
   const mail: TextRun = { text: "write", isBold: false, link: "mailto:ana@example.test" };
   const { screen } = await renderText([workRun, plainRun(" or "), mail]);
