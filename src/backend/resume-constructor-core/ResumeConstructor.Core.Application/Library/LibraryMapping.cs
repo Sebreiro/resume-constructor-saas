@@ -98,6 +98,24 @@ internal static class LibraryMapping
                 runs: [.. bullet.Text.Runs.Select(selector: RunOf)]);
     }
 
+    /// <summary>Gives the type of a contact as the domain knows it.</summary>
+    /// <param name="type">The type a caller named.</param>
+    /// <returns>The type, or the unknown one for a type that is none, which the rules of a contact refuse.</returns>
+    internal static StoredContactType StoredTypeOf(ContactType type)
+    {
+        return type switch
+        {
+            ContactType.Email => StoredContactType.Email,
+            ContactType.Phone => StoredContactType.Phone,
+            ContactType.LinkedIn => StoredContactType.LinkedIn,
+            ContactType.GitHub => StoredContactType.GitHub,
+            ContactType.Website => StoredContactType.Website,
+            ContactType.Other => StoredContactType.Other,
+            ContactType.Unknown => StoredContactType.Unknown,
+            _ => StoredContactType.Unknown,
+        };
+    }
+
     private static TextRunDto RunOf(TextRun run)
     {
         return new TextRunDto(text: run.Text, isBold: run.IsBold, link: run.Link);

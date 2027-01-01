@@ -200,7 +200,7 @@ public sealed class ProfileAndContactUseCaseTests : IAsyncDisposable
     {
         ItemSeed[] seeds = NewSeeds(count: LibraryLimits.MaxItemsInList);
         await FillAsync(change: library =>
-                seeds.Select(selector: seed => library.AddContact(seed: seed, values: Phone())).Last());
+                seeds.Select(selector: seed => library.AddContact(seed: seed, values: Phone())).ToArray()[^1]);
 
         JsonElement answer = await AddAsync(libraryId: _accountId, values: EmailOf(value: "ada@example.test"));
 
@@ -218,7 +218,7 @@ public sealed class ProfileAndContactUseCaseTests : IAsyncDisposable
             .. NewSeeds(count: LibraryLimits.MaxItemsInLibrary).Chunk(size: LibraryLimits.MaxItemsInLibrary / Jobs),
         ];
         await FillAsync(change: library =>
-                parts.Select(selector: part => AddFullJob(library: library, part: part)).Last());
+                parts.Select(selector: part => AddFullJob(library: library, part: part)).ToArray()[^1]);
 
         JsonElement answer = await AddAsync(libraryId: _accountId, values: EmailOf(value: "ada@example.test"));
 

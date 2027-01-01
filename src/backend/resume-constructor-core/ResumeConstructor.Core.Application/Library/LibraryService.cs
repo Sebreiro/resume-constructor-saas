@@ -12,9 +12,11 @@ internal sealed class LibraryService : ILibraryService
 {
     /// <summary>Initializes a new instance of the <see cref="LibraryService"/> class.</summary>
     /// <param name="store">The port that reads the library of an account.</param>
-    public LibraryService(ILibraryStore store)
+    /// <param name="runner">The way to the store for a change whose values are checked.</param>
+    public LibraryService(ILibraryStore store, LibraryChangeRunner runner)
     {
         _store = store;
+        _runner = runner;
     }
 
     /// <inheritdoc />
@@ -30,15 +32,33 @@ internal sealed class LibraryService : ILibraryService
     }
 
     /// <inheritdoc />
-    public Task<LibraryResultDto<ProfileDto>> SaveProfileAsync(
+    public async Task<LibraryResultDto<ProfileDto>> SaveProfileAsync(
             Guid accountId,
             Guid libraryId,
             int? version,
             ProfileValuesDto values,
             CancellationToken cancellationToken)
     {
-        return Task.FromResult(result: LibraryChangeRunner.Ended<ProfileDto>(outcome: LibraryOutcome.Unknown));
+        Checked<ProfileValues> profile = ProfileValues.Check(fullName: values.FullName, location: values.Location);
+        if (profile.Values is not ProfileValues profileValues)
+        {
+            return LibraryChangeRunner.Invalid<ProfileDto>(
+                    errors: LibraryFieldPaths.ErrorsOf(violations: profile.Violations));
+        }
+
+        if (libraryId != accountId)
+        {
+            return LibraryChangeRunner.Ended<ProfileDto>(outcome: LibraryOutcome.NotFound);
+        }
+
+        return await _runner.ChangeAsync(
+                accountId: accountId,
+                action: ChangeAction.ProfileSaved,
+                change: (library, _) => library.SaveProfile(version: version, values: profileValues),
+                answer: result => LibraryMapping.ProfileOf(library: result.Library),
+                cancellationToken: cancellationToken);
     }
 
     private readonly ILibraryStore _store;
+    private readonly LibraryChangeRunner _runner;
 }

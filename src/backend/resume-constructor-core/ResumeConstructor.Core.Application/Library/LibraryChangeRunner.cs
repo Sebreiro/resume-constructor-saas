@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using ResumeConstructor.Core.Application.Abstractions.Account;
 using ResumeConstructor.Core.Application.Abstractions.Library;
 using ResumeConstructor.Core.DAL.Abstractions.Library;
 using ResumeConstructor.Core.Domain.Library;
@@ -83,26 +85,77 @@ internal sealed class LibraryChangeRunner
                 cancellationToken: cancellationToken);
     }
 
-    private readonly ILibraryStore _store;
-    private readonly TimeProvider _timeProvider;
-
-    private static LibraryOutcome OutcomeOf(LibraryChangeOutcome outcome)
+    /// <summary>
+    /// Deletes an item and everything under it. The moment of the deletion is the one the store gives to the save.
+    /// </summary>
+    /// <typeparam name="TItem">The kind of the item.</typeparam>
+    /// <typeparam name="TDto">The type of what the other use cases of the kind answer.</typeparam>
+    /// <param name="accountId">The id of the account that owns the library.</param>
+    /// <param name="action">What the user does.</param>
+    /// <param name="id">The id of the item.</param>
+    /// <param name="version">The version the user saw.</param>
+    /// <param name="cancellationToken">A token that cancels the call before the change is stored.</param>
+    /// <returns>A task whose result holds no item: that the item is deleted, or why it is not.</returns>
+    internal Task<LibraryResultDto<TDto>> DeleteAsync<TItem, TDto>(
+            Guid accountId,
+            ChangeAction action,
+            Guid id,
+            int version,
+            CancellationToken cancellationToken)
+            where TItem : LibraryItem
+            where TDto : class
     {
-        return outcome switch
-        {
-            LibraryChangeOutcome.Done => LibraryOutcome.Done,
-            LibraryChangeOutcome.NotFound => LibraryOutcome.NotFound,
-            LibraryChangeOutcome.VersionChanged => LibraryOutcome.ItemChanged,
-            LibraryChangeOutcome.OrderChanged => LibraryOutcome.OrderChanged,
-            LibraryChangeOutcome.LastRole => LibraryOutcome.LastRole,
-            LibraryChangeOutcome.ListFull => LibraryOutcome.ListFull,
-            LibraryChangeOutcome.LibraryFull => LibraryOutcome.LibraryFull,
-            LibraryChangeOutcome.Unknown => throw new ArgumentOutOfRangeException(paramName: nameof(outcome)),
-            _ => throw new ArgumentOutOfRangeException(paramName: nameof(outcome)),
-        };
+        return ChangeAsync<TDto>(
+                accountId: accountId,
+                action: action,
+                change: (library, now) => library.Delete<TItem>(id: id, version: version, deletedAt: now),
+                answer: _ => null,
+                cancellationToken: cancellationToken);
     }
 
-    private async Task<LibraryResultDto<TDto>> ChangeAsync<TDto>(
+    /// <summary>
+    /// Puts a list into another order, for every kind of item. The ids are checked before the store is asked: there
+    /// is at least one, none stands twice, and there are not more than a list can hold.
+    /// </summary>
+    /// <typeparam name="TItem">The kind of the items.</typeparam>
+    /// <typeparam name="TDto">The type of what the other use cases of the kind answer.</typeparam>
+    /// <param name="accountId">The id of the account that owns the library.</param>
+    /// <param name="action">What the user does.</param>
+    /// <param name="parentId">The id of the item the list stands under, or nothing for contacts and jobs.</param>
+    /// <param name="ids">The ids of the whole list in the new order.</param>
+    /// <param name="cancellationToken">A token that cancels the call before the change is stored.</param>
+    /// <returns>A task whose result holds no item: that the list has the order, or why it has not.</returns>
+    internal async Task<LibraryResultDto<TDto>> ReorderAsync<TItem, TDto>(
+            Guid accountId,
+            ChangeAction action,
+            Guid? parentId,
+            IReadOnlyList<Guid> ids,
+            CancellationToken cancellationToken)
+            where TItem : LibraryItem
+            where TDto : class
+    {
+        if (CheckIds(ids: ids) is LibraryFieldErrorDto error)
+        {
+            return Invalid<TDto>(errors: [error]);
+        }
+
+        return await ChangeAsync<TDto>(
+                accountId: accountId,
+                action: action,
+                change: (library, _) => library.Order<TItem>(parentId: parentId, ids: ids),
+                answer: _ => null,
+                cancellationToken: cancellationToken);
+    }
+
+    /// <summary>Changes the library of an account.</summary>
+    /// <typeparam name="TDto">The type of what the use case answers.</typeparam>
+    /// <param name="accountId">The id of the account that owns the library.</param>
+    /// <param name="action">What the user does.</param>
+    /// <param name="change">The change with the moment of the save; it can run several times.</param>
+    /// <param name="answer">Gives what the use case answers for a change that is done.</param>
+    /// <param name="cancellationToken">A token that cancels the call before the change is stored.</param>
+    /// <returns>A task whose result is the answer, or why nothing was stored.</returns>
+    internal async Task<LibraryResultDto<TDto>> ChangeAsync<TDto>(
             Guid accountId,
             ChangeAction action,
             Func<UserLibrary, DateTimeOffset, LibraryChangeResult> change,
@@ -123,5 +176,40 @@ internal sealed class LibraryChangeRunner
         return result.Outcome is LibraryChangeOutcome.Done
                 ? new LibraryResultDto<TDto>(outcome: LibraryOutcome.Done, item: answer(result), errors: [])
                 : Ended<TDto>(outcome: OutcomeOf(outcome: result.Outcome));
+    }
+
+    private readonly ILibraryStore _store;
+    private readonly TimeProvider _timeProvider;
+
+    private static LibraryFieldErrorDto? CheckIds(IReadOnlyList<Guid> ids)
+    {
+        if (ids.Count > LibraryLimits.MaxItemsInList)
+        {
+            return new LibraryFieldErrorDto(
+                    path: LibraryFieldPaths.Ids,
+                    kind: FieldErrorKind.TooLong,
+                    limit: LibraryLimits.MaxItemsInList);
+        }
+
+        bool isOrder = ids.Count > 0 && ids.Distinct().Count() == ids.Count;
+        return isOrder
+                ? null
+                : new LibraryFieldErrorDto(path: LibraryFieldPaths.Ids, kind: FieldErrorKind.Invalid, limit: null);
+    }
+
+    private static LibraryOutcome OutcomeOf(LibraryChangeOutcome outcome)
+    {
+        return outcome switch
+        {
+            LibraryChangeOutcome.Done => LibraryOutcome.Done,
+            LibraryChangeOutcome.NotFound => LibraryOutcome.NotFound,
+            LibraryChangeOutcome.VersionChanged => LibraryOutcome.ItemChanged,
+            LibraryChangeOutcome.OrderChanged => LibraryOutcome.OrderChanged,
+            LibraryChangeOutcome.LastRole => LibraryOutcome.LastRole,
+            LibraryChangeOutcome.ListFull => LibraryOutcome.ListFull,
+            LibraryChangeOutcome.LibraryFull => LibraryOutcome.LibraryFull,
+            LibraryChangeOutcome.Unknown => throw new ArgumentOutOfRangeException(paramName: nameof(outcome)),
+            _ => throw new ArgumentOutOfRangeException(paramName: nameof(outcome)),
+        };
     }
 }
