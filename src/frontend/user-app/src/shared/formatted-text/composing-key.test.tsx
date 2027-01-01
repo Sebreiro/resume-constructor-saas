@@ -110,11 +110,11 @@ test("the next Enter asks for a save, as soon as the key that ended the composit
   await expectEnterToSave();
 });
 
-test("an Enter long after a composition that no key ended asks for a save", async () => {
+/**
+ * Firefox enters an emoji, and a sign no key has, as a composition that no key ends, so no key is let go after it.
+ */
+test("an Enter right after a composition that no key ended asks for a save", async () => {
   compose(area);
-  await new Promise((resolve) => {
-    setTimeout(resolve, 600);
-  });
 
   await expectEnterToSave();
 });

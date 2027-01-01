@@ -6,7 +6,7 @@ import { requiredError, useErrorLines } from "@/shared/forms";
 import type { FieldError } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
 import { Button, TextField } from "@/shared/ui";
-import { useIsComposingKey } from "./composing-key";
+import { isComposingKey } from "./composing-key";
 import styles from "./formatted-text-field.module.css";
 import { isSafeLink, withScheme } from "./safe-link";
 
@@ -210,7 +210,6 @@ const LinkActions = ({ onSet, onRemove, onBack }: LinkActionsProps) => {
 export const LinkPart = (props: LinkPartProps) => {
   const { target, onClose, onBack, onTyped, ref } = props;
   const { t } = useTranslation("library");
-  const isComposingKey = useIsComposingKey();
   const { inputRef, address, setAddress, line, set, remove } = useLinkAddress(props);
 
   useImperativeHandle(ref, () => ({

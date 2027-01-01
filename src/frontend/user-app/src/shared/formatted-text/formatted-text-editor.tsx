@@ -6,7 +6,7 @@ import { useTranslation } from "@/shared/i18n";
 import { Button } from "@/shared/ui";
 import { BareEditor } from "./bare-editor";
 import type { BareEditorProps } from "./bare-editor";
-import { useIsComposingKey } from "./composing-key";
+import { isComposingKey } from "./composing-key";
 import styles from "./formatted-text-field.module.css";
 import { LinkPart, linkTargetOf } from "./link-part";
 import type { LinkPartHandle, LinkTarget } from "./link-part";
@@ -156,7 +156,6 @@ type AreaElement = HTMLElement | null;
 
 const EditorParts = ({ editor, area, field: { hintId, onLinkTyped, areaRef, ref } }: EditorPartsProps) => {
   const linkPartRef = useRef<LinkPartHandle>(null);
-  const isComposingKey = useIsComposingKey();
   const [opening, setOpening] = useState<LinkOpening>();
 
   const closeLink = (): void => {
