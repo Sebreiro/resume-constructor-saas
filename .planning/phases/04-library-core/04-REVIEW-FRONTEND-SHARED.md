@@ -266,3 +266,29 @@ both forms, so no text is wrong.
 **Browser tests**
 - The steps end with a look at stored data after a reload, and focus is checked by role and name. The two tests with two
   tabs compare the stored text of both tabs. No helper leaves the origin of the app.
+
+## Fixes
+
+Findings of this review:
+
+- **WR-01:** fixed in `1eef01b`. One helper knows the key press that ends a composition, for all three places.
+- **WR-02:** fixed in `50fdc42`, with a stronger test in `c3f8ebe`. A page that needs a session asks for it each time it
+  opens and draws nothing of a user before the answer.
+- **WR-03:** fixed in `418bedb`. The cells of a table and the terms of a list are blocks for the paste.
+- **IN-01:** left. It waits for the next page that loads something.
+- **IN-02, IN-03:** fixed in `77970a3`.
+- **IN-04:** left. The contract decides it: these buttons belong to the field.
+- **IN-05:** fixed in `483080b`.
+- **IN-06, IN-07:** left. They are in `e2e/`, where another plan is at work.
+- **IN-08:** fixed in `2845d8f`.
+- **IN-09:** fixed in `c3cc993`. The lines counted went from 3545 to 3311 and the coverage from 99.68% to 99.66%.
+- **IN-10:** left for the plan of the documents.
+
+Findings of the library review, `04-REVIEW-FRONTEND-LIBRARY.md`:
+
+- **WR-01:** in part, in `c1f2d1d`: without a connection a change fails at once and is not sent later. The rest, in
+  `library-calls.ts` and `use-item-save.ts`, is open.
+- **WR-02:** fixed in `c1f2d1d`.
+- **WR-06:** fixed in `4cdac61`.
+
+`1d9d8b7` takes copied lines out of the new tests and changes no behaviour.
