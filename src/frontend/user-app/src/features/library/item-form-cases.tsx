@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import { Fragment } from "react";
+import { Fragment, StrictMode } from "react";
 import type { ReactElement } from "react";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -142,7 +142,8 @@ const PageOfAccount = ({ children }: { readonly children: ReactElement }) => {
 
 /**
  * For component tests only. Renders the page of a form for a signed-in user, as the app does for each account, opens
- * the form and types the text of its kind.
+ * the form and types the text of its kind. As in the app the page is a strict one: in development React takes each new
+ * part off the page once and puts it back.
  *
  * @param kind - The form.
  * @returns What the rendered screen gives.
@@ -150,7 +151,12 @@ const PageOfAccount = ({ children }: { readonly children: ReactElement }) => {
 export const renderTypedForm = async (kind: ItemFormKind) => {
   await applyAccountMock({ session: "signed-in" });
   await applyLibraryMock({ library: kind.library });
-  const rendered = await renderScreen(<PageOfAccount>{kind.page}</PageOfAccount>, { path: "/library" });
+  const strictPage = (
+    <StrictMode>
+      <PageOfAccount>{kind.page}</PageOfAccount>
+    </StrictMode>
+  );
+  const rendered = await renderScreen(strictPage, { path: "/library" });
   await kind.open();
   await kind.field.fill(kind.typed);
 

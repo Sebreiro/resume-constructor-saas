@@ -62,6 +62,7 @@ const moveInto = (element: HTMLElement, place: HTMLElement): void => {
  * The place where the open form stands: the one of an add button, or the one of the text of an item. The form is not
  * drawn by the part around it, so a form that gets another place is the same form still, with its fields, its focus
  * and its cursor, and no key press is lost. Between two places it waits at the end of the document, within one step.
+ * After that step it leaves the document when no other place took it.
  *
  * @param props - The page.
  * @returns The place.
@@ -77,6 +78,11 @@ export const FormPlace = ({ page }: PagePartProps) => {
     moveInto(formHost, placeRef.current);
     return () => {
       moveInto(formHost, document.body);
+      queueMicrotask(() => {
+        if (formHost.parentElement === document.body) {
+          formHost.remove();
+        }
+      });
     };
   }, [formHost]);
 
@@ -90,15 +96,4 @@ export const FormPlace = ({ page }: PagePartProps) => {
  * @param props - The page and the form.
  * @returns The form, wherever its place is.
  */
-export const PlacedForm = ({ page, children }: PlacedFormProps) => {
-  const { formHost } = page.openPart;
-
-  useLayoutEffect(
-    () => () => {
-      formHost.remove();
-    },
-    [formHost],
-  );
-
-  return createPortal(children, formHost);
-};
+export const PlacedForm = ({ page, children }: PlacedFormProps) => createPortal(children, page.openPart.formHost);
