@@ -53,9 +53,10 @@ Then:
    "Sign up", the language select and the line "The service is ready."
 
 `http://localhost:5173` is the one address of the product. The page calls only that address: the dev server
-forwards every request under `/api/` to the backend on `http://localhost:5080`. Nobody opens the backend's own
-address in a browser. To forward to a backend at another address, set the environment variable `BACKEND_URL`
-before `pnpm dev`.
+forwards every request under `/api/` to the backend on `http://localhost:5080`, and with it the page of the local
+stand-in for Google under `/dev/google-stand-in/` (see [Google sign-in](#google-sign-in)). Nobody opens the
+backend's own address in a browser. To forward to a backend at another address, set the environment variable
+`BACKEND_URL` before `pnpm dev`.
 
 When the page shows that the server failed to answer, the backend is not running or is not on the address the dev
 server forwards to. When the page shows stale data, the browser still holds the mock service worker that the dev
@@ -76,6 +77,12 @@ under the repository root (see [Local data](#local-data)), and a developer reads
 4. Open that link in the browser. The page says that the address is verified.
 5. Open `http://localhost:5173/sign-in` and sign in with the address and the password. The account page shows
    the address.
+6. Sign up with Google, with no Google account. Press "Sign out", open `http://localhost:5173/sign-up` and press
+   "Continue with Google". The browser opens the developer page "Google stand-in (development only)", which the
+   backend serves in place of Google. Enter another address, such as `grace@example.test`, and press "Continue".
+   The page "Sign up with Google" shows that address: accept the two documents and create the account. The
+   account page opens. From now on "Continue with Google" on the sign-in page, with the same address on the
+   developer page, opens this account. [Google sign-in](#google-sign-in) says what the stand-in is.
 
 A forgotten password takes the same road: `/forgot-password` sends an e-mail with the subject "Set a new
 password", and its link opens the page that sets the new one.
@@ -84,7 +91,8 @@ The account pages of the local run, each under `http://localhost:5173`:
 
 | Page | What it is for |
 |------|----------------|
-| `/sign-up` | Makes an account from an e-mail address and a password |
+| `/sign-up` | Makes an account from an e-mail address and a password, or starts a sign-up with Google |
+| `/sign-up/google` | Finishes a sign-up with Google: shows the address Google gave and takes the acceptance of the two documents |
 | `/verify-email` | Opened by the link of the verification e-mail; verifies the address |
 | `/sign-in` | Signs in; an address that is not verified yet can ask for the e-mail again here |
 | `/forgot-password` | Asks for the e-mail with the link that sets a new password |
@@ -106,6 +114,73 @@ place of each colon, set before `dotnet run`: `Account__MailInterval`, `Mail__Po
 [host's docs](src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot/docs/README.md#settings)
 list every setting with its default, and say which ones a host outside the Development environment has to be
 given.
+
+### Google sign-in
+
+A local run needs nothing from Google: no Google account, no client and no secret. In the Development
+environment the backend answers as the identity provider itself. "Continue with Google" opens a developer page
+under the one address of the product, `http://localhost:5173/dev/google-stand-in/`, and the e-mail address typed
+there is the Google account that signs in. The page is in English only, and no host outside the Development
+environment serves it. The same client code asks the stand-in and Google; only the settings differ.
+[Decision record 0007](src/backend/docs/decisions/0007-google-sign-in-through-an-identity-port.md) states the
+design.
+
+The backend asks the stand-in at its own listening address, which the setting `Google:Authority` names: on a
+local run `http://localhost:5080/dev/google-stand-in`. When the backend listens on another address, set the
+environment variable `Google__Authority` to that address followed by `/dev/google-stand-in` before `dotnet run`.
+
+To ask Google itself, a host needs two values of a Google OAuth client, its client id and its client secret.
+The repository owner makes the client at Google:
+
+- The client has the type for a web application and asks for the scopes `openid` and `email` only.
+- Google shows the client secret once, when the client is made. Store it at that moment.
+- Every environment gets one redirect address registered at the client: the public address of that environment,
+  which is its setting `App:PublicAddress`, followed by `/api/account/google/callback`. For the local run that
+  is `http://localhost:5173/api/account/google/callback`. Google compares the address letter by letter, with
+  the scheme, the case and a trailing slash, and a sign-in from an address that is not registered ends at
+  Google with an error.
+
+The two values are never written into a settings file and never committed. A host gets them in one of two ways:
+
+- From the environment variables `Google__ClientId` and `Google__ClientSecret`. This is the way of every host
+  outside the Development environment.
+- In the Development environment only, from the user secrets of the host project, which .NET keeps in a file
+  of the user's profile on that machine, outside the repository and not encrypted. From the folder
+  `src/backend/resume-constructor-core/ResumeConstructor.Core.CompositionRoot`:
+
+  ```sh
+  dotnet user-secrets set "Google:ClientId" "<the client id>"
+  dotnet user-secrets set "Google:ClientSecret" "<the client secret>"
+  ```
+
+  An environment variable wins over a user secret of the same setting.
+
+A host outside the Development environment does not start without the two values: its error names the missing
+setting and never a value. It does not start either when `Google:Provider` names the stand-in, or when
+`Google:Authority` is not an `https` address. Its settings file already names Google as the provider and
+`https://accounts.google.com` as the authority, so there the two values are all it has to be given for Google.
+
+To run the local product against Google, give the backend four settings, not two. The Development settings
+file names the stand-in as the provider and pins the authority to the address of the stand-in, so both are set
+beside the two client values, from the same folder:
+
+```sh
+dotnet user-secrets set "Google:Provider" "Google"
+dotnet user-secrets set "Google:Authority" "https://accounts.google.com"
+dotnet user-secrets set "Google:ClientId" "<the client id>"
+dotnet user-secrets set "Google:ClientSecret" "<the client secret>"
+```
+
+The local redirect address above has to be registered at the client. While the four are set, every local run of
+the backend on that machine asks Google. To go back to the stand-in, remove the four, each with
+`dotnet user-secrets remove "<setting>"`, or remove every user secret of the host with
+`dotnet user-secrets clear`.
+
+No test reads these values. The integration tests and the backend that the browser tests start set the
+provider, the authority, the client id and the client secret themselves, to the stand-in, so a developer's own
+values never reach a test and no test asks Google. `HostSettingsTests` in the integration tests prove it for
+the test host, and that no settings file holds a client id or a client secret other than the fixed values of
+the stand-in, which are no secrets.
 
 ## Local data
 
