@@ -200,3 +200,56 @@ test("every state of a library with the longest texts fits a window of 320 px in
   await expect(partOf(page, libraryTexts.work).getByRole("form").getByRole("alert")).toBeVisible();
   await expectFits(page, "a bullet that was changed in another tab", "Guardar lo mío");
 });
+
+/**
+ * The window of a phone, in which one long bullet is higher than the window.
+ */
+const phoneWindow = { width: 375, height: 667 } as const;
+
+const longText = "Built and tested a list of things with many people. "
+  .repeat(40)
+  .slice(0, libraryLimits.bulletText - 1);
+
+/**
+ * Tells whether the whole height of the text cursor is in the window.
+ *
+ * @param page - The page of the test, with keyboard focus in the text of a bullet.
+ * @returns Whether a person sees the cursor.
+ */
+const isCursorInWindow = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const cursor = document.getSelection()?.getRangeAt(0).getClientRects()[0];
+    return cursor !== undefined && cursor.top >= 0 && cursor.bottom <= window.innerHeight;
+  });
+
+test("a phone shows the cursor of a long bullet, the message of a far press, and the heading after a delete", async ({
+  page,
+}) => {
+  const bullets = Array.from({ length: 4 }, () => [{ text: `${longText}.`, bold: false }]);
+  await openFilledLibrary(page, {
+    jobs: [{ company: "Example Works", roles: [{ title: "Engineer", start: "2020", bullets }] }],
+  });
+  await page.setViewportSize(phoneWindow);
+  const main = page.getByRole("main");
+
+  await itemNamed(page, "Bullet 2").button(libraryTexts.edit).press("Enter");
+  await expectFocusOn(page, bulletField.area);
+  await expect.poll(() => isCursorInWindow(page), "the cursor is in the window").toBe(true);
+  await page.keyboard.type("!");
+  await expect(bulletArea(page)).toHaveText(`${longText}.!`);
+  await pressCancel(page);
+
+  await page.getByRole("button", { name: libraryTexts.addContact, exact: true }).press("Enter");
+  await page.getByLabel("E-mail address", { exact: true }).fill("ana@example.test");
+  await page.getByRole("button", { name: libraryTexts.addJob, exact: true }).click();
+  await expect(main.getByRole("alert")).toHaveText(libraryTexts.finishFirst);
+  await expectFocusOn(page, { landmark: "main", role: "button", name: libraryTexts.save });
+  await expect(main.getByRole("alert")).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: libraryTexts.save, exact: true })).toBeInViewport({ ratio: 1 });
+  await pressCancel(page);
+
+  await itemNamed(page, "Bullet 4").button(libraryTexts.delete).press("Enter");
+  await page.getByRole("button", { name: "Delete the bullet", exact: true }).press("Enter");
+  await expectFocusOn(page, { landmark: "main", role: "heading", name: "Engineer" });
+  await expect(main.getByRole("heading", { name: "Engineer", exact: true })).toBeInViewport({ ratio: 1 });
+});
