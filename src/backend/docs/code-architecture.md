@@ -226,9 +226,9 @@ rules below, unless a rule says that it is a review item.
 
 The browser sends the session cookie by itself, so a page of another site can make a signed-in browser call the
 service. The request header and the JSON-only rule stand against that, the limits per client address stand
-against guessing a password and flooding an inbox, the limit per account stands against filling the database, and
-the greatest size of a request body stands against a request that makes the service read and keep more than it
-needs. `RequestHeaderTests`, `RateLimitTests`, `LibraryChangeLimitTests` and `RequestBodyLimitTests` in
+against guessing a password and flooding an inbox, the limit per account slows how fast one account makes the
+database grow, and the greatest size of a request body stands against a request that makes the service read and keep
+more than it needs. `RequestHeaderTests`, `RateLimitTests`, `LibraryChangeLimitTests` and `RequestBodyLimitTests` in
 `IntegrationTests/Protection/` enforce the rules below, unless a rule says that it is a review item.
 [0004 Error codes and request protection](../../../docs/architecture/decisions/0004-error-codes-and-request-protection.md)
 records the decision.
@@ -280,11 +280,14 @@ records the decision.
   count, because both cost one password hash. `PasswordWayInTests` enforce that it is limited. The two routes that
   remove a way in take no limit: each needs a session, sends nothing and checks no secret.
 - One limit counts the changes of one account: the changes of the library, 600 in ten minutes by
-  `RateLimits:LibraryChange`. Each change stores a record that is kept, so without a limit one signed-in account could
-  fill the database, and a person who types cannot reach the number. The limit is the endpoint filter
+  `RateLimits:LibraryChange`. A person who types cannot reach the number. The limit is the endpoint filter
   `LibraryChangeLimit` on the group of the routes that change something in the library, once for the whole group. All
   routes under it share one count, whichever client of the account sends the change, and no change is counted for
   another account.
+- The limit per account bounds how many changes an account makes in a time, and so it slows the growth of the
+  database. It does not bound how much is stored. Each change stores a record that is kept, and the records differ in
+  size: an order records every item that moved, each with its whole state before and after. The history of an account
+  gets its bound with the history screen in Phase 16, which decides how long history is kept.
 - The limit per account stands at the endpoint and not at the rate limiter. The rate limiter runs before
   authentication, where no request has an account yet, so a policy there would count all accounts together and
   one account could lock out every other. An endpoint filter runs after authorization, when the account of the

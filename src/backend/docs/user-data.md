@@ -77,8 +77,10 @@ The owner is always an argument. No service answers who the current user is.
 
 - **An endpoint** reads the account id from the session and gives it to the use case.
 - **A route that changes user data** stands in the group with the limit of changes, `LibraryChangeLimit`, which counts
-  by the account of the session. Each change leaves a record that is kept, so without the limit one account could fill
-  the database. In `LibraryEndpoints` the group is made in one place, and a new route of the library is added there.
+  by the account of the session. It bounds how many changes an account makes in a time, and so it slows the growth of
+  the database. It does not bound how much is stored: each change leaves a record that is kept, and an order records
+  every item that moved. The history of an account gets its bound with the history screen in Phase 16. In
+  `LibraryEndpoints` the group is made in one place, and a new route of the library is added there.
 - **An answer with user data** carries `Cache-Control: no-store`. The group of the library routes sets it.
 - **A use case** takes the account id as an argument and gives it to the port.
 - **A port** of `DAL.Abstractions` that touches user data takes the account id as an argument. That the three carry it
