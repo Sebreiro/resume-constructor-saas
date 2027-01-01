@@ -24,6 +24,8 @@ const emptyTexts = {
   work: "No jobs yet. Add a job with its first role, and then the bullets that say what you did.",
 } as const;
 
+const savedText = "Your change is saved, but your library could not be loaded again. Try again.";
+
 /**
  * The headings of a loaded library, with their levels, in the order of the page.
  */
@@ -119,6 +121,60 @@ test("each heading can take focus, is as wide as its text and is no stop of the 
   });
 
   expect(focused).toEqual(found.map(() => ({ hasFocus: true, tabIndex: -1, isNarrow: true })));
+});
+
+test("shows that the change is saved when it cannot be read again, and no old row", async () => {
+  const { screen, title, paragraphs } = await renderLibrary(mockFilledLibrary);
+  const alert = page.getByRole("alert");
+  const tryAgain = page.getByRole("button", { name: "Try again", exact: true });
+  const trace = page.getByText("Trace ID: 00-mock-trace-01", { exact: true });
+  await page.getByRole("button", { name: "Edit Profile", exact: true }).click();
+  await page.getByLabelText("Full name", { exact: true }).fill("Ada Lovelace");
+  await applyLibraryMock({ library: "failed" });
+  const alerts = new Set<string | undefined>();
+  const observer = new MutationObserver(() => {
+    alerts.add(screen.container.querySelector("[role='alert']")?.textContent);
+  });
+  observer.observe(screen.container, { childList: true, subtree: true });
+
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+
+  await expect.element(alert).toHaveTextContent(savedText);
+  await expect.element(trace).toBeVisible();
+  await expect.element(title).toHaveFocus();
+  expect(paragraphs()).toEqual([sentence, savedText, "Trace ID: 00-mock-trace-01"]);
+  expect(screen.container.querySelectorAll("dd, form, h2")).toHaveLength(0);
+
+  const first = alert.element();
+  await tryAgain.click();
+  await expect.poll(() => alert.elements().some((element) => element !== first)).toBe(true);
+  await expect.element(alert).toHaveTextContent(savedText);
+  observer.disconnect();
+  expect([...alerts].filter((text) => text !== undefined)).toEqual([savedText]);
+
+  await applyLibraryMock({ library: mockFilledLibrary });
+  await tryAgain.click();
+  await expect.element(title).toHaveFocus();
+  await expect.element(alert).not.toBeInTheDocument();
+  await expect.element(page.getByRole("button", { name: "Edit Profile", exact: true })).toBeVisible();
+});
+
+test("a later load that fails without a change before it does not say that one is saved", async () => {
+  const { queryClient } = await renderLibrary(mockFilledLibrary);
+  const { queryKey } = libraryQueryOptions();
+  await page.getByRole("button", { name: "Edit Profile", exact: true }).click();
+  await page.getByLabelText("Full name", { exact: true }).fill("Ada Lovelace");
+  await applyLibraryMock({ library: "failed" });
+  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.element(page.getByRole("alert")).toBeVisible();
+  await applyLibraryMock({ library: mockFilledLibrary });
+  await page.getByRole("button", { name: "Try again", exact: true }).click();
+  await expect.element(page.getByRole("button", { name: "Edit Profile", exact: true })).toBeVisible();
+  await applyLibraryMock({ library: "failed" });
+
+  await queryClient.refetchQueries({ queryKey });
+
+  await expect.element(page.getByRole("alert")).toHaveTextContent("The server failed to answer. Try again.");
 });
 
 test("asks once when it opens and again on the next visit, and shows nothing of the first answer", async () => {

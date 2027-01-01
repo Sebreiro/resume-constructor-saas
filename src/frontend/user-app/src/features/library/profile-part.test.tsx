@@ -20,6 +20,10 @@ const emptyText = "No name yet. Your name and your location stand at the top of 
 
 const failedText = "The server failed to answer. Try again.";
 
+const fullText =
+  "There is no room for another item. A list can hold 200 items and the library 2,000. " +
+  "Delete something you no longer need first.";
+
 const { libraryId } = mockEmptyLibrary;
 
 const anotherLibrary = {
@@ -249,7 +253,6 @@ test("Cancel of a new profile gives focus back to the add button", async () => {
 
 test.for([
   { answer: "NotFound", status: 404, traceId: "00-mock-trace-02" },
-  { answer: "RateLimited", status: 429, traceId: "00-mock-trace-02" },
   { answer: "failed", status: 500, traceId: "00-mock-trace-01" },
 ] as const)(
   "keeps the typed text after any other refusal and shows a failed request with its trace id: $status",
@@ -272,6 +275,38 @@ test.for([
     expect(sentBodies()[1]).toEqual({ libraryId, fullName: "Ada Lovelace", location: "London", version: 1 });
   },
 );
+
+test.for([
+  { answer: "RateLimited", text: "Too many attempts. Wait a few minutes and try again." },
+  { answer: "LibraryFull", text: fullText },
+  { answer: "ListFull", text: fullText },
+] as const)(
+  "shows the text of a refusal that has one of its own, with no trace id: $answer",
+  async ({ answer, text }) => {
+    await renderTyped(answer);
+
+    await save.click();
+
+    await expect.element(form.getByRole("alert")).toHaveTextContent(text);
+    await expect.element(form.getByText(/Trace ID/u)).not.toBeInTheDocument();
+    await expectTyped();
+    await expect.element(save).toHaveFocus();
+    await applyLibraryMock({ calls: { saveProfile: "ok" } });
+    await save.click();
+    await expect.element(editButton).toHaveFocus();
+  },
+);
+
+test("a field error for a field the form does not have is a failure with a trace id", async () => {
+  await renderTyped([{ field: "company", code: "Required" }]);
+
+  await save.click();
+
+  await expect.element(form.getByRole("alert")).toHaveTextContent(failedText);
+  await expect.element(form.getByText("Trace ID: 00-mock-trace-02", { exact: true })).toBeVisible();
+  await expectTyped();
+  await expect.element(save).toHaveAttribute("aria-disabled", "false");
+});
 
 test.for([{ late: "ItemChanged" }, { late: "offline" }] as const)(
   "keeps what was typed while the save ran when its answer $late arrives late",

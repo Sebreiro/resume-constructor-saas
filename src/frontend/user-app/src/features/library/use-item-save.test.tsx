@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useRef } from "react";
 import type { RefObject } from "react";
-import { expect, test, vi } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   useSaveProfile,
@@ -14,7 +14,8 @@ import {
   sentLibraryRequests,
 } from "@/api";
 import type { LibraryResponseDto } from "@/api";
-import { waitForArrival } from "@/shared/testing";
+import { setLanguage } from "@/shared/i18n";
+import { expectRequestProblem, requestKindCases, waitForArrival } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
 import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
 import { ItemForm, PageButton } from "./item-form";
@@ -37,6 +38,35 @@ const parentGone =
 const changedText =
   "This was changed in another tab or on another device after you opened it. " +
   "Your text is not saved yet. Choose which one to keep.";
+
+/**
+ * The texts of the longest messages of a form, in both languages.
+ */
+const longTexts = {
+  en: {
+    "gone.parent": parentGone,
+    "conflict.changed": changedText,
+    "problem.full":
+      "There is no room for another item. A list can hold 200 items and the library 2,000. " +
+      "Delete something you no longer need first.",
+  },
+  es: {
+    "gone.parent":
+      "El empleo o el puesto al que pertenece ya no está en tu biblioteca, así que tu texto no se puede guardar. " +
+      "Copia lo que aún necesites y después pulsa Cancelar.",
+    "conflict.changed":
+      "Esto se cambió en otra pestaña o en otro dispositivo después de que lo abrieras. " +
+      "Tu texto aún no está guardado. Elige cuál conservar.",
+    "problem.full":
+      "No hay sitio para otro elemento. Una lista puede tener 200 elementos y la biblioteca 2000. " +
+      "Elimina primero algo que ya no necesites.",
+  },
+} as const;
+
+/**
+ * How wide the content of a card is on a page of 320 pixels.
+ */
+const cardPx = 238;
 
 const contactId = "01980000-0000-7000-8000-000000000011";
 
@@ -62,6 +92,11 @@ const addRolePart: OpenPart = { spot: "add", kind: "role", id: jobId };
  * a link. It gives the value the field adds in that moment; nothing stops the save.
  */
 const settleField = vi.fn<() => string | undefined>();
+
+/**
+ * Gives the error a save rejects with in place of a request, for a failure the mock worker cannot make.
+ */
+const failSave = vi.fn<() => Error | undefined>();
 
 interface TestFormProps {
   readonly page: LibraryPage;
@@ -97,8 +132,15 @@ const TestForm = ({ page: libraryPage, part }: TestFormProps) => {
     },
     check: () => ({}),
     errorText: () => "",
-    save: ({ fullName }, version) =>
-      saveProfile({ data: { libraryId: libraryPage.library.libraryId, fullName, ...(version && { version }) } }),
+    save: async ({ fullName }, version) => {
+      const error = failSave();
+      if (error !== undefined) {
+        throw error;
+      }
+      return saveProfile({
+        data: { libraryId: libraryPage.library.libraryId, fullName, ...(version && { version }) },
+      });
+    },
     savedPlace: () => part,
   });
 
@@ -419,6 +461,50 @@ test("an item that is missing from the library read after a failed save is gone,
   expect(message.element()).not.toBe(first);
   await expect.element(form.getByText(/Trace ID/u)).not.toBeInTheDocument();
 });
+
+test.for(requestKindCases)("shows a failed save with its text, and Save tries again: $kind", async (row) => {
+  await renderTypedForm(editKind);
+  failSave.mockReturnValueOnce(row.error);
+
+  await save.click();
+
+  await expectRequestProblem(form, row);
+  await expectTyped();
+  await expect.element(save).toHaveFocus();
+  await save.click();
+  await expect.element(button("Edit contact")).toHaveFocus();
+  expect(sentLibraryRequests().map(({ body }) => body)).toMatchObject([{ fullName: editKind.typed, version: 1 }]);
+});
+
+test.for(
+  (
+    [
+      { kind: addRoleKind, answer: "NotFound", key: "gone.parent" },
+      { kind: editKind, answer: "ItemChanged", key: "conflict.changed" },
+      { kind: addKind, answer: "LibraryFull", key: "problem.full" },
+    ] as const
+  ).flatMap((row) => (["en", "es"] as const).map((language) => ({ ...row, language }))),
+)(
+  "the longest message wraps inside the form at 320 pixels and moves no button: $key, $language",
+  async ({ kind, answer, key, language }) => {
+    onTestFinished(() => page.viewport(414, 896));
+    await page.viewport(320, 640);
+    await renderTypedForm({ ...kind, page: <div style={{ width: cardPx }}>{kind.page}</div> });
+    await setLanguage(language);
+    const formElement = page.getByRole("form").element();
+    const buttons = [...formElement.querySelectorAll("button")];
+    const topsNow = () => buttons.map((element) => element.getBoundingClientRect().top + window.scrollY);
+    const before = topsNow();
+    await applyLibraryMock({ library: contactAs(5, "W".repeat(200)), calls: { saveProfile: answer } });
+
+    buttons[0]?.click();
+
+    await expect.element(page.getByRole("alert")).toHaveTextContent(longTexts[language][key]);
+    expect(topsNow()).toEqual(before);
+    expect(formElement.scrollWidth).toBeLessThanOrEqual(cardPx);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+  },
+);
 
 test("a field that holds something apart hands it over before the save, and can stop it", async () => {
   await renderTypedForm(editKind);
