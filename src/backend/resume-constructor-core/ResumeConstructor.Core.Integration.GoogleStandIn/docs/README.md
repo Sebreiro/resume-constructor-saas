@@ -126,7 +126,7 @@ of the host environment, and adds no package: the tokens are signed with the cry
   stand-in misbehave. `ClientRefusalTests` prove it for the name of every switch.
 - The stand-in writes no log message of its own. The request log of the host writes the method, the path
   without the query, the status and the duration of each request, so no code, state value, nonce or token
-  reaches a log.
+  reaches a log. `GoogleSecretLogTests` prove it for whole flows.
 - The authorize route writes its redirect on the response itself, the status 302 and the `Location` header, and
   returns the empty result. It never returns the redirect result of the framework, `TypedResults.Redirect`:
   that result writes its destination to the log at `Information`, and the destination holds the code and the

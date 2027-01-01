@@ -9,7 +9,7 @@ namespace ResumeConstructor.Core.API.Protection;
 internal sealed class SignUpLimitPolicy : ClientAddressLimitPolicy
 {
     /// <summary>Initializes a new instance of the <see cref="SignUpLimitPolicy"/> class.</summary>
-    /// <param name="options">The numbers of the four limits.</param>
+    /// <param name="options">The numbers of the limits.</param>
     public SignUpLimitPolicy(IOptions<RateLimitOptions> options)
             : base(entry: options.Value.SignUp)
     {

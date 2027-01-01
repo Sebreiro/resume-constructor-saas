@@ -8,7 +8,7 @@ return. It is what the HTTP layer depends on to reach a use case. A port sits in
 | Folder | What it holds |
 |--------|---------------|
 | `ServiceStatus/` | The port `IServiceStatusService` and its enum `ServiceState` |
-| `Account/` | The five ports of the account use cases, each with its result DTO and the enum of its outcomes, and the types of a broken field rule that they share |
+| `Account/` | The nine ports of the account use cases, each with its result DTOs and the enums of its outcomes, and the types of a broken field rule that they share |
 
 The ports of `Account/`:
 
@@ -19,12 +19,22 @@ The ports of `Account/`:
 | `ISignInService` | `SignInAsync` checks an address and a password | `SignInResultDto` with `SignInOutcome`: `SignedIn`, `Invalid`, `InvalidCredentials`, `EmailNotVerified` |
 | `ISessionService` | `GetAsync` tells what a session shows of its account, as a `SessionAccountDto`; `SetLanguageAsync` changes the language of the account; `IsStampCurrentAsync` tells whether the security stamp of a session is still the stamp of its account | `SetLanguageResultDto` with `SetLanguageOutcome`: `Changed`, `Invalid`, `AccountMissing` |
 | `IPasswordResetService` | `RequestAsync` takes the request for the e-mail with a reset link; `ResetAsync` sets a new password with the id and the token of that link | `PasswordResetResultDto` with `PasswordResetOutcome`: `Done`, `Invalid`, `LinkInvalid` |
+| `IGoogleSignInService` | `StartAsync` starts a trip to Google and gives the address the browser goes to, with the values the caller keeps until the callback; `CompleteAsync` takes a `GoogleCompletionDto`, the code of the callback with those values, and applies the [linking rule](../../../docs/code-architecture.md#the-linking-rule) | `GoogleStartResultDto` with `GoogleStartOutcome`: `Started`, `ProviderUnavailable`; and `GoogleCallbackResultDto` with `GoogleCallbackOutcome`: `SignedIn`, `SignUpPending`, `EmailNotVerified`, `AccountExists`, `Failed` |
+| `IGoogleSignUpService` | `SignUpAsync` takes a `GoogleSignUpCommandDto`, the pending sign-up with the acceptance of the two documents, and makes an account that is linked to the Google account | `GoogleSignUpResultDto` with `GoogleSignUpOutcome`: `Created`, `Invalid`, `DocumentsChanged`, `Expired` |
+| `IGoogleConnectService` | `CheckAsync` tells whether a signed-in account may start a connect; `ConnectAsync` links the Google account of the callback to it | `GoogleConnectOutcome`, alone from `CheckAsync` and in a `GoogleConnectResultDto` from `ConnectAsync`: `Allowed`, `Connected`, `AlreadyConnected`, `GoogleInUse`, `AccountMissing`, `Failed`, `SessionOutdated` |
+| `ISignInMethodsService` | `GetAsync` tells which ways to sign in an account has; `SetPasswordAsync` adds a password, `RemovePasswordAsync` removes it and `DisconnectGoogleAsync` removes the Google link | `SignInMethodsResultDto`, or nothing for an account that is gone; and `WayInChangeResultDto` with `WayInChangeOutcome`: `Done`, `Invalid`, `AccountMissing`, `LastWayIn`, `PasswordAlreadySet`, `NothingToRemove`, `SessionOutdated` |
 
 A result that is `Invalid` carries the broken rules as a list of `FieldErrorDto`: the field (`AccountField`), the
 rule (`FieldErrorKind`) and, for a length rule, its limit. It holds no sentence and never the value of the
 field. `SignInResultDto` also carries the id and the security stamp of the account for `SignedIn`. A locked
 account ends as `InvalidCredentials`, like an address without an account and a wrong password, so no outcome
 tells that an account is locked.
+
+A Google sign-in that ends as `SignedIn` and a Google sign-up that ends as `Created` carry the id and the
+security stamp too, for the session the HTTP layer makes. A change that stored something, a connect or a
+`WayInChangeOutcome.Done`, carries the new security stamp, with which the HTTP layer issues the session cookie
+again. `SessionOutdated` says that the stamp of the session is no longer the one of the account, so nothing was
+changed.
 
 ## Allowed dependencies
 
