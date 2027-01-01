@@ -1,6 +1,7 @@
 import { EditorContent, useEditor } from "@tiptap/react";
 import styles from "./bare-editor.module.css";
 import { formattedTextExtensions } from "./editor-schema";
+import { joinBlocks } from "./join-blocks";
 import { toDocument, toRuns } from "./run-document";
 import type { TextRun } from "./text-run";
 
@@ -23,8 +24,9 @@ export interface BareEditorProps {
 
 /**
  * The text area of a formatted text, without a label, buttons or a border: it edits one paragraph with bold text and
- * links. It interprets no sign that is typed, and it writes no style element and no style attribute into the page, so
- * a page policy that forbids inline styles does not break it.
+ * links. A paste keeps only text, bold and allowed links, as one line. No typed or pasted sign is interpreted. The
+ * editor writes no style element and no style attribute into the page, so a page policy that forbids inline styles
+ * does not break it.
  *
  * @param props - The start runs, the change function and the ids of the label and the lines.
  * @returns The element with the editor.
@@ -37,6 +39,7 @@ export const BareEditor = ({ initialRuns, onChange, labelId, lineIds }: BareEdit
     enableInputRules: false,
     enablePasteRules: false,
     editorProps: {
+      transformPasted: joinBlocks,
       attributes: {
         role: "textbox",
         "aria-multiline": "false",
