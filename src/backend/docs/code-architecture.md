@@ -63,13 +63,13 @@ into the compiler and adds no assembly reference, so no project lists it.
   that every entry names a member that exists and that no overload on those types is left out. SQL text given
   another way is not in the list: through the model builder, as with `HasDefaultValueSql` and
   `HasComputedColumnSql`, or through the connection of the context. That is a review item.
-- Outside CompositionRoot no production code lifts a query filter or writes in bulk. Both forms of
+- No production code lifts a query filter or writes in bulk, CompositionRoot included. Both forms of
   `IgnoreQueryFilters`, and `ExecuteUpdate`, `ExecuteDelete` and their async forms, are banned (`RS0030`) by the
-  six EF Core entries of [`BannedSymbols.Layers.txt`](../resume-constructor-core/build/BannedSymbols.Layers.txt),
+  six entries of [`BannedSymbols.Isolation.txt`](../resume-constructor-core/build/BannedSymbols.Isolation.txt),
   because they go around the filter and the check on save that keep the data of one account from another
-  ([record 0008](decisions/0008-user-data-belongs-to-one-account.md)). `LayerBanTests` proves that every entry
-  names a method that exists and that no overload is left out. Test projects may use both. CompositionRoot holds no
-  query, which is a review item, and so is an exemption, which is never given for a table with user data.
+  ([record 0008](decisions/0008-user-data-belongs-to-one-account.md)). `IsolationBanTests` proves that every entry
+  names a method that exists and that no overload is left out. Test projects may use both. An exemption is a review
+  item and is never given for a table with user data.
 - The layers stay pure: Domain uses only the base class library, and Application uses no infrastructure type,
   such as a database, HTTP or file-system type. This is a review item.
 - Packages under `packages/` name nothing of the product.
@@ -526,8 +526,7 @@ No tool checks these rules yet, so a reviewer does:
 - the layer graph table matches the Allowed dependencies sections of the projects;
 - Domain uses only the base class library, and Application uses no infrastructure type;
 - no code gives SQL text to the model builder or to the connection of the context;
-- CompositionRoot holds no query, and no exemption allows a bulk write or a lifted filter on a table with user
-  data;
+- no exemption allows a bulk write or a lifted filter on a table with user data;
 - an `.Abstractions` project other than the HTTP contract holds no behaviour;
 - an implementation project has exactly one public type, its registration class, besides the scaffolded
   migration classes of DAL;

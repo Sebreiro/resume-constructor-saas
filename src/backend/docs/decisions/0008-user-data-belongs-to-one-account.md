@@ -46,8 +46,8 @@ the check on save and the library routes come with the library in Phase 4, and t
 - **The bans.** In production code both forms of `IgnoreQueryFilters` are build errors, because they lift the
   filter. So are `ExecuteUpdate`, `ExecuteDelete` and their async forms, because they write without the check on
   save and without the change log. The entries are in the
-  [list of the layers](../../resume-constructor-core/build/README.md#the-ways-around-the-isolation), which applies
-  to every production project other than CompositionRoot. The eight bulk writes of the e-mail queue and of the
+  [list of the isolation](../../resume-constructor-core/build/README.md#the-ways-around-the-isolation), which applies
+  to every production project. The eight bulk writes of the e-mail queue and of the
   account stores touch no table with data of a library. Each has a recorded exemption with that reason.
 - **One answer for a missing item.** A request for an item that does not exist, that is deleted or that belongs to
   another account gets the same answer: `404` with the problem code `NotFound`. The same holds for an id inside a
@@ -73,14 +73,12 @@ get wrong; and a database file for each account, because PostgreSQL will not be 
 
 - A new table with user data has the column, the key to `account`, the interface on its entity and keys with the
   owner to its parents. The test over the model fails until it has them.
-- A later version of EF Core can bring a new overload that lifts a filter or writes in bulk. `LayerBanTests` fails
-  until the overload is in the list.
+- A later version of EF Core can bring a new overload that lifts a filter or writes in bulk. `IsolationBanTests`
+  fails until the overload is in the list.
 - A change of many rows loads them first. A library is small, so the cost is accepted. A bulk write on a table with
   user data gets no exemption.
 - Tests keep the two kinds of call. They have to look at the rows of every owner, and they set up a case with a
   bulk write.
-- CompositionRoot is outside the bans. It holds no query and cannot name the context, which is internal to DAL.
-  That it stays so is a review item.
 - A background job names its owner in the same way as a request: it takes the account id as an argument.
 - The name of the column, the keys and the filter are costly to change, because the export and the deletion of an
   account in Phase 20 read the same column.

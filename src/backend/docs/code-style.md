@@ -99,10 +99,10 @@ Banned APIs are reported as `RS0030`. The lists and their scopes are in the
 - data access goes through EF Core queries and committed migrations: no raw SQL through EF Core (the
   `ExecuteSql…`, `SqlQuery…` and `FromSql…` methods, and `MigrationBuilder.Sql`) and no `EnsureCreated`. An
   integration test, `RawSqlBanTests`, proves that these entries name members that exist;
-- outside CompositionRoot, no production code lifts a query filter (`IgnoreQueryFilters`) or writes in bulk
+- no production code lifts a query filter (`IgnoreQueryFilters`) or writes in bulk
   (`ExecuteUpdate`, `ExecuteDelete` and their async forms), because both go around what keeps the data of one
   account from another ([record 0008](decisions/0008-user-data-belongs-to-one-account.md)). An integration test,
-  `LayerBanTests`, proves that these entries name methods that exist and that no overload is left out;
+  `IsolationBanTests`, proves that these entries name methods that exist and that no overload is left out;
 - outside CompositionRoot, no production code resolves a service from `IServiceProvider` or builds a service
   provider.
 

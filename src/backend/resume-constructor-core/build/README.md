@@ -6,7 +6,8 @@ them to the projects they apply to, and the banned-API analyzer reports each use
 | File | Applies to | What it bans |
 |------|------------|--------------|
 | [BannedSymbols.txt](BannedSymbols.txt) | Every project | Reading the current time from `DateTime` or `DateTimeOffset`, `Console`, `Thread.Sleep`, blocking on a task, constructing `HttpClient`, raw SQL through EF Core, and creating the schema without migrations |
-| [BannedSymbols.Layers.txt](BannedSymbols.Layers.txt) | Every production project other than CompositionRoot | Resolving services from `IServiceProvider`, a scope or `ActivatorUtilities`, and building a service provider; lifting a query filter of EF Core, and the bulk writes of EF Core |
+| [BannedSymbols.Layers.txt](BannedSymbols.Layers.txt) | Every production project other than CompositionRoot | Resolving services from `IServiceProvider`, a scope or `ActivatorUtilities`, and building a service provider |
+| [BannedSymbols.Isolation.txt](BannedSymbols.Isolation.txt) | Every production project, CompositionRoot included | Lifting a query filter of EF Core, and the bulk writes of EF Core |
 | [BannedSymbols.Tests.txt](BannedSymbols.Tests.txt) | Test projects | `Xunit.Assert`, constructing a plain `WebApplicationFactory`, and using a `TestServer` directly |
 
 Test projects get the first list as well, so a test reads time and waits the same way production code does. The
@@ -40,7 +41,7 @@ case is how a new overload of a later EF Core version is found.
 
 ## The ways around the isolation
 
-The layer list holds six more EF Core entries. They close the two ways to pass by what keeps the data of one
+The list of the isolation holds six more EF Core entries. They close the two ways to pass by what keeps the data of one
 account from another, which
 [decision record 0008](../../docs/decisions/0008-user-data-belongs-to-one-account.md) states:
 
@@ -52,10 +53,9 @@ The eight bulk writes of the e-mail queue and of the account stores each carry a
 the table they write. None of these tables holds data of a library, and a table that does gets no exemption.
 
 Test projects keep both groups: a test looks at the rows of every account, and sets up a case with a bulk write.
-CompositionRoot does not get the layer list. It holds no query, and it cannot name the context, which is internal
-to DAL; that it stays so is a review item.
+The list is a file of its own, because it also applies to CompositionRoot, which the layer list leaves out.
 
-`LayerBanTests` in the integration tests proves these entries as `RawSqlBanTests` proves the first list: the
+`IsolationBanTests` in the integration tests proves these entries as `RawSqlBanTests` proves the first list: the
 list holds six EF Core entries, each is the documentation id of a method that exists, and no public EF Core
 method with one of the five names is left out.
 

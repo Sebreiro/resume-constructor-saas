@@ -30,6 +30,6 @@
       and LayerBanTests read the real files.
     -->
     <Content Include="..\build\BannedSymbols.txt" Link="BannedSymbols.txt" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="..\build\BannedSymbols.Layers.txt" Link="BannedSymbols.Layers.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\build\BannedSymbols.Isolation.txt" Link="BannedSymbols.Isolation.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
