@@ -49,6 +49,27 @@ internal static class LibraryResponses
                 label: contact.Label);
     }
 
+    /// <summary>Maps a job with its roles and their bullets.</summary>
+    /// <param name="job">The stored job.</param>
+    /// <returns>The job of the contract.</returns>
+    internal static JobResponseDto JobOf(JobDto job)
+    {
+        return new JobResponseDto(
+                id: job.Id,
+                version: job.Version,
+                company: job.Company,
+                description: job.Description,
+                roles: [.. job.Roles.Select(selector: RoleOf)]);
+    }
+
+    /// <summary>Maps the values of a role that a request holds.</summary>
+    /// <param name="role">The role of the contract.</param>
+    /// <returns>The values of the use cases, not checked yet.</returns>
+    internal static RoleValuesDto RoleValuesOf(RoleRequestDto role)
+    {
+        return new RoleValuesDto(title: role.Title, start: role.Start, end: role.End, location: role.Location);
+    }
+
     /// <summary>Maps the type of a contact that a request names.</summary>
     /// <param name="type">The type of the contract.</param>
     /// <returns>
@@ -67,16 +88,6 @@ internal static class LibraryResponses
             ContactType.Unknown => StoredContactType.Unknown,
             _ => StoredContactType.Unknown,
         };
-    }
-
-    private static JobResponseDto JobOf(JobDto job)
-    {
-        return new JobResponseDto(
-                id: job.Id,
-                version: job.Version,
-                company: job.Company,
-                description: job.Description,
-                roles: [.. job.Roles.Select(selector: RoleOf)]);
     }
 
     private static RoleResponseDto RoleOf(RoleDto role)
