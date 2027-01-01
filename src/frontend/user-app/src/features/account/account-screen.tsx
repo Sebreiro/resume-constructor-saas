@@ -20,7 +20,7 @@ export interface AccountScreenProps {
   readonly google?: string | undefined;
 
   /** Called when the page has read the `google` value, so the route takes the value out of the address. */
-  readonly onGoogleRead?: (() => void) | undefined;
+  readonly onGoogleRead?: () => void;
 }
 
 /**
@@ -135,7 +135,7 @@ export const AccountScreen = ({ google, onGoogleRead }: AccountScreenProps) => {
       {address === undefined ? null : (
         <>
           <AccountPair email={address} />
-          <WaysInSection email={address} google={google} onGoogleRead={onGoogleRead} />
+          <WaysInSection email={address} googleResult={{ value: google, onRead: onGoogleRead }} />
         </>
       )}
     </section>

@@ -244,7 +244,7 @@ test("while a lost session is asked again, the account page keeps the address an
   await expect.element(main.getByText(mockAddress, { exact: true })).toBeVisible();
   await expect.element(removePassword(main)).toBeVisible();
   expect(main.getByText(/Checking/u).elements()).toHaveLength(0);
-  expect(statusTextsOf(main)).toEqual([""]);
+  expect(statusTextsOf(main)).toEqual(["", ""]);
   expect(pathNow()).toBe("/account");
 });
 

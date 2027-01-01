@@ -164,10 +164,29 @@ const renderAfterTrip = async (google: string) => {
  *
  * @returns A promise that settles after the wait.
  */
-const waitForArrival = async (): Promise<void> => {
-  await new Promise((resolve) => {
-    setTimeout(resolve, arrivalMs);
+const waitForArrival = (): Promise<void> =>
+  new Promise<void>((resolve) => {
+    window.setTimeout(resolve, arrivalMs);
   });
+
+/**
+ * Expects a page that read the `google` value once and wrote nothing for it: after a short wait both rows still
+ * hold an empty status element, the page holds no alert, and the callback was called once.
+ *
+ * @param parts - The callback of the page, and the readers of its status texts and of its alert.
+ * @returns A promise that settles when the page was read.
+ */
+const expectReadAndNothingWritten = async ({
+  onRead,
+  statusTexts,
+  alertElement,
+}: Pick<Awaited<ReturnType<typeof renderAfterTrip>>, "onRead" | "statusTexts" | "alertElement">): Promise<void> => {
+  await expect.poll(() => onRead.mock.calls).toHaveLength(1);
+  await waitForArrival();
+
+  expect(statusTexts()).toEqual(["", ""]);
+  expect(alertElement()).toBeNull();
+  expect(onRead).toHaveBeenCalledOnce();
 };
 
 /**
@@ -456,15 +475,10 @@ test("a connect that went well: the text is written into the Google row after th
 
 test("'connected' with ways in that hold no Google writes nothing, and the value is read once", async () => {
   await applyAccountMock({ waysIn: "password-only" });
-  const { googleRow, onRead, statusTexts, alertElement } = await renderAfterTrip("connected");
+  const parts = await renderAfterTrip("connected");
 
-  await expect.element(googleRow.getByText("Not connected", { exact: true })).toBeVisible();
-  await expect.poll(() => onRead.mock.calls).toHaveLength(1);
-  await waitForArrival();
-
-  expect(statusTexts()).toEqual(["", ""]);
-  expect(alertElement()).toBeNull();
-  expect(onRead).toHaveBeenCalledOnce();
+  await expect.element(parts.googleRow.getByText("Not connected", { exact: true })).toBeVisible();
+  await expectReadAndNothingWritten(parts);
 });
 
 test("a cancelled connect is written into the status element of the Google row, with the muted dot", async () => {
@@ -495,16 +509,11 @@ test.for(["nonsense", "email-not-verified", "account-exists", "Connected", "<b>c
   "the value '%s' is no result of the account page: nothing is written, and the value is read once",
   async (value) => {
     await applyAccountMock({ waysIn: "both" });
-    const { screen, googleRow, onRead, statusTexts, alertElement } = await renderAfterTrip(value);
+    const parts = await renderAfterTrip(value);
 
-    await expect.element(googleRow.getByRole("button", { name: "Disconnect Google" })).toBeVisible();
-    await expect.poll(() => onRead.mock.calls).toHaveLength(1);
-    await waitForArrival();
-
-    expect(statusTexts()).toEqual(["", ""]);
-    expect(alertElement()).toBeNull();
-    expect(screen.container.querySelector("b")).toBeNull();
-    expect(onRead).toHaveBeenCalledOnce();
+    await expect.element(parts.googleRow.getByRole("button", { name: "Disconnect Google" })).toBeVisible();
+    await expectReadAndNothingWritten(parts);
+    expect(parts.screen.container.querySelector("b")).toBeNull();
   },
 );
 

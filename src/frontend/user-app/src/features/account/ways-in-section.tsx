@@ -5,7 +5,7 @@ import { GoogleRow } from "./google-row";
 import { PasswordRow } from "./password-row";
 import { TryAgainButton } from "./try-again-button";
 import { useAskedMessage, useWaysIn } from "./use-ways-in";
-import type { AskedRequest } from "./use-ways-in";
+import type { AskedRequest, GoogleTripResult } from "./use-ways-in";
 import styles from "./ways-in-section.module.css";
 
 /**
@@ -16,13 +16,10 @@ export interface WaysInSectionProps {
   readonly email: string;
 
   /**
-   * The `google` value of the address of the account page, as it is: the result of a trip to Google that connects
-   * a Google account. Nothing when the address holds none.
+   * The result of a trip to Google that connects a Google account: the `google` value of the address of the
+   * account page, and the callback for a value the section has read. None when absent.
    */
-  readonly google?: string | undefined;
-
-  /** Called when the section has read the `google` value, so the page takes the value out of its address. */
-  readonly onGoogleRead?: (() => void) | undefined;
+  readonly googleResult?: GoogleTripResult;
 }
 
 /**
@@ -78,10 +75,10 @@ const WaysInStatus = ({ asked, onTryAgain }: WaysInStatusProps) => {
  * @param props - The address of the account, and the `google` value of the address of the page with its callback.
  * @returns The section.
  */
-export const WaysInSection = ({ email, google: value, onGoogleRead: onRead }: WaysInSectionProps) => {
+export const WaysInSection = ({ email, googleResult }: WaysInSectionProps) => {
   const { t } = useTranslation("account");
   const headingId = useId();
-  const { ways, asked, isBusy, headingRef, tryAgain, password, google } = useWaysIn({ value, onRead });
+  const { ways, asked, isBusy, headingRef, tryAgain, password, google } = useWaysIn(googleResult);
 
   return (
     <section className={styles["section"]} aria-labelledby={headingId} aria-busy={isBusy}>

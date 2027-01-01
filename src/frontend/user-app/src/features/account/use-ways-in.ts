@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { QueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import type { RefObject } from "react";
 import {
   askSignInMethodsAgain,
@@ -16,6 +16,9 @@ import type { FormMessageProps } from "@/shared/ui";
 import { toFormProblem } from "./form-texts";
 import type { AccountPage } from "./form-texts";
 import { useGoogleTrip } from "./google-block";
+import { afterNextPaint, useNoticeMessage } from "./google-notice";
+import { readGoogleResult } from "./google-result";
+import type { GoogleResultCode } from "./google-result";
 import { useFormRequest, useProblemProps } from "./use-form-request";
 import type { FormRequestOutcome, ProgressKey } from "./use-form-request";
 
@@ -308,15 +311,52 @@ const usePasswordWayIn = (section: SectionParts) => {
 };
 
 /**
- * A stand-in for the part that reads the result of a trip to Google: it reads nothing and writes nothing yet.
+ * Reads the result of a trip to Google that connects a Google account, from the `google` value of the address of
+ * the account page, and builds the text of it for the message of the Google row.
+ *
+ * The value is held until the rows are on the page: while the ways in are checked, and while the section shows its
+ * failed state, nothing is read, so the value stays in the address. Once the rows show, the hook waits until the
+ * browser has painted them and writes the code then. So the status element of the row is on the page before its
+ * text, and an alert is a new element, which is what a screen reader announces. A section that is mounted twice,
+ * as the development build mounts it, gives up the first wait and writes once.
+ *
+ * The value is only compared with the fixed codes of the account page and never rendered: every text comes from
+ * the `account` translation files by the key of the code. The code `connected` is written only when the ways in
+ * on the page hold a Google account, so an address alone never makes the page say that Google is connected. Every
+ * value that was read, a code or not, written or not, is reported through `onRead` once, so the page removes it
+ * from its address. Without a value nothing is read and nothing is reported.
  *
  * @param result - The value of the address and the callback.
- * @returns Whether a value is there, an empty message, and `clear`, which does nothing.
+ * @param ways - The ways in the rows show; nothing while the section shows no rows.
+ * @returns The message of the written result, empty before one was written, and `clear`, which removes it.
  */
-const useTripResult = (result: GoogleTripResult) => {
-  const message: FormMessageProps = {};
+const useTripResult = ({ value, onRead }: GoogleTripResult, ways: SignInMethodsResponseDto | undefined) => {
+  const [written, setWritten] = useState<GoogleResultCode>();
+  const message = useNoticeMessage(written);
+  const areRowsShown = ways !== undefined;
 
-  return { isHeld: result.value !== undefined, message, clear: (): void => undefined };
+  const read = useEffectEvent((raw: string) => {
+    const code = readGoogleResult(raw, "account");
+    if (code !== undefined && (code !== "connected" || ways?.hasGoogle === true)) {
+      setWritten(code);
+    }
+    onRead?.();
+  });
+
+  useEffect(() => {
+    if (value === undefined || !areRowsShown) {
+      return undefined;
+    }
+    return afterNextPaint(() => {
+      read(value);
+    });
+  }, [value, areRowsShown]);
+
+  const clear = (): void => {
+    setWritten(undefined);
+  };
+
+  return { message, clear };
 };
 
 /**
@@ -340,7 +380,7 @@ const useTripResult = (result: GoogleTripResult) => {
  * @param result - The message of the result of a trip, and the function that removes it.
  * @returns Whether a request of the row runs, and what the row gets.
  */
-const useGoogleWayIn = (section: SectionParts, result: Pick<ReturnType<typeof useTripResult>, "message" | "clear">) => {
+const useGoogleWayIn = (section: SectionParts, result: ReturnType<typeof useTripResult>) => {
   const { t } = useTranslation("account");
   const trip = useGoogleTrip();
   const { mutateAsync: sendUnlink } = useGoogleUnlink();
@@ -384,6 +424,11 @@ const useGoogleWayIn = (section: SectionParts, result: Pick<ReturnType<typeof us
  * `isBusy` is set, and a row starts nothing. A `401` of any of its requests gets no message of its own: the app's
  * rule for a lost session asks the session again and moves a signed-out user to the sign-in page.
  *
+ * The section also gets the result of a trip to Google that the address of the account page holds, and shows its
+ * text in the message of the Google row once the rows are on the page.
+ *
+ * @param result - The `google` value of the address of the page and the callback for a value that was read; none
+ *   when absent.
  * @returns The ways in, what the status block knows, whether the section is busy, the ref of the heading, "Try
  * again", and what the Password row and the Google row get.
  */
@@ -393,7 +438,8 @@ export const useWaysIn = (result: GoogleTripResult = {}): WaysIn => {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const isChangingRef = useRef(false);
   const password = usePasswordWayIn({ headingRef, isChangingRef });
-  const google = useGoogleWayIn({ headingRef, isChangingRef }, useTripResult(result));
+  const ways = failure === undefined ? data : undefined;
+  const google = useGoogleWayIn({ headingRef, isChangingRef }, useTripResult(result, ways));
 
   const tryAgain = (): void => {
     if (isFetching) {
@@ -407,7 +453,7 @@ export const useWaysIn = (result: GoogleTripResult = {}): WaysIn => {
   };
 
   return {
-    ways: failure === undefined ? data : undefined,
+    ways,
     asked: { failure, failedTimes: errorUpdateCount, isAsking: isFetching },
     isBusy: isFetching || password.isChanging || google.isChanging,
     headingRef,
