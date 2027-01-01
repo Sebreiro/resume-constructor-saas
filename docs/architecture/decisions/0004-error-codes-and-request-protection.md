@@ -100,6 +100,11 @@ tell a call of the web app from such a request. These rules do that together.
   origin.
 - **Reading requests change nothing.** A `GET`, a `HEAD` and an `OPTIONS` need no header, so no route with one of
   these methods changes anything.
+  Amended by the backend's record
+  [0007 Google sign-in through an identity port](../../../src/backend/docs/decisions/0007-google-sign-in-through-an-identity-port.md):
+  the callback of Google sign-in is the one exception. It is a `GET` that signs an account in, because the
+  identity provider sends the browser to it, and it is protected by a state value that must equal the one in a
+  cookie of that browser.
 - **JSON only.** A route reads its body as JSON. A body that a plain HTML form can send answers `415`.
 - **The cookie is `SameSite=Lax`.** The browser then leaves the cookie out of a request of another site, except
   when the user follows a link to the service. The cookie is built with the session, after this part was
@@ -156,6 +161,10 @@ without a change of the test, and `RateLimitTests`. Detail: the backend's code a
   without it fails with `400` and `RequestHeaderMissing`, whatever its body.
 - A new route that changes something needs no code for the header check. A new route that reads never changes
   anything, because nothing asks it for the header.
+  Amended by the backend's record
+  [0007 Google sign-in through an identity port](../../../src/backend/docs/decisions/0007-google-sign-in-through-an-identity-port.md):
+  the callback of Google sign-in is the one reading route that changes something, and a reviewer of a new `GET`
+  route checks that it is not a second one.
 - A new route that sends an e-mail or checks a secret takes a limit, and a reviewer checks that it does.
 - `Retry-After` is the longest wait, not the exact one: a client that waits that long is let in, and one that
   comes back earlier may be let in too.

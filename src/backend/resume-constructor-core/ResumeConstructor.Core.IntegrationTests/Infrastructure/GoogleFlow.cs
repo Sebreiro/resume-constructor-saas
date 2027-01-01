@@ -1,10 +1,17 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.WebUtilities;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Primitives;
 using ResumeConstructor.Core.API.Abstractions;
+using ResumeConstructor.Core.DAL.Abstractions.Account;
 using Shouldly;
 using Xunit;
 
@@ -13,7 +20,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 /// <summary>
 /// The steps of a sign-in with Google as a browser takes them, which the tests of the flow share. A test gets
 /// a client that behaves like one browser, starts a sign-in through the start route and reads the address of
-/// the identity provider; <see cref="StandInPage"/> then signs in at the page of the stand-in.
+/// the identity provider; <see cref="StandInPage"/> then signs in at the page of the stand-in, and the browser
+/// is sent to the callback. The helpers also read what an answer of the callback tells a browser: where it is
+/// sent and which cookies it gets or loses.
 /// </summary>
 internal static class GoogleFlow
 {
@@ -25,6 +34,30 @@ internal static class GoogleFlow
 
     /// <summary>The name of the member of the body of the start route that holds the return path.</summary>
     internal const string ReturnToMember = "returnTo";
+
+    /// <summary>The public address of every test host, under which every page of the app lies.</summary>
+    internal const string PublicAddress = "https://app.test";
+
+    /// <summary>The address of the sign-in page of the app on a test host.</summary>
+    internal const string SignInPage = PublicAddress + "/sign-in";
+
+    /// <summary>The address of the page of the app that finishes a sign-up with Google, on a test host.</summary>
+    internal const string SignUpPage = PublicAddress + "/sign-up/google";
+
+    /// <summary>The name of the value of an address of the app that holds the return path.</summary>
+    internal const string ReturnToName = "returnTo";
+
+    /// <summary>The name of the flow cookie, which lives from the start of a sign-in to its callback.</summary>
+    internal const string FlowCookie = "rc_google_flow";
+
+    /// <summary>The name of the cookie of a pending sign-up with Google.</summary>
+    internal const string PendingSignUpCookie = "rc_google_sign_up";
+
+    /// <summary>The name of the session cookie.</summary>
+    internal const string SessionCookie = "rc_session";
+
+    /// <summary>The path of every cookie of a sign-in with Google.</summary>
+    internal const string CookiePath = "/api/account/google";
 
     /// <summary>
     /// Makes a client that stands for one browser in a flow: it keeps the cookies of the answers and sends them
@@ -80,5 +113,224 @@ internal static class GoogleFlow
         return body;
     }
 
+    /// <summary>
+    /// Makes an account that is linked to a Google account, without a request: through the port that a sign-up
+    /// with Google uses, taken from the services of the host. The account has a verified address, no password,
+    /// the two consents of the current documents and <see cref="TestAccounts.Language"/>.
+    /// </summary>
+    /// <param name="factory">The host under test: the factory itself, or a host derived from it.</param>
+    /// <param name="email">The e-mail address of the account.</param>
+    /// <param name="subject">The subject of the Google account the account is linked to.</param>
+    /// <returns>A task whose result is the id of the account.</returns>
+    internal static async Task<Guid> AddLinkedAccountAsync(
+            WebApplicationFactory<Program> factory,
+            string email,
+            string subject)
+    {
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        IAccountRestartStore store = scope.ServiceProvider.GetRequiredService<IAccountRestartStore>();
+        DateTimeOffset now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
+        var account = new NewLinkedAccountDto(
+                id: Guid.CreateVersion7(timestamp: now),
+                email: email,
+                language: TestAccounts.Language,
+                consents:
+                [
+                    new AccountConsentDto(kind: DocumentKind.Terms, version: TestAccounts.DocumentVersion),
+                    new AccountConsentDto(kind: DocumentKind.Privacy, version: TestAccounts.PrivacyVersion),
+                ],
+                createdAt: now,
+                loginProvider: AccountLoginProviders.Google,
+                providerKey: subject);
+
+        LinkedAccountOutcome outcome = await store.CreateLinkedAsync(
+                account: account,
+                cancellationToken: TestContext.Current.CancellationToken);
+
+        outcome.ShouldBe(expected: LinkedAccountOutcome.Created);
+        return account.Id;
+    }
+
+    /// <summary>
+    /// Takes a browser through a whole sign-in with Google: the start, the form of the page of the stand-in
+    /// with the button continue, and the callback the stand-in sends the browser to. It returns the answer of
+    /// the callback, which the test disposes.
+    /// </summary>
+    /// <param name="client">A client of <see cref="CreateClient"/>.</param>
+    /// <param name="email">The e-mail address typed into the page of the stand-in.</param>
+    /// <param name="verified">Whether the stand-in says that the address is verified.</param>
+    /// <param name="subject">The subject of the Google account, or nothing to let the stand-in derive one.</param>
+    /// <param name="returnTo">The path of the app the visitor wanted to open, or nothing.</param>
+    /// <returns>A task whose result is the answer of the callback.</returns>
+    internal static async Task<HttpResponseMessage> SignInAsync(
+            HttpClient client,
+            string email,
+            bool verified = true,
+            string? subject = null,
+            string? returnTo = null)
+    {
+        string address = await StartAsync(client: client, returnTo: returnTo);
+        Uri callback = await StandInPage.SubmitAsync(
+                client: client,
+                address: address,
+                email: email,
+                verified: verified,
+                subject: subject);
+        return await CallbackAsync(client: client, address: callback);
+    }
+
+    /// <summary>
+    /// Requests the callback as a browser does that an identity provider sent there: the path and the query of
+    /// the given address, at the host under test, with the cookies the client keeps.
+    /// </summary>
+    /// <param name="client">A client of the host under test that follows no redirect by itself.</param>
+    /// <param name="address">The address of the callback, with its query.</param>
+    /// <returns>A task whose result is the answer of the callback, which the test disposes.</returns>
+    internal static async Task<HttpResponseMessage> CallbackAsync(HttpClient client, Uri address)
+    {
+        return await client.GetAsync(
+                requestUri: address.PathAndQuery,
+                cancellationToken: TestContext.Current.CancellationToken);
+    }
+
+    /// <summary>
+    /// Reads where an answer sends the browser and expects a redirect: the status 302 and the header
+    /// <c>Location</c>, returned exactly as the answer wrote it.
+    /// </summary>
+    /// <param name="response">The answer of the callback.</param>
+    /// <returns>The address of the redirect, as written.</returns>
+    internal static string LocationOf(HttpResponseMessage response)
+    {
+        response.StatusCode.ShouldBe(expected: HttpStatusCode.Redirect);
+        return response.Headers.Location.ShouldNotBeNull().OriginalString;
+    }
+
+    /// <summary>Reads the values of the query of an address.</summary>
+    /// <param name="address">An absolute address.</param>
+    /// <returns>The values of the query by their names.</returns>
+    internal static Dictionary<string, StringValues> QueryOf(string address)
+    {
+        return QueryHelpers.ParseQuery(queryString: new Uri(uriString: address).Query);
+    }
+
+    /// <summary>
+    /// Finds the <c>Set-Cookie</c> header of an answer for one cookie. An answer sets or deletes a cookie at
+    /// most once.
+    /// </summary>
+    /// <param name="response">The answer.</param>
+    /// <param name="name">The name of the cookie.</param>
+    /// <returns>The whole header, or nothing when the answer does not name the cookie.</returns>
+    internal static string? SetCookieOf(HttpResponseMessage response, string name)
+    {
+        if (!response.Headers.TryGetValues(name: SetCookieHeader, values: out IEnumerable<string>? headers))
+        {
+            return null;
+        }
+
+        return headers.SingleOrDefault(predicate: header => header.StartsWith(
+                value: name + "=",
+                comparisonType: StringComparison.Ordinal));
+    }
+
+    /// <summary>Reads the value of the cookie of a <c>Set-Cookie</c> header.</summary>
+    /// <param name="setCookie">The whole header.</param>
+    /// <returns>The value of the cookie; empty when the header deletes the cookie.</returns>
+    internal static string CookieValueOf(string setCookie)
+    {
+        string pair = setCookie.Split(separator: ';')[0];
+        return pair[(pair.IndexOf(value: '=', comparisonType: StringComparison.Ordinal) + 1)..];
+    }
+
+    /// <summary>Reads one attribute of a <c>Set-Cookie</c> header, whatever its letter case.</summary>
+    /// <param name="setCookie">The whole header.</param>
+    /// <param name="attribute">The name of the attribute.</param>
+    /// <returns>
+    /// The value of the attribute, an empty text for an attribute without a value, or nothing when the header
+    /// has no such attribute.
+    /// </returns>
+    internal static string? CookieAttributeOf(string setCookie, string attribute)
+    {
+        foreach (string part in setCookie.Split(separator: ';', options: StringSplitOptions.TrimEntries).Skip(count: 1))
+        {
+            int equals = part.IndexOf(value: '=', comparisonType: StringComparison.Ordinal);
+            string name = equals < 0 ? part : part[..equals];
+            if (string.Equals(a: name, b: attribute, comparisonType: StringComparison.OrdinalIgnoreCase))
+            {
+                return equals < 0 ? string.Empty : part[(equals + 1)..];
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Tells whether an answer gives the browser a cookie: it names the cookie with a value.</summary>
+    /// <param name="response">The answer.</param>
+    /// <param name="name">The name of the cookie.</param>
+    /// <returns>True when the answer sets the cookie.</returns>
+    internal static bool Sets(HttpResponseMessage response, string name)
+    {
+        return SetCookieOf(response: response, name: name) is string header
+                && CookieValueOf(setCookie: header).Length > 0;
+    }
+
+    /// <summary>
+    /// Tells whether an answer takes a cookie of the Google flow from the browser: it names the cookie with no
+    /// value, with the path the cookie was set with and with a time of expiry that is long past.
+    /// </summary>
+    /// <param name="response">The answer.</param>
+    /// <param name="name">The name of the cookie.</param>
+    /// <returns>True when the answer deletes the cookie.</returns>
+    internal static bool Deletes(HttpResponseMessage response, string name)
+    {
+        return SetCookieOf(response: response, name: name) is string header
+                && CookieValueOf(setCookie: header).Length == 0
+                && string.Equals(
+                        a: CookieAttributeOf(setCookie: header, attribute: "path"),
+                        b: CookiePath,
+                        comparisonType: StringComparison.Ordinal)
+                && CookieAttributeOf(setCookie: header, attribute: "expires") is string expires
+                && expires.Contains(value: "1970", comparisonType: StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Asks the session route who the browser is signed in as, with the cookies the client keeps.
+    /// </summary>
+    /// <param name="client">A client of the host under test.</param>
+    /// <returns>
+    /// A task whose result is the e-mail address of the account of the session, or nothing when the browser is
+    /// signed out.
+    /// </returns>
+    internal static async Task<string?> SignedInEmailAsync(HttpClient client)
+    {
+        using HttpResponseMessage response = await client.GetAsync(
+                requestUri: ApiRoutes.AccountSession,
+                cancellationToken: TestContext.Current.CancellationToken);
+
+        response.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+        JsonNode body = (await response.Content.ReadFromJsonAsync<JsonNode>(
+                cancellationToken: TestContext.Current.CancellationToken)).ShouldNotBeNull();
+        string state = body[StateMember].ShouldNotBeNull().GetValue<string>();
+        return string.Equals(a: state, b: SignedIn, comparisonType: StringComparison.Ordinal)
+                ? body[EmailMember].ShouldNotBeNull().GetValue<string>()
+                : null;
+    }
+
+    /// <summary>Finds the account of an address in the database of a host, through the account port.</summary>
+    /// <param name="factory">The host under test: the factory itself, or a host derived from it.</param>
+    /// <param name="email">The e-mail address to look for.</param>
+    /// <returns>A task whose result is the account, or nothing when the address has no account.</returns>
+    internal static async Task<AccountDto?> FindAccountAsync(WebApplicationFactory<Program> factory, string email)
+    {
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        IAccountStore accounts = scope.ServiceProvider.GetRequiredService<IAccountStore>();
+        return await accounts.FindByEmailAsync(
+                email: email,
+                cancellationToken: TestContext.Current.CancellationToken);
+    }
+
     private const string AddressMember = "address";
+    private const string StateMember = "state";
+    private const string EmailMember = "email";
+    private const string SignedIn = "SignedIn";
+    private const string SetCookieHeader = "Set-Cookie";
 }

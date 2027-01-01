@@ -151,6 +151,12 @@ rules below, unless a rule says that it is a review item.
 - A response carries codes and values, never a sentence for a person to read: an enum of the contract, or
   `ProblemDetails` with a `traceId`, a `code` and `errors`. The client turns them into text. That no DTO holds
   such a sentence is a review item.
+- Two kinds of routes are mapped and left out of the document, each with `ExcludeFromDescription`. The callback
+  of a sign-in with Google, `GET /api/account/google/callback`, is no request of the web app: the identity
+  provider sends a browser to it, and its answer is a redirect that a client cannot read, so a generated call of
+  it would be of no use. The routes of the Google stand-in under `/dev/google-stand-in/` are no part of the
+  product: they stand in for the identity provider in local runs and tests. The committed copy of the document
+  therefore holds neither. Enforced by `UnpublishedRouteTests`.
 
 ## Enums
 
@@ -219,6 +225,20 @@ records the decision.
   too. `RequestHeaderTests` reads the mapped routes of the host, so a new route is tested without a change of
   the test.
 - A route with the method `GET`, `HEAD` or `OPTIONS` needs no header, so it changes nothing. A review item.
+- The one exception is the callback of a sign-in with Google, `GET /api/account/google/callback`, which signs
+  an account in. The identity provider sends the browser to it, and a browser that comes from another site can
+  send neither another method nor the header. The state value protects it instead: the start of a sign-in keeps
+  a random state in the flow cookie of the browser and gives it to the provider, and the callback goes on only
+  when the state of its address equals the one of the cookie. It compares the two in fixed time, before it
+  reads or changes anything else. The cookie is used once, so a callback cannot be sent twice, and a page of
+  another site cannot make a browser finish a sign-in that this browser did not start. The callback reads the
+  state, the error value and the code of its address and nothing else of the request, and every answer of it is
+  a redirect to a page of the web app under `App:PublicAddress`, never to an address a request names. A
+  reviewer of a new `GET` route checks that it is not a second exception. `GoogleCallbackRefusalTests` and
+  `GoogleSignInFlowTests` in `IntegrationTests/Google/` and `UnpublishedRouteTests` in
+  `IntegrationTests/OpenApi/` enforce it, and
+  [0007 Google sign-in through an identity port](decisions/0007-google-sign-in-through-an-identity-port.md)
+  records the decision.
 - A request body is JSON only. A body that a plain HTML form can send, such as a form body, answers `415`.
 - The check stands after request logging, so a request it refuses writes its request log line, and before the
   rate limiter, so a request it refuses takes no permit of a limit. Otherwise a page of another site, which
@@ -241,6 +261,12 @@ records the decision.
   the forwarded address, which comes with the proxy.
 - A request over a limit answers `429` as a problem body with the code `RateLimited` and a `Retry-After` header
   in whole seconds, which is never longer than the window of the limit.
+- The callback of a sign-in with Google is the one route whose limit answers otherwise. Its caller is a browser
+  that shows whatever the answer is, so a callback over its limit (`GoogleCallbackLimitPolicy`, with the
+  numbers of `RateLimits:GoogleCallback`) is sent to the sign-in page of the web app with the result `failed`,
+  as after every other refusal of the callback: the status `302`, no body and no `Retry-After`. The answer
+  deletes the flow cookie, so the sign-in the callback carried has ended, and reads nothing of the request.
+  `GoogleLimitTests` in `IntegrationTests/Protection/` enforce it.
 - Every limit but that of sign-in counts in a fixed window. Sign-in counts in a sliding window of ten
   segments (`SignInLimitPolicy.Segments`): a spent permit comes back when its segment leaves the window, which
   is nine tenths of the window after the request at the earliest.
@@ -335,6 +361,35 @@ is built this way.
   HTTP. Only the Development settings file lets the cookie follow the request, because the local run is on
   plain HTTP. `SessionStartupTests` prove it.
 - A new route that reads or changes something of one account requires authorization. A review item.
+
+## The linking rule
+
+A sign-in with Google opens an account only when that account stores a link to this Google account, and a
+Google account is known by its subject, the identifier Google gives it, never by its e-mail address. So an
+address of Google that equals the address of an account opens nothing and links nothing. The rule is one
+method, `GoogleSignInService.CompleteAsync` in `Application/Account/`, which reads from top to bottom. The
+tests are in `IntegrationTests/Google/`: `LinkingRuleTests` holds one test per case, and the two cases that
+end well are also tested in `GoogleSignInFlowTests`.
+[0007 Google sign-in through an identity port](decisions/0007-google-sign-in-through-an-identity-port.md)
+records the decision.
+
+| Case | What happens | Test |
+|------|--------------|------|
+| An account stores a link to the Google account | The account is signed in, whatever address Google reports for its account and whether or not Google calls that address verified | `Callback_LinkedAccount_SetsTheSessionCookieAndRedirectsToSignIn`, `Callback_SameSubjectWithAnotherAddressAtGoogle_OpensTheSameAccountAndKeepsItsAddress`, `Callback_LinkExistsAndGoogleDoesNotVerifyTheAddress_SignsIn` |
+| No link, and Google does not call the address verified | Nothing is made and nothing is opened. The result is `email-not-verified` | `Callback_NoLinkAndGoogleDoesNotVerifyTheAddress_MakesAndOpensNothing` |
+| No link, and an account whose address is verified holds the address | The account is neither opened nor linked, also when it is linked to another Google account. The result is `account-exists` | `Callback_NoLinkAndAVerifiedAccountOfTheAddress_OpensAndLinksNothing`, `Callback_VerifiedAccountLinkedToAnotherGoogleAccountOfTheSameAddress_OpensNothing` |
+| No link, and no account holds the address, or only one that never verified it | A sign-up with Google starts: the browser gets the cookie of a pending sign-up and goes to the page that finishes the sign-up. No account is made yet, and an unverified account is neither opened nor changed | `Callback_NewAddress_SetsThePendingSignUpCookieAndRedirectsToTheConsentPage`, `Callback_NoLinkAndAnUnverifiedAccountOfTheAddress_StartsASignUpAndOpensNothing` |
+| A link leads to an account whose address is not verified | The product stores no such link, and the rule does not rely on that: nothing is opened. The result is `failed` | `Callback_LinkedAccountWhoseAddressIsNotVerified_OpensNothing` |
+
+- An account whose address is not verified is never opened, by a password or by Google: it belongs to nobody
+  yet.
+- The lockout after wrong passwords belongs to the password. A sign-in with Google neither asks for it nor
+  resets the count of wrong passwords, so a locked account is opened through its link, and wrong passwords
+  before and after a sign-in with Google count together. `Callback_LockedAccountWithALink_SignsIn` and
+  `Callback_GoogleSignIn_DoesNotResetTheCountOfWrongPasswords` enforce it.
+- The use case makes no account, links nothing and signs nobody in: it reports the outcome, and the HTTP layer
+  sets the cookies. It writes no log line, so no code, no state value and no subject reaches a log through it;
+  `Callback_AnyOutcome_WritesNoSecretToALog` reads every log line of a sign-in and of a sign-up that starts.
 
 ## Request log
 

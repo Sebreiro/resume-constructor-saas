@@ -17,7 +17,8 @@ namespace ResumeConstructor.Core.API.Protection;
 /// client. A host behind a reverse proxy sees the address of the proxy. The limiter is a fixed window with the
 /// numbers of the entry and no queue: a request over the limit is refused at once. A derived policy names its
 /// entry and may choose another limiter. A refused request is answered by <see cref="RateLimitRejection"/>,
-/// which gets the window of the limit from the policy, because not every limiter names the time to wait. The
+/// which gets the window of the limit from the policy, because not every limiter names the time to wait. A
+/// derived policy may answer a refused request in another way, when the caller of its route is not the app. The
 /// policy writes no log entry, so no client address reaches a log.
 /// </summary>
 internal abstract class ClientAddressLimitPolicy : IRateLimiterPolicy<string>
@@ -52,6 +53,19 @@ internal abstract class ClientAddressLimitPolicy : IRateLimiterPolicy<string>
         return RateLimitPartition.GetFixedWindowLimiter(partitionKey: clientAddress, factory: FixedWindow);
     }
 
+    /// <summary>
+    /// Answers a request over the limit: the status 429 with the problem body and <c>Retry-After</c>, written
+    /// by <see cref="RateLimitRejection"/>. A derived policy overrides it when the caller of its route cannot
+    /// read such an answer.
+    /// </summary>
+    /// <param name="context">The refused request and the lease that refused it.</param>
+    /// <param name="cancellationToken">The token of the request.</param>
+    /// <returns>A task that completes when the answer is written.</returns>
+    protected virtual ValueTask Reject(OnRejectedContext context, CancellationToken cancellationToken)
+    {
+        return RateLimitRejection.WriteAsync(context: context, window: Entry.Window);
+    }
+
     private const string NoAddress = "no-address";
 
     /// <summary>
@@ -82,11 +96,6 @@ internal abstract class ClientAddressLimitPolicy : IRateLimiterPolicy<string>
         byte[] bytes = address.GetAddressBytes();
         Array.Clear(array: bytes, index: Ipv6NetworkBytes, length: bytes.Length - Ipv6NetworkBytes);
         return $"{new IPAddress(address: bytes)}/64";
-    }
-
-    private ValueTask Reject(OnRejectedContext context, CancellationToken cancellationToken)
-    {
-        return RateLimitRejection.WriteAsync(context: context, window: Entry.Window);
     }
 
     private FixedWindowRateLimiterOptions FixedWindow(string clientAddress)
