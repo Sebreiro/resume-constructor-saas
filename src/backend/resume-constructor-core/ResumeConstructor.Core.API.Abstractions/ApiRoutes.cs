@@ -54,4 +54,17 @@ public static class ApiRoutes
 
     /// <summary>The route of the endpoint that changes the interface language of the signed-in account.</summary>
     public const string AccountLanguage = "/api/account/language";
+
+    /// <summary>
+    /// The route of the endpoint that starts a sign-in with Google: it answers the address of the identity
+    /// provider the browser goes to.
+    /// </summary>
+    public const string AccountGoogleStart = "/api/account/google/start";
+
+    /// <summary>
+    /// The route of the callback of a sign-in with Google, the address the identity provider sends the browser
+    /// back to. The redirect address that is registered at the provider is the public address of the app
+    /// followed by this route.
+    /// </summary>
+    public const string AccountGoogleCallback = "/api/account/google/callback";
 }

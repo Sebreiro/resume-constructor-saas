@@ -10,7 +10,8 @@ namespace ResumeConstructor.Core.API.Problems;
 /// The one way an endpoint writes an error answer that a client decides by: a problem body with the member
 /// <c>code</c> and, for a request that breaks rules, the member <c>errors</c>. Both members travel in the
 /// extensions of the problem, so they are written beside its <c>traceId</c>. The answer holds no detail and no
-/// sentence for a user.
+/// sentence for a user. One answer of an endpoint holds no code, <see cref="Unavailable"/>: a client has
+/// nothing to decide by it.
 /// </summary>
 internal static class ProblemResults
 {
@@ -49,5 +50,18 @@ internal static class ProblemResults
                     [CodeMember] = ProblemCode.ValidationFailed,
                     [ErrorsMember] = errors,
                 });
+    }
+
+    /// <summary>
+    /// Makes the answer 503 for a request that could not be served because a service outside the product did
+    /// not answer: today only the start of a sign-in with Google, when the identity provider cannot be
+    /// reached. It is the one answer of the product with the status 503, and the one answer of an endpoint
+    /// without a code: nothing in the request was wrong and the same request may succeed later, so the app
+    /// shows its general failure text, as for every error answer without a code.
+    /// </summary>
+    /// <returns>The problem result of the framework, with no code in its extensions.</returns>
+    internal static ProblemHttpResult Unavailable()
+    {
+        return TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
     }
 }

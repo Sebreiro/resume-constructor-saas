@@ -22,6 +22,10 @@ import type {
 
 import type { ForgotPasswordRequestDto } from "../../model/forgot-password-request-dto.zod";
 
+import type { GoogleStartRequestDto } from "../../model/google-start-request-dto.zod";
+
+import { GoogleStartResponseDto } from "../../model/google-start-response-dto.zod";
+
 import type { ProblemDetails } from "../../model/problem-details.zod";
 
 import type { ResendVerificationRequestDto } from "../../model/resend-verification-request-dto.zod";
@@ -733,4 +737,83 @@ export const useSetLanguage = <TError = ProblemDetails, TContext = unknown>(
   queryClient?: QueryClient,
 ): UseMutationResult<Awaited<ReturnType<typeof setLanguage>>, TError, SetLanguageMutationVariables, TContext> => {
   return useMutation(getSetLanguageMutationOptions(options), queryClient);
+};
+export const getGoogleStartUrl = () => {
+  return `/api/account/google/start`;
+};
+
+export const googleStart = async (
+  googleStartRequestDto: GoogleStartRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<GoogleStartResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<GoogleStartResponseDto>(getGoogleStartUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(googleStartRequestDto),
+    schema: GoogleStartResponseDto,
+  });
+};
+
+export const getGoogleStartMutationKey = () => ["googleStart"] as const;
+
+export const getGoogleStartMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof googleStart>>,
+    TError,
+    GoogleStartMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof googleStart>>, TError, GoogleStartMutationVariables, TContext> => {
+  const mutationKey = getGoogleStartMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof googleStart>>, GoogleStartMutationVariables> = (
+    props,
+  ) => {
+    const { data } = props ?? {};
+
+    return googleStart(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type GoogleStartMutationResult = NonNullable<Awaited<ReturnType<typeof googleStart>>>;
+export type GoogleStartMutationBody = GoogleStartRequestDto;
+export type GoogleStartMutationError = ProblemDetails;
+export type GoogleStartMutationVariables = { data: GoogleStartRequestDto };
+
+export const useGoogleStart = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof googleStart>>,
+      TError,
+      GoogleStartMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof googleStart>>, TError, GoogleStartMutationVariables, TContext> => {
+  return useMutation(getGoogleStartMutationOptions(options), queryClient);
 };
