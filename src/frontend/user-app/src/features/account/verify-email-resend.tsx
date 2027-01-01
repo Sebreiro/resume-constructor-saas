@@ -22,7 +22,7 @@ export const VerifyEmailResend = () => {
       request={(address) => mutateAsync({ data: { email: address } })}
       submitLabel={t("inbox.sendAgain")}
       buttonKind="tonal"
-      successText={t("inbox.verifySent")}
+      successKey="inbox.verifySent"
     />
   );
 };

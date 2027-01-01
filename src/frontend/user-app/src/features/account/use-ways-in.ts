@@ -11,14 +11,13 @@ import {
   useSetPassword,
 } from "@/api";
 import type { LeaveForProvider, ProblemCode, SignInMethodsResponseDto } from "@/api";
-import { useTranslation } from "@/shared/i18n";
 import type { FormMessageProps } from "@/shared/ui";
 import { readGoogleResult } from "./google-result";
 import type { GoogleResultCode } from "./google-result";
 import { useKeptFailure } from "./use-asked-request";
 import type { AskedRequest } from "./use-asked-request";
 import { useFormRequest } from "./use-form-request";
-import type { FormRequestOutcome, ProgressKey } from "./use-form-request";
+import type { FormRequestOutcome, ProgressKey, SuccessKey } from "./use-form-request";
 import { useGoogleTrip } from "./use-google-trip";
 import { afterNextPaint, useNoticeMessage } from "./use-notice-message";
 
@@ -191,7 +190,7 @@ const useWayChange = (
 
   const run = async (
     call: () => Promise<void>,
-    successText: string | undefined,
+    successKey: SuccessKey | undefined,
     isChange: boolean,
   ): Promise<FormRequestOutcome<void> | undefined> => {
     if (isChangingRef.current) {
@@ -200,7 +199,7 @@ const useWayChange = (
     isChangingRef.current = true;
     const hadBefore = queryClient.getQueryData(waysInKey)?.[way];
     try {
-      const outcome = await request.send(call, successText);
+      const outcome = await request.send(call, successKey);
       if (outcome !== undefined) {
         finish(isChange && outcome.kind === "ok", hadBefore);
       }
@@ -212,7 +211,7 @@ const useWayChange = (
 
   return {
     request,
-    change: (send: () => Promise<unknown>, successText: string) => run(() => sendAndRead(send), successText, true),
+    change: (send: () => Promise<unknown>, successKey: SuccessKey) => run(() => sendAndRead(send), successKey, true),
     leave: (trip: () => Promise<unknown>) => run(() => readWhenOld(trip), undefined, false),
   };
 };
@@ -226,16 +225,15 @@ const useWayChange = (
  * @returns Whether a change of the row runs, and what the row gets.
  */
 const usePasswordWayIn = (section: SectionParts) => {
-  const { t } = useTranslation("account");
   const { mutateAsync: sendPassword } = useSetPassword();
   const { mutateAsync: sendRemoval } = useRemovePassword();
   const { request, change } = useWayChange("hasPassword", section);
 
   const row: PasswordWayIn = {
     message: request.message,
-    add: (newPassword) => change(() => sendPassword({ data: { newPassword } }), t("waysIn.passwordAdded")),
+    add: (newPassword) => change(() => sendPassword({ data: { newPassword } }), "waysIn.passwordAdded"),
     remove: () => {
-      void change(() => sendRemoval(), t("waysIn.passwordRemoved"));
+      void change(() => sendRemoval(), "waysIn.passwordRemoved");
     },
     clearMessage: request.clear,
   };
@@ -314,7 +312,6 @@ const useTripResult = ({ value, onRead }: GoogleTripResult, ways: SignInMethodsR
  * @returns Whether a request of the row runs, and what the row gets.
  */
 const useGoogleWayIn = (section: SectionParts, result: ReturnType<typeof useTripResult>) => {
-  const { t } = useTranslation("account");
   const trip = useGoogleTrip();
   const { mutateAsync: sendUnlink } = useGoogleUnlink();
   const connecting = useWayChange("hasGoogle", section, "google.opening");
@@ -336,7 +333,7 @@ const useGoogleWayIn = (section: SectionParts, result: ReturnType<typeof useTrip
         connecting.request.clear();
         result.clear();
         return sendUnlink();
-      }, t("waysIn.googleDisconnected"));
+      }, "waysIn.googleDisconnected");
     },
   };
 

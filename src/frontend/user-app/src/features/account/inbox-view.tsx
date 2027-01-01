@@ -123,7 +123,7 @@ export const InboxView = ({ address, kind, sendAgain, onOtherAddress }: InboxVie
   const { send, isSending, message } = useFormRequest(page);
 
   const askAgain = (): void => {
-    void send(sendAgain, t(sent));
+    void send(sendAgain, sent);
   };
 
   return (

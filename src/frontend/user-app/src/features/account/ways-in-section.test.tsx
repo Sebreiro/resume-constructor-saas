@@ -828,6 +828,43 @@ test("in a wide window a long problem of the Google row wraps inside the 560 px 
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(1280);
 });
 
+test.for([
+  {
+    change: "an added password",
+    press: () => addAPassword(),
+    row: "password",
+    text: texts.saved,
+    spanish:
+      "Tu contraseña está guardada. Ya puedes iniciar sesión con ella. Se cerró la sesión en tus otros dispositivos.",
+  },
+  {
+    change: "a removed password",
+    press: () => removeThePassword(),
+    row: "password",
+    text: texts.removed,
+    spanish:
+      "Tu contraseña se quitó. A partir de ahora, inicia sesión con Google. Se cerró la sesión en tus otros " +
+      "dispositivos.",
+  },
+  {
+    change: "a disconnected Google account",
+    press: () => disconnectGoogle(),
+    row: "google",
+    text: texts.disconnected,
+    spanish:
+      "Google está desconectado. A partir de ahora, inicia sesión con tu contraseña. Se cerró la sesión en tus otros " +
+      "dispositivos.",
+  },
+] as const)("the result of $change follows a change of the language", async ({ press, row, text, spanish }) => {
+  const parts = await press();
+  await expect.element(parts[row].getByRole("status")).toHaveTextContent(text);
+  const status = parts[row].getByRole("status").element();
+
+  await setLanguage("es");
+
+  await expect.poll(() => status.textContent).toBe(spanish);
+});
+
 test("the section shows its texts in Spanish too", async () => {
   const { section } = await renderSection("google-only");
   await expect.element(section.getByText(texts.connected, { exact: true })).toBeVisible();

@@ -53,11 +53,11 @@ const useSignInForm = (inputs: FieldInputs<SignInField>, isOtherSending: boolean
   const [values, setValues] = useState(noValues);
   const [unverified, setUnverified] = useState<string>();
 
-  const send: FormRequest["send"] = async (run, successText) => {
+  const send: FormRequest["send"] = async (run, successKey) => {
     if (isOtherSending) {
       return undefined;
     }
-    const outcome = await request.send(run, successText);
+    const outcome = await request.send(run, successKey);
     showRefused(outcome);
     return outcome;
   };
