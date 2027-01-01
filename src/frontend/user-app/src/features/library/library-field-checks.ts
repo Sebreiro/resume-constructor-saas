@@ -1,11 +1,13 @@
-import { requiredError } from "@/shared/forms";
+import { isSafeLink, isSafeWebLink, toCanonicalRuns } from "@/shared/formatted-text";
+import { checkEmail, requiredError } from "@/shared/forms";
 import type { FieldError, FieldErrorsOf } from "@/shared/forms";
-import { toRoleRequest, toSingleLine } from "./item-values";
+import { contactValueKinds, toContactRequest, toRoleRequest, toSingleLine } from "./item-values";
 import type {
   BulletField,
   BulletFormValues,
   ContactField,
   ContactFormValues,
+  ContactValueKind,
   JobField,
   JobFormValues,
   NewJobField,
@@ -78,7 +80,11 @@ export const checkRole = (values: RoleFormValues): FieldErrorsOf<RoleField> => {
  * @param values - What the fields hold, as the user typed it.
  * @returns The first broken rule of each field that breaks one.
  */
-export const checkProfile = (_values: ProfileFormValues): FieldErrorsOf<ProfileField> => ({});
+export const checkProfile = ({ fullName, location }: ProfileFormValues): FieldErrorsOf<ProfileField> =>
+  errorsOf({
+    fullName: checkRequiredLine(fullName, libraryLimits.name),
+    location: checkOptionalLine(location, libraryLimits.name),
+  });
 
 /**
  * Checks what the fields of a job hold by the server's rules.
@@ -86,7 +92,11 @@ export const checkProfile = (_values: ProfileFormValues): FieldErrorsOf<ProfileF
  * @param values - What the fields hold, as the user typed it.
  * @returns The first broken rule of each field that breaks one.
  */
-export const checkJob = (_values: JobFormValues): FieldErrorsOf<JobField> => ({});
+export const checkJob = ({ company, description }: JobFormValues): FieldErrorsOf<JobField> =>
+  errorsOf({
+    company: checkRequiredLine(company, libraryLimits.name),
+    description: checkOptionalLine(description, libraryLimits.description),
+  });
 
 /**
  * Checks what the fields of a new job hold: the job by {@link checkJob} and its first role by {@link checkRole}.
@@ -94,7 +104,37 @@ export const checkJob = (_values: JobFormValues): FieldErrorsOf<JobField> => ({}
  * @param values - What the fields hold, as the user typed it.
  * @returns The first broken rule of each field that breaks one.
  */
-export const checkNewJob = (_values: NewJobFormValues): FieldErrorsOf<NewJobField> => ({});
+export const checkNewJob = (values: NewJobFormValues): FieldErrorsOf<NewJobField> => {
+  const role = checkRole(values.role);
+  return errorsOf({
+    ...checkJob(values),
+    "role.title": role.title,
+    "role.location": role.location,
+    "role.start": role.start,
+    "role.end": role.end,
+  });
+};
+
+const isAllowedBy = (rule: (address: string) => boolean, address: string): boolean =>
+  rule(address) && !refusedCharacter.test(address);
+
+const checkWebLink = (address: string): FieldError | undefined => {
+  if (address === "") {
+    return requiredError;
+  }
+  return (
+    checkLength(address.length, libraryLimits.link) ?? (isAllowedBy(isSafeWebLink, address) ? undefined : invalidError)
+  );
+};
+
+/**
+ * The check of each kind of value, on the value a request would carry.
+ */
+const valueChecks: Readonly<Record<ContactValueKind, (value: string) => FieldError | undefined>> = {
+  email: (value) => checkEmail(value) ?? (refusedCharacter.test(value) ? { code: "InvalidEmail" } : undefined),
+  phone: (value) => checkRequiredLine(value, libraryLimits.phone),
+  link: checkWebLink,
+};
 
 /**
  * Checks what the fields of a contact hold by the server's rules. The kind says what the value has to be. A link
@@ -103,7 +143,17 @@ export const checkNewJob = (_values: NewJobFormValues): FieldErrorsOf<NewJobFiel
  * @param values - What the fields hold, as the user typed it.
  * @returns The first broken rule of each field that breaks one.
  */
-export const checkContact = (_values: ContactFormValues): FieldErrorsOf<ContactField> => ({});
+export const checkContact = (values: ContactFormValues): FieldErrorsOf<ContactField> =>
+  errorsOf({
+    label: values.type === "Other" ? checkRequiredLine(values.label, libraryLimits.name) : undefined,
+    value: valueChecks[contactValueKinds[values.type]](toContactRequest(values).value),
+  });
+
+const lengthOf = (texts: readonly string[]): number => texts.reduce((length, text) => length + text.length, 0);
+
+const checkBulletLinks = (links: readonly string[]): FieldError | undefined =>
+  checkLength(Math.max(0, ...links.map(({ length }) => length)), libraryLimits.link) ??
+  (links.every((link) => isAllowedBy(isSafeLink, link)) ? undefined : invalidError);
 
 /**
  * Checks the text of a bullet by the server's rules, in the server's order. The lengths are counted on the canonical
@@ -113,4 +163,23 @@ export const checkContact = (_values: ContactFormValues): FieldErrorsOf<ContactF
  * @param values - What the field holds.
  * @returns The first broken rule: of the text as `runs`, or of an address in it as `runs.link`.
  */
-export const checkBullet = (_values: BulletFormValues): FieldErrorsOf<BulletField> => ({});
+export const checkBullet = ({ runs }: BulletFormValues): FieldErrorsOf<BulletField> => {
+  if (runs.some(({ text }) => refusedCharacter.test(text))) {
+    return { runs: invalidError };
+  }
+  const canonical = toCanonicalRuns(runs);
+  if (canonical.length === 0) {
+    return { runs: requiredError };
+  }
+  const links = canonical.flatMap(({ link }) => link ?? []);
+  const textLength = lengthOf(canonical.map(({ text }) => text));
+  const textError =
+    checkLength(textLength, libraryLimits.bulletText) ?? checkLength(canonical.length, libraryLimits.bulletRuns);
+  const linkError = checkBulletLinks(links);
+  if (textError === undefined && linkError !== undefined) {
+    return { "runs.link": linkError };
+  }
+  return errorsOf({
+    runs: textError ?? checkLength(textLength + lengthOf(links), libraryLimits.bulletCharacters),
+  });
+};
