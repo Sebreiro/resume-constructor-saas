@@ -1,6 +1,7 @@
 import { lazy, Suspense, useId, useState } from "react";
 import type { ReactElement } from "react";
 import { useTranslation } from "@/shared/i18n";
+import { FieldErrorLine } from "@/shared/ui";
 import type { FormattedTextEditing, FormattedTextEditorProps } from "./formatted-text-editor";
 import styles from "./formatted-text-field.module.css";
 
@@ -52,7 +53,8 @@ export const loadFormattedTextEditor = async (): Promise<void> => {
 /**
  * The field in which a formatted text is written: the label, the buttons "Bold" and "Link", the area, the link part
  * while it is open, the error line and the hint line. The user sees bold words bold and links as links, and no sign
- * of markup. The area grows with its text. The error line follows the alert rule of every other field.
+ * of markup. The area grows with its text. It is required, and a press on the label puts the cursor into it, as in
+ * every other field: the area is no form control, so the browser does neither by itself.
  *
  * @param props - The texts of the field and what the form gives the editor.
  * @returns The field.
@@ -72,7 +74,7 @@ export const FormattedTextField = ({ label, maxLength, error, errorAlertKey, ...
 
   return (
     <div className={styles["field"]}>
-      <p id={labelId} className={styles["label"]}>
+      <p id={labelId} className={styles["label"]} onClick={() => editing.areaRef.current?.focus()}>
         {label}
       </p>
       {showEditor === undefined ? (
@@ -82,16 +84,7 @@ export const FormattedTextField = ({ label, maxLength, error, errorAlertKey, ...
       ) : (
         showEditor(editor)
       )}
-      {error === undefined ? null : (
-        <p
-          key={errorAlertKey}
-          id={errorId}
-          className={styles["error"]}
-          role={errorAlertKey === undefined ? undefined : "alert"}
-        >
-          {error}
-        </p>
-      )}
+      <FieldErrorLine id={errorId} text={error} alertKey={errorAlertKey} />
       <p id={hintId} className={styles["hint"]}>
         {t("format.hint", { max: new Intl.NumberFormat(language).format(maxLength) })}
       </p>

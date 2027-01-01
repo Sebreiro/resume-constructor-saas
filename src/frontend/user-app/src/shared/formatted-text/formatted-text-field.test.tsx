@@ -5,6 +5,7 @@ import { userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { I18nProvider, initI18n } from "@/shared/i18n";
+import { TextField } from "@/shared/ui";
 import { FormattedTextField, loadFormattedTextEditor } from "./index";
 import type { FormattedTextHandle } from "./index";
 import { boldRun, plainRun } from "./text-run";
@@ -128,6 +129,40 @@ test("names the area by its label and describes it by the error line and the hin
   await screen.rerender(<TestForm runs={[]} error={errorText} />);
 
   await expect.element(area).toHaveAccessibleDescription(`${errorText} ${hint}`);
+});
+
+test("says that the area is required", async () => {
+  const { area } = await renderForm([]);
+
+  await expect.element(area).toBeRequired();
+});
+
+test("puts the cursor into the text when the label is pressed", async () => {
+  const { screen, area } = await renderForm([plainRun("Led a team")]);
+
+  await userEvent.click(screen.getByText(label, { exact: true }));
+  await expect.element(area).toHaveFocus();
+  await userEvent.keyboard("!");
+
+  await expect.element(area).toHaveTextContent("Led a team!");
+});
+
+test("the error line has the look of the one of every other field", async () => {
+  const { screen } = await renderForm([]);
+  await screen.rerender(
+    <>
+      <TestForm runs={[]} error={errorText} />
+      <TextField label="Another field" error="Another error" />
+    </>,
+  );
+  const line = screen.getByText(errorText);
+  const other = screen.getByText("Another error");
+  const lookOf = (element: Element) => {
+    const { color, fontSize, marginTop, overflowWrap } = getComputedStyle(element);
+    return [element.tagName, element.className, color, fontSize, marginTop, overflowWrap];
+  };
+
+  expect(lookOf(line.element())).toEqual(lookOf(other.element()));
 });
 
 test("writes the greatest length in the format of the language", async () => {

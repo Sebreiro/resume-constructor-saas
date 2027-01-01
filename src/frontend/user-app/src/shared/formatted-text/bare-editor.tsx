@@ -75,6 +75,7 @@ export const BareEditor = (props: BareEditorProps) => {
         role: "textbox",
         dir: "auto",
         "aria-multiline": "false",
+        "aria-required": "true",
         "aria-labelledby": labelId,
         ...(lineIds === undefined ? {} : { "aria-describedby": lineIds }),
         ...(isInvalid ? { "aria-invalid": "true" } : {}),
