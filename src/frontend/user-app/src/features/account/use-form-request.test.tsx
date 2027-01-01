@@ -374,32 +374,39 @@ test("field errors of the server are in the outcome, with no message when every 
   expect(probe.statusText()).toBe("");
 });
 
-test("an error for a field the page does not have becomes the failed text with the trace id line", async () => {
-  const errors: readonly ApiFieldError[] = [
-    { field: "email", code: "InvalidEmail" },
-    { field: "language", code: "Invalid" },
-  ];
-  const probe = await renderProbe({ run: () => Promise.reject(refusal("ValidationFailed", errors)), page: "forgot" });
+/**
+ * The refused requests the forgot page, whose one field is the e-mail field, has no field for: each with the field
+ * errors of the answer and the outcome of the call.
+ */
+const refusedCases: readonly {
+  readonly name: string;
+  readonly errors: readonly ApiFieldError[];
+  readonly outcome: Outcome;
+}[] = [
+  {
+    name: "an error for a field the page does not have",
+    errors: [
+      { field: "email", code: "InvalidEmail" },
+      { field: "language", code: "Invalid" },
+    ],
+    outcome: { kind: "fieldErrors", errors: { email: { code: "InvalidEmail" } } },
+  },
+  { name: "no field of the page", errors: [{ field: "password", code: "Required" }], outcome: { kind: "failed" } },
+  { name: "no field error at all", errors: [], outcome: { kind: "failed" } },
+];
 
-  await probe.send();
+test.for(refusedCases)(
+  "a refused request with $name shows the failed text with the trace id line",
+  async ({ errors, outcome }) => {
+    const probe = await renderProbe({ run: () => Promise.reject(refusal("ValidationFailed", errors)), page: "forgot" });
 
-  await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
-  await expect.element(traceIdLineOf(probe)).toBeVisible();
-  expect(probe.outcomes).toEqual([{ kind: "fieldErrors", errors: { email: { code: "InvalidEmail" } } }]);
-});
+    await probe.send();
 
-test.for([
-  ["no field of the page", [{ field: "password", code: "Required" }]],
-  ["no field error at all", []],
-] as const)("a refused request with %s is a failed request, with the trace id line", async ([, errors]) => {
-  const probe = await renderProbe({ run: () => Promise.reject(refusal("ValidationFailed", errors)), page: "forgot" });
-
-  await probe.send();
-
-  await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
-  await expect.element(traceIdLineOf(probe)).toBeVisible();
-  expect(probe.outcomes).toEqual([{ kind: "failed" }]);
-});
+    await expect.element(probe.screen.getByRole("alert")).toHaveTextContent(failedText);
+    await expect.element(traceIdLineOf(probe)).toBeVisible();
+    expect(probe.outcomes).toEqual([outcome]);
+  },
+);
 
 test("clear removes the message", async () => {
   const errors: readonly ApiFieldError[] = [
