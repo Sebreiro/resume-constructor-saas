@@ -65,6 +65,23 @@ export const googleResultTexts = {
 } as const;
 
 /**
+ * The consent page of a Google sign-up: its path and the English texts a test looks for. The label of the consent
+ * box and the name of the button are the ones of the sign-up form.
+ */
+export const googleSignUpPage = {
+  path: "/sign-up/google",
+  title: "Sign up with Google",
+  consent: "I accept the Terms of Service and the Privacy Policy. Both open in a new tab.",
+  createAccount: "Create account",
+  consentRequired: "Accept the terms and the privacy policy to create an account.",
+  ended: [
+    "There is no Google sign-up to finish here: it was already finished, or it waited too long.",
+    "Start again from the sign-up page.",
+  ].join(" "),
+  back: "Back to sign up",
+} as const;
+
+/**
  * What a test answers on the page of the stand-in, in {@link passStandIn}.
  */
 export interface StandInAnswer {
@@ -87,8 +104,8 @@ export interface StandInAnswer {
 const texts = {
   email: "E-mail address",
   password: "Password",
-  consent: "I accept the Terms of Service and the Privacy Policy. Both open in a new tab.",
-  createAccount: "Create account",
+  consent: googleSignUpPage.consent,
+  createAccount: googleSignUpPage.createAccount,
   inboxTitle: "Check your inbox",
   signIn: "Sign in",
   signUp: "Sign up",
@@ -272,6 +289,19 @@ export const signOut = async (page: Page): Promise<void> => {
 };
 
 /**
+ * Sees that the page is the account page of an account: the address of the page, its title, and the e-mail address
+ * of the account in the main part of the page.
+ *
+ * @param page - The page of the test.
+ * @param address - The e-mail address of the account.
+ */
+export const expectAccountPage = async (page: Page, address: string): Promise<void> => {
+  await expect(page).toHaveURL(`${appOrigin()}${accountPath}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(texts.accountTitle);
+  await expect(page.getByRole("main").getByText(address, { exact: true })).toBeVisible();
+};
+
+/**
  * Signs in through the sign-in page. It ends when the account page shows the address.
  *
  * @param page - The page of the test.
@@ -281,9 +311,7 @@ export const signOut = async (page: Page): Promise<void> => {
 export const signIn = async (page: Page, address: string, password: string): Promise<void> => {
   await sendSignInForm(page, address, password);
 
-  await expect(page).toHaveURL(`${appOrigin()}${accountPath}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(texts.accountTitle);
-  await expect(page.getByRole("main").getByText(address, { exact: true })).toBeVisible();
+  await expectAccountPage(page, address);
 };
 
 /**
@@ -337,6 +365,27 @@ export const continueWithGoogleAs = async (page: Page, answer: StandInAnswer): P
   await page.getByRole("main").getByRole("button", { name: continueWithGoogle, exact: true }).click();
 
   await passStandIn(page, answer);
+};
+
+/**
+ * Signs up with Google as a visitor does: on the sign-up page it makes the trip to Google with the address, which
+ * the provider calls verified, and on the consent page it ticks the consent box and presses "Create account". The
+ * address must have no account with a verified address and no Google account of another subject. It ends when the
+ * account page shows the address, so the browser is signed in after it.
+ *
+ * @param page - The page of the test.
+ * @param address - The e-mail address the provider reports, which becomes the address of the account.
+ */
+export const signUpWithGoogle = async (page: Page, address: string): Promise<void> => {
+  await page.goto(signUpPath);
+  await continueWithGoogleAs(page, { email: address });
+  await expect(page).toHaveURL(`${appOrigin()}${googleSignUpPage.path}`);
+  const main = page.getByRole("main");
+  await expect(main.getByText(address, { exact: true })).toBeVisible();
+  await main.getByRole("checkbox", { name: googleSignUpPage.consent, exact: true }).check();
+  await main.getByRole("button", { name: googleSignUpPage.createAccount, exact: true }).click();
+
+  await expectAccountPage(page, address);
 };
 
 /**
