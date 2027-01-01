@@ -345,6 +345,7 @@ is built this way.
 ## Health checks
 
 The tests in `IntegrationTests/Health/` enforce the rules below, unless a rule says that it is a review item.
+The check of the identity provider has its tests in `GoogleHealthTests`, in `IntegrationTests/Google/`.
 
 - `GET /health` reports the registered health checks. Only the statuses and the durations reach a client: no
   description, exception, data or tag of a check.
@@ -354,11 +355,19 @@ The tests in `IntegrationTests/Health/` enforce the rules below, unless a rule s
   file opens and holds every committed migration, and Unhealthy otherwise. The mail adapter is the second one:
   its own project, `Integration.MailCatcher`, registers `MailCatcherHealthCheck` under the name `mail`. The
   check is Healthy when the folder of the catcher is there or can be made, and Unhealthy when the file system
-  refuses. That a new external dependency comes with its check is a review item.
+  refuses. The identity provider is the third one: the project of its client, `Integration.Google`, registers
+  `GoogleHealthCheck` under the name `google`. The check reads one flag of the client, whether a configuration
+  of the provider is held, and asks the provider nothing: it is Healthy when a configuration is held and
+  Degraded when none was loaded yet. A request to `/health` never causes a call to the provider. The warm-up of
+  the client, `GoogleWarmUp`, loads the configuration once right after the host started, bounded to five
+  seconds; a later sign-in that needs the configuration loads it too. A host that cannot reach its provider
+  still starts, writes one warning and reads Degraded until a load succeeds. That a new external dependency
+  comes with its check is a review item.
 - A health check has exactly one of the tags `critical` and `non-critical`. The database check is `critical`:
   the service cannot work without its database. The mail check is `non-critical`: signed-in users can work
   while e-mail is down, so a failing mail adapter degrades `/health` and never takes the product out of a load
-  balancer. A test reads the registrations of the product host and fails on a check with neither tag or with
+  balancer. The check of the identity provider is `non-critical` too: sign-in with a password works while the
+  provider is away. A test reads the registrations of the product host and fails on a check with neither tag or with
   both.
 - The HTTP layer reads the tags. `HealthResponseWriter` is the one place that decides the overall status and the
   status code, from the status and the tags of each check:

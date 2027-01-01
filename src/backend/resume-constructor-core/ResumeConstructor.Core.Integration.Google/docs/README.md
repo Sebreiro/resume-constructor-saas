@@ -9,7 +9,8 @@ exchanges the code the browser brings back at the token endpoint, and hands on t
 and the verified flag of an ID token that passed every check. The same client talks to Google and to the
 [stand-in](../../ResumeConstructor.Core.Integration.GoogleStandIn/docs/README.md) of local runs and tests; only
 the settings differ. `GoogleRegistration.AddGoogle` registers the client as the identity port, one for the whole
-host, with its settings, its cache of the provider's configuration and its named HTTP client.
+host, with its settings and their start rules, its cache of the provider's configuration, its named HTTP
+client, its warm-up and its health check.
 [0007 Google sign-in through an identity port](../../../docs/decisions/0007-google-sign-in-through-an-identity-port.md)
 records why it is built this way.
 
@@ -45,6 +46,26 @@ so the advisory decided. A new version of either package is taken on purpose, wi
 - The settings are read by `GoogleOptions` from the section `Google`: `Provider`, `Authority`, `ClientId` and
   `ClientSecret`. The discovery document is read at `<Google:Authority>/.well-known/openid-configuration`; a
   slash at the end of the authority is dropped.
+- `GoogleOptionsValidator` checks the settings when the host starts. A host with a wrong or missing setting does
+  not start, and the error names the full key of every setting that is wrong and holds no value of a setting:
+  - `Google:Provider` is `Google` or `StandIn`, in exactly that spelling;
+  - `StandIn` is refused outside the Development environment, so no other environment runs on the stand-in;
+  - `Google:ClientId` and `Google:ClientSecret` are given, in every environment and for either provider. The
+    settings file of the Development environment holds the two fixed values of the stand-in; the values of
+    Google come from the environment of the host and are never committed;
+  - outside the Development environment `Google:Authority` is an absolute `https` address;
+  - in the Development environment `Google:Authority` is given and may be a plain address, because the stand-in
+    is reached at the host's own address.
+- `GoogleWarmUp`, a hosted service, loads the provider's configuration once right after the host started, when
+  the server listens, so a host whose provider is its own stand-in can reach it. The load is bounded to five
+  seconds on the `TimeProvider` of the host. It never fails the start: a host that cannot reach its provider
+  starts, writes one warning and loads the configuration when a sign-in first needs it. A host that is stopped
+  during the load writes nothing. On a host whose provider is its own stand-in the load is two requests to the
+  host itself, for the discovery document and for the keys, so the request log of such a host starts with their
+  two lines.
+- `GoogleHealthCheck` is registered by hand under the name `google` with the tag `non-critical`. It reads
+  `IsLoaded` of the cache and asks the provider nothing: `Healthy` when a configuration is held, `Degraded` when
+  none was loaded yet. Its result has no description, no exception and no data.
 - Every call to the provider goes through one named `HttpClient` of the client factory of the host, under the
   name `GoogleRegistration.HttpClientName`, with a timeout of ten seconds. The project constructs no
   `HttpClient` itself, so a test host can give that name the handler of its in-process server, and no test
@@ -54,7 +75,8 @@ so the advisory decided. A new version of either package is taken on purpose, wi
   at a plain address.
 - `ProviderConfigurationCache`, one for the whole host, keeps the provider's configuration (the endpoints, the
   issuer and the signing keys) and the time it was loaded, on the `TimeProvider` of the host:
-  - the configuration is loaded when it is first needed, and again when it is older than twelve hours;
+  - the configuration is loaded by the warm-up at the start of the host, or when it is first needed after a
+    start that could not load it, and again when it is older than twelve hours;
   - for a token whose key id the configuration does not hold it is loaded once more, and only when the last
     load, or the last try of one, is older than thirty seconds, so a stream of forged tokens cannot make the
     host call the provider for each one; the token is then validated once more, against the new keys;
@@ -94,11 +116,15 @@ so the advisory decided. A new version of either package is taken on purpose, wi
   | `6000` | Warning | The configuration of the provider could not be loaded; names the type of the exception |
   | `6001` | Warning | A code could not be redeemed; names the type of the exception |
   | `6002` | Warning | The token endpoint refused a code; names the status code |
+  | `6003` | Warning | The load at the start of the host did not end in its bound; names the type of the exception |
 
   No message holds a code, a token, a state value, a nonce, a verifier, a subject, an e-mail address, the client
   secret or the text of an exception: a message of the library can hold parts of a token.
 - Every time comes from the `TimeProvider` of the host.
-- The tests are `IdentityProviderTests` in the folder `Google/` of the integration tests. They take the port
-  from the services of a test host and reach the stand-in in process.
+  A provider that cannot be reached at the start is the warning `6000` of the cache, once; the warning `6003`
+  is written only for a load the cache did not end itself.
+- The tests are in the folder `Google/` of the integration tests: `IdentityProviderTests` for the port,
+  `GoogleStartRuleTests` for the start rules and `GoogleHealthTests` for the warm-up and the health check. They
+  take the port from the services of a test host and reach the stand-in in process.
 - Every rule in [code style](../../../docs/code-style.md) and
   [code architecture](../../../docs/code-architecture.md) applies.

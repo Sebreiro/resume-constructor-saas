@@ -16,8 +16,11 @@ public static class GoogleRegistration
     /// provider goes through, which gives up after ten seconds, the reader of the documents of the provider,
     /// the cache of the configuration of the provider, and the check of an ID token. The settings are checked
     /// when the host starts: a host whose provider, authority, client id or client secret is wrong or missing
-    /// for its environment does not start, and the error names the setting. Nothing is asked of the provider
-    /// until the port is first used. The client reads the time from the <see cref="TimeProvider"/> of the host.
+    /// for its environment does not start, and the error names the setting. Right after the host started, the
+    /// warm-up loads the configuration of the provider once, bounded to five seconds; a host that cannot reach
+    /// its provider still starts and writes one warning. The client comes with its health check, registered
+    /// under the name <c>google</c> and tagged <c>non-critical</c>: it says whether a configuration is held and
+    /// asks the provider nothing. The client reads the time from the <see cref="TimeProvider"/> of the host.
     /// The same client talks to Google and to the stand-in of local runs; only the settings differ.
     /// </summary>
     /// <param name="services">The service collection to add the services of the client to.</param>
@@ -35,6 +38,10 @@ public static class GoogleRegistration
         services.AddSingleton<ProviderConfigurationCache>();
         services.AddSingleton<GoogleTokenCheck>();
         services.AddSingleton<IIdentityProvider, GoogleIdentityProvider>();
+        services.AddHostedService<GoogleWarmUp>();
+        services.AddHealthChecks().AddCheck<GoogleHealthCheck>(
+                name: GoogleHealthCheck.Name,
+                tags: [GoogleHealthCheck.Tag]);
         return services;
     }
 
