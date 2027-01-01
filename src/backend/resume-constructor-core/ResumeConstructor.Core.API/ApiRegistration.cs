@@ -56,7 +56,8 @@ public static class ApiRegistration
     /// of the library that stores the accounts.
     /// The cookies of a sign-in with Google are written and read by <see cref="GoogleCookies"/>, one instance
     /// for the host, with the settings <see cref="GoogleFlowOptions"/>: the two lifetimes of the section
-    /// <c>Google</c> and the public address of the section <c>App</c>.
+    /// <c>Google</c> and the public address of the section <c>App</c>. The two lifetimes are checked when the
+    /// host starts: a host with a lifetime that is not positive does not start.
     /// </summary>
     /// <param name="services">The service collection to add the HTTP layer's services to.</param>
     /// <returns>The same service collection, so that calls can be chained.</returns>
@@ -221,7 +222,9 @@ public static class ApiRegistration
                         configureBinder: BindPrivateSetters)
                 .BindConfiguration(
                         configSectionPath: GoogleFlowOptions.AppSectionName,
-                        configureBinder: BindPrivateSetters);
+                        configureBinder: BindPrivateSetters)
+                .ValidateOnStart();
+        services.AddSingleton<IValidateOptions<GoogleFlowOptions>, GoogleFlowOptionsValidator>();
         services.AddSingleton<GoogleCookies>();
     }
 

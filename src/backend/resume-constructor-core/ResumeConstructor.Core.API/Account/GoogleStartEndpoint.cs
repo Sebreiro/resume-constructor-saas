@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Options;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.API.Abstractions.Account;
+using ResumeConstructor.Core.API.Problems;
 using ResumeConstructor.Core.API.Protection;
 using ResumeConstructor.Core.Application.Abstractions.Account;
 
@@ -67,7 +68,10 @@ internal static class GoogleStartEndpoint
     /// purpose and the return path of the body; a return path of more than
     /// <see cref="MaxReturnToLength"/> characters is not kept, and none is ever read. The answer carries
     /// <c>Cache-Control: no-store</c>. A caller who is signed in may start a sign-in too. When the identity
-    /// provider cannot be reached the answer is 503 as a problem body, and no cookie is set.
+    /// provider cannot be reached the answer is <see cref="ProblemResults.Unavailable"/>, 503 as a problem
+    /// body without a code, and no cookie is set. A body whose purpose is missing or is no value of the
+    /// contract never reaches this handler: the framework cannot bind it and answers 400 as a problem body
+    /// without a code, as on every route, so the purpose here is always one the contract names.
     /// </summary>
     /// <param name="request">The body of the request.</param>
     /// <param name="googleSignInService">The application service that starts a sign-in.</param>
@@ -96,7 +100,7 @@ internal static class GoogleStartEndpoint
                 CodeVerifier: string codeVerifier,
             })
         {
-            return TypedResults.Problem(statusCode: StatusCodes.Status503ServiceUnavailable);
+            return ProblemResults.Unavailable();
         }
 
         cookies.WriteFlow(
