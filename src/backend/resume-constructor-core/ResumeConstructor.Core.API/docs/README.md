@@ -20,7 +20,7 @@ Google) and, in the Development environment only, the OpenAPI document.
 
 | Folder | What it holds |
 |--------|---------------|
-| `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each of the seventeen routes is one class (`SignUpEndpoint`, `VerifyEmailEndpoint`, `ResendVerificationEndpoint`, `SignInEndpoint`, `SignOutEndpoint`, `SessionEndpoint`, `ForgotPasswordEndpoint`, `ResetPasswordEndpoint`, `LanguageEndpoint`, `GoogleStartEndpoint`, `GoogleCallbackEndpoint`, `GooglePendingSignUpEndpoint`, `GoogleSignUpEndpoint`, `SignInMethodsEndpoint`, `SetPasswordEndpoint`, `RemovePasswordEndpoint`, `GoogleUnlinkEndpoint`), `FieldErrorMapping` maps the field errors of a use case to the contract, `WayInAnswers` maps the outcome of a change of the ways to sign in to its answer, and the cookies of a sign-in with Google have their helper (`GoogleCookies`), the payloads of the flow cookie and of the cookie of a pending sign-up (`GoogleFlowState`, `GooglePendingSignUp`), the builder of the addresses a sign-in sends the browser to (`GoogleRedirects`) and their settings with their check (`GoogleFlowOptions`, `GoogleFlowOptionsValidator`) |
+| `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each of the seventeen routes is one class (`SignUpEndpoint`, `VerifyEmailEndpoint`, `ResendVerificationEndpoint`, `SignInEndpoint`, `SignOutEndpoint`, `SessionEndpoint`, `ForgotPasswordEndpoint`, `ResetPasswordEndpoint`, `LanguageEndpoint`, `GoogleStartEndpoint`, `GoogleCallbackEndpoint`, `GooglePendingSignUpEndpoint`, `GoogleSignUpEndpoint`, `SignInMethodsEndpoint`, `SetPasswordEndpoint`, `RemovePasswordEndpoint`, `GoogleUnlinkEndpoint`), `FieldErrorMapping` maps the field errors of a use case to the contract, `WayInAnswers` maps the outcome of a change of the ways to sign in to its answer, `GoogleCallbackLog` holds the error line of a callback that failed, and the cookies of a sign-in with Google have their helper (`GoogleCookies`), the payloads of the flow cookie and of the cookie of a pending sign-up (`GoogleFlowState`, `GooglePendingSignUp`), the builder of the addresses a sign-in sends the browser to (`GoogleRedirects`) and their settings with their check (`GoogleFlowOptions`, `GoogleFlowOptionsValidator`) |
 | `Health/` | The writer of the health answer |
 | `Json/` | The shared JSON settings and the enum converter |
 | `OpenApi/` | The shape of the published OpenAPI document |
@@ -61,6 +61,8 @@ generator of the OpenAPI document, pinned exactly.
 - No answer is a redirect: a request that needs a session and has none answers `401`.
 - The [published contract](../../../docs/code-architecture.md#published-contract) section of the code
   architecture states these rules in full and names what enforces each.
+- Its log messages are source-generated, each with a fixed event id from `4000` to `4999`. `4000`, an error,
+  says that a callback of a trip to Google failed and names the type of the exception only.
 - Every rule in [code style](../../../docs/code-style.md) and
   [code architecture](../../../docs/code-architecture.md) applies.
 
@@ -314,6 +316,14 @@ ends the sign-in or the connect runs none of the later ones:
    `failed`, and the browser gets no new session. The linking rule is not applied: no address is compared, and
    what Google says about the address is not asked.
 
+An exception in the steps 4 to 9, as from a database that cannot be written, ends the sign-in or the connect as
+`failed` too, since a browser that came from Google would show a problem body as a page with no way on. The
+callback writes one line at `Error` (`GoogleCallbackLog`, event id `4000`) with the type of the exception and
+nothing else of it. The exception can come after a change was stored; the page the browser is sent to reads the
+stored state again. Only a fault before the handler, as in the check of the session cookie that every route
+shares, still ends as the [problem body](#errors) of any route. `GoogleCallbackErrorTests` in
+`IntegrationTests/Google/` prove it for a sign-in and a connect.
+
 The callback reads the values `state`, `error` and `code` of its address and nothing else; any other value is
 ignored. The account a connect links is never a value of the request.
 
@@ -326,7 +336,7 @@ A sign-in ends on one of these pages:
 | The person cancelled at Google | `/sign-in?google=cancelled` | None is set |
 | Google does not call the address verified, and no account is linked | `/sign-in?google=email-not-verified` | None is set |
 | An account whose address is verified holds the address, and is not linked to this Google account | `/sign-in?google=account-exists` | None is set |
-| Anything else: no flow cookie or one that cannot be read, another state, an error of the provider, no code, a code the provider does not redeem, a linked account whose address is not verified | `/sign-in?google=failed` | None is set |
+| Anything else: no flow cookie or one that cannot be read, another state, an error of the provider, no code, a code the provider does not redeem, a linked account whose address is not verified, an error in the work of the callback | `/sign-in?google=failed` | None is set |
 | The client address is over the limit of callbacks | `/sign-in?google=failed` | None is set; the flow cookie is deleted and nothing of the request is read |
 
 A connect always ends on the account page, from the moment its flow cookie is read:
@@ -337,7 +347,7 @@ A connect always ends on the account page, from the moment its flow cookie is re
 | The account got the link to this same Google account since the start, as from a second tab | `/account?google=connected` | None is set, and nothing is changed |
 | Another account is linked to the Google account | `/account?google=google-in-use` | None is set |
 | The person cancelled at Google | `/account?google=cancelled` | None is set |
-| Anything else: another state, an error of the provider, no code, no session, the session of another account, a code the provider does not redeem, an account that is linked to another Google account by now, an account that is gone, a session whose security stamp is outdated | `/account?google=failed` | None is set |
+| Anything else: another state, an error of the provider, no code, no session, the session of another account, a code the provider does not redeem, an account that is linked to another Google account by now, an account that is gone, a session whose security stamp is outdated, an error in the work of the callback | `/account?google=failed` | None is set |
 | The client address is over the limit of callbacks | `/sign-in?google=failed`, as for a sign-in: the limit reads nothing of the request, so it does not know the purpose | None is set; the flow cookie is deleted |
 
 No connect sets the cookie of a pending sign-up, makes an account or signs another account in, and no connect

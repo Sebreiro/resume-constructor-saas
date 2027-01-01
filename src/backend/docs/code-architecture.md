@@ -225,20 +225,20 @@ records the decision.
   too. `RequestHeaderTests` reads the mapped routes of the host, so a new route is tested without a change of
   the test.
 - A route with the method `GET`, `HEAD` or `OPTIONS` needs no header, so it changes nothing. A review item.
-- The one exception is the callback of a sign-in with Google, `GET /api/account/google/callback`, which signs
-  an account in. The identity provider sends the browser to it, and a browser that comes from another site can
-  send neither another method nor the header. The state value protects it instead: the start of a sign-in keeps
-  a random state in the flow cookie of the browser and gives it to the provider, and the callback goes on only
-  when the state of its address equals the one of the cookie. It compares the two in fixed time, before it
-  reads or changes anything else. The cookie is used once, so a callback cannot be sent twice, and a page of
-  another site cannot make a browser finish a sign-in that this browser did not start. The callback reads the
-  state, the error value and the code of its address and nothing else of the request, and every answer of it is
-  a redirect to a page of the web app under `App:PublicAddress`, never to an address a request names. A
-  reviewer of a new `GET` route checks that it is not a second exception. `GoogleCallbackRefusalTests` and
-  `GoogleSignInFlowTests` in `IntegrationTests/Google/` and `UnpublishedRouteTests` in
-  `IntegrationTests/OpenApi/` enforce it, and
-  [0007 Google sign-in through an identity port](decisions/0007-google-sign-in-through-an-identity-port.md)
-  records the decision.
+- The one exception is the callback of a sign-in with Google, `GET /api/account/google/callback`, which signs an
+  account in. The identity provider sends the browser to it, and a browser that comes from another site can send
+  neither another method nor the header. The state value protects it instead: the start of a sign-in keeps a
+  random state in the flow cookie of the browser and gives it to the provider, and the callback goes on only
+  when the state of its address equals the one of the cookie. It compares the two in fixed time, before it reads
+  or changes anything else. The cookie is used once, so a callback cannot be sent twice, and a page of another
+  site cannot make a browser finish a sign-in that this browser did not start. The callback reads the state, the
+  error value and the code of its address and nothing else of the request, and every answer of it is a redirect
+  to a page of the web app under `App:PublicAddress`, never to an address a request names, also when the work of
+  the callback fails with an exception, which `GoogleCallbackErrorTests` prove. A reviewer of a new `GET` route
+  checks that it is not a second exception. `GoogleCallbackRefusalTests` and `GoogleSignInFlowTests` in
+  `IntegrationTests/Google/` and `UnpublishedRouteTests` in `IntegrationTests/OpenApi/` enforce it, and [0007
+  Google sign-in through an identity port](decisions/0007-google-sign-in-through-an-identity-port.md) records
+  the decision.
 - A request body is JSON only. A body that a plain HTML form can send, such as a form body, answers `415`.
 - The check stands after request logging, so a request it refuses writes its request log line, and before the
   rate limiter, so a request it refuses takes no permit of a limit. Otherwise a page of another site, which
