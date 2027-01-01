@@ -172,6 +172,16 @@ name or by sub-path and in every form: an `import`, an `import type`, an `export
 `@/shared/i18n`, so the keys stay typed, the app has one translation instance, and a change of the library touches
 one module.
 
+### Only the formatted text module imports the editor packages
+
+Enforcement: [F-39](rule-matrix.md#f-39)
+
+Only the files of `src/shared/formatted-text/` import the packages of the text editor, `@tiptap/*` and the packages
+under them, `prosemirror-*`, by name or by sub-path and in every form: an `import`, an `import type`, an
+`export … from` re-export and a dynamic `import()`. Every other file under `src/` edits and shows a formatted text
+through the exports of `@/shared/formatted-text` and knows a text as a list of runs. So every editor has the same
+closed schema and the same paste rule, and a change of the packages touches one module.
+
 ## Components and functions
 
 The backend's member-body rules translate to TypeScript functions: function declarations, function expressions (class
@@ -223,6 +233,17 @@ reports a copied block whose last line is at least 6 lines after its first line,
 starts and ends part-way, so its report shows such a block as 7 lines. A copied block is fixed by moving it into one
 shared function or component, never by an ignore marker. The generated client is not checked. Copies the check
 cannot see, such as the same logic written in other words, are caught in PR review.
+
+### No raw HTML
+
+Enforcement: [F-40](rule-matrix.md#f-40)
+
+No file under `src/` writes a text into the page as HTML, because a text a user typed or pasted could then run code. A
+text is shown as React elements, and React escapes it. The rule reports the React prop `dangerouslySetInnerHTML`, as an
+attribute and as an object key, an assignment to `innerHTML` or `outerHTML`, and a call of `insertAdjacentHTML`, each
+with a dot and with brackets. It holds in every module, also in the two that may import a library no other module
+imports. The rule reads names: it does not see a name the code builds at run time, nor another way to parse HTML, such
+as `setHTMLUnsafe`; review checks those.
 
 ## Toolchain
 
@@ -356,7 +377,8 @@ Enforcement: [F-15](rule-matrix.md#f-15)
 
 The component tests run in Vitest Browser Mode on Chromium, beside the files they test, and cover at least 90% of the
 lines and 80% of the branches of the hand-written source under `src/`. A run below either threshold fails. Generated
-code, the tests themselves and the browser entry are outside the measure, each as an exemption row.
+code, the tests themselves and the browser entry are outside the measure, each as an exemption row. To run component
+tests on another browser by hand, set the variable `COMPONENT_BROWSER` to `webkit` or `firefox`; CI does not set it.
 
 ### Every generated mock passes its schema
 
