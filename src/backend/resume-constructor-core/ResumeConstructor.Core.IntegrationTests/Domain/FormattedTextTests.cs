@@ -136,6 +136,31 @@ public sealed class FormattedTextTests
                 .ShouldBe(expected: TextProblem.RefusedCharacter);
     }
 
+    /// <summary>
+    /// A one-line text is cleaned by the same rule as a formatted text with one plain run, so both treat white space
+    /// alike.
+    /// </summary>
+    /// <param name="value">The text, as it was typed.</param>
+    /// <param name="expected">The text on one line.</param>
+    [Theory]
+    [InlineData("  Ada   Lovelace ", "Ada Lovelace")]
+    [InlineData("Ada\r\n\tLovelace", "Ada Lovelace")]
+    [InlineData("\u00A0Ada\u2003Lovelace\u2028", "Ada Lovelace")]
+    [InlineData("<b> **x**", "<b> **x**")]
+    public void Clean_WhiteSpace_BecomesSingleSpaces(string value, string expected)
+    {
+        SingleLineText.Clean(value: value).ShouldBe(expected: expected);
+        SingleLineText.Clean(value: expected).ShouldBe(expected: expected);
+        Canonical(Plain(text: value)).ShouldBe(expected: [Plain(text: expected)]);
+    }
+
+    /// <summary>A one-line text of white space only is cleaned to an empty text.</summary>
+    [Fact]
+    public void Clean_OnlyBlanks_IsEmpty()
+    {
+        SingleLineText.Clean(value: " \t\n").ShouldBeEmpty();
+    }
+
     /// <summary>A text of white space only is empty.</summary>
     [Fact]
     public void Check_OnlyBlanks_IsEmpty()
