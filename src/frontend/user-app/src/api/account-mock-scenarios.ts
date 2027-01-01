@@ -239,6 +239,12 @@ const statusOfProblemCode: Readonly<Record<ProblemCodeOutput, number>> = {
   PasswordAlreadySet: 409,
   GoogleAlreadyConnected: 409,
   GoogleSignUpExpired: 409,
+  NotFound: 404,
+  ItemChanged: 409,
+  OrderChanged: 409,
+  LastRole: 409,
+  ListFull: 409,
+  LibraryFull: 409,
 };
 
 interface MockTools {

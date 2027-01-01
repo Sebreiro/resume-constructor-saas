@@ -111,9 +111,10 @@ const fieldErrorKeys: Readonly<Record<AccountField, Readonly<Record<FieldErrorCo
  * The text of each problem code but the link code, on every page. Every code of the contract has an entry, so a new
  * code fails the type check here until it is decided. A code with `undefined` has no text of its own. A refused
  * request (`ValidationFailed`) shows its field errors, and a form never meets `NotSignedIn` or
- * `RequestHeaderMissing`. The last four codes belong to the ways to sign in. The first three have their texts,
+ * `RequestHeaderMissing`. Four codes belong to the ways to sign in. The first three of them have their texts,
  * which a row of the section "Ways to sign in" of the account page shows. The consent page of a Google sign-up
- * shows its ended view for `GoogleSignUpExpired` and no text of the code.
+ * shows its ended view for `GoogleSignUpExpired` and no text of the code. The last six codes belong to the library:
+ * no account route answers them.
  */
 const problemKeys: Readonly<Record<Exclude<ProblemCode, "LinkInvalid">, ProblemKey | undefined>> = {
   ValidationFailed: undefined,
@@ -127,6 +128,12 @@ const problemKeys: Readonly<Record<Exclude<ProblemCode, "LinkInvalid">, ProblemK
   PasswordAlreadySet: "problem.passwordAlreadySet",
   GoogleAlreadyConnected: "problem.googleAlreadyConnected",
   GoogleSignUpExpired: undefined,
+  NotFound: undefined,
+  ItemChanged: undefined,
+  OrderChanged: undefined,
+  LastRole: undefined,
+  ListFull: undefined,
+  LibraryFull: undefined,
 };
 
 /**

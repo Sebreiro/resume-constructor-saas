@@ -931,7 +931,13 @@
           "LastSignInMethod",
           "PasswordAlreadySet",
           "GoogleAlreadyConnected",
-          "GoogleSignUpExpired"
+          "GoogleSignUpExpired",
+          "NotFound",
+          "ItemChanged",
+          "OrderChanged",
+          "LastRole",
+          "ListFull",
+          "LibraryFull"
         ],
         "type": "string"
       },
@@ -970,7 +976,13 @@
               "LastSignInMethod",
               "PasswordAlreadySet",
               "GoogleAlreadyConnected",
-              "GoogleSignUpExpired"
+              "GoogleSignUpExpired",
+              "NotFound",
+              "ItemChanged",
+              "OrderChanged",
+              "LastRole",
+              "ListFull",
+              "LibraryFull"
             ],
             "type": "string"
           },

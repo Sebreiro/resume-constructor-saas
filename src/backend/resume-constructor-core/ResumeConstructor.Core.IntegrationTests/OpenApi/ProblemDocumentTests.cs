@@ -42,7 +42,7 @@ public sealed class ProblemDocumentTests
     }
 
     /// <summary>
-    /// The problem codes are the twelve names and the field error codes the five names, each as a string, in the
+    /// The problem codes are the eighteen names and the field error codes the five names, each as a string, in the
     /// order of the enum, and neither list offers <c>Unknown</c>.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
@@ -162,6 +162,12 @@ public sealed class ProblemDocumentTests
         "PasswordAlreadySet",
         "GoogleAlreadyConnected",
         "GoogleSignUpExpired",
+        "NotFound",
+        "ItemChanged",
+        "OrderChanged",
+        "LastRole",
+        "ListFull",
+        "LibraryFull",
     ];
 
     private static readonly string[] _fieldErrorCodes = ["Required", "InvalidEmail", "TooShort", "TooLong", "Invalid"];

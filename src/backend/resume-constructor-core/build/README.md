@@ -6,7 +6,7 @@ them to the projects they apply to, and the banned-API analyzer reports each use
 | File | Applies to | What it bans |
 |------|------------|--------------|
 | [BannedSymbols.txt](BannedSymbols.txt) | Every project | Reading the current time from `DateTime` or `DateTimeOffset`, `Console`, `Thread.Sleep`, blocking on a task, constructing `HttpClient`, raw SQL through EF Core, and creating the schema without migrations |
-| [BannedSymbols.Layers.txt](BannedSymbols.Layers.txt) | Every production project other than CompositionRoot | Resolving services from `IServiceProvider`, a scope or `ActivatorUtilities`, and building a service provider |
+| [BannedSymbols.Layers.txt](BannedSymbols.Layers.txt) | Every production project other than CompositionRoot | Resolving services from `IServiceProvider`, a scope or `ActivatorUtilities`, and building a service provider; lifting a query filter of EF Core, and the bulk writes of EF Core |
 | [BannedSymbols.Tests.txt](BannedSymbols.Tests.txt) | Test projects | `Xunit.Assert`, constructing a plain `WebApplicationFactory`, and using a `TestServer` directly |
 
 Test projects get the first list as well, so a test reads time and waits the same way production code does. The
@@ -37,6 +37,27 @@ therefore reads this list, which the build copies beside the test assembly, and 
 entry is not the documentation id of a method that exists, with its whole parameter list; or a public method that
 takes SQL text or creates the schema, on one of the EF Core types the list names, is not in the list. The second
 case is how a new overload of a later EF Core version is found.
+
+## The ways around the isolation
+
+The layer list holds six more EF Core entries. They close the two ways to pass by what keeps the data of one
+account from another, which
+[decision record 0008](../../docs/decisions/0008-user-data-belongs-to-one-account.md) states:
+
+- both forms of `IgnoreQueryFilters`, because a query that lifts a filter reads the rows of every account;
+- the bulk writes `ExecuteUpdate`, `ExecuteUpdateAsync`, `ExecuteDelete` and `ExecuteDeleteAsync`, because they
+  write without the save of the context, which checks the owner of each row and writes the change log.
+
+The eight bulk writes of the e-mail queue and of the account stores each carry a recorded exemption that names
+the table they write. None of these tables holds data of a library, and a table that does gets no exemption.
+
+Test projects keep both groups: a test looks at the rows of every account, and sets up a case with a bulk write.
+CompositionRoot does not get the layer list. It holds no query, and it cannot name the context, which is internal
+to DAL; that it stays so is a review item.
+
+`LayerBanTests` in the integration tests proves these entries as `RawSqlBanTests` proves the first list: the
+list holds six EF Core entries, each is the documentation id of a method that exists, and no public EF Core
+method with one of the five names is left out.
 
 ## Changing a list
 

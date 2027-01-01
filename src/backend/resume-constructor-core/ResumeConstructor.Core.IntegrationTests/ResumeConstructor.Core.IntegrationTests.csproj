@@ -25,7 +25,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The shared banned-API list is copied beside the test assembly, so RawSqlBanTests reads the real file. -->
+    <!--
+      The shared banned-API list and the list of the layers are copied beside the test assembly, so RawSqlBanTests
+      and LayerBanTests read the real files.
+    -->
     <Content Include="..\build\BannedSymbols.txt" Link="BannedSymbols.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\build\BannedSymbols.Layers.txt" Link="BannedSymbols.Layers.txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

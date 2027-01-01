@@ -20,4 +20,10 @@ export const ProblemCode = {
   PasswordAlreadySet: "PasswordAlreadySet",
   GoogleAlreadyConnected: "GoogleAlreadyConnected",
   GoogleSignUpExpired: "GoogleSignUpExpired",
+  NotFound: "NotFound",
+  ItemChanged: "ItemChanged",
+  OrderChanged: "OrderChanged",
+  LastRole: "LastRole",
+  ListFull: "ListFull",
+  LibraryFull: "LibraryFull",
 } as const;
