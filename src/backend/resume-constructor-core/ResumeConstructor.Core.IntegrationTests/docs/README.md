@@ -40,6 +40,8 @@ Their run also measures the coverage gate of the product assemblies.
   connection type arrives with this project
 - `ResumeConstructor.Core.DAL.Abstractions`: a test replaces a port of the data access layer, such as
   `IDatabaseStatusReader`, in its test host
+- `ResumeConstructor.Core.Domain`: a test calls a rule of the domain directly when the rule is hard to reach through
+  a route
 - `ResumeConstructor.Core.Integration.Abstractions`: a test sends an e-mail through the mail port `IMailSender`
   of its test host, and a test of the identity client calls the identity port `IIdentityProvider`
 - `ResumeConstructor.Core.Integration.Google`: the shared factory names the HTTP client of the identity adapter,

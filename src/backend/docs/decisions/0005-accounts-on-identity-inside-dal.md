@@ -48,7 +48,8 @@ Accounts are built on ASP.NET Core Identity, and Identity lives inside DAL.
   setters. The members the product adds to it follow the rule, and so does every other entity.
 - **No Domain project yet.** The account is an Identity type inside DAL, the other entities of the account
   features are internal to DAL, and the ports speak DTOs. So nothing would live in a Domain project today. It is
-  created with the first domain type.
+  created with the first domain type. Phase 4 created it, as this point foresaw, with the rules of the library's
+  texts and dates and the rule of an e-mail address; the account itself stays inside DAL.
 - **The id.** The id of an account is a `Guid`. The application makes it as a version 7 value from the injected
   `TimeProvider`, so ids sort by the time they were made on any database.
 - **The session.** The session is plain ASP.NET Core cookie authentication, issued by API after Application has

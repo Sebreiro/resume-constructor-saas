@@ -18,6 +18,7 @@ sit in `resume-constructor-core/`, reusable packages in `resume-constructor-core
 | [ResumeConstructor.Core.Application.Abstractions](resume-constructor-core/ResumeConstructor.Core.Application.Abstractions/docs/README.md) | The ports of the application layer: the interfaces of the use cases, with their DTOs and enums |
 | [ResumeConstructor.Core.DAL](resume-constructor-core/ResumeConstructor.Core.DAL/docs/README.md) | The data access layer: the EF Core context, the migrations and the implementations of its ports |
 | [ResumeConstructor.Core.DAL.Abstractions](resume-constructor-core/ResumeConstructor.Core.DAL.Abstractions/docs/README.md) | The ports of the data access layer: the interfaces through which stored data is read and written |
+| [ResumeConstructor.Core.Domain](resume-constructor-core/ResumeConstructor.Core.Domain/docs/README.md) | The domain: the rules of the values the product stores, on the base class library only |
 | [ResumeConstructor.Core.Integration.Abstractions](resume-constructor-core/ResumeConstructor.Core.Integration.Abstractions/docs/README.md) | The ports of the integrations: the interfaces through which the application layer reaches a service outside the product; today the mail port and the identity port |
 | [ResumeConstructor.Core.Integration.Google](resume-constructor-core/ResumeConstructor.Core.Integration.Google/docs/README.md) | The client of the identity provider: an OpenID Connect client that asks Google, or its stand-in, who a person is |
 | [ResumeConstructor.Core.Integration.GoogleStandIn](resume-constructor-core/ResumeConstructor.Core.Integration.GoogleStandIn/docs/README.md) | The identity provider of local runs and tests: a small OpenID Connect provider inside the host that stands in for Google and calls nothing over a network |
@@ -26,9 +27,6 @@ sit in `resume-constructor-core/`, reusable packages in `resume-constructor-core
 | [ResumeConstructor.Core.ArchitectureTests](resume-constructor-core/ResumeConstructor.Core.ArchitectureTests/docs/README.md) | Tests of the docs tree, the project references, the contract types, the source files and the CI workflows |
 | [Sebreiro.CodeRules.Analyzers](resume-constructor-core/packages/Sebreiro.CodeRules.Analyzers/docs/README.md) | The reusable Roslyn analyzers with the custom `SCR` code rules |
 | [Sebreiro.CodeRules.Analyzers.Tests](resume-constructor-core/packages/Sebreiro.CodeRules.Analyzers.Tests/docs/README.md) | In-memory tests of every analyzer rule |
-
-The one layer that is not created yet is Domain. It is part of the
-[layer graph](docs/code-architecture.md#layer-graph) and is created by the first feature that needs it.
 
 ## Dependency rules
 

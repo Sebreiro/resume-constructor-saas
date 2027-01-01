@@ -48,9 +48,9 @@ integration tests enforce the table, the key, the index and the delete with the 
 ## Allowed dependencies
 
 - `ResumeConstructor.Core.DAL.Abstractions`
+- `ResumeConstructor.Core.Domain`
 
-DAL never references API, Application or CompositionRoot. The layer graph also allows the domain project; it joins
-this list in the change that creates the project.
+DAL never references API, Application or CompositionRoot.
 
 DAL is the only project that references an EF Core package, which is any package whose name contains
 `EntityFrameworkCore`. It references four: the SQLite provider `Microsoft.EntityFrameworkCore.Sqlite`; the

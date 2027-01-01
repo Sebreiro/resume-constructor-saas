@@ -24,6 +24,12 @@
         "type": "Project"
       },
       "resumeconstructor.core.dal.abstractions": {
+        "type": "Project",
+        "dependencies": {
+          "ResumeConstructor.Core.Domain": "[0.1.0, )"
+        }
+      },
+      "resumeconstructor.core.domain": {
         "type": "Project"
       },
       "resumeconstructor.core.integration.abstractions": {

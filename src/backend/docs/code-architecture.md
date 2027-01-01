@@ -6,12 +6,12 @@ what enforces it; the rules that no tool checks are listed once more under [Revi
 ## Layer graph
 
 A project is created by the first feature that needs it, with its `docs/README.md`. Today the solution holds the
-host, the HTTP layer, the application layer, the data access layer and the integrations, each layer with its
-abstractions project. The integration projects are the local mail catcher, `Integration.MailCatcher`, the
-client of the identity provider, `Integration.Google`, and the identity provider of local runs and tests,
-`Integration.GoogleStandIn`; the adapter of a later vendor is a project of its own with the same rule. Like
-every implementation project, an integration project is referenced only by CompositionRoot and the test
-projects. The domain project does not exist yet.
+host, the HTTP layer, the application layer, the domain, the data access layer and the integrations. Each layer
+has its abstractions project, except the domain, which the other layers reference directly. The integration
+projects are the local mail catcher, `Integration.MailCatcher`, the client of the identity provider,
+`Integration.Google`, and the identity provider of local runs and tests, `Integration.GoogleStandIn`; the adapter
+of a later vendor is a project of its own with the same rule. Like every implementation project, an integration
+project is referenced only by CompositionRoot and the test projects.
 
 | Project | May reference |
 |---------|---------------|
@@ -64,8 +64,7 @@ into the compiler and adds no assembly reference, so no project lists it.
   another way is not in the list: through the model builder, as with `HasDefaultValueSql` and
   `HasComputedColumnSql`, or through the connection of the context. That is a review item.
 - The layers stay pure: Domain uses only the base class library, and Application uses no infrastructure type,
-  such as a database, HTTP or file-system type. Application exists and Domain does not yet; this is a review
-  item.
+  such as a database, HTTP or file-system type. This is a review item.
 - Packages under `packages/` name nothing of the product.
 
 ## Type rules

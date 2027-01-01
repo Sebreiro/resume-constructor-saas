@@ -382,6 +382,7 @@
         "dependencies": {
           "ResumeConstructor.Core.Application.Abstractions": "[0.1.0, )",
           "ResumeConstructor.Core.DAL.Abstractions": "[0.1.0, )",
+          "ResumeConstructor.Core.Domain": "[0.1.0, )",
           "ResumeConstructor.Core.Integration.Abstractions": "[0.1.0, )"
         }
       },
@@ -397,6 +398,7 @@
           "ResumeConstructor.Core.Application.Abstractions": "[0.1.0, )",
           "ResumeConstructor.Core.DAL": "[0.1.0, )",
           "ResumeConstructor.Core.DAL.Abstractions": "[0.1.0, )",
+          "ResumeConstructor.Core.Domain": "[0.1.0, )",
           "ResumeConstructor.Core.Integration.Abstractions": "[0.1.0, )",
           "ResumeConstructor.Core.Integration.Google": "[0.1.0, )",
           "ResumeConstructor.Core.Integration.GoogleStandIn": "[0.1.0, )",
@@ -409,10 +411,17 @@
           "Microsoft.AspNetCore.DataProtection.EntityFrameworkCore": "[10.0.16, 10.0.16]",
           "Microsoft.AspNetCore.Identity.EntityFrameworkCore": "[10.0.16, 10.0.16]",
           "Microsoft.EntityFrameworkCore.Sqlite": "[10.0.16, 10.0.16]",
-          "ResumeConstructor.Core.DAL.Abstractions": "[0.1.0, )"
+          "ResumeConstructor.Core.DAL.Abstractions": "[0.1.0, )",
+          "ResumeConstructor.Core.Domain": "[0.1.0, )"
         }
       },
       "resumeconstructor.core.dal.abstractions": {
+        "type": "Project",
+        "dependencies": {
+          "ResumeConstructor.Core.Domain": "[0.1.0, )"
+        }
+      },
+      "resumeconstructor.core.domain": {
         "type": "Project"
       },
       "resumeconstructor.core.integration.abstractions": {

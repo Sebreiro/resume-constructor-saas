@@ -1,2 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\ResumeConstructor.Core.Domain\ResumeConstructor.Core.Domain.csproj" />
+  </ItemGroup>
 </Project>

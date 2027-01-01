@@ -157,10 +157,10 @@ taker that did not finish; the count of the take stays, as it does there.
 
 - `ResumeConstructor.Core.Application.Abstractions`
 - `ResumeConstructor.Core.DAL.Abstractions`
+- `ResumeConstructor.Core.Domain`
 - `ResumeConstructor.Core.Integration.Abstractions`
 
-Application never references API, DAL, a mail adapter or CompositionRoot. The layer graph also allows the domain
-project; it joins this list in the change that creates the project.
+Application never references API, DAL, a mail adapter or CompositionRoot.
 
 The project uses the framework reference `Microsoft.AspNetCore.App` and adds no package for the types of the
 service collection, of options, of hosted services and of health checks.
@@ -193,8 +193,9 @@ service collection, of options, of hosted services and of health checks.
   length, whose `Account:MailInterval` is negative, or whose version name of a document is missing or blank, does
   not start either. The
   [host's document](../../ResumeConstructor.Core.CompositionRoot/docs/README.md#settings) lists every setting.
-- The rules of an e-mail address, of a password and of a language code are written by hand in `AccountRules`,
-  which holds no state and reads no setting: the lengths of a password are arguments.
+- The rules of a password and of a language code are written by hand in `AccountRules`, which holds no state and
+  reads no setting: the lengths of a password are arguments. What an e-mail address is, `AccountRules` asks
+  `EmailAddress` of the Domain project, and it names the field error for the answer.
 - The texts of the e-mails are the files `Mail/Texts/<language>.json`, plain text with no markup, one file per
   language with the same keys: `verifyEmail`, `resetPassword` and `accountExists`, each with `subject` and `body`.
   A language without a file gets the English texts. A new language is a new file and no code.

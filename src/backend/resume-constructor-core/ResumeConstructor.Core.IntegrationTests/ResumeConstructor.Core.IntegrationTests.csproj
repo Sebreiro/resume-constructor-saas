@@ -17,6 +17,7 @@
     <ProjectReference Include="..\ResumeConstructor.Core.CompositionRoot\ResumeConstructor.Core.CompositionRoot.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.DAL\ResumeConstructor.Core.DAL.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.DAL.Abstractions\ResumeConstructor.Core.DAL.Abstractions.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.Domain\ResumeConstructor.Core.Domain.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.Integration.Abstractions\ResumeConstructor.Core.Integration.Abstractions.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.Integration.Google\ResumeConstructor.Core.Integration.Google.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.Integration.GoogleStandIn\ResumeConstructor.Core.Integration.GoogleStandIn.csproj" />
