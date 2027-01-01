@@ -5,7 +5,7 @@ import type * as AccountMswModule from "./generated/mocks/account/account.msw";
 import type { ProblemCodeOutput } from "./generated/model/problem-code.zod";
 
 /**
- * The names of the twelve account calls a mock can answer, as the contract names the operations. The session route,
+ * The names of the thirteen account calls a mock can answer, as the contract names the operations. The session route,
  * the route of the pending Google sign-up and the route of the ways in are not among them: their answers are the
  * `session`, the `pendingSignUp` and the `waysIn` of an {@link AccountMock}.
  */
@@ -22,6 +22,7 @@ export const accountOperationNames = [
   "googleSignUp",
   "setPassword",
   "removePassword",
+  "googleUnlink",
 ] as const;
 
 /**
@@ -216,6 +217,7 @@ export const defaultAccountMock: AccountMock = {
     googleSignUp: "ok",
     setPassword: "ok",
     removePassword: "ok",
+    googleUnlink: "ok",
   },
 };
 
@@ -422,6 +424,7 @@ const callHandlerFactories = (
   googleSignUp: generated.getGoogleSignUpMockHandler,
   setPassword: generated.getSetPasswordMockHandler,
   removePassword: generated.getRemovePasswordMockHandler,
+  googleUnlink: generated.getGoogleUnlinkMockHandler,
 });
 
 /**

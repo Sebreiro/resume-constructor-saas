@@ -311,3 +311,10 @@ export const useRemovePassword = () => {
     mutationFn: (): Promise<void> => sendUnlessRunning(runningRef, () => removePassword()),
   });
 };
+
+/**
+ * A stand-in for the call of the `googleUnlink` operation: it sends nothing yet.
+ *
+ * @returns The mutation.
+ */
+export const useGoogleUnlink = () => useMutation({ ...sentOnce, mutationFn: (): Promise<void> => Promise.resolve() });

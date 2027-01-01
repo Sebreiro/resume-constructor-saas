@@ -9,7 +9,7 @@ import {
   useRemovePassword,
   useSetPassword,
 } from "@/api";
-import type { ProblemCode, SignInMethodsResponseDto } from "@/api";
+import type { LeaveForProvider, ProblemCode, SignInMethodsResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import type { FormMessageProps } from "@/shared/ui";
 import { toFormProblem } from "./form-texts";
@@ -60,6 +60,23 @@ export interface PasswordWayIn {
 }
 
 /**
+ * What the section "Ways to sign in" gives its Google row: the message of the row and its two actions.
+ */
+export interface GoogleWayIn {
+  /** The two props of the row's form message, with every text in the active language. */
+  readonly message: FormMessageProps;
+
+  /**
+   * Starts the trip to Google that connects a Google account, and hands the address the server answers to the given
+   * function, which a part reads from `useLeaveForProvider`. It starts nothing while a request of the section runs.
+   */
+  readonly connect: (leaveForProvider: LeaveForProvider) => void;
+
+  /** Takes the Google account from the account and asks for the ways in again; nothing while a request runs. */
+  readonly disconnect: () => void;
+}
+
+/**
  * What {@link useWaysIn} gives the section "Ways to sign in".
  */
 export interface WaysIn {
@@ -83,6 +100,9 @@ export interface WaysIn {
 
   /** The message of the Password row and its two changes. */
   readonly password: PasswordWayIn;
+
+  /** The message of the Google row and its two actions. */
+  readonly google: GoogleWayIn;
 }
 
 /**
@@ -297,5 +317,6 @@ export const useWaysIn = (): WaysIn => {
     headingRef,
     tryAgain,
     password: password.row,
+    google: { message: {}, connect: () => undefined, disconnect: () => undefined },
   };
 };

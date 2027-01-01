@@ -200,14 +200,23 @@ const removePassword: CallCase = [
   (client) => call(calls.useRemovePassword, client, undefined),
 ];
 
+const unlinkRoute = "/api/account/google/unlink";
+
+const unlink: CallCase = [
+  "Google unlink",
+  "POST",
+  unlinkRoute,
+  (client) => call(calls.useGoogleUnlink, client, undefined),
+];
+
 /**
- * The two calls that change the password way in. Neither asks for the ways in or for the session: the section of
- * the account page asks for the ways in itself.
+ * The three calls that change a way in. None asks for the ways in or for the session: the section of the account
+ * page asks for the ways in itself.
  */
-const passwordCalls: readonly CallCase[] = [setPassword, removePassword];
+const wayInCalls: readonly CallCase[] = [setPassword, removePassword, unlink];
 
 const quietCalls: readonly CallCase[] = [
-  ...passwordCalls,
+  ...wayInCalls,
   ["sign-up", "POST", "/api/account/sign-up", (client) => call(calls.useSignUp, client, { data: signUpData })],
   ["verify", "POST", "/api/account/verify-email", (client) => call(calls.useVerifyEmail, client, { data: link })],
   [
@@ -462,7 +471,7 @@ test("a refused Google sign-up is sent again by the next call", async () => {
   expect(sent).toEqual([`POST ${googleSignUpRoute}`, `POST ${googleSignUpRoute}`, `GET ${sessionRoute}`]);
 });
 
-test("set-password sends the new password and nothing else, and remove-password sends no body", async () => {
+test("set-password sends the new password and nothing else, and the two removals send no body", async () => {
   const sent: Request[] = [];
   vi.stubGlobal("fetch", (request: Request): Promise<Response> => {
     sent.push(request.clone());
@@ -471,15 +480,17 @@ test("set-password sends the new password and nothing else, and remove-password 
 
   await setPassword[3](clientWith(grace));
   await removePassword[3](clientWith(grace));
-  const [adding, removing] = sent;
+  await unlink[3](clientWith(grace));
+  const [adding, ...removing] = sent;
 
   expect(sent.map(({ method, url }) => `${method} ${new URL(url).pathname}`)).toEqual([
     `POST ${setPasswordRoute}`,
     `POST ${removePasswordRoute}`,
+    `POST ${unlinkRoute}`,
   ]);
-  expect(sent.map(({ headers }) => headers.get("X-RC-Request"))).toEqual(["1", "1"]);
+  expect(sent.map(({ headers }) => headers.get("X-RC-Request"))).toEqual(["1", "1", "1"]);
   await expect(adding?.json()).resolves.toStrictEqual({ newPassword: secret });
-  await expect(removing?.text()).resolves.toBe("");
+  await expect(Promise.all(removing.map((request) => request.text()))).resolves.toEqual(["", ""]);
 });
 
 /**
@@ -528,9 +539,16 @@ test("a second remove-password while the first runs is not sent and ends as the 
   expect(sent).toEqual([`POST ${removePasswordRoute}`]);
 });
 
+test("a second Google unlink while the first runs is not sent and ends as the first does", async () => {
+  const sent = await pressTwice(calls.useGoogleUnlink, undefined, unlinkRoute);
+
+  expect(sent).toEqual([`POST ${unlinkRoute}`]);
+});
+
 test.each([
   [...setPassword, "PasswordAlreadySet"],
   [...removePassword, "LastSignInMethod"],
+  [...unlink, "LastSignInMethod"],
 ] as const)("a %s the server refuses rejects with the code of the refusal", async (_name, method, path, run, code) => {
   const sent = serve({ [path]: body({ status: 409, code, traceId }, 409) });
 
@@ -541,7 +559,7 @@ test.each([
   expect(sent).toEqual([`${method} ${path}`]);
 });
 
-test.each(passwordCalls)(
+test.each(wayInCalls)(
   "a %s refused with a 401 and no known code reaches the mutation cache as a lost session",
   async (_name, _method, path, run) => {
     serve({ [path]: body({ status: 401, title: "Unauthorized" }, 401) });
