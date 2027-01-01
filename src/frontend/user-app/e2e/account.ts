@@ -46,6 +46,25 @@ export const standInPage = {
 } as const;
 
 /**
+ * The English texts the sign-in page shows after a trip to Google that signed nobody in, one for each result code
+ * of the page: a cancel at the provider, a trip that failed, an address the provider does not call verified, and an
+ * address that has an account the Google account is not connected to.
+ */
+export const googleResultTexts = {
+  cancelled: "The Google sign-in was cancelled. Nothing was changed.",
+  failed: "The sign-in with Google did not work. Try again.",
+  emailNotVerified: [
+    "Google does not confirm the e-mail address of this Google account, so it cannot be used here.",
+    "Verify the address at Google, or use an e-mail address and a password.",
+  ].join(" "),
+  accountExists: [
+    "An account with the e-mail address of this Google account already exists,",
+    "and this Google account is not connected to it.",
+    "Sign in with your password, or reset it, and then connect Google on the account page.",
+  ].join(" "),
+} as const;
+
+/**
  * What a test answers on the page of the stand-in, in {@link passStandIn}.
  */
 export interface StandInAnswer {
@@ -304,6 +323,20 @@ export const passStandIn = async (page: Page, answer: StandInAnswer): Promise<vo
   const button = answer.action === "cancel" ? standInPage.cancel : standInPage.continue;
 
   await page.getByRole("button", { name: button, exact: true }).click();
+};
+
+/**
+ * Makes a whole trip to Google from the open page: it presses "Continue with Google" in the main part of the page
+ * and answers the page of the stand-in with {@link passStandIn}. It ends with the press on the stand-in's button:
+ * the test waits for the page the app shows next, and asserts on it.
+ *
+ * @param page - A page that shows the sign-in page or the sign-up page.
+ * @param answer - The address, and when the test sets them the verified box, the subject and the button.
+ */
+export const continueWithGoogleAs = async (page: Page, answer: StandInAnswer): Promise<void> => {
+  await page.getByRole("main").getByRole("button", { name: continueWithGoogle, exact: true }).click();
+
+  await passStandIn(page, answer);
 };
 
 /**
