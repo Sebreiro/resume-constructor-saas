@@ -176,13 +176,16 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
   collects the texts from the bodies of the flow and from the library it reads, so nobody lists them by hand. A later
   kind of item gets one `Step` for each of its routes: an invented text in every member of the body, one stored call
   that names an item no other step deletes, and refused calls for an old version, for a broken rule and for a body that
-  cannot be read. A changing route without a step fails the test.
+  cannot be read. A member with an enum gets one more refused call, with a text the contract does not name. A changing
+  route without a step fails the test.
 - Three walks cover the routes a host has mapped, so a later route cannot be forgotten. `MappedRoutes` reads the routes,
   and `RouteSamples` is the table with one row for each route that needs a session: the named ids of its call, its
   body, and the action of its change set. `WrongUserTests` fail for a route without a session that is not on their list
-  of public routes, and for a route with one that has no row. They take each id of a row once from another user, and all
-  of them together, and expect the answer for ids that nobody has. Both users have a full library, and
-  `StoredLibraryRows` compares every row of both before and after a call. `ChangeLogRouteTests` call each changing
+  of public routes, for a route with one that has no row, and for a row whose body lacks an id that the published
+  document takes there, which `ContractIds` reads. They take each id of a row once from another user, and all of them
+  together, and expect the answer for ids that nobody has. Then the caller deletes the same items of its own, and the
+  call with their ids gets that answer too. Both users have a full library, and `StoredLibraryRows` compares the rows
+  before and after a call. `ChangeLogRouteTests` call each changing
   route of the library as its owner and expect exactly one change set with the action of the row.
   [A new route](user-data.md#a-new-route) says what to add for one.
 - A test that proves what a second host reads from the database of the first, as after a restart or with other

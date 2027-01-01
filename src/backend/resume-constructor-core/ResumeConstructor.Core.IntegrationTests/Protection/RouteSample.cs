@@ -7,6 +7,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Routing.Patterns;
 using ResumeConstructor.Core.Domain.Library;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
+using Shouldly;
 using Xunit;
 
 namespace ResumeConstructor.Core.IntegrationTests.Protection;
@@ -72,6 +73,19 @@ internal sealed class RouteSample
         {
             Content = Body is null ? null : JsonContent.Create(inputValue: Body(ids)),
         };
+    }
+
+    /// <summary>Finds the route in the published document, which has to hold it.</summary>
+    /// <param name="document">The document.</param>
+    /// <returns>The operation of the route.</returns>
+    internal JsonObject FindIn(JsonObject document)
+    {
+        string path = MappedRoutes.AddressOf(
+                pattern: RoutePatternFactory.Parse(pattern: _pattern),
+                valueOf: parameter => $"{{{parameter.Name}}}");
+        return (document["paths"]?[path]?[_method.Method.ToLowerInvariant()])
+                .ShouldNotBeNull(customMessage: $"The published document does not hold {this}.")
+                .AsObject();
     }
 
     /// <summary>Makes the call and sends it.</summary>

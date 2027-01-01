@@ -43,9 +43,10 @@ one answer to "may this be stored".
 - `IsWebAddress`, for a contact: an absolute address with the scheme `https` or `http` and with a host.
 - `IsTextLink`, for a formatted text: the same, or `mailto:` with exactly one e-mail address. A mail link reaches one
   person: a `%` in the e-mail address is refused, because a mail program decodes it and may find a second address
-  there, and after a `?` only `subject` and `body` may follow, in any letter case, because `to`, `cc` and `bcc` add
-  people. A `?` with nothing after it is refused. The web app has the same rule in `shared/formatted-text`, and the
-  tests of both sides have the same rows for it. A change of the rule is made on both sides.
+  there, and so is a comma or a semicolon, because a mail program reads it as the end of one address. After a `?` only
+  `subject` and `body` may follow, in any letter case, because `to`, `cc` and `bcc` add people. A `?` with nothing
+  after it is refused. The web app has the same rule in `shared/formatted-text`, and the tests of both sides have the
+  same rows for it. A change of the rule is made on both sides.
 - Both refuse white space, control characters, a user name, a backslash, which a browser reads as a slash, and more
   than 1000 characters. The scheme is compared in any letter case.
 

@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using ResumeConstructor.Core.DAL.Abstractions.Account;
 using ResumeConstructor.Core.DAL.Abstractions.Outbox;
 using ResumeConstructor.Core.DAL.Accounts;
@@ -258,6 +259,67 @@ public sealed class AccountRestartStoreTests
     }
 
     /// <summary>
+    /// A try that another request beat leaves one line, at <c>Information</c>, with its number and the code of
+    /// Identity. The line holds neither the account nor the address.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task RestartSignUpAsync_AccountChangedAfterItWasRead_WritesOneLineWithTheCode()
+    {
+        using var logs = new EveryLogEntry();
+        await using ResumeApiFactory factory = CreateFactory(logs: logs);
+        NewAccountDto account = await AddUnverifiedAsync(factory: factory, email: Email);
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        _ = await scope.ServiceProvider.GetRequiredService<IAccountStore>()
+                .FindByEmailAsync(email: Email, cancellationToken: Token);
+        await ChangeLanguageAsync(factory: factory, accountId: account.Id, language: ThirdLanguage);
+
+        await scope.ServiceProvider.GetRequiredService<IAccountRestartStore>()
+                .RestartSignUpAsync(restart: Restart(accountId: account.Id, at: _later), cancellationToken: Token);
+
+        LoggedEntry line = BeatenLines(logs: logs).ShouldHaveSingleItem();
+        line.Category.ShouldBe(expected: typeof(AccountRestartStore).FullName);
+        line.Level.ShouldBe(expected: LogLevel.Information);
+        line.Text.ShouldContain(expected: "The try 1 to change an account was not stored: ConcurrencyFailure");
+        EveryLogEntry.ShouldHoldNone(
+                entries: [line],
+                secrets:
+                [
+                    new LoggedSecret(name: "the account", value: account.Id.ToString(), ignoresCase: true),
+                    new LoggedSecret(name: "the address", value: Email, ignoresCase: true),
+                ]);
+    }
+
+    /// <summary>
+    /// A new account whose link cannot be written leaves one line for each of the first four tries, with its number
+    /// and the kind of the error, and the error of the fifth reaches the caller. No line holds the address or the
+    /// subject.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task CreateLinkedAsync_InsertAlwaysFails_WritesALineForEachTryThatIsMadeAgain()
+    {
+        using var logs = new EveryLogEntry();
+        var failing = new FailingInsertInterceptor(table: "account_login", failures: 5);
+        await using ResumeApiFactory factory = CreateFactory(logs: logs, failing: failing);
+
+        await Should.ThrowAsync<DbUpdateException>(
+                actual: () => CreateLinkedAsync(services: factory.Services, account: Linked(email: Email)));
+
+        LoggedEntry[] lines = BeatenLines(logs: logs);
+        string[] causes = [.. lines.Select(selector: line => line.Text.Split(separator: " | ")[1])];
+        causes.ShouldBe(expected: Enumerable.Range(start: 1, count: 4).Select(selector: attempt =>
+                $"The try {attempt} to change an account was not stored: InvalidOperationException"));
+        EveryLogEntry.ShouldHoldNone(
+                entries: lines,
+                secrets:
+                [
+                    new LoggedSecret(name: "the address", value: Email, ignoresCase: true),
+                    new LoggedSecret(name: "the subject", value: Subject),
+                ]);
+    }
+
+    /// <summary>
     /// A new address gives one account with the id, the address and the language of the call, a verified
     /// address, a security stamp and no password hash, one consent row per document with the version and the
     /// time of the call, and the link to the subject of the provider. No e-mail is queued and no mail stamp is
@@ -489,7 +551,16 @@ public sealed class AccountRestartStoreTests
         get { return TestContext.Current.CancellationToken; }
     }
 
-    private static ResumeApiFactory CreateFactory(WriteSeam? seam = null)
+    /// <summary>Gives the lines of the tries to change an account that were not stored.</summary>
+    private static LoggedEntry[] BeatenLines(EveryLogEntry logs)
+    {
+        return [.. logs.Entries.Where(predicate: entry => entry.EventId == DalLog.AccountWriteBeatenEventId)];
+    }
+
+    private static ResumeApiFactory CreateFactory(
+            WriteSeam? seam = null,
+            EveryLogEntry? logs = null,
+            FailingInsertInterceptor? failing = null)
     {
         var clock = new TestClock(now: _createdAt);
         WriteSeam held = seam ?? new WriteSeam();
@@ -497,6 +568,11 @@ public sealed class AccountRestartStoreTests
         {
             services.AddSingleton<TimeProvider>(implementationInstance: clock);
             held.AddTo(services: services);
+            failing?.AddTo(services: services);
+            if (logs is not null)
+            {
+                services.AddSingleton<ILoggerProvider>(implementationInstance: logs);
+            }
         });
     }
 

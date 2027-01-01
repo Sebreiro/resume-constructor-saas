@@ -237,3 +237,21 @@ the documents.
 - I-04: only a concurrency conflict and a taken key of the counter or of the change are tried again. The taken key of an
   item and a missing parent are thrown at the first try, and both are proved.
 - I-05: right for everything it names; I-02 above is what it leaves open.
+
+## Fixes
+
+- **W-01:** fixed in `1064848`, in the documents only, as decided: the limit bounds how many changes an account makes in a
+  time and not how much they store. The history of an account gets its bound in Phase 16. Record 0009 and the comments of
+  the code promised nothing else, so they stay.
+- **W-02:** fixed in `9f11d9d`: the walk of `WrongUserTests` calls each row that names an item once more, with the ids of
+  items that their own user deleted.
+- **I-01:** fixed in `f85d644`: the message names the enum and not the text. The leak was real, in the entry of the
+  framework at `Debug`, and the test found it before the fix.
+- **I-02:** fixed in `7284e50`, on both sides with the same rows.
+- **I-03:** fixed in `a7bad03`: the events 2003 (cannot be opened), 2004 (lacks a migration) and 2005 (a try to change an
+  account that was not stored), and the document of DAL.
+- **I-04:** fixed in `2e8920f`: the ids of each row are compared with the request schema of the published document.
+- **I-05:** fixed in `fd1fea1`: `PostContact_FullLibrary_Answers409LibraryFull`.
+- **I-06:** left: the server needs no change. It is a note for the plans of the web app.
+- **I-07:** left: decided in `04-CONTEXT.md`. The change log holds the state, and Phase 16 brings it back.
+- **I-08:** left to the plan of the documents.

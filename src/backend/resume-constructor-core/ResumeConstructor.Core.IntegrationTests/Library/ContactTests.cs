@@ -284,6 +284,36 @@ public sealed class ContactTests
     }
 
     /// <summary>
+    /// A library of 2,000 items takes no more, also when the list of the contacts is empty: the answer is 409 with the
+    /// code <c>LibraryFull</c>, and nothing is stored.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostContact_FullLibrary_Answers409LibraryFull()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = factory.CreateClient();
+        Guid libraryId = await LibraryCalls.SignInNewAsync(factory: factory, client: client, email: Email);
+        ItemSeed[][] jobs =
+        [
+            .. LibraryFiller.NewSeeds(count: LibraryLimits.MaxItemsInLibrary).Chunk(size: LibraryLimits.MaxItemsInList),
+        ];
+        await LibraryFiller.ChangeAsync(
+                factory: factory,
+                accountId: libraryId,
+                action: ChangeAction.JobAdded,
+                change: library => jobs.Select(selector: job => AddFullJob(library: library, seeds: job))
+                        .ToArray()[^1]);
+        IReadOnlyList<string> before = await StoredLibraryRows.ReadAsync(factory: factory, accountId: libraryId);
+
+        LibraryAnswer answer = await PostAsync(client: client, body: PhoneOf(libraryId: libraryId));
+
+        answer.ShouldRefuse(statusCode: HttpStatusCode.Conflict, code: "LibraryFull");
+        StoredLibraryRows.CountOf(rows: before, table: "library_item").ShouldBe(expected: 2000);
+        (await StoredLibraryRows.ReadAsync(factory: factory, accountId: libraryId)).ShouldBe(expected: before);
+    }
+
+    /// <summary>
     /// An edit with the version the user saw replaces every value, answers the next version and keeps the id and the
     /// place. A label goes when the type has none.
     /// </summary>
@@ -562,6 +592,17 @@ public sealed class ContactTests
     private static Task<IReadOnlyList<string>> ReadRowsAsync(ResumeApiFactory factory, LibraryFiller.Filled filled)
     {
         return StoredLibraryRows.ReadAsync(factory: factory, accountId: filled.LibraryId);
+    }
+
+    /// <summary>Adds a job with a role for every seed after the first one, and gives the result of the last.</summary>
+    private static LibraryChangeResult AddFullJob(UserLibrary library, ItemSeed[] seeds)
+    {
+        RoleValues role = RoleValues.Check(title: "Lead", start: "2020", end: null, location: null)
+                .Values.ShouldNotBeNull();
+        LibraryFiller.AddJob(library: library, job: seeds[0], role: seeds[1], company: "Full Ltd");
+        return seeds.Skip(count: 2)
+                .Select(selector: seed => library.AddRole(jobId: seeds[0].Id, seed: seed, values: role))
+                .ToArray()[^1];
     }
 
     private static JsonObject PhoneOf(Guid libraryId)

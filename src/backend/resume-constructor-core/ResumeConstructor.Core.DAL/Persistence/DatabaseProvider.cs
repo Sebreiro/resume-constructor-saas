@@ -1,3 +1,5 @@
+using System;
+using System.Globalization;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
@@ -51,6 +53,22 @@ internal static class DatabaseProvider
     internal static bool IsNamedRowMissing(DbUpdateException error)
     {
         return error.InnerException is SqliteException { SqliteExtendedErrorCode: ForeignKeyConstraint };
+    }
+
+    /// <summary>
+    /// Names why the database did not store a save, for a log line: the extended result code of the engine, or the type
+    /// of the error when the engine gave none. The name holds nothing of the rows.
+    /// </summary>
+    /// <param name="error">The error of the save.</param>
+    /// <returns>The name.</returns>
+    internal static string CauseOf(DbUpdateException error)
+    {
+        Exception cause = error.InnerException ?? error;
+        return cause is SqliteException engine
+                ? string.Create(
+                        provider: CultureInfo.InvariantCulture,
+                        handler: $"{nameof(SqliteException)} {engine.SqliteExtendedErrorCode}")
+                : cause.GetType().Name;
     }
 
     /// <summary>The extended result code SQLITE_CONSTRAINT_FOREIGNKEY of the engine.</summary>

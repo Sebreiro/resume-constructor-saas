@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using ResumeConstructor.Core.API.Abstractions;
+using ResumeConstructor.Core.API.Abstractions.Library;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using ResumeConstructor.Core.IntegrationTests.Protection;
 using Shouldly;
@@ -22,8 +23,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Library;
 /// Proofs that nothing a user wrote into a library reaches a log, on a host that writes every level of every category.
 /// A flow calls every route that changes the library, with refused requests and a stored one. Every text of every
 /// body, and every text of the library as it is read, is then looked for in every entry. Two things are not looked
-/// for: the type of a contact, which is a word of the contract, and the dates of a role, whose few digits stand in
-/// ids and times by chance. A new kind of item gets its steps in the flow; without them a test fails.
+/// for: a type of a contact that the contract names, which is a word of the contract, and the dates of a role, whose
+/// few digits stand in ids and times by chance. A new kind of item gets its steps in the flow; without them a test
+/// fails.
 /// </summary>
 public sealed class LibrarySecretLogTests
 {
@@ -182,8 +184,11 @@ public sealed class LibrarySecretLogTests
         "Logging:LogLevel:Microsoft.AspNetCore.Routing",
     ];
 
-    /// <summary>The members of a body whose text is not looked for, for the reasons the class names.</summary>
-    private static readonly string[] _openMembers = ["type", "start", "end"];
+    /// <summary>The members of a body whose text is not looked for, for the reason the class names.</summary>
+    private static readonly string[] _openMembers = ["start", "end"];
+
+    /// <summary>The types of a contact that the contract names.</summary>
+    private static readonly string[] _contactTypes = Enum.GetNames<ContactType>();
 
     private static Task<LibraryFiller.Filled> SignInAsync(WebApplicationFactory<Program> factory, HttpClient client)
     {
@@ -277,13 +282,18 @@ public sealed class LibrarySecretLogTests
         return secrets;
     }
 
+    private static bool IsOpen(string member, JsonNode? value)
+    {
+        return _openMembers.Contains(value: member, comparer: StringComparer.Ordinal)
+                || (string.Equals(a: member, b: "type", comparisonType: StringComparison.Ordinal)
+                        && _contactTypes.Contains(value: value?.ToString(), comparer: StringComparer.Ordinal));
+    }
+
     private static IEnumerable<LoggedSecret> TextsOf(JsonNode? node, string member)
     {
         return node switch
         {
-            JsonObject body => body.Where(predicate: pair => !_openMembers.Contains(
-                    value: pair.Key,
-                    comparer: StringComparer.Ordinal))
+            JsonObject body => body.Where(predicate: pair => !IsOpen(member: pair.Key, value: pair.Value))
                     .SelectMany(selector: pair => TextsOf(node: pair.Value, member: pair.Key)),
             JsonArray list => list.SelectMany(selector: element => TextsOf(node: element, member: member)),
             JsonValue value when value.GetValueKind() is JsonValueKind.String => SecretOf(
@@ -402,6 +412,10 @@ public sealed class LibrarySecretLogTests
                                 libraryId: filled.LibraryId,
                                 type: "Email",
                                 value: "numbat at example.test"),
+                        LibraryCalls.AddContactBody(
+                                libraryId: filled.LibraryId,
+                                type: "Type Potoroo",
+                                value: "+34 600 987 124"),
                         Unbound(text: "Contact Bandicoot"),
                     ]),
             Step.At(
@@ -419,6 +433,7 @@ public sealed class LibrarySecretLogTests
                                 type: "Email",
                                 value: "zelda.numbat@example.test"),
                         LibraryCalls.EditContactBody(version: 1, type: "Website", value: "ftp://dingo.example.test"),
+                        LibraryCalls.EditContactBody(version: 1, type: "Type Pademelon", value: "+34 600 987 125"),
                         Unbound(text: "Contact Bilby"),
                     ]),
         ];

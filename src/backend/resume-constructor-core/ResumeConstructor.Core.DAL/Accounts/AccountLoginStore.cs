@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging;
 using ResumeConstructor.Core.DAL.Abstractions.Account;
 using ResumeConstructor.Core.DAL.Persistence;
 
@@ -20,18 +21,24 @@ namespace ResumeConstructor.Core.DAL.Accounts;
 /// account at the same moment never both pass on what they read before. Each try compares the security stamp of
 /// the caller with the one that was read, after the change was judged and right before the write. A password
 /// reset that commits in between changes the version of the row, so the write is refused and the next try finds
-/// the caller outdated: no session a reset ended can change a way in. The class writes no log entry, so no
-/// subject, no stamp and no password can reach a log through it.
+/// the caller outdated: no session a reset ended can change a way in. The class writes one log line for a try that
+/// was not stored, with the number of the try and the kind of the error, so no subject, no stamp and no password
+/// can reach a log through it.
 /// </summary>
 internal sealed class AccountLoginStore : IAccountLoginStore
 {
     /// <summary>Initializes a new instance of the <see cref="AccountLoginStore"/> class.</summary>
     /// <param name="context">The EF Core context of the request, shared with the user manager's store.</param>
     /// <param name="userManager">Identity's user manager for an account.</param>
-    public AccountLoginStore(ResumeDbContext context, UserManager<Account> userManager)
+    /// <param name="logger">Takes the line of a try that was not stored.</param>
+    public AccountLoginStore(
+            ResumeDbContext context,
+            UserManager<Account> userManager,
+            ILogger<AccountLoginStore> logger)
     {
         _context = context;
         _userManager = userManager;
+        _logger = logger;
     }
 
     /// <inheritdoc />
@@ -186,6 +193,7 @@ internal sealed class AccountLoginStore : IAccountLoginStore
 
     private readonly ResumeDbContext _context;
     private readonly UserManager<Account> _userManager;
+    private readonly ILogger<AccountLoginStore> _logger;
 
     private static LoginChangeResultDto Answer(LoginChangeOutcome outcome)
     {
@@ -214,10 +222,13 @@ internal sealed class AccountLoginStore : IAccountLoginStore
                 comparisonType: StringComparison.Ordinal));
     }
 
-    private static InvalidOperationException Refused(string action, IdentityResult result)
+    private static InvalidOperationException Refused(
+            string action,
+            IdentityResult result,
+            DbUpdateException? cause = null)
     {
         string codes = string.Join(separator: ", ", values: result.Errors.Select(selector: error => error.Code));
-        return new InvalidOperationException(message: $"Identity did not {action}: {codes}.");
+        return new InvalidOperationException(message: $"Identity did not {action}: {codes}.", innerException: cause);
     }
 
     /// <summary>
@@ -381,8 +392,10 @@ internal sealed class AccountLoginStore : IAccountLoginStore
     /// account first, so what the try judges is the version of the account row that its write is stored on. A
     /// try that another request beat is made again: the user manager found the account row changed, or the
     /// database refused a row because of what another request stored in between. A try that stores nothing
-    /// leaves nothing in the context of the request. The answer of a change that was made holds the security
-    /// stamp the account has after it.
+    /// leaves nothing in the context of the request. Each try that was beaten writes one log line with its cause. The
+    /// error of a last try that the database refused is thrown on; when another request beat the last try, the
+    /// exception holds the last error of the database, if there was one. The answer of a change that was made holds
+    /// the security stamp the account has after it.
     /// </summary>
     private async Task<LoginChangeResultDto> ChangeAsync(
             Guid accountId,
@@ -391,6 +404,7 @@ internal sealed class AccountLoginStore : IAccountLoginStore
             CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        DbUpdateException? refusal = null;
         for (int tries = 1; tries <= StoreAttempts; tries++)
         {
             Account? account = await FindAsync(accountId: accountId);
@@ -400,13 +414,16 @@ internal sealed class AccountLoginStore : IAccountLoginStore
             }
 
             LoginChangeOutcome? outcome = null;
+            string cause = nameof(IdentityErrorDescriber.ConcurrencyFailure);
             try
             {
                 outcome = await attempt(account);
             }
-            catch (DbUpdateException) when (tries < StoreAttempts)
+            catch (DbUpdateException error) when (tries < StoreAttempts)
             {
                 outcome = null;
+                refusal = error;
+                cause = DatabaseProvider.CauseOf(error: error);
             }
             finally
             {
@@ -425,9 +442,11 @@ internal sealed class AccountLoginStore : IAccountLoginStore
             {
                 return Answer(outcome: outcome.Value);
             }
+
+            DalLog.AccountWriteBeaten(logger: _logger, attempt: tries, cause: cause);
         }
 
         var beaten = IdentityResult.Failed(errors: _userManager.ErrorDescriber.ConcurrencyFailure());
-        throw Refused(action: action, result: beaten);
+        throw Refused(action: action, result: beaten, cause: refusal);
     }
 }

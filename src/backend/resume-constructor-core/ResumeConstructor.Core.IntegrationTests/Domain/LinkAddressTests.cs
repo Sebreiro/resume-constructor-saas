@@ -35,8 +35,8 @@ public sealed class LinkAddressTests
     /// <summary>
     /// Every other address is refused: another scheme in any letter case or with a sign hidden in it, no host, no
     /// scheme, a user name, white space, a control character, a backslash, a mailbox that is none, and a mail link that
-    /// could reach a second person: an encoded sign in the address, and every part after the <c>?</c> other than the
-    /// subject and the body. The web app has the same rows.
+    /// could reach a second person: an encoded sign, a comma or a semicolon in the address, and every part after the
+    /// <c>?</c> other than the subject and the body. The web app has the same rows.
     /// </summary>
     /// <param name="value">The address.</param>
     [Theory]
@@ -81,6 +81,8 @@ public sealed class LinkAddressTests
     [InlineData("mailto:ada@example.test?subject=a b")]
     [InlineData("mailto:one%40example.test,two@example.test")]
     [InlineData("mailto:a%2Cb@example.test")]
+    [InlineData("mailto:a,b@example.test")]
+    [InlineData("mailto:a;b@example.test")]
     [InlineData("mailto:a@example.test?bcc=b@example.test")]
     [InlineData("mailto:a@example.test?cc=b@example.test")]
     [InlineData("mailto:a@example.test?to=b@example.test")]

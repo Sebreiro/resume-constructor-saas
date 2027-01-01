@@ -4,6 +4,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
@@ -154,7 +155,9 @@ public sealed class WrongUserTests
 
     /// <summary>
     /// Every row names exactly the ids that its call carries, in the address and in the body, or the reason why there
-    /// is none. An id that a call carries and its row does not name would never be taken from the other user.
+    /// is none. An id that a call carries and its row does not name would never be taken from the other user, and
+    /// neither would one that the contract takes in the body and the call leaves out. So every id of the request schema
+    /// in the published document, also an optional one, has to be in the body of the row, as one of the named ids.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -163,6 +166,8 @@ public sealed class WrongUserTests
         IReadOnlyDictionary<string, Guid> ids = RouteSamples.IdsOf(filled: new LibraryFiller.Filled(
                 libraryId: Guid.NewGuid(),
                 ids: [.. Enumerable.Range(start: 0, count: 9).Select(selector: _ => Guid.NewGuid())]));
+        await using var factory = new ResumeApiFactory();
+        JsonObject document = await ContractIds.ReadDocumentAsync(factory: factory);
 
         foreach (RouteSample sample in RouteSamples.All)
         {
@@ -181,7 +186,54 @@ public sealed class WrongUserTests
             string.IsNullOrWhiteSpace(value: sample.ReasonWithoutIds).ShouldBe(
                     expected: sample.Ids.Count > 0,
                     customMessage: sample.ToString());
+            ContractIds.Find(
+                    document: document,
+                    operation: sample.FindIn(document: document),
+                    body: body.Length == 0 ? null : JsonNode.Parse(json: body))
+                    .Where(predicate: id => !ids.Values.Any(predicate: named => Holds(text: id.Text, id: named)))
+                    .Select(selector: id => id.Place)
+                    .ShouldBeEmpty(customMessage: $"The body of {sample} lacks an id that the contract takes.");
         }
+    }
+
+    /// <summary>
+    /// The ids that a contract takes are found at every depth, here on a document of the test: a member, an optional
+    /// object behind a reference, and the objects of a list. A body that lacks one gives its place without a text.
+    /// </summary>
+    [Fact]
+    public void ContractIds_MemberListAndNestedObject_AreAllFound()
+    {
+        JsonObject document = JsonNode.Parse(json: """
+                {
+                  "components": {"schemas": {
+                    "Target": {"type": "object", "properties": {"jobId": {"type": "string", "format": "uuid"}}},
+                    "Move": {"type": "object", "properties": {
+                      "title": {"type": "string"},
+                      "roleId": {"type": "string", "format": "uuid"},
+                      "target": {"oneOf": [{"type": "null"}, {"$ref": "#/components/schemas/Target"}]},
+                      "parts": {"type": "array", "items": {"$ref": "#/components/schemas/Target"}}
+                    }}
+                  }},
+                  "operation": {"requestBody": {"content": {"application/json": {
+                    "schema": {"$ref": "#/components/schemas/Move"}
+                  }}}}
+                }
+                """).ShouldNotBeNull().AsObject();
+        JsonObject operation = document["operation"].ShouldNotBeNull().AsObject();
+
+        ContractIds.Find(
+                document: document,
+                operation: operation,
+                body: JsonNode.Parse(json: """{"roleId":"r","target":{"jobId":"t"},"parts":[{"jobId":"p"},{}]}"""))
+                .ShouldBe(expected:
+                [
+                    ("body.roleId", "r"),
+                    ("body.target.jobId", "t"),
+                    ("body.parts[].jobId", "p"),
+                    ("body.parts[].jobId", null),
+                ]);
+        ContractIds.Find(document: document, operation: operation, body: new JsonObject())
+                .ShouldBe(expected: [("body.roleId", null), ("body.target.jobId", null), ("body.parts[].jobId", null)]);
     }
 
     /// <summary>
@@ -210,7 +262,8 @@ public sealed class WrongUserTests
     /// A call that carries the named ids of another user, and everything else of the caller, answers 404 with the code
     /// <c>NotFound</c>. A caller can see no difference to the answer for ids that nobody has, in the status, the
     /// headers or the body, apart from the trace id of the request. No row of either user changes, their revisions and
-    /// changes included. Both libraries hold the same versions, so no version can be what the call is refused for.
+    /// changes included. Both libraries hold the same versions, so no version can be what the call is refused for. An
+    /// item of the caller that was deleted is answered in the same way.
     /// </summary>
     /// <param name="route">The name of the route.</param>
     /// <param name="names">The names of the ids that are taken from the other user.</param>
@@ -244,6 +297,13 @@ public sealed class WrongUserTests
         ofAnotherUser.WithoutTheTraceId().ShouldBe(expected: ofNobody.WithoutTheTraceId());
         StoredLibraryRows.CountOf(rows: before, table: "library_item").ShouldBe(expected: 18);
         (await ReadRowsOfBothAsync(factory: factory, first: foreign, second: own)).ShouldBe(expected: before);
+        await ShouldAnswerDeletedItemsAsync(
+                factory: factory,
+                caller: caller,
+                sample: sample,
+                own: own,
+                names: names,
+                expected: ofNobody);
     }
 
     /// <summary>
@@ -326,6 +386,10 @@ public sealed class WrongUserTests
             "Each route named here asks for no session. Give it RequireAuthorization(), or add it with its reason to "
                     + "the list of public routes in WrongUserTests.";
 
+    private const string HowToDeleteAnItem =
+            "Each name here is an item that a row of RouteSamples names. Add the address under which a user deletes it "
+                    + "to the list of deletions in WrongUserTests.";
+
     /// <summary>The routes under <c>/api/</c> that ask for no session, each with the reason.</summary>
     private static readonly Dictionary<string, string> _publicRoutes = new(comparer: StringComparer.Ordinal)
     {
@@ -358,6 +422,22 @@ public sealed class WrongUserTests
     };
 
     /// <summary>
+    /// The address under which a user deletes each item that a row can name. A parent stands before the items under it,
+    /// so no deletion is refused for the last role of a job.
+    /// </summary>
+    private static readonly (string Name, string List)[] _deletions =
+    [
+        (RouteSamples.JobId, ApiRoutes.LibraryJobs),
+        (RouteSamples.SecondJobId, ApiRoutes.LibraryJobs),
+        (RouteSamples.RoleId, LibraryCalls.Roles),
+        (RouteSamples.SecondRoleId, LibraryCalls.Roles),
+        (RouteSamples.BulletId, LibraryCalls.Bullets),
+        (RouteSamples.SecondBulletId, LibraryCalls.Bullets),
+        (RouteSamples.ContactId, ApiRoutes.LibraryContacts),
+        (RouteSamples.SecondContactId, ApiRoutes.LibraryContacts),
+    ];
+
+    /// <summary>
     /// The answers that show that a call without an id reached the work of its route: it was done, or the account of
     /// the caller is in no state for it.
     /// </summary>
@@ -367,6 +447,66 @@ public sealed class WrongUserTests
         HttpStatusCode.NoContent,
         HttpStatusCode.Conflict,
     ];
+
+    /// <summary>
+    /// Deletes the named items as their own user and makes the call with their ids: the answer is the one for ids that
+    /// nobody has, and the call stores nothing. The id of the library names no item and cannot be deleted.
+    /// </summary>
+    private static async Task ShouldAnswerDeletedItemsAsync(
+            ResumeApiFactory factory,
+            HttpClient caller,
+            RouteSample sample,
+            IReadOnlyDictionary<string, Guid> own,
+            string names,
+            LibraryAnswer expected)
+    {
+        Guid libraryId = own[RouteSamples.LibraryId];
+        string[] items = [.. names.Split(separator: NameSeparator).Where(predicate: name => own[name] != libraryId)];
+        if (items.Length == 0)
+        {
+            return;
+        }
+
+        await DeleteAsync(client: caller, own: own, items: items);
+        IReadOnlyList<string> before = await StoredLibraryRows.ReadAsync(factory: factory, accountId: libraryId);
+
+        LibraryAnswer ofDeletedItems = await sample.SendAsync(client: caller, ids: own);
+
+        ofDeletedItems.ShouldRefuse(statusCode: HttpStatusCode.NotFound, code: "NotFound");
+        ofDeletedItems.WithoutTheTraceId().ShouldBe(expected: expected.WithoutTheTraceId());
+        (await StoredLibraryRows.ReadAsync(factory: factory, accountId: libraryId)).ShouldBe(expected: before);
+    }
+
+    /// <summary>
+    /// Deletes items through their routes. An item can be gone already, with the one it stands under. At the end the
+    /// library of the user shows none of them.
+    /// </summary>
+    private static async Task DeleteAsync(
+            HttpClient client,
+            IReadOnlyDictionary<string, Guid> own,
+            string[] items)
+    {
+        items.Except(second: _deletions.Select(selector: item => item.Name), comparer: StringComparer.Ordinal)
+                .ShouldBeEmpty(customMessage: HowToDeleteAnItem);
+        foreach ((string name, string list) in _deletions)
+        {
+            if (!items.Contains(value: name, comparer: StringComparer.Ordinal))
+            {
+                continue;
+            }
+
+            LibraryAnswer deleted = await LibraryCalls.DeleteAsync(
+                    client: client,
+                    list: list,
+                    id: own[name],
+                    version: 1);
+            deleted.StatusCode.ShouldBeOneOf(expected: [HttpStatusCode.NoContent, HttpStatusCode.NotFound]);
+        }
+
+        LibraryAnswer library = await LibraryCalls.GetLibraryAsync(client: client);
+        library.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+        items.Where(predicate: name => Holds(text: library.Text, id: own[name])).ShouldBeEmpty();
+    }
 
     private static IEnumerable<string> NamesToTakeFromAnother(RouteSample sample)
     {
@@ -428,9 +568,9 @@ public sealed class WrongUserTests
         return replaced;
     }
 
-    private static bool Holds(string text, Guid id)
+    private static bool Holds(string? text, Guid id)
     {
-        return text.Contains(value: id.ToString(), comparisonType: StringComparison.OrdinalIgnoreCase);
+        return text?.Contains(value: id.ToString(), comparisonType: StringComparison.OrdinalIgnoreCase) is true;
     }
 
     private static async Task<IReadOnlyList<string>> ReadRowsOfBothAsync(

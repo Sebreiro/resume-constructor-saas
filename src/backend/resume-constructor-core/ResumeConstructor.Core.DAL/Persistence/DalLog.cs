@@ -15,6 +15,15 @@ internal static partial class DalLog
     /// <summary>The event id of the error line of a database that fails when it is asked whether it is ready.</summary>
     internal const int DatabaseUnreadableEventId = 2002;
 
+    /// <summary>The event id of the error line of a database that is not ready because it cannot be opened.</summary>
+    internal const int DatabaseUnopenedEventId = 2003;
+
+    /// <summary>The event id of the error line of a database that is not ready because it lacks a migration.</summary>
+    internal const int MigrationMissingEventId = 2004;
+
+    /// <summary>The event id of the line that tells of a try to change an account that was not stored.</summary>
+    internal const int AccountWriteBeatenEventId = 2005;
+
     /// <summary>
     /// Logs that the database file cannot be made or opened, with its full path. The path goes to the log only,
     /// for the operator; no HTTP response holds it.
@@ -51,4 +60,36 @@ internal static partial class DalLog
             Level = LogLevel.Error,
             Message = "The database failed when it was asked whether it is ready")]
     internal static partial void DatabaseUnreadable(ILogger logger, Exception exception);
+
+    /// <summary>
+    /// Logs that the database is not ready because it cannot be opened, also when its file is missing. The database
+    /// library answers that question without an error, so the line has none.
+    /// </summary>
+    /// <param name="logger">The logger to write to.</param>
+    [LoggerMessage(
+            EventId = DatabaseUnopenedEventId,
+            Level = LogLevel.Error,
+            Message = "The database cannot be opened, so it is not ready")]
+    internal static partial void DatabaseUnopened(ILogger logger);
+
+    /// <summary>Logs that the database is not ready because a committed migration is not applied.</summary>
+    /// <param name="logger">The logger to write to.</param>
+    [LoggerMessage(
+            EventId = MigrationMissingEventId,
+            Level = LogLevel.Error,
+            Message = "The database lacks a migration, so it is not ready")]
+    internal static partial void MigrationMissing(ILogger logger);
+
+    /// <summary>
+    /// Logs that a try to change an account was not stored, because another request came in between or because the
+    /// database refused it. The line names no account and no value, and it holds no exception.
+    /// </summary>
+    /// <param name="logger">The logger to write to.</param>
+    /// <param name="attempt">The number of the try.</param>
+    /// <param name="cause">The kind of the error: a code of Identity or what the provider names.</param>
+    [LoggerMessage(
+            EventId = AccountWriteBeatenEventId,
+            Level = LogLevel.Information,
+            Message = "The try {Attempt} to change an account was not stored: {Cause}")]
+    internal static partial void AccountWriteBeaten(ILogger logger, int attempt, string cause);
 }
