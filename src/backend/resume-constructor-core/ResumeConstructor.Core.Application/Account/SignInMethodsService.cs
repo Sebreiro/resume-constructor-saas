@@ -18,6 +18,12 @@ namespace ResumeConstructor.Core.Application.Account;
 /// only to an account that has none.
 /// </para>
 /// <para>
+/// To remove a password it leaves an account without a password as it is, and it refuses to remove the
+/// password of an account that has no Google link, because no change may leave an account without a way in.
+/// The rule is checked twice: here, on the ways in that were read, and in the port, on the stored row at the
+/// moment of the change, so two changes at the same moment cannot remove both ways in.
+/// </para>
+/// <para>
 /// The use cases sign nobody in, send no e-mail and write no log line, so no id and no password reach a log.
 /// </para>
 /// </summary>
@@ -78,6 +84,31 @@ internal sealed class SignInMethodsService : ISignInMethodsService
         return ResultOf(change: change);
     }
 
+    /// <inheritdoc />
+    public async Task<WayInChangeResultDto> RemovePasswordAsync(Guid accountId, CancellationToken cancellationToken)
+    {
+        SignInMethodsDto? methods = await ReadAsync(accountId: accountId, cancellationToken: cancellationToken);
+        if (methods is null)
+        {
+            return Ended(outcome: WayInChangeOutcome.AccountMissing);
+        }
+
+        if (!methods.HasPassword)
+        {
+            return Ended(outcome: WayInChangeOutcome.NothingToRemove);
+        }
+
+        if (!methods.HasLogin)
+        {
+            return Ended(outcome: WayInChangeOutcome.LastWayIn);
+        }
+
+        LoginChangeResultDto change = await _loginStore.RemovePasswordAsync(
+                accountId: accountId,
+                cancellationToken: cancellationToken);
+        return ResultOf(change: change);
+    }
+
     private readonly IAccountLoginStore _loginStore;
     private readonly AccountOptions _accountOptions;
 
@@ -101,6 +132,8 @@ internal sealed class SignInMethodsService : ISignInMethodsService
         return outcome switch
         {
             LoginChangeOutcome.PasswordAlreadySet => WayInChangeOutcome.PasswordAlreadySet,
+            LoginChangeOutcome.PasswordNotSet => WayInChangeOutcome.NothingToRemove,
+            LoginChangeOutcome.WouldLeaveNoWayIn => WayInChangeOutcome.LastWayIn,
             _ => WayInChangeOutcome.AccountMissing,
         };
     }
