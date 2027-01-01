@@ -323,7 +323,7 @@ Plans:
   4. User removes one way in while the other stays, and cannot remove the last one.
   5. A Google sign-in that carries the e-mail address of an existing account opens that account only when the
      written linking rule allows it, and never when the address of that account is not verified.
-**Plans**: 12/25 plans executed
+**Plans**: 15/25 plans executed
 
 Plans:
 **Wave 1**
@@ -345,9 +345,9 @@ Plans:
 - [x] 03-21-PLAN.md — The stand-in's switches, the client's refusals and key rollover (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
-- [ ] 03-11-PLAN.md — The callback and the linking rule (wave 4)
-- [ ] 03-12-PLAN.md — "Continue with Google" on the sign-in and sign-up pages (wave 4)
-- [ ] 03-25-PLAN.md — The owner's real Google values: user secrets, the root README, tests that read no machine setting (wave 4)
+- [x] 03-11-PLAN.md — The callback and the linking rule (wave 4)
+- [x] 03-12-PLAN.md — "Continue with Google" on the sign-in and sign-up pages (wave 4)
+- [x] 03-25-PLAN.md — The owner's real Google values: user secrets, the root README, tests that read no machine setting (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
 - [ ] 03-13-PLAN.md — The Google sign-up routes and the replacement of an unverified account (wave 5)
@@ -997,7 +997,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 |-------|----------------|--------|-----------|
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
 | 2. Accounts | 35/35 | Complete    | 2026-12-31 |
-| 3. Google sign-in | 12/25 | In Progress | - |
+| 3. Google sign-in | 15/25 | In Progress | - |
 | 4. Library core | 0/TBD | Not started | - |
 | 5. Library sections | 0/TBD | Not started | - |
 | 6. Resume selection | 0/TBD | Not started | - |
