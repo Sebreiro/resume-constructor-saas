@@ -20,13 +20,29 @@ export interface RoleItemProps extends ListedItemProps {
 }
 
 /**
- * Gives the question before the delete of a role, which says how many bullets go with it, when it has one.
+ * The question before the delete of a role, which says how many bullets go with it, when it has one.
  */
-const useRoleQuestion = ({ title: name, bullets: { length: count } }: RoleResponseDto): string => {
+const RoleQuestion = ({ page, role, isOnlyRole }: Omit<RoleItemProps, "moves">) => {
   const { t } = useTranslation("library");
-  return count === 0
-    ? t("delete.role", { name })
-    : t("delete.roleWithBullets", { name, bullets: t("count.bullets", { count }) });
+  const deleteRole = useDeleteRole();
+  const { id, version, title: name, bullets } = role;
+  const { length: count } = bullets;
+
+  return (
+    <DeleteQuestion
+      page={page}
+      part={{ spot: "delete", kind: "role", id }}
+      version={version}
+      remove={(shownVersion) => deleteRole({ roleId: id, params: { version: shownVersion } })}
+      question={
+        count === 0
+          ? t("delete.role", { name })
+          : t("delete.roleWithBullets", { name, bullets: t("count.bullets", { count }) })
+      }
+      confirm={t("delete.confirmRole")}
+      isOnlyRole={isOnlyRole}
+    />
+  );
 };
 
 /**
@@ -37,36 +53,18 @@ const useRoleQuestion = ({ title: name, bullets: { length: count } }: RoleRespon
  * @param props - The page, the role, its moves and whether it is the only one.
  * @returns The group.
  */
-export const RoleItem = ({ page, role, isOnlyRole, moves }: RoleItemProps) => {
-  const { t } = useTranslation("library");
-  const deleteRole = useDeleteRole();
-  const question = useRoleQuestion(role);
-  const { id, title, version } = role;
-  const item = { kind: "role", id } as const;
-
-  return (
-    <div className={styles["section"]} role="group" aria-label={title}>
-      <HeadedItem
-        page={page}
-        item={item}
-        level={4}
-        name={title}
-        details={<RoleDetails role={role} />}
-        moves={moves}
-        canDelete={!isOnlyRole}
-        question={
-          <DeleteQuestion
-            page={page}
-            part={{ ...item, spot: "delete" }}
-            version={version}
-            question={question}
-            confirm={t("delete.confirmRole")}
-            isOnlyRole={isOnlyRole}
-            remove={(shownVersion) => deleteRole({ roleId: id, params: { version: shownVersion } })}
-          />
-        }
-      />
-      <BulletsList page={page} role={role} />
-    </div>
-  );
-};
+export const RoleItem = ({ page, role, isOnlyRole, moves }: RoleItemProps) => (
+  <div className={styles["section"]} role="group" aria-label={role.title}>
+    <HeadedItem
+      page={page}
+      item={{ kind: "role", id: role.id }}
+      level={4}
+      name={role.title}
+      details={<RoleDetails role={role} />}
+      moves={moves}
+      canDelete={!isOnlyRole}
+      question={<RoleQuestion page={page} role={role} isOnlyRole={isOnlyRole} />}
+    />
+    <BulletsList page={page} role={role} />
+  </div>
+);

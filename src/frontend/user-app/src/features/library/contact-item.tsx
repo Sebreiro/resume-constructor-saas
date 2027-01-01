@@ -66,6 +66,25 @@ const ContactText = ({ contact }: ContactTextProps) => {
 };
 
 /**
+ * The question before the delete of a contact.
+ */
+const ContactQuestion = ({ page, contact: { id, version } }: Pick<ContactItemProps, "page" | "contact">) => {
+  const { t } = useTranslation("library");
+  const deleteContact = useDeleteContact();
+
+  return (
+    <DeleteQuestion
+      page={page}
+      part={{ spot: "delete", kind: "contact", id }}
+      version={version}
+      remove={(shownVersion) => deleteContact({ contactId: id, params: { version: shownVersion } })}
+      question={t("delete.contact")}
+      confirm={t("delete.confirmContact")}
+    />
+  );
+};
+
+/**
  * The form of a contact, a new one or a stored one: the kind, the label for the kind "Other", and the address or the
  * number. After an add focus goes back to the add button, because the next step is often another contact.
  *
@@ -112,8 +131,6 @@ export const ContactForm = ({ page, part }: OpenItemProps) => {
  * @returns The list item.
  */
 export const ContactItem = ({ page, contact, moves }: ContactItemProps) => {
-  const { t } = useTranslation("library");
-  const deleteContact = useDeleteContact();
   const nameId = useId();
   const item = { kind: "contact", id: contact.id } as const;
 
@@ -130,16 +147,7 @@ export const ContactItem = ({ page, contact, moves }: ContactItemProps) => {
             <ContactText contact={contact} />
           </div>
         }
-        question={
-          <DeleteQuestion
-            page={page}
-            part={{ ...item, spot: "delete" }}
-            version={contact.version}
-            question={t("delete.contact")}
-            confirm={t("delete.confirmContact")}
-            remove={(version) => deleteContact({ contactId: contact.id, params: { version } })}
-          />
-        }
+        question={<ContactQuestion page={page} contact={contact} />}
       />
     </li>
   );

@@ -101,9 +101,9 @@ export const ProfileForm = ({ page, part }: OpenItemProps) => {
     savedText: (profile) => <ProfileValues profile={profile} />,
     check: checkProfile,
     errorText: (field, error) => fieldErrorText(field, error),
+    savedPlace: () => editProfile,
     add: (values) => saveProfile({ data: { libraryId, ...toProfileRequest(values) } }),
     edit: (values, { version }) => saveProfile({ data: { libraryId, ...toProfileRequest(values), version } }),
-    savedPlace: () => editProfile,
   });
 
   return (

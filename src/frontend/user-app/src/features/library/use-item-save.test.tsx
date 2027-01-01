@@ -188,7 +188,7 @@ const TestItem = ({ page: libraryPage, part, name }: TestFormProps & { readonly 
  * A page with a list of contacts and a job, and a button for each form of the test.
  */
 const TestParts = ({ library }: { readonly library: LibraryResponseDto }) => {
-  const { text, announce } = useAnnouncement();
+  const { announceRef, announce } = useAnnouncement();
   const libraryPage = useLibraryPage(library, { announce, onSavedNotRead: vi.fn() });
   const { focus, library: shown } = libraryPage;
   const headingOf = (place: Omit<LibraryPlace, "spot">) => ({
@@ -204,7 +204,7 @@ const TestParts = ({ library }: { readonly library: LibraryResponseDto }) => {
 
   return (
     <>
-      <AnnouncementRegion text={text} />
+      <AnnouncementRegion announceRef={announceRef} />
       <h2 {...headingOf({ kind: "contact" })}>Contacts</h2>
       <ul style={{ overflowWrap: "anywhere" }}>
         {shown.contacts.map(({ id, value }) => (

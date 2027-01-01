@@ -272,12 +272,12 @@ const useLibraryLoad = (): LibraryLoadState => {
 export const LibraryScreen = () => {
   const { t } = useTranslation("library");
   const { library, load, onSavedNotRead } = useLibraryLoad();
-  const { text, announce } = useAnnouncement();
+  const { announceRef, announce } = useAnnouncement();
 
   return (
     <section>
       <PageTitle>{t("page.title")}</PageTitle>
-      <AnnouncementRegion text={text} />
+      <AnnouncementRegion announceRef={announceRef} />
       <p className={styles["sentence"]}>{t("page.sentence")}</p>
       {library === undefined ? null : (
         <LibraryParts key={library.libraryId} library={library} announce={announce} onSavedNotRead={onSavedNotRead} />
