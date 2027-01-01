@@ -27,6 +27,7 @@ const isTrueFor: Readonly<Partial<Record<RowClaim, (ways: SignInMethodsResponseD
   LastSignInMethod: (ways, row) => ways[row] && !ways[otherWayIn[row]],
   PasswordAlreadySet: ({ hasPassword }) => hasPassword,
   GoogleAlreadyConnected: ({ hasGoogle }) => hasGoogle,
+  failed: ({ hasGoogle }) => !hasGoogle,
   connected: ({ hasGoogle }) => hasGoogle,
 };
 

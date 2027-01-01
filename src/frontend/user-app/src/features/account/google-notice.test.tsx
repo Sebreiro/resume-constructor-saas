@@ -182,7 +182,7 @@ interface KeyTextProps {
 const KeyText = ({ code }: KeyTextProps) => {
   const { t } = useTranslation("account");
 
-  return <p>{t(googleResultLook(code).key)}</p>;
+  return <p>{t(googleResultLook(code, "signIn").key)}</p>;
 };
 
 test("without a value the notice is one empty status element, takes no room and reads nothing", async () => {

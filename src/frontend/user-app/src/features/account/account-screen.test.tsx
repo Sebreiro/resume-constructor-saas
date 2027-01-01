@@ -24,7 +24,7 @@ const sendingText = "Sending…";
 const connectTexts = {
   connected: "Google is connected. You can now sign in with Google. Your other devices are signed out.",
   cancelled: "The Google sign-in was cancelled. Nothing was changed.",
-  failed: "The sign-in with Google did not work. Try again.",
+  failed: "Google could not be connected. Try again.",
   "google-in-use":
     "This Google account is already connected to another Resume Constructor account. " +
     "Disconnect it there first, or choose another Google account.",
@@ -571,6 +571,25 @@ test("after the ways in could not be read, the text is written when 'Try again' 
   await expect.element(googleRow.getByRole("status")).toHaveTextContent(connectTexts.connected);
   await expect.poll(() => onRead.mock.calls).toHaveLength(1);
   expect(waysIn.getByRole("alert").elements()).toHaveLength(0);
+});
+
+test("the text of a failed connect has a Spanish version of its own", async () => {
+  const { googleRow } = await renderAfterTrip("failed");
+  await expect.element(googleRow.getByRole("alert")).toHaveTextContent(connectTexts.failed);
+
+  await setLanguage("es");
+
+  await expect
+    .element(page.getByRole("group", { name: "Google" }).getByRole("alert"))
+    .toHaveTextContent("No se pudo conectar Google. Vuelve a intentarlo.");
+});
+
+test("a failed connect writes nothing when the account has Google by now, and the value is read once", async () => {
+  await applyAccountMock({ waysIn: "both" });
+  const parts = await renderAfterTrip("failed");
+
+  await expect.element(parts.googleRow.getByText("Connected", { exact: true })).toBeVisible();
+  await expectReadAndNothingWritten(parts);
 });
 
 test("the result of a connect follows the language", async () => {

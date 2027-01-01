@@ -273,7 +273,7 @@ const usePasswordWayIn = (section: SectionParts) => {
  */
 const useTripResult = ({ value, onRead }: GoogleTripResult, ways: SignInMethodsResponseDto | undefined) => {
   const [written, setWritten] = useState<GoogleResultCode>();
-  const message = useNoticeMessage(written);
+  const message = useNoticeMessage(written, "account");
   const areRowsShown = ways !== undefined;
 
   if (contradictsWaysIn(written, "hasGoogle", ways)) {

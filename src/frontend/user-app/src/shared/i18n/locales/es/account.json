@@ -85,6 +85,7 @@
   "googleResult": {
     "cancelled": "Se canceló el inicio de sesión con Google. No se cambió nada.",
     "failed": "El inicio de sesión con Google no funcionó. Vuelve a intentarlo.",
+    "connectFailed": "No se pudo conectar Google. Vuelve a intentarlo.",
     "emailNotVerified": "Google no confirma el correo electrónico de esta cuenta de Google, así que no se puede usar aquí. Verifica el correo en Google o usa un correo electrónico y una contraseña.",
     "accountExists": "Ya existe una cuenta con el correo electrónico de esta cuenta de Google, y esta cuenta de Google no está conectada a ella. Inicia sesión con tu contraseña, o restablécela, y después conecta Google en la página de tu cuenta.",
     "googleInUse": "Esta cuenta de Google ya está conectada a otra cuenta de Resume Constructor. Desconéctala allí primero o elige otra cuenta de Google.",

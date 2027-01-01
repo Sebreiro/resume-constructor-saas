@@ -24,6 +24,7 @@ test.for<{ claim: RowClaim; row: WayIn; untrue: readonly (typeof states)[number]
   { claim: "LastSignInMethod", row: "hasGoogle", untrue: ["passwordAlone", "both"] },
   { claim: "waysIn.googleDisconnected", row: "hasGoogle", untrue: ["googleAlone", "both"] },
   { claim: "GoogleAlreadyConnected", row: "hasGoogle", untrue: ["passwordAlone"] },
+  { claim: "failed", row: "hasGoogle", untrue: ["googleAlone", "both"] },
   { claim: "connected", row: "hasGoogle", untrue: ["passwordAlone"] },
 ])("the message $claim of the row $row is untrue for the ways in $untrue", ({ claim, row, untrue }) => {
   expect(untrueFor(claim, row)).toEqual(untrue);

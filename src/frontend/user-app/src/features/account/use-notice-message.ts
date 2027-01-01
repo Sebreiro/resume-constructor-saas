@@ -1,7 +1,7 @@
 import { useTranslation } from "@/shared/i18n";
 import type { FormMessageProps } from "@/shared/ui";
 import { googleResultCodes, googleResultLook } from "./google-result";
-import type { GoogleResultCode } from "./google-result";
+import type { GoogleResultCode, GoogleResultPage } from "./google-result";
 
 /**
  * The tone of the status element for each look that is no problem: the muted dot for a notice, the green dot for a
@@ -33,14 +33,15 @@ export const afterNextPaint = (run: () => void): (() => void) => {
  * result came with a redirect, and no trace id reached the app.
  *
  * @param code - The written code; nothing before a code was written.
+ * @param page - The page that shows the result, which picks the text of a failed trip.
  * @returns The props of the form message; empty without a code.
  */
-export const useNoticeMessage = (code: GoogleResultCode | undefined): FormMessageProps => {
+export const useNoticeMessage = (code: GoogleResultCode | undefined, page: GoogleResultPage): FormMessageProps => {
   const { t } = useTranslation("account");
   if (code === undefined) {
     return {};
   }
-  const { key, kind } = googleResultLook(code);
+  const { key, kind } = googleResultLook(code, page);
 
   return kind === "problem"
     ? { problem: { text: t(key), alertKey: googleResultCodes.indexOf(code) } }

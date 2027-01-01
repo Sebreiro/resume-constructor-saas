@@ -72,7 +72,7 @@ export const googleResultTexts = {
 export const connectResultTexts = {
   connected: "Google is connected. You can now sign in with Google. Your other devices are signed out.",
   cancelled: googleResultTexts.cancelled,
-  failed: googleResultTexts.failed,
+  failed: "Google could not be connected. Try again.",
   googleInUse: [
     "This Google account is already connected to another Resume Constructor account.",
     "Disconnect it there first, or choose another Google account.",

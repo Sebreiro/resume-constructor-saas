@@ -58,7 +58,7 @@ test.for([
 });
 
 test("a cancel is a notice, a connect is a success, and the other four codes are problems", () => {
-  expect(contractCodes.map((code) => [code, googleResultLook(code).kind])).toEqual([
+  expect(contractCodes.map((code) => [code, googleResultLook(code, "signIn").kind])).toEqual([
     ["cancelled", "notice"],
     ["failed", "problem"],
     ["email-not-verified", "problem"],
@@ -69,7 +69,7 @@ test("a cancel is a notice, a connect is a success, and the other four codes are
 });
 
 test("every code has a text key of its own", () => {
-  expect(contractCodes.map((code) => googleResultLook(code).key)).toEqual([
+  expect(contractCodes.map((code) => googleResultLook(code, "signIn").key)).toEqual([
     "googleResult.cancelled",
     "googleResult.failed",
     "googleResult.emailNotVerified",
@@ -77,4 +77,11 @@ test("every code has a text key of its own", () => {
     "googleResult.googleInUse",
     "googleResult.connected",
   ]);
+});
+
+test("on the account page a failed trip is a problem with a text of its own; every other code reads the same", () => {
+  expect(googleResultLook("failed", "account")).toEqual({ key: "googleResult.connectFailed", kind: "problem" });
+  for (const code of ["cancelled", "google-in-use", "connected"] as const) {
+    expect(googleResultLook(code, "account")).toEqual(googleResultLook(code, "signIn"));
+  }
 });

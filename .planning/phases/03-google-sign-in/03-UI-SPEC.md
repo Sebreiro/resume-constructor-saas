@@ -360,7 +360,7 @@ The callback always sends the browser to a page of the app, and a refusal or a f
 | Meaning of the code | Lands on | Text | Shown as |
 |---------------------|----------|------|----------|
 | The visitor cancelled at the provider | `/sign-in` or `/account` | Row 83 | The muted dot, in the `status` element |
-| The sign-in failed (the provider, the state check, an old flow) | `/sign-in` or `/account` | Row 84 | The red dot, an `alert` |
+| The sign-in failed (the provider, the state check, an old flow) | `/sign-in` or `/account` | Row 84 on `/sign-in`, row 113 on `/account` | The red dot, an `alert` |
 | Google does not say the address is verified | `/sign-in` | Row 85 | The red dot, an `alert` |
 | An account with that address exists and is not linked to this Google account: it has no Google link, or it is linked to another Google account with the same address | `/sign-in` | Row 86 | The red dot, an `alert` |
 | The Google account is linked to another account | `/account` | Row 87 | The red dot, an `alert` |
@@ -387,8 +387,8 @@ The callback always sends the browser to a page of the app, and a refusal or a f
 - **How long it stays.** The page notice of `/sign-in` stays until the page is left; nothing on the page removes
   it: the form moves down once, when the notice is written, and never after. The text in the Google row leaves
   when that row starts a new request, and when an answer about the ways in makes it untrue (see "A row's message").
-- **No trace id line.** The callback answers with a redirect, so no trace id reaches the app. Row 84 is a text of
-  its own, not the request text `failed` of Phase 1.
+- **No trace id line.** The callback answers with a redirect, so no trace id reaches the app. Rows 84 and 113
+  are texts of their own, not the request text `failed` of Phase 1.
 - **A visitor on `/account`.** When the guard moves a visitor from `/account` to `/sign-in`, the value is dropped
   and no text is shown.
 - **A signed-in user on `/sign-in`.** The guard moves on, to the return address when it is a page of the app and
@@ -432,7 +432,7 @@ The callback always sends the browser to a page of the app, and a refusal or a f
 | A failed request | The four kinds show their Phase 1 texts in the row's message, with the trace id line when the server sent one. The button works again and is the retry; the password stays in the field | P1, P2 |
 | Field errors of the server | Shown on the password field with the texts of the browser's checks; a number in a text is the server's value. An error for a field the form does not have shows the `failed` text with the trace id line | P2, review |
 | This browser stays signed in | The server issues the session cookie again after a change (CONTEXT), so the header and the page do not change. A `401` without a known code follows the session rule of Phase 2: the session is asked again, and a signed-out answer sends the user to `/sign-in`, with no message | CONTEXT, P2 |
-| A row's message | Leaves when that row starts a new request, and when the page is left. It also leaves, in either row, when an answer about the ways in makes it untrue: a row never says the opposite of a state value (added after the screen review). Untrue are: row 107 and row 111 when no password is set; row 108 when one is set; row 109 when Google is connected; row 88 and row 112 when it is not; row 110 when the way in of the row is no longer the only one. This holds for the message of the request that just ended too: when the answer read after a refusal says the opposite of it, the rows alone are shown. A message that left does not come back. Every other message stays: a request of the other row by itself removes nothing, so nothing above a button moves when it is pressed | default, screen review |
+| A row's message | Leaves when that row starts a new request, and when the page is left. It also leaves, in either row, when an answer about the ways in makes it untrue: a row never says the opposite of a state value (added after the screen review). Untrue are: row 107 and row 111 when no password is set; row 108 when one is set; row 109 and row 113 when Google is connected; row 88 and row 112 when it is not; row 110 when the way in of the row is no longer the only one. This holds for the message of the request that just ended too: when the answer read after a refusal says the opposite of it, the rows alone are shown. A message that left does not come back. Every other message stays: a request of the other row by itself removes nothing, so nothing above a button moves when it is pressed | default, screen review |
 
 ### Focus
 
@@ -500,7 +500,7 @@ that read the same may share one key. Row numbers continue those of the Phase 2 
 | Primary CTA | "Continue with Google" / "Continuar con Google" is the action of the phase, on `/sign-in` and `/sign-up`. The filled buttons: "Create account" / "Crear cuenta" on the consent page, "Add a password" / "Añadir una contraseña" on the account page |
 | Empty state heading | Not applicable: this phase shows no list. The nearest cases are a row with nothing in it, "Not set" / "No configurada" and "Not connected" / "No conectado", each with the action that fills it |
 | Empty state body | The consent page with no pending sign-up: "There is no Google sign-up to finish here: it was already finished, or it waited too long. Start again from the sign-up page." / "Aquí no hay ningún registro con Google por terminar: ya se terminó o esperó demasiado tiempo. Empieza de nuevo desde la página de registro.", with the link "Back to sign up" / "Volver al registro" |
-| Error state | Each a problem and a way out: five results of a trip to Google (rows 83 to 87), three problem texts of the account page (rows 110 to 112), the ended text of the consent page (row 92), the texts of Phase 2 that come back (rows 6, 14 to 18, 23) and the four request texts of Phase 1 |
+| Error state | Each a problem and a way out: six results of a trip to Google (rows 83 to 87 and 113), three problem texts of the account page (rows 110 to 112), the ended text of the consent page (row 92), the texts of Phase 2 that come back (rows 6, 14 to 18, 23) and the four request texts of Phase 1 |
 | Destructive confirmation | None. "Remove password" and "Disconnect Google" ask no confirmation: a way in can be added again (CONTEXT). The last way in cannot be removed: its button is unavailable and a sentence says why (rows 104, 105), and the server refuses it anyway (row 110) |
 
 ### New texts
@@ -540,6 +540,7 @@ that read the same may share one key. Row numbers continue those of the Phase 2 
 | 110 | Account problem: the last way in cannot be removed | This is your only way to sign in, so it cannot be removed. Add another way first. | Esta es tu única forma de iniciar sesión, así que no se puede quitar. Añade otra forma primero. |
 | 111 | Account problem: the account already has a password | This account already has a password, so no new one was saved. To change it, sign out and ask for a new one on the sign-in page. | Esta cuenta ya tiene una contraseña, así que no se guardó ninguna nueva. Para cambiarla, cierra sesión y pide una nueva en la página de inicio de sesión. |
 | 112 | Account problem: a Google account is already connected to this account | A Google account is already connected to this account. Disconnect it first to connect another one. | Ya hay una cuenta de Google conectada a esta cuenta. Desconéctala primero para conectar otra. |
+| 113 | Account result: connecting Google failed (added after the screen review) | Google could not be connected. Try again. | No se pudo conectar Google. Vuelve a intentarlo. |
 
 ### Changed texts
 
@@ -563,11 +564,11 @@ address" (row 8, the term of the address on the consent page), "Password" (row 9
 
 Rules for the texts:
 
-- **Counts.** 33 new rows (80 to 112) and 4 changed rows (54, 71, 75, 77): 37 texts, each in two languages.
+- **Counts.** 34 new rows (80 to 113) and 4 changed rows (54, 71, 75, 77): 38 texts, each in two languages.
 - **Placeholders.** No new text holds a placeholder or a link mark. Rows 11, 15 and 16 keep `{{min}}` and
   `{{max}}`, and row 21 keeps its two link marks.
 - **Which answer shows which text.** The meanings are fixed, the names of the codes are the plan's choice. The
-  six results of the callback: rows 83 to 88, by the table in "The result of a trip to Google". The new problem
+  six results of the callback: rows 83 to 88 and, for a failed connect, row 113, by the table in "The result of a trip to Google". The new problem
   codes: the last way in cannot be removed (row 110), a password is already set (row 111), a Google account is
   already connected (row 112), the pending Google sign-up is missing or too old (the ended state with row 92).
   Every other problem code, and a refused request with no code, is the Phase 1 text `failed`, with the trace id
