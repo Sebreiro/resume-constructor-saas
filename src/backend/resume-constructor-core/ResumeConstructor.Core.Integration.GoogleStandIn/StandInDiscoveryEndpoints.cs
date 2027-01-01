@@ -1,3 +1,4 @@
+using System;
 using System.Buffers.Text;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -11,7 +12,9 @@ namespace ResumeConstructor.Core.Integration.GoogleStandIn;
 
 /// <summary>
 /// The two routes a client reads before it talks to the stand-in: the OpenID Connect discovery document and the
-/// set of public keys. Both answer JSON and are left out of the published OpenAPI document.
+/// set of public keys. Both answer JSON and are left out of the published OpenAPI document. The state of the
+/// stand-in counts what the two routes serve, and a test can make both unavailable through a switch of the
+/// state; no request sets that switch.
 /// </summary>
 internal static class StandInDiscoveryEndpoints
 {
@@ -38,12 +41,20 @@ internal static class StandInDiscoveryEndpoints
     /// <summary>
     /// Answers the discovery document. The issuer, the token endpoint and the address of the keys are built from
     /// the setting <c>Google:Authority</c>, where the backend reaches the stand-in; the authorize address is
-    /// built from the setting <c>App:PublicAddress</c>, where the browser is.
+    /// built from the setting <c>App:PublicAddress</c>, where the browser is. The state counts every document
+    /// that is served. While a test has the switch <c>DiscoveryUnavailable</c> on, the answer is 503 and nothing
+    /// is counted.
     /// </summary>
     /// <param name="options">The settings of the stand-in.</param>
-    /// <returns>The 200 answer with the document.</returns>
-    internal static ContentHttpResult GetConfiguration(IOptions<GoogleStandInOptions> options)
+    /// <param name="state">The state of the stand-in, which holds the switch and the counter.</param>
+    /// <returns>The 200 answer with the document, or the 503 answer of a provider that cannot be reached.</returns>
+    internal static ContentHttpResult GetConfiguration(IOptions<GoogleStandInOptions> options, StandInState state)
     {
+        if (state.Switches.DiscoveryUnavailable)
+        {
+            return Unavailable();
+        }
+
         string issuer = options.Value.Issuer;
         var document = new JsonObject
         {
@@ -57,31 +68,56 @@ internal static class StandInDiscoveryEndpoints
             ["code_challenge_methods_supported"] = new JsonArray("S256"),
             ["token_endpoint_auth_methods_supported"] = new JsonArray("client_secret_post"),
         };
-        return Json(body: document);
+        state.CountAConfiguration();
+        return Json(body: document, statusCode: StatusCodes.Status200OK);
     }
 
-    /// <summary>Answers the key set with the one public key of the stand-in, the key that signs its tokens.</summary>
-    /// <param name="state">The state of the stand-in, which holds the key.</param>
-    /// <returns>The 200 answer with the key set.</returns>
+    /// <summary>
+    /// Answers the key set with the one public key of the stand-in, the key that signs its tokens: after a
+    /// change of the key, the new key only. The state counts every key set that is served. While a test has the
+    /// switch <c>DiscoveryUnavailable</c> on, the answer is 503 and nothing is counted.
+    /// </summary>
+    /// <param name="state">The state of the stand-in, which holds the key, the switch and the counter.</param>
+    /// <returns>The 200 answer with the key set, or the 503 answer of a provider that cannot be reached.</returns>
     internal static ContentHttpResult GetKeys(StandInState state)
     {
+        if (state.Switches.DiscoveryUnavailable)
+        {
+            return Unavailable();
+        }
+
+        state.ReadPublishedKey(
+                keyId: out string keyId,
+                modulus: out ReadOnlyMemory<byte> modulus,
+                exponent: out ReadOnlyMemory<byte> exponent);
         var key = new JsonObject
         {
             ["kty"] = "RSA",
             ["use"] = "sig",
             ["alg"] = StandInTokenSigner.Algorithm,
-            ["kid"] = state.KeyId,
-            ["n"] = Base64Url.EncodeToString(source: state.Modulus.Span),
-            ["e"] = Base64Url.EncodeToString(source: state.Exponent.Span),
+            ["kid"] = keyId,
+            ["n"] = Base64Url.EncodeToString(source: modulus.Span),
+            ["e"] = Base64Url.EncodeToString(source: exponent.Span),
         };
-        return Json(body: new JsonObject { ["keys"] = new JsonArray(key) });
+        state.CountAKeySet();
+        return Json(body: new JsonObject { ["keys"] = new JsonArray(key) }, statusCode: StatusCodes.Status200OK);
     }
 
-    private static ContentHttpResult Json(JsonObject body)
+    private const string TemporarilyUnavailable = "temporarily_unavailable";
+
+    private static ContentHttpResult Unavailable()
+    {
+        return Json(
+                body: new JsonObject { ["error"] = TemporarilyUnavailable },
+                statusCode: StatusCodes.Status503ServiceUnavailable);
+    }
+
+    private static ContentHttpResult Json(JsonObject body, int statusCode)
     {
         return TypedResults.Text(
                 content: body.ToJsonString(),
                 contentType: JsonContentType,
-                contentEncoding: Encoding.UTF8);
+                contentEncoding: Encoding.UTF8,
+                statusCode: statusCode);
     }
 }

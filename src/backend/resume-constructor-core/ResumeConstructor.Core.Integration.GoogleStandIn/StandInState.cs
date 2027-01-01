@@ -11,12 +11,13 @@ namespace ResumeConstructor.Core.Integration.GoogleStandIn;
 
 /// <summary>
 /// What the stand-in keeps in memory, one for the whole host: the RSA key that signs its ID tokens, the id of
-/// that key, the codes it gave out, and the switches a test turns on to make it misbehave. The key is made when
-/// the state is first used and lives as long as the host, so every start has a new key. A second key, which the
-/// keys route never serves, is made only when a test asks for a token that is signed by it. A code is kept with
-/// what its token needs and is removed when it is read, so it is answered once, and it is good for 60 seconds on
-/// the clock of the host. Codes that nobody read are dropped when a new one is made after their lifetime.
-/// Nothing is written to a disk, and two hosts of one process share nothing.
+/// that key, the codes it gave out, the switches a test turns on to make it misbehave, and how many discovery
+/// documents and keys documents it served. The key is made when the state is first used and lives as long as
+/// the host, so every start has a new key; a test can change it, as a provider changes its key. A second key,
+/// which the keys route never serves, is made only when a test asks for a token that is signed by it. A code is
+/// kept with what its token needs and is removed when it is read, so it is answered once, and it is good for 60
+/// seconds on the clock of the host. Codes that nobody read are dropped when a new one is made after their
+/// lifetime. Nothing is written to a disk, and two hosts of one process share nothing.
 /// </summary>
 internal sealed class StandInState : IDisposable
 {
@@ -42,22 +43,13 @@ internal sealed class StandInState : IDisposable
     /// </summary>
     internal StandInSwitches Switches { get; } = new();
 
-    /// <summary>Gets the id of the signing key, a random value made with the key.</summary>
+    /// <summary>
+    /// Gets the id of the signing key, a random value made with the key. It is another id after every change of
+    /// the key.
+    /// </summary>
     internal string KeyId
     {
         get { return _published.KeyId; }
-    }
-
-    /// <summary>Gets the modulus of the public half of the signing key, as big-endian bytes.</summary>
-    internal ReadOnlyMemory<byte> Modulus
-    {
-        get { return _published.Modulus; }
-    }
-
-    /// <summary>Gets the exponent of the public half of the signing key, as big-endian bytes.</summary>
-    internal ReadOnlyMemory<byte> Exponent
-    {
-        get { return _published.Exponent; }
     }
 
     /// <summary>
@@ -82,8 +74,26 @@ internal sealed class StandInState : IDisposable
     }
 
     /// <summary>
+    /// Reads the public half of the signing key with its id, the one key the keys route serves. The three
+    /// values are of one key, also when the key changes while they are read.
+    /// </summary>
+    /// <param name="keyId">The id of the key.</param>
+    /// <param name="modulus">The modulus of the public half of the key, as big-endian bytes.</param>
+    /// <param name="exponent">The exponent of the public half of the key, as big-endian bytes.</param>
+    internal void ReadPublishedKey(
+            out string keyId,
+            out ReadOnlyMemory<byte> modulus,
+            out ReadOnlyMemory<byte> exponent)
+    {
+        SigningKey key = _published;
+        keyId = key.KeyId;
+        modulus = key.Modulus;
+        exponent = key.Exponent;
+    }
+
+    /// <summary>
     /// Changes the signing key, as a provider does from time to time: a new key with a new id signs the tokens
-    /// from now on, and the keys route serves the new key only.
+    /// from now on, and the keys route serves the new key only. A test calls it; no route does.
     /// </summary>
     internal void RollKey()
     {
