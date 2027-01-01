@@ -4,12 +4,13 @@ import type { RefObject, SubmitEventHandler } from "react";
 import { useSignUp } from "@/api";
 import { RichText, useTranslation } from "@/shared/i18n";
 import { documentVersions } from "@/shared/legal";
-import { CheckboxField, FormMessage, PasswordField, PrimaryButton, textLinkClassName } from "@/shared/ui";
+import { CheckboxField, FormMessage, PrimaryButton, textLinkClassName } from "@/shared/ui";
 import styles from "./account-pages.module.css";
 import { ConsentLabel } from "./consent-label";
 import { EmailField } from "./email-field";
-import { checkConsent, checkEmail, checkNewPassword, passwordMinLength } from "./field-checks";
+import { checkConsent, checkEmail, checkNewPassword } from "./field-checks";
 import { GoogleBlock } from "./google-block";
+import { NewPasswordField } from "./new-password-field";
 import ownStyles from "./sign-up-screen.module.css";
 import { useErrorLines } from "./use-error-lines";
 import type { ErrorLines, FieldErrorsOf } from "./use-error-lines";
@@ -185,13 +186,9 @@ const SignUpFields = ({ values, lineOf, emailRef, passwordRef, consentRef, onCha
             onChange("email", event.target.value);
           }}
         />
-        <PasswordField
+        <NewPasswordField
           ref={passwordRef}
           label={t("field.password")}
-          showLabel={t("field.showPassword")}
-          hint={t("field.passwordHint", { min: passwordMinLength })}
-          autoComplete="new-password"
-          required
           value={values.password}
           {...lineOf("password")}
           onChange={(event) => {

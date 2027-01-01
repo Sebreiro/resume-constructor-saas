@@ -11,38 +11,15 @@ import {
   useSetPassword,
 } from "@/api";
 import type { LeaveForProvider, ProblemCode, SignInMethodsResponseDto } from "@/api";
-import { useTranslation } from "@/shared/i18n";
 import type { FormMessageProps } from "@/shared/ui";
-import { toFormProblem } from "./form-texts";
-import type { AccountPage } from "./form-texts";
-import { useGoogleTrip } from "./google-block";
-import { afterNextPaint, useNoticeMessage } from "./google-notice";
 import { readGoogleResult } from "./google-result";
 import type { GoogleResultCode } from "./google-result";
-import { useFormRequest, useProblemProps } from "./use-form-request";
-import type { FormRequestOutcome, ProgressKey } from "./use-form-request";
-
-/**
- * What a status block knows of a request that a page or a section asks on its own, with no press of the user: the
- * session of the account page, and the ways in of its section.
- */
-export interface AskedRequest {
-  /**
-   * The error the last request ended with, kept while it is asked again; `undefined` while no request has failed.
-   */
-  readonly failure: Error | undefined;
-
-  /** How many of the requests have failed so far: the alert key of the problem. */
-  readonly failedTimes: number;
-
-  /** Whether a request runs. */
-  readonly isAsking: boolean;
-}
-
-/**
- * The key of the text a status block shows while its request runs, in the `account` translation files.
- */
-export type CheckingKey = "account.checking" | "waysIn.checking";
+import { useKeptFailure } from "./use-asked-request";
+import type { AskedRequest } from "./use-asked-request";
+import { useFormRequest } from "./use-form-request";
+import type { FormRequestOutcome, ProgressKey, SuccessKey } from "./use-form-request";
+import { useGoogleTrip } from "./use-google-trip";
+import { afterNextPaint, useNoticeMessage } from "./use-notice-message";
 
 /**
  * What the section "Ways to sign in" gives its Password row: the message of the row and its two changes.
@@ -157,51 +134,6 @@ const readAgain = (queryClient: QueryClient): Promise<void> =>
   askSignInMethodsAgain(queryClient).catch(() => undefined);
 
 /**
- * Keeps the error of a query while the query asks again. A query that failed with no answer loses its error as
- * soon as it is asked again, and the block would fall back to its first look and drop the button that has keyboard
- * focus. The kept error is dropped when the query rests without one.
- *
- * @param error - The error the query holds now, or `null`.
- * @param isAsking - Whether a request of the query runs.
- * @returns The error the query holds now, else the last one while a request runs, else `undefined`.
- */
-export const useKeptFailure = (error: Error | null, isAsking: boolean): Error | undefined => {
-  const [kept, setKept] = useState<Error>();
-  const failure = error ?? (isAsking ? kept : undefined);
-
-  if (failure !== kept) {
-    setKept(failure);
-  }
-  return failure;
-};
-
-/**
- * Builds the two props of the form message of a status block, in the active language: the checking text while the
- * answer is not known or is asked again, and else the problem of the failed request. The problem is the shared text
- * of the request kind, with the trace id line when the server sent a trace id; an aborted request is shown as a
- * failed one, so the block never waits without a way on. Neither the title nor the detail of a problem is shown.
- *
- * @param asked - What the block knows of the request.
- * @param page - The page of the texts.
- * @param checkingKey - The key of the checking text.
- * @returns The props of the form message.
- */
-export const useAskedMessage = (
-  { failure, failedTimes, isAsking }: AskedRequest,
-  page: AccountPage,
-  checkingKey: CheckingKey,
-): FormMessageProps => {
-  const { t } = useTranslation("account");
-  const problemProps = useProblemProps();
-  const shown = failure === undefined || isAsking ? undefined : toRequestDisplayState(failure, "failed");
-  const problem = shown === undefined ? undefined : toFormProblem(shown, page);
-
-  return problem === undefined
-    ? { status: { tone: "progress", text: t(checkingKey) } }
-    : { problem: problemProps(problem, failedTimes) };
-};
-
-/**
  * Gives one row of the section a request and the two ways it is used: a change of a way in, and the start of a
  * trip that changes nothing by itself.
  *
@@ -258,7 +190,7 @@ const useWayChange = (
 
   const run = async (
     call: () => Promise<void>,
-    successText: string | undefined,
+    successKey: SuccessKey | undefined,
     isChange: boolean,
   ): Promise<FormRequestOutcome<void> | undefined> => {
     if (isChangingRef.current) {
@@ -267,7 +199,7 @@ const useWayChange = (
     isChangingRef.current = true;
     const hadBefore = queryClient.getQueryData(waysInKey)?.[way];
     try {
-      const outcome = await request.send(call, successText);
+      const outcome = await request.send(call, successKey);
       if (outcome !== undefined) {
         finish(isChange && outcome.kind === "ok", hadBefore);
       }
@@ -279,7 +211,7 @@ const useWayChange = (
 
   return {
     request,
-    change: (send: () => Promise<unknown>, successText: string) => run(() => sendAndRead(send), successText, true),
+    change: (send: () => Promise<unknown>, successKey: SuccessKey) => run(() => sendAndRead(send), successKey, true),
     leave: (trip: () => Promise<unknown>) => run(() => readWhenOld(trip), undefined, false),
   };
 };
@@ -293,16 +225,15 @@ const useWayChange = (
  * @returns Whether a change of the row runs, and what the row gets.
  */
 const usePasswordWayIn = (section: SectionParts) => {
-  const { t } = useTranslation("account");
   const { mutateAsync: sendPassword } = useSetPassword();
   const { mutateAsync: sendRemoval } = useRemovePassword();
   const { request, change } = useWayChange("hasPassword", section);
 
   const row: PasswordWayIn = {
     message: request.message,
-    add: (newPassword) => change(() => sendPassword({ data: { newPassword } }), t("waysIn.passwordAdded")),
+    add: (newPassword) => change(() => sendPassword({ data: { newPassword } }), "waysIn.passwordAdded"),
     remove: () => {
-      void change(() => sendRemoval(), t("waysIn.passwordRemoved"));
+      void change(() => sendRemoval(), "waysIn.passwordRemoved");
     },
     clearMessage: request.clear,
   };
@@ -365,9 +296,9 @@ const useTripResult = ({ value, onRead }: GoogleTripResult, ways: SignInMethodsR
  * "Connect Google" starts the same trip as "Continue with Google", with the purpose "connect" and no return
  * address: the start request, and then the move to the address the server answered, through the function the row
  * passes. While the request runs the message holds "Opening Google…", and the waiting look stays until the page is
- * gone; when the browser shows the page again from its history, the row is at rest. The result of the trip comes
- * back in the address of the account page. When the server answers that a Google account is connected already, the
- * ways in are asked again.
+ * gone; when the browser shows the page again from its history, or the move did not happen, the row is at rest. The
+ * result of the trip comes back in the address of the account page. When the server answers that a Google account is
+ * connected already, the ways in are asked again.
  *
  * "Disconnect Google" sends a call with no body, with no confirmation, and writes its result text when the change
  * went well and the ways in were read again.
@@ -381,7 +312,6 @@ const useTripResult = ({ value, onRead }: GoogleTripResult, ways: SignInMethodsR
  * @returns Whether a request of the row runs, and what the row gets.
  */
 const useGoogleWayIn = (section: SectionParts, result: ReturnType<typeof useTripResult>) => {
-  const { t } = useTranslation("account");
   const trip = useGoogleTrip();
   const { mutateAsync: sendUnlink } = useGoogleUnlink();
   const connecting = useWayChange("hasGoogle", section, "google.opening");
@@ -403,7 +333,7 @@ const useGoogleWayIn = (section: SectionParts, result: ReturnType<typeof useTrip
         connecting.request.clear();
         result.clear();
         return sendUnlink();
-      }, t("waysIn.googleDisconnected"));
+      }, "waysIn.googleDisconnected");
     },
   };
 

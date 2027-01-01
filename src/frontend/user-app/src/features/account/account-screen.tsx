@@ -5,8 +5,9 @@ import { useTranslation } from "@/shared/i18n";
 import { FormMessage, PageTitle, focusPageTitle } from "@/shared/ui";
 import styles from "./account-screen.module.css";
 import { TryAgainButton } from "./try-again-button";
-import { useAskedMessage, useKeptFailure } from "./use-ways-in";
-import type { AskedRequest } from "./use-ways-in";
+import { useAskedMessage, useKeptFailure } from "./use-asked-request";
+import type { AskedRequest } from "./use-asked-request";
+import { useIsOnPage } from "./use-is-on-page";
 import { WaysInSection } from "./ways-in-section";
 
 /**
@@ -45,8 +46,7 @@ interface AccountPairProps {
  * alert, the trace id line when there is one, and the button "Try again". While the session is asked again the
  * block is marked with `aria-busy`, the status line holds the checking text and the old problem is gone; the button
  * stays and waits, 16 px under the form message. A problem that comes back is a new alert element, so it is
- * announced again. The section "Ways to sign in" builds the message of its own status block the same way, so the
- * two hooks the blocks share sit beside the state of that section.
+ * announced again. The section "Ways to sign in" builds the message of its own status block with the same hooks.
  *
  * @param props - What the block knows of the session request, and the "Try again" action.
  * @returns The block with the form message and, after a failure, the button.
@@ -97,8 +97,9 @@ const addressOf = (session: SessionResponseDto | undefined): string | undefined 
  * While the session is not known, a status line says so. When the session request failed and left no answer, the
  * page shows the shared text of the request kind as an alert, the trace id line when the server sent a trace id,
  * and "Try again", which asks the session again; when that gives an answer, keyboard focus goes to the title,
- * because the button has left. With a signed-in answer the page shows the e-mail address of the account and,
- * under it, the section "Ways to sign in", which gets that address; the section is on the page in this state only.
+ * because the button has left; a user who has gone to another page by then keeps focus where it is. With a signed-in
+ * answer the page shows the e-mail address of the account and, under it, the section "Ways to sign in", which gets
+ * that address; the section is on the page in this state only.
  * With a signed-out answer the page shows the title only: the guard of the route moves a visitor to the sign-in
  * page. While the session is asked again with an answer on the page, the page keeps what it shows.
  *
@@ -113,6 +114,7 @@ export const AccountScreen = ({ google, onGoogleRead }: AccountScreenProps) => {
   const { t } = useTranslation("account");
   const { data: session, error, errorUpdateCount, isFetching, refetch } = useQuery(sessionQueryOptions());
   const failure = useKeptFailure(error, isFetching);
+  const isOnPage = useIsOnPage();
   const address = addressOf(session);
 
   const tryAgain = (): void => {
@@ -120,7 +122,7 @@ export const AccountScreen = ({ google, onGoogleRead }: AccountScreenProps) => {
       return;
     }
     void refetch().then((answer) => {
-      if (answer.data !== undefined) {
+      if (answer.data !== undefined && isOnPage()) {
         focusPageTitle();
       }
     });

@@ -19,6 +19,7 @@ import {
   googleUnlink,
   removePassword,
   setPassword,
+  signOut,
 } from "./generated/endpoints/account/account";
 import type { GoogleSignUpRequestDto } from "./generated/model/google-sign-up-request-dto.zod";
 import type { SetPasswordRequestDto } from "./generated/model/set-password-request-dto.zod";
@@ -76,6 +77,32 @@ const setSignedOut = async (queryClient: QueryClient): Promise<void> => {
 };
 
 /**
+ * The last call of each query client whose answer writes or deletes the session cookie; it settles with the call
+ * and never rejects.
+ */
+const lastCookieCalls = new WeakMap<QueryClient, Promise<unknown>>();
+
+/**
+ * Sends a call whose answer writes or deletes the session cookie once every such call before it has its answer. The
+ * server writes the cookie again after a change of a way in, and a sign-out deletes it. Were the two sent together,
+ * the answer of the change could arrive last and leave the browser signed in after the app said signed out. So the
+ * sign-out and the three changes of a way in go through here, one after another, whatever screen sends them.
+ *
+ * @param queryClient - The query client of the app.
+ * @param send - Sends the request.
+ * @returns A promise that settles as the request does.
+ */
+const sendInTurn = (queryClient: QueryClient, send: () => Promise<void>): Promise<void> => {
+  const turn = lastCookieCalls.get(queryClient) ?? Promise.resolve();
+  const sent = turn.then(send);
+  lastCookieCalls.set(
+    queryClient,
+    sent.catch(() => undefined),
+  );
+  return sent;
+};
+
+/**
  * The call of the `signUp` operation, as a mutation whose variables are `{ data }` with the generated request type.
  * It resolves with nothing and rejects with one of the api module's errors, which carries the problem code and the
  * field errors when the server sent them. It is not retried and does not touch the session: a new account has to
@@ -128,7 +155,8 @@ export const useSignIn = () => {
 /**
  * The call of the `signOut` operation, as a mutation with no variables. After the server ended the session, the
  * call sets the cached session answer to signed out, with no further request. A sign-out that fails rejects with
- * one of the api module's errors and leaves the session as it was. The call is not retried.
+ * one of the api module's errors and leaves the session as it was. The call is not retried. While a change of a way
+ * in runs, the sign-out is sent after the answer of the change, because that answer writes the session cookie.
  *
  * @returns The mutation.
  */
@@ -137,6 +165,7 @@ export const useSignOut = () => {
   return useMutation({
     ...getSignOutMutationOptions<Error>(),
     ...sentOnce,
+    mutationFn: () => sendInTurn(queryClient, () => signOut()),
     onSuccess: () => setSignedOut(queryClient),
   });
 };
@@ -278,7 +307,8 @@ const sendUnlessRunning = (
  * nothing else. It needs a session and gives the account a password when it has none. It resolves with nothing and
  * rejects with one of the api module's errors: the field errors of the new password, the code
  * `PasswordAlreadySet` when the account has a password by now, or the code of a reached limit. A second call while
- * the first runs sends nothing and ends as the first does. The call is not retried.
+ * the first runs sends nothing and ends as the first does. The call is not retried. While a sign-out or another
+ * change of a way in runs, it is sent after the answer of that call.
  *
  * The call touches neither the session nor the ways in. The server keeps this browser signed in, and the section
  * of the account page asks for the ways in again itself, with `askSignInMethodsAgain`, so it can show its failed
@@ -287,12 +317,13 @@ const sendUnlessRunning = (
  * @returns The mutation.
  */
 export const useSetPassword = () => {
+  const queryClient = useQueryClient();
   const runningRef = useRef<Promise<void> | undefined>(undefined);
   return useMutation({
     ...getSetPasswordMutationOptions<Error>(),
     ...sentOnce,
     mutationFn: ({ data }: { readonly data: SetPasswordRequestDto }): Promise<void> =>
-      sendUnlessRunning(runningRef, () => setPassword(data)),
+      sendUnlessRunning(runningRef, () => sendInTurn(queryClient, () => setPassword(data))),
   });
 };
 
@@ -300,17 +331,19 @@ export const useSetPassword = () => {
  * The call of the `removePassword` operation, as a mutation with no variables and no request body. It needs a
  * session and takes the password from the account. It resolves with nothing and rejects with one of the api
  * module's errors, with the code `LastSignInMethod` when the password is the only way into the account. A second
- * call while the first runs sends nothing and ends as the first does. The call is not retried, and it touches
- * neither the session nor the ways in, as {@link useSetPassword} does not.
+ * call while the first runs sends nothing and ends as the first does. The call is not retried, it waits for its turn
+ * as {@link useSetPassword} does, and like that call it touches neither the session nor the ways in.
  *
  * @returns The mutation.
  */
 export const useRemovePassword = () => {
+  const queryClient = useQueryClient();
   const runningRef = useRef<Promise<void> | undefined>(undefined);
   return useMutation({
     ...getRemovePasswordMutationOptions<Error>(),
     ...sentOnce,
-    mutationFn: (): Promise<void> => sendUnlessRunning(runningRef, () => removePassword()),
+    mutationFn: (): Promise<void> =>
+      sendUnlessRunning(runningRef, () => sendInTurn(queryClient, () => removePassword())),
   });
 };
 
@@ -318,16 +351,17 @@ export const useRemovePassword = () => {
  * The call of the `googleUnlink` operation, as a mutation with no variables and no request body. It needs a session
  * and takes the Google account from the account. It resolves with nothing and rejects with one of the api module's
  * errors, with the code `LastSignInMethod` when Google is the only way into the account. A second call while the
- * first runs sends nothing and ends as the first does. The call is not retried, and it touches neither the session
- * nor the ways in, as {@link useSetPassword} does not.
+ * first runs sends nothing and ends as the first does. The call is not retried, it waits for its turn as
+ * {@link useSetPassword} does, and like that call it touches neither the session nor the ways in.
  *
  * @returns The mutation.
  */
 export const useGoogleUnlink = () => {
+  const queryClient = useQueryClient();
   const runningRef = useRef<Promise<void> | undefined>(undefined);
   return useMutation({
     ...getGoogleUnlinkMutationOptions<Error>(),
     ...sentOnce,
-    mutationFn: (): Promise<void> => sendUnlessRunning(runningRef, () => googleUnlink()),
+    mutationFn: (): Promise<void> => sendUnlessRunning(runningRef, () => sendInTurn(queryClient, () => googleUnlink())),
   });
 };

@@ -27,17 +27,28 @@ export type FormRequestOutcome<Data> =
 export type ProgressKey = "form.sending" | "google.opening";
 
 /**
+ * The key of a text a form shows after a request that went well, in the `account` translation files. A form that
+ * needs another result text adds its key here.
+ */
+export type SuccessKey =
+  | "inbox.verifySent"
+  | "inbox.resetSent"
+  | "waysIn.passwordAdded"
+  | "waysIn.passwordRemoved"
+  | "waysIn.googleDisconnected";
+
+/**
  * What {@link useFormRequest} gives a form.
  */
 export interface FormRequest {
   /**
-   * Starts a call and shows how it runs and ends. `run` starts the call; the hook takes no field value. The success
-   * text, finished, is written into the status element when the call went well; the status element stays empty
-   * without one. A `send` while a call runs starts nothing and answers `undefined`.
+   * Starts a call and shows how it runs and ends. `run` starts the call; the hook takes no field value. The text of
+   * the success key is written into the status element when the call went well; the status element stays empty
+   * without a key. A `send` while a call runs starts nothing and answers `undefined`.
    */
   readonly send: <Data>(
     run: () => Promise<Data>,
-    successText?: string,
+    successKey?: SuccessKey,
   ) => Promise<FormRequestOutcome<Data> | undefined>;
 
   /** Whether a call runs. */
@@ -58,14 +69,14 @@ export interface FormRequest {
 }
 
 /**
- * What the hook keeps between renders: codes and the success text the screen passed, and no value of a field.
+ * What the hook keeps between renders: codes and the key of the success text, and no value of a field.
  */
 interface RequestState {
   /** Whether a call runs. */
   readonly isSending: boolean;
 
-  /** The success text of the last call that went well, when the screen passed one. */
-  readonly successText: string | undefined;
+  /** The key of the success text of the last call that went well, when the screen passed one. */
+  readonly successKey: SuccessKey | undefined;
 
   /** The display state of the last call's error. */
   readonly display: RequestDisplayState;
@@ -74,7 +85,7 @@ interface RequestState {
   readonly alertKey: number;
 }
 
-const atRest: RequestState = { isSending: false, successText: undefined, display: { kind: "none" }, alertKey: 0 };
+const atRest: RequestState = { isSending: false, successKey: undefined, display: { kind: "none" }, alertKey: 0 };
 
 const failedDisplay: RequestDisplayState = { kind: "failed" };
 
@@ -148,21 +159,21 @@ const useMessage = (state: RequestState, page: AccountPage, progressKey: Progres
   if (problem !== undefined) {
     return { problem: problemProps(problem, state.alertKey) };
   }
-  return state.successText === undefined ? {} : { status: { tone: "success", text: state.successText } };
+  return state.successKey === undefined ? {} : { status: { tone: "success", text: t(state.successKey) } };
 };
 
 /**
  * The one way an account form runs a request and shows it. While the call runs the form message holds the progress
  * text, which is the sending text unless the form names one of its own; after it, the success text the screen
- * passed, or the problem: the text of a problem code the page knows, else the shared text of the request kind, with
+ * named, or the problem: the text of a problem code the page knows, else the shared text of the request kind, with
  * the trace id line when the server sent a trace id. Every failure gets a new alert key, so the same problem twice
  * in a row is announced twice. A new `send` removes the message of the last one. The server's field errors are in
  * the outcome of `send` and in no state of the hook: the form shows them on its fields. A field error for a field
  * the page does not have is shown as the failed text.
  *
- * The hook keeps codes and keys only and reads every text at render, so a message follows a language change; the
- * success text is the screen's finished text and stays as it was passed. It takes a function that starts the call
- * and never a value of a field, so no password reaches its state or a message, and it shows no text of the server.
+ * The hook keeps codes and keys only and reads every text at render, so a message follows a language change. It
+ * takes a function that starts the call and never a value of a field, so no password reaches its state or a message,
+ * and it shows no text of the server.
  *
  * @param page - The page of the form, which picks the texts and names the fields a field error may belong to.
  * @param progressKey - The key of the text shown while a call runs; the sending text when absent.
@@ -173,7 +184,7 @@ export const useFormRequest = (page: AccountPage, progressKey: ProgressKey = "fo
   const isRunningRef = useRef(false);
   const message = useMessage(state, page, progressKey);
 
-  const send: FormRequest["send"] = async (run, successText) => {
+  const send: FormRequest["send"] = async (run, successKey) => {
     if (isRunningRef.current) {
       return undefined;
     }
@@ -181,7 +192,7 @@ export const useFormRequest = (page: AccountPage, progressKey: ProgressKey = "fo
     setState(({ alertKey }) => ({ ...atRest, isSending: true, alertKey }));
     try {
       const data = await run();
-      setState(({ alertKey }) => ({ ...atRest, successText, alertKey }));
+      setState(({ alertKey }) => ({ ...atRest, successKey, alertKey }));
       return { kind: "ok", data };
     } catch (error: unknown) {
       const display = displayOf(error);

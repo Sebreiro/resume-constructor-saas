@@ -14,7 +14,8 @@ export { SessionState } from "./generated/model/session-state.zod";
  * and, for a signed-in user, the address and the language of the account; a signed-out answer may hold the state
  * alone. The error is one of the api module's errors. The session is asked once: the refetch on window focus and the
  * refetch on reconnect are off, and the answer never goes stale by time. It is asked again only after
- * {@link markSessionStale} or after an account call that changes the session.
+ * {@link markSessionStale}, after an account call that changes the session, and when the browser shows a page it
+ * kept, where the app shell asks every query again.
  *
  * @returns The query key, the query function, the defaults of the generated client, the two refetch settings and
  * the stale time without end.

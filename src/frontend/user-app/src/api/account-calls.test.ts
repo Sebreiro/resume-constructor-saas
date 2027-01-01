@@ -602,6 +602,42 @@ test("sign-out sets the session to signed out and sends no session request", asy
   expect(sent).toEqual(["POST /api/account/sign-out"]);
 });
 
+test.each([
+  ["a set-password", "the sign-out", setPassword, signOut, 204],
+  ["a remove-password", "the sign-out", removePassword, signOut, 204],
+  ["a Google unlink", "the sign-out", unlink, signOut, 204],
+  ["a Google unlink the server refuses", "the sign-out", unlink, signOut, 409],
+  ["a sign-out", "a remove-password", signOut, removePassword, 204],
+] as const)(
+  "while %s runs, %s waits for its answer, which may write the session cookie",
+  async (_running, _waiting, [, , firstPath, runFirst], [, , secondPath, runSecond], status) => {
+    let answerFirst: (answer: Response) => void = () => undefined;
+    const sent = serve({
+      [firstPath]: () =>
+        new Promise<Response>((resolve) => {
+          answerFirst = resolve;
+        }),
+      [secondPath]: noContent,
+    });
+    const client = clientWith(grace);
+
+    const first = failureOf(runFirst(client));
+    await vi.waitFor(() => {
+      expect(sent).toHaveLength(1);
+    });
+    const second = runSecond(client);
+    await new Promise((resolve) => {
+      setTimeout(resolve, 50);
+    });
+    expect(sent).toEqual([`POST ${firstPath}`]);
+
+    answerFirst(new Response(null, { status }));
+    await Promise.all([first, second]);
+
+    expect(sent).toEqual([`POST ${firstPath}`, `POST ${secondPath}`]);
+  },
+);
+
 test("sign-out ends a session request that still runs, so a late answer does not bring the session back", async () => {
   let giveLate: (answer: Response) => void = () => undefined;
   const late = new Promise<Response>((resolve) => {

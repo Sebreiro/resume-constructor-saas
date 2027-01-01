@@ -7,7 +7,10 @@ import {
   createRouter,
 } from "@tanstack/react-router";
 import type { ReactElement } from "react";
+import { vi } from "vitest";
 import { render } from "vitest-browser-react";
+import { LeaveForProviderContext } from "@/api";
+import type { LeaveForProvider } from "@/api";
 import { I18nProvider } from "@/shared/i18n";
 
 /**
@@ -73,4 +76,23 @@ export const renderScreen = async (element: ReactElement, { path }: RenderScreen
   );
 
   return { screen, router, queryClient };
+};
+
+/**
+ * For component tests only. Renders a screen as {@link renderScreen} does, with a stand-in for the function that
+ * leaves for the sign-in provider, so no test unloads the test page. A test reads the addresses the screen left for
+ * from the calls of the stand-in.
+ *
+ * @param element - The screen.
+ * @param options - The address the router opens.
+ * @returns What {@link renderScreen} returns, and the stand-in.
+ */
+export const renderScreenOfTrip = async (element: ReactElement, options: RenderScreenOptions) => {
+  const leave = vi.fn<LeaveForProvider>();
+  const rendered = await renderScreen(
+    <LeaveForProviderContext value={leave}>{element}</LeaveForProviderContext>,
+    options,
+  );
+
+  return { ...rendered, leave };
 };

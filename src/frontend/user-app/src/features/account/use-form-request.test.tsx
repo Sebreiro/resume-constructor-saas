@@ -7,10 +7,17 @@ import { FormMessage } from "@/shared/ui";
 import type { AccountPage } from "./form-texts";
 import { expectRequestProblem, requestKindCases } from "./screen-cases";
 import { useFormRequest } from "./use-form-request";
-import type { FormRequestOutcome, ProgressKey } from "./use-form-request";
+import type { FormRequestOutcome, ProgressKey, SuccessKey } from "./use-form-request";
 
 const sendingText = "Sending…";
-const successText = "The e-mail is on its way.";
+const successKey = "inbox.verifySent";
+
+/**
+ * The English text of {@link successKey}.
+ */
+const successText =
+  "Done. If the address still needs verifying, a new e-mail is on its way. E-mails are sent at most once a minute.";
+
 const failedText = "The server failed to answer. Try again.";
 const rateLimitedText = "Too many attempts. Wait a few minutes and try again.";
 
@@ -50,7 +57,7 @@ interface ProbeProps {
   readonly page: AccountPage;
   readonly progressKey: ProgressKey | undefined;
   readonly run: () => Promise<unknown>;
-  readonly successText: string | undefined;
+  readonly successKey: SuccessKey | undefined;
   readonly onOutcome: (outcome: Outcome) => void;
   readonly onCheck: () => boolean;
   readonly onStart: () => void;
@@ -61,10 +68,10 @@ interface ProbeProps {
  * the rest of what the hook answers.
  *
  * @param props - The page of the texts, the key of the progress text when the form names one, the call, the
- * success text, the receiver of each outcome, and the check and the start of a submit.
+ * key of the success text, the receiver of each outcome, and the check and the start of a submit.
  * @returns The three buttons, the form message and the state line.
  */
-const Probe = ({ page, progressKey, run, successText: doneText, onOutcome, onCheck, onStart }: ProbeProps) => {
+const Probe = ({ page, progressKey, run, successKey: doneKey, onOutcome, onCheck, onStart }: ProbeProps) => {
   const { send, clear, submit, isSending, message } = useFormRequest(page, progressKey);
   const state: ProbeState = { isSending, alertKey: message.problem?.alertKey ?? null };
 
@@ -73,7 +80,7 @@ const Probe = ({ page, progressKey, run, successText: doneText, onOutcome, onChe
       <button
         type="button"
         onClick={() => {
-          void send(run, doneText).then(onOutcome);
+          void send(run, doneKey).then(onOutcome);
         }}
       >
         Send
@@ -120,19 +127,19 @@ interface ProbeOptions {
   readonly run?: () => Promise<unknown>;
   readonly page?: AccountPage;
   readonly progressKey?: ProgressKey;
-  readonly successText?: string;
+  readonly successKey?: SuccessKey;
 }
 
 /**
  * Renders the probe and gives a test what it reads and clicks. Without a call of its own the probe sends a held
  * call, which the test ends through `call`.
  *
- * @param options - The call, the page, the key of the progress text and the success text, each when the test needs
+ * @param options - The call, the page, the keys of the progress text and of the success text, each when the test needs
  * it.
  * @returns The page, the held call, the outcomes so far, the two clicks, and the readers of the status element, the
  * alerts, the state line and the whole text of the page.
  */
-const renderProbe = async ({ run, page = "signIn", progressKey, successText: doneText }: ProbeOptions = {}) => {
+const renderProbe = async ({ run, page = "signIn", progressKey, successKey: doneKey }: ProbeOptions = {}) => {
   const outcomes: Outcome[] = [];
   const call = heldCall();
   const check = vi.fn<() => boolean>(() => false);
@@ -142,7 +149,7 @@ const renderProbe = async ({ run, page = "signIn", progressKey, successText: don
       page={page}
       progressKey={progressKey}
       run={run ?? call.run}
-      successText={doneText}
+      successKey={doneKey}
       onOutcome={(outcome) => outcomes.push(outcome)}
       onCheck={check}
       onStart={start}
@@ -185,7 +192,7 @@ test("at rest the hook shows nothing", async () => {
 });
 
 test("the status element holds the sending text while the call runs and the success text after it", async () => {
-  const probe = await renderProbe({ successText });
+  const probe = await renderProbe({ successKey });
 
   await probe.send();
 
@@ -335,7 +342,7 @@ test("a new send removes the old problem", async () => {
 });
 
 test("a send while one runs starts nothing", async () => {
-  const probe = await renderProbe({ successText });
+  const probe = await renderProbe({ successKey });
 
   await probe.send();
   await probe.send();
@@ -414,7 +421,7 @@ test("clear removes the message", async () => {
     { field: "email", code: "InvalidEmail" },
     { field: "language", code: "Invalid" },
   ];
-  const probe = await renderProbe({ page: "forgot", successText });
+  const probe = await renderProbe({ page: "forgot", successKey });
 
   await probe.send();
   probe.call.reject(refusal("ValidationFailed", errors));
@@ -503,8 +510,21 @@ test("the sending text and a problem follow the language", async () => {
   expect(probe.alerts()[0]).toBe(alert);
 });
 
+test("the success text follows the language", async () => {
+  const spanish =
+    "Listo. Si el correo aún no está verificado, un nuevo mensaje va en camino. " +
+    "Se envía como máximo un mensaje por minuto.";
+  const probe = await renderProbe({ run: () => Promise.resolve(), successKey });
+  await probe.send();
+  await expect.element(probe.screen.getByRole("status")).toHaveTextContent(successText);
+
+  await setLanguage("es");
+
+  await expect.poll(() => probe.statusText()).toBe(spanish);
+});
+
 test("a form that names a progress text of its own shows it while its call runs", async () => {
-  const probe = await renderProbe({ progressKey: "google.opening", successText });
+  const probe = await renderProbe({ progressKey: "google.opening", successKey });
 
   await probe.send();
 

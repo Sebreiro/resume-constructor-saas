@@ -2,8 +2,9 @@ import { useId, useRef, useState } from "react";
 import type { ChangeEvent, ReactNode } from "react";
 import type { SignInMethodsResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
-import { Button, FormMessage, PasswordField, PrimaryButton } from "@/shared/ui";
-import { checkNewPassword, passwordMinLength } from "./field-checks";
+import { Button, FormMessage, PrimaryButton } from "@/shared/ui";
+import { checkNewPassword } from "./field-checks";
+import { NewPasswordField } from "./new-password-field";
 import { useErrorLines } from "./use-error-lines";
 import type { PasswordWayIn } from "./use-ways-in";
 import styles from "./ways-in-section.module.css";
@@ -190,16 +191,12 @@ const AddPasswordForm = ({ email, isBusy, row }: AddPasswordFormProps) => {
         tabIndex={-1}
         aria-hidden="true"
       />
-      <PasswordField
+      <NewPasswordField
         ref={fieldRef}
-        autoComplete="new-password"
-        required
         label={t("field.newPassword")}
-        showLabel={t("field.showPassword")}
-        hint={t("field.passwordHint", { min: passwordMinLength })}
         value={password}
-        onChange={type}
         {...lineOf("newPassword")}
+        onChange={type}
       />
       <PrimaryButton type="submit" className={styles["submit"]} aria-disabled={isBusy}>
         {t("waysIn.addPassword")}

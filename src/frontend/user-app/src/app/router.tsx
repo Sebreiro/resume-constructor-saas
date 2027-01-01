@@ -1,4 +1,6 @@
+import { useQuery } from "@tanstack/react-query";
 import { createRootRoute, createRoute, createRouter, getRouteApi } from "@tanstack/react-router";
+import { sessionQueryOptions } from "@/api";
 import {
   AccountScreen,
   ForgotPasswordScreen,
@@ -93,14 +95,19 @@ const GoogleSignUpPage = () => (
  * The screen also gets the `google` value of the address, the result of a trip to Google, and shows its text.
  * When the screen has read the value, the page moves to `/sign-in` with the return address it holds and without
  * the value. The move replaces the entry in the browser's history, so a reload and "Back" do not show the text
- * again, and it changes no path, so it moves no focus. A signed-in user is moved on by the guard, whose move
- * carries no `google` value.
+ * again, and it changes no path, so it moves no focus.
+ *
+ * The screen gets the value only when the session answer says signed out or the session request has failed. The
+ * screen itself is on the page before that, so without the wait a signed-in user would see and hear the text of a
+ * result and then be moved on by the guard, whose move carries no `google` value.
  *
  * @returns The guard around the sign-in screen.
  */
 const SignInPage = () => {
   const { returnTo, google } = signInRouteApi.useSearch();
   const navigate = signInRouteApi.useNavigate();
+  const { data: session, isError } = useQuery(sessionQueryOptions());
+  const isVisitor = session === undefined ? isError : session.state === "SignedOut";
 
   const removeGoogle = (): void => {
     void navigate({ to: "/sign-in", search: returnTo === undefined ? {} : { returnTo }, replace: true });
@@ -108,7 +115,7 @@ const SignInPage = () => {
 
   return (
     <VisitorOnly returnTo={returnTo}>
-      <SignInScreen returnTo={returnTo} google={google} onGoogleRead={removeGoogle} />
+      <SignInScreen returnTo={returnTo} google={isVisitor ? google : undefined} onGoogleRead={removeGoogle} />
     </VisitorOnly>
   );
 };

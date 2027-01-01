@@ -41,6 +41,10 @@ imports only that file.
     saved choice, and a language a signed-in user chooses is also saved to the account.
   - `focus-after-move.ts` holds the focus rule: after a move the user started, focus goes to the title of the
     screen, and a first load moves no focus.
+  - `fresh-after-return.ts` holds the rule for a page the browser kept: when "Back" shows a page of the app without
+    loading it, as it can after a trip to Google, every query of the page is asked again, so the page does not go on
+    showing the session and the ways in of before the trip.
+  - `app-harness.tsx` is for the component tests only: it opens the whole app at an address.
 - `src/features/<name>/`: one feature per folder, for example `src/features/start/`, the start screen. A feature
   reads data only through the api module. `src/features/legal/` holds the document pages, the terms at `/terms`
   and the privacy policy at `/privacy`; they make no request.
@@ -52,12 +56,15 @@ imports only that file.
   - Every account form shares the feature's helpers: the browser's field checks (`field-checks.ts`), the maps from
     the server's field codes and problem codes to texts (`form-texts.ts`), the hook of a running request, its
     message and the submit of a form (`use-form-request.ts`), the hook of the error lines of the fields
-    (`use-error-lines.ts`), the e-mail field (`email-field.tsx`) and the one-field form with an e-mail address
-    (`email-request-form.tsx`). A request the server refuses for a value of a field carries the server's field
-    errors in its outcome, and every form shows them through the hook of the error lines, which also holds the
-    one rule of when a line is an alert. `screen-harness.tsx` and `screen-cases.tsx` are for the component tests
-    only: the first renders a screen inside a router and a query client, the second holds the cases every screen
-    test shares, the kinds of a failed request and the check of a running request.
+    (`use-error-lines.ts`), the e-mail field (`email-field.tsx`), the field for a new password
+    (`new-password-field.tsx`), which the sign-up form, the reset form and the add-password form share, and the
+    one-field form with an e-mail address (`email-request-form.tsx`). A request the server refuses for a value of a
+    field carries the server's field errors in its outcome, and every form shows them through the hook of the error
+    lines, which also holds the one rule of when a line is an alert. `screen-harness.tsx` and `screen-cases.tsx` are
+    for the component tests only: the first renders a screen inside a router and a query client, the second holds
+    the cases every screen test shares, the kinds of a failed request and the check of a running request.
+  - A request goes on after its page was left. An answer that would move keyboard focus or the browser first asks
+    whether its part is still on the page (`use-is-on-page.ts`), so it never acts on the page the user went to.
   - The parts of a page sit beside its screen: the sign-up form (`sign-up-form.tsx`), the view that tells a user to
     open the e-mail, with "Send the e-mail again" (`inbox-view.tsx`), the blocks that send the verification
     e-mail again from the sign-in page and from the verification page (`sign-in-resend.tsx`,
@@ -83,8 +90,12 @@ imports only that file.
     start the trip (`useGoogleStart`), with the return address of the sign-in page when it has one, and hands the
     answered address to the function of `useLeaveForProvider`, and to nothing else. The block keeps its waiting
     look until the page is gone, and is at rest again when the browser shows the page again from its history. A
-    page sends one request at a time: while the start runs the controls of the password form wait, and while the
-    password form sends the Google button waits. The consent box of the sign-up form is not needed for a press.
+    move the user gives up, with Escape or the stop button of the browser, leaves the page where it was: the wait
+    ends 15 seconds after the move began, with no text, and the button is the retry. The trip is one hook
+    (`use-google-trip.ts`), which the account page uses too. It ends without a move when the user has left the page
+    before the server answered (`use-is-on-page.ts`). A page sends one request at a time: while the start runs the
+    controls of the password form wait, and while the password form sends the Google button waits. The consent box
+    of the sign-up form is not needed for a press.
   - The result of a trip to Google comes back in the address of the page, in the search value `google`, which the
     callback of the server writes. `google-result.ts` holds the six result codes, the codes each page shows, and
     the text key and the look of each code. The route of the callback is outside the published contract, so the
@@ -93,9 +104,11 @@ imports only that file.
     (`google-notice.tsx`), between the title and the form: a cancel at the provider in a status element with the
     muted dot, and a failed sign-in, an address Google does not call verified and an account that exists and is
     not connected each as an alert. The notice is written after the page is on the screen, moves no focus, and
-    stays until the page is left. When it has read the value, the route removes the value from the address with a
+    stays until the page is left; the wait for the screen and the text of a code are in `use-notice-message.ts`,
+    which the account page uses too. When it has read the value, the route removes the value from the address with a
     replacing move that keeps the return address, so a reload and "Back" do not show the text again. A value that
-    is no code of the page shows nothing and is removed the same way. A signed-in user is moved on by the guard
+    is no code of the page shows nothing and is removed the same way. The page reads the value only when the
+    session answer says signed out or the session request has failed, so a signed-in user is moved on by the guard
     of the page and sees no result text. The account page is the second page that reads the value, so `/sign-in`
     and `/account` are the two routes with a `google` value: after a trip that started on "Connect Google" the
     section "Ways to sign in" shows the four codes of a connect in the message of its Google row, a connect that
@@ -114,11 +127,15 @@ imports only that file.
     "Connect Google". A way in that is the only one of the account cannot be removed: its button is unavailable
     through `aria-disabled`, stays a tab stop, and a sentence under it says what to do first; the server refuses
     such a removal too. "Connect Google" starts the same trip as the Google block, with the purpose "connect"
-    and no return address (`useGoogleTrip` of `google-block.tsx`), and "Disconnect Google" sends one call, with
+    and no return address (`useGoogleTrip` of `use-google-trip.ts`), and "Disconnect Google" sends one call, with
     no confirmation. The state of the section (`use-ways-in.ts`) sends one request at a time, so while one runs
     every button of the section waits. It asks for the ways in again after a change and after a refusal that says
     the page is old, writes the result of a change into the message of its row, and moves focus to the heading
     of the section after a change.
+  - A part that asks the server on its own, with no press of the user, shows that request in a status block: the
+    account page does so for the session, its section for the ways in, and the consent page for the pending
+    sign-up. The hooks of `use-asked-request.ts` build the message of each block, which is the checking text or the
+    text of the failure, and keep the error of the last request while the request is sent again.
   - `link-fragment.ts` reads the account id and the token of an e-mail link from the fragment of the address,
     after `#`, and removes the fragment from the address at once, with a replacing move, so the token is in no
     address the address bar or "Back" shows. The history list of the browser has by then recorded the address the
@@ -148,9 +165,9 @@ imports only that file.
     problem code and the field errors of the backend's answer, each a value of the contract's enums `ProblemCode`
     and `FieldErrorCode`.
   - The session query (`sessionQueryOptions`) is the app's one query for who is signed in: it is asked once, never
-    again on window focus or on reconnect, and again only after `markSessionStale` or after an account call that
-    changes the session. The query client of the shell runs `markSessionStale` for an error that
-    `isSessionLostError` accepts.
+    again on window focus or on reconnect, and again only after `markSessionStale`, after an account call that
+    changes the session, and when the browser shows a page it kept. The query client of the shell runs
+    `markSessionStale` for an error that `isSessionLostError` accepts.
   - The account calls are thirteen hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
     `useSetLanguage`, `useGoogleStart`, `useGoogleSignUp`, `useSetPassword`, `useRemovePassword` and
@@ -163,7 +180,9 @@ imports only that file.
     the provider's page, and it leaves the session as it was. The three calls that change a way in
     (`useSetPassword`, `useRemovePassword` and `useGoogleUnlink`) touch neither the session nor the ways in: the
     section "Ways to sign in" asks for the ways in again itself. A second call of one of them while the first
-    runs sends nothing and ends as the first does.
+    runs sends nothing and ends as the first does. The answers of these three write the session cookie again and the
+    answer of a sign-out deletes it, so the four are sent one after another: a sign-out that is pressed during a
+    change waits for the answer of the change, which could otherwise bring the cookie back.
   - The query of the pending Google sign-up (`googlePendingSignUpQueryOptions`) asks the server whose sign-up
     waits in this browser: the answer is "pending" with the address that came from Google, or "none". It is asked
     once by the consent page, also when the development build mounts the page twice, is not repeated by the
@@ -182,7 +201,9 @@ imports only that file.
     three failures. An accepted call that changes a way in changes that answer as the server does, and the mock
     refuses no call by itself.
   - `leave-for-provider.ts` holds the one function of the app that assigns the window's location:
-    `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. A screen
+    `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. It
+    follows only an absolute `https` address or an address of the app's own origin, which the local stand-in has, and
+    throws for every other one, so the screen shows the text of a failed request. A screen
     reads the function from `useLeaveForProvider`, and a component test wraps the screen in
     `LeaveForProviderContext` with a stand-in as its value, because a real move would unload the test page. The
     stand-in comes through a context because a test cannot replace a module of the api module: the setup of the
@@ -228,10 +249,11 @@ imports only that file.
     page), `password-reset.spec.ts` (the reset link of the caught e-mail, the new password, a link that works
     once, and the reset that ends the sessions of the account), `google-start.spec.ts` (a press on "Continue with
     Google" on the sign-in page and on the sign-up page opens the page of the stand-in under the app's own
-    origin, with no request to another origin), `google-sign-in.spec.ts` (the trips to Google that sign nobody
-    in: a Google sign-in with the address of an existing account does not open the account, and the password
-    still does; an address Google does not call verified makes no account; a cancel shows its notice; a reload
-    does not show a result again; and the return address survives a refused trip), `google-sign-up.spec.ts` (a
+    origin, with no request to another origin, and "Back" from there shows the sign-in page at rest with a button
+    that works), `google-sign-in.spec.ts` (the trips to Google that sign nobody in: a Google sign-in with the
+    address of an existing account does not open the account, and the password still does; an address Google does
+    not call verified makes no account; a cancel shows its notice; a reload does not show a result again; and the
+    return address survives a refused trip), `google-sign-up.spec.ts` (a
     visitor signs up with Google and has to accept the two documents on the consent page before the account
     exists; a later Google sign-in with the same address opens the same account every time, and lands on the
     return address when the sign-in page has one; a Google sign-up replaces an account of the address that was

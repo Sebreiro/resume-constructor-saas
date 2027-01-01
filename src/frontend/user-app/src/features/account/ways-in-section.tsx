@@ -4,8 +4,10 @@ import { FormMessage } from "@/shared/ui";
 import { GoogleRow } from "./google-row";
 import { PasswordRow } from "./password-row";
 import { TryAgainButton } from "./try-again-button";
-import { useAskedMessage, useWaysIn } from "./use-ways-in";
-import type { AskedRequest, GoogleTripResult } from "./use-ways-in";
+import { useAskedMessage } from "./use-asked-request";
+import type { AskedRequest } from "./use-asked-request";
+import { useWaysIn } from "./use-ways-in";
+import type { GoogleTripResult } from "./use-ways-in";
 import styles from "./ways-in-section.module.css";
 
 /**

@@ -9,6 +9,7 @@ import { checkEmail } from "./field-checks";
 import type { AccountPage } from "./form-texts";
 import { useErrorLines } from "./use-error-lines";
 import { useFormRequest } from "./use-form-request";
+import type { SuccessKey } from "./use-form-request";
 
 /**
  * The props of {@link EmailRequestForm}.
@@ -32,8 +33,8 @@ export interface EmailRequestFormProps {
   /** The address the field holds at first; the field is empty when absent. */
   readonly initialAddress?: string | undefined;
 
-  /** The text of a call that went well, in the active language; the status element stays empty when absent. */
-  readonly successText?: string | undefined;
+  /** The key of the text of a call that went well; the status element stays empty when absent. */
+  readonly successKey?: SuccessKey | undefined;
 
   /** Called after a call that went well, with the address that was sent. */
   readonly onSent?: ((email: string) => void) | undefined;
@@ -62,7 +63,7 @@ const buttonVariants: Readonly<Record<EmailRequestFormProps["buttonKind"], Butto
  * the text of the browser's check, and `onSent` is called when the call went well. A change of the field removes its
  * error line.
  *
- * @param props - The page of the texts, the button, the call, and the address, success text and callback when
+ * @param props - The page of the texts, the button, the call, and the address, success key and callback when
  * the page has them.
  * @returns The form.
  */
@@ -72,7 +73,7 @@ export const EmailRequestForm = ({
   buttonKind,
   request,
   initialAddress = "",
-  successText,
+  successKey,
   onSent,
 }: EmailRequestFormProps) => {
   const { t } = useTranslation("account");
@@ -82,7 +83,7 @@ export const EmailRequestForm = ({
   const { show, showRefused, hide, lineOf } = useErrorLines(formFields, { email: fieldRef });
 
   const sendAddress = async (email: string): Promise<void> => {
-    const outcome = await send(() => request(email), successText);
+    const outcome = await send(() => request(email), successKey);
     showRefused(outcome);
     if (outcome?.kind === "ok") {
       onSent?.(email);

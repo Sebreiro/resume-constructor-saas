@@ -1,11 +1,12 @@
+import { StrictMode } from "react";
 import type { ReactElement } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { LeaveForProviderContext, applyAccountMock, mockProviderAddress, sentAccountRequests } from "@/api";
-import type { AccountOperationName, LeaveForProvider } from "@/api";
+import { applyAccountMock, mockProviderAddress, resetMockScenarios, sentAccountRequests } from "@/api";
+import type { AccountOperationName } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases } from "./screen-cases";
-import { renderScreen } from "./screen-harness";
+import { renderScreenOfTrip } from "./screen-harness";
 import { SignInScreen } from "./sign-in-screen";
 import { SignUpScreen } from "./sign-up-screen";
 
@@ -40,6 +41,11 @@ const spanish = {
  */
 const gapPx = 16;
 
+/**
+ * How long a page waits at most for the move to the provider, which the app document records.
+ */
+const moveWaitMs = 15_000;
+
 const columnWidthPx = 400;
 
 const narrowWidthPx = 320;
@@ -72,7 +78,7 @@ interface PageCase {
   readonly startBody: unknown;
 
   /** Finds the first part of the page after the block: a link of Phase 2, or the line that holds it. */
-  readonly afterBlock: (screen: Awaited<ReturnType<typeof renderScreen>>["screen"]) => Element;
+  readonly afterBlock: (screen: Awaited<ReturnType<typeof renderScreenOfTrip>>["screen"]) => Element;
 }
 
 const signInPage: PageCase = {
@@ -118,10 +124,7 @@ const waitForArrival = async (): Promise<void> => {
  * @returns The page, the stand-in, the Google button, its block, and the readers of the block's message.
  */
 const renderWithStandIn = async (element: ReactElement, path: string) => {
-  const leave = vi.fn<LeaveForProvider>();
-  const { screen } = await renderScreen(<LeaveForProviderContext value={leave}>{element}</LeaveForProviderContext>, {
-    path,
-  });
+  const { screen, leave } = await renderScreenOfTrip(element, { path });
   const google = screen.getByRole("button", { name: texts.continue, exact: true });
   await expect.element(google).toBeVisible();
   const blockElement = google.element().parentElement ?? screen.container;
@@ -386,6 +389,65 @@ test.for(pages)("$name: shown again from the history, the block is at rest and t
   await google.click();
   await expect.poll(() => leave.mock.calls).toEqual([[mockProviderAddress], [mockProviderAddress]]);
   expect(sentOf("googleStart")).toHaveLength(2);
+});
+
+test.for(pages)("$name: when the move does not happen the wait ends, and the button is the retry", async (pageCase) => {
+  const { leave, google, block, submit, statusElement } = await renderPage(pageCase);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  await google.click();
+  await expect.poll(() => leave.mock.calls).toHaveLength(1);
+
+  vi.advanceTimersByTime(moveWaitMs / 2);
+  await waitForArrival();
+  await expectRunningRequest({ block, button: google, text: texts.opening });
+  vi.advanceTimersByTime(moveWaitMs / 2);
+
+  await expect.element(block).toHaveAttribute("aria-busy", "false");
+  await expect.element(google).toHaveAttribute("aria-disabled", "false");
+  await expect.element(submit).toHaveAttribute("aria-disabled", "false");
+  await expect.element(google).toHaveFocus();
+  expect(statusElement()?.textContent).toBe("");
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => leave.mock.calls).toHaveLength(2);
+});
+
+test("an address the browser may not follow shows the failed text, and the button is the retry", async () => {
+  const { leave, google, block, alertTexts } = await renderPage(signInPage);
+  leave.mockImplementationOnce(() => {
+    throw new Error("No page of a sign-in provider.");
+  });
+
+  await google.click();
+
+  await expect.element(block.getByRole("alert")).toHaveTextContent(texts.failed);
+  await expect.element(google).toHaveAttribute("aria-disabled", "false");
+  expect(alertTexts()).toEqual([texts.failed]);
+  await google.click();
+  await expect.poll(() => leave.mock.calls).toHaveLength(2);
+});
+
+test.for(pages)("$name: a page that was left before the start answered is not pulled away", async (pageCase) => {
+  await applyAccountMock({ calls: { googleStart: "loading" } });
+  const { screen, leave } = await pressGoogle(pageCase);
+  await expect.poll(() => sentOf("googleStart")).toHaveLength(1);
+
+  await screen.unmount();
+  resetMockScenarios();
+  await waitForArrival();
+
+  expect(leave).not.toHaveBeenCalled();
+});
+
+test("in the development build, which mounts a page twice, a press still leaves for the provider", async () => {
+  const strictPage = <StrictMode>{signInPage.screenOf()}</StrictMode>;
+  const { google, leave } = await renderWithStandIn(strictPage, signInPage.name);
+
+  await google.click();
+
+  await expect.poll(() => leave.mock.calls).toEqual([[mockProviderAddress]]);
 });
 
 /**

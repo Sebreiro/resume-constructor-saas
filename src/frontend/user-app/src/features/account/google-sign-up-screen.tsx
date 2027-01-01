@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useRef, useState } from "react";
 import type { SubmitEventHandler } from "react";
-import { googlePendingSignUpQueryOptions, toRequestDisplayState, useGoogleSignUp } from "@/api";
+import { googlePendingSignUpQueryOptions, useGoogleSignUp } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { documentVersions } from "@/shared/legal";
 import { CheckboxField, focusPageTitle, FormMessage, PageTitle, PrimaryButton, textLinkClassName } from "@/shared/ui";
@@ -10,12 +10,12 @@ import type { FormMessageProps } from "@/shared/ui";
 import pageStyles from "./account-pages.module.css";
 import { ConsentLabel } from "./consent-label";
 import { checkConsent } from "./field-checks";
-import { toFormProblem } from "./form-texts";
-import type { FormProblem } from "./form-texts";
 import styles from "./google-sign-up-screen.module.css";
 import { TryAgainButton } from "./try-again-button";
+import { useAskedMessage } from "./use-asked-request";
 import { useErrorLines } from "./use-error-lines";
-import { useFormRequest, useProblemProps } from "./use-form-request";
+import { useFormRequest } from "./use-form-request";
+import { useIsOnPage } from "./use-is-on-page";
 
 /**
  * What the page shows under its title: `checking` until the first answer about the pending sign-up, `form` for a
@@ -88,23 +88,27 @@ const viewOf = (state: "Pending" | "None" | undefined, hasEnded: boolean, hasFai
  * Reads the pending Google sign-up of this browser through the query of the api module, which asks once, also when
  * the development build mounts the page twice. A request that failed leaves the page in its failed view while the
  * page asks again, so the button that has keyboard focus stays. When an answer takes the place of that view,
- * keyboard focus goes to the title, and so it does when the ended view takes the place of the form.
+ * keyboard focus goes to the title, and so it does when the ended view takes the place of the form. An answer that
+ * comes after the page was left moves no focus.
  *
  * @returns The view, the address, the state of the request, and the two actions.
  */
 const usePendingSignUp = (): PendingSignUp => {
   const { data, error, errorUpdateCount, isFetching, refetch } = useQuery(googlePendingSignUpQueryOptions());
   const [hasEnded, setHasEnded] = useState(false);
+  const isOnPage = useIsOnPage();
 
   const askAgain = (): void => {
     if (!isFetching) {
-      void refetch().then(({ isSuccess }) => isSuccess && focusPageTitle());
+      void refetch().then(({ isSuccess }) => isSuccess && isOnPage() && focusPageTitle());
     }
   };
 
   const end = (): void => {
-    setHasEnded(true);
-    focusPageTitle();
+    if (isOnPage()) {
+      setHasEnded(true);
+      focusPageTitle();
+    }
   };
 
   return {
@@ -119,27 +123,21 @@ const usePendingSignUp = (): PendingSignUp => {
 };
 
 /**
- * Builds the two props of the form message of the status block, in the active language: the checking text while
- * the page waits for an answer, the ended text as a problem when no sign-up is pending, and else the problem of the
- * failed request, which is the shared text of its kind with the trace id line when the server sent a trace id. An
- * aborted request is shown as a failed one, so the page never waits without a way on.
+ * Builds the two props of the form message of the status block, in the active language: the ended text as a problem
+ * when no sign-up is pending, and else the message of a request the page asks on its own, which is the checking
+ * text while the page waits for an answer and the problem of a failed request after it.
  *
  * @param pending - The pending sign-up as the page shows it.
  * @returns The props of the form message.
  */
 const useStatusMessage = ({ view, isAsking, error, failedTimes }: PendingSignUp): FormMessageProps => {
   const { t } = useTranslation("account");
-  const problemProps = useProblemProps();
+  const asked = { failure: error ?? undefined, failedTimes, isAsking };
+  const message = useAskedMessage(asked, "googleSignUp", "googleSignUp.checking");
 
-  if (isAsking || view === "checking") {
-    return { status: { tone: "progress", text: t("googleSignUp.checking") } };
-  }
-  if (view === "ended") {
-    return { problem: { text: t("googleSignUp.ended"), alertKey: failedTimes } };
-  }
-  const ownProblem = toFormProblem(toRequestDisplayState(error, "failed"), "googleSignUp");
-  const problem: FormProblem = ownProblem ?? { text: { namespace: "common", key: "request.failed" } };
-  return { problem: problemProps(problem, failedTimes) };
+  return view === "ended" && !isAsking
+    ? { problem: { text: t("googleSignUp.ended"), alertKey: failedTimes } }
+    : message;
 };
 
 /**

@@ -177,6 +177,28 @@ test("on the account page the user is then on the sign-in page", async () => {
   expect(page.getByRole("main").element().textContent).not.toContain("ada@example.test");
 });
 
+test("a press during a change of a way in waits for the change, and then signs out", async () => {
+  await applyAccountMock({ waysIn: "both", calls: { removePassword: "loading" } });
+  await openSignedIn("/account");
+  const sentSignOuts = watchSignOutRequests();
+  await page.getByRole("button", { name: "Remove password" }).click();
+  await expect.poll(sentAccountRequests).toEqual([{ operation: "removePassword", body: undefined }]);
+
+  await signOutButton.click();
+
+  await expect.element(signOutButton).toHaveAttribute("aria-disabled", "true");
+  await new Promise((resolve) => {
+    setTimeout(resolve, 100);
+  });
+  expect(sentSignOuts()).toHaveLength(0);
+
+  resetMockScenarios();
+
+  await expect.element(pageTitle("Sign in")).toHaveFocus();
+  expect(sentSignOuts()).toHaveLength(1);
+  expect(navItems()).toEqual(items.visitor);
+});
+
 test("on a public page the user stays on that page and the title has focus", async () => {
   await pressSignOut("/terms", "ok");
 

@@ -2,7 +2,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { applyAccountMock } from "@/api";
+import { applyAccountMock, markSessionStale, resetMockScenarios } from "@/api";
 import { App } from "./app";
 import { queryClient } from "./query-client";
 import { router } from "./router";
@@ -17,7 +17,7 @@ const submitLabel = "Sign in";
 /**
  * What the session route answers in a test of this file.
  */
-type Session = "signed-out" | "signed-in";
+type Session = "signed-out" | "signed-in" | "loading" | "failed";
 
 /**
  * The address of the `signed-in` session mock.
@@ -228,6 +228,40 @@ test.for([
   await expect.element(main.getByRole("heading", { level: 1 })).not.toHaveTextContent(signInTitle);
   await expectNoResult(main);
   expect(addressNow()).toBe(row.lands);
+});
+
+test("while the session is not known no result is shown, and a user who is signed in never sees it", async () => {
+  const main = await openApp("/sign-in?google=failed", "loading");
+  await expectPage(signInTitle);
+
+  await expectNoResult(main);
+  expect(addressNow()).toBe("/sign-in?google=failed");
+
+  await applyAccountMock({ session: "signed-in" });
+  await queryClient.cancelQueries();
+  await markSessionStale(queryClient);
+
+  await expectPage(accountTitle);
+  await expectNoResult(main);
+  expect(addressNow()).toBe("/account");
+});
+
+test("the result is shown once the session answer says signed out", async () => {
+  const main = await openApp("/sign-in?google=failed", "loading");
+  await expectNoResult(main);
+
+  resetMockScenarios();
+
+  await expect.element(main.getByRole("alert")).toHaveTextContent(resultTexts.failed);
+  await expect.poll(addressNow).toBe("/sign-in");
+});
+
+test("the result is shown when the session request failed", async () => {
+  const main = await openApp("/sign-in?google=failed", "failed");
+
+  await expect.poll(addressNow, { timeout: 5000 }).toBe("/sign-in");
+
+  await expect.element(main.getByRole("alert")).toHaveTextContent(resultTexts.failed);
 });
 
 test("a visitor who opens /account with a result is on the sign-in page with no value and no text", async () => {
