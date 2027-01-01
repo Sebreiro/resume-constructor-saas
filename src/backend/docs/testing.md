@@ -24,8 +24,8 @@ assembly of the application layer, which arrives with the host.
 
 - Tests are grouped by feature in folders. `Account/`, `Health/`, `Hosting/`, `Json/`, `Mail/`, `OpenApi/`,
   `Outbox/`, `Persistence/`, `Protection/`, `ServiceStatus/` and `Session/` match the production folders of the
-  same names, `Http/` holds the tests of the pipeline as a whole, and `Infrastructure/` holds what the tests
-  share. The
+  same names, `Google/` holds the tests of Google sign-in through every layer, with its client and its stand-in,
+  `Http/` holds the tests of the pipeline as a whole, and `Infrastructure/` holds what the tests share. The
   [test project's document](../resume-constructor-core/ResumeConstructor.Core.IntegrationTests/docs/README.md)
   says what each folder proves.
 - A test method is named `Method_State_Expected`, in exactly three parts. Enforced by `TestNameTests`.
@@ -53,9 +53,14 @@ does not depend on the shape of a port.
 - **The settings of a test host.** Every host of a `ResumeApiFactory` gets the values a test needs, in every
   environment: the public address `https://app.test`, the local mail catcher with the sender
   `no-reply@app.test` and a mail folder of its own, a low password hash iteration count, no wait between two
-  e-mails to one account, a mail poll time of one hour and rate limits that no test reaches. A test that needs
-  another value sets it with `UseSetting` on a host of its own. Every client of the factory sends the request
-  header that a changing request must carry.
+  e-mails to one account, a mail poll time of one hour and rate limits that no test reaches. It also gets all
+  four settings of the identity provider, `Google:Provider`, `Google:Authority`, `Google:ClientId` and
+  `Google:ClientSecret`. In Development they name the stand-in with its fixed client values, at
+  `http://localhost/dev/google-stand-in`, where the in-process host reaches itself. In every other environment
+  they name Google itself, with client values that are no values of a real client. A setting of the factory wins
+  over the user secrets and the environment variables of the machine, so the real values of a developer never
+  reach a test; `HostSettingsTests` prove it. A test that needs another value sets it with `UseSetting` on a
+  host of its own. Every client of the factory sends the request header that a changing request must carry.
 - **An account.** `TestAccounts.SignUpAsync` signs an address up through the route, with the body of
   `TestAccounts.ValidSignUp` and the password `TestAccounts.Password`. `TestAccounts.CreateVerifiedAsync` does
   the same and verifies the address, and `TestAccounts.SignInAsync` then signs in; a client of the factory keeps
@@ -183,6 +188,14 @@ misbehaves when a test asks it to. There are no recorded responses and no `Fixtu
   the address the product built, an e-mail address, the verified flag, a subject, and the button continue or
   cancel. The helper returns the address the stand-in redirects to, which holds the code. The client of such a
   test follows no redirect by itself.
+- **A flow through the routes.** A test of the routes uses `GoogleFlow` from `Infrastructure/`, which is a
+  browser in that flow. `CreateClient` makes a client that keeps cookies and follows no redirect. `StartAsync`
+  posts the start and returns the address of the provider, and `CallbackAsync` sends the browser to the
+  callback. `SignInAsync` and `ConnectAsync` make a whole trip, from the start through the page of the stand-in
+  to the answer of the callback. `ReachConsentPageAsync` ends a trip at a pending sign-up, and `AcceptAsync`
+  accepts the documents. `AddLinkedAccountAsync` stores an account with its link and no trip. The class also
+  reads the cookies and the redirect address of an answer, so a test states what it expects and not how the
+  header is read.
 - **A provider that misbehaves.** The state of the stand-in, `StandInState`, holds its switches,
   `StandInSwitches`. A test takes the state from the services of its host and turns one switch on; the next ID
   token then breaks one rule (another nonce, another audience, another issuer, a lifetime that is over, a key

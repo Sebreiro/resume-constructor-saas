@@ -58,7 +58,9 @@ generator of the OpenAPI document, pinned exactly.
   password, and API makes the principal itself.
   [0005 Accounts on Identity inside DAL](../../../docs/decisions/0005-accounts-on-identity-inside-dal.md) records
   the decision.
-- No answer is a redirect: a request that needs a session and has none answers `401`.
+- No answer to a call of the app is a redirect: a request that needs a session and has none answers `401`. The
+  callback of Google sign-in, which the app never calls, is the one route that answers with a redirect, and it
+  always does.
 - The [published contract](../../../docs/code-architecture.md#published-contract) section of the code
   architecture states these rules in full and names what enforces each.
 - Its log messages are source-generated, each with a fixed event id from `4000` to `4999`. `4000`, an error,
@@ -262,8 +264,9 @@ that browser, and `GoogleCookies` in `Account/` is the one class that writes, re
   `Google:SignUpLifetime` from the section `Google`, and `App:PublicAddress` from the section `App`.
   `GoogleFlowOptionsValidator` refuses a host whose `Google:FlowLifetime` or `Google:SignUpLifetime` is not
   greater than zero, and names the setting.
-- **No value of a cookie reaches a log**: neither `GoogleCookies` nor a route of the sign-in writes a log line,
-  and request logging writes no header, no body and no query of an address.
+- **No value of a cookie reaches a log**: `GoogleCookies` writes no log line. The one line of the routes is the
+  error `4000` of a callback that failed with an exception, which names the type of the exception and nothing
+  else. Request logging writes no header, no body and no query of an address.
 
 `GoogleStartEndpoint` sets the flow cookie: `POST /api/account/google/start` (`ApiRoutes.AccountGoogleStart`,
 the operation `googleStart`) asks `IGoogleSignInService` of `Application.Abstractions` for the address of the
@@ -424,12 +427,11 @@ no password, as for an address without an account. `SignUpKnownAddressTests`, `S
 
 Every route that is not a `GET` is also under the [request header check](#request-protection), so it can
 answer `400` with the code `RequestHeaderMissing`, and every route of the published contract declares `500` as
-a problem body. The published
-document does not name the `429` of `verifyEmail` and `resetPassword` yet: the rate limiter gives that answer
-before the route, and the two routes get it into the document with the next change of the contract. A request
-whose body is over the [greatest size](#request-protection) answers `413` on every route. `ResetPasswordTests`
-in `IntegrationTests/Account/` prove the row of `resetPassword`, and the test class of each other route, in the
-same folder, proves its row.
+a problem body. Every limited route of the published contract declares its `429`, except `verifyEmail` and
+`resetPassword`: the rate limiter gives them that answer too, and the published document does not name it. A
+request whose body is over the [greatest size](#request-protection) answers `413` on every route.
+`ResetPasswordTests` in `IntegrationTests/Account/` prove the row of `resetPassword`, and the test class of each
+other route proves its row, in the same folder or, for a Google route, in `IntegrationTests/Google/`.
 
 ### The sign-up with Google
 
@@ -608,11 +610,12 @@ health endpoint writes no request line, and neither does a request that fails in
 
 `GET /health` (`ApiRoutes.Health`) reports the registered health checks. `HealthResponseWriter` maps the report
 into `HealthResponseDto`, so only the statuses and the durations reach a client: no description, exception, data
-or tag. The answer is never cached. The layer that owns a dependency registers its check; today the one check is
-`database`, which DAL registers.
+or tag. The answer is never cached. The project that owns a dependency registers its check. Today there are
+three: `database` of DAL, which is critical, and `mail` of the mail catcher and `google` of the client of the
+identity provider, which are not.
 
 ```json
-{"status":"Healthy","totalDurationMs":1.2,"checks":{"database":{"status":"Healthy","durationMs":1.1}}}
+{"status":"Healthy","totalDurationMs":1.2,"checks":{"database":{"status":"Healthy","durationMs":1.1},"mail":{"status":"Healthy","durationMs":0.2},"google":{"status":"Healthy","durationMs":0.1}}}
 ```
 
 `HealthResponseWriter` is also the one place that decides the overall status and the status code. It reads the

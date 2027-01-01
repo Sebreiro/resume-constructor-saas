@@ -290,8 +290,9 @@ the mock worker. The app's entry imports no mock code, so the dev server and the
 Enforcement: [F-13](rule-matrix.md#f-13)
 
 The backend monitoring route is for backend monitoring only, so no frontend source file names it. No page in the e2e
-tests requests an origin other than the app's own;
-every API call there goes to the real backend through the app's own origin.
+tests requests an origin other than the app's own; every API call there goes to the real backend through the app's
+own origin. The dev server forwards two paths to that backend, `/api/` and `/dev/google-stand-in/`, so the page of
+the local stand-in for Google sign-in opens on the app's own origin too.
 
 ## Requests and errors
 
@@ -306,10 +307,13 @@ them), `ApiNetworkError` when no response arrives, `ApiTimeoutError` when the tr
 
 A screen passes `query.error` to `toRequestDisplayState`, which returns one of five kinds and no text. Four kinds
 (`failed`, `offline`, `timed-out` and `invalid-response`) carry the trace id when the server sent one. The fifth,
-`problem`, carries the server's problem code and its field errors as codes, and no trace id. A code the app does not
-know is `failed`, with the trace id when the server sent one. The screen shows its own translated text for the kind,
-for a problem code and for a field code, and it may show the trace id. So no screen handles request errors itself,
-and the title and the detail of a problem, a raw body, a stack or a validation detail never reach the page.
+`problem`, carries the server's problem code and its field errors as codes, and the trace id when the server sent
+one. A code the app does not know is `failed`, with the trace id when the server sent one. The screen shows its own
+translated text for the kind, for a problem code and for a field code, and it may show the trace id. Under the text
+of a problem it knows it shows no trace id. It shows the text of a failed request, with the trace id, for a code the
+page has no text for, for a refused request that names no field error, and for a field error of a field the page
+does not have. So no screen handles request errors itself, and the title and the detail of a problem, a raw body, a
+stack or a validation detail never reach the page.
 
 The decision behind the codes is the repository-wide record
 [0004 Error codes and request protection](../../../../docs/architecture/decisions/0004-error-codes-and-request-protection.md):

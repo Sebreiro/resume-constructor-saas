@@ -9,7 +9,7 @@ namespace ResumeConstructor.Core.API.Protection;
 internal sealed class ResendVerificationLimitPolicy : ClientAddressLimitPolicy
 {
     /// <summary>Initializes a new instance of the <see cref="ResendVerificationLimitPolicy"/> class.</summary>
-    /// <param name="options">The numbers of the four limits.</param>
+    /// <param name="options">The numbers of the limits.</param>
     public ResendVerificationLimitPolicy(IOptions<RateLimitOptions> options)
             : base(entry: options.Value.ResendVerification)
     {

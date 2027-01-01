@@ -5,7 +5,7 @@ using Microsoft.Extensions.Options;
 namespace ResumeConstructor.Core.API.Protection;
 
 /// <summary>
-/// The limit of the sign-in route per client address. Unlike the other three limits it counts in a sliding
+/// The limit of the sign-in route per client address. Unlike every other limit it counts in a sliding
 /// window of <see cref="Segments"/> equal segments: a spent permit comes back when its segment leaves the window,
 /// never all at once at the end of a window. So a client that used up its tries stays refused for at least the
 /// window less one segment, which <see cref="RateLimitOptionsValidator"/> checks against the time an account
@@ -14,7 +14,7 @@ namespace ResumeConstructor.Core.API.Protection;
 internal sealed class SignInLimitPolicy : ClientAddressLimitPolicy
 {
     /// <summary>Initializes a new instance of the <see cref="SignInLimitPolicy"/> class.</summary>
-    /// <param name="options">The numbers of the four limits.</param>
+    /// <param name="options">The numbers of the limits.</param>
     public SignInLimitPolicy(IOptions<RateLimitOptions> options)
             : base(entry: options.Value.SignIn)
     {

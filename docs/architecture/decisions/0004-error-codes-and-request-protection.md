@@ -115,7 +115,10 @@ tell a call of the web app from such a request. These rules do that together.
 
 Six routes cost something for each call or let a caller guess: sign-up, send-again and forgot-password send an
 e-mail, sign-in checks a password, and the two routes that use a link from an e-mail check a token. Each of the
-six has a limit of its own; a route that uses a link takes the numbers of the route that sends that link.
+six has a limit of its own; a route that uses a link takes the numbers of the route that sends that link. Google
+sign-in added four limited routes later, and the callback among them answers a request over its limit with a
+redirect; the [request protection](../../../src/backend/docs/code-architecture.md#request-protection) rules of
+the backend list every limit.
 
 - A limit counts the requests of one client address, whether they succeed or not: a number of requests in a
   window, both from the settings of the service. The client address is the address of the connection; an IPv6
@@ -152,8 +155,9 @@ without a change of the test, and `RateLimitTests`. Detail: the backend's code a
 - The web app's rule on request failures (F-14 of the
   [frontend code rules](../../../src/frontend/user-app/docs/rules.md)) changes with the client code that carries
   the codes to a screen, and the text of that rule links this record.
-- All eight problem codes are in the contract from the start, also the ones that no route sends yet, so the copy
-  does not change for a new code with every route of the accounts.
+- The first eight problem codes were in the contract from the start, before every route that sends them, so the
+  copy did not change for a new code with every route of the accounts. The four codes of Google sign-in were
+  added later, as new values.
 - A client that decides by `title` or `detail` breaks without notice, because neither is part of the contract.
 - The shape is carried by every later endpoint and every later form. Renaming a member or a code later touches
   the backend, the copy, the generated client and the translation files at once.

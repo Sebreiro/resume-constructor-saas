@@ -31,7 +31,8 @@ None. The project references no other project and no package.
 - The identity port keeps nothing between its two calls. The caller keeps the state value, the nonce and the
   verifier that `StartAsync` returns and gives the last two back to `RedeemAsync`.
 - A failure of `RedeemAsync` is one outcome with no detail, so no part of a code or a token can reach a log or a
-  response through the port. That an adapter logs none is a review item.
+  response through the port. The adapter of today logs none either: `GoogleSecretLogTests` and
+  `IdentityProviderTests` of the integration tests prove it. For a new adapter it is a review item.
 - A DTO has no public setter, and its one public constructor takes every member.
 - It never references an implementation project or the HTTP contract.
 - It references no EF Core package. `PackageReferenceTests` fails when its project file names one.

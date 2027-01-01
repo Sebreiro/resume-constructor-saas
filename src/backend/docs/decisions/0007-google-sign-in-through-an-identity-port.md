@@ -24,8 +24,8 @@ account, or both. That brings five questions that the earlier records do not ans
 ## Decision
 
 The application layer reaches the identity provider through one port, with one adapter that speaks OpenID
-Connect, and a stored link decides which account a sign-in opens. The port is in the code with this record. The
-parts below it are built by the same phase, each with its tests and its documents.
+Connect, and a stored link decides which account a sign-in opens. Every part below is in the code, with its
+tests and its documents.
 
 - **The port.** `IIdentityProvider` of
   [Integration.Abstractions](../../resume-constructor-core/ResumeConstructor.Core.Integration.Abstractions/docs/README.md)
@@ -42,7 +42,8 @@ parts below it are built by the same phase, each with its tests and its document
   signature check and no token parsing is written by hand. The adapter keeps its own cache of the provider's
   configuration on the clock port: it loads the configuration again after twelve hours, and for a key id it
   does not know at most once in thirty seconds, so a stream of forged tokens cannot make the host call the
-  provider for each one. The ready-made authentication handlers of ASP.NET Core (`AddGoogle`,
+  provider for each one. A load that failed while no configuration is held is tried again after thirty seconds
+  at the earliest, so many starts of a sign-in do not each wait for a provider that is away. The ready-made authentication handlers of ASP.NET Core (`AddGoogle`,
   `AddOpenIdConnect`) are not used: they sit in the HTTP layer with sign-in schemes and pages of their own,
   outside the port. The same adapter talks to Google and to the stand-in; only the settings differ.
 - **The stand-in.** The project `ResumeConstructor.Core.Integration.GoogleStandIn` is a small OpenID Connect
@@ -56,7 +57,9 @@ parts below it are built by the same phase, each with its tests and its document
 - **The linking rule.** A Google sign-in opens an account only when that account stores a link to this Google
   account, and a link is stored only at a Google sign-up or by a signed-in user on the account page. The Google
   account is known by its subject, never by its e-mail address. The five cases:
-  - A link exists: the sign-in opens that account, whatever address Google reports now.
+  - A link exists: the sign-in opens that account, whatever address Google reports now. An account whose own
+    address is not verified is not opened through a link either; the product stores no such link, and the
+    sign-in then ends as failed.
   - No link, and Google does not state that the address is verified: nothing is made and nothing is opened.
   - No link, and no account has that address: a Google sign-up starts. The account is made only after the
     visitor accepts the terms of service and the privacy policy.
@@ -70,10 +73,16 @@ parts below it are built by the same phase, each with its tests and its document
   its language, and sends the verification e-mail again. The new password is not stored either. So no password
   of an account that two sign-ups touched survives, and an account that somebody made in advance cannot be kept
   by that person.
+- **The connect.** A signed-in user links a Google account on the account page. The start and the callback both
+  ask for the session, and the callback continues only for the account that started. The change is made only
+  while the security stamp of the session is the stored one, so a session that a password reset ended links
+  nothing. No e-mail address is compared. A connect ends on the account page with its result.
 - **The start rules.** Outside Development the host refuses to start, and names the setting, when
   `Google:Provider` is `StandIn`, when the client id is missing, when the client secret is missing, or when the
-  authority is not an `https` address. No setting allows the stand-in outside Development, and no setting
-  switches Google sign-in off.
+  authority is not an `https` address. In every environment it refuses a provider name that is neither `Google`
+  nor `StandIn`, and a missing client id, client secret or authority; the Development settings file holds the
+  four values of the stand-in, so a local run needs nothing. No setting allows the stand-in outside
+  Development, and no setting switches Google sign-in off.
 - **The warm-up and the health check.** The adapter loads the discovery document once after the host has
   started, and never stops the start when that fails. It registers a health check tagged `non-critical` that
   reports whether a document is loaded and makes no call for a request to `/health`. The
@@ -82,7 +91,8 @@ parts below it are built by the same phase, each with its tests and its document
   something. It is kept out of the published document, because the web app never calls it. It is protected by
   the state value, which must equal the one in the flow cookie of this browser; the cookie is used once. It
   always answers with a redirect to a page of the web app under `App:PublicAddress`, with one result code from a
-  fixed list of the HTTP contract when something was refused or failed, also by an unexpected error in its work.
+  fixed list of the HTTP contract when something was refused or failed, also by an unexpected error in its work,
+  and when a Google account was connected.
   It answers so also when it is rate limited, then with the code for "failed".
 - **The test server exemption.** Tests host the product only through the one test host, and using the test
   server directly is banned, as the [build policy files](../../resume-constructor-core/build/README.md) list. One
@@ -113,5 +123,6 @@ parts below it are built by the same phase, each with its tests and its document
 - A second identity provider is a second adapter project and a choice by settings. The port does not change.
 - The callback is an open exception to "a reading request changes nothing". A reviewer of a new `GET` route
   checks that it is not a second one.
-- A host outside Development cannot start without the real client id and secret. Whoever sets up a host gives
-  them through environment variables or the user secrets of the host; no real secret is committed.
+- A host outside Development cannot start without the real client id and secret. Whoever sets up such a host
+  gives them through environment variables. A local run that asks Google itself can also take them from the user
+  secrets of the host project, which only a Development host reads. No real secret is committed.

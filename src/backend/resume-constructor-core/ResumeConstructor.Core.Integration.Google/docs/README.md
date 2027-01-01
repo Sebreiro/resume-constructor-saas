@@ -69,7 +69,8 @@ so the advisory decided. A new version of either package is taken on purpose, wi
 - Every call to the provider goes through one named `HttpClient` of the client factory of the host, under the
   name `GoogleRegistration.HttpClientName`, with a timeout of ten seconds. The project constructs no
   `HttpClient` itself, so a test host can give that name the handler of its in-process server, and no test
-  leaves the process.
+  leaves the process. The [testing document](../../../docs/testing.md#answers-of-external-providers) describes
+  that method of the test host, the one exemption of the ban on the test server.
 - `FactoryDocumentRetriever` reads a document of the provider with that client. When the authority is an
   `https` address it refuses every address that is not `https`, so a discovery document cannot point the client
   at a plain address.
@@ -124,11 +125,13 @@ so the advisory decided. A new version of either package is taken on purpose, wi
 
   No message holds a code, a token, a state value, a nonce, a verifier, a subject, an e-mail address, the client
   secret or the text of an exception: a message of the library can hold parts of a token.
-- Every time comes from the `TimeProvider` of the host.
+
   A provider that cannot be reached at the start is the warning `6000` of the cache, once; the warning `6003`
   is written only for a load the cache did not end itself.
+- Every time comes from the `TimeProvider` of the host.
 - The tests are in the folder `Google/` of the integration tests: `IdentityProviderTests` for the port,
-  `GoogleStartRuleTests` for the start rules and `GoogleHealthTests` for the warm-up and the health check. They
-  take the port from the services of a test host and reach the stand-in in process.
+  `ClientRefusalTests` for every token the client refuses, `KeyRolloverTests` for the cache,
+  `GoogleStartRuleTests` for the start rules, `GoogleHealthTests` for the warm-up and the health check, and
+  `GoogleSecretLogTests` for a log without a secret. They run on a test host and reach the stand-in in process.
 - Every rule in [code style](../../../docs/code-style.md) and
   [code architecture](../../../docs/code-architecture.md) applies.
