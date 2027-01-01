@@ -29,6 +29,18 @@ internal static class OwnedModelCheck
     };
 
     /// <summary>
+    /// Gets the owned tables that the change log does not record, each with its reason. What a user enters never joins
+    /// them.
+    /// </summary>
+    internal static IReadOnlyDictionary<string, string> NotRecorded { get; } = new Dictionary<string, string>(
+            comparer: StringComparer.Ordinal)
+    {
+        ["library"] = "It only counts the changes, and each change holds its number already.",
+        ["change_set"] = "It is the log itself, and a record of the log would need a record of its own.",
+        ["change_entry"] = "It is the log itself, and a record of the log would need a record of its own.",
+    };
+
+    /// <summary>
     /// Finds every mistake in the tables of a model. An entity that does not implement <see cref="IOwnedEntity"/> has
     /// to be stored in a table of <see cref="Exceptions"/>, so a new table of user data is found until it is owned. An
     /// owned table has the owner column, which is never empty, a foreign key to the account that deletes its rows, a
