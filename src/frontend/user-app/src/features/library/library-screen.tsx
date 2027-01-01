@@ -13,10 +13,8 @@ import { LibraryLoad } from "./library-load";
 import type { LibraryLoadProps } from "./library-load";
 import styles from "./library-screen.module.css";
 import { ProfilePart } from "./profile-part";
-import type { LibraryPage } from "./use-item-save";
 import { useLeavingGuard } from "./use-leaving-guard";
-import { useLibraryFocus } from "./use-library-focus";
-import { useOpenPart } from "./use-open-part";
+import { useLibraryPage } from "./use-library-page";
 
 /**
  * The props of {@link LibraryPart}.
@@ -79,10 +77,9 @@ const LibraryPart = ({ level, headingId, heading, empty, children }: LibraryPart
  */
 const LibraryParts = ({ library, announce }: LibraryPartsProps) => {
   const { t } = useTranslation("library");
-  const openPart = useOpenPart();
-  const focus = useLibraryFocus();
-  useLeavingGuard(openPart);
-  const page: LibraryPage = { library, openPart, focus, announce };
+  const page = useLibraryPage(library, announce);
+  const { focus } = page;
+  useLeavingGuard(page.openPart);
   const hasProfile = library.profile !== undefined && library.profile !== null;
 
   useEffect(

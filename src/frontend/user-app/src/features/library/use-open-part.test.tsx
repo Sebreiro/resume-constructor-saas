@@ -9,8 +9,7 @@ import { TextField } from "@/shared/ui";
 import { ItemForm, PageButton } from "./item-form";
 import { useItemSave } from "./use-item-save";
 import type { LibraryPage } from "./use-item-save";
-import { useLibraryFocus } from "./use-library-focus";
-import { useOpenPart } from "./use-open-part";
+import { useLibraryPage } from "./use-library-page";
 import type { OpenPart } from "./use-open-part";
 
 /**
@@ -75,10 +74,9 @@ const TestForm = ({ page: libraryPage, part, save }: TestFormProps) => {
  * A page with two items that can be edited, and a button that does something else.
  */
 const TestPage = ({ save, onMove }: TestPageProps) => {
-  const openPart = useOpenPart();
-  const focus = useLibraryFocus();
   const [announced, setAnnounced] = useState("");
-  const libraryPage: LibraryPage = { library: mockEmptyLibrary, openPart, focus, announce: setAnnounced };
+  const libraryPage = useLibraryPage(mockEmptyLibrary, setAnnounced);
+  const { openPart } = libraryPage;
 
   return (
     <>
