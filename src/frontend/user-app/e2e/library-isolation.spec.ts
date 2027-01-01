@@ -1,7 +1,17 @@
 import type { Page } from "@playwright/test";
-import { expectFocusOn, makeVerifiedAccount, signIn, signOut, testPassword } from "./account.ts";
+import { expectFocusOn, makeVerifiedAccount, signIn, signOut, submitSignInForm, testPassword } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
-import { addContact, itemNamed, libraryTexts, openLibrary, openNewLibrary, partOf, saveForm } from "./library.ts";
+import {
+  addContact,
+  addJob,
+  itemNamed,
+  libraryPath,
+  libraryTexts,
+  openLibrary,
+  openNewLibrary,
+  partOf,
+  saveForm,
+} from "./library.ts";
 
 /**
  * What the first user keeps in the library. Every text stands nowhere else in the app.
@@ -20,43 +30,23 @@ const secondEmail = "lin.second@example.test";
 const contactField = "E-mail address";
 
 /**
- * Adds a job to the library of the signed-in user by the API, as the app sends it: the page has no form for one yet.
+ * Writes down every text of the first user that a page shows from now on, also one that stands there for a moment. It
+ * watches the page that is open, and every page that is loaded anew after it.
  *
- * @param page - A page of the signed-in user.
- */
-const addJob = async (page: Page): Promise<void> => {
-  const status = await page.evaluate(
-    async ({ company, role }) => {
-      const answer = await fetch("/api/library");
-      const { libraryId } = (await answer.json()) as { readonly libraryId: string };
-      const added = await fetch("/api/library/jobs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "X-RC-Request": "1" },
-        body: JSON.stringify({ libraryId, company, role: { title: role, start: "2021-03" } }),
-      });
-      return added.status;
-    },
-    { company: first.company, role: first.role },
-  );
-
-  expect(status).toBe(200);
-};
-
-/**
- * Writes down every text of the first user that a page shows from now on, also one that stands there for a moment.
- *
- * @param page - The page to watch, before the next address is opened in it.
- * @returns A function that reads the texts the page of that moment has shown since it was opened.
+ * @param page - The page to watch.
+ * @returns A function that reads the texts the loaded page has shown.
  */
 const watchForFirstUser = async (page: Page): Promise<() => Promise<readonly string[]>> => {
-  await page.addInitScript((words) => {
+  const watch = (words: readonly string[]): void => {
     const seen = new Set<string>();
     Object.assign(window, { seenOfFirstUser: seen });
     new MutationObserver(() => {
       const text = document.documentElement.textContent;
       words.filter((word) => text.includes(word)).forEach((word) => seen.add(word));
     }).observe(document, { childList: true, subtree: true, characterData: true });
-  }, Object.values(first));
+  };
+  await page.addInitScript(watch, Object.values(first));
+  await page.evaluate(watch, Object.values(first));
 
   return () =>
     page.evaluate(() => [...(window as unknown as { readonly seenOfFirstUser: Set<string> }).seenOfFirstUser]);
@@ -81,7 +71,7 @@ test("the next user of a browser sees an empty library and no word of the one be
   await saveForm(page);
   await addContact(page, { kind: "E-mail", field: contactField, value: first.email });
   await addContact(page, { kind: "Other", field: "Link address", value: first.link, label: first.label });
-  await addJob(page);
+  await addJob(page, { company: first.company, title: first.role, startYear: "2021" });
   await page.reload();
   const contacts = partOf(page, libraryTexts.contacts);
   await expect(contacts.getByRole("listitem")).toHaveCount(2);
@@ -91,11 +81,13 @@ test("the next user of a browser sees an empty library and no word of the one be
   await signOut(page);
   await expect(page.getByRole("main")).not.toContainText(first.name);
   const seen = await watchForFirstUser(page);
-  await signIn(page, secondAddress, testPassword);
-  await page.getByRole("banner").getByRole("link", { name: "Library", exact: true }).click();
+  const pageLoad = await page.evaluate(() => performance.timeOrigin);
+  await submitSignInForm(page, secondAddress, testPassword);
 
+  await expect(page).toHaveURL(libraryPath);
   await expectEmptyLibrary(page);
   expect(await seen()).toEqual([]);
+  expect(await page.evaluate(() => performance.timeOrigin), "the app was not loaded anew").toBe(pageLoad);
   await openLibrary(page);
   await expectEmptyLibrary(page);
   expect(await seen()).toEqual([]);
