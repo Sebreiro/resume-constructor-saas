@@ -192,18 +192,23 @@ public sealed class LibraryChangeLimitTests
     }
 
     /// <summary>
-    /// A request that is readable but leaves out what the route needs, such as an empty body, the JSON value
-    /// <c>null</c> or an id in the path that is no id, is refused after the limit has counted it: on a host whose
-    /// limit is one change, the account has no change left after it.
+    /// A request that reaches the limit takes a permit also when it is refused after that: a request with an
+    /// empty body, with the JSON value <c>null</c> or with an id in its path that is no id, and a change that the
+    /// endpoint itself refuses. On a host whose limit is one change, the account has no change left after it.
     /// </summary>
     /// <param name="path">The path of the request.</param>
     /// <param name="body">The text of the body.</param>
+    /// <param name="expected">The status of the answer.</param>
     /// <returns>A task that completes when the test has run.</returns>
     [Theory]
-    [InlineData(LimitedRoutes.FirstPath, "")]
-    [InlineData(LimitedRoutes.FirstPath, "null")]
-    [InlineData(LimitedRoutes.ItemPath + "/no-id", "{\"language\":\"en\"}")]
-    public async Task LimitedRoute_ValueOfTheRequestIsMissing_TakesThePermit(string path, string body)
+    [InlineData(LimitedRoutes.FirstPath, "", HttpStatusCode.BadRequest)]
+    [InlineData(LimitedRoutes.FirstPath, "null", HttpStatusCode.BadRequest)]
+    [InlineData(LimitedRoutes.RefusingPath + "/no-id", ValidJson, HttpStatusCode.BadRequest)]
+    [InlineData(LimitedRoutes.RefusingPath + "/" + ItemId, ValidJson, HttpStatusCode.Conflict)]
+    public async Task LimitedRoute_RefusedAfterTheLimit_TakesThePermit(
+            string path,
+            string body,
+            HttpStatusCode expected)
     {
         await using var shared = new ResumeApiFactory(testServices: LimitedRoutes.AddTo);
         await using WebApplicationFactory<Program> factory = WithSetting(
@@ -221,7 +226,7 @@ public sealed class LibraryChangeLimitTests
                         mediaType: MediaTypeNames.Application.Json));
         HttpStatusCode next = await ChangeAsync(client: client, path: LimitedRoutes.FirstPath);
 
-        refused.StatusCode.ShouldBe(expected: HttpStatusCode.BadRequest);
+        refused.StatusCode.ShouldBe(expected: expected);
         next.ShouldBe(expected: HttpStatusCode.TooManyRequests);
     }
 
@@ -275,6 +280,8 @@ public sealed class LibraryChangeLimitTests
     private const string WindowKey = "RateLimits:LibraryChange:Window";
     private const string FirstEmail = "first@example.test";
     private const string OtherEmail = "other@example.test";
+    private const string ItemId = "0197a1c4-5b7e-7c3a-9a41-2f6d0e8b1c55";
+    private const string ValidJson = "{\"language\":\"en\"}";
     private const string ProblemMediaType = "application/problem+json";
     private const string RetryAfterHeader = "Retry-After";
     private const int DefaultWindowSeconds = 600;
@@ -341,8 +348,9 @@ public sealed class LibraryChangeLimitTests
     }
 
     /// <summary>
-    /// The routes of the tests: two routes and one with an id in its path that need a session, in one group with
-    /// the limit, as the changing routes of the library stand, and one route with the limit that needs none.
+    /// The routes of the tests: two routes that change something and one with an id in its path that refuses every
+    /// change, which need a session and stand in one group with the limit, and one route with the limit that needs
+    /// no session.
     /// </summary>
     private sealed class LimitedRoutes : IStartupFilter
     {
@@ -357,7 +365,7 @@ public sealed class LibraryChangeLimitTests
 
         internal const string FirstPath = "/api/test/changes/first";
         internal const string SecondPath = "/api/test/changes/second";
-        internal const string ItemPath = "/api/test/changes/item";
+        internal const string RefusingPath = "/api/test/changes/refused";
         internal const string OpenPath = "/api/test/open-change";
 
         internal static void AddTo(IServiceCollection services)
@@ -372,7 +380,7 @@ public sealed class LibraryChangeLimitTests
             changes.AddEndpointFilter<LibraryChangeLimit>();
             changes.MapPut(pattern: FirstPath, handler: Change);
             changes.MapPut(pattern: SecondPath, handler: Change);
-            changes.MapPut(pattern: ItemPath + "/{id}", handler: ChangeItem);
+            changes.MapPut(pattern: RefusingPath + "/{id}", handler: Refuse);
             endpoints.MapPut(pattern: OpenPath, handler: Change).AddEndpointFilter<LibraryChangeLimit>();
         }
 
@@ -382,10 +390,11 @@ public sealed class LibraryChangeLimitTests
             return TypedResults.NoContent();
         }
 
-        private static NoContent ChangeItem(Guid id, SetLanguageRequestDto request)
+        private static Conflict Refuse(Guid id, SetLanguageRequestDto request)
         {
-            id.ShouldNotBe(expected: Guid.Empty);
-            return Change(request: request);
+            id.ShouldBe(expected: new Guid(g: ItemId));
+            request.ShouldNotBeNull();
+            return TypedResults.Conflict();
         }
     }
 }
