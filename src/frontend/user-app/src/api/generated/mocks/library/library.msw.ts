@@ -7,15 +7,23 @@
 import { HttpResponse, http } from "msw";
 import type { HttpResponseResolver, PathParams, RequestHandlerOptions } from "msw";
 
+import type { AddBulletRequestDto } from "../model/add-bullet-request-dto";
+
 import type { AddContactRequestDto } from "../model/add-contact-request-dto";
 
 import type { AddJobRequestDto } from "../model/add-job-request-dto";
 
+import type { BulletResponseDto } from "../model/bullet-response-dto";
+
 import type { ContactResponseDto } from "../model/contact-response-dto";
+
+import type { EditBulletRequestDto } from "../model/edit-bullet-request-dto";
 
 import type { EditContactRequestDto } from "../model/edit-contact-request-dto";
 
 import type { EditJobRequestDto } from "../model/edit-job-request-dto";
+
+import type { EditRoleRequestDto } from "../model/edit-role-request-dto";
 
 import type { JobResponseDto } from "../model/job-response-dto";
 
@@ -25,13 +33,21 @@ import type { OrderRequestDto } from "../model/order-request-dto";
 
 import type { ProfileResponseDto } from "../model/profile-response-dto";
 
+import type { RoleRequestDto } from "../model/role-request-dto";
+
+import type { RoleResponseDto } from "../model/role-response-dto";
+
 import type { SaveProfileRequestDto } from "../model/save-profile-request-dto";
 
 import {
+  getAddBulletResponseMock,
   getAddContactResponseMock,
   getAddJobResponseMock,
+  getAddRoleResponseMock,
+  getEditBulletResponseMock,
   getEditContactResponseMock,
   getEditJobResponseMock,
+  getEditRoleResponseMock,
   getGetLibraryResponseMock,
   getSaveProfileResponseMock,
 } from "./library.faker";
@@ -43,6 +59,10 @@ export {
   getEditContactResponseMock,
   getAddJobResponseMock,
   getEditJobResponseMock,
+  getAddRoleResponseMock,
+  getEditRoleResponseMock,
+  getAddBulletResponseMock,
+  getEditBulletResponseMock,
 } from "./library.faker";
 
 export const getGetLibraryMockHandler = (
@@ -257,6 +277,172 @@ export const getOrderJobsMockHandler = (
     options,
   );
 };
+
+export const getAddRoleMockHandler = (
+  overrideResponse?:
+    | RoleResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<{ jobId: string }, RoleRequestDto>>[0],
+      ) => Promise<RoleResponseDto> | RoleResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<{ jobId: string }, RoleRequestDto>(
+    "*/api/library/jobs/:jobId/roles",
+    async (info: Parameters<HttpResponseResolver<{ jobId: string }, RoleRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getAddRoleResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getEditRoleMockHandler = (
+  overrideResponse?:
+    | RoleResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<{ roleId: string }, EditRoleRequestDto>>[0],
+      ) => Promise<RoleResponseDto> | RoleResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ roleId: string }, EditRoleRequestDto>(
+    "*/api/library/roles/:roleId",
+    async (info: Parameters<HttpResponseResolver<{ roleId: string }, EditRoleRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getEditRoleResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getDeleteRoleMockHandler = (
+  overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ roleId: string }>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ roleId: string }>(
+    "*/api/library/roles/:roleId",
+    async (info: Parameters<HttpResponseResolver<{ roleId: string }>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getOrderRolesMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<{ jobId: string }, OrderRequestDto>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ jobId: string }, OrderRequestDto>(
+    "*/api/library/jobs/:jobId/roles/order",
+    async (info: Parameters<HttpResponseResolver<{ jobId: string }, OrderRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getAddBulletMockHandler = (
+  overrideResponse?:
+    | BulletResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<{ roleId: string }, AddBulletRequestDto>>[0],
+      ) => Promise<BulletResponseDto> | BulletResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<{ roleId: string }, AddBulletRequestDto>(
+    "*/api/library/roles/:roleId/bullets",
+    async (info: Parameters<HttpResponseResolver<{ roleId: string }, AddBulletRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getAddBulletResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getEditBulletMockHandler = (
+  overrideResponse?:
+    | BulletResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<{ bulletId: string }, EditBulletRequestDto>>[0],
+      ) => Promise<BulletResponseDto> | BulletResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ bulletId: string }, EditBulletRequestDto>(
+    "*/api/library/bullets/:bulletId",
+    async (info: Parameters<HttpResponseResolver<{ bulletId: string }, EditBulletRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getEditBulletResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getDeleteBulletMockHandler = (
+  overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ bulletId: string }>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ bulletId: string }>(
+    "*/api/library/bullets/:bulletId",
+    async (info: Parameters<HttpResponseResolver<{ bulletId: string }>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getOrderBulletsMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<{ roleId: string }, OrderRequestDto>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ roleId: string }, OrderRequestDto>(
+    "*/api/library/roles/:roleId/bullets/order",
+    async (info: Parameters<HttpResponseResolver<{ roleId: string }, OrderRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
 export const getLibraryMock = () => [
   getGetLibraryMockHandler(),
   getSaveProfileMockHandler(),
@@ -268,4 +454,12 @@ export const getLibraryMock = () => [
   getEditJobMockHandler(),
   getDeleteJobMockHandler(),
   getOrderJobsMockHandler(),
+  getAddRoleMockHandler(),
+  getEditRoleMockHandler(),
+  getDeleteRoleMockHandler(),
+  getOrderRolesMockHandler(),
+  getAddBulletMockHandler(),
+  getEditBulletMockHandler(),
+  getDeleteBulletMockHandler(),
+  getOrderBulletsMockHandler(),
 ];

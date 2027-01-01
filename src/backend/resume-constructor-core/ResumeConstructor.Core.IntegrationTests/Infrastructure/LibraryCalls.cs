@@ -4,6 +4,8 @@ using System.Globalization;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Json;
+using System.Net.Mime;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -20,6 +22,16 @@ namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 /// <summary>The calls of the library routes that several test classes make, as the app makes them.</summary>
 internal static class LibraryCalls
 {
+    /// <summary>
+    /// The address under which one role is edited and deleted. It is no list: a role stands under a job.
+    /// </summary>
+    internal const string Roles = ApiRoutes.Library + "/roles";
+
+    /// <summary>
+    /// The address under which one bullet is edited and deleted. It is no list: a bullet stands under a role.
+    /// </summary>
+    internal const string Bullets = ApiRoutes.Library + "/bullets";
+
     /// <summary>Makes an account with a verified address and signs the client in to it.</summary>
     /// <param name="factory">The host under test: the factory itself, or a host derived from it.</param>
     /// <param name="client">A client of the same host, which keeps cookies.</param>
@@ -133,6 +145,16 @@ internal static class LibraryCalls
         return body;
     }
 
+    /// <summary>Makes the body of an edit of a role.</summary>
+    /// <param name="version">The version the user saw.</param>
+    /// <param name="role">The values, such as those of <see cref="RoleBody"/>. The version is added to them.</param>
+    /// <returns>The body.</returns>
+    internal static JsonObject EditRoleBody(int version, JsonObject role)
+    {
+        role["version"] = version;
+        return role;
+    }
+
     /// <summary>Makes the body of an edit of a job. A value that is nothing is left out.</summary>
     /// <param name="version">The version the user saw.</param>
     /// <param name="company">The name of the company.</param>
@@ -146,6 +168,37 @@ internal static class LibraryCalls
         return body;
     }
 
+    /// <summary>Makes a run of a text.</summary>
+    /// <param name="text">The text.</param>
+    /// <param name="bold">Whether the text is bold.</param>
+    /// <param name="link">The address the text links to. Nothing is left out.</param>
+    /// <returns>The run as a JSON object.</returns>
+    internal static JsonObject Run(string text, bool bold = false, string? link = null)
+    {
+        var run = new JsonObject { ["text"] = text, ["bold"] = bold };
+        AddUnlessNull(body: run, name: "link", value: link);
+        return run;
+    }
+
+    /// <summary>Makes the body of a new bullet.</summary>
+    /// <param name="runs">The runs of its text, such as those of <see cref="Run"/>.</param>
+    /// <returns>The body.</returns>
+    internal static JsonObject AddBulletBody(params JsonObject[] runs)
+    {
+        return new JsonObject { ["runs"] = new JsonArray(items: [.. runs]) };
+    }
+
+    /// <summary>Makes the body of an edit of a bullet.</summary>
+    /// <param name="version">The version the user saw.</param>
+    /// <param name="runs">The runs of its text, such as those of <see cref="Run"/>.</param>
+    /// <returns>The body.</returns>
+    internal static JsonObject EditBulletBody(int version, params JsonObject[] runs)
+    {
+        JsonObject body = AddBulletBody(runs: runs);
+        body["version"] = version;
+        return body;
+    }
+
     /// <summary>Makes the body of an order.</summary>
     /// <param name="ids">The ids of the list in the new order.</param>
     /// <returns>The body.</returns>
@@ -155,6 +208,22 @@ internal static class LibraryCalls
         {
             ["ids"] = new JsonArray(items: [.. ids.Select(selector: id => JsonValue.Create(value: id))]),
         };
+    }
+
+    /// <summary>Gives the address of the roles of a job.</summary>
+    /// <param name="jobId">The id of the job.</param>
+    /// <returns>The address.</returns>
+    internal static string RolesOf(Guid jobId)
+    {
+        return $"{AddressOf(list: ApiRoutes.LibraryJobs, id: jobId)}/roles";
+    }
+
+    /// <summary>Gives the address of the bullets of a role.</summary>
+    /// <param name="roleId">The id of the role.</param>
+    /// <returns>The address.</returns>
+    internal static string BulletsOf(Guid roleId)
+    {
+        return $"{AddressOf(list: Roles, id: roleId)}/bullets";
     }
 
     /// <summary>Gives the address of one item.</summary>
@@ -194,10 +263,44 @@ internal static class LibraryCalls
             string address,
             JsonObject? body = null)
     {
-        using var request = new HttpRequestMessage(method: method, requestUri: address)
-        {
-            Content = body is null ? null : JsonContent.Create(inputValue: body),
-        };
+        using JsonContent? content = body is null ? null : JsonContent.Create(inputValue: body);
+        return await SendAsync(client: client, method: method, address: address, content: content);
+    }
+
+    /// <summary>
+    /// Calls any route of the library with a body that is written by hand, for what no JSON writer would write.
+    /// </summary>
+    /// <param name="client">A client of the host.</param>
+    /// <param name="method">The method.</param>
+    /// <param name="address">The address, with its query.</param>
+    /// <param name="json">The body as it is sent.</param>
+    /// <returns>A task whose result is the answer.</returns>
+    internal static async Task<LibraryAnswer> SendTextAsync(
+            HttpClient client,
+            HttpMethod method,
+            string address,
+            string json)
+    {
+        using var content = new StringContent(
+                content: json,
+                encoding: Encoding.UTF8,
+                mediaType: MediaTypeNames.Application.Json);
+        return await SendAsync(client: client, method: method, address: address, content: content);
+    }
+
+    /// <summary>Calls any route of the library with any content.</summary>
+    /// <param name="client">A client of the host.</param>
+    /// <param name="method">The method.</param>
+    /// <param name="address">The address, with its query.</param>
+    /// <param name="content">The content, which the caller disposes; nothing for a call without one.</param>
+    /// <returns>A task whose result is the answer.</returns>
+    internal static async Task<LibraryAnswer> SendAsync(
+            HttpClient client,
+            HttpMethod method,
+            string address,
+            HttpContent? content)
+    {
+        using var request = new HttpRequestMessage(method: method, requestUri: address) { Content = content };
         using HttpResponseMessage response = await client.SendAsync(
                 request: request,
                 cancellationToken: TestContext.Current.CancellationToken);

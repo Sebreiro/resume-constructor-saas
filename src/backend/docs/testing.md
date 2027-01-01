@@ -171,6 +171,12 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
   tests: the one count over two routes, and an id in the path that is no id.
 - `LibraryChangeLimitTests` also call every changing route of the library for an account that is over its limit, and
   expect 429 and no change.
+- `LibrarySecretLogTests` prove that no text of a library is in any log entry of any level. A flow calls every changing
+  route, first with refused values and then with stored ones, and once more on a host whose saves fail. The test
+  collects the texts from the bodies of the flow and from the library it reads, so nobody lists them by hand. A later
+  kind of item gets one `Step` for each of its routes: an invented text in every member of the body, one stored call
+  that names an item no other step deletes, and refused calls for an old version, for a broken rule and for a body that
+  cannot be read. A changing route without a step fails the test.
 - Three walks cover the routes a host has mapped, so a later route cannot be forgotten. `MappedRoutes` reads the routes,
   and `RouteSamples` is the table with one row for each route that needs a session: the named ids of its call, its
   body, and the action of its change set. `WrongUserTests` fail for a route without a session that is not on their list
@@ -245,6 +251,8 @@ misbehaves when a test asks it to. There are no recorded responses and no `Fixtu
   keeps every entry of the host with its level, category, event id and text and with the scopes around it, and
   raises the default level of the host to `Trace`. `EveryLogEntry.ShouldHoldNone` then looks for the secrets and
   names a hit without printing it. A test writes no capture of its own: one that drops the scopes proves less.
+  `LibrarySecretLogTests` do the same for what a user wrote into a library, as
+  [Database tests](#database-tests) says.
   The category `Microsoft.AspNetCore.Hosting.Diagnostics` stays at `Warning` whatever the test asks for, because
   the host holds it there in code: the request line of the framework writes the whole query of every request,
   and a query of the sign-in holds the state value and the nonce. The stand-in writes its redirect on the

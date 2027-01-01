@@ -4,19 +4,31 @@
  * Resume Constructor API
  * OpenAPI spec version: 1.0.0
  */
+import type { AddBulletRequestDto } from "../model/add-bullet-request-dto";
+
 import type { AddContactRequestDto } from "../model/add-contact-request-dto";
 
 import type { AddJobRequestDto } from "../model/add-job-request-dto";
 
+import type { BulletResponseDto } from "../model/bullet-response-dto";
+
 import type { ContactResponseDto } from "../model/contact-response-dto";
+
+import type { DeleteBulletParams } from "../model/delete-bullet-params";
 
 import type { DeleteContactParams } from "../model/delete-contact-params";
 
 import type { DeleteJobParams } from "../model/delete-job-params";
 
+import type { DeleteRoleParams } from "../model/delete-role-params";
+
+import type { EditBulletRequestDto } from "../model/edit-bullet-request-dto";
+
 import type { EditContactRequestDto } from "../model/edit-contact-request-dto";
 
 import type { EditJobRequestDto } from "../model/edit-job-request-dto";
+
+import type { EditRoleRequestDto } from "../model/edit-role-request-dto";
 
 import type { JobResponseDto } from "../model/job-response-dto";
 
@@ -27,6 +39,10 @@ import type { OrderRequestDto } from "../model/order-request-dto";
 import type { ProblemDetails } from "../model/problem-details";
 
 import type { ProfileResponseDto } from "../model/profile-response-dto";
+
+import type { RoleRequestDto } from "../model/role-request-dto";
+
+import type { RoleResponseDto } from "../model/role-response-dto";
 
 import type { SaveProfileRequestDto } from "../model/save-profile-request-dto";
 
@@ -830,4 +846,692 @@ export const orderJobs = async (
 
   const data: orderJobsResponse["data"] = body ? JSON.parse(body) : undefined;
   return { data, status: res.status, headers: res.headers } as orderJobsResponse;
+};
+
+export type addRoleResponse200 = {
+  data: RoleResponseDto;
+  status: 200;
+};
+
+export type addRoleResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type addRoleResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type addRoleResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type addRoleResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type addRoleResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type addRoleResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type addRoleResponseSuccess = addRoleResponse200 & {
+  headers: Headers;
+};
+export type addRoleResponseError = (
+  | addRoleResponse400
+  | addRoleResponse401
+  | addRoleResponse404
+  | addRoleResponse409
+  | addRoleResponse429
+  | addRoleResponse500
+) & {
+  headers: Headers;
+};
+
+export type addRoleResponse = addRoleResponseSuccess | addRoleResponseError;
+
+export const getAddRoleUrl = (jobId: string) => {
+  return `/api/library/jobs/${jobId}/roles`;
+};
+
+export const addRole = async (
+  jobId: string,
+  roleRequestDto: RoleRequestDto,
+  options?: RequestInit,
+): Promise<addRoleResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getAddRoleUrl(jobId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(roleRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: addRoleResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as addRoleResponse;
+};
+
+export type editRoleResponse200 = {
+  data: RoleResponseDto;
+  status: 200;
+};
+
+export type editRoleResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type editRoleResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type editRoleResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type editRoleResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type editRoleResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type editRoleResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type editRoleResponseSuccess = editRoleResponse200 & {
+  headers: Headers;
+};
+export type editRoleResponseError = (
+  | editRoleResponse400
+  | editRoleResponse401
+  | editRoleResponse404
+  | editRoleResponse409
+  | editRoleResponse429
+  | editRoleResponse500
+) & {
+  headers: Headers;
+};
+
+export type editRoleResponse = editRoleResponseSuccess | editRoleResponseError;
+
+export const getEditRoleUrl = (roleId: string) => {
+  return `/api/library/roles/${roleId}`;
+};
+
+export const editRole = async (
+  roleId: string,
+  editRoleRequestDto: EditRoleRequestDto,
+  options?: RequestInit,
+): Promise<editRoleResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getEditRoleUrl(roleId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editRoleRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: editRoleResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as editRoleResponse;
+};
+
+export type deleteRoleResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteRoleResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type deleteRoleResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type deleteRoleResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type deleteRoleResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type deleteRoleResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type deleteRoleResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type deleteRoleResponseSuccess = deleteRoleResponse204 & {
+  headers: Headers;
+};
+export type deleteRoleResponseError = (
+  | deleteRoleResponse400
+  | deleteRoleResponse401
+  | deleteRoleResponse404
+  | deleteRoleResponse409
+  | deleteRoleResponse429
+  | deleteRoleResponse500
+) & {
+  headers: Headers;
+};
+
+export type deleteRoleResponse = deleteRoleResponseSuccess | deleteRoleResponseError;
+
+export const getDeleteRoleUrl = (roleId: string, params: DeleteRoleParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/roles/${roleId}?${stringifiedParams}`
+    : `/api/library/roles/${roleId}`;
+};
+
+export const deleteRole = async (
+  roleId: string,
+  params: DeleteRoleParams,
+  options?: RequestInit,
+): Promise<deleteRoleResponse> => {
+  const res = await fetch(getDeleteRoleUrl(roleId, params), {
+    ...options,
+    method: "DELETE",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteRoleResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as deleteRoleResponse;
+};
+
+export type orderRolesResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type orderRolesResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type orderRolesResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type orderRolesResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type orderRolesResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type orderRolesResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type orderRolesResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type orderRolesResponseSuccess = orderRolesResponse204 & {
+  headers: Headers;
+};
+export type orderRolesResponseError = (
+  | orderRolesResponse400
+  | orderRolesResponse401
+  | orderRolesResponse404
+  | orderRolesResponse409
+  | orderRolesResponse429
+  | orderRolesResponse500
+) & {
+  headers: Headers;
+};
+
+export type orderRolesResponse = orderRolesResponseSuccess | orderRolesResponseError;
+
+export const getOrderRolesUrl = (jobId: string) => {
+  return `/api/library/jobs/${jobId}/roles/order`;
+};
+
+export const orderRoles = async (
+  jobId: string,
+  orderRequestDto: OrderRequestDto,
+  options?: RequestInit,
+): Promise<orderRolesResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getOrderRolesUrl(jobId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: orderRolesResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as orderRolesResponse;
+};
+
+export type addBulletResponse200 = {
+  data: BulletResponseDto;
+  status: 200;
+};
+
+export type addBulletResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type addBulletResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type addBulletResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type addBulletResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type addBulletResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type addBulletResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type addBulletResponseSuccess = addBulletResponse200 & {
+  headers: Headers;
+};
+export type addBulletResponseError = (
+  | addBulletResponse400
+  | addBulletResponse401
+  | addBulletResponse404
+  | addBulletResponse409
+  | addBulletResponse429
+  | addBulletResponse500
+) & {
+  headers: Headers;
+};
+
+export type addBulletResponse = addBulletResponseSuccess | addBulletResponseError;
+
+export const getAddBulletUrl = (roleId: string) => {
+  return `/api/library/roles/${roleId}/bullets`;
+};
+
+export const addBullet = async (
+  roleId: string,
+  addBulletRequestDto: AddBulletRequestDto,
+  options?: RequestInit,
+): Promise<addBulletResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getAddBulletUrl(roleId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(addBulletRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: addBulletResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as addBulletResponse;
+};
+
+export type editBulletResponse200 = {
+  data: BulletResponseDto;
+  status: 200;
+};
+
+export type editBulletResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type editBulletResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type editBulletResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type editBulletResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type editBulletResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type editBulletResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type editBulletResponseSuccess = editBulletResponse200 & {
+  headers: Headers;
+};
+export type editBulletResponseError = (
+  | editBulletResponse400
+  | editBulletResponse401
+  | editBulletResponse404
+  | editBulletResponse409
+  | editBulletResponse429
+  | editBulletResponse500
+) & {
+  headers: Headers;
+};
+
+export type editBulletResponse = editBulletResponseSuccess | editBulletResponseError;
+
+export const getEditBulletUrl = (bulletId: string) => {
+  return `/api/library/bullets/${bulletId}`;
+};
+
+export const editBullet = async (
+  bulletId: string,
+  editBulletRequestDto: EditBulletRequestDto,
+  options?: RequestInit,
+): Promise<editBulletResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getEditBulletUrl(bulletId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editBulletRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: editBulletResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as editBulletResponse;
+};
+
+export type deleteBulletResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteBulletResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type deleteBulletResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type deleteBulletResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type deleteBulletResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type deleteBulletResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type deleteBulletResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type deleteBulletResponseSuccess = deleteBulletResponse204 & {
+  headers: Headers;
+};
+export type deleteBulletResponseError = (
+  | deleteBulletResponse400
+  | deleteBulletResponse401
+  | deleteBulletResponse404
+  | deleteBulletResponse409
+  | deleteBulletResponse429
+  | deleteBulletResponse500
+) & {
+  headers: Headers;
+};
+
+export type deleteBulletResponse = deleteBulletResponseSuccess | deleteBulletResponseError;
+
+export const getDeleteBulletUrl = (bulletId: string, params: DeleteBulletParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/bullets/${bulletId}?${stringifiedParams}`
+    : `/api/library/bullets/${bulletId}`;
+};
+
+export const deleteBullet = async (
+  bulletId: string,
+  params: DeleteBulletParams,
+  options?: RequestInit,
+): Promise<deleteBulletResponse> => {
+  const res = await fetch(getDeleteBulletUrl(bulletId, params), {
+    ...options,
+    method: "DELETE",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteBulletResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as deleteBulletResponse;
+};
+
+export type orderBulletsResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type orderBulletsResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type orderBulletsResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type orderBulletsResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type orderBulletsResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type orderBulletsResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type orderBulletsResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type orderBulletsResponseSuccess = orderBulletsResponse204 & {
+  headers: Headers;
+};
+export type orderBulletsResponseError = (
+  | orderBulletsResponse400
+  | orderBulletsResponse401
+  | orderBulletsResponse404
+  | orderBulletsResponse409
+  | orderBulletsResponse429
+  | orderBulletsResponse500
+) & {
+  headers: Headers;
+};
+
+export type orderBulletsResponse = orderBulletsResponseSuccess | orderBulletsResponseError;
+
+export const getOrderBulletsUrl = (roleId: string) => {
+  return `/api/library/roles/${roleId}/bullets/order`;
+};
+
+export const orderBullets = async (
+  roleId: string,
+  orderRequestDto: OrderRequestDto,
+  options?: RequestInit,
+): Promise<orderBulletsResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getOrderBulletsUrl(roleId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: orderBulletsResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as orderBulletsResponse;
 };

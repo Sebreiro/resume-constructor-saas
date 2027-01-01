@@ -27,15 +27,18 @@ public sealed class LibraryOrderTests
     [Theory]
     [InlineData(Contacts)]
     [InlineData(Jobs)]
+    [InlineData(Roles)]
+    [InlineData(Bullets)]
     public async Task PutOrder_NewOrder_Answers204AndMovesTheItemsOnly(string list)
     {
         await using var factory = new ResumeApiFactory();
         using HttpClient client = factory.CreateClient();
         (LibraryFiller.Filled filled, Guid[] ids) = await SignInAsync(factory: factory, client: client, list: list);
+        string address = AddressOf(filled: filled, list: list);
         IReadOnlyList<string> rows = await StoredLibraryRows.ReadAsync(factory: factory, accountId: filled.LibraryId);
         string[] items = await ReadAsync(client: client, list: list);
 
-        LibraryAnswer answer = await PutOrderAsync(client: client, list: list, ids: [ids[2], ids[0], ids[1]]);
+        LibraryAnswer answer = await PutOrderAsync(client: client, address: address, ids: [ids[2], ids[0], ids[1]]);
 
         answer.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent, customMessage: answer.Text);
         answer.IsNoStore.ShouldBeTrue();
@@ -52,16 +55,19 @@ public sealed class LibraryOrderTests
     [Theory]
     [InlineData(Contacts)]
     [InlineData(Jobs)]
+    [InlineData(Roles)]
+    [InlineData(Bullets)]
     public async Task PutOrder_TheSameOrder_Answers204AndWritesNoChangeSet(string list)
     {
         await using var factory = new ResumeApiFactory();
         using HttpClient client = factory.CreateClient();
         (LibraryFiller.Filled filled, Guid[] ids) = await SignInAsync(factory: factory, client: client, list: list);
+        string address = AddressOf(filled: filled, list: list);
         Guid[] order = [ids[1], ids[2], ids[0]];
-        await PutOrderAsync(client: client, list: list, ids: order);
+        await PutOrderAsync(client: client, address: address, ids: order);
         IReadOnlyList<string> before = await StoredLibraryRows.ReadAsync(factory: factory, accountId: filled.LibraryId);
 
-        LibraryAnswer answer = await PutOrderAsync(client: client, list: list, ids: order);
+        LibraryAnswer answer = await PutOrderAsync(client: client, address: address, ids: order);
 
         answer.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent, customMessage: answer.Text);
         (await StoredLibraryRows.ReadAsync(factory: factory, accountId: filled.LibraryId)).ShouldBe(expected: before);
@@ -76,14 +82,17 @@ public sealed class LibraryOrderTests
     [Theory]
     [InlineData(Contacts)]
     [InlineData(Jobs)]
+    [InlineData(Roles)]
+    [InlineData(Bullets)]
     public async Task PutOrder_OneLeftOut_Answers409AndMovesNothing(string list)
     {
         await using var factory = new ResumeApiFactory();
         using HttpClient client = factory.CreateClient();
         (LibraryFiller.Filled filled, Guid[] ids) = await SignInAsync(factory: factory, client: client, list: list);
+        string address = AddressOf(filled: filled, list: list);
         IReadOnlyList<string> before = await StoredLibraryRows.ReadAsync(factory: factory, accountId: filled.LibraryId);
 
-        LibraryAnswer answer = await PutOrderAsync(client: client, list: list, ids: [ids[1], ids[0]]);
+        LibraryAnswer answer = await PutOrderAsync(client: client, address: address, ids: [ids[1], ids[0]]);
 
         answer.ShouldRefuse(statusCode: HttpStatusCode.Conflict, code: "OrderChanged");
         (await StoredLibraryRows.ReadAsync(factory: factory, accountId: filled.LibraryId)).ShouldBe(expected: before);
@@ -99,29 +108,33 @@ public sealed class LibraryOrderTests
     [Theory]
     [InlineData(Contacts)]
     [InlineData(Jobs)]
+    [InlineData(Roles)]
+    [InlineData(Bullets)]
     public async Task PutOrder_IdThatIsNotInTheList_Answers404AndMovesNothing(string list)
     {
         await using var factory = new ResumeApiFactory();
         using HttpClient client = factory.CreateClient();
         using HttpClient other = factory.CreateClient();
         (LibraryFiller.Filled filled, Guid[] ids) = await SignInAsync(factory: factory, client: client, list: list);
+        string address = AddressOf(filled: filled, list: list);
         LibraryFiller.Filled foreign = await LibraryFiller.SignInWithALibraryAsync(
                 factory: factory,
                 client: other,
                 email: OtherEmail);
         LibraryAnswer deleted = await LibraryCalls.DeleteAsync(
                 client: client,
-                list: AddressOf(list: list),
+                list: $"{ApiRoutes.Library}/{list}",
                 id: ids[2],
                 version: 1);
         deleted.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent, customMessage: deleted.Text);
+        Guid[] others = await IdsOfOtherListsAsync(client: client, filled: filled, list: list);
         IReadOnlyList<string> before = await StoredLibraryRows.ReadAsync(factory: factory, accountId: filled.LibraryId);
         List<string> answers = [];
 
-        foreach (Guid id in (Guid[])[Guid.NewGuid(), IdsOf(filled: foreign, list: list)[0], ids[2], filled.RoleIds[0]])
+        foreach (Guid id in (Guid[])[Guid.NewGuid(), IdsOf(filled: foreign, list: list)[0], ids[2], .. others])
         {
-            LibraryAnswer inThePlace = await PutOrderAsync(client: client, list: list, ids: [id, ids[0]]);
-            LibraryAnswer beside = await PutOrderAsync(client: client, list: list, ids: [ids[1], id, ids[0]]);
+            LibraryAnswer inThePlace = await PutOrderAsync(client: client, address: address, ids: [id, ids[0]]);
+            LibraryAnswer beside = await PutOrderAsync(client: client, address: address, ids: [ids[1], id, ids[0]]);
 
             inThePlace.ShouldRefuse(statusCode: HttpStatusCode.NotFound, code: "NotFound");
             beside.ShouldRefuse(statusCode: HttpStatusCode.NotFound, code: "NotFound");
@@ -141,21 +154,24 @@ public sealed class LibraryOrderTests
     [Theory]
     [InlineData(Contacts)]
     [InlineData(Jobs)]
+    [InlineData(Roles)]
+    [InlineData(Bullets)]
     public async Task PutOrder_IdsThatAreNoOrder_Answers400WithTheField(string list)
     {
         await using var factory = new ResumeApiFactory();
         using HttpClient client = factory.CreateClient();
         (LibraryFiller.Filled filled, Guid[] ids) = await SignInAsync(factory: factory, client: client, list: list);
+        string address = AddressOf(filled: filled, list: list);
         IReadOnlyList<string> before = await StoredLibraryRows.ReadAsync(factory: factory, accountId: filled.LibraryId);
 
         LibraryAnswer twice = await PutOrderAsync(
                 client: client,
-                list: list,
+                address: address,
                 ids: [ids[0], ids[1], ids[2], ids[0]]);
-        LibraryAnswer empty = await PutOrderAsync(client: client, list: list, ids: []);
+        LibraryAnswer empty = await PutOrderAsync(client: client, address: address, ids: []);
         LibraryAnswer tooLong = await PutOrderAsync(
                 client: client,
-                list: list,
+                address: address,
                 ids: [.. Enumerable.Range(start: 0, count: 201).Select(selector: _ => Guid.NewGuid())]);
 
         twice.ShouldNameTheFields(expected: ["ids Invalid"]);
@@ -173,18 +189,20 @@ public sealed class LibraryOrderTests
     [Theory]
     [InlineData(Contacts)]
     [InlineData(Jobs)]
+    [InlineData(Roles)]
+    [InlineData(Bullets)]
     public async Task PutOrder_BodyDoesNotBind_Answers400WithoutACode(string list)
     {
         await using var factory = new ResumeApiFactory();
         using HttpClient client = factory.CreateClient();
-        await SignInAsync(factory: factory, client: client, list: list);
+        (LibraryFiller.Filled filled, _) = await SignInAsync(factory: factory, client: client, list: list);
 
         foreach (string body in (string[])["{}", """{"ids":null}""", """{"ids":["1"]}""", """{"ids":[null]}"""])
         {
             LibraryAnswer answer = await LibraryCalls.SendAsync(
                     client: client,
                     method: HttpMethod.Put,
-                    address: $"{AddressOf(list: list)}/order",
+                    address: $"{AddressOf(filled: filled, list: list)}/order",
                     body: JsonNode.Parse(json: body).ShouldNotBeNull().AsObject());
 
             answer.StatusCode.ShouldBe(expected: HttpStatusCode.BadRequest, customMessage: body);
@@ -194,6 +212,8 @@ public sealed class LibraryOrderTests
 
     private const string Contacts = "contacts";
     private const string Jobs = "jobs";
+    private const string Roles = "roles";
+    private const string Bullets = "bullets";
     private const string Email = "ada.lovelace@example.test";
     private const string OtherEmail = "grace.hopper@example.test";
 
@@ -210,16 +230,26 @@ public sealed class LibraryOrderTests
         LibraryAnswer added = await LibraryCalls.SendAsync(
                 client: client,
                 method: HttpMethod.Post,
-                address: AddressOf(list: list),
+                address: AddressOf(filled: filled, list: list),
                 body: NewItemOf(list: list, libraryId: filled.LibraryId));
         added.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: added.Text);
         Guid addedId = added.Body["id"].ShouldNotBeNull().GetValue<Guid>();
         return (filled, [.. IdsOf(filled: filled, list: list), addedId]);
     }
 
-    private static string AddressOf(string list)
+    /// <summary>
+    /// Gives the address of a list. The roles are those of the first job, and the bullets those of its first role.
+    /// </summary>
+    private static string AddressOf(LibraryFiller.Filled filled, string list)
     {
-        return $"{ApiRoutes.Library}/{list}";
+        return list switch
+        {
+            Contacts => ApiRoutes.LibraryContacts,
+            Jobs => ApiRoutes.LibraryJobs,
+            Roles => LibraryCalls.RolesOf(jobId: filled.JobIds[0]),
+            Bullets => LibraryCalls.BulletsOf(roleId: filled.RoleIds[0]),
+            _ => throw new ArgumentOutOfRangeException(paramName: nameof(list)),
+        };
     }
 
     private static IReadOnlyList<Guid> IdsOf(LibraryFiller.Filled filled, string list)
@@ -228,8 +258,35 @@ public sealed class LibraryOrderTests
         {
             Contacts => filled.ContactIds,
             Jobs => filled.JobIds,
+            Roles => [.. filled.RoleIds.Take(count: 2)],
+            Bullets => filled.BulletIds,
             _ => throw new ArgumentOutOfRangeException(paramName: nameof(list)),
         };
+    }
+
+    /// <summary>
+    /// Gives items of the same library that do not stand in a list: for the roles and the bullets one of the same kind
+    /// under another parent, and for every list one of another kind.
+    /// </summary>
+    private static async Task<Guid[]> IdsOfOtherListsAsync(HttpClient client, LibraryFiller.Filled filled, string list)
+    {
+        if (string.Equals(a: list, b: Roles, comparisonType: StringComparison.Ordinal))
+        {
+            return [filled.RoleIds[2], filled.BulletIds[0]];
+        }
+
+        if (!string.Equals(a: list, b: Bullets, comparisonType: StringComparison.Ordinal))
+        {
+            return [filled.RoleIds[0]];
+        }
+
+        LibraryAnswer added = await LibraryCalls.SendAsync(
+                client: client,
+                method: HttpMethod.Post,
+                address: LibraryCalls.BulletsOf(roleId: filled.RoleIds[1]),
+                body: NewItemOf(list: Bullets, libraryId: filled.LibraryId));
+        added.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: added.Text);
+        return [added.Body["id"].ShouldNotBeNull().GetValue<Guid>(), filled.RoleIds[0]];
     }
 
     private static JsonObject NewItemOf(string list, Guid libraryId)
@@ -241,16 +298,18 @@ public sealed class LibraryOrderTests
                     libraryId: libraryId,
                     company: "Third Ltd",
                     role: LibraryCalls.RoleBody(title: "Engineer", start: "2022")),
+            Roles => LibraryCalls.RoleBody(title: "Architect", start: "2022"),
+            Bullets => LibraryCalls.AddBulletBody(runs: LibraryCalls.Run(text: "Added it")),
             _ => throw new ArgumentOutOfRangeException(paramName: nameof(list)),
         };
     }
 
-    private static Task<LibraryAnswer> PutOrderAsync(HttpClient client, string list, Guid[] ids)
+    private static Task<LibraryAnswer> PutOrderAsync(HttpClient client, string address, Guid[] ids)
     {
         return LibraryCalls.SendAsync(
                 client: client,
                 method: HttpMethod.Put,
-                address: $"{AddressOf(list: list)}/order",
+                address: $"{address}/order",
                 body: LibraryCalls.OrderBody(ids: ids));
     }
 
@@ -258,9 +317,15 @@ public sealed class LibraryOrderTests
     private static async Task<string[]> ReadAsync(HttpClient client, string list)
     {
         LibraryAnswer library = await LibraryCalls.GetLibraryAsync(client: client);
+        JsonNode? items = list switch
+        {
+            Roles => library.Body[Jobs]?[0]?[Roles],
+            Bullets => library.Body[Jobs]?[0]?[Roles]?[0]?[Bullets],
+            _ => library.Body[list],
+        };
         return
         [
-            .. library.Body[list].ShouldNotBeNull().AsArray()
+            .. items.ShouldNotBeNull().AsArray()
                     .Select(selector: item => item.ShouldNotBeNull().ToJsonString()),
         ];
     }

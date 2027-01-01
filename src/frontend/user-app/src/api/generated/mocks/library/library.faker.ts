@@ -6,6 +6,8 @@
  */
 import { faker } from "@faker-js/faker";
 
+import type { BulletResponseDto } from "../model/bullet-response-dto";
+
 import type { ContactResponseDto } from "../model/contact-response-dto";
 
 import { ContactType } from "../model/contact-type";
@@ -15,6 +17,8 @@ import type { JobResponseDto } from "../model/job-response-dto";
 import type { LibraryResponseDto } from "../model/library-response-dto";
 
 import type { ProfileResponseDto } from "../model/profile-response-dto";
+
+import type { RoleResponseDto } from "../model/role-response-dto";
 
 export const getGetLibraryResponseProfileResponseDtoMock = (
   overrideResponse: Partial<ProfileResponseDto> = {},
@@ -146,6 +150,74 @@ export const getEditJobResponseMock = (
         link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
       })),
     })),
+  })),
+  ...overrideResponse,
+});
+
+export const getAddRoleResponseMock = (
+  overrideResponse: Partial<Extract<RoleResponseDto, object>> = {},
+): RoleResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  start: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  location: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  bullets: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+      text: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      bold: faker.datatype.boolean(),
+      link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    })),
+  })),
+  ...overrideResponse,
+});
+
+export const getEditRoleResponseMock = (
+  overrideResponse: Partial<Extract<RoleResponseDto, object>> = {},
+): RoleResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  start: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  location: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  bullets: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+      text: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      bold: faker.datatype.boolean(),
+      link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    })),
+  })),
+  ...overrideResponse,
+});
+
+export const getAddBulletResponseMock = (
+  overrideResponse: Partial<Extract<BulletResponseDto, object>> = {},
+): BulletResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    text: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    bold: faker.datatype.boolean(),
+    link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  })),
+  ...overrideResponse,
+});
+
+export const getEditBulletResponseMock = (
+  overrideResponse: Partial<Extract<BulletResponseDto, object>> = {},
+): BulletResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    text: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    bold: faker.datatype.boolean(),
+    link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
   })),
   ...overrideResponse,
 });

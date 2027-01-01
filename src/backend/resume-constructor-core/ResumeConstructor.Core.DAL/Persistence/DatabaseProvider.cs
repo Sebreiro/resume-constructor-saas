@@ -1,5 +1,7 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging;
 
 namespace ResumeConstructor.Core.DAL.Persistence;
 
@@ -11,7 +13,10 @@ internal static class DatabaseProvider
 {
     /// <summary>
     /// Points the context options at the database file. The connection string is built from the path by the
-    /// engine's own builder, so no character of the path is read as a connection setting.
+    /// engine's own builder, so no character of the path is read as a connection setting. EF Core writes a line at
+    /// <c>Error</c> for every save and every command that fails, before the code around it can decide: a save that
+    /// another one beat is made again and is then stored. Those two lines are written at <c>Debug</c> here. An error
+    /// that stays is thrown on, and the one who catches it at the end writes it.
     /// </summary>
     /// <param name="builder">The options builder of the context.</param>
     /// <param name="file">The database file to open.</param>
@@ -19,6 +24,9 @@ internal static class DatabaseProvider
     {
         var connection = new SqliteConnectionStringBuilder { DataSource = file.FullPath };
         builder.UseSqlite(connectionString: connection.ConnectionString);
+        builder.ConfigureWarnings(warningsConfigurationBuilderAction: warnings => warnings.Log(
+                (CoreEventId.SaveChangesFailed, LogLevel.Debug),
+                (RelationalEventId.CommandError, LogLevel.Debug)));
     }
 
     /// <summary>

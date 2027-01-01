@@ -208,6 +208,56 @@ internal static class RouteSamples
             Action = ChangeAction.JobsReordered,
             Body = ids => LibraryCalls.OrderBody(ids: [ids[SecondJobId], ids[JobId]]),
         },
+        new RouteSample(method: HttpMethod.Post, pattern: ApiRoutes.LibraryJobRoles)
+        {
+            Ids = [JobId],
+            Action = ChangeAction.RoleAdded,
+            Body = _ => LibraryCalls.RoleBody(title: "Architect", start: "2022"),
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryRole)
+        {
+            Ids = [RoleId],
+            Action = ChangeAction.RoleEdited,
+            Body = _ => LibraryCalls.EditRoleBody(
+                    version: 1,
+                    role: LibraryCalls.RoleBody(title: "Architect", start: "2022")),
+        },
+        new RouteSample(method: HttpMethod.Delete, pattern: ApiRoutes.LibraryRole)
+        {
+            Ids = [RoleId],
+            Action = ChangeAction.RoleDeleted,
+            Query = SeenVersion,
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryJobRolesOrder)
+        {
+            Ids = [JobId, RoleId, SecondRoleId],
+            Action = ChangeAction.RolesReordered,
+            Body = ids => LibraryCalls.OrderBody(ids: [ids[SecondRoleId], ids[RoleId]]),
+        },
+        new RouteSample(method: HttpMethod.Post, pattern: ApiRoutes.LibraryRoleBullets)
+        {
+            Ids = [RoleId],
+            Action = ChangeAction.BulletAdded,
+            Body = _ => LibraryCalls.AddBulletBody(runs: LibraryCalls.Run(text: "Added it")),
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryBullet)
+        {
+            Ids = [BulletId],
+            Action = ChangeAction.BulletEdited,
+            Body = _ => LibraryCalls.EditBulletBody(version: 1, runs: LibraryCalls.Run(text: "Changed it")),
+        },
+        new RouteSample(method: HttpMethod.Delete, pattern: ApiRoutes.LibraryBullet)
+        {
+            Ids = [BulletId],
+            Action = ChangeAction.BulletDeleted,
+            Query = SeenVersion,
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryRoleBulletsOrder)
+        {
+            Ids = [RoleId, BulletId, SecondBulletId],
+            Action = ChangeAction.BulletsReordered,
+            Body = ids => LibraryCalls.OrderBody(ids: [ids[SecondBulletId], ids[BulletId]]),
+        },
     ];
 
     private static bool IsOf(RouteSample sample, string route)

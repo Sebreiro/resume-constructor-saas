@@ -49,6 +49,8 @@ internal static class LibraryEndpoints
         SaveProfileEndpoint.Map(app: changes);
         ContactEndpoints.Map(app: changes);
         JobEndpoints.Map(app: changes);
+        RoleEndpoints.Map(app: changes);
+        BulletEndpoints.Map(app: changes);
     }
 
     private static ValueTask<object?> ForbidStoring(
