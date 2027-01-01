@@ -37,7 +37,7 @@ internal static class TestAccounts
     /// <see cref="DocumentVersion"/>: the privacy policy changed when Google sign-in arrived, and the terms of
     /// service did not.
     /// </summary>
-    internal const string PrivacyVersion = "2026-12-draft-2";
+    internal const string PrivacyVersion = "2027-01-draft";
 
     /// <summary>
     /// Makes the body of a sign-up that the product accepts: the given address, <see cref="Password"/>, the

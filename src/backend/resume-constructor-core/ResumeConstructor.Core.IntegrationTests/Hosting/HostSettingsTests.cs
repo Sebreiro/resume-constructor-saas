@@ -320,7 +320,7 @@ public sealed class HostSettingsTests
     private const string MailFolderKey = "MailCatcher:Folder";
     private const string LocalMailFolder = ".local/mail";
     private const string TermsVersion = "2026-12-draft";
-    private const string PrivacyVersion = "2026-12-draft-2";
+    private const string PrivacyVersion = "2027-01-draft";
     private const string GoogleAuthority = "https://accounts.google.com";
     private const string StandInProvider = "StandIn";
     private const string StandInClientId = "resume-constructor-local";

@@ -44,9 +44,40 @@ const googleFacts = [
 ] as const;
 
 /**
- * The version name of the privacy policy that states the facts of {@link googleFacts}.
+ * What the privacy policy says about the library of a person, in the same form as {@link googleFacts}.
  */
-const privacyVersionWithGoogle = "2026-12-draft-2";
+const libraryFacts = [
+  {
+    fact: "the product stores the name, the location, the contacts and the work history of a person",
+    en: "your name, your location, your contacts and your work history",
+    es: "tu nombre, tu ubicación, tus contactos y tu historial laboral",
+  },
+  {
+    fact: "earlier wordings and deleted items stay stored",
+    en: "Earlier wordings and deleted items stay stored",
+    es: "Los textos anteriores y los elementos eliminados se conservan",
+  },
+  {
+    fact: "the history of the changes is kept until the account is deleted",
+    en: "as the history of your changes until your account is deleted",
+    es: "como historial de tus cambios hasta que se elimine tu cuenta",
+  },
+  {
+    fact: "the product keeps the library to build resumes from it",
+    en: "to keep your library so that you can build resumes from it",
+    es: "para conservar tu biblioteca y que puedas crear currículums a partir de ella",
+  },
+] as const;
+
+/**
+ * The version name of the privacy policy that states the facts of {@link googleFacts} and {@link libraryFacts}.
+ */
+const privacyVersion = "2027-01-draft";
+
+/**
+ * The words for encryption in both languages. The product does not encrypt what it stores, so the policy uses none.
+ */
+const encryptionWords = /encrypt|encript|cifrad/i;
 
 /**
  * A word with no place to break, longer than a narrow window is wide.
@@ -136,7 +167,12 @@ test("the privacy page shows its title, the draft note and its version", async (
   await expectTitleNoteAndVersion(privacyCase);
 });
 
-test("the privacy page says what the product does with a Google account, in both languages", async () => {
+/**
+ * Opens the privacy page and expects each fact in exactly one paragraph, in every language.
+ *
+ * @param facts - The facts, each with its words in each language.
+ */
+const expectPrivacyFacts = async (facts: typeof googleFacts | typeof libraryFacts): Promise<void> => {
   const { screen, texts } = await renderDocument(privacyCase);
 
   for (const language of languages) {
@@ -145,13 +181,30 @@ test("the privacy page says what the product does with a Google account, in both
     await expect.element(screen.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
 
     const paragraphs = partsOf(screen).paragraphs.map((paragraph) => paragraph.textContent);
-    for (const googleFact of googleFacts) {
+    for (const stated of facts) {
       expect(
-        paragraphs.filter((paragraph) => paragraph.includes(googleFact[language])),
-        `${language}: ${googleFact.fact}`,
+        paragraphs.filter((paragraph) => paragraph.includes(stated[language])),
+        `${language}: ${stated.fact}`,
       ).toHaveLength(1);
     }
-    const versionLine = texts.current.t("version", { version: privacyVersionWithGoogle });
+    expect(paragraphs.filter((paragraph) => encryptionWords.test(paragraph))).toEqual([]);
+  }
+};
+
+test("the privacy page says what the product does with a Google account, in both languages", async () => {
+  await expectPrivacyFacts(googleFacts);
+});
+
+test("the privacy policy states each fact about the library in both languages", async () => {
+  await expectPrivacyFacts(libraryFacts);
+});
+
+test("the privacy policy shows its version", async () => {
+  const { screen, texts } = await renderDocument(privacyCase);
+
+  for (const language of languages) {
+    await setLanguage(language);
+    const versionLine = texts.current.t("version", { version: privacyVersion });
     await expect.element(screen.getByText(versionLine, { exact: true })).toBeVisible();
   }
 });
