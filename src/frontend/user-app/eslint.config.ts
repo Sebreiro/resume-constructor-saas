@@ -46,6 +46,72 @@ const translationLibraryNames = translationLibraryPackages.join("|");
  */
 const translationLibraryImportCall = `ImportExpression[source.value=/^(${translationLibraryNames})(\\u002F|$)/]`;
 
+const editorPackagesMessage =
+  "Edit a formatted text through @/shared/formatted-text: only that module imports the editor packages.";
+
+/**
+ * The selector of an `import()` call whose path is an editor package, by name or by sub-path.
+ */
+const editorPackagesImportCall = "ImportExpression[source.value=/^(@tiptap\\u002F|prosemirror-)/]";
+
+const rawHtmlMessage = "Show a text as React elements: HTML written into the page can run code that a user typed.";
+
+/**
+ * The selectors of every spelling that writes raw HTML into the page: the React prop as an attribute and as an object
+ * key, an assignment to the HTML of an element and the call that inserts HTML, each by name and in brackets.
+ */
+const rawHtmlSelectors = [
+  'JSXAttribute[name.name="dangerouslySetInnerHTML"]',
+  'Property[key.name="dangerouslySetInnerHTML"]',
+  'Property[key.value="dangerouslySetInnerHTML"]',
+  "AssignmentExpression[left.property.name=/^(inner|outer)HTML$/]",
+  "AssignmentExpression[left.property.value=/^(inner|outer)HTML$/]",
+  'CallExpression[callee.property.name="insertAdjacentHTML"]',
+  'CallExpression[callee.property.value="insertAdjacentHTML"]',
+];
+
+/**
+ * What one ban adds to the lists of `no-restricted-imports` and `no-restricted-syntax`.
+ */
+interface SourceBan {
+  readonly paths: readonly { readonly name: string; readonly message: string }[];
+  readonly patterns: readonly { readonly group: string[]; readonly message: string }[];
+  readonly syntax: readonly { readonly selector: string; readonly message: string }[];
+}
+
+const translationLibraryBan: SourceBan = {
+  paths: translationLibraryPackages.map((name) => ({ name, message: translationLibraryMessage })),
+  patterns: [{ group: translationLibraryPackages.map((name) => `${name}/*`), message: translationLibraryMessage }],
+  syntax: [{ selector: translationLibraryImportCall, message: translationLibraryMessage }],
+};
+
+const editorPackagesBan: SourceBan = {
+  paths: [],
+  patterns: [{ group: ["@tiptap/*", "prosemirror-*"], message: editorPackagesMessage }],
+  syntax: [{ selector: editorPackagesImportCall, message: editorPackagesMessage }],
+};
+
+const rawHtmlBan: SourceBan = {
+  paths: [],
+  patterns: [],
+  syntax: rawHtmlSelectors.map((selector) => ({ selector, message: rawHtmlMessage })),
+};
+
+/**
+ * Builds the two rules of a block from its bans. A later block replaces the options of an earlier one, so each file
+ * of `src/` is in one block only, and the block of a module that may do one thing repeats every other ban.
+ *
+ * @param bans - The bans that hold in the block.
+ * @returns Both rules at `error` with the lists of all the bans.
+ */
+const banRules = (bans: readonly SourceBan[]): Linter.RulesRecord => ({
+  "no-restricted-imports": [
+    "error",
+    { paths: bans.flatMap(({ paths }) => paths), patterns: bans.flatMap(({ patterns }) => patterns) },
+  ],
+  "no-restricted-syntax": ["error", ...bans.flatMap(({ syntax }) => syntax)],
+});
+
 const isPlugin = (value: unknown): value is ESLint.Plugin =>
   typeof value === "object" && value !== null && "rules" in value && "meta" in value;
 
@@ -317,22 +383,18 @@ export default defineConfig(
   {
     name: "user-app/i18n-imports",
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/shared/i18n/**"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          paths: translationLibraryPackages.map((name) => ({ name, message: translationLibraryMessage })),
-          patterns: [
-            {
-              group: translationLibraryPackages.map((name) => `${name}/*`),
-              message: translationLibraryMessage,
-            },
-          ],
-        },
-      ],
-      "no-restricted-syntax": ["error", { selector: translationLibraryImportCall, message: translationLibraryMessage }],
-    },
+    ignores: ["src/shared/i18n/**", "src/shared/formatted-text/**"],
+    rules: banRules([translationLibraryBan, editorPackagesBan, rawHtmlBan]),
+  },
+  {
+    name: "user-app/i18n-module",
+    files: ["src/shared/i18n/**/*.{ts,tsx}"],
+    rules: banRules([editorPackagesBan, rawHtmlBan]),
+  },
+  {
+    name: "user-app/formatted-text-module",
+    files: ["src/shared/formatted-text/**/*.{ts,tsx}"],
+    rules: banRules([translationLibraryBan, rawHtmlBan]),
   },
   {
     name: "user-app/function-bodies",
