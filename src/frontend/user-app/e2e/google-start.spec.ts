@@ -55,6 +55,29 @@ test("on the sign-in page, the button opens the page of the stand-in under the a
   expect(foreignRequests).toEqual([]);
 });
 
+test("Back from the page of the stand-in shows the sign-in page at rest, and a second press works", async ({
+  page,
+  foreignRequests,
+}) => {
+  await page.goto(signInWithReturn);
+  await pressContinueWithGoogle(page);
+
+  await page.goBack();
+
+  const main = page.getByRole("main");
+  await expect(main.getByRole("heading", { level: 1, name: "Sign in", exact: true })).toBeVisible();
+  await expect(main.getByRole("button", { name: continueWithGoogle, exact: true })).toHaveAttribute(
+    "aria-disabled",
+    "false",
+  );
+  await expect(main.getByRole("status").filter({ hasText: /./u })).toHaveCount(0);
+  await expect(main.getByRole("alert")).toHaveCount(0);
+  expect(new URL(page.url()).pathname).toBe("/sign-in");
+  expect(await pressContinueWithGoogle(page)).toEqual({ purpose: "SignIn", returnTo: "/account" });
+  await expectStandInPage(page);
+  expect(foreignRequests).toEqual([]);
+});
+
 test("on the sign-up page, the button opens the page of the stand-in with the consent box not ticked", async ({
   page,
   foreignRequests,

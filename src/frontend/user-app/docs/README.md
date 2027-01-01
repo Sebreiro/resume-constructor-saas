@@ -249,10 +249,11 @@ imports only that file.
     page), `password-reset.spec.ts` (the reset link of the caught e-mail, the new password, a link that works
     once, and the reset that ends the sessions of the account), `google-start.spec.ts` (a press on "Continue with
     Google" on the sign-in page and on the sign-up page opens the page of the stand-in under the app's own
-    origin, with no request to another origin), `google-sign-in.spec.ts` (the trips to Google that sign nobody
-    in: a Google sign-in with the address of an existing account does not open the account, and the password
-    still does; an address Google does not call verified makes no account; a cancel shows its notice; a reload
-    does not show a result again; and the return address survives a refused trip), `google-sign-up.spec.ts` (a
+    origin, with no request to another origin, and "Back" from there shows the sign-in page at rest with a button
+    that works), `google-sign-in.spec.ts` (the trips to Google that sign nobody in: a Google sign-in with the
+    address of an existing account does not open the account, and the password still does; an address Google does
+    not call verified makes no account; a cancel shows its notice; a reload does not show a result again; and the
+    return address survives a refused trip), `google-sign-up.spec.ts` (a
     visitor signs up with Google and has to accept the two documents on the consent page before the account
     exists; a later Google sign-in with the same address opens the same account every time, and lands on the
     return address when the sign-in page has one; a Google sign-up replaces an account of the address that was
