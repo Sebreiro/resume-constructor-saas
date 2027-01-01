@@ -1,4 +1,6 @@
 import type { RefObject } from "react";
+import { withScheme } from "@/shared/formatted-text";
+import type { TextRun } from "@/shared/formatted-text";
 import type { ErrorLines } from "@/shared/forms";
 import { joinPartialDate } from "./partial-date";
 
@@ -147,3 +149,260 @@ export const toRoleRequest = (values: RoleFormValues): RoleRequest => ({
   ...(values.worksHere ? {} : { end: joinPartialDate(toSingleLine(values.endYear), values.endMonth) }),
   ...optionalMember("location", values.location),
 });
+
+/**
+ * The fields of the profile in the order of the form.
+ */
+export const profileFields = ["fullName", "location"] as const;
+
+/**
+ * A field of the profile, by the name of its member in the request body.
+ */
+export type ProfileField = (typeof profileFields)[number];
+
+/**
+ * What the fields of the profile hold, as the user typed it.
+ */
+export type ProfileFormValues = Readonly<Record<ProfileField, string>>;
+
+/**
+ * The members of a request that carry the profile.
+ */
+export interface ProfileRequest {
+  /** The full name. */
+  readonly fullName: string;
+
+  /** The place where the person lives; left out when there is none. */
+  readonly location?: string;
+}
+
+/**
+ * Gives what the fields of the profile hold at first.
+ *
+ * @param profile - The stored profile; empty fields when absent. A location without a value is left out or null.
+ * @returns The values of the form.
+ */
+export const profileFormValues = (profile?: {
+  readonly fullName: string;
+  readonly location?: string | null | undefined;
+}): ProfileFormValues => ({ fullName: profile?.fullName ?? "", location: profile?.location ?? "" });
+
+/**
+ * Turns checked values of the profile into the members of a request, each in the form the server stores.
+ *
+ * @param values - What the fields hold; they passed the checks.
+ * @returns The members of the request.
+ */
+export const toProfileRequest = ({ fullName, location }: ProfileFormValues): ProfileRequest => ({
+  fullName: toSingleLine(fullName),
+  ...optionalMember("location", location),
+});
+
+/**
+ * The kinds of a contact in the order of the select, by their names in the contract.
+ */
+export const contactKinds = ["Email", "Phone", "LinkedIn", "GitHub", "Website", "Other"] as const;
+
+/**
+ * The kind of a contact, by its name in the contract.
+ */
+export type ContactKind = (typeof contactKinds)[number];
+
+/**
+ * What the value of a contact has to be.
+ */
+export type ContactValueKind = "email" | "phone" | "link";
+
+/**
+ * What the value of each kind of contact has to be: an e-mail address, a phone number or a link address.
+ */
+export const contactValueKinds: Readonly<Record<ContactKind, ContactValueKind>> = {
+  Email: "email",
+  Phone: "phone",
+  LinkedIn: "link",
+  GitHub: "link",
+  Website: "link",
+  Other: "link",
+};
+
+/**
+ * The fields of a contact in the order of the form.
+ */
+export const contactFields = ["type", "label", "value"] as const;
+
+/**
+ * A field of a contact, by the name of its member in the request body.
+ */
+export type ContactField = (typeof contactFields)[number];
+
+/**
+ * What the fields of a contact hold, as the user typed it.
+ */
+export interface ContactFormValues {
+  /** The chosen kind. */
+  readonly type: ContactKind;
+
+  /** The label. The form has it for the kind "Other" only, and for every other kind it does not count. */
+  readonly label: string;
+
+  /** The address or the number. */
+  readonly value: string;
+}
+
+/**
+ * The members of a request that carry a contact.
+ */
+export interface ContactRequest {
+  /** The kind. */
+  readonly type: ContactKind;
+
+  /** The address or the number. */
+  readonly value: string;
+
+  /** The label; left out for every kind but "Other". */
+  readonly label?: string;
+}
+
+/**
+ * Gives what the fields of a contact hold at first.
+ *
+ * @param contact - The stored contact; an empty e-mail address when absent. Its label is left out or null for most
+ * kinds.
+ * @returns The values of the form.
+ */
+export const contactFormValues = (contact?: {
+  readonly type: ContactKind;
+  readonly value: string;
+  readonly label?: string | null | undefined;
+}): ContactFormValues => ({
+  type: contact?.type ?? "Email",
+  label: contact?.label ?? "",
+  value: contact?.value ?? "",
+});
+
+/**
+ * Turns checked values of a contact into the members of a request, each in the form the server stores. A link address
+ * that was typed without a scheme gets `https://`.
+ *
+ * @param values - What the fields hold; they passed the checks.
+ * @returns The members of the request.
+ */
+export const toContactRequest = ({ type, label, value }: ContactFormValues): ContactRequest => {
+  const line = toSingleLine(value);
+  return {
+    type,
+    value: contactValueKinds[type] === "link" ? withScheme(line) : line,
+    ...(type === "Other" ? optionalMember("label", label) : {}),
+  };
+};
+
+/**
+ * The fields of a job in the order of the form.
+ */
+export const jobFields = ["company", "description"] as const;
+
+/**
+ * A field of a job, by the name of its member in the request body.
+ */
+export type JobField = (typeof jobFields)[number];
+
+/**
+ * What the fields of a job hold, as the user typed it.
+ */
+export type JobFormValues = Readonly<Record<JobField, string>>;
+
+/**
+ * The members of a request that carry a job.
+ */
+export interface JobRequest {
+  /** The company. */
+  readonly company: string;
+
+  /** The description in one line; left out when there is none. */
+  readonly description?: string;
+}
+
+/**
+ * Gives what the fields of a job hold at first.
+ *
+ * @param job - The stored job; empty fields when absent. A description without a value is left out or null.
+ * @returns The values of the form.
+ */
+export const jobFormValues = (job?: {
+  readonly company: string;
+  readonly description?: string | null | undefined;
+}): JobFormValues => ({ company: job?.company ?? "", description: job?.description ?? "" });
+
+/**
+ * Turns checked values of a job into the members of a request, each in the form the server stores.
+ *
+ * @param values - What the fields hold; they passed the checks.
+ * @returns The members of the request.
+ */
+export const toJobRequest = ({ company, description }: JobFormValues): JobRequest => ({
+  company: toSingleLine(company),
+  ...optionalMember("description", description),
+});
+
+/**
+ * The fields of a new job in the order of the form: those of the job, then those of its first role, which the server
+ * names with `role.` in front.
+ */
+export const newJobFields = [...jobFields, "role.title", "role.location", "role.start", "role.end"] as const;
+
+/**
+ * A field of a new job, by the path of its member in the request body.
+ */
+export type NewJobField = (typeof newJobFields)[number];
+
+/**
+ * What the fields of a new job hold, as the user typed it.
+ */
+export interface NewJobFormValues extends JobFormValues {
+  /** What the fields of the first role hold. */
+  readonly role: RoleFormValues;
+}
+
+/**
+ * The members of a request that carry a new job.
+ */
+export interface NewJobRequest extends JobRequest {
+  /** The first role. */
+  readonly role: RoleRequest;
+}
+
+/**
+ * Gives what the fields of a new job hold at first.
+ *
+ * @returns Empty fields, with the box not ticked.
+ */
+export const newJobFormValues = (): NewJobFormValues => ({ ...jobFormValues(), role: roleFormValues() });
+
+/**
+ * Turns checked values of a new job into the members of a request, each in the form the server stores.
+ *
+ * @param values - What the fields hold; they passed the checks.
+ * @returns The members of the request.
+ */
+export const toNewJobRequest = (values: NewJobFormValues): NewJobRequest => ({
+  ...toJobRequest(values),
+  role: toRoleRequest(values.role),
+});
+
+/**
+ * The fields of a bullet. Both stand for the one field of the form: `runs.link` names an address in the text.
+ */
+export const bulletFields = ["runs", "runs.link"] as const;
+
+/**
+ * A field of a bullet, by the path of its member in the request body.
+ */
+export type BulletField = (typeof bulletFields)[number];
+
+/**
+ * What the field of a bullet holds.
+ */
+export interface BulletFormValues {
+  /** The runs of the text, as they were typed. */
+  readonly runs: readonly TextRun[];
+}
