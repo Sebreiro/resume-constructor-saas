@@ -9,6 +9,7 @@ import styles from "./account-pages.module.css";
 import { EmailField } from "./email-field";
 import { checkEmail, checkSignInPassword } from "./field-checks";
 import { GoogleBlock } from "./google-block";
+import { GoogleNotice } from "./google-notice";
 import { SignInResend } from "./sign-in-resend";
 import { useErrorLines } from "./use-error-lines";
 import type { FieldInputs } from "./use-error-lines";
@@ -132,11 +133,51 @@ export interface SignInScreenProps {
    * Google, and never follows it: the guard of the page decides where a signed-in user goes.
    */
   readonly returnTo?: string | undefined;
+
+  /**
+   * The `google` value of the address of the page, as it is: the result of a trip to Google, which the callback of
+   * the server wrote. The page notice compares it with the codes of the page and never shows it.
+   */
+  readonly google?: string | undefined;
+
+  /** Called when the page notice has read the value, so the route takes it out of the address. */
+  readonly onGoogleRead?: (() => void) | undefined;
 }
+
+const nothingToRemove = (): void => undefined;
+
+/**
+ * The place of the page notice on the sign-in page, between the title and the form. A page whose address never
+ * held a `google` value has no notice at all, so it holds no status element beside those of the form and of the
+ * Google block. From the first value on, the notice is on the page and stays, also after the value has left the
+ * address: it is mounted in the render that first holds a value, with its status element empty, and writes its text
+ * later.
+ *
+ * @param props - The value of the address and the callback.
+ * @returns The page notice, or nothing for a page that never held a value.
+ */
+const SignInNotice = ({
+  google,
+  onGoogleRead = nothingToRemove,
+}: Pick<SignInScreenProps, "google" | "onGoogleRead">) => {
+  const [isOnPage, setIsOnPage] = useState(google !== undefined);
+
+  if (google !== undefined && !isOnPage) {
+    setIsOnPage(true);
+  }
+
+  return isOnPage ? <GoogleNotice value={google} onRead={onGoogleRead} /> : null;
+};
 
 /**
  * The sign-in page at `/sign-in`: the title, the form with the e-mail address and the password, and under it the
  * Google block, the link to the forgot-password page and the line with the link to the sign-up page.
+ *
+ * After a trip to Google that did not sign anybody in, the address of the page holds a result code, and the page
+ * notice shows its text between the title and the form: 16 px under the title and 24 px above the first field,
+ * where the visitor reads first, because the texts say what to do with the password form. The notice is written
+ * after the page is on the screen, moves no focus, and stays until the page is left: typing, a submit and a
+ * refusal of the form leave it as it is, and the form keeps its own message inside the form.
  *
  * The form opens empty and moves no focus. A submit, by Enter in a field or by the button, checks both fields in
  * the browser and sends nothing while one fails; the password has no length rule here, because it was chosen under
@@ -156,10 +197,11 @@ export interface SignInScreenProps {
  * Google button. Each message belongs to its own button: the form message to the password form, and the message of
  * the Google block to its button.
  *
- * @param props - The return address of the page.
- * @returns The section with the title, the form, the send-again part, the Google block and the links.
+ * @param props - The return address of the page, the result of a trip to Google and the callback for it.
+ * @returns The section with the title, the page notice, the form, the send-again part, the Google block and the
+ * links.
  */
-export const SignInScreen = ({ returnTo }: SignInScreenProps) => {
+export const SignInScreen = ({ returnTo, google, onGoogleRead }: SignInScreenProps) => {
   const { t } = useTranslation("account");
   const emailRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
@@ -170,6 +212,7 @@ export const SignInScreen = ({ returnTo }: SignInScreenProps) => {
   return (
     <section>
       <PageTitle>{t("signIn.title")}</PageTitle>
+      <SignInNotice google={google} onGoogleRead={onGoogleRead} />
       <form className={styles["form"]} noValidate aria-busy={form.isSending} onSubmit={form.submit}>
         <div className={styles["fields"]}>
           <EmailField

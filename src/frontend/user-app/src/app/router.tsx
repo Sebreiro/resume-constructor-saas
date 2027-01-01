@@ -19,18 +19,29 @@ import { RequireSession, VisitorOnly } from "./session-guards";
 interface SignInSearch {
   /** The return address: where the visitor came from, as the address bar holds it. */
   readonly returnTo?: string;
+
+  /** The result of a trip to Google, as the callback of the server wrote it into the address: any text. */
+  readonly google?: string;
 }
 
 /**
- * Reads the search values of the sign-in page from the address: the one optional text `returnTo`. A value that is no
- * text and every other search value are dropped. The text is not checked here: the guard of the page decides
- * whether it is a page of the app.
+ * Reads the search values of the sign-in page from the address: the two optional texts `returnTo` and `google`.
+ * A `returnTo` that is no text and every other search value are dropped. Neither text is checked here: the guard
+ * of the page decides whether the return address is a page of the app, and the page notice decides whether the
+ * `google` value is a result code of the page. A `google` value is kept whatever it holds, so the page reads it
+ * and removes it from the address; one that is no text can be no code, and is kept as an empty text.
  *
  * @param search - The search values of the address, as the router parsed them.
- * @returns The return address when the address holds one as a text, else no value.
+ * @returns The return address when the address holds one as a text, and the `google` value when it holds one.
  */
-const readSignInSearch = (search: Readonly<Record<string, unknown>>): SignInSearch =>
-  typeof search["returnTo"] === "string" ? { returnTo: search["returnTo"] } : {};
+const readSignInSearch = (search: Readonly<Record<string, unknown>>): SignInSearch => {
+  const { returnTo, google } = search;
+
+  return {
+    ...(typeof returnTo === "string" ? { returnTo } : {}),
+    ...(google === undefined ? {} : { google: typeof google === "string" ? google : "" }),
+  };
+};
 
 const signInRouteApi = getRouteApi("/sign-in");
 
@@ -50,14 +61,25 @@ const SignUpPage = () => (
  * sent there when it is a page of the app, else to `/account`. The screen gets the same value as it is, and only
  * passes it on to the start of a trip to Google; the guard alone decides whether it is followed.
  *
+ * The screen also gets the `google` value of the address, the result of a trip to Google, and shows its text.
+ * When the screen has read the value, the page moves to `/sign-in` with the return address it holds and without
+ * the value. The move replaces the entry in the browser's history, so a reload and "Back" do not show the text
+ * again, and it changes no path, so it moves no focus. A signed-in user is moved on by the guard, whose move
+ * carries no `google` value.
+ *
  * @returns The guard around the sign-in screen.
  */
 const SignInPage = () => {
-  const { returnTo } = signInRouteApi.useSearch();
+  const { returnTo, google } = signInRouteApi.useSearch();
+  const navigate = signInRouteApi.useNavigate();
+
+  const removeGoogle = (): void => {
+    void navigate({ to: "/sign-in", search: returnTo === undefined ? {} : { returnTo }, replace: true });
+  };
 
   return (
     <VisitorOnly returnTo={returnTo}>
-      <SignInScreen returnTo={returnTo} />
+      <SignInScreen returnTo={returnTo} google={google} onGoogleRead={removeGoogle} />
     </VisitorOnly>
   );
 };
@@ -156,9 +178,11 @@ const routeTree = rootRoute.addChildren([
  * session query. `/account` is inside `RequireSession`: a visitor is sent to `/sign-in`. `/sign-up` and `/sign-in`
  * are inside `VisitorOnly`: they show at once, and a signed-in user is sent on, from `/sign-up` to `/account` and
  * from `/sign-in` to its return address. Every other page is shown to a visitor and to a signed-in user alike.
- * `/sign-in` is the only route with a search value: the one optional text `returnTo`, the return address, which the
- * guard uses only when it is a page of `returnPaths`. A new route is added to that list too, unless it is a page
- * for visitors only.
+ * `/sign-in` is the only route with search values. The optional text `returnTo` is the return address, which the
+ * guard uses only when it is a page of `returnPaths`. The optional text `google` is the result of a trip to Google:
+ * the page shows the text of a result code of the sign-in page and removes the value from the address with a
+ * replacing move, whatever it holds. A new route is added to `returnPaths` too, unless it is a page for visitors
+ * only.
  *
  * An address with no route renders `NotFoundScreen` and a screen that fails to render is replaced by `ErrorScreen`,
  * both with texts of the translation files, so the router's built-in English texts never reach the page.
