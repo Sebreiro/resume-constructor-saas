@@ -422,11 +422,12 @@ records the decision.
   no header and no body. The reason is the callback of a Google sign-in: its query carries the code and the
   state value, and the query of the page of the stand-in carries the state value and the nonce.
 - The web host has request lines of its own, "Request starting" and "Request finished" in the category
-  `Microsoft.AspNetCore.Hosting.Diagnostics`, and both hold the query. The host keeps them out with a floor
-  that is set in code, `AddRequestLineFloor` of `Hosting/HostLogging` in CompositionRoot: nothing of that
-  category is written below `Warning`, whatever level a setting under `Logging:LogLevel` asks for. The
-  [host document](../resume-constructor-core/ResumeConstructor.Core.CompositionRoot/docs/README.md#rules)
-  states the one limit of the floor, a level rule under a named log provider.
+  `Microsoft.AspNetCore.Hosting.Diagnostics`, and both hold the query. The host keeps them out with a floor that
+  is set in code, `AddRequestLineFloor` of `Hosting/HostLogging` in CompositionRoot: nothing of that category is
+  written below `Warning`, whatever level a setting asks for, under `Logging:LogLevel` or under the name of a
+  log provider. The [host
+  document](../resume-constructor-core/ResumeConstructor.Core.CompositionRoot/docs/README.md#rules) describes
+  the floor.
 - A route that sends a browser to an address with a secret in it, as the page of the stand-in does with the
   code and the state value, writes the redirect to the response itself. A redirect result of the framework
   logs its destination.

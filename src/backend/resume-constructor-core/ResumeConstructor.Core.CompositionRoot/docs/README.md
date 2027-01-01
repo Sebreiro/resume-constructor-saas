@@ -44,19 +44,16 @@ creates it.
 - Its log messages are source-generated in `Hosting/HostingLog` with fixed event ids.
 - The request lines of the web host are closed in code. The category `Microsoft.AspNetCore.Hosting.Diagnostics`
   writes "Request starting" and "Request finished" with the path and the query of a request, and the query of
-  the callback of a Google sign-in holds the code and the state value. `Program.cs` calls
-  `AddRequestLineFloor` of `Hosting/HostLogging` right after the builder is made, before the layers are
-  registered. It adds one filter rule after the rules of the configuration: nothing of that category is written
-  below `Warning`. The rule wins over every level that a settings file, an environment variable or a
-  command-line argument sets under `Logging:LogLevel` for the category, by its name or by a pattern with a
-  star, so no such setting brings the lines back. It silences no other category, and the
-  [request log](../../../docs/code-architecture.md#request-log) of the product is unchanged.
-- The limit of that floor: a level rule under a named log provider, such as `Logging:Console:LogLevel:Default`
-  or the environment variable `Logging__Console__LogLevel__Default`, is more specific than any rule without a
-  provider and wins over the floor. With a level below `Warning` it makes that provider write the request
-  lines, and with them the code and the state value of every callback. No settings file of the host holds a
-  rule under a log provider, and none is added. `GoogleSecretLogTests` in the integration tests prove the
-  floor and that the settings files hold no such rule.
+  the callback of a Google sign-in holds the code and the state value. `Program.cs` calls `AddRequestLineFloor`
+  of `Hosting/HostLogging` right after the builder is made, before the layers are registered. It adds its filter
+  rules after all the other rules are read: nothing of that category is written below `Warning`. The floor wins
+  over every level that a settings file, an environment variable or a command-line argument sets for the
+  category, by its name or by a pattern with a star, under `Logging:LogLevel` and under the name of a log
+  provider, such as `Logging:Console:LogLevel:Default` or the environment variable
+  `Logging__Console__LogLevel__Default`, so no level setting brings the lines back. It silences no other
+  category, and the [request log](../../../docs/code-architecture.md#request-log) of the product is unchanged.
+  `GoogleSecretLogTests` in the integration tests prove the floor for both kinds of rule, and that no settings
+  file of the host holds a rule under a log provider: the levels of the host have one place, `Logging:LogLevel`.
 - A setting has one home: `appsettings.json` when it holds in every environment, `appsettings.Development.json`
   when it is a default of the local run only, or an environment variable in deployment. Secrets are never
   committed.

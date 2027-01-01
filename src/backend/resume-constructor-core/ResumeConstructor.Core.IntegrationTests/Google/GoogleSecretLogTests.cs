@@ -133,10 +133,12 @@ public sealed class GoogleSecretLogTests
     /// <summary>
     /// The web host writes a line of its own when a request starts and when it ends, and both hold the query of
     /// the request. A level setting cannot turn these lines on: with the default level and a level rule for
-    /// their category at <c>Trace</c>, written as the name of the category, as a pattern with a star before
-    /// or after the name, or as the longest pattern that fits the category, a sign-in with Google leaves no
-    /// entry of that category below <c>Warning</c>. The other categories still write at the lowest levels,
-    /// and the request log still holds the callback.
+    /// their category at <c>Trace</c>, written as the name of the category, as a pattern with a star before or
+    /// after the name, or as the longest pattern that fits the category, a sign-in with Google leaves no entry
+    /// of that category below <c>Warning</c>. This holds for a rule under the name of a log provider too, its
+    /// default level and its rule for the category, although the framework prefers such a rule to every rule
+    /// without a provider. The other categories still write at the lowest levels, and the request log still
+    /// holds the callback.
     /// </summary>
     /// <param name="setting">The level rule of the settings that names the category of the request lines.</param>
     /// <returns>A task that completes when the test has run.</returns>
@@ -145,6 +147,9 @@ public sealed class GoogleSecretLogTests
     [InlineData("Logging:LogLevel:Microsoft.AspNetCore.Hosting.Diagnostics*")]
     [InlineData("Logging:LogLevel:*Microsoft.AspNetCore.Hosting.Diagnostics")]
     [InlineData("Logging:LogLevel:Microsoft.AspNetCore.Hosting.Diagnostics*Microsoft.AspNetCore.Hosting.Diagnostics")]
+    [InlineData(ProviderLevels + "Default")]
+    [InlineData(ProviderLevels + "Microsoft.AspNetCore.Hosting.Diagnostics")]
+    [InlineData(ProviderLevels + "Microsoft.AspNetCore.Hosting.Diagnostics*Microsoft.AspNetCore.Hosting.Diagnostics")]
     public async Task Host_RequestLineCategorySetToTheLowestLevel_WritesNoLineOfThatCategoryBelowWarning(
             string setting)
     {
@@ -227,11 +232,12 @@ public sealed class GoogleSecretLogTests
     }
 
     /// <summary>
-    /// The one kind of rule that wins over the rule the host sets in code for its request lines is a level
-    /// rule under a named log provider, for any category. No settings file of the host holds one.
+    /// No settings file of the host holds a level rule under the name of a log provider: the levels of the host
+    /// have one place. The floor under the request lines holds for such a rule too, and this keeps the files
+    /// from relying on it.
     /// </summary>
     [Fact]
-    public void SettingsFiles_OfTheHost_HoldNoRuleThatWinsOverTheRequestLineRule()
+    public void SettingsFiles_OfTheHost_HoldNoRuleOfALogProvider()
     {
         string[] files = Directory.GetFiles(
                 path: RepositoryRoot.PathOf(relativePath: HostProjectPath),
@@ -271,6 +277,8 @@ public sealed class GoogleSecretLogTests
     private const string SetCookieHeader = "Set-Cookie";
     private const string EveryLevel = "Trace";
     private const string LevelSection = "LogLevel";
+    private const string ProviderLevels =
+            "Logging:ResumeConstructor.Core.IntegrationTests.Infrastructure.EveryLogEntry:LogLevel:";
     private const string DefaultLevelSetting = "Logging:LogLevel:Default";
     private const string RequestLineCategory = "Microsoft.AspNetCore.Hosting.Diagnostics";
     private const string RequestLogCategory = "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware";

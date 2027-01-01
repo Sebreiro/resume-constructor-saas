@@ -200,11 +200,11 @@ misbehaves when a test asks it to. There are no recorded responses and no `Fixtu
   factory, where it replaces the one of the host.
 - **Logs.** A test that proves that a sign-in writes no secret adds a log provider of its own to the test
   services, which keeps every entry of the host with its level, category, event id and text, and raises the
-  default level of the host to `Trace`. It leaves the category `Microsoft.AspNetCore.Hosting.Diagnostics` where
-  the settings file of the host holds it, at `Warning`: the request line of the framework writes the whole query
-  of every request, and a query of the sign-in holds the state value and the nonce. The stand-in writes its
-  redirect on the response itself, because the redirect result of the framework writes its destination, with
-  the code and the state value, to the log.
+  default level of the host to `Trace`. The category `Microsoft.AspNetCore.Hosting.Diagnostics` stays at
+  `Warning` whatever the test asks for, because the host holds it there in code: the request line of the
+  framework writes the whole query of every request, and a query of the sign-in holds the state value and the
+  nonce. The stand-in writes its redirect on the response itself, because the redirect result of the framework
+  writes its destination, with the code and the state value, to the log.
 - **What a host writes at its start.** Right after its start a host loads the configuration of its identity
   provider, and the factory hands out a client or the services of the host only after that load has ended. On a
   Development host the load is two requests to the stand-in, each with its request line. On a host outside
