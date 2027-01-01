@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Text;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
@@ -15,7 +16,9 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Primitives;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.API.Abstractions.Account;
@@ -33,7 +36,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Google;
 /// text: a test reads it back through the cookie helper of the host, on a request context of its own. The
 /// redirect address of the provider's address comes from the public address of the host and never from a
 /// request. The lifetime of the cookie is counted on the clock of the host, so these tests move a test clock
-/// and wait for nothing.
+/// and wait for nothing. A start that is refused sets no cookie: 400 for a body whose purpose cannot be read
+/// and for a missing request header, 429 for a client over its limit, and 503 without a code when the
+/// identity provider cannot be reached. A host whose lifetime of a cookie is not positive does not start.
 /// </summary>
 public sealed class GoogleStartTests
 {
@@ -379,6 +384,160 @@ public sealed class GoogleStartTests
             deleted.ValueOf(attribute: "expires").ShouldNotBeNull().ShouldContain(expected: "1970");
         }
     }
+    /// <summary>
+    /// A body whose purpose cannot be read is refused before the route runs, as on every route: no member
+    /// <c>purpose</c>, the name <c>Unknown</c>, which is no value of the contract, a name the contract does
+    /// not have, a name in another casing and the number of a value. Each answers 400 as a problem body with a
+    /// trace id and, like every body that cannot be read, without a code and without field errors. No flow
+    /// cookie is set.
+    /// </summary>
+    /// <param name="body">The text of the body that is sent.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("{\"purpose\":\"Unknown\"}")]
+    [InlineData("{\"purpose\":\"NotAPurpose\"}")]
+    [InlineData("{\"purpose\":\"signIn\"}")]
+    [InlineData("{\"purpose\":1}")]
+    public async Task PostGoogleStart_MissingOrUnknownPurpose_Returns400AndSetsNoCookie(string body)
+    {
+        await using var host = new ResumeApiFactory();
+        using HttpClient client = GoogleFlow.CreateClient(factory: host);
+        using var request = new HttpRequestMessage(
+                method: HttpMethod.Post,
+                requestUri: ApiRoutes.AccountGoogleStart);
+        request.Content = new StringContent(content: body, encoding: Encoding.UTF8, mediaType: JsonMediaType);
+
+        Answer answer = await SendAsync(client: client, request: request);
+
+        ShouldBeProblem(answer: answer, statusCode: HttpStatusCode.BadRequest, code: null);
+        answer.Body().ContainsKey(propertyName: "errors").ShouldBeFalse();
+        answer.SetCookies.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// The start changes what the browser holds, so it is under the request header check: a start without
+    /// the header <c>X-RC-Request</c> answers 400 with the code <c>RequestHeaderMissing</c> and sets no cookie,
+    /// and the same start with the header answers 200.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostGoogleStart_WithoutTheRequestHeader_Returns400RequestHeaderMissing()
+    {
+        await using var host = new ResumeApiFactory();
+        using HttpClient withTheHeader = GoogleFlow.CreateClient(factory: host);
+        using HttpClient withoutTheHeader = GoogleFlow.CreateClient(factory: host);
+        withoutTheHeader.DefaultRequestHeaders.Remove(name: ApiHeaders.Request).ShouldBeTrue();
+
+        Answer refused = await PostAsync(client: withoutTheHeader, body: GoogleFlow.SignInBody());
+        Answer started = await PostAsync(client: withTheHeader, body: GoogleFlow.SignInBody());
+
+        ShouldBeProblem(answer: refused, statusCode: HttpStatusCode.BadRequest, code: "RequestHeaderMissing");
+        refused.SetCookies.ShouldBeEmpty();
+        started.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+    }
+
+    /// <summary>
+    /// When the identity provider cannot be reached there is no address to go to. The Production test host
+    /// has no provider it can reach, so its start answers 503 as a problem body with a trace id and without a
+    /// member <c>code</c>: the app shows its general failure text. No flow cookie is set.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostGoogleStart_ProviderNotReachable_Returns503WithoutACodeAndSetsNoCookie()
+    {
+        await using var host = new ResumeApiFactory(environment: Environments.Production);
+        using HttpClient client = GoogleFlow.CreateClient(factory: host);
+
+        Answer answer = await PostAsync(client: client, body: GoogleFlow.SignInBody());
+
+        ShouldBeProblem(answer: answer, statusCode: HttpStatusCode.ServiceUnavailable, code: null);
+        answer.SetCookies.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// The route is under the limit of starts per client address: on a host whose limit is two starts, the
+    /// first two answer 200 and the third answers 429 as a problem body with the code <c>RateLimited</c> and
+    /// a <c>Retry-After</c> header, and sets no cookie.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostGoogleStart_OverTheLimit_Returns429WithRetryAfter()
+    {
+        await using var shared = new ResumeApiFactory();
+        await using WebApplicationFactory<Program> host = WithSettings(
+                shared: shared,
+                Setting(key: StartPermitLimitKey, value: "2"));
+        using HttpClient client = GoogleFlow.CreateClient(factory: host);
+
+        Answer first = await PostAsync(client: client, body: GoogleFlow.SignInBody());
+        Answer second = await PostAsync(client: client, body: GoogleFlow.SignInBody());
+        Answer third = await PostAsync(client: client, body: GoogleFlow.SignInBody());
+
+        first.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+        second.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+        ShouldBeProblem(answer: third, statusCode: HttpStatusCode.TooManyRequests, code: "RateLimited");
+        third.RetryAfterSeconds().ShouldBeGreaterThan(expected: 0);
+        third.SetCookies.ShouldBeEmpty();
+    }
+
+    /// <summary>
+    /// The request header check runs before the limit, so a start without the header takes no permit and is
+    /// refused for the header alone. On a host whose limit is one start, two starts without the header answer
+    /// 400 with the code <c>RequestHeaderMissing</c> and leave the permit: the start with the header that
+    /// follows answers 200. The next start with the header answers 429, and a start without the header still
+    /// answers 400 for the header then, not 429.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PostGoogleStart_LimitedRequestWithoutTheHeader_IsRefusedForTheHeader()
+    {
+        await using var shared = new ResumeApiFactory();
+        await using WebApplicationFactory<Program> host = WithSettings(
+                shared: shared,
+                Setting(key: StartPermitLimitKey, value: "1"));
+        using HttpClient withTheHeader = GoogleFlow.CreateClient(factory: host);
+        using HttpClient withoutTheHeader = GoogleFlow.CreateClient(factory: host);
+        withoutTheHeader.DefaultRequestHeaders.Remove(name: ApiHeaders.Request).ShouldBeTrue();
+
+        Answer firstRefused = await PostAsync(client: withoutTheHeader, body: GoogleFlow.SignInBody());
+        Answer secondRefused = await PostAsync(client: withoutTheHeader, body: GoogleFlow.SignInBody());
+        Answer started = await PostAsync(client: withTheHeader, body: GoogleFlow.SignInBody());
+        Answer limited = await PostAsync(client: withTheHeader, body: GoogleFlow.SignInBody());
+        Answer refusedOverTheLimit = await PostAsync(client: withoutTheHeader, body: GoogleFlow.SignInBody());
+
+        ShouldBeProblem(answer: firstRefused, statusCode: HttpStatusCode.BadRequest, code: "RequestHeaderMissing");
+        ShouldBeProblem(answer: secondRefused, statusCode: HttpStatusCode.BadRequest, code: "RequestHeaderMissing");
+        started.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+        ShouldBeProblem(answer: limited, statusCode: HttpStatusCode.TooManyRequests, code: "RateLimited");
+        ShouldBeProblem(
+                answer: refusedOverTheLimit,
+                statusCode: HttpStatusCode.BadRequest,
+                code: "RequestHeaderMissing");
+    }
+
+    /// <summary>
+    /// A host whose lifetime of the flow cookie or of the cookie of a pending sign-up is zero does not start,
+    /// and the one failure it reports names that setting: a cookie cannot be given no lifetime by a wrong
+    /// number.
+    /// </summary>
+    /// <param name="key">The key of the lifetime that is set to zero.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData("Google:FlowLifetime")]
+    [InlineData("Google:SignUpLifetime")]
+    public async Task CreateClient_GoogleLifetimeZero_FailsAndNamesTheSetting(string key)
+    {
+        await using var shared = new ResumeApiFactory();
+        await using WebApplicationFactory<Program> host = WithSettings(
+                shared: shared,
+                Setting(key: key, value: "00:00:00"));
+
+        OptionsValidationException exception = Should.Throw<OptionsValidationException>(
+                actual: () => host.CreateClient());
+
+        exception.Failures.ShouldHaveSingleItem().ShouldContain(expected: key, caseSensitivity: Case.Sensitive);
+    }
 
     private const string Email = "ada.lovelace@example.test";
     private const string PublicAddress = "https://app.test";
@@ -391,9 +550,12 @@ public sealed class GoogleStartTests
     private const string GivenState = "a-state-value-the-body-gave";
     private const string AddressMember = "address";
     private const string JsonMediaType = "application/json";
+    private const string ProblemMediaType = "application/problem+json";
     private const string NoStore = "no-store";
     private const string SetCookieHeader = "Set-Cookie";
     private const string CacheControlHeader = "Cache-Control";
+    private const string RetryAfterHeader = "Retry-After";
+    private const string StartPermitLimitKey = "RateLimits:GoogleStart:PermitLimit";
     private const string CookieSecureKey = "Session:CookieSecure";
     private const string PublicAddressKey = "App:PublicAddress";
     private const int LongestReturnPath = 512;
@@ -437,6 +599,15 @@ public sealed class GoogleStartTests
                 builder.UseSetting(key: setting.Key, value: setting.Value);
             }
         });
+    }
+
+    private static void ShouldBeProblem(Answer answer, HttpStatusCode statusCode, string? code)
+    {
+        answer.StatusCode.ShouldBe(expected: statusCode);
+        answer.MediaType.ShouldBe(expected: ProblemMediaType);
+        answer.Code().ShouldBe(expected: code);
+        answer.Body()["traceId"].ShouldNotBeNull().GetValue<string>().ShouldNotBeNullOrWhiteSpace();
+        answer.Body().ContainsKey(propertyName: "detail").ShouldBeFalse();
     }
 
     private static Dictionary<string, StringValues> QueryOf(string address)
@@ -490,7 +661,8 @@ public sealed class GoogleStartTests
                 mediaType: response.Content.Headers.ContentType?.MediaType,
                 text: text,
                 setCookies: ValuesOf(response: response, header: SetCookieHeader),
-                cacheControl: ValuesOf(response: response, header: CacheControlHeader));
+                cacheControl: ValuesOf(response: response, header: CacheControlHeader),
+                retryAfter: ValuesOf(response: response, header: RetryAfterHeader));
     }
 
     private static string[] ValuesOf(HttpResponseMessage response, string header)
@@ -508,13 +680,15 @@ public sealed class GoogleStartTests
                 string? mediaType,
                 string text,
                 IReadOnlyList<string> setCookies,
-                IReadOnlyList<string> cacheControl)
+                IReadOnlyList<string> cacheControl,
+                IReadOnlyList<string> retryAfter)
         {
             StatusCode = statusCode;
             MediaType = mediaType;
             Text = text;
             SetCookies = setCookies;
             CacheControl = cacheControl;
+            _retryAfter = retryAfter;
         }
 
         internal HttpStatusCode StatusCode { get; }
@@ -542,12 +716,30 @@ public sealed class GoogleStartTests
             return Body()[AddressMember].ShouldNotBeNull().GetValue<string>();
         }
 
+        internal string? Code()
+        {
+            return Body()["code"]?.GetValue<string>();
+        }
+
+        internal int RetryAfterSeconds()
+        {
+            string value = _retryAfter.ShouldHaveSingleItem();
+            int.TryParse(
+                    s: value,
+                    style: NumberStyles.None,
+                    provider: CultureInfo.InvariantCulture,
+                    result: out int seconds).ShouldBeTrue(customMessage: value);
+            return seconds;
+        }
+
         internal FlowCookie Cookie()
         {
             var cookie = new FlowCookie(header: SetCookies.ShouldHaveSingleItem());
             cookie.Name.ShouldBe(expected: CookieName);
             return cookie;
         }
+
+        private readonly IReadOnlyList<string> _retryAfter;
     }
 
     /// <summary>One <c>Set-Cookie</c> header, split into the name, the value and the attributes.</summary>
