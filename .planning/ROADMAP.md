@@ -458,7 +458,7 @@ languages, projects, certifications and a custom section.
   4. User adds a custom section with a title of their own and items in it.
   5. User reorders the items of every section, and every change is private to the user and recorded, as in the
      library core.
-**Plans**: 11/23 plans executed
+**Plans**: 12/23 plans executed
 
 Plans:
 **Wave 1**
@@ -485,7 +485,7 @@ Plans:
 - [ ] 05-12-PLAN.md — The links to the sections, an address for each, and the guard of an open form (wave 5)
 
 **Wave 6** *(blocked on Wave 5 completion)*
-- [ ] 05-13-PLAN.md — The published read answers every new kind, and the app takes the wider answer (wave 6)
+- [x] 05-13-PLAN.md — The published read answers every new kind, and the app takes the wider answer (wave 6)
 
 **Wave 7** *(blocked on Wave 6 completion)*
 - [ ] 05-14-PLAN.md — The twenty routes of the flat kinds (wave 7)
@@ -1098,7 +1098,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | 2. Accounts | 35/35 | Complete    | 2026-12-31 |
 | 3. Google sign-in | 25/25 | Complete    | 2027-01-01 |
 | 4. Library core | 24/24 | Complete    | 2027-01-02 |
-| 5. Library sections | 11/23 | In Progress | - |
+| 5. Library sections | 12/23 | In Progress | - |
 | 6. Resume selection | 0/TBD | Not started | - |
 | 7. PDF and live preview | 0/TBD | Not started | - |
 | 8. Rewording | 0/TBD | Not started | - |
