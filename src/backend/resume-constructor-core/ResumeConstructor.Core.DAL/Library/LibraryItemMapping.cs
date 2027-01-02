@@ -7,10 +7,11 @@ namespace ResumeConstructor.Core.DAL.Library;
 
 /// <summary>
 /// Maps <see cref="LibraryItem"/> and every kind of it to the one table <c>library_item</c>, with what all kinds
-/// share; <see cref="LibraryKindMapping"/> maps the fields of each kind. The column <c>kind</c> tells the kinds
-/// apart. The key is the owner with the id, and an item names its parent by both, so the database refuses a parent of
-/// another account. That key deletes no row by itself: an item is marked as deleted, and only the deletion of the
-/// account removes its rows. The filter <see cref="DeletedFilterName"/> keeps a marked item out of every read.
+/// share; <see cref="LibraryKindMapping"/>, <see cref="FlatKindMapping"/> and <see cref="GroupedKindMapping"/> map the
+/// fields of each kind. The column <c>kind</c> tells the kinds apart. The key is the owner with the id, and an item
+/// names its parent by both, so the database refuses a parent of another account. That key deletes no row by itself: an
+/// item is marked as deleted, and only the deletion of the account removes its rows. The filter
+/// <see cref="DeletedFilterName"/> keeps a marked item out of every read.
 /// </summary>
 internal sealed class LibraryItemMapping : IEntityTypeConfiguration<LibraryItem>
 {
@@ -24,7 +25,15 @@ internal sealed class LibraryItemMapping : IEntityTypeConfiguration<LibraryItem>
                 .HasValue<Job>(value: LibraryItemKind.Job)
                 .HasValue<Role>(value: LibraryItemKind.Role)
                 .HasValue<Bullet>(value: LibraryItemKind.Bullet)
-                .HasValue<SpokenLanguage>(value: LibraryItemKind.SpokenLanguage);
+                .HasValue<Summary>(value: LibraryItemKind.Summary)
+                .HasValue<SkillGroup>(value: LibraryItemKind.SkillGroup)
+                .HasValue<Skill>(value: LibraryItemKind.Skill)
+                .HasValue<Education>(value: LibraryItemKind.Education)
+                .HasValue<SpokenLanguage>(value: LibraryItemKind.SpokenLanguage)
+                .HasValue<Project>(value: LibraryItemKind.Project)
+                .HasValue<Certification>(value: LibraryItemKind.Certification)
+                .HasValue<CustomSection>(value: LibraryItemKind.CustomSection)
+                .HasValue<CustomItem>(value: LibraryItemKind.CustomItem);
         builder.HasQueryFilter(filterKey: DeletedFilterName, filter: item => item.DeletedAt == null);
         builder.HasOne<Account>()
                 .WithMany()

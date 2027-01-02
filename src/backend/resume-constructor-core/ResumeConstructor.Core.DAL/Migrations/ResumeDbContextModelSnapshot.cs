@@ -431,6 +431,39 @@ namespace ResumeConstructor.Core.DAL.Migrations
                     b.HasDiscriminator().HasValue(4);
                 });
 
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.Certification", b =>
+                {
+                    b.HasBaseType("ResumeConstructor.Core.Domain.Library.LibraryItem");
+
+                    b.Property<string>("Expires")
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("certification_expires");
+
+                    b.Property<string>("Issued")
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("certification_issued");
+
+                    b.Property<string>("Issuer")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("certification_issuer");
+
+                    b.Property<string>("Link")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("certification_link");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("certification_name");
+
+                    b.HasDiscriminator().HasValue(11);
+                });
+
             modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.Contact", b =>
                 {
                     b.HasBaseType("ResumeConstructor.Core.Domain.Library.LibraryItem");
@@ -453,6 +486,89 @@ namespace ResumeConstructor.Core.DAL.Migrations
                     b.HasDiscriminator().HasValue(1);
                 });
 
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.CustomItem", b =>
+                {
+                    b.HasBaseType("ResumeConstructor.Core.Domain.Library.LibraryItem");
+
+                    b.Property<string>("End")
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("custom_item_end");
+
+                    b.Property<string>("Start")
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("custom_item_start");
+
+                    b.Property<string>("Subtitle")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("custom_item_subtitle");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("custom_item_text");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("custom_item_title");
+
+                    b.HasDiscriminator().HasValue(13);
+                });
+
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.CustomSection", b =>
+                {
+                    b.HasBaseType("ResumeConstructor.Core.Domain.Library.LibraryItem");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("custom_section_title");
+
+                    b.HasDiscriminator().HasValue(12);
+                });
+
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.Education", b =>
+                {
+                    b.HasBaseType("ResumeConstructor.Core.Domain.Library.LibraryItem");
+
+                    b.Property<string>("End")
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("education_end");
+
+                    b.Property<string>("Institution")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("education_institution");
+
+                    b.Property<string>("Location")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("education_location");
+
+                    b.Property<string>("Qualification")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("education_qualification");
+
+                    b.Property<string>("Start")
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("education_start");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("education_text");
+
+                    b.HasDiscriminator().HasValue(8);
+                });
+
             modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.Job", b =>
                 {
                     b.HasBaseType("ResumeConstructor.Core.Domain.Library.LibraryItem");
@@ -469,6 +585,38 @@ namespace ResumeConstructor.Core.DAL.Migrations
                         .HasColumnName("job_description");
 
                     b.HasDiscriminator().HasValue(2);
+                });
+
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.Project", b =>
+                {
+                    b.HasBaseType("ResumeConstructor.Core.Domain.Library.LibraryItem");
+
+                    b.Property<string>("End")
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("project_end");
+
+                    b.Property<string>("Link")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("project_link");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("project_name");
+
+                    b.Property<string>("Start")
+                        .HasMaxLength(7)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("project_start");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("project_text");
+
+                    b.HasDiscriminator().HasValue(10);
                 });
 
             modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.Role", b =>
@@ -500,6 +648,32 @@ namespace ResumeConstructor.Core.DAL.Migrations
                     b.HasDiscriminator().HasValue(3);
                 });
 
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.Skill", b =>
+                {
+                    b.HasBaseType("ResumeConstructor.Core.Domain.Library.LibraryItem");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("skill_name");
+
+                    b.HasDiscriminator().HasValue(7);
+                });
+
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.SkillGroup", b =>
+                {
+                    b.HasBaseType("ResumeConstructor.Core.Domain.Library.LibraryItem");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("skill_group_name");
+
+                    b.HasDiscriminator().HasValue(6);
+                });
+
             modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.SpokenLanguage", b =>
                 {
                     b.HasBaseType("ResumeConstructor.Core.Domain.Library.LibraryItem");
@@ -515,6 +689,23 @@ namespace ResumeConstructor.Core.DAL.Migrations
                         .HasColumnName("spoken_language_name");
 
                     b.HasDiscriminator().HasValue(9);
+                });
+
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.Summary", b =>
+                {
+                    b.HasBaseType("ResumeConstructor.Core.Domain.Library.LibraryItem");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("summary_label");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasColumnType("TEXT")
+                        .HasColumnName("summary_text");
+
+                    b.HasDiscriminator().HasValue(5);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
