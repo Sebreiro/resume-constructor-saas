@@ -16,8 +16,8 @@ namespace ResumeConstructor.Core.IntegrationTests.Library;
 
 /// <summary>
 /// Proofs of the contract of the library that need no route: the numbers and the names of the levels of a spoken
-/// language, how a request with a level is read, and the names of the ids in the addresses. The levels and the
-/// addresses are read by reflection, so one that no test names is seen too.
+/// language, how a request with a level is read, that nothing rates a skill, and the names of the ids in the addresses.
+/// The levels, the types of a skill and the addresses are read by reflection, so one that no test names is seen too.
 /// </summary>
 public sealed class LibraryContractTests
 {
@@ -85,6 +85,35 @@ public sealed class LibraryContractTests
     }
 
     /// <summary>
+    /// A skill and its group have a name and nothing that rates them: no type of theirs has a level, a rating or a
+    /// number of years.
+    /// </summary>
+    [Fact]
+    public void SkillTypes_AllMembers_HoldNoRating()
+    {
+        string[] types =
+        [
+            .. LibraryTypes()
+                    .Where(predicate: type => type.Name.Contains(
+                            value: "Skill",
+                            comparisonType: StringComparison.Ordinal))
+                    .Select(selector: type => $"{type.Name}: {MembersOf(type: type)}"),
+        ];
+
+        types.ShouldBe(
+                expected:
+                [
+                    "SkillResponseDto: Id, Version, Name",
+                    "AddSkillRequestDto: Name",
+                    "EditSkillRequestDto: Version, Name",
+                    "SkillGroupResponseDto: Id, Version, Name, Skills",
+                    "AddSkillGroupRequestDto: LibraryId, Name",
+                    "EditSkillGroupRequestDto: Version, Name",
+                ],
+                ignoreOrder: true);
+    }
+
+    /// <summary>
     /// The schema of every request of the library can be made, which the published document needs as soon as a route
     /// takes the request. A default value that the contract never writes, such as <c>Unknown</c>, would stop it.
     /// </summary>
@@ -93,12 +122,9 @@ public sealed class LibraryContractTests
     {
         Type[] requests =
         [
-            .. typeof(ApiRoutes).Assembly.GetExportedTypes().Where(predicate: type =>
-                    string.Equals(
-                            a: type.Namespace,
-                            b: typeof(LanguageLevel).Namespace,
-                            comparisonType: StringComparison.Ordinal)
-                            && type.Name.EndsWith(value: "RequestDto", comparisonType: StringComparison.Ordinal)),
+            .. LibraryTypes().Where(predicate: type => type.Name.EndsWith(
+                    value: "RequestDto",
+                    comparisonType: StringComparison.Ordinal)),
         ];
 
         requests.ShouldContain(expected: typeof(AddSpokenLanguageRequestDto));
@@ -139,6 +165,10 @@ public sealed class LibraryContractTests
         "spoken-languages/{spokenLanguageId:guid}",
         "projects/{projectId:guid}",
         "certifications/{certificationId:guid}",
+        "skill-groups/{skillGroupId:guid}",
+        "skills/{skillId:guid}",
+        "custom-sections/{customSectionId:guid}",
+        "custom-items/{customItemId:guid}",
     ];
 
     private static JsonSerializerOptions CreateOptions()
@@ -155,6 +185,27 @@ public sealed class LibraryContractTests
             where T : class
     {
         return JsonSerializer.Deserialize<T>(json: json, options: _options).ShouldNotBeNull();
+    }
+
+    private static IEnumerable<Type> LibraryTypes()
+    {
+        return typeof(ApiRoutes).Assembly.GetExportedTypes().Where(predicate: type => string.Equals(
+                a: type.Namespace,
+                b: typeof(LanguageLevel).Namespace,
+                comparisonType: StringComparison.Ordinal));
+    }
+
+    private static string MembersOf(Type type)
+    {
+        return string.Join(
+                separator: ", ",
+                values: type.GetConstructors()
+                        .ShouldHaveSingleItem()
+                        .GetParameters()
+                        .Select(selector: parameter => type.GetProperties().Single(predicate: property => string.Equals(
+                                a: property.Name,
+                                b: parameter.Name,
+                                comparisonType: StringComparison.OrdinalIgnoreCase)).Name));
     }
 
     private static IEnumerable<string> LibraryAddresses()

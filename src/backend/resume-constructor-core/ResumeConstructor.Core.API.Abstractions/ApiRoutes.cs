@@ -194,4 +194,43 @@ public static class ApiRoutes
 
     /// <summary>The route of the endpoint that puts the certifications into another order.</summary>
     public const string LibraryCertificationsOrder = "/api/library/certifications/order";
+
+    /// <summary>The route of the endpoint that adds a skill group at the end of the skill groups.</summary>
+    public const string LibrarySkillGroups = "/api/library/skill-groups";
+
+    /// <summary>The route of the endpoints that edit and delete one skill group.</summary>
+    public const string LibrarySkillGroup = "/api/library/skill-groups/{skillGroupId:guid}";
+
+    /// <summary>The route of the endpoint that puts the skill groups into another order.</summary>
+    public const string LibrarySkillGroupsOrder = "/api/library/skill-groups/order";
+
+    /// <summary>The route of the endpoint that adds a skill at the end of the skills of a skill group.</summary>
+    public const string LibrarySkillGroupSkills = "/api/library/skill-groups/{skillGroupId:guid}/skills";
+
+    /// <summary>The route of the endpoint that puts the skills of a skill group into another order.</summary>
+    public const string LibrarySkillGroupSkillsOrder = "/api/library/skill-groups/{skillGroupId:guid}/skills/order";
+
+    /// <summary>The route of the endpoints that edit and delete one skill.</summary>
+    public const string LibrarySkill = "/api/library/skills/{skillId:guid}";
+
+    /// <summary>The route of the endpoint that adds a custom section at the end of the custom sections.</summary>
+    public const string LibraryCustomSections = "/api/library/custom-sections";
+
+    /// <summary>The route of the endpoints that edit and delete one custom section.</summary>
+    public const string LibraryCustomSection = "/api/library/custom-sections/{customSectionId:guid}";
+
+    /// <summary>The route of the endpoint that puts the custom sections into another order.</summary>
+    public const string LibraryCustomSectionsOrder = "/api/library/custom-sections/order";
+
+    /// <summary>
+    /// The route of the endpoint that adds a custom item at the end of the items of a custom section.
+    /// </summary>
+    public const string LibraryCustomSectionItems = "/api/library/custom-sections/{customSectionId:guid}/items";
+
+    /// <summary>The route of the endpoint that puts the items of a custom section into another order.</summary>
+    public const string LibraryCustomSectionItemsOrder =
+            "/api/library/custom-sections/{customSectionId:guid}/items/order";
+
+    /// <summary>The route of the endpoints that edit and delete one custom item.</summary>
+    public const string LibraryCustomItem = "/api/library/custom-items/{customItemId:guid}";
 }
