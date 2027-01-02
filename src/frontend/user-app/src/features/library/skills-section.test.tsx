@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { applyLibraryMock, mockEmptyLibrary, sentLibraryRequests } from "@/api";
 import type { LibraryResponseDto, SkillGroupResponseDto } from "@/api";
+import { isolatedName } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import {
   languageRows,
@@ -20,6 +21,7 @@ import {
   tooLongText,
   wrongCharacterText,
 } from "./library-test-page";
+import { wholeQuestion } from "./section-cases";
 
 const emptyText = "No skills in this group yet. Add them one at a time.";
 
@@ -82,8 +84,9 @@ kindCases({
     order: "orderSkillGroups",
     remove: "deleteSkillGroup",
     addName: "Add a skill group",
-    movedText: (position, total) => `Programming languages: now ${String(position)} of ${String(total)}.`,
-    questionOf: (name) => `Delete “${name}”? You cannot undo this.`,
+    movedText: (position, total) =>
+      `${isolatedName("Programming languages")}: now ${String(position)} of ${String(total)}.`,
+    questionOf: (name) => `Delete “${isolatedName(name)}”? You cannot undo this.`,
     confirmText: "Delete the group",
     heading: skillsHeading,
   },
@@ -155,7 +158,11 @@ test.for([
 
   await button(language === "en" ? "Delete Tools" : "Eliminar Tools").click();
 
-  await expect.element(page.getByRole("group", { name: text, exact: true })).toHaveFocus();
+  await expect
+    .element(
+      page.getByRole("group", { name: wholeQuestion(text.replace("Tools", isolatedName), language), exact: true }),
+    )
+    .toHaveFocus();
   expect(textsIn("skills", "li p")).toEqual(skills);
   expect(sentLibraryRequests()).toEqual([]);
 });

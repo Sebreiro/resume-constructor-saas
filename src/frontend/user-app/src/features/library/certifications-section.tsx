@@ -1,6 +1,6 @@
 import { useDeleteCertification, useOrderCertifications } from "@/api";
 import type { CertificationResponseDto } from "@/api";
-import { useTranslation } from "@/shared/i18n";
+import { isolatedName, useTranslation } from "@/shared/i18n";
 import { CertificationLines } from "@/shared/library-view";
 import { ItemSection } from "./item-section";
 import type { PagePartProps } from "./library-page";
@@ -18,7 +18,7 @@ const certificationList: ListKind<CertificationResponseDto> = {
       addText: t("certifications.add"),
       confirmText: t("delete.confirmCertification"),
       nameOf: ({ name }) => name,
-      questionOf: ({ name }) => t("delete.item", { name }),
+      questionOf: ({ name }) => t("delete.item", { name: isolatedName(name) }),
     };
   },
   useListCalls: () => {

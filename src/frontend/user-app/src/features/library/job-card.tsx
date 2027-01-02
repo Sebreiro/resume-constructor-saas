@@ -1,6 +1,6 @@
 import { useDeleteJob, useOrderJobs } from "@/api";
 import type { JobResponseDto } from "@/api";
-import { useTranslation } from "@/shared/i18n";
+import { isolatedName, useTranslation } from "@/shared/i18n";
 import { JobDetails } from "@/shared/library-view";
 import { ItemSection } from "./item-section";
 import type { ListKind } from "./list-kind";
@@ -13,9 +13,9 @@ import { roleList } from "./role-item";
 const useJobQuestion = (): ((job: JobResponseDto) => string) => {
   const { t } = useTranslation("library");
 
-  return ({ company: name, roles }) => {
+  return ({ company, roles }) => {
     const bulletCount = roles.reduce((sum, { bullets }) => sum + bullets.length, 0);
-    const counted = { name, roles: t("count.roles", { count: roles.length }) };
+    const counted = { name: isolatedName(company), roles: t("count.roles", { count: roles.length }) };
     return bulletCount === 0
       ? t("delete.job", counted)
       : t("delete.jobWithBullets", { ...counted, bullets: t("count.bullets", { count: bulletCount }) });

@@ -1,6 +1,6 @@
 import { useDeleteCustomItem, useDeleteCustomSection, useOrderCustomItems, useOrderCustomSections } from "@/api";
 import type { CustomItemResponseDto, CustomSectionResponseDto } from "@/api";
-import { useTranslation } from "@/shared/i18n";
+import { isolatedName, useTranslation } from "@/shared/i18n";
 import { OwnItemView } from "@/shared/library-view";
 import { ItemSection } from "./item-section";
 import type { PagePartProps } from "./library-page";
@@ -20,7 +20,7 @@ const ownItemList: ListKind<CustomItemResponseDto> = {
       addText: t("ownItem.add"),
       emptyText: t("ownItem.empty"),
       nameOf: (item) => item.title,
-      questionOf: (item) => t("delete.item", { name: item.title }),
+      questionOf: (item) => t("delete.item", { name: isolatedName(item.title) }),
       confirmText: t("delete.confirmOwnItem"),
     };
   },
@@ -49,10 +49,12 @@ const ownSectionList: ListKind<CustomSectionResponseDto> = {
     return {
       addText: t("ownSections.add"),
       nameOf: ({ title }) => title,
-      questionOf: ({ title: name, items: { length: count } }) =>
-        count === 0
+      questionOf: ({ title, items: { length: count } }) => {
+        const name = isolatedName(title);
+        return count === 0
           ? t("delete.item", { name })
-          : t("delete.itemWithParts", { name, parts: t("count.items", { count }) }),
+          : t("delete.itemWithParts", { name, parts: t("count.items", { count }) });
+      },
       confirmText: t("delete.confirmOwnSection"),
     };
   },

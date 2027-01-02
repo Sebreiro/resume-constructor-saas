@@ -12,7 +12,7 @@ import {
   sentLibraryRequests,
 } from "@/api";
 import type { ContactResponseDto, LibraryCallAnswer, LibraryMock, LibraryResponseDto } from "@/api";
-import { setLanguage } from "@/shared/i18n";
+import { isolatedName, setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import { changedSinceText, isInSight, makeTallPage, putAtLowerEdge } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
@@ -144,7 +144,7 @@ kindCases({
     order: "orderContacts",
     remove: "deleteContact",
     addName: "Add a contact",
-    movedText: (position, total) => `E-mail: now ${String(position)} of ${String(total)}.`,
+    movedText: (position, total) => `${isolatedName("E-mail")}: now ${String(position)} of ${String(total)}.`,
     questionOf: () => "Delete this contact? You cannot undo this.",
     confirmText: "Delete the contact",
     heading: contactsHeading,
@@ -493,11 +493,11 @@ test("a move announces the place, with the label of a contact of the kind Other"
   const { announced } = await renderContacts({ library: threeContacts });
 
   await button(`Move up ${names.phone}`).click();
-  await expect.poll(announced).toBe("Phone: now 2 of 3.");
+  await expect.poll(announced).toBe(`${isolatedName("Phone")}: now 2 of 3.`);
   await button(`Move down ${names.talks}`).click({ force: true });
   await button(`Move up ${names.talks}`).click();
 
-  await expect.poll(announced).toBe("Talks: now 2 of 3.");
+  await expect.poll(announced).toBe(`${isolatedName("Talks")}: now 2 of 3.`);
 });
 
 test("a move leaves focus where the user put it meanwhile", async () => {
@@ -507,7 +507,7 @@ test("a move leaves focus where the user put it meanwhile", async () => {
   await formField("Phone number").fill("+351 900 000 009");
   releaseHeldLibraryRequests();
 
-  await expect.poll(announced).toBe("E-mail: now 2 of 3.");
+  await expect.poll(announced).toBe(`${isolatedName("E-mail")}: now 2 of 3.`);
   await expect.element(formField("Phone number")).toHaveFocus();
   await expect.element(formField("Phone number")).toHaveValue("+351 900 000 009");
   expect(kindsNow()).toEqual(["Talks", "E-mail", undefined]);
@@ -568,7 +568,7 @@ test("a move shows nothing when the read after a good move fails, and keeps the 
 
   releaseHeldLibraryRequests();
 
-  await expect.poll(announced, { timeout: 5000 }).toBe("E-mail: now 2 of 3.");
+  await expect.poll(announced, { timeout: 5000 }).toBe(`${isolatedName("E-mail")}: now 2 of 3.`);
   expect(kindsNow()).toEqual(["Talks", "E-mail", "Phone"]);
   await expect.element(alert).not.toBeInTheDocument();
   await button(`Move down ${names.email}`).click();

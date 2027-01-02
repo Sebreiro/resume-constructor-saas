@@ -3,6 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import { LanguageLevel, applyLibraryMock, libraryQueryOptions, mockFilledLibrary, sentLibraryRequests } from "@/api";
 import type { SpokenLanguageResponseDto } from "@/api";
 import { languageLevels } from "@/shared/library-view";
+import { isolatedName } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import {
   phoneWidth,
@@ -90,8 +91,8 @@ kindCases<SpokenLanguageResponseDto>({
     order: "orderSpokenLanguages",
     remove: "deleteSpokenLanguage",
     addName: "Add a language",
-    movedText: (position, total) => `Spanish: now ${String(position)} of ${String(total)}.`,
-    questionOf: (name) => `Delete “${name}”? You cannot undo this.`,
+    movedText: (position, total) => `${isolatedName("Spanish")}: now ${String(position)} of ${String(total)}.`,
+    questionOf: (name) => `Delete “${isolatedName(name)}”? You cannot undo this.`,
     confirmText: "Delete the language",
     heading: languagesHeading,
   },

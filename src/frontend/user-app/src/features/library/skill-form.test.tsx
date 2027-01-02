@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyLibraryMock, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
 import type { LibraryMock, LibraryResponseDto, SkillResponseDto } from "@/api";
+import { isolatedName } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import {
   tooLongText,
@@ -84,8 +85,8 @@ kindCases({
     remove: "deleteSkill",
     ownerId: testItemId(1),
     addName: "Add a skill Programming languages",
-    movedText: (position, total) => `C#: now ${String(position)} of ${String(total)}.`,
-    questionOf: (name) => `Delete “${name}”? You cannot undo this.`,
+    movedText: (position, total) => `${isolatedName("C#")}: now ${String(position)} of ${String(total)}.`,
+    questionOf: (name) => `Delete “${isolatedName(name)}”? You cannot undo this.`,
     confirmText: "Delete the skill",
     heading: groupHeading,
   },
