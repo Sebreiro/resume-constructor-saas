@@ -56,6 +56,40 @@ internal static class ResumeMapping
                 ]);
     }
 
+    /// <summary>Gives a place of a request as the domain knows it.</summary>
+    /// <param name="place">The place, or nothing when the request holds an entry that is none.</param>
+    /// <returns>
+    /// The place, or nothing when it names no section, two of them, or a fixed one that does not exist. The use case
+    /// refuses nothing, so no other section is ever put in its place.
+    /// </returns>
+    internal static SectionPlace? PlaceOf(SectionPlaceDto? place)
+    {
+        return place switch
+        {
+            { Section: FixedSection section, ItemId: null } => StoredSectionOf(section: section) is { } stored
+                    ? SectionPlace.OfFixed(section: stored)
+                    : null,
+            { Section: null, ItemId: Guid itemId } => SectionPlace.OfOwn(itemId: itemId),
+            _ => null,
+        };
+    }
+
+    private static StoredFixedSection? StoredSectionOf(FixedSection section)
+    {
+        return section switch
+        {
+            FixedSection.Summaries => StoredFixedSection.Summaries,
+            FixedSection.WorkExperience => StoredFixedSection.WorkExperience,
+            FixedSection.Education => StoredFixedSection.Education,
+            FixedSection.Skills => StoredFixedSection.Skills,
+            FixedSection.Languages => StoredFixedSection.Languages,
+            FixedSection.Projects => StoredFixedSection.Projects,
+            FixedSection.Certifications => StoredFixedSection.Certifications,
+            FixedSection.Unknown => null,
+            _ => null,
+        };
+    }
+
     private static FixedSection SectionOf(StoredFixedSection section)
     {
         return section switch

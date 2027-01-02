@@ -93,6 +93,45 @@ internal sealed class ResumeService : IResumeService
     }
 
     /// <inheritdoc />
+    public async Task<LibraryResultDto<ResumeDto>> RenameAsync(
+            Guid accountId,
+            Guid resumeId,
+            int version,
+            string? name,
+            CancellationToken cancellationToken)
+    {
+        Checked<ResumeNameValues> values = ResumeNameValues.Check(name: name);
+        if (values.Values is not ResumeNameValues accepted)
+        {
+            return Refused(violations: values.Violations);
+        }
+
+        return await ChangeAsync(
+                accountId: accountId,
+                resumeId: resumeId,
+                action: ChangeAction.ResumeRenamed,
+                change: (resume, _) => resume.Rename(version: version, values: accepted),
+                answer: ResumeMapping.ResumeOf,
+                cancellationToken: cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public Task<LibraryResultDto<ResumeDto>> DeleteAsync(
+            Guid accountId,
+            Guid resumeId,
+            int version,
+            CancellationToken cancellationToken)
+    {
+        return ChangeAsync(
+                accountId: accountId,
+                resumeId: resumeId,
+                action: ChangeAction.ResumeDeleted,
+                change: (resume, savedAt) => resume.Delete(version: version, deletedAt: savedAt),
+                answer: _ => null,
+                cancellationToken: cancellationToken);
+    }
+
+    /// <inheritdoc />
     public async Task<LibraryResultDto<ResumeDto>> ShowItemsAsync(
             Guid accountId,
             Guid resumeId,
@@ -110,13 +149,72 @@ internal sealed class ResumeService : IResumeService
         }
 
         IReadOnlyList<Guid> rowIds = NewIds(count: itemIds.Count);
-        ResumeStoreResult? result = await _store.ChangeAsync(
+        return await ChangeAsync(
                 accountId: accountId,
                 resumeId: resumeId,
                 action: isShown ? ChangeAction.ResumeItemsTicked : ChangeAction.ResumeItemsLeftOut,
                 change: (resume, _) => resume.ShowItems(isShown: isShown, itemIds: itemIds, rowIds: rowIds),
+                answer: ResumeMapping.ResumeOf,
                 cancellationToken: cancellationToken);
-        return ResultOf(result: result, answer: ResumeMapping.ResumeOf);
+    }
+
+    /// <inheritdoc />
+    public async Task<LibraryResultDto<ResumeDto>> OrderItemsAsync(
+            Guid accountId,
+            Guid resumeId,
+            IReadOnlyList<Guid> itemIds,
+            CancellationToken cancellationToken)
+    {
+        LibraryFieldErrorDto? error = IdListCheck.Check(
+                ids: itemIds,
+                limit: ResumeLimits.MaxItemsInOrder,
+                path: LibraryFieldPaths.ItemIds);
+        if (error is not null)
+        {
+            return LibraryChangeRunner.Invalid<ResumeDto>(errors: [error]);
+        }
+
+        IReadOnlyList<Guid> rowIds = NewIds(count: itemIds.Count);
+        return await ChangeAsync(
+                accountId: accountId,
+                resumeId: resumeId,
+                action: ChangeAction.ResumeItemsOrdered,
+                change: (resume, _) => resume.OrderItems(itemIds: itemIds, rowIds: rowIds),
+                answer: ResumeMapping.ResumeOf,
+                cancellationToken: cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<LibraryResultDto<ResumeDto>> OrderSectionsAsync(
+            Guid accountId,
+            Guid resumeId,
+            IReadOnlyList<SectionPlaceDto?> places,
+            CancellationToken cancellationToken)
+    {
+        SectionPlace?[] named = [.. places.Select(selector: ResumeMapping.PlaceOf)];
+        LibraryFieldErrorDto? error = IdListCheck.Check(
+                ids: named,
+                limit: ResumeLimits.MaxSectionsInOrder,
+                path: LibraryFieldPaths.Sections);
+        SectionPlace[] order = [.. named.OfType<SectionPlace>()];
+        if (error is null && order.Length != named.Length)
+        {
+            error = IdListCheck.InvalidAt(path: LibraryFieldPaths.Sections);
+        }
+
+        if (error is not null)
+        {
+            return LibraryChangeRunner.Invalid<ResumeDto>(errors: [error]);
+        }
+
+        IReadOnlyList<Guid> rowIds = NewIds(count: order.Length);
+        return await ChangeAsync(
+                accountId: accountId,
+                resumeId: resumeId,
+                action: ChangeAction.ResumeSectionsOrdered,
+                change: (resume, _) => resume.OrderSections(places: order, rowIds: rowIds),
+                answer: ResumeMapping.ResumeOf,
+                cancellationToken: cancellationToken);
     }
 
     private readonly IResumeStore _store;
@@ -167,6 +265,23 @@ internal sealed class ResumeService : IResumeService
             ResumeChangeOutcome.Unknown => throw new ArgumentOutOfRangeException(paramName: nameof(outcome)),
             _ => throw new ArgumentOutOfRangeException(paramName: nameof(outcome)),
         };
+    }
+
+    private async Task<LibraryResultDto<ResumeDto>> ChangeAsync(
+            Guid accountId,
+            Guid resumeId,
+            ChangeAction action,
+            Func<UserResume, DateTimeOffset, ResumeChangeResult> change,
+            Func<StoredResume, ResumeDto?> answer,
+            CancellationToken cancellationToken)
+    {
+        ResumeStoreResult? result = await _store.ChangeAsync(
+                accountId: accountId,
+                resumeId: resumeId,
+                action: action,
+                change: change,
+                cancellationToken: cancellationToken);
+        return ResultOf(result: result, answer: answer);
     }
 
     private Guid NewId()

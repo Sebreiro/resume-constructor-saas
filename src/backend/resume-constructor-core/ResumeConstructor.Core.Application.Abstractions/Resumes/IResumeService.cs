@@ -46,6 +46,32 @@ public interface IResumeService
             string? name,
             CancellationToken cancellationToken);
 
+    /// <summary>Gives a resume another name. The name it already has is a success that stores nothing.</summary>
+    /// <param name="accountId">The id of the account that owns the resume.</param>
+    /// <param name="resumeId">The id of the resume.</param>
+    /// <param name="version">The version the user saw.</param>
+    /// <param name="name">The name as the user typed it, which is required.</param>
+    /// <param name="cancellationToken">A token that cancels the call before the change is stored.</param>
+    /// <returns>A task whose result is the whole stored resume, or why it was not renamed.</returns>
+    Task<LibraryResultDto<ResumeDto>> RenameAsync(
+            Guid accountId,
+            Guid resumeId,
+            int version,
+            string? name,
+            CancellationToken cancellationToken);
+
+    /// <summary>Deletes a resume. The library stays as it is.</summary>
+    /// <param name="accountId">The id of the account that owns the resume.</param>
+    /// <param name="resumeId">The id of the resume.</param>
+    /// <param name="version">The version the user saw.</param>
+    /// <param name="cancellationToken">A token that cancels the call before the change is stored.</param>
+    /// <returns>A task whose result holds no resume: that it is deleted, or why it is not.</returns>
+    Task<LibraryResultDto<ResumeDto>> DeleteAsync(
+            Guid accountId,
+            Guid resumeId,
+            int version,
+            CancellationToken cancellationToken);
+
     /// <summary>
     /// Puts items of the library in, or leaves them out. Every item it does not name stays as it is. It names a state,
     /// so the same call again changes nothing. Whether the parents of an item are in is not asked.
@@ -64,5 +90,44 @@ public interface IResumeService
             Guid resumeId,
             bool isShown,
             IReadOnlyList<Guid> itemIds,
+            CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Puts one list of the library into another order for this resume only: all items of one kind under one parent,
+    /// put in or not. The order of the library stays as it is.
+    /// </summary>
+    /// <param name="accountId">The id of the account that owns the resume.</param>
+    /// <param name="resumeId">The id of the resume.</param>
+    /// <param name="itemIds">
+    /// The ids of the whole list in the new order: at least one, at most 200 and none twice. A section the user made is
+    /// no such item; its place is the one in <see cref="OrderSectionsAsync"/>.
+    /// </param>
+    /// <param name="cancellationToken">A token that cancels the call before the change is stored.</param>
+    /// <returns>
+    /// A task whose result is the whole stored resume, or why it was not changed. An order that does not name one whole
+    /// list ends as <see cref="LibraryOutcome.OrderChanged"/>.
+    /// </returns>
+    Task<LibraryResultDto<ResumeDto>> OrderItemsAsync(
+            Guid accountId,
+            Guid resumeId,
+            IReadOnlyList<Guid> itemIds,
+            CancellationToken cancellationToken);
+
+    /// <summary>Puts all sections of a resume into another order, the fixed ones and the ones the user made.</summary>
+    /// <param name="accountId">The id of the account that owns the resume.</param>
+    /// <param name="resumeId">The id of the resume.</param>
+    /// <param name="places">
+    /// The places in the new order: at least one and at most 207, each with exactly one section and no section twice. A
+    /// place that is nothing is refused like one that names no section.
+    /// </param>
+    /// <param name="cancellationToken">A token that cancels the call before the change is stored.</param>
+    /// <returns>
+    /// A task whose result is the whole stored resume, or why it was not changed. An order that leaves a section out
+    /// ends as <see cref="LibraryOutcome.OrderChanged"/>.
+    /// </returns>
+    Task<LibraryResultDto<ResumeDto>> OrderSectionsAsync(
+            Guid accountId,
+            Guid resumeId,
+            IReadOnlyList<SectionPlaceDto?> places,
             CancellationToken cancellationToken);
 }

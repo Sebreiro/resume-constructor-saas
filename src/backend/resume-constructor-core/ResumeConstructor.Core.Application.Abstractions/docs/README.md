@@ -10,6 +10,7 @@ return. It is what the HTTP layer depends on to reach a use case. A port sits in
 | `ServiceStatus/` | The port `IServiceStatusService` and its enum `ServiceState` |
 | `Account/` | The nine ports of the account use cases, each with its result DTOs and the enums of its outcomes, and the types of a broken field rule that they share |
 | `Library/` | The fourteen ports of the library use cases, the DTOs of what a library holds, the DTOs of the values a user typed, the enums of the type of a contact (`ContactType`) and of the level of a spoken language (`LanguageLevel`), and the result with its outcomes |
+| `Resumes/` | The port `IResumeService` of the resumes of an account, the DTOs of a resume and of the list of resumes, the place in an order of the sections (`SectionPlaceDto`) and the enum of the seven fixed sections (`FixedSection`) |
 
 The ports of `Account/`:
 
@@ -84,6 +85,32 @@ deletion and an order hold none. `LibraryOutcome` says how the use case ended:
 An `Invalid` result carries a `LibraryFieldErrorDto` for each broken rule: the path of the field in the request,
 such as `value`, `role.start` or `runs.link`, the `FieldErrorKind` it shares with `Account/`, and the limit of a
 length rule. It never holds the value of the field.
+
+The port of `Resumes/` is `IResumeService`. Each use case takes the id of the account first, and the ones that name a
+resume take its id next:
+
+| Use case | What it does | Item of the result |
+|----------|--------------|--------------------|
+| `ListAsync` | Reads the resumes of the account, the newest first | `ResumeListDto` with the id of the library |
+| `ReadAsync` | Reads one resume | `ResumeDto` |
+| `CreateAsync` | Makes a resume from a name; it takes the id of the library the form was opened for | `ResumeDto` |
+| `RenameAsync` | Gives it another name; it takes the version the user saw | `ResumeDto` |
+| `DeleteAsync` | Deletes it; it takes the version the user saw | none |
+| `ShowItemsAsync` | Puts items of the library in, or leaves them out | `ResumeDto` |
+| `OrderItemsAsync` | Puts one list of the library into another order, for this resume only | `ResumeDto` |
+| `OrderSectionsAsync` | Puts all sections into another order | `ResumeDto` |
+
+A `ResumeDto` is the whole resume as it is stored: its name, its version, its revision, and a row for each item and
+each fixed section it says something about. What the resume shows in the end is not worked out, so an item that is
+put in under one that is not is answered as it was sent. `IsShown` and `Position` are nothing when nobody decided them.
+
+The results are the ones of the library: a `LibraryResultDto<T>` with a `LibraryOutcome`, which speaks here of a
+change of user data. The outcomes of a resume are `Done`, `AccountGone`, `Invalid`, `NotFound`, `ItemChanged` (the
+resume has another version), `OrderChanged` (the order does not name one whole list, or not every section) and
+`ListFull` (the account has 200 resumes). The paths of an `Invalid` result are `name`, `itemIds` and `sections`.
+
+The bounds are 200 resumes of an account, 500 items in one tick, 200 items in one order and 207 places in one order of
+the sections.
 
 ## Allowed dependencies
 
