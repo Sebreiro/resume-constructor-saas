@@ -13,7 +13,7 @@ import { LineField } from "./line-field";
 import { checkOwnItem, isSameOwnItem, ownItemFields, ownItemValuesOf, toOwnItemRequest } from "./own-item-values";
 import type { OwnItemField, OwnItemValues } from "./own-item-values";
 import { OwnItemView } from "./own-item-view";
-import itemStyles from "./work-part.module.css";
+import itemStyles from "./item-text.module.css";
 
 const ownItemTexts = {
   title: lineTexts("itemTitleRequired"),

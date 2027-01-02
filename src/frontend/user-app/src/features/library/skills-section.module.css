@@ -1,27 +1,10 @@
-.list {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  margin: 0;
-  padding: 0 0 0 16px;
-  list-style: disc;
-}
-
-.item {
-  min-width: 0;
-}
-
-.item:has(form) {
-  list-style: none;
-}
-
 .skill {
   margin: 0;
   overflow-wrap: anywhere;
 }
 
 @media (width >= 960px) {
-  .list {
+  ul.list {
     gap: 8px;
   }
 }

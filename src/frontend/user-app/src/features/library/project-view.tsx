@@ -1,7 +1,7 @@
 import type { ProjectResponseDto } from "@/api";
 import { DatedTextLines } from "./dated-text";
 import { StoredLink } from "./web-link";
-import styles from "./work-part.module.css";
+import styles from "./item-text.module.css";
 
 /**
  * The props of a part that shows a stored project.

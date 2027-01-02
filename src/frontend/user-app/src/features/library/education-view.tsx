@@ -1,6 +1,6 @@
 import type { EducationResponseDto } from "@/api";
 import { DatedTextLines } from "./dated-text";
-import styles from "./work-part.module.css";
+import styles from "./item-text.module.css";
 
 /**
  * The props of a part that shows a stored education entry.

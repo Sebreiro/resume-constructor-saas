@@ -1,6 +1,6 @@
 import { useDateTexts } from "./date-texts";
 import { StoredLink } from "./web-link";
-import styles from "./work-part.module.css";
+import styles from "./item-text.module.css";
 
 /**
  * The props of {@link CertificationLines}. Each value may be missing: then it is left out or null.

@@ -1,5 +1,5 @@
 import { levelOf, useLevelText } from "./language-levels";
-import styles from "./work-part.module.css";
+import styles from "./item-text.module.css";
 
 /**
  * The props of {@link LanguageLevelText}.
