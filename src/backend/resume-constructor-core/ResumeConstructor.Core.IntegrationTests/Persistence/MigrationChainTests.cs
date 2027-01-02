@@ -12,6 +12,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.DAL.ChangeLog;
 using ResumeConstructor.Core.DAL.Library;
@@ -27,8 +28,8 @@ namespace ResumeConstructor.Core.IntegrationTests.Persistence;
 
 /// <summary>
 /// Proofs of the committed migration chain: every migration runs down to the empty database and up again, a library
-/// that was stored before the newest kinds keeps every row, and the model of the context holds no change that a
-/// migration is missing for.
+/// that was stored before the newest kinds keeps every row, one that holds the newest kinds stays in use after the way
+/// down and after the way up, and the model of the context holds no change that a migration is missing for.
 /// </summary>
 public sealed class MigrationChainTests
 {
@@ -137,6 +138,40 @@ public sealed class MigrationChainTests
                 ]);
     }
 
+    /// <summary>
+    /// A library that holds items of every kind, also deleted ones, goes down to the migration before
+    /// <c>LibrarySections</c> and up again. On the way down the items of the later kinds go, children and deleted ones
+    /// too, so the build from before them loads the library and changes it. Every older item stays, and so does the
+    /// whole log of the changes, which the earlier build reads too. After the way up this build loads the library and
+    /// changes it as well.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Migrate_DownWithEveryKindStored_LeavesALibraryThatBothBuildsUse()
+    {
+        await using var factory = new ResumeApiFactory();
+        Guid accountId = await TestAccounts.AddStoredAsync(factory: factory, email: "ada.lovelace@example.test");
+        await StoreEveryKindAsync(factory: factory, accountId: accountId);
+        IReadOnlyList<string> rows = await ReadTheFirstKindsAsync(factory: factory, accountId: accountId);
+        await using ResumeDbContext context = await OpenAsync(factory: factory, accountId: accountId);
+        IMigrator migrator = context.GetService<IMigrator>();
+        OwnedContexts earlier = EarlierBuild.ContextsOf(factory: factory);
+
+        await migrator.MigrateAsync(targetMigration: BeforeTheSections, cancellationToken: Token);
+        (await ReadTheFirstKindsAsync(factory: factory, accountId: accountId)).ShouldBe(expected: rows);
+        (await ReadItemsAndLogAsync(contexts: earlier, accountId: accountId)).ShouldBe(
+                expected: rows.Where(predicate: IsItemOrLog),
+                ignoreOrder: true);
+        (await AddAJobAsync(contexts: earlier, accountId: accountId)).Outcome.ShouldBe(
+                expected: LibraryChangeOutcome.Done);
+
+        rows = await ReadTheFirstKindsAsync(factory: factory, accountId: accountId);
+        await migrator.MigrateAsync(cancellationToken: Token);
+        await ShouldHoldAsync(factory: factory, accountId: accountId, rows: rows);
+        (await AddASkillAsync(factory: factory, accountId: accountId)).Outcome.ShouldBe(
+                expected: LibraryChangeOutcome.Done);
+    }
+
     private const string BeforeTheSections = "20270101110349_Library";
     private const string ItemTable = "library_item";
 
@@ -224,6 +259,55 @@ public sealed class MigrationChainTests
         await SaveAsync(context: context, action: ChangeAction.JobEdited);
     }
 
+    /// <summary>
+    /// Stores a library with every kind of item and deletes some of them: a summary, a skill of a group that stays, and
+    /// a custom section with both of its items.
+    /// </summary>
+    private static async Task StoreEveryKindAsync(ResumeApiFactory factory, Guid accountId)
+    {
+        LibraryFiller.Filled filled = await LibraryFiller.FillAsync(factory: factory, accountId: accountId);
+        await LibraryFiller.ChangeAsync(
+                factory: factory,
+                accountId: accountId,
+                action: ChangeAction.CustomSectionDeleted,
+                change: library =>
+                {
+                    library.Delete<Summary>(id: filled.SummaryIds[0], version: 1, deletedAt: _changedAt);
+                    library.Delete<Skill>(id: filled.SkillIds[0], version: 1, deletedAt: _changedAt);
+                    return library.Delete<CustomSection>(
+                            id: filled.CustomSectionIds[0],
+                            version: 1,
+                            deletedAt: _changedAt);
+                });
+        await using ResumeDbContext context = await OpenAsync(factory: factory, accountId: accountId);
+        LibraryItem[] items = await context.Set<LibraryItem>()
+                .IgnoreQueryFilters(filterKeys: [LibraryItemMapping.DeletedFilterName])
+                .ToArrayAsync(cancellationToken: Token);
+        items.Select(selector: item => item.Kind).Distinct().ShouldBe(
+                expected: Enum.GetValues<LibraryItemKind>(),
+                ignoreOrder: true);
+        items.Count(predicate: item => item.DeletedAt is not null).ShouldBe(expected: 5);
+    }
+
+    private static async Task<LibraryChangeResult> AddAJobAsync(OwnedContexts contexts, Guid accountId)
+    {
+        ItemSeed[] seeds = LibraryFiller.NewSeeds(count: 2);
+        var store = new LibraryStore(
+                contexts: contexts,
+                clock: TimeProvider.System,
+                logger: NullLogger<LibraryStore>.Instance);
+        LibraryChangeResult? result = await store.ChangeAsync(
+                accountId: accountId,
+                action: ChangeAction.JobAdded,
+                change: (library, _) => LibraryFiller.AddJob(
+                        library: library,
+                        job: seeds[0],
+                        role: seeds[1],
+                        company: "Third Ltd"),
+                cancellationToken: Token);
+        return result.ShouldNotBeNull();
+    }
+
     private static ProfileValues ProfileOf(string fullName)
     {
         return ProfileValues.Check(fullName: fullName, location: "Madrid").Values.ShouldNotBeNull();
@@ -258,6 +342,24 @@ public sealed class MigrationChainTests
             .. await LinesOfAsync<ChangeSet>(context: context),
             .. await LinesOfAsync<ChangeEntry>(context: context),
         ];
+    }
+
+    /// <summary>Reads every item at once, as the store does, and also the deleted ones, with the whole log.</summary>
+    private static async Task<IReadOnlyList<string>> ReadItemsAndLogAsync(OwnedContexts contexts, Guid accountId)
+    {
+        await using ResumeDbContext context = await contexts.OpenAsync(accountId: accountId, cancellationToken: Token);
+        return
+        [
+            .. await LinesOfAsync<LibraryItem>(context: context),
+            .. await LinesOfAsync<ChangeSet>(context: context),
+            .. await LinesOfAsync<ChangeEntry>(context: context),
+        ];
+    }
+
+    private static bool IsItemOrLog(string line)
+    {
+        return line.StartsWith(value: $"{ItemTable}:", comparisonType: StringComparison.Ordinal)
+                || line.StartsWith(value: "change_", comparisonType: StringComparison.Ordinal);
     }
 
     private static async Task<string[]> LinesOfAsync<TEntity>(ResumeDbContext context)

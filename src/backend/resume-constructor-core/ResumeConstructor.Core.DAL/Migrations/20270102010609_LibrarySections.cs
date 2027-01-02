@@ -205,6 +205,20 @@ namespace ResumeConstructor.Core.DAL.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Written by hand, which record 0004 allows in this body. EF Core scaffolds only the dropped columns. The
+            // items of the kinds this migration brings would stay without their values, and neither the build before it
+            // nor this one after a new way up could read a library that holds one. An item names its parent by a key
+            // that deletes nothing by itself, so the skills (7) and the custom items (13) go before the skill groups (6)
+            // and the custom sections (12). An entry of the change log names its item by no key, so the log stays whole.
+            foreach (int kind in new[] { 7, 13, 5, 6, 8, 9, 10, 11, 12 })
+            {
+                migrationBuilder.DeleteData(
+                    table: "library_item",
+                    keyColumn: "kind",
+                    keyColumnType: "INTEGER",
+                    keyValue: kind);
+            }
+
             migrationBuilder.DropColumn(
                 name: "certification_expires",
                 table: "library_item");
