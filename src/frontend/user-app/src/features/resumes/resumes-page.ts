@@ -55,6 +55,9 @@ export interface ResumesPage {
    * account: in another one nothing of this page can be found. A session that cannot be read counts as the same.
    */
   readonly isSameAccount: () => Promise<boolean>;
+
+  /** Says a text in the region of the page, for a result that closes nothing. */
+  readonly announce: (text: string) => void;
 }
 
 /**
@@ -91,7 +94,7 @@ const useFocusAfterDrawing = (): ((target: FocusTarget) => void) => {
  * it leaves with the list.
  *
  * A list that no longer holds the resume of the open form is not shown while that form is open: the page keeps the last
- * one that held it, so the form keeps its place, and the form is told.
+ * one that held it, so the form keeps its place and its text. The next answer of the server tells the form.
  *
  * The cache is asked for the list at each drawing, because a part of the page can draw itself again before the page is
  * told of a read. So the end of a change and the list after it are one step.
@@ -102,7 +105,7 @@ const useFocusAfterDrawing = (): ((target: FocusTarget) => void) => {
  */
 export const useResumesPage = (
   drawn: ResumesResponseDto,
-  { announce, onSavedNotRead }: Pick<ResumesPage, "onSavedNotRead"> & { readonly announce: (text: string) => void },
+  { announce, onSavedNotRead }: Pick<ResumesPage, "announce" | "onSavedNotRead">,
 ): ResumesPage => {
   const queryClient = useQueryClient();
   const pageId = useId();
@@ -127,6 +130,7 @@ export const useResumesPage = (
     list,
     openPart,
     idOf,
+    announce,
     closeTo: (place, text = "") => {
       const isWithPart = isFocusWith(openPart.formRef.current?.element() ?? null);
       announce(text);

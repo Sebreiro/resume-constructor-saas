@@ -46,6 +46,11 @@
   font-size: 13px;
 }
 
+.changes {
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

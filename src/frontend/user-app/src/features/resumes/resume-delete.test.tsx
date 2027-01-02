@@ -1,6 +1,15 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { button, expectNames, namesNow, newResume, pageTitle, renderResumes, testResume } from "./resumes-test-page";
+import {
+  button,
+  expectNames,
+  nameField,
+  namesNow,
+  newResume,
+  pageTitle,
+  renderResumes,
+  testResume,
+} from "./resumes-test-page";
 import {
   expectRequestProblem,
   expectRunningRequest,
@@ -151,6 +160,24 @@ test.for([
 
   await expectDeleted();
   await expect.element(newResume).toHaveAttribute("aria-disabled", "false");
+});
+
+test("a deletion that turns out to be done later takes no open form away", async () => {
+  await openQuestion({ deleteResume: "offline", listResumes: "loading" });
+  await applyResumesMock({ resumes: [architect] });
+  await pressByKey(confirm);
+  await expect.element(question.getByRole("alert")).toBeVisible();
+  await expect.poll(() => resumeReads().list).toBe(2);
+  await pressByKey(keep);
+  await pressByKey(button("Rename Architect, harbour"));
+  await nameField.fill("Architect, Lisbon");
+
+  releaseHeldResumeRequests();
+
+  await expect.element(deleted).toBeInTheDocument();
+  await expect.poll(namesNow).toEqual([]);
+  await expect.element(nameField).toHaveValue("Architect, Lisbon");
+  await expect.element(nameField).toHaveFocus();
 });
 
 test("a resume that was changed is shown as it is now and asked about again", async () => {
