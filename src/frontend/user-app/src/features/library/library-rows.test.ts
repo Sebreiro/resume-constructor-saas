@@ -1,7 +1,9 @@
 import { expect, test } from "vitest";
 import { mockFilledLibrary } from "@/api";
 import type { LibraryResponseDto } from "@/api";
-import { headingNear } from "./library-rows";
+import { libraryKinds } from "./library-kinds";
+import type { KindPlace, ListedKind } from "./library-kinds";
+import { headingNear, isIn } from "./library-rows";
 
 const contactId = "01980000-0000-7000-8000-000000000011";
 
@@ -72,3 +74,27 @@ test.for([
 ] as const)("focus goes to the nearest heading that is left: $gone", ({ part, now, heading }) => {
   expect(headingNear(mockFilledLibrary, now, part)).toEqual({ spot: "heading", id: undefined, ...heading });
 });
+
+const places: Readonly<Record<ListedKind, KindPlace>> = libraryKinds;
+
+const listedKinds: readonly ListedKind[] = ["contact", "job", "role", "bullet"];
+
+const firstIdOf = (kind: ListedKind): string | undefined =>
+  places[kind].listsOf(mockFilledLibrary).flatMap(({ items }) => items.map(({ id }) => id))[0];
+
+test("the walk over the table of the kinds leaves none out", () => {
+  expect([...listedKinds].sort()).toEqual(Object.keys(libraryKinds).sort());
+});
+
+test.for(listedKinds)(
+  "a stored item and a new one are in the library only while it holds what they name: %s",
+  (kind) => {
+    const { parent } = places[kind];
+    const ids = listedKinds.flatMap((listed) => firstIdOf(listed) ?? []);
+    const heldIds = (spot: "edit" | "add") => ids.filter((id) => isIn(mockFilledLibrary, { spot, kind, id }));
+
+    expect(ids).toHaveLength(listedKinds.length);
+    expect(heldIds("edit")).toEqual([firstIdOf(kind)]);
+    expect(heldIds("add")).toEqual(parent === undefined ? [] : [firstIdOf(parent)]);
+  },
+);
