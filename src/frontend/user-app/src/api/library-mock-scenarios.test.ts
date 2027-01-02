@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { LibraryResponseDto } from "./generated/model/library-response-dto.zod";
 import {
   libraryReads,
+  mockCreatedAt,
   mockEmptyLibrary,
   mockFilledLibrary,
   releaseHeldLibraryRequests,
@@ -69,9 +70,17 @@ test("a library of the mock is answered as it is, passes the schema and has an i
 
   const { body } = await ask(libraryRoute);
 
-  const { profile, contacts, jobs } = LibraryResponseDto.parse(body);
+  const { libraryId, profile, ...lists } = LibraryResponseDto.parse(body);
+  const lengths = Object.values(lists).map(({ length }) => length);
   expect(body).toEqual(mockFilledLibrary);
-  expect([profile, contacts[0], jobs[0]?.roles[0]?.bullets[0]]).not.toContain(undefined);
+  expect([libraryId, profile?.version]).toEqual([mockEmptyLibrary.libraryId, 1]);
+  expect(Math.min(...lengths)).toBeGreaterThan(0);
+  const inner = [
+    lists.jobs[0]?.roles[0]?.bullets[0],
+    lists.skillGroups[0]?.skills[0],
+    lists.customSections[0]?.items[0],
+  ];
+  expect(inner).not.toContain(undefined);
 });
 
 test.for([
@@ -126,20 +135,22 @@ test("a reset answers a held request, counts from zero and answers an empty libr
   await expect(ask(libraryRoute)).resolves.toEqual({ status: 200, body: mockEmptyLibrary });
 });
 
-const profileRoute = "/api/library/profile";
-
 /**
- * Sends a profile to the mock worker.
+ * Sends a change to the mock worker that answers with a body.
  *
+ * @param method - The method of the route.
+ * @param route - The route under the one of the library.
  * @param body - The body of the request.
  * @returns The status and the body of the answer.
  */
-const saveProfile = (body: object) =>
-  ask(profileRoute, {
-    method: "PUT",
+const send = (method: "POST" | "PUT", route: string, body: object) =>
+  ask(`/api/library/${route}`, {
+    method,
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+
+const saveProfile = (body: object) => send("PUT", "profile", body);
 
 const sentProfile = { libraryId: mockEmptyLibrary.libraryId, fullName: "Ada Pérez" };
 
@@ -223,4 +234,229 @@ test("a profile needs the version of the stored one, and none while there is non
     Array.from({ length: 3 }, () => ({ status: 409, code: "ItemChanged" })),
   );
   expect((await ask(libraryRoute)).body).toEqual(mockFilledLibrary);
+});
+
+const { libraryId, skillGroups, customSections, contacts } = mockFilledLibrary;
+
+const toolsId = "01980000-0000-7000-8000-0000000000a1";
+
+const emptyGroupId = "01980000-0000-7000-8000-0000000000a2";
+
+const sectionId = "01980000-0000-7000-8000-0000000000c1";
+
+const unknownId = "01980000-0000-7000-8000-0000000000ee";
+
+/**
+ * Signs in and puts a library in place: the filled one with a second, empty group of skills, and the lists of the test.
+ */
+const startWith = async (lists: Partial<LibraryResponseDto> = {}) => {
+  const [tools] = skillGroups;
+  const emptyGroup = { id: emptyGroupId, version: 1, createdAt: mockCreatedAt, name: "Boats", skills: [] };
+  const library = { ...mockFilledLibrary, skillGroups: [...(tools ? [tools] : []), emptyGroup], ...lists };
+  await applyAccountMock({ session: "signed-in" });
+  await applyLibraryMock({ library });
+  return library;
+};
+
+const libraryNow = async () => LibraryResponseDto.parse((await ask(libraryRoute)).body);
+
+const skillsNow = async () => (await libraryNow()).skillGroups.map(({ skills }) => skills.map(({ name }) => name));
+
+test("a skill goes into the group its address names, and an order changes that group alone", async () => {
+  await startWith();
+
+  const { body } = await send("POST", `skill-groups/${emptyGroupId}/skills`, { name: "  Knots \t and   bends " });
+  const ids = skillGroups.flatMap(({ skills }) => skills.map(({ id }) => id)).toReversed();
+  await fetch(`/api/library/skill-groups/${toolsId}/skills/order`, { method: "PUT", body: JSON.stringify({ ids }) });
+
+  expect(body).toMatchObject({ version: 1, name: "Knots and bends" });
+  expect(await skillsNow()).toEqual([["Woodcarving", "Soldering"], ["Knots and bends"]]);
+});
+
+test("an edit of a group or a section keeps what stands in it, and a deletion takes it along", async () => {
+  await startWith();
+
+  const group = await send("PUT", `skill-groups/${toolsId}`, { version: 1, name: "Hand tools" });
+  const section = await send("PUT", `custom-sections/${sectionId}`, { version: 1, title: "Neighbours" });
+  const deleted = [
+    await changeItem("DELETE", `skill-groups/${toolsId}`, 2),
+    await changeItem("DELETE", `custom-sections/${sectionId}`, 2),
+  ];
+
+  expect(group.body).toEqual({ ...skillGroups[0], version: 2, name: "Hand tools" });
+  expect(section.body).toEqual({ ...customSections[0], version: 2, title: "Neighbours" });
+  expect(deleted).toEqual([204, 204]);
+  const { customSections: sectionsLeft } = await libraryNow();
+  expect([await skillsNow(), sectionsLeft]).toEqual([[[]], []]);
+});
+
+test("an edit that changes nothing keeps the version", async () => {
+  const { spokenLanguages, profile } = await startWith();
+  const [language] = spokenLanguages;
+  const values = { name: " Portuguese ", level: "B2" };
+
+  const same = await send("PUT", `spoken-languages/${language?.id ?? ""}`, { version: 1, ...values });
+  const sameProfile = await saveProfile({ libraryId, ...profile });
+
+  expect([same.body, sameProfile.body]).toEqual([language, profile]);
+});
+
+test.for([
+  { what: "an add under a parent that is gone", method: "POST", route: `skill-groups/${unknownId}/skills` },
+  { what: "an add to another library", method: "POST", route: "skill-groups", body: { libraryId: unknownId } },
+  { what: "an edit of an item that is gone", method: "PUT", route: `skills/${unknownId}`, body: { version: 1 } },
+  {
+    what: "an order with an item that is gone",
+    method: "PUT",
+    route: "skill-groups/order",
+    body: { ids: [toolsId, unknownId] },
+  },
+] as const)("$what is not found", async ({ method, route, ...rest }) => {
+  const library = await startWith();
+
+  const answer = await send(method, route, { name: "Knots", ...("body" in rest ? rest.body : {}) });
+
+  expect(answer).toMatchObject({ status: 404, body: { code: "NotFound" } });
+  expect(await libraryNow()).toEqual(library);
+});
+
+test("an order that leaves an item of the list out is refused, and so is one that is no order", async () => {
+  await startWith();
+  const order = (ids: readonly string[]) => send("PUT", "skill-groups/order", { ids });
+
+  const part = await order([toolsId]);
+  const none = [await order([]), await order([toolsId, toolsId])];
+
+  expect(part).toMatchObject({ status: 409, body: { code: "OrderChanged" } });
+  expect(none.map(({ body }) => body)).toMatchObject(
+    Array.from({ length: 2 }, () => ({ code: "ValidationFailed", errors: [{ field: "ids", code: "Invalid" }] })),
+  );
+});
+
+const skillsOf = (group: number, count: number) =>
+  Array.from({ length: count }, (_, number) => ({
+    id: `01980000-0000-7000-8000-${String(group).padStart(6, "0")}${String(number).padStart(6, "0")}`,
+    version: 1,
+    createdAt: mockCreatedAt,
+    name: "Knots",
+  }));
+
+test("a list holds 200 items and a library 2,000, those of every kind together", async () => {
+  const base = { ...mockEmptyLibrary, contacts };
+  const groups = Array.from({ length: 10 }, (_, number) => ({
+    id: `01980000-0000-7000-8000-0000000010${String(number).padStart(2, "0")}`,
+    version: 1,
+    createdAt: mockCreatedAt,
+    name: "Boats",
+    skills: skillsOf(number + 1, number === 9 ? 187 : 200),
+  }));
+  await startWith({ ...base, skillGroups: groups });
+  const addTo = (group: number) => send("POST", `skill-groups/${groups[group]?.id ?? ""}/skills`, { name: "Knots" });
+
+  const full = await addTo(0);
+  const last = await addTo(9);
+  const overfull = await addTo(9);
+
+  expect(full).toMatchObject({ status: 409, body: { code: "ListFull" } });
+  expect(last.status).toBe(200);
+  expect(overfull).toMatchObject({ status: 409, body: { code: "LibraryFull" } });
+});
+
+const long = (length: number): string => "a".repeat(length);
+
+const runOf = (text: string, link?: string) => ({ text, bold: false, ...(link === undefined ? {} : { link }) });
+
+test.for([
+  {
+    route: "summaries",
+    body: { label: long(201), runs: [runOf(" ")] },
+    errors: [
+      { field: "runs", code: "Required" },
+      { field: "label", code: "TooLong", limit: 200 },
+    ],
+  },
+  {
+    route: "education",
+    body: { start: "2020-13", runs: [runOf(long(2001))] },
+    errors: [
+      { field: "qualification", code: "Required" },
+      { field: "institution", code: "Required" },
+      { field: "start", code: "Invalid" },
+      { field: "runs", code: "TooLong", limit: 2000 },
+    ],
+  },
+  {
+    route: "spoken-languages",
+    body: { name: " " },
+    errors: [
+      { field: "name", code: "Required" },
+      { field: "level", code: "Invalid" },
+    ],
+  },
+  {
+    route: "projects",
+    body: { name: "Tide table", link: long(1001), start: "2020-05", end: "2020-04", runs: [runOf("Map", long(1001))] },
+    errors: [
+      { field: "link", code: "TooLong", limit: 1000 },
+      { field: "end", code: "Invalid" },
+      { field: "runs.link", code: "TooLong", limit: 1000 },
+    ],
+  },
+  {
+    route: "certifications",
+    body: { name: "Radio licence", issuer: long(201), issued: "2021", expires: "2020" },
+    errors: [
+      { field: "issuer", code: "TooLong", limit: 200 },
+      { field: "expires", code: "Invalid" },
+    ],
+  },
+  { route: "skill-groups", body: {}, errors: [{ field: "name", code: "Required" }] },
+  { route: `skill-groups/${toolsId}/skills`, body: {}, errors: [{ field: "name", code: "Required" }] },
+  { route: "custom-sections", body: {}, errors: [{ field: "title", code: "Required" }] },
+  {
+    route: `custom-sections/${sectionId}/items`,
+    body: { subtitle: long(201), runs: Array.from({ length: 81 }, () => runOf("a")) },
+    errors: [
+      { field: "title", code: "Required" },
+      { field: "subtitle", code: "TooLong", limit: 200 },
+      { field: "runs", code: "TooLong", limit: 80 },
+    ],
+  },
+  {
+    route: `custom-sections/${sectionId}/items`,
+    body: { title: "Harbour day", runs: ["a", "b", "c"].map((text) => runOf(long(400) + text, long(1000))) },
+    errors: [{ field: "runs", code: "TooLong", limit: 4000 }],
+  },
+  {
+    route: "jobs",
+    body: { role: { end: "2020" } },
+    errors: [
+      { field: "company", code: "Required" },
+      { field: "role.title", code: "Required" },
+      { field: "role.start", code: "Required" },
+    ],
+  },
+])("an add to $route with values that break the rules names each field", async ({ route, body, errors }) => {
+  const library = await startWith();
+
+  const answer = await send("POST", route, { libraryId, ...body });
+
+  expect(answer).toMatchObject({ status: 400, body: { code: "ValidationFailed", errors } });
+  expect(await libraryNow()).toEqual(library);
+});
+
+test("a held call that its library accepted stays accepted when the test puts another library in place", async () => {
+  await startWith();
+  await applyLibraryMock({ calls: { orderSkillGroups: "loading" } });
+  const held = fetch("/api/library/skill-groups/order", {
+    method: "PUT",
+    body: JSON.stringify({ ids: [emptyGroupId, toolsId] }),
+  });
+  await expect.poll(() => sentLibraryRequests().length).toBe(1);
+  await applyLibraryMock({ library: mockFilledLibrary });
+
+  releaseHeldLibraryRequests();
+
+  expect((await held).status).toBe(204);
+  expect(await libraryNow()).toEqual(mockFilledLibrary);
 });

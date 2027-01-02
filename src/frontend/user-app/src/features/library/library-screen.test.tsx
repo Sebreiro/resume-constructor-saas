@@ -91,8 +91,7 @@ test("an empty text leaves when its own list has an item", async () => {
 
   await expect.poll(headingsNow).toEqual(sectionHeadings.en);
 
-  const emptyLists = newLists.filter((list) => list !== "spokenLanguages");
-  expect(paragraphs()).toEqual([sentence, emptyTexts.contacts, ...emptyLists.map((list) => emptyTexts[list])]);
+  expect(paragraphs()).toEqual([sentence, emptyTexts.contacts]);
 });
 
 test.for(newLists)("an item in the list %s takes the empty text of its section away and no other one", async (list) => {

@@ -3,11 +3,45 @@ import type { PropsWithChildren } from "react";
 import { expect, onTestFinished, test } from "vitest";
 import { renderHook } from "vitest-browser-react";
 import {
+  useAddCertification,
+  useAddEducation,
+  useAddProject,
   useAddSpokenLanguage,
+  useAddSummary,
+  useDeleteCertification,
+  useDeleteEducation,
+  useDeleteProject,
   useDeleteSpokenLanguage,
+  useDeleteSummary,
+  useEditCertification,
+  useEditEducation,
+  useEditProject,
   useEditSpokenLanguage,
+  useEditSummary,
+  useOrderCertifications,
+  useOrderEducation,
+  useOrderProjects,
   useOrderSpokenLanguages,
+  useOrderSummaries,
 } from "./library-flat-calls";
+import {
+  useAddCustomItem,
+  useAddCustomSection,
+  useAddSkill,
+  useAddSkillGroup,
+  useDeleteCustomItem,
+  useDeleteCustomSection,
+  useDeleteSkill,
+  useDeleteSkillGroup,
+  useEditCustomItem,
+  useEditCustomSection,
+  useEditSkill,
+  useEditSkillGroup,
+  useOrderCustomItems,
+  useOrderCustomSections,
+  useOrderSkillGroups,
+  useOrderSkills,
+} from "./library-grouped-calls";
 import { libraryReads, mockFilledLibrary, sentLibraryRequests } from "./library-mock-scenarios";
 import type { LibraryOperationName } from "./library-mock-scenarios";
 import type { LibraryChange } from "./library-call";
@@ -69,25 +103,245 @@ interface KindRow {
   readonly useCalls: () => TestedCalls;
 }
 
+const skillGroupId = mockFilledLibrary.skillGroups[0]?.id ?? "";
+
+const customSectionId = mockFilledLibrary.customSections[0]?.id ?? "";
+
+const summary = { label: "For museums", runs: [{ text: "Restores old maps", bold: true }] };
+
+const summaryEdit = { runs: [{ text: "Restores maps", bold: false }] };
+
+const education = {
+  qualification: "Course in Sailing",
+  institution: "Harbour School",
+  location: "Faro",
+  start: "2017",
+  end: "2018-06",
+  runs: [{ text: "Crossed a bay", bold: false }],
+};
+
+const educationEdit = { qualification: "Course in Rowing", institution: "Harbour School" };
+
 const language = { name: "Esperanto", level: "C1" } as const;
 
-const editedLanguage = { name: "Esperanto", level: "Native" } as const;
+const languageEdit = { name: "Esperanto", level: "Native" } as const;
+
+const project = {
+  name: "Tide table",
+  link: "https://tide.example.test",
+  start: "2023-01",
+  end: "2023-04",
+  runs: [{ text: "Prints on one page", bold: false }],
+};
+
+const projectEdit = { name: "Tide chart" };
+
+const certification = {
+  name: "Radio licence",
+  issuer: "Harbour Office",
+  issued: "2021",
+  expires: "2031",
+  link: "https://radio.example.test",
+};
+
+const certificationEdit = { name: "Radio permit" };
+
+const skillGroup = { name: "Boats" };
+
+const skillGroupEdit = { name: "Small boats" };
+
+const skill = { name: "Knots" };
+
+const skillEdit = { name: "Splicing" };
+
+const section = { title: "Talks given" };
+
+const sectionEdit = { title: "Talks and walks" };
+
+const item = {
+  title: "Harbour festival",
+  subtitle: "Stage team",
+  start: "2015-07",
+  end: "2015-08",
+  runs: [{ text: "Lit the pier", bold: false }],
+};
+
+const itemEdit = { title: "Harbour day" };
 
 const rows: readonly KindRow[] = [
+  {
+    operations: ["addSummary", "editSummary", "orderSummaries", "deleteSummary"],
+    listIn: ({ summaries }) => summaries,
+    added: summary,
+    edited: summaryEdit,
+    removed: { label: null },
+    useCalls: () => {
+      const [add, edit, order, remove] = [useAddSummary(), useEditSummary(), useOrderSummaries(), useDeleteSummary()];
+      return {
+        add: () => add({ data: { libraryId, ...summary } }),
+        edit: (summaryId, version) => edit({ summaryId, data: { version, ...summaryEdit } }),
+        order: (ids) => order({ data: { ids } }),
+        remove: (summaryId, version) => remove({ summaryId, params: { version } }),
+      };
+    },
+  },
+  {
+    operations: ["addEducation", "editEducation", "orderEducation", "deleteEducation"],
+    listIn: ({ education }) => education,
+    added: education,
+    edited: educationEdit,
+    removed: { location: null, start: null, end: null, runs: null },
+    useCalls: () => {
+      const [add, edit, order, remove] = [
+        useAddEducation(),
+        useEditEducation(),
+        useOrderEducation(),
+        useDeleteEducation(),
+      ];
+      return {
+        add: () => add({ data: { libraryId, ...education } }),
+        edit: (educationId, version) => edit({ educationId, data: { version, ...educationEdit } }),
+        order: (ids) => order({ data: { ids } }),
+        remove: (educationId, version) => remove({ educationId, params: { version } }),
+      };
+    },
+  },
   {
     operations: ["addSpokenLanguage", "editSpokenLanguage", "orderSpokenLanguages", "deleteSpokenLanguage"],
     listIn: ({ spokenLanguages }) => spokenLanguages,
     added: language,
-    edited: editedLanguage,
+    edited: languageEdit,
     removed: {},
     useCalls: () => {
-      const [add, edit] = [useAddSpokenLanguage(), useEditSpokenLanguage()];
-      const [order, remove] = [useOrderSpokenLanguages(), useDeleteSpokenLanguage()];
+      const [add, edit, order, remove] = [
+        useAddSpokenLanguage(),
+        useEditSpokenLanguage(),
+        useOrderSpokenLanguages(),
+        useDeleteSpokenLanguage(),
+      ];
       return {
         add: () => add({ data: { libraryId, ...language } }),
-        edit: (spokenLanguageId, version) => edit({ spokenLanguageId, data: { version, ...editedLanguage } }),
+        edit: (spokenLanguageId, version) => edit({ spokenLanguageId, data: { version, ...languageEdit } }),
         order: (ids) => order({ data: { ids } }),
         remove: (spokenLanguageId, version) => remove({ spokenLanguageId, params: { version } }),
+      };
+    },
+  },
+  {
+    operations: ["addProject", "editProject", "orderProjects", "deleteProject"],
+    listIn: ({ projects }) => projects,
+    added: project,
+    edited: projectEdit,
+    removed: { link: null, start: null, end: null, runs: null },
+    useCalls: () => {
+      const [add, edit, order, remove] = [useAddProject(), useEditProject(), useOrderProjects(), useDeleteProject()];
+      return {
+        add: () => add({ data: { libraryId, ...project } }),
+        edit: (projectId, version) => edit({ projectId, data: { version, ...projectEdit } }),
+        order: (ids) => order({ data: { ids } }),
+        remove: (projectId, version) => remove({ projectId, params: { version } }),
+      };
+    },
+  },
+  {
+    operations: ["addCertification", "editCertification", "orderCertifications", "deleteCertification"],
+    listIn: ({ certifications }) => certifications,
+    added: certification,
+    edited: certificationEdit,
+    removed: { issuer: null, issued: null, expires: null, link: null },
+    useCalls: () => {
+      const [add, edit, order, remove] = [
+        useAddCertification(),
+        useEditCertification(),
+        useOrderCertifications(),
+        useDeleteCertification(),
+      ];
+      return {
+        add: () => add({ data: { libraryId, ...certification } }),
+        edit: (certificationId, version) => edit({ certificationId, data: { version, ...certificationEdit } }),
+        order: (ids) => order({ data: { ids } }),
+        remove: (certificationId, version) => remove({ certificationId, params: { version } }),
+      };
+    },
+  },
+  {
+    operations: ["addSkillGroup", "editSkillGroup", "orderSkillGroups", "deleteSkillGroup"],
+    listIn: ({ skillGroups }) => skillGroups,
+    added: skillGroup,
+    edited: skillGroupEdit,
+    removed: { skills: [] },
+    useCalls: () => {
+      const [add, edit, order, remove] = [
+        useAddSkillGroup(),
+        useEditSkillGroup(),
+        useOrderSkillGroups(),
+        useDeleteSkillGroup(),
+      ];
+      return {
+        add: () => add({ data: { libraryId, ...skillGroup } }),
+        edit: (skillGroupId, version) => edit({ skillGroupId, data: { version, ...skillGroupEdit } }),
+        order: (ids) => order({ data: { ids } }),
+        remove: (skillGroupId, version) => remove({ skillGroupId, params: { version } }),
+      };
+    },
+  },
+  {
+    operations: ["addSkill", "editSkill", "orderSkills", "deleteSkill"],
+    parentId: skillGroupId,
+    listIn: ({ skillGroups }) => skillGroups[0]?.skills ?? [],
+    added: skill,
+    edited: skillEdit,
+    removed: {},
+    useCalls: () => {
+      const [add, edit, order, remove] = [useAddSkill(), useEditSkill(), useOrderSkills(), useDeleteSkill()];
+      return {
+        add: () => add({ skillGroupId, data: skill }),
+        edit: (skillId, version) => edit({ skillId, data: { version, ...skillEdit } }),
+        order: (ids) => order({ skillGroupId, data: { ids } }),
+        remove: (skillId, version) => remove({ skillId, params: { version } }),
+      };
+    },
+  },
+  {
+    operations: ["addCustomSection", "editCustomSection", "orderCustomSections", "deleteCustomSection"],
+    listIn: ({ customSections }) => customSections,
+    added: section,
+    edited: sectionEdit,
+    removed: { items: [] },
+    useCalls: () => {
+      const [add, edit, order, remove] = [
+        useAddCustomSection(),
+        useEditCustomSection(),
+        useOrderCustomSections(),
+        useDeleteCustomSection(),
+      ];
+      return {
+        add: () => add({ data: { libraryId, ...section } }),
+        edit: (customSectionId, version) => edit({ customSectionId, data: { version, ...sectionEdit } }),
+        order: (ids) => order({ data: { ids } }),
+        remove: (customSectionId, version) => remove({ customSectionId, params: { version } }),
+      };
+    },
+  },
+  {
+    operations: ["addCustomItem", "editCustomItem", "orderCustomItems", "deleteCustomItem"],
+    parentId: customSectionId,
+    listIn: ({ customSections }) => customSections[0]?.items ?? [],
+    added: item,
+    edited: itemEdit,
+    removed: { subtitle: null, start: null, end: null, runs: null },
+    useCalls: () => {
+      const [add, edit, order, remove] = [
+        useAddCustomItem(),
+        useEditCustomItem(),
+        useOrderCustomItems(),
+        useDeleteCustomItem(),
+      ];
+      return {
+        add: () => add({ customSectionId, data: item }),
+        edit: (customItemId, version) => edit({ customItemId, data: { version, ...itemEdit } }),
+        order: (ids) => order({ customSectionId, data: { ids } }),
+        remove: (customItemId, version) => remove({ customItemId, params: { version } }),
       };
     },
   },

@@ -432,14 +432,17 @@ imports only that file.
   - The library query (`libraryQueryOptions`) asks for the whole library. It is asked each time its page opens, never on
     window focus or on reconnect, and its answer is dropped when the page is left, so no visit shows the answer of an
     earlier one.
-  - The calls that change the library (`library-calls.ts`) are one hook per route, for the profile, the contacts, the
-    jobs, the roles and the bullets. A call is sent once, and after the server stored the change the library is read
-    again. It answers `saved` with that library, or `savedNotRead`, and rejects only when the change was not stored. The
-    call of a move, such as `useOrderContacts`, sends only, because the move reads the library itself.
-    `readStoredLibrary` reads the library after a refusal or a move, puts it on the page and gives it back, and rejects
-    when that read fails. `showStoredLibrary` does the same behind the page after a change that got no answer, and
-    `readPageLibrary` is the read after a stored change, in which only an answer counts.
-    `sent-once.ts` holds the options every call of the module shares.
+  - The calls that change the library are one hook per route, named after its operation: `useAddSkill`, `useEditSkill`,
+    `useDeleteSkill` and `useOrderSkills`. `library-calls.ts` holds those of the profile, the contacts, the jobs, the
+    roles and the bullets, `library-flat-calls.ts` those of the summaries, the education, the languages, the projects
+    and the certifications, and `library-grouped-calls.ts` those of the skill groups with their skills and of the own
+    sections with their items. `library-call.ts` makes them all. A call is sent once, and after the server stored the
+    change the library is read again. It answers `saved` with that library, or `savedNotRead`, and rejects only when
+    the change was not stored. The call of a move, such as `useOrderContacts`, sends only, because the move reads the
+    library itself. `readStoredLibrary` reads the library after a refusal or a move, puts it on the page and gives it
+    back, and rejects when that read fails. `showStoredLibrary` does the same behind the page after a change that got
+    no answer, and `readPageLibrary` is the read after a stored change, in which only an answer counts. `sent-once.ts`
+    holds the options every call of the module shares.
   - The account calls are thirteen hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
     `useSetLanguage`, `useGoogleStart`, `useGoogleSignUp`, `useSetPassword`, `useRemovePassword` and
@@ -477,8 +480,14 @@ imports only that file.
     it is an empty library, and a signed-out session always gets the refusal of the server. `libraryReads` counts the
     requests, and `releaseHeldLibraryRequests` answers the held ones. The mock also sets what each call that changes the
     library answers (`calls`), `sentLibraryRequests` lists those calls with their bodies, and an accepted one is in the
-    next library. As on the server, an edit or a deletion with another version than the stored one is refused with
-    `ItemChanged`. `endConnectionWithTheAnswer` ends the connection in the moment a held change is stored.
+    next library. `endConnectionWithTheAnswer` ends the connection in the moment a held change is stored.
+  - The mocked library refuses by itself what the server refuses: an item or a parent that is gone, an older version, an
+    order that is not the one of the whole list, a full list, a full library, and a value that is missing, too long or
+    no date. It does not check the form of an address or the signs of a text, it stores the parts of a text as they are
+    sent, and it deletes the only role of a job: a test of these refusals names the answer itself. The library and its
+    answer stand in `library-mock-store.ts`, the empty and the filled library in `library-mock-fixtures.ts`, the bounds
+    and the reader of the values in `library-mock-values.ts`, and the four calls of a kind in `library-mock-kind.ts`.
+    `library-mock-item-answers.ts` is the table with one description for each of the thirteen kinds.
   - `leave-for-provider.ts` holds the one function of the app that assigns the window's location:
     `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. It
     follows only an absolute `https` address or an address of the app's own origin, which the local stand-in has, and
@@ -619,9 +628,10 @@ the new contract and the generated client. A contact is the model of a kind with
 bullet are the models of a kind under another item. The files stand in `src/features/library/`, unless a step says
 otherwise.
 
-1. **The api module.** Write the four hooks in `library-calls.ts` and export them from `index.ts`: `libraryCall` for
-   the add, the edit and the delete, and `sentCall` for the order. Give `library-mock-scenarios.ts` the four calls and
-   an item of the kind, and list the new mocks in `generated-mocks.test.ts`.
+1. **The api module.** Write the four hooks in `library-flat-calls.ts` or `library-grouped-calls.ts` and export them
+   from `index.ts`: `libraryCall` for the add, the edit and the delete, and `sentCall` for the order. Add the two names
+   of the kind and its description to `library-mock-item-answers.ts` and an item to `library-mock-fixtures.ts`. Add a
+   row to the table of `library-item-calls.test.tsx`, and list the new mocks in `generated-mocks.test.ts`.
 2. **The place on the page.** Add the kind to `LibraryItemKind` in `use-library-focus.ts`. The type check then asks for
    its line in the table of the kinds (`library-kinds.ts`) and for its line in the table of forms (`open-form.tsx`). Add
    its row to `library-rows.test.ts`: its parent, its list and the headings around it. A kind with a list of the page

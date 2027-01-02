@@ -25,8 +25,8 @@ export const mockEmptyLibrary: LibraryResponseDto = {
 };
 
 /**
- * For component tests only. A library of the `signed-in` session with an item of every kind. The person, the company
- * and every address are invented.
+ * For component tests only. A library of the `signed-in` session with an item of every kind. The person, every name
+ * and every address are invented. No text is a part of another one, so a test finds each item by its text.
  */
 export const mockFilledLibrary: LibraryResponseDto = {
   libraryId,
@@ -80,9 +80,50 @@ export const mockFilledLibrary: LibraryResponseDto = {
       ],
     },
   ],
-  summaries: [],
-  education: [],
-  skillGroups: [],
+  summaries: [
+    {
+      id: "01980000-0000-7000-8000-000000000051",
+      version: 1,
+      createdAt: mockCreatedAt,
+      label: "For platform teams",
+      runs: [
+        { text: "Keeps large systems ", bold: false, link: null },
+        { text: "calm", bold: true, link: null },
+      ],
+    },
+    {
+      id: "01980000-0000-7000-8000-000000000052",
+      version: 1,
+      createdAt: mockCreatedAt,
+      label: null,
+      runs: [{ text: "Explains hard things in plain words", bold: false, link: null }],
+    },
+  ],
+  education: [
+    {
+      id: "01980000-0000-7000-8000-000000000061",
+      version: 1,
+      createdAt: mockCreatedAt,
+      qualification: "Diploma in Measuring",
+      institution: "Example Academy",
+      location: "Porto",
+      start: "2012-09",
+      end: "2016",
+      runs: [{ text: "Wrote about slow clocks", bold: false, link: null }],
+    },
+  ],
+  skillGroups: [
+    {
+      id: "01980000-0000-7000-8000-0000000000a1",
+      version: 1,
+      createdAt: mockCreatedAt,
+      name: "Workshop tools",
+      skills: [
+        { id: "01980000-0000-7000-8000-0000000000b1", version: 1, createdAt: mockCreatedAt, name: "Soldering" },
+        { id: "01980000-0000-7000-8000-0000000000b2", version: 1, createdAt: mockCreatedAt, name: "Woodcarving" },
+      ],
+    },
+  ],
   spokenLanguages: [
     {
       id: "01980000-0000-7000-8000-000000000071",
@@ -92,7 +133,48 @@ export const mockFilledLibrary: LibraryResponseDto = {
       level: "B2",
     },
   ],
-  projects: [],
-  certifications: [],
-  customSections: [],
+  projects: [
+    {
+      id: "01980000-0000-7000-8000-000000000081",
+      version: 1,
+      createdAt: mockCreatedAt,
+      name: "Garden planner",
+      link: "https://garden.example.test/plan",
+      start: "2020",
+      end: null,
+      runs: [{ text: "Tells when to sow", bold: false, link: null }],
+    },
+  ],
+  certifications: [
+    {
+      id: "01980000-0000-7000-8000-000000000091",
+      version: 1,
+      createdAt: mockCreatedAt,
+      name: "Certificate of Care",
+      issuer: "Example Board",
+      issued: "2022-05",
+      expires: "2025-05",
+      link: "https://board.example.test/check",
+    },
+  ],
+  customSections: [
+    {
+      id: "01980000-0000-7000-8000-0000000000c1",
+      version: 1,
+      createdAt: mockCreatedAt,
+      title: "Community work",
+      items: [
+        {
+          id: "01980000-0000-7000-8000-0000000000d1",
+          version: 1,
+          createdAt: mockCreatedAt,
+          title: "Repair evening",
+          subtitle: "Example Hall",
+          start: "2018-04",
+          end: "2019",
+          runs: [{ text: "Mended forty lamps", bold: false, link: null }],
+        },
+      ],
+    },
+  ],
 };
