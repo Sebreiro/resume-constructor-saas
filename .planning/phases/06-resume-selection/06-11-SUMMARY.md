@@ -144,8 +144,8 @@ generated resumes.**
 **RED of task 1:** with three functions that give nothing, 25 tests failed, each on its comparison. **RED of task 2:** 18 of
 89 tests failed on their comparison, because nothing was new and no press moved anything. The evidence check accepted the
 JUnit report with R-51 as its target. Tests that passed before the code was there (R-42, R-53, R-56) were seen failing by
-a change of the code, see below. **Task 3** adds no production code: its properties held at the first run, and each but the
-one on repeated calls and shuffled rows was seen failing by a change of the code.
+a change of the code, see below. **Task 3** adds no production code: its properties held at the first run, and each
+one was seen failing by a change of the code.
 
 ## Checks
 
