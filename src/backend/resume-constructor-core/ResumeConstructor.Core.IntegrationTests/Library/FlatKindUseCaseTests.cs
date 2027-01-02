@@ -211,12 +211,12 @@ public sealed class FlatKindUseCaseTests : IAsyncDisposable
     /// <param name="errors">The field errors in their order.</param>
     /// <returns>A task that completes when the proof is done.</returns>
     [Theory]
-    [InlineData(LibraryItemKind.Summary, new[] { "runs Required" })]
-    [InlineData(LibraryItemKind.Education, new[] { "qualification Required", "institution Required" })]
-    [InlineData(LibraryItemKind.SpokenLanguage, new[] { "name Required", "level Invalid" })]
-    [InlineData(LibraryItemKind.Project, new[] { "name Required" })]
-    [InlineData(LibraryItemKind.Certification, new[] { "name Required" })]
-    public async Task AddItem_NoValueAtAll_NamesTheNeededOnes(LibraryItemKind kind, string[] errors)
+    [InlineData(LibraryItemKind.Summary, "runs Required")]
+    [InlineData(LibraryItemKind.Education, "qualification Required", "institution Required")]
+    [InlineData(LibraryItemKind.SpokenLanguage, "name Required", "level Invalid")]
+    [InlineData(LibraryItemKind.Project, "name Required")]
+    [InlineData(LibraryItemKind.Certification, "name Required")]
+    public async Task AddItem_NoValueAtAll_NamesTheNeededOnes(LibraryItemKind kind, params string[] errors)
     {
         Form form = FormWith(kind: kind, value: null);
 
@@ -229,27 +229,18 @@ public sealed class FlatKindUseCaseTests : IAsyncDisposable
     /// is not asked.
     /// </summary>
     /// <param name="kind">The kind.</param>
-    /// <param name="errors">The field errors in their order.</param>
+    /// <param name="paths">The paths of the kind in their order, with a blank between two.</param>
     /// <returns>A task that completes when the proof is done.</returns>
     [Theory]
-    [InlineData(LibraryItemKind.Summary, new[] { "runs Invalid", "label Invalid" })]
-    [InlineData(
-            LibraryItemKind.Education,
-            new[]
-            {
-                "qualification Invalid", "institution Invalid", "location Invalid", "start Invalid", "end Invalid",
-                "runs Invalid",
-            })]
-    [InlineData(LibraryItemKind.SpokenLanguage, new[] { "name Invalid", "level Invalid" })]
-    [InlineData(
-            LibraryItemKind.Project,
-            new[] { "name Invalid", "link Invalid", "start Invalid", "end Invalid", "runs Invalid" })]
-    [InlineData(
-            LibraryItemKind.Certification,
-            new[] { "name Invalid", "issuer Invalid", "issued Invalid", "expires Invalid", "link Invalid" })]
-    public async Task ChangeItem_EveryValueWrong_NamesEachByItsPathForEveryId(LibraryItemKind kind, string[] errors)
+    [InlineData(LibraryItemKind.Summary, "runs label")]
+    [InlineData(LibraryItemKind.Education, "qualification institution location start end runs")]
+    [InlineData(LibraryItemKind.SpokenLanguage, "name level")]
+    [InlineData(LibraryItemKind.Project, "name link start end runs")]
+    [InlineData(LibraryItemKind.Certification, "name issuer issued expires link")]
+    public async Task ChangeItem_EveryValueWrong_NamesEachByItsPathForEveryId(LibraryItemKind kind, string paths)
     {
         Form form = FormWith(kind: kind, value: "\u0000");
+        string[] errors = [.. paths.Split(separator: ' ').Select(selector: path => $"{path} Invalid")];
 
         JsonElement[] answers =
         [
