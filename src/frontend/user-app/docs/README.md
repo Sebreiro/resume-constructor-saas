@@ -611,8 +611,9 @@ imports only that file.
     another page, texts that look like code, and no style element in the page), `library-sections.spec.ts` (the
     sections whose list stands on the page: two items are added to each, and one is edited, moved and deleted, each
     read after a reload, with its bold words and its links), `library-groups.spec.ts` (a group of skills and an own
-    section with what stands in them: several skills one after the other, a group that is deleted with its skills, and
-    two items with one title), `library-keyboard.spec.ts` (the library with the keyboard alone: a job, a bullet, a
+    section with what stands in them: several skills one after the other, a group that is deleted with its skills,
+    two items with one title, and a whole group and a whole own section that are moved, the section with another title
+    too, while what stands in them stays there), `library-keyboard.spec.ts` (the library with the keyboard alone: a job, a bullet, a
     move and a delete, the tab order of the page with every kind of item and of each form of the profile, the contacts
     and the jobs, and where focus goes, each time with its ring in the window), `library-keyboard-sections.spec.ts`
     (both forms of every other kind: the fields forward and back, "Save", "Cancel" and Enter, and where focus goes),

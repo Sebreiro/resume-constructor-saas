@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import { expectFocusOn, tabThrough } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
+import { openFilledLibrary } from "./library-content.ts";
 import { deleteItem, inMain, itemNamed, libraryTexts, openItem, openNewLibrary, partOf, saveForm } from "./library.ts";
 
 const noSkillsInGroup = "No skills in this group yet. Add them one at a time.";
@@ -144,4 +145,79 @@ test("an own section keeps two items with one title apart, and stays when its la
     await expectItems(left);
   }
   await expect(cardOf(page, section).getByText(nothingInSection, { exact: true })).toBeVisible();
+});
+
+/**
+ * Sees the cards of a section in their order, each with its name and with what stands under it, before and after a
+ * reload.
+ *
+ * @param page - The page of the test.
+ * @param section - The heading of the section.
+ * @param under - Finds the texts of what stands in a card.
+ * @param cards - The name of each card with those texts.
+ */
+const expectCards = (
+  page: Page,
+  section: string,
+  under: (card: Locator) => Locator,
+  cards: readonly (readonly [name: string, parts: readonly string[]])[],
+): Promise<void> =>
+  expectAlsoAfterReload(page, async () => {
+    await expect(partOf(page, section).getByRole("heading", { level: 3 })).toHaveText(cards.map(([name]) => name));
+    for (const [name, parts] of cards) {
+      await expect(under(cardOf(page, name))).toHaveText([...parts]);
+    }
+  });
+
+/**
+ * Moves a card with one of its buttons, and sees that the move is announced and focus stays on the button.
+ */
+const moveCard = async (page: Page, name: string, button: string, announced: string): Promise<void> => {
+  await itemNamed(page, name).button(button).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: announced })).toHaveCount(1);
+  await expectFocusOn(page, inMain("button", `${button} ${name}`));
+};
+
+test("a group of skills is moved up and down with its skills", async ({ page }) => {
+  const [tools, languages] = [
+    ["Design tools", ["Drawing", "Sketching"]],
+    ["Programming languages", ["C#", "SQL"]],
+  ] as const;
+  const skillsIn = (card: Locator): Locator => card.getByRole("listitem").getByRole("paragraph");
+  await openFilledLibrary(page, { skillGroups: [tools, languages].map(([name, skills]) => ({ name, skills })) });
+  await expectCards(page, libraryTexts.skills, skillsIn, [tools, languages]);
+
+  await moveCard(page, languages[0], libraryTexts.moveUp, `${languages[0]}: now 1 of 2.`);
+  await expectCards(page, libraryTexts.skills, skillsIn, [languages, tools]);
+
+  await moveCard(page, languages[0], libraryTexts.moveDown, `${languages[0]}: now 2 of 2.`);
+  await expectCards(page, libraryTexts.skills, skillsIn, [tools, languages]);
+});
+
+test("an own section is moved and gets another title, and its items stay in it", async ({ page }) => {
+  const [volunteering, awards] = [
+    ["Volunteering", ["Example festival", "Example shelter"]],
+    ["Awards", ["Example prize"]],
+  ] as const;
+  const newTitle = "Unpaid work";
+  const titlesIn = (card: Locator): Locator => card.getByRole("heading", { level: 4 });
+  await openFilledLibrary(page, {
+    ownSections: [volunteering, awards].map(([title, items]) => ({
+      title,
+      items: items.map((item) => ({ title: item })),
+    })),
+  });
+  await expectCards(page, libraryTexts.ownSections, titlesIn, [volunteering, awards]);
+
+  await moveCard(page, volunteering[0], libraryTexts.moveDown, `${volunteering[0]}: now 2 of 2.`);
+  await expectCards(page, libraryTexts.ownSections, titlesIn, [awards, volunteering]);
+
+  await openItem(page, volunteering[0], inMain("textbox", "Title of the section"));
+  await page.getByLabel("Title of the section", { exact: true }).fill(newTitle);
+  await saveForm(page);
+  await expectFocusOn(page, inMain("button", `${libraryTexts.edit} ${newTitle}`));
+  await expectCards(page, libraryTexts.ownSections, titlesIn, [awards, [newTitle, volunteering[1]]]);
+
+  await moveCard(page, newTitle, libraryTexts.moveUp, `${newTitle}: now 1 of 2.`);
+  await expectCards(page, libraryTexts.ownSections, titlesIn, [[newTitle, volunteering[1]], awards]);
 });
