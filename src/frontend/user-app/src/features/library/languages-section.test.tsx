@@ -7,6 +7,7 @@ import { languageLevels } from "./language-levels";
 import {
   phoneWidth,
   resizePage,
+  rightmostIn,
   gapBetween,
   libraryWith,
   testItem,
@@ -305,4 +306,16 @@ test("the form of a changed language shows the saved level beside the typed name
   await expect.element(saved.getByText("Spanish", { exact: true })).toBeVisible();
   await expect.element(saved.getByText("Very advanced (C2)", { exact: true })).toBeVisible();
   await expect.element(nameField).toHaveValue("Latin");
+});
+
+test("a name of 200 characters stays in its card on a phone", async () => {
+  await resizePage(phoneWidth);
+  const name = "N".repeat(200);
+  const { container } = await renderLibraryScreen({ library: withLanguages({ ...spanish, name }) });
+
+  await expect.element(page.getByText(name, { exact: true })).toBeVisible();
+
+  const card = container.querySelector("#languages ul");
+  expect(rightmostIn(card)).toBeLessThanOrEqual((card?.getBoundingClientRect().right ?? 0) - 16);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
 });

@@ -57,26 +57,32 @@ const secondEmail = "lin.second@example.test";
 const contactField = "E-mail address";
 
 /**
+ * A text that only the page of a user without contacts shows: of the two users, the second one.
+ */
+const ofSecondUser = libraryTexts.noContacts;
+
+/**
  * Writes down every text of the first user that a page shows from now on, also one that stands there for a moment. It
- * watches the page that is open, and every page that is loaded anew after it.
+ * watches the page that is open, and every page that is loaded anew after it. It writes down {@link ofSecondUser} too,
+ * so a list with that text alone shows that it did watch.
  *
  * @param page - The page to watch.
  * @returns A function that reads the texts the loaded page has shown.
  */
-const watchForFirstUser = async (page: Page): Promise<() => Promise<readonly string[]>> => {
+const watchForTexts = async (page: Page): Promise<() => Promise<readonly string[]>> => {
   const watch = (words: readonly string[]): void => {
     const seen = new Set<string>();
-    Object.assign(window, { seenOfFirstUser: seen });
+    Object.assign(window, { seenTexts: seen });
     new MutationObserver(() => {
       const text = document.documentElement.textContent;
       words.filter((word) => text.includes(word)).forEach((word) => seen.add(word));
     }).observe(document, { childList: true, subtree: true, characterData: true });
   };
-  await page.addInitScript(watch, Object.values(first));
-  await page.evaluate(watch, Object.values(first));
+  const words = [...Object.values(first), ofSecondUser];
+  await page.addInitScript(watch, words);
+  await page.evaluate(watch, words);
 
-  return () =>
-    page.evaluate(() => [...(window as unknown as { readonly seenOfFirstUser: Set<string> }).seenOfFirstUser]);
+  return () => page.evaluate(() => [...(window as unknown as { readonly seenTexts: Set<string> }).seenTexts]);
 };
 
 /**
@@ -111,17 +117,17 @@ test("the next user of a browser sees an empty library and no word of the one be
 
   await signOut(page);
   await expect(page.getByRole("main")).not.toContainText(first.name);
-  const seen = await watchForFirstUser(page);
+  const seen = await watchForTexts(page);
   const pageLoad = await page.evaluate(() => performance.timeOrigin);
   await submitSignInForm(page, secondAddress, testPassword);
 
   await expect(page).toHaveURL(libraryPath);
   await expectEmptyLibrary(page);
-  expect(await seen()).toEqual([]);
+  expect(await seen()).toEqual([ofSecondUser]);
   expect(await page.evaluate(() => performance.timeOrigin), "the app was not loaded anew").toBe(pageLoad);
   await openLibrary(page);
   await expectEmptyLibrary(page);
-  expect(await seen()).toEqual([]);
+  expect(await seen()).toEqual([ofSecondUser]);
 });
 
 test("after another user signed in, a page that is still open shows the library of the new one only", async ({

@@ -54,6 +54,17 @@ const expectAtTop = async (page: Page, name: string): Promise<void> => {
   await expect.poll(readTop, `the room above the heading "${name}"`).toBeLessThan(roomAbove + 1);
 };
 
+/**
+ * Waits until the page was drawn twice, so a move of focus or of the page that comes one drawing late is seen.
+ */
+const waitForTwoDrawings = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)));
+      }),
+  );
+
 const expectFocusOnHeading = (page: Page, name: string): Promise<void> =>
   expectFocusOn(page, { landmark: "main", role: "heading", name });
 
@@ -243,12 +254,7 @@ test("a form that closes gives focus to a button above the window, and the page 
   await cancel.press("Enter");
 
   await expect(edit).toBeFocused();
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)));
-      }),
-  );
+  await waitForTwoDrawings(page);
   await expect(edit).toBeInViewport();
 });
 
@@ -284,6 +290,7 @@ for (const { name, end, expectTold } of endings) {
     await end(held);
 
     await expectTold(page);
+    await waitForTwoDrawings(page);
     await expectFocusOnHeading(page, libraryTexts.work);
     await expectAtTop(page, libraryTexts.work);
   });
