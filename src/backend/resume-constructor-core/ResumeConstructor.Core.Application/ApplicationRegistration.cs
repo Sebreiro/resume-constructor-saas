@@ -5,6 +5,7 @@ using ResumeConstructor.Core.Application.Abstractions.ServiceStatus;
 using ResumeConstructor.Core.Application.Account;
 using ResumeConstructor.Core.Application.Library;
 using ResumeConstructor.Core.Application.Mail;
+using ResumeConstructor.Core.Application.Resumes;
 using ResumeConstructor.Core.Application.ServiceStatus;
 
 namespace ResumeConstructor.Core.Application;
@@ -15,7 +16,7 @@ public static class ApplicationRegistration
     /// <summary>
     /// Adds the services of the application layer: the system clock as the <see cref="TimeProvider"/> of the
     /// product, unless one is registered already, the service that tells the state of the service, the use
-    /// cases of the account, the use cases of the library, and the services that turn the queued e-mails into
+    /// cases of the account, of the library and of the resumes, and the services that turn the queued e-mails into
     /// sent e-mails, with their settings, which are checked when the host starts. This is the one place of the
     /// product that names the system clock; every other class gets the clock through its constructor.
     /// </summary>
@@ -27,6 +28,7 @@ public static class ApplicationRegistration
         services.AddSingleton<IServiceStatusService, ServiceStatusService>();
         services.AddAccount();
         services.AddLibrary();
+        services.AddResumes();
         services.AddMail();
         return services;
     }

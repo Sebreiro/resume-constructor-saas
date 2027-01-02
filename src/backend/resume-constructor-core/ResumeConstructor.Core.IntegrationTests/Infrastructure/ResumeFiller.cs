@@ -1,4 +1,5 @@
 using System;
+using System.Net.Http;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
@@ -60,6 +61,21 @@ internal static class ResumeFiller
                 NewSection(resume: resume, section: FixedSection.Skills, position: 1),
                 NewSection(resume: resume, section: FixedSection.WorkExperience, position: 3));
         return filled;
+    }
+
+    /// <summary>Makes an account with a full library and a filled resume, and signs the client in to it.</summary>
+    /// <param name="factory">The host under test: the factory itself, or a host derived from it.</param>
+    /// <param name="client">A client of the same host, which keeps cookies.</param>
+    /// <param name="email">The e-mail address of the new account.</param>
+    /// <returns>A task whose result is the ids of the resume, of what it names and of the library.</returns>
+    internal static async Task<Filled> SignInWithAResumeAsync(
+            WebApplicationFactory<Program> factory,
+            HttpClient client,
+            string email)
+    {
+        return await FillAsync(
+                factory: factory,
+                library: await LibraryFiller.SignInWithALibraryAsync(factory: factory, client: client, email: email));
     }
 
     /// <summary>Stores a new resume with its counter and its rows, as the creation of a resume.</summary>
@@ -138,6 +154,7 @@ internal static class ResumeFiller
         internal Filled(Guid resumeId, LibraryFiller.Filled library)
         {
             ResumeId = resumeId;
+            Library = library;
             ShownItemId = library.JobIds[0];
             LeftOutItemId = library.ContactIds[1];
             PlacedItemId = library.RoleIds[2];
@@ -146,6 +163,9 @@ internal static class ResumeFiller
 
         /// <summary>Gets the id of the resume.</summary>
         internal Guid ResumeId { get; }
+
+        /// <summary>Gets the ids of the library the resume selects from, which has the id of its account.</summary>
+        internal LibraryFiller.Filled Library { get; }
 
         /// <summary>Gets the id of the item that is in: the first job.</summary>
         internal Guid ShownItemId { get; }
