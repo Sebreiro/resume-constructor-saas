@@ -5,7 +5,9 @@ using ResumeConstructor.Core.Domain.Text;
 
 namespace ResumeConstructor.Core.Application.Library;
 
-/// <summary>Turns the runs of a request into runs of the domain, for every kind with a formatted text.</summary>
+/// <summary>
+/// Maps the runs of a formatted text between the use cases and the domain, for every kind that has one.
+/// </summary>
 internal static class TextRunMapping
 {
     /// <summary>
@@ -17,6 +19,18 @@ internal static class TextRunMapping
     internal static IReadOnlyList<TextRun?> RunsOf(IReadOnlyList<TextRunDto?>? runs)
     {
         return [.. (runs ?? []).Select(selector: RunOf)];
+    }
+
+    /// <summary>Gives the runs of a stored text.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The runs in the same order, at least one.</returns>
+    internal static IReadOnlyList<TextRunDto> RunsOf(FormattedText text)
+    {
+        return
+        [
+            .. text.Runs.Select(
+                    selector: run => new TextRunDto(text: run.Text, isBold: run.IsBold, link: run.Link)),
+        ];
     }
 
     private static TextRun? RunOf(TextRunDto? run)

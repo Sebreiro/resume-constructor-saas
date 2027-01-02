@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using ResumeConstructor.Core.Application.Abstractions.Library;
 using ResumeConstructor.Core.Domain.Library;
-using ResumeConstructor.Core.Domain.Text;
 using ContactType = ResumeConstructor.Core.Application.Abstractions.Library.ContactType;
 using StoredContactType = ResumeConstructor.Core.Domain.Library.ContactType;
 
@@ -95,7 +94,7 @@ internal static class LibraryMapping
         return new BulletDto(
                 id: bullet.Id,
                 version: bullet.Version,
-                runs: [.. bullet.Text.Runs.Select(selector: RunOf)]);
+                runs: TextRunMapping.RunsOf(text: bullet.Text));
     }
 
     /// <summary>Gives the type of a contact as the domain knows it.</summary>
@@ -114,11 +113,6 @@ internal static class LibraryMapping
             ContactType.Unknown => StoredContactType.Unknown,
             _ => StoredContactType.Unknown,
         };
-    }
-
-    private static TextRunDto RunOf(TextRun run)
-    {
-        return new TextRunDto(text: run.Text, isBold: run.IsBold, link: run.Link);
     }
 
     private static ContactType TypeOf(StoredContactType type)

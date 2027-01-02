@@ -113,12 +113,109 @@ public sealed class FlatKindUseCaseTests : IAsyncDisposable
         same.GetRawText().ShouldBe(expected: edited.GetRawText());
     }
 
+    /// <summary>An edit that leaves out a value takes it away from the item and raises the version.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="path">The path of the value.</param>
+    /// <returns>A task that completes when the proof is done.</returns>
+    [Theory]
+    [InlineData(LibraryItemKind.Summary, "label")]
+    [InlineData(LibraryItemKind.Education, "location")]
+    [InlineData(LibraryItemKind.Education, "start")]
+    [InlineData(LibraryItemKind.Education, "end")]
+    [InlineData(LibraryItemKind.Education, Runs)]
+    [InlineData(LibraryItemKind.Project, "link")]
+    [InlineData(LibraryItemKind.Project, "start")]
+    [InlineData(LibraryItemKind.Project, "end")]
+    [InlineData(LibraryItemKind.Project, Runs)]
+    [InlineData(LibraryItemKind.Certification, "issuer")]
+    [InlineData(LibraryItemKind.Certification, "issued")]
+    [InlineData(LibraryItemKind.Certification, "expires")]
+    [InlineData(LibraryItemKind.Certification, "link")]
+    public async Task EditItem_ValueLeftOut_RemovesItAndRaisesTheVersion(LibraryItemKind kind, string path)
+    {
+        Form form = FormWith(kind: kind, path: path, value: null);
+        Guid id = await AddedAsync(kind: kind);
+
+        JsonElement edited = InMemoryLibraryStore.DoneItemOf(
+                answer: await EditAsync(kind: kind, id: id, version: 1, form: form));
+
+        FormOf(item: edited).ShouldBe(expected: form);
+        VersionOf(item: edited).ShouldBe(expected: 2);
+    }
+
+    /// <summary>
+    /// The marks of a text come back as they were sent. A wrong address in a text is told at the link of its runs, and
+    /// a run that is missing at the runs.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <returns>A task that completes when the proof is done.</returns>
+    [Theory]
+    [InlineData(LibraryItemKind.Summary)]
+    [InlineData(LibraryItemKind.Education)]
+    [InlineData(LibraryItemKind.Project)]
+    public async Task AddItem_TextWithMarks_KeepsThemAndNamesAWrongOne(LibraryItemKind kind)
+    {
+        JsonElement added = InMemoryLibraryStore.DoneItemOf(answer: await AddWithRunsAsync(
+                kind: kind,
+                runs:
+                [
+                    Run(text: "Led "),
+                    Run(text: "nine", isBold: true),
+                    Run(text: " looms", link: "https://looms.example.test"),
+                ]));
+        JsonElement wrongLink = await AddWithRunsAsync(
+                kind: kind,
+                runs: [Run(text: "site", link: "ftp://example.test")]);
+        JsonElement missingRun = await AddWithRunsAsync(kind: kind, runs: [Run(text: "Led"), null]);
+
+        added.GetProperty(propertyName: "Runs").GetRawText().ShouldBe(
+                expected: """
+                [{"Text":"Led ","IsBold":false,"Link":null},{"Text":"nine","IsBold":true,"Link":null},
+                {"Text":" looms","IsBold":false,"Link":"https://looms.example.test"}]
+                """.ReplaceLineEndings(replacementText: string.Empty));
+        InMemoryLibraryStore.ShouldRefuse(answer: wrongLink, errors: "runs.link Invalid");
+        InMemoryLibraryStore.ShouldRefuse(answer: missingRun, errors: "runs Invalid");
+    }
+
+    /// <summary>
+    /// A second date before the first one is told at the second. The second date can stand alone: a certification that
+    /// expires need not say when it was issued.
+    /// </summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="first">The path of the first date.</param>
+    /// <param name="second">The path of the second date.</param>
+    /// <returns>A task that completes when the proof is done.</returns>
+    [Theory]
+    [InlineData(LibraryItemKind.Education, "start", "end")]
+    [InlineData(LibraryItemKind.Project, "start", "end")]
+    [InlineData(LibraryItemKind.Certification, "issued", "expires")]
+    public async Task AddItem_SecondDateBeforeTheFirst_NamesTheSecond(
+            LibraryItemKind kind,
+            string first,
+            string second)
+    {
+        Form form = FormWith(kind: kind, path: first, value: "2021-03");
+        form[key: second] = "2021-02";
+
+        InMemoryLibraryStore.ShouldRefuse(
+                answer: await AddAsync(kind: kind, form: form),
+                errors: $"{second} Invalid");
+        form[key: first] = null;
+        JsonElement added = InMemoryLibraryStore.DoneItemOf(answer: await AddAsync(kind: kind, form: form));
+
+        FormOf(item: added).ShouldBe(expected: form);
+    }
+
     /// <summary>A request without any value is told every value the kind needs, and no other one.</summary>
     /// <param name="kind">The kind.</param>
     /// <param name="errors">The field errors in their order.</param>
     /// <returns>A task that completes when the proof is done.</returns>
     [Theory]
+    [InlineData(LibraryItemKind.Summary, new[] { "runs Required" })]
+    [InlineData(LibraryItemKind.Education, new[] { "qualification Required", "institution Required" })]
     [InlineData(LibraryItemKind.SpokenLanguage, new[] { "name Required", "level Invalid" })]
+    [InlineData(LibraryItemKind.Project, new[] { "name Required" })]
+    [InlineData(LibraryItemKind.Certification, new[] { "name Required" })]
     public async Task AddItem_NoValueAtAll_NamesTheNeededOnes(LibraryItemKind kind, string[] errors)
     {
         Form form = FormWith(kind: kind, value: null);
@@ -135,7 +232,21 @@ public sealed class FlatKindUseCaseTests : IAsyncDisposable
     /// <param name="errors">The field errors in their order.</param>
     /// <returns>A task that completes when the proof is done.</returns>
     [Theory]
+    [InlineData(LibraryItemKind.Summary, new[] { "runs Invalid", "label Invalid" })]
+    [InlineData(
+            LibraryItemKind.Education,
+            new[]
+            {
+                "qualification Invalid", "institution Invalid", "location Invalid", "start Invalid", "end Invalid",
+                "runs Invalid",
+            })]
     [InlineData(LibraryItemKind.SpokenLanguage, new[] { "name Invalid", "level Invalid" })]
+    [InlineData(
+            LibraryItemKind.Project,
+            new[] { "name Invalid", "link Invalid", "start Invalid", "end Invalid", "runs Invalid" })]
+    [InlineData(
+            LibraryItemKind.Certification,
+            new[] { "name Invalid", "issuer Invalid", "issued Invalid", "expires Invalid", "link Invalid" })]
     public async Task ChangeItem_EveryValueWrong_NamesEachByItsPathForEveryId(LibraryItemKind kind, string[] errors)
     {
         Form form = FormWith(kind: kind, value: "\u0000");
@@ -460,6 +571,40 @@ public sealed class FlatKindUseCaseTests : IAsyncDisposable
     private static readonly OrderedDictionary<LibraryItemKind, KindCase> _cases = new()
     {
         {
+            LibraryItemKind.Summary,
+            new KindCase(
+                    form: FormOf(values: [(Runs, "Weaves tidal looms by hand"), ("label", "For the lamp makers")]),
+                    other: FormOf(values: [(Runs, "Builds products"), ("label", "General")]),
+                    needed: [Runs],
+                    reordered: ChangeAction.SummariesReordered,
+                    listOf: library => library.ListOf<Summary>(parentId: null))
+        },
+        {
+            LibraryItemKind.Education,
+            new KindCase(
+                    form: FormOf(values:
+                    [
+                        ("qualification", "Quillfeather Studies"),
+                        ("institution", "Brindlewick Example College"),
+                        ("location", "Upper Brindlewick"),
+                        ("start", "2016-09"),
+                        ("end", "2020"),
+                        (Runs, "Wrote about wandering looms"),
+                    ]),
+                    other: FormOf(values:
+                    [
+                        ("qualification", "Physics"),
+                        ("institution", "Example University"),
+                        ("location", "Madrid"),
+                        ("start", "2017"),
+                        ("end", "2021-06"),
+                        (Runs, "Grade 9"),
+                    ]),
+                    needed: ["qualification", "institution"],
+                    reordered: ChangeAction.EducationReordered,
+                    listOf: library => library.ListOf<Education>(parentId: null))
+        },
+        {
             LibraryItemKind.SpokenLanguage,
             new KindCase(
                     form: FormOf(values: [("name", "Brindlewick Sign Language"), (Level, "C1")]),
@@ -467,6 +612,52 @@ public sealed class FlatKindUseCaseTests : IAsyncDisposable
                     needed: ["name", Level],
                     reordered: ChangeAction.SpokenLanguagesReordered,
                     listOf: library => library.ListOf<SpokenLanguage>(parentId: null))
+        },
+        {
+            LibraryItemKind.Project,
+            new KindCase(
+                    form: FormOf(values:
+                    [
+                        ("name", "Brindlewick Lantern Map"),
+                        ("link", "https://lantern.example.test/map"),
+                        ("start", "2019"),
+                        ("end", "2021-05"),
+                        (Runs, "Charts every lantern"),
+                    ]),
+                    other: FormOf(values:
+                    [
+                        ("name", "Example app"),
+                        ("link", "https://example.test/app"),
+                        ("start", "2020-01"),
+                        ("end", "2022"),
+                        (Runs, "Open source"),
+                    ]),
+                    needed: ["name"],
+                    reordered: ChangeAction.ProjectsReordered,
+                    listOf: library => library.ListOf<Project>(parentId: null))
+        },
+        {
+            LibraryItemKind.Certification,
+            new KindCase(
+                    form: FormOf(values:
+                    [
+                        ("name", "Certified Lantern Keeper"),
+                        ("issuer", "Guild of Brindlewick"),
+                        ("issued", "2024-05"),
+                        ("expires", "2027"),
+                        ("link", "https://guild.example.test/proof"),
+                    ]),
+                    other: FormOf(values:
+                    [
+                        ("name", "Cloud"),
+                        ("issuer", "Example Institute"),
+                        ("issued", "2025"),
+                        ("expires", "2028-05"),
+                        ("link", "https://example.test/proof"),
+                    ]),
+                    needed: ["name"],
+                    reordered: ChangeAction.CertificationsReordered,
+                    listOf: library => library.ListOf<Certification>(parentId: null))
         },
     };
 
@@ -508,11 +699,20 @@ public sealed class FlatKindUseCaseTests : IAsyncDisposable
                 selector: pair => (pair.Key, kindCase.Needed.Contains(value: pair.Key) ? pair.Value : null)));
     }
 
-    private static object ValuesOf(LibraryItemKind kind, Form form)
+    /// <summary>Makes the values of a request from a form.</summary>
+    /// <param name="kind">The kind.</param>
+    /// <param name="form">The form.</param>
+    /// <param name="runs">The runs that stand in place of the text of the form, or nothing to take that text.</param>
+    private static object ValuesOf(LibraryItemKind kind, Form form, object? runs = null)
     {
         return InMemoryLibraryStore.Dto(
                 name: $"{kind}ValuesDto",
-                values: [.. form.Select(selector: pair => ArgumentOf(path: pair.Key, value: pair.Value))]);
+                values:
+                [
+                    .. form.Select(selector: pair => pair.Key is Runs && runs is not null
+                            ? runs
+                            : ArgumentOf(path: pair.Key, value: pair.Value)),
+                ]);
     }
 
     private static object? ArgumentOf(string path, string? value)
@@ -614,6 +814,15 @@ public sealed class FlatKindUseCaseTests : IAsyncDisposable
         return AskAsync(
                 useCase: $"I{kind}Service.AddAsync",
                 arguments: [_accountId, libraryId ?? _accountId, ValuesOf(kind: kind, form: form)]);
+    }
+
+    private Task<JsonElement> AddWithRunsAsync(LibraryItemKind kind, params object?[] runs)
+    {
+        object values = ValuesOf(
+                kind: kind,
+                form: _cases[key: kind].Form,
+                runs: InMemoryLibraryStore.Runs(runs: runs));
+        return AskAsync(useCase: $"I{kind}Service.AddAsync", arguments: [_accountId, _accountId, values]);
     }
 
     private Task<JsonElement> EditAsync(LibraryItemKind kind, Guid id, int version, Form form)
