@@ -341,6 +341,8 @@ public sealed class LibrarySecretLogTests
             .. ProjectSteps(filled: filled),
             .. CertificationSteps(filled: filled),
             .. SpokenLanguageSteps(filled: filled),
+            .. SkillGroupSteps(filled: filled),
+            .. SkillSteps(filled: filled),
             .. DeletionSteps(filled: filled),
         ];
     }
@@ -367,6 +369,11 @@ public sealed class LibrarySecretLogTests
                     ApiRoutes.LibrarySpokenLanguagesOrder,
                     ApiRoutes.LibrarySpokenLanguages,
                     [.. filled.SpokenLanguageIds]),
+            (ApiRoutes.LibrarySkillGroupsOrder, ApiRoutes.LibrarySkillGroups, [.. filled.SkillGroupIds]),
+            (
+                    ApiRoutes.LibrarySkillGroupSkillsOrder,
+                    LibraryCalls.SkillsOf(skillGroupId: filled.SkillGroupIds[0]),
+                    [.. filled.SkillIds]),
         ];
         return lists.Select(selector: list => Step.At(
                 method: HttpMethod.Put,
@@ -758,6 +765,49 @@ public sealed class LibrarySecretLogTests
                 ]);
     }
 
+    private static Step[] SkillGroupSteps(LibraryFiller.Filled filled)
+    {
+        return StepsOfAList(
+                libraryId: filled.LibraryId,
+                listPattern: ApiRoutes.LibrarySkillGroups,
+                itemPattern: ApiRoutes.LibrarySkillGroup,
+                itemId: filled.SkillGroupIds[0],
+                added:
+                [
+                    LibraryBodies.SkillGroup(name: "Quokka grooming"),
+                    LibraryBodies.SkillGroup(name: "Numbat grooming"),
+                    LibraryBodies.SkillGroup(name: $"Dingo grooming{Bell}"),
+                ],
+                edited:
+                [
+                    LibraryBodies.SkillGroup(name: "Quokka counting"),
+                    LibraryBodies.SkillGroup(name: "Numbat counting"),
+                    LibraryBodies.SkillGroup(name: $"Dingo counting{Bell}"),
+                ]);
+    }
+
+    private static Step[] SkillSteps(LibraryFiller.Filled filled)
+    {
+        return StepsOfAnInnerList(
+                parentId: filled.SkillGroupIds[0],
+                addressIn: LibraryCalls.SkillsOf,
+                listPattern: ApiRoutes.LibrarySkillGroupSkills,
+                itemPattern: ApiRoutes.LibrarySkill,
+                itemAddress: LibraryCalls.AddressOf(list: LibraryCalls.Skills, id: filled.SkillIds[0]),
+                added:
+                [
+                    LibraryBodies.Skill(name: "Quokka whispering"),
+                    LibraryBodies.Skill(name: "Numbat whispering"),
+                    LibraryBodies.Skill(name: $"Dingo whispering{Bell}"),
+                ],
+                edited:
+                [
+                    LibraryBodies.Skill(name: "Quokka whistling"),
+                    LibraryBodies.Skill(name: "Numbat whistling"),
+                    LibraryBodies.Skill(name: $"Dingo whistling{Bell}"),
+                ]);
+    }
+
     /// <summary>
     /// Makes the steps that add an item to a list of the library itself and edit its first item. Of each values the
     /// first ones are stored. The second ones are refused for the library of somebody else or for the version, and the
@@ -785,19 +835,57 @@ public sealed class LibrarySecretLogTests
                                 .Select(selector: values => LibraryBodies.Add(libraryId: libraryId, values: values)),
                         Unbound(text: "Section Bandicoot"),
                     ]),
-            Step.At(
-                    method: HttpMethod.Put,
+            EditStep(
                     pattern: itemPattern,
                     address: LibraryCalls.AddressOf(list: listPattern, id: itemId),
-                    stored: LibraryBodies.Edit(version: 1, values: edited[0]),
+                    edited: edited),
+        ];
+    }
+
+    /// <summary>
+    /// Makes the same steps for a list that stands under an item. Its add sends the values alone, so the second ones
+    /// are refused for a parent that nobody has.
+    /// </summary>
+    private static Step[] StepsOfAnInnerList(
+            Guid parentId,
+            Func<Guid, string> addressIn,
+            string listPattern,
+            string itemPattern,
+            string itemAddress,
+            JsonObject[] added,
+            JsonObject[] edited)
+    {
+        string address = addressIn(parentId);
+        return
+        [
+            new Step(
+                    method: HttpMethod.Post,
+                    pattern: listPattern,
+                    stored: new Call(address: address, body: added[0]),
                     refused:
                     [
-                        LibraryBodies.Edit(version: 9, values: edited[1]),
-                        .. edited.Skip(count: 2)
-                                .Select(selector: values => LibraryBodies.Edit(version: 1, values: values)),
-                        Unbound(text: "Section Bilby"),
+                        new Call(address: addressIn(Guid.NewGuid()), body: added[1]),
+                        .. added.Skip(count: 2).Select(selector: values => new Call(address: address, body: values)),
+                        new Call(address: address, body: Unbound(text: "Inner Bandicoot")),
                     ]),
+            EditStep(pattern: itemPattern, address: itemAddress, edited: edited),
         ];
+    }
+
+    private static Step EditStep(string pattern, string address, JsonObject[] edited)
+    {
+        return Step.At(
+                method: HttpMethod.Put,
+                pattern: pattern,
+                address: address,
+                stored: LibraryBodies.Edit(version: 1, values: edited[0]),
+                refused:
+                [
+                    LibraryBodies.Edit(version: 9, values: edited[1]),
+                    .. edited.Skip(count: 2)
+                            .Select(selector: values => LibraryBodies.Edit(version: 1, values: values)),
+                    Unbound(text: "Section Bilby"),
+                ]);
     }
 
     /// <summary>
@@ -817,6 +905,8 @@ public sealed class LibrarySecretLogTests
             (ApiRoutes.LibraryProject, ApiRoutes.LibraryProjects, filled.ProjectIds[1]),
             (ApiRoutes.LibraryCertification, ApiRoutes.LibraryCertifications, filled.CertificationIds[1]),
             (ApiRoutes.LibrarySpokenLanguage, ApiRoutes.LibrarySpokenLanguages, filled.SpokenLanguageIds[1]),
+            (ApiRoutes.LibrarySkill, LibraryCalls.Skills, filled.SkillIds[1]),
+            (ApiRoutes.LibrarySkillGroup, ApiRoutes.LibrarySkillGroups, filled.SkillGroupIds[1]),
         ];
         return items.Select(selector: item => new Step(
                 method: HttpMethod.Delete,
@@ -846,6 +936,7 @@ public sealed class LibrarySecretLogTests
             ["version"] = text,
             ["ids"] = new JsonArray(items: [JsonValue.Create(value: text)]),
             ["title"] = new JsonArray(items: [JsonValue.Create(value: text)]),
+            ["name"] = new JsonArray(items: [JsonValue.Create(value: text)]),
             ["runs"] = text,
         };
     }

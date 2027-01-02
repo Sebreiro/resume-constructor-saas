@@ -31,6 +31,17 @@ internal static class LibraryLists
                 comparisonType: StringComparison.Ordinal));
     }
 
+    /// <summary>
+    /// Finds the name of the list that stands in every item of a list, such as the skills in a skill group.
+    /// </summary>
+    /// <param name="list">The entry of the outer list.</param>
+    /// <returns>The JSON name of the inner list; nothing when the items of the list hold none.</returns>
+    internal static string? NameOfTheListIn(Entry list)
+    {
+        return _all.SingleOrDefault(predicate: inner => inner.PathInAnswer.SkipLast(count: 1)
+                .SequenceEqual(second: list.PathInAnswer, comparer: StringComparer.Ordinal))?.PathInAnswer[^1];
+    }
+
     private static readonly Entry[] _all =
     [
         new Entry
@@ -163,6 +174,35 @@ internal static class LibraryLists
                     version: 1,
                     values: LibraryBodies.Certification(name: "Crane licence", issued: "2023")),
         },
+        new Entry
+        {
+            Name = "skillGroups",
+            AddressOf = _ => ApiRoutes.LibrarySkillGroups,
+            AddressOfItems = ApiRoutes.LibrarySkillGroups,
+            PathInAnswer = ["skillGroups"],
+            IdsOf = filled => filled.SkillGroupIds,
+            IdsOfOtherListsOf = filled => [filled.SkillIds[0], filled.CustomSectionIds[0]],
+            NewItemOf = libraryId => LibraryBodies.Add(
+                    libraryId: libraryId,
+                    values: LibraryBodies.SkillGroup(name: "Power tools")),
+            EditOfTheNewItem = () => LibraryBodies.Edit(
+                    version: 1,
+                    values: LibraryBodies.SkillGroup(name: "Garden tools")),
+        },
+        new Entry
+        {
+            Name = "skills",
+            AddressOf = filled => LibraryCalls.SkillsOf(skillGroupId: filled.SkillGroupIds[0]),
+            AddressOfItems = LibraryCalls.Skills,
+            PathInAnswer = ["skillGroups", "skills"],
+            IdsOf = filled => filled.SkillIds,
+            IdsOfOtherListsOf = filled => [filled.SkillGroupIds[0]],
+            EmptyListOfTheSameKindOf = filled => LibraryCalls.SkillsOf(skillGroupId: filled.SkillGroupIds[1]),
+            NewItemOf = _ => LibraryBodies.Skill(name: "Spoke shave"),
+            EditOfTheNewItem = () => LibraryBodies.Edit(
+                    version: 1,
+                    values: LibraryBodies.Skill(name: "Draw knife")),
+        },
     ];
 
     /// <summary>
@@ -211,6 +251,15 @@ internal static class LibraryLists
         /// values.
         /// </summary>
         internal required Func<JsonObject> EditOfTheNewItem { get; init; }
+
+        /// <summary>
+        /// Gets a value indicating whether the list stands under another item. Its add then names that item in the
+        /// address, and no library in the body.
+        /// </summary>
+        internal bool IsUnderAnItem
+        {
+            get { return PathInAnswer.Count > 1; }
+        }
 
         /// <summary>Finds the items of the list in the answer of the library.</summary>
         /// <param name="library">The body of the answer.</param>

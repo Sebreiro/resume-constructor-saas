@@ -84,6 +84,18 @@ internal static class RouteSamples
     /// <summary>The name of the id of the second spoken language.</summary>
     internal const string SecondSpokenLanguageId = "secondSpokenLanguageId";
 
+    /// <summary>The name of the id of the first skill group, which has two skills.</summary>
+    internal const string SkillGroupId = "skillGroupId";
+
+    /// <summary>The name of the id of the second skill group, which has none.</summary>
+    internal const string SecondSkillGroupId = "secondSkillGroupId";
+
+    /// <summary>The name of the id of the first skill of the first skill group.</summary>
+    internal const string SkillId = "skillId";
+
+    /// <summary>The name of the id of the second skill of the first skill group.</summary>
+    internal const string SecondSkillId = "secondSkillId";
+
     /// <summary>Gets the rows.</summary>
     internal static IReadOnlyList<RouteSample> All
     {
@@ -124,6 +136,10 @@ internal static class RouteSamples
             [SecondCertificationId] = filled.CertificationIds[1],
             [SpokenLanguageId] = filled.SpokenLanguageIds[0],
             [SecondSpokenLanguageId] = filled.SpokenLanguageIds[1],
+            [SkillGroupId] = filled.SkillGroupIds[0],
+            [SecondSkillGroupId] = filled.SkillGroupIds[1],
+            [SkillId] = filled.SkillIds[0],
+            [SecondSkillId] = filled.SkillIds[1],
         };
     }
 
@@ -350,6 +366,36 @@ internal static class RouteSamples
                 editBody: _ => LibraryBodies.Edit(
                         version: 1,
                         values: LibraryBodies.Certification(name: "Crane licence", issued: "2023"))),
+        .. RowsOfAList(
+                parentId: null,
+                firstId: SkillGroupId,
+                secondId: SecondSkillGroupId,
+                listPattern: ApiRoutes.LibrarySkillGroups,
+                itemPattern: ApiRoutes.LibrarySkillGroup,
+                orderPattern: ApiRoutes.LibrarySkillGroupsOrder,
+                added: ChangeAction.SkillGroupAdded,
+                edited: ChangeAction.SkillGroupEdited,
+                deleted: ChangeAction.SkillGroupDeleted,
+                reordered: ChangeAction.SkillGroupsReordered,
+                addBody: ids => LibraryBodies.Add(
+                        libraryId: ids[LibraryId],
+                        values: LibraryBodies.SkillGroup(name: "Power tools")),
+                editBody: _ => LibraryBodies.Edit(
+                        version: 1,
+                        values: LibraryBodies.SkillGroup(name: "Garden tools"))),
+        .. RowsOfAList(
+                parentId: SkillGroupId,
+                firstId: SkillId,
+                secondId: SecondSkillId,
+                listPattern: ApiRoutes.LibrarySkillGroupSkills,
+                itemPattern: ApiRoutes.LibrarySkill,
+                orderPattern: ApiRoutes.LibrarySkillGroupSkillsOrder,
+                added: ChangeAction.SkillAdded,
+                edited: ChangeAction.SkillEdited,
+                deleted: ChangeAction.SkillDeleted,
+                reordered: ChangeAction.SkillsReordered,
+                addBody: _ => LibraryBodies.Skill(name: "Spoke shave"),
+                editBody: _ => LibraryBodies.Edit(version: 1, values: LibraryBodies.Skill(name: "Draw knife"))),
     ];
 
     /// <summary>

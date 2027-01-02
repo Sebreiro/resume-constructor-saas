@@ -118,6 +118,22 @@ internal static class LibraryBodies
                 ("link", link));
     }
 
+    /// <summary>Makes the values of a skill group. A value that is nothing is left out.</summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The values as a JSON object.</returns>
+    internal static JsonObject SkillGroup(string? name)
+    {
+        return ValuesOf(("name", name));
+    }
+
+    /// <summary>Makes the values of a skill. A value that is nothing is left out.</summary>
+    /// <param name="name">The name.</param>
+    /// <returns>The values as a JSON object.</returns>
+    internal static JsonObject Skill(string? name)
+    {
+        return ValuesOf(("name", name));
+    }
+
     /// <summary>
     /// Makes the greatest text a formatted text can be: 2,000 signs in 80 runs, of which two have an address of 1,000
     /// signs. Nearly every sign is one of <see cref="WideText"/>. Every second run is bold, so no two are joined.

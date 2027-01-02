@@ -21,9 +21,10 @@ internal static class SectionProofs
 {
     /// <summary>
     /// Adds an item and then edits the first item of the list to the same values. Both answer 200 with exactly the
-    /// values that are kept, beside the id, the version and the moment the item was made. The library then shows both
-    /// answers, the new item last and the edited one in its place. The same edit once more stores nothing and keeps
-    /// the version.
+    /// values that are kept, beside the id, the version and the moment the item was made. An item that holds a list of
+    /// its own is answered with it: a new one with an empty list, and the edited one with its two items as they were.
+    /// The library then shows both answers, the new item last and the edited one in its place. The same edit once more
+    /// stores nothing and keeps the version.
     /// </summary>
     /// <param name="list">The name of the list.</param>
     /// <param name="sent">The values of the item as JSON.</param>
@@ -35,7 +36,11 @@ internal static class SectionProofs
         using HttpClient client = factory.CreateClient();
         LibraryLists.Entry entry = LibraryLists.Find(name: list);
         LibraryFiller.Filled filled = await SignInAsync(factory: factory, client: client);
-        JsonObject expected = ObjectOf(json: kept ?? sent);
+        LibraryAnswer before = await LibraryCalls.GetLibraryAsync(client: client);
+        (JsonObject ofTheNew, JsonObject ofTheFirst) = ExpectedOf(
+                entry: entry,
+                library: before.Body,
+                values: kept ?? sent);
         Guid first = entry.IdsOf(filled)[0];
 
         LibraryAnswer added = await AddAsync(client: client, entry: entry, filled: filled, values: sent);
@@ -45,9 +50,9 @@ internal static class SectionProofs
         LibraryAnswer library = await LibraryCalls.GetLibraryAsync(client: client);
 
         added.IsNoStore.ShouldBeTrue();
-        ShouldHold(answer: added, version: 1, values: expected);
+        ShouldHold(answer: added, version: 1, values: ofTheNew);
         added.Body["id"].ShouldNotBeNull().GetValue<Guid>().Version.ShouldBe(expected: 7);
-        ShouldHold(answer: edited, version: 2, values: expected);
+        ShouldHold(answer: edited, version: 2, values: ofTheFirst);
         edited.Body["id"].ShouldNotBeNull().GetValue<Guid>().ShouldBe(expected: first);
         edited.Body["createdAt"]?.GetValue<string>().ShouldBe(expected: LibraryCalls.MomentOfTheFiller);
         again.Text.ShouldBe(expected: edited.Text);
@@ -94,14 +99,24 @@ internal static class SectionProofs
     }
 
     /// <summary>
-    /// Gives the text that the add of an item sends, with each sign as itself and not as a code, which is how a browser
-    /// writes it. So its size is the one of a request of the app.
+    /// Gives the text that the add of an item to a list of the library itself sends, as <see cref="TextOf"/> writes it.
     /// </summary>
     /// <param name="values">The values of the item.</param>
     /// <returns>The body, with the id of any library.</returns>
     internal static string TextOfAnAdd(JsonObject values)
     {
         return TextOf(body: LibraryBodies.Add(libraryId: Guid.NewGuid(), values: values.DeepClone().AsObject()));
+    }
+
+    /// <summary>
+    /// Gives the text of a body with each sign as itself and not as a code, which is how a browser writes it. So its
+    /// size is the one of a request of the app.
+    /// </summary>
+    /// <param name="body">The body.</param>
+    /// <returns>The text.</returns>
+    internal static string TextOf(JsonObject body)
+    {
+        return body.ToJsonString(options: _unescaped);
     }
 
     private const string Email = "ada.lovelace@example.test";
@@ -143,11 +158,14 @@ internal static class SectionProofs
             LibraryFiller.Filled filled,
             string values)
     {
+        JsonObject item = ObjectOf(json: values);
         return LibraryCalls.SendTextAsync(
                 client: client,
                 method: HttpMethod.Post,
                 address: entry.AddressOf(filled),
-                json: TextOf(body: LibraryBodies.Add(libraryId: filled.LibraryId, values: ObjectOf(json: values))));
+                json: TextOf(body: entry.IsUnderAnItem
+                        ? item
+                        : LibraryBodies.Add(libraryId: filled.LibraryId, values: item)));
     }
 
     private static Task<LibraryAnswer> EditAsync(
@@ -164,9 +182,26 @@ internal static class SectionProofs
                 json: TextOf(body: LibraryBodies.Edit(version: version, values: ObjectOf(json: values))));
     }
 
-    private static string TextOf(JsonObject body)
+    /// <summary>
+    /// Gives the values that a new item and the first item of a list are answered with. Where an item holds a list of
+    /// its own, the first one keeps what the library showed in it, and a new one starts with nothing in it.
+    /// </summary>
+    private static (JsonObject OfTheNew, JsonObject OfTheFirst) ExpectedOf(
+            LibraryLists.Entry entry,
+            JsonObject library,
+            string values)
     {
-        return body.ToJsonString(options: _unescaped);
+        JsonObject ofTheNew = ObjectOf(json: values);
+        JsonObject ofTheFirst = ObjectOf(json: values);
+        if (LibraryLists.NameOfTheListIn(list: entry) is string inner)
+        {
+            JsonArray stored = entry.ReadFrom(library: library)[0].ShouldNotBeNull()[inner].ShouldNotBeNull().AsArray();
+            stored.Count.ShouldBe(expected: 2);
+            ofTheNew[inner] = new JsonArray();
+            ofTheFirst[inner] = stored.DeepClone();
+        }
+
+        return (ofTheNew, ofTheFirst);
     }
 
     /// <summary>
