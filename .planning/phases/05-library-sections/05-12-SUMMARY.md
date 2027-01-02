@@ -199,11 +199,11 @@ not seen failing. The guard row above covers the one about a changed form.
 | All component tests in Chromium, after the last edit of the code | 2996 passed, 123 files |
 | `library-section-links`, `library-keyboard`, `library-isolation`, `library-narrow`, `keyboard`, Chromium and WebKit | 54 passed, before the extra commit |
 | `library-section-links` five times in both browsers | 70 passed |
+| `library-section-links` and `library-bullets`, Chromium and WebKit, after the extra commit | 26 passed |
 | Type check, lint, translations, matrix, suppressions, file names, formatting | passed |
 | Duplication | 0 clones |
 
-No spec ran again after the extra commit. Firefox does not start on this machine, so the new spec has not run there; CI
-runs it for the first time.
+Firefox does not start on this machine, so the new spec has not run there; CI runs it for the first time.
 
 ## Deviations from Plan
 
