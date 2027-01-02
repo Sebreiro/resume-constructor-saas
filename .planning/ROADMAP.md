@@ -526,7 +526,7 @@ reads. It runs in the browser; the server stores the selection and resolves noth
   5. User sees in the composer the resolved content of the resume: exactly the ticked items, in the order of
      the resume. The browser builds it and shows it at once after a tick or a move; after a reload, or in
      another browser, the same content is built again from what the server stores.
-**Plans**: 22/28 plans executed
+**Plans**: 23/28 plans executed
 **UI hint**: yes
 
 Plans:
@@ -560,7 +560,7 @@ Plans:
 - [x] 06-26-PLAN.md — Every sign-in leads to the resumes (wave 4)
 
 **Wave 5** *(blocked on Wave 4 completion)*
-- [ ] 06-21-PLAN.md — The app joins the routes: queries, calls, the queue with the cache and the session (wave 5)
+- [x] 06-21-PLAN.md — The app joins the routes: queries, calls, the queue with the cache and the session (wave 5)
 - [x] 06-27-PLAN.md — The rules of ticks and orders over HTTP, with their bounds and the log (wave 5)
 
 **Wave 6** *(blocked on Wave 5 completion)*
@@ -1146,7 +1146,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | 3. Google sign-in | 25/25 | Complete    | 2027-01-01 |
 | 4. Library core | 24/24 | Complete    | 2027-01-02 |
 | 5. Library sections | 23/23 | Complete    | 2027-01-02 |
-| 6. Resume selection | 22/28 | In Progress | - |
+| 6. Resume selection | 23/28 | In Progress | - |
 | 7. PDF and live preview | 0/TBD | Not started | - |
 | 8. Rewording | 0/TBD | Not started | - |
 | 9. Derived resumes | 0/TBD | Not started | - |
