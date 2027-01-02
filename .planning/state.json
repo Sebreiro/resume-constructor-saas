@@ -21,7 +21,7 @@
     {
       "number": "4",
       "name": "Library core",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "5",
@@ -176,8 +176,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 4 of 34 · 9% · executing"
+    "label": "Advance to the next step (plan phase 5)",
+    "reason": "Phase 5 of 34 — needs a plan"
   },
-  "updated_at": "2027-01-01T09:45:51.448Z"
+  "updated_at": "2027-01-02T00:05:59.388Z"
 }

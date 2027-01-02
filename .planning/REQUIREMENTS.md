@@ -42,7 +42,7 @@ Requirements for the first public version. Each maps to roadmap phases.
 - [x] **ACCT-05**: User can reset a forgotten password through a link sent by e-mail
 - [x] **ACCT-06**: User can sign up and sign in with Google, and one account can have a password, a Google link or
       both
-- [ ] **ACCT-07**: User can see and change only their own data; a request for another user's item answers "not
+- [x] **ACCT-07**: User can see and change only their own data; a request for another user's item answers "not
       found"
 - [x] **ACCT-08**: User can read the terms of service and the privacy policy, and accepts them at sign-up
 - [ ] **ACCT-09**: User can download an export of all the data of their account
@@ -50,13 +50,13 @@ Requirements for the first public version. Each maps to roadmap phases.
 
 ### Library
 
-- [ ] **LIB-01**: User can enter and edit a profile: name, location and contacts (e-mail, phone, and links such as
+- [x] **LIB-01**: User can enter and edit a profile: name, location and contacts (e-mail, phone, and links such as
       LinkedIn, GitHub or a website)
 - [ ] **LIB-02**: User can add an optional photo and personal fields (date of birth, nationality, work permit) to
       the profile
-- [ ] **LIB-03**: User can add, edit, reorder and delete jobs; a job has a company, an optional one-line
+- [x] **LIB-03**: User can add, edit, reorder and delete jobs; a job has a company, an optional one-line
       description, and one or more roles with a title, dates and a location
-- [ ] **LIB-04**: User can add, edit, reorder and delete the bullets of a role, with bold text and links
+- [x] **LIB-04**: User can add, edit, reorder and delete the bullets of a role, with bold text and links
 - [ ] **LIB-05**: User can keep several summaries
 - [ ] **LIB-06**: User can keep skills in named groups
 - [ ] **LIB-07**: User can add education entries
@@ -257,14 +257,14 @@ Which phases cover which requirements. Filled during roadmap creation.
 | ACCT-04 | Phase 2 | Complete |
 | ACCT-05 | Phase 2 | Complete |
 | ACCT-06 | Phase 3 | Complete |
-| ACCT-07 | Phase 4 | Pending |
+| ACCT-07 | Phase 4 | Complete |
 | ACCT-08 | Phase 2 | Complete |
 | ACCT-09 | Phase 20 | Pending |
 | ACCT-10 | Phase 20 | Pending |
-| LIB-01 | Phase 4 | Pending |
+| LIB-01 | Phase 4 | Complete |
 | LIB-02 | Phase 11 | Pending |
-| LIB-03 | Phase 4 | Pending |
-| LIB-04 | Phase 4 | Pending |
+| LIB-03 | Phase 4 | Complete |
+| LIB-04 | Phase 4 | Complete |
 | LIB-05 | Phase 5 | Pending |
 | LIB-06 | Phase 5 | Pending |
 | LIB-07 | Phase 5 | Pending |

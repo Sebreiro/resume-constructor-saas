@@ -52,6 +52,7 @@ covered_files:
   - .planning/phases/04-library-core/04-23-SUMMARY.md
   - .planning/phases/04-library-core/04-24-PLAN.md
   - .planning/phases/04-library-core/04-24-SUMMARY.md
+  - README.md
   - docs/architecture/decisions/0003-one-address-and-the-api-contract.md
   - docs/architecture/decisions/0004-error-codes-and-request-protection.md
   - docs/architecture/repository-layout.md
@@ -302,6 +303,7 @@ covered_files:
   - src/frontend/user-app/docs/rule-matrix.md
   - src/frontend/user-app/docs/rules.md
   - src/frontend/user-app/e2e/account.ts
+  - src/frontend/user-app/e2e/app.spec.ts
   - src/frontend/user-app/e2e/fixtures.ts
   - src/frontend/user-app/e2e/foreign-origin-guard.spec.ts
   - src/frontend/user-app/e2e/google-keyboard.spec.ts
@@ -475,6 +477,7 @@ covered_files:
   - src/frontend/user-app/src/features/library/add-item.tsx
   - src/frontend/user-app/src/features/library/announcement-region.test.tsx
   - src/frontend/user-app/src/features/library/announcement-region.tsx
+  - src/frontend/user-app/src/features/library/answer-in-sight.ts
   - src/frontend/user-app/src/features/library/bullet-form.test.tsx
   - src/frontend/user-app/src/features/library/bullet-form.tsx
   - src/frontend/user-app/src/features/library/bullet-item.tsx
@@ -609,6 +612,7 @@ covered_files:
   - src/frontend/user-app/src/shared/i18n/locales/es/library.json
   - src/frontend/user-app/src/shared/i18n/resources.ts
   - src/frontend/user-app/src/shared/legal/document-versions.ts
+  - src/frontend/user-app/src/shared/testing/contrast-theme.ts
   - src/frontend/user-app/src/shared/testing/index.ts
   - src/frontend/user-app/src/shared/testing/screen-cases.tsx
   - src/frontend/user-app/src/shared/testing/screen-harness.tsx
@@ -641,7 +645,7 @@ covered_files:
   - src/frontend/user-app/tsconfig.node.json
   - src/frontend/user-app/tsconfig.test.json
   - src/frontend/user-app/vitest.config.ts
-covered_digest: "v4:sha256:b27d384ec79863c27a4030a150e9bab32983a5c1240e98f8eb5511cb8bdafd21"
+covered_digest: "v4:sha256:a7d55893e35df19ed6294f50871bb25c09282eda3b4649e0e971e0c4e2ae7541"
 behavior_unverified: 0
 overrides_applied: 0
 gaps:

@@ -113,7 +113,7 @@ Part 1, the main features:
 - [x] **Phase 1: Local run and interface languages** - First screen on the real backend, in English and Spanish (completed 2026-12-30)
 - [x] **Phase 2: Accounts** - Sign-up, e-mail verification, sign-in, sign-out and password reset (completed 2026-12-31)
 - [x] **Phase 3: Google sign-in** - Sign-up and sign-in with Google; a password, a Google link or both (completed 2027-01-01)
-- [ ] **Phase 4: Library core** - Profile, jobs, roles and bullets, private to the user, every change recorded
+- [x] **Phase 4: Library core** - Profile, jobs, roles and bullets, private to the user, every change recorded (completed 2027-01-02)
 - [ ] **Phase 5: Library sections** - The other library kinds, from summaries to a custom section
 - [ ] **Phase 6: Resume selection** - A resume ticks and orders library items; the browser resolves it
 - [ ] **Phase 7: PDF and live preview** - The preview beside the composer is the PDF, and the browser builds it
@@ -393,7 +393,7 @@ with PostgreSQL in Phase 33.
      or no query filter.
   5. Every change to the library is written to the change log in the same save, and an item keeps its identity
      when it is edited or moved. The screen that shows the history comes with the history and undo phase.
-**Plans**: 24/24 plans executed
+**Plans**: 24/24 plans complete
 
 Plans:
 **Wave 1**
@@ -1048,7 +1048,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
 | 2. Accounts | 35/35 | Complete    | 2026-12-31 |
 | 3. Google sign-in | 25/25 | Complete    | 2027-01-01 |
-| 4. Library core | 24/24 | In Progress | - |
+| 4. Library core | 24/24 | Complete    | 2027-01-02 |
 | 5. Library sections | 0/TBD | Not started | - |
 | 6. Resume selection | 0/TBD | Not started | - |
 | 7. PDF and live preview | 0/TBD | Not started | - |
