@@ -439,6 +439,7 @@ test.for([
     },
   },
 ])("the changes that wait leave with their user when $how", async ({ change }) => {
+  onTestFinished(queue.dropAll);
   await openResumesOfLin("showResumeItems");
   queue.press(resumeOfLin.id, [tick, tick, tick]);
   await expect.poll(sentResumeRequests).toHaveLength(1);

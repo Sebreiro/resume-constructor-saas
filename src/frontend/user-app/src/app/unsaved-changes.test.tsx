@@ -1,3 +1,4 @@
+import { QueryClient } from "@tanstack/react-query";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import {
@@ -15,6 +16,7 @@ import type { ResumeCallAnswer } from "@/api";
 import { openAppAt } from "./app-harness";
 import { queryClient } from "./query-client";
 import { router } from "./router";
+import { unsavedChanges } from "./unsaved-changes";
 
 const [, { id: resumeId }] = mockResumes;
 
@@ -29,11 +31,7 @@ const phase = () => queue.stateOf(resumeId).phase;
  *
  * @returns Whether the browser would ask the user first.
  */
-const asksBeforeUnload = (): boolean => {
-  const unload = new Event("beforeunload", { cancelable: true });
-  window.dispatchEvent(unload);
-  return unload.defaultPrevented;
-};
+const asksBeforeUnload = (): boolean => !window.dispatchEvent(new Event("beforeunload", { cancelable: true }));
 
 /**
  * Counts the listeners of `beforeunload` that came since this call and did not go. A listener that stays there at rest
@@ -49,8 +47,8 @@ const countListeners = (): (() => number) => {
     removed.mockRestore();
   });
   const listenersOf = (calls: readonly (readonly unknown[])[]) =>
-    new Set(calls.filter(([type]) => type === "beforeunload").map(([, listener]) => listener));
-  return () => listenersOf(added.mock.calls).size - listenersOf(removed.mock.calls).size;
+    calls.filter(([type]) => type === "beforeunload").length;
+  return () => listenersOf(added.mock.calls) - listenersOf(removed.mock.calls);
 };
 
 /**
@@ -99,24 +97,22 @@ test("the browser asks after a failure until the changes are stored", async () =
   expect([asksBeforeUnload(), listeners()]).toEqual([false, 0]);
 });
 
-test("the browser does not ask after a refusal, because nothing can be stored any more", async () => {
+test.for([
+  { when: "a refusal", end: releaseHeldResumeRequests, last: "refused" },
+  {
+    when: "the data of the user is dropped",
+    end: () => {
+      dropUserData(queryClient);
+    },
+    last: "rest",
+  },
+])("the browser does not ask after $when, because nothing can be stored any more", async ({ end, last }) => {
   const { listeners } = await pressOnStartPage({ late: "NotFound" });
   await expect.poll(sentResumeRequests).toHaveLength(1);
   const whileSent = asksBeforeUnload();
 
-  releaseHeldResumeRequests();
-  await expect.poll(phase).toBe("refused");
-
-  expect(whileSent).toBe(true);
-  expect([asksBeforeUnload(), listeners()]).toEqual([false, 0]);
-});
-
-test("the browser does not ask once the data of the user is dropped", async () => {
-  const { listeners } = await pressOnStartPage("loading");
-  await expect.poll(sentResumeRequests).toHaveLength(1);
-  const whileSent = asksBeforeUnload();
-
-  dropUserData(queryClient);
+  end();
+  await expect.poll(phase).toBe(last);
 
   expect(whileSent).toBe(true);
   expect([asksBeforeUnload(), listeners()]).toEqual([false, 0]);
@@ -135,4 +131,22 @@ test("a link and 'Back' pass while a change is unsaved", async () => {
 
   expect(router.state.location.pathname).toBe("/");
   expect([askedThere, asksBeforeUnload()]).toEqual([true, true]);
+});
+
+test("the rule starts with no listener, and its end takes the listener away", async () => {
+  await applyAccountMock({ session: "signed-in" });
+  await applyResumesMock({ resumes: mockResumes, calls: { showResumeItems: "loading" } });
+  const client = new QueryClient();
+  const changes = resumeChangesOf(client);
+  onTestFinished(changes.dropAll);
+  const listeners = countListeners();
+
+  const end = unsavedChanges(client);
+  const atRest = listeners();
+  changes.press(resumeId, [tick]);
+  const whileSent = listeners();
+  end();
+
+  expect([atRest, whileSent, listeners()]).toEqual([0, 1, 0]);
+  expect(asksBeforeUnload()).toBe(false);
 });
