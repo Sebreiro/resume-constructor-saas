@@ -103,13 +103,14 @@ const withoutNewItems = libraryOf({ summaries: [old.summary("s")] });
 const box = (name: string) => page.getByRole("checkbox", { name, exact: true });
 
 /**
- * Opens the choices of a library for a resume that says nothing yet, with a link in the place of the section links.
+ * Opens the choices of a library for a resume that says nothing yet, with a button in the place of the section links:
+ * Safari leaves out links at the Tab key.
  */
 const openChoices = async (library: LibraryInput) => {
   const onPress = vi.fn<(press: ResumePress) => void>();
   const choices = choicesOf(library, resumeOf());
   await renderScreen(
-    <ChoicesPart choices={choices} person={{}} sectionLinks={<a href="#links">Links</a>} onPress={onPress} />,
+    <ChoicesPart choices={choices} person={{}} sectionLinks={<button type="button">Links</button>} onPress={onPress} />,
     { path: "/resumes/one" },
   );
   await expect.element(page.getByRole("heading", { name: "Choose items", exact: true })).toBeVisible();
@@ -141,7 +142,7 @@ test("the section links stand after the line and before the first section, also 
 
   await userEvent.tab();
 
-  await expect.element(page.getByRole("link", { name: "Links", exact: true })).toHaveFocus();
+  await expect.element(page.getByRole("button", { name: "Links", exact: true })).toHaveFocus();
   await userEvent.tab();
   await expect.element(box("E-mail c@example.test")).toHaveFocus();
 });
@@ -149,7 +150,7 @@ test("the section links stand after the line and before the first section, also 
 test("without a line the section links stand directly before the first section", async () => {
   await openChoices(withoutNewItems);
 
-  const links = page.getByRole("link", { name: "Links", exact: true }).element();
+  const links = page.getByRole("button", { name: "Links", exact: true }).element();
 
   expect(links.previousElementSibling?.textContent).toBe("Choose items");
   expect(links.nextElementSibling?.id).toBe("contacts");

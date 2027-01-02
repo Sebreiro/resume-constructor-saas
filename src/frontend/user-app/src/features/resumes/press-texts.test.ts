@@ -33,6 +33,9 @@ const all = resumeOf(ticked("ana", "bea", "cai", "j", "r", "b1", "b2", "r2", "g"
 
 const the = (name: string): string => isolatedName(`The ${name}`);
 
+const moved = (about: string, name: string, position: number, total: number) =>
+  ({ about, key: "library:announce.moved", values: { name, position, total } }) as const;
+
 const cases: readonly {
   readonly what: string;
   readonly press: ResumePress;
@@ -108,37 +111,25 @@ const cases: readonly {
     what: "a move, counted among the shown items",
     press: { kind: "move", itemId: "cai", direction: "up" },
     on: resumeOf(ticked("ana", "cai")),
-    texts: [
-      {
-        about: "list-contact",
-        key: "library:announce.moved",
-        values: { name: isolatedName("E-mail cai@example.test"), position: 1, total: 2 },
-      },
-    ],
+    texts: [moved("list-contact", isolatedName("E-mail cai@example.test"), 1, 2)],
   },
   {
     what: "a move in the list of a parent",
     press: { kind: "move", itemId: "b1", direction: "down" },
     on: all,
-    texts: [{ about: "list-r", key: "library:announce.moved", values: { name: the("b1"), position: 2, total: 2 } }],
+    texts: [moved("list-r", the("b1"), 2, 2)],
   },
   {
     what: "a fixed section that is moved, counted among the shown sections",
     press: { kind: "moveSection", section: { section: "Skills" }, direction: "down" },
     on: all,
-    texts: [
-      {
-        about: "sections",
-        key: "library:announce.moved",
-        values: { name: isolatedName("Skills"), position: 3, total: 3 },
-      },
-    ],
+    texts: [moved("sections", isolatedName("Skills"), 3, 3)],
   },
   {
     what: "an own section that is moved",
     press: { kind: "moveSection", section: { itemId: "o" }, direction: "up" },
     on: all,
-    texts: [{ about: "sections", key: "library:announce.moved", values: { name: the("o"), position: 2, total: 3 } }],
+    texts: [moved("sections", the("o"), 2, 3)],
   },
   { what: "a move at the end", press: { kind: "move", itemId: "cai", direction: "down" }, on: all, texts: [] },
   {

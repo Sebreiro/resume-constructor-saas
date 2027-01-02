@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { useId, useMemo } from "react";
+import { useId, useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "@/shared/i18n";
 import { useNewest } from "@/shared/page-parts";
@@ -9,8 +9,9 @@ import type { ActionWords } from "./choice-actions";
 import { ChoiceList } from "./choice-list";
 import type { ChoiceDrawing } from "./choice-list";
 import { ChoiceSection, HeadedSection } from "./choice-section";
-import { notShownKeys, useChoiceTexts } from "./choice-texts";
+import { boxIdOf, notShownKeys, useChoiceTexts } from "./choice-texts";
 import styles from "./choices-part.module.css";
+import { NewItemsLine } from "./new-items-line";
 import { contactsName } from "./section-names";
 
 /**
@@ -114,7 +115,8 @@ const useActionWords = (): ActionWords => {
  * The region "Choose items" of the composer: every item of the library as a checkbox, in the order of the resume. First
  * the head with the contacts, then section by section. It gets one value and gives one press; what a press does, and
  * which item is shown, is new or can be moved, is no matter of it. No item is folded or left out, so the search of the
- * browser and the headings of a screen reader reach each one.
+ * browser and the headings of a screen reader reach each one. Over the sections stands the line on new items, as soon
+ * as there is one, and the links to the sections.
  *
  * An empty library has nothing to tick: then a sentence and the link to the library stand in the place of everything.
  *
@@ -127,6 +129,7 @@ const useActionWords = (): ActionWords => {
 export const ChoicesPart = ({ choices, person, sectionLinks, onPress }: ChoicesPartProps) => {
   const { t } = useTranslation("resumes");
   const headingId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const texts = useChoiceTexts();
   const words = useActionWords();
   const press = useNewest(onPress);
@@ -139,13 +142,23 @@ export const ChoicesPart = ({ choices, person, sectionLinks, onPress }: ChoicesP
 
   return (
     <section id="choices" className={styles["region"]} aria-labelledby={headingId}>
-      <h2 id={headingId} className={styles["heading"]} tabIndex={-1}>
+      <h2 ref={headingRef} id={headingId} className={styles["heading"]} tabIndex={-1}>
         {t("choices.heading")}
       </h2>
       {choices.isEmpty ? (
         <p className={styles["line"]}>{t("choices.emptyLibrary")}</p>
       ) : (
         <>
+          <NewItemsLine
+            count={choices.newItemIds.length}
+            onFirst={() => {
+              document.getElementById(boxIdOf(choices.newItemIds[0] ?? ""))?.focus();
+            }}
+            onLeaveOutAll={() => {
+              headingRef.current?.focus();
+              press({ kind: "leaveOutNew" });
+            }}
+          />
           {sectionLinks}
           <HeadChoices choices={choices} person={person} drawing={drawing} />
           {choices.sections.map((section) => (
