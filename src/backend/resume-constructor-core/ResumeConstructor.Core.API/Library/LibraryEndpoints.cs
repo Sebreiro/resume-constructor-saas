@@ -58,6 +58,8 @@ internal static class LibraryEndpoints
         CertificationEndpoints.Map(app: changes);
         SkillGroupEndpoints.Map(app: changes);
         SkillEndpoints.Map(app: changes);
+        CustomSectionEndpoints.Map(app: changes);
+        CustomItemEndpoints.Map(app: changes);
     }
 
     private static ValueTask<object?> ForbidStoring(

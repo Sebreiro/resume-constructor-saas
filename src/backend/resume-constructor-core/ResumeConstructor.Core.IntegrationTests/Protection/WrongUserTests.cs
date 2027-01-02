@@ -460,6 +460,10 @@ public sealed class WrongUserTests
         (RouteSamples.SecondSkillGroupId, ApiRoutes.LibrarySkillGroups),
         (RouteSamples.SkillId, LibraryCalls.Skills),
         (RouteSamples.SecondSkillId, LibraryCalls.Skills),
+        (RouteSamples.CustomSectionId, ApiRoutes.LibraryCustomSections),
+        (RouteSamples.SecondCustomSectionId, ApiRoutes.LibraryCustomSections),
+        (RouteSamples.CustomItemId, LibraryCalls.CustomItems),
+        (RouteSamples.SecondCustomItemId, LibraryCalls.CustomItems),
     ];
 
     /// <summary>

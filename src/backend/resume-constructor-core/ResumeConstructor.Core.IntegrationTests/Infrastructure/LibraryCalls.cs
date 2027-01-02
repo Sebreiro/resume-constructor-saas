@@ -37,6 +37,12 @@ internal static class LibraryCalls
     /// </summary>
     internal const string Skills = ApiRoutes.Library + "/skills";
 
+    /// <summary>
+    /// The address under which one custom item is edited and deleted. It is no list: a custom item stands under a
+    /// custom section.
+    /// </summary>
+    internal const string CustomItems = ApiRoutes.Library + "/custom-items";
+
     /// <summary>The moment every item of <see cref="LibraryFiller"/> was made, as an answer names it.</summary>
     internal const string MomentOfTheFiller = "2027-01-02T03:04:05+00:00";
 
@@ -240,6 +246,14 @@ internal static class LibraryCalls
     internal static string SkillsOf(Guid skillGroupId)
     {
         return $"{AddressOf(list: ApiRoutes.LibrarySkillGroups, id: skillGroupId)}/skills";
+    }
+
+    /// <summary>Gives the address of the items of a custom section.</summary>
+    /// <param name="customSectionId">The id of the custom section.</param>
+    /// <returns>The address.</returns>
+    internal static string CustomItemsOf(Guid customSectionId)
+    {
+        return $"{AddressOf(list: ApiRoutes.LibraryCustomSections, id: customSectionId)}/items";
     }
 
     /// <summary>Gives the address of one item.</summary>

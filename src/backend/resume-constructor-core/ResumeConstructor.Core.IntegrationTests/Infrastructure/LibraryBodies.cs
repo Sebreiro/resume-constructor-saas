@@ -134,6 +134,36 @@ internal static class LibraryBodies
         return ValuesOf(("name", name));
     }
 
+    /// <summary>Makes the values of a custom section. A value that is nothing is left out.</summary>
+    /// <param name="title">The title.</param>
+    /// <returns>The values as a JSON object.</returns>
+    internal static JsonObject CustomSection(string? title)
+    {
+        return ValuesOf(("title", title));
+    }
+
+    /// <summary>Makes the values of an item of a custom section. A value that is nothing is left out.</summary>
+    /// <param name="title">The title.</param>
+    /// <param name="subtitle">The subtitle.</param>
+    /// <param name="start">The start.</param>
+    /// <param name="end">The end.</param>
+    /// <param name="runs">The runs of the text, such as those of <see cref="LibraryCalls.Run"/>.</param>
+    /// <returns>The values as a JSON object.</returns>
+    internal static JsonObject CustomItem(
+            string? title,
+            string? subtitle = null,
+            string? start = null,
+            string? end = null,
+            JsonObject[]? runs = null)
+    {
+        return ValuesOf(
+                ("title", title),
+                ("subtitle", subtitle),
+                ("start", start),
+                ("end", end),
+                ("runs", ListOf(runs: runs)));
+    }
+
     /// <summary>
     /// Makes the greatest text a formatted text can be: 2,000 signs in 80 runs, of which two have an address of 1,000
     /// signs. Nearly every sign is one of <see cref="WideText"/>. Every second run is bold, so no two are joined.

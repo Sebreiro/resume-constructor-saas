@@ -96,6 +96,18 @@ internal static class RouteSamples
     /// <summary>The name of the id of the second skill of the first skill group.</summary>
     internal const string SecondSkillId = "secondSkillId";
 
+    /// <summary>The name of the id of the first custom section, which has two items.</summary>
+    internal const string CustomSectionId = "customSectionId";
+
+    /// <summary>The name of the id of the second custom section, which has none.</summary>
+    internal const string SecondCustomSectionId = "secondCustomSectionId";
+
+    /// <summary>The name of the id of the first item of the first custom section.</summary>
+    internal const string CustomItemId = "customItemId";
+
+    /// <summary>The name of the id of the second item of the first custom section.</summary>
+    internal const string SecondCustomItemId = "secondCustomItemId";
+
     /// <summary>Gets the rows.</summary>
     internal static IReadOnlyList<RouteSample> All
     {
@@ -140,6 +152,10 @@ internal static class RouteSamples
             [SecondSkillGroupId] = filled.SkillGroupIds[1],
             [SkillId] = filled.SkillIds[0],
             [SecondSkillId] = filled.SkillIds[1],
+            [CustomSectionId] = filled.CustomSectionIds[0],
+            [SecondCustomSectionId] = filled.CustomSectionIds[1],
+            [CustomItemId] = filled.CustomItemIds[0],
+            [SecondCustomItemId] = filled.CustomItemIds[1],
         };
     }
 
@@ -396,6 +412,38 @@ internal static class RouteSamples
                 reordered: ChangeAction.SkillsReordered,
                 addBody: _ => LibraryBodies.Skill(name: "Spoke shave"),
                 editBody: _ => LibraryBodies.Edit(version: 1, values: LibraryBodies.Skill(name: "Draw knife"))),
+        .. RowsOfAList(
+                parentId: null,
+                firstId: CustomSectionId,
+                secondId: SecondCustomSectionId,
+                listPattern: ApiRoutes.LibraryCustomSections,
+                itemPattern: ApiRoutes.LibraryCustomSection,
+                orderPattern: ApiRoutes.LibraryCustomSectionsOrder,
+                added: ChangeAction.CustomSectionAdded,
+                edited: ChangeAction.CustomSectionEdited,
+                deleted: ChangeAction.CustomSectionDeleted,
+                reordered: ChangeAction.CustomSectionsReordered,
+                addBody: ids => LibraryBodies.Add(
+                        libraryId: ids[LibraryId],
+                        values: LibraryBodies.CustomSection(title: "Talks")),
+                editBody: _ => LibraryBodies.Edit(
+                        version: 1,
+                        values: LibraryBodies.CustomSection(title: "Lectures"))),
+        .. RowsOfAList(
+                parentId: CustomSectionId,
+                firstId: CustomItemId,
+                secondId: SecondCustomItemId,
+                listPattern: ApiRoutes.LibraryCustomSectionItems,
+                itemPattern: ApiRoutes.LibraryCustomItem,
+                orderPattern: ApiRoutes.LibraryCustomSectionItemsOrder,
+                added: ChangeAction.CustomItemAdded,
+                edited: ChangeAction.CustomItemEdited,
+                deleted: ChangeAction.CustomItemDeleted,
+                reordered: ChangeAction.CustomItemsReordered,
+                addBody: _ => LibraryBodies.CustomItem(title: "Award", start: "2023"),
+                editBody: _ => LibraryBodies.Edit(
+                        version: 1,
+                        values: LibraryBodies.CustomItem(title: "Prize", start: "2023"))),
     ];
 
     /// <summary>

@@ -203,6 +203,36 @@ internal static class LibraryLists
                     version: 1,
                     values: LibraryBodies.Skill(name: "Draw knife")),
         },
+        new Entry
+        {
+            Name = "customSections",
+            AddressOf = _ => ApiRoutes.LibraryCustomSections,
+            AddressOfItems = ApiRoutes.LibraryCustomSections,
+            PathInAnswer = ["customSections"],
+            IdsOf = filled => filled.CustomSectionIds,
+            IdsOfOtherListsOf = filled => [filled.CustomItemIds[0], filled.SkillGroupIds[0]],
+            NewItemOf = libraryId => LibraryBodies.Add(
+                    libraryId: libraryId,
+                    values: LibraryBodies.CustomSection(title: "Talks")),
+            EditOfTheNewItem = () => LibraryBodies.Edit(
+                    version: 1,
+                    values: LibraryBodies.CustomSection(title: "Lectures")),
+        },
+        new Entry
+        {
+            Name = "customItems",
+            AddressOf = filled => LibraryCalls.CustomItemsOf(customSectionId: filled.CustomSectionIds[0]),
+            AddressOfItems = LibraryCalls.CustomItems,
+            PathInAnswer = ["customSections", "items"],
+            IdsOf = filled => filled.CustomItemIds,
+            IdsOfOtherListsOf = filled => [filled.CustomSectionIds[0]],
+            EmptyListOfTheSameKindOf = filled => LibraryCalls.CustomItemsOf(
+                    customSectionId: filled.CustomSectionIds[1]),
+            NewItemOf = _ => LibraryBodies.CustomItem(title: "Award", start: "2023"),
+            EditOfTheNewItem = () => LibraryBodies.Edit(
+                    version: 1,
+                    values: LibraryBodies.CustomItem(title: "Prize", start: "2023")),
+        },
     ];
 
     /// <summary>
