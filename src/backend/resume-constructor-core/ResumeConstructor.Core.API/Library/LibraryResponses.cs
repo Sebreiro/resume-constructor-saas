@@ -9,8 +9,10 @@ using StoredContactType = ResumeConstructor.Core.Application.Abstractions.Librar
 namespace ResumeConstructor.Core.API.Library;
 
 /// <summary>
-/// The one mapping between the types of the published contract and those of the library use cases: what a use case
-/// answers becomes a response, and a value of a request becomes the one of a use case. Every list keeps its order.
+/// The mapping between the types of the published contract and those of the library use cases: what a use case
+/// answers becomes a response, and a value of a request becomes the one of a use case. Every list keeps its order. The
+/// sections beside the contacts and the jobs are mapped by <see cref="FlatItemResponses"/> and
+/// <see cref="GroupedItemResponses"/>.
 /// </summary>
 internal static class LibraryResponses
 {
@@ -23,7 +25,14 @@ internal static class LibraryResponses
                 libraryId: library.LibraryId,
                 profile: library.Profile is null ? null : ProfileOf(profile: library.Profile),
                 contacts: [.. library.Contacts.Select(selector: ContactOf)],
-                jobs: [.. library.Jobs.Select(selector: JobOf)]);
+                jobs: [.. library.Jobs.Select(selector: JobOf)],
+                summaries: [.. library.Summaries.Select(selector: FlatItemResponses.SummaryOf)],
+                education: [.. library.Education.Select(selector: FlatItemResponses.EducationOf)],
+                skillGroups: [.. library.SkillGroups.Select(selector: GroupedItemResponses.SkillGroupOf)],
+                spokenLanguages: [.. library.SpokenLanguages.Select(selector: FlatItemResponses.SpokenLanguageOf)],
+                projects: [.. library.Projects.Select(selector: FlatItemResponses.ProjectOf)],
+                certifications: [.. library.Certifications.Select(selector: FlatItemResponses.CertificationOf)],
+                customSections: [.. library.CustomSections.Select(selector: GroupedItemResponses.CustomSectionOf)]);
     }
 
     /// <summary>Maps a profile.</summary>
@@ -86,7 +95,15 @@ internal static class LibraryResponses
         return new BulletResponseDto(
                 id: bullet.Id,
                 version: bullet.Version,
-                runs: [.. bullet.Runs.Select(selector: RunOf)]);
+                runs: AnswerRunsOf(runs: bullet.Runs));
+    }
+
+    /// <summary>Maps the runs of a stored text.</summary>
+    /// <param name="runs">The stored runs.</param>
+    /// <returns>The runs of the contract.</returns>
+    internal static IReadOnlyList<TextRunResponseDto> AnswerRunsOf(IReadOnlyList<TextRunDto> runs)
+    {
+        return [.. runs.Select(selector: RunOf)];
     }
 
     /// <summary>Maps the values of a role that a request holds.</summary>

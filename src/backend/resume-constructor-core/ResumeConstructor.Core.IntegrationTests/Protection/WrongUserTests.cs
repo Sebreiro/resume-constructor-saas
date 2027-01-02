@@ -366,14 +366,13 @@ public sealed class WrongUserTests
         LibraryAnswer own = await LibraryCalls.GetLibraryAsync(client: other);
         LibraryAnswer after = await LibraryCalls.GetLibraryAsync(client: client);
 
-        empty.ShouldHoldJson(expected: $$"""{"libraryId":"{{otherId}}","contacts":[],"jobs":[]}""");
+        empty.ShouldHoldJson(expected: $$"""{"libraryId": "{{otherId}}", {{NoItems}}}""");
         saved.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
         own.ShouldHoldJson(expected: $$"""
                 {
                   "libraryId": "{{otherId}}",
                   "profile": {"version": 1, "fullName": "Grace Example"},
-                  "contacts": [],
-                  "jobs": []
+                  {{NoItems}}
                 }
                 """);
         before.Text.ShouldContain(expected: "Ada Example");
@@ -386,6 +385,13 @@ public sealed class WrongUserTests
     private const string ForgottenRoute = "/api/test/forgotten/{itemId:guid}";
     private const string ForgottenPublicRoute = "/api/test/forgotten-public";
     private const char NameSeparator = '+';
+
+    /// <summary>The lists of a library without an item, as members of its JSON.</summary>
+    private const string NoItems =
+            """
+            "contacts": [], "jobs": [], "summaries": [], "education": [], "skillGroups": [], "spokenLanguages": [],
+            "projects": [], "certifications": [], "customSections": []
+            """;
 
     private const string HowToListAPublicRoute =
             "Each route named here asks for no session. Give it RequireAuthorization(), or add it with its reason to "
