@@ -11,6 +11,7 @@ data, with the DTOs and the enums they speak. A port sits in the folder of its f
 | `Account/` | The five account ports: `IAccountStore` with the values it takes and the enum `DocumentKind` of the documents an account accepts; the sign-in port `IAccountSignInStore` with its answer `PasswordCheckResultDto` and the enum `PasswordCheckOutcome`; the link port `IAccountLinkStore` with the enum `LinkOutcome`; the login port `IAccountLoginStore` with its answers `SignInMethodsDto` and `LoginChangeResultDto`, the enum `LoginChangeOutcome` and the provider names `AccountLoginProviders`; and the restart port `IAccountRestartStore` with the values it takes, `RestartSignUpDto` and `NewLinkedAccountDto`, and the enum `LinkedAccountOutcome` |
 | `Outbox/` | The queue port `IOutboxStore` of the e-mail queue with its row `OutboxMessageDto`, and the enum `MailKind` of the e-mails that are queued |
 | `Library/` | The library port `ILibraryStore`, which reads and changes the library of one account |
+| `Resumes/` | The resume port `IResumeStore`, which lists, reads, makes and changes the resumes of one account, with `StoredResume`, a resume with its rows and its revision, and `ResumeStoreResult`, the answer to a change |
 
 The queue port `IOutboxStore` is what the sender of the e-mails works through. It lists the pending rows that are
 due, takes one row, gives back the rows whose taker did not finish, and ends a row as sent (deleted), failed
@@ -100,6 +101,30 @@ the `LibraryChangeResult` that the domain gave. It has two members, `ReadAsync` 
   between. So it has no effect outside the library it is given, and the caller makes the ids of new items before the
   call.
 - A refused change stores nothing. A change that changed nothing stores nothing either and still answers `Done`.
+
+The resume port `IResumeStore` speaks the types of the domain too: `Resume`, `UserResume` and `ResumeChangeResult`. It
+adds two types of its own. `StoredResume` holds the resume, its rows about items, its rows about sections and its
+revision, which the domain does not know. `ResumeStoreResult` holds the outcome and, for a change that is done, the
+`StoredResume` after it.
+
+| Member | Answer |
+|--------|--------|
+| `ListAsync` | The resumes that are not deleted, without their rows, the newest first. Of two that were made at the same moment the one with the greater id comes first |
+| `ReadAsync` | The resume with its rows and its revision, or nothing |
+| `CreateAsync` | What the function of the caller made of the number of resumes that are not deleted and the moment of the save |
+| `ChangeAsync` | What the function of the caller made of the resume and the moment of the save. It is `NotFound`, and the function does not run, when the account has no such resume |
+
+Every member but `ReadAsync` answers nothing only when the account is gone. The port promises:
+
+- The caller names the owner in each call. A resume of another account and a deleted one are answered as one that does
+  not exist, so no answer tells that there is one.
+- What holds for the change function of the library holds for both functions here: each can run several times, so it has
+  no effect outside what it is given and makes no id and no time. The caller makes the id of a new resume and of every
+  row a change can need before the call.
+- A change is stored together with its record or not at all, and it raises the revision of its own resume by one. A
+  change that changed nothing stores nothing and answers `Done` with the revision the resume had.
+- No member changes the library. A change function sees only the outline of it: the id, the kind and the parent of each
+  item that is not deleted.
 
 ## Allowed dependencies
 
