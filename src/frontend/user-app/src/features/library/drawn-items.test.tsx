@@ -9,6 +9,7 @@ import {
   button,
   libraryWith,
   renderLibraryScreen,
+  sectionLists,
   testBullet,
   testContact,
   testJob,
@@ -28,7 +29,9 @@ const roles = [
 
 const jobs = [testJob(1, "Example Works", ...roles), testJob(2, "Northwind", testRole(4, "Trainee"))];
 
-const library = libraryWith({ profile: mockFilledLibrary.profile, contacts, jobs });
+const library = libraryWith({ profile: mockFilledLibrary.profile, contacts, jobs, ...sectionLists });
+
+const { summaries, education, skillGroups, spokenLanguages, projects, certifications, customSections } = sectionLists;
 
 /**
  * The name of each item of the library in these tests, by its id. The profile has none and is called by its kind.
@@ -38,6 +41,15 @@ const names = new Map<string | undefined, string>([
   ...jobs.map(({ id, company }) => [id, company] as const),
   ...jobs.flatMap((job) => job.roles.map(({ id, title }) => [id, title] as const)),
   ...roles.flatMap(({ bullets }) => bullets.map(({ id, runs }) => [id, runs[0]?.text ?? ""] as const)),
+  ...summaries.map(({ id, label }) => [id, label] as const),
+  ...education.map(({ id, qualification }) => [id, qualification] as const),
+  ...customSections.flatMap((section) => [section, ...section.items]).map(({ id, title }) => [id, title] as const),
+  ...[
+    ...skillGroups.flatMap((group) => [group, ...group.skills]),
+    ...spokenLanguages,
+    ...projects,
+    ...certifications,
+  ].map(({ id, name }) => [id, name] as const),
 ]);
 
 /**
@@ -81,6 +93,20 @@ const items = [
     around: ["Lead", "Example Works"],
     saves: "editBullet",
   },
+  { name: "Backend roles", edit: button("Edit Backend roles"), around: [], saves: "editSummary" },
+  { name: "Diploma in Testing", edit: button("Edit Diploma in Testing"), around: [], saves: "editEducation" },
+  { name: "Example tools", edit: button("Edit Example tools"), around: [], saves: "editSkillGroup" },
+  { name: "Sample editor", edit: button("Edit Sample editor"), around: ["Example tools"], saves: "editSkill" },
+  { name: "Esperanto", edit: button("Edit Esperanto"), around: [], saves: "editSpokenLanguage" },
+  { name: "Example planner", edit: button("Edit Example planner"), around: [], saves: "editProject" },
+  { name: "Example certificate", edit: button("Edit Example certificate"), around: [], saves: "editCertification" },
+  { name: "Volunteering", edit: button("Edit Volunteering"), around: [], saves: "editCustomSection" },
+  {
+    name: "Example festival",
+    edit: button("Edit Example festival"),
+    around: ["Volunteering"],
+    saves: "editCustomItem",
+  },
 ] as const satisfies readonly {
   readonly name: string;
   readonly edit: Locator;
@@ -116,24 +142,46 @@ test.for(items)("a form that opens, takes a text and closes draws its item only:
   expect(drawnItems()).toEqual([name]);
 });
 
-test.for(["Add a contact", "Add a job", "Add a role Example Works", "Add a bullet Lead"])(
-  "the form of a new item draws no item: %s",
-  async (name) => {
-    await renderDrawn();
+test.for([
+  "Add a contact",
+  "Add a job",
+  "Add a role Example Works",
+  "Add a bullet Lead",
+  "Add a summary",
+  "Add an education entry",
+  "Add a skill group",
+  "Add a skill Example tools",
+  "Add a language",
+  "Add a project",
+  "Add a certification",
+  "Add a section",
+  "Add an item Volunteering",
+])("the form of a new item draws no item: %s", async (name) => {
+  await renderDrawn();
 
-    await typeInto(button(name));
-    await cancel.click();
+  await typeInto(button(name));
+  await cancel.click();
 
-    await expect.element(button(name)).toHaveFocus();
-    expect(drawnItems()).toEqual([]);
-  },
-);
+  await expect.element(button(name)).toHaveFocus();
+  expect(drawnItems()).toEqual([]);
+});
 
 test.for([
   { name: "+351 902", remove: button("Delete Phone +351 902") },
   { name: "Northwind", remove: button("Delete Northwind") },
   { name: "Engineer", remove: button("Delete Engineer") },
   { name: "six", remove: inRole("Tester").getByRole("button", { name: "Delete Bullet 1", exact: true }) },
+  ...[
+    "Backend roles",
+    "Diploma in Testing",
+    "Example tools",
+    "Sample editor",
+    "Esperanto",
+    "Example planner",
+    "Example certificate",
+    "Volunteering",
+    "Example festival",
+  ].map((name) => ({ name, remove: button(`Delete ${name}`) })),
 ])("a question that opens and closes draws its item only: $name", async ({ name, remove }) => {
   await renderDrawn();
 

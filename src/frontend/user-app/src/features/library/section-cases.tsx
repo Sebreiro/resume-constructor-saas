@@ -277,6 +277,10 @@ const refusedMoveCases = <Item extends TestItem>(section: ListSection<Item>): vo
   );
 };
 
+/**
+ * The keyboard presses the red button that fails, because its focus is a point of the case. Safari gives a button that
+ * is pressed with the pointer no focus. Nothing is lost by that: the next Tab goes on from the pressed button.
+ */
 const deleteCases = <Item extends TestItem>(section: ListSection<Item>): void => {
   const [first, second] = section.items;
   const question = page.getByRole("group", { name: section.questionOf(first.name), exact: true });
@@ -300,8 +304,9 @@ const deleteCases = <Item extends TestItem>(section: ListSection<Item>): void =>
   test(`${section.name}: a delete that fails keeps the question, and the red button tries again`, async () => {
     const { namesNow, announced } = await renderSection(section, [first, second], { [section.remove]: "failed" });
     await button(`Delete ${first.name}`).click();
+    await expect.element(question).toHaveFocus();
 
-    await confirm.click();
+    await userEvent.keyboard("{Tab}{Enter}");
 
     await expect.element(question.getByRole("alert")).toHaveTextContent("The server failed to answer. Try again.");
     await expect.element(confirm).toHaveFocus();
