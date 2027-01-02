@@ -48,4 +48,13 @@ internal enum ChangedItemKind
 
     /// <summary>The profile; the id of the item is the id of the account.</summary>
     Profile = 100,
+
+    /// <summary>A resume itself. This one and the two below are rows of a resume and no LibraryItemKind.</summary>
+    Resume = 101,
+
+    /// <summary>What a resume says about one library item; the id of the item is the id of that row.</summary>
+    ResumeItem = 102,
+
+    /// <summary>The place of a fixed section in a resume; the id of the item is the id of that row.</summary>
+    ResumeSection = 103,
 }

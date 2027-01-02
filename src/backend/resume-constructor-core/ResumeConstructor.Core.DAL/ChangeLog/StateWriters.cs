@@ -5,6 +5,7 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Unicode;
+using ResumeConstructor.Core.DAL.Resumes;
 using ResumeConstructor.Core.Domain.Library;
 
 namespace ResumeConstructor.Core.DAL.ChangeLog;
@@ -70,6 +71,9 @@ internal static class StateWriters
         new CustomSectionStateWriter(),
         new CustomItemStateWriter(),
         new ProfileStateWriter(),
+        new ResumeStateWriter(),
+        new ResumeItemStateWriter(),
+        new ResumeSectionStateWriter(),
     ];
 
     /// <summary>Letters of every alphabet are stored as they are, so a state takes no more room than needed.</summary>

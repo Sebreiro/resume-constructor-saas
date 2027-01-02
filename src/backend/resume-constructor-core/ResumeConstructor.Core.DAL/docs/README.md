@@ -14,8 +14,8 @@ account ports on Identity's user manager: `AccountStore` implements `IAccountSto
 the sign-in port `IAccountSignInStore`, `AccountLinkStore` implements the link port `IAccountLinkStore`,
 `AccountLoginStore` implements the login port `IAccountLoginStore`, and `AccountRestartStore` implements the restart
 port `IAccountRestartStore`. `OutboxStore` implements the port of the e-mail queue, `IOutboxStore`. `LibraryStore`
-implements the port `ILibraryStore`, which reads and changes the library of one account. The model is the eleven
-tables that [Tables](#tables) lists. Five of them hold user data, and `OwnedContexts` opens a context on them for one
+implements the port `ILibraryStore`, which reads and changes the library of one account. The model is the fifteen
+tables that [Tables](#tables) lists. Nine of them hold user data, and `OwnedContexts` opens a context on them for one
 account.
 
 | Folder | What it holds |
@@ -23,7 +23,8 @@ account.
 | `Persistence/` | The context `ResumeDbContext`, the owner of user data with the opener `OwnedContexts`, the filter `OwnerFilter` and the check on save `OwnerCheck`, the time convention `UtcTicksConverter`, the converters of a formatted text and of a date, `FormattedTextConverter` and `PartialDateConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the check `UnknownMigration`, which finds a migration of a later build, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
 | `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the mapping `AccountLoginMapping` of Identity's login row, which is a type of Identity and no entity of the product; the implementations of the five account ports, `AccountStore`, `AccountSignInStore`, `AccountLinkStore`, `AccountLoginStore` and `AccountRestartStore`; the step `AccountMailQueue`, which queues an e-mail of an account; the form of a token in a link `LinkToken`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
 | `Library/` | The store `LibraryStore`, and the mapping of the library: `ProfileMapping`, `LibraryItemMapping` for what every item has, `LibraryKindMapping`, `FlatKindMapping` and `GroupedKindMapping` for what each kind adds, and the row `LibraryCounter` with its mapping. The profile and the items are entities of the domain |
-| `ChangeLog/` | The change log of user data: the change `ChangeSet` and its entries `ChangeEntry`, each with its mapping, and the two enums `ChangeScope` and `ChangedItemKind`. `ChangeCapture` makes these rows inside a save, from the scope and the action in a `ChangeStamp`, with the number of the counter `IChangeCounter` of that scope. `BeatenSaves` repeats a save that another one beat. `StateWriters` writes the states, with one `IStateWriter` for the profile and for each kind of item, and `StateText` writes a formatted text into a state |
+| `Resumes/` | The mapping of a resume: `ResumeMapping`, `ResumeItemMapping` and `ResumeSectionMapping`; the counter `ResumeRevision` with its mapping; and the writers of the three states, `ResumeStateWriter`, `ResumeItemStateWriter` and `ResumeSectionStateWriter`. The resume and its rows are entities of the domain |
+| `ChangeLog/` | The change log of user data: the change `ChangeSet` and its entries `ChangeEntry`, each with its mapping, and the two enums `ChangeScope` and `ChangedItemKind`. `ChangeCapture` makes these rows inside a save, from the scope and the action in a `ChangeStamp`, with the number of the counter `IChangeCounter` of that scope. `BeatenSaves` repeats a save that another one beat. `StateWriters` writes the states, with one `IStateWriter` for the profile, for each kind of item and for each row of a resume, and `StateText` writes a formatted text into a state |
 | `Outbox/` | The store of the e-mail queue `OutboxStore`, its row `OutboxMessage`, the mapping `OutboxMessageMapping` and the state `OutboxState` |
 | `Migrations/` | The migration files that EF Core scaffolds, and nothing else |
 
@@ -34,7 +35,9 @@ The migration `Accounts` makes the table `account`. The migration `AccountMailAn
 `AccountLogins` makes the table `account_login`. The migration `Library` makes the tables `library`, `profile`,
 `library_item`, `change_set` and `change_entry`, and the migration `LibrarySections` adds the columns of nine more
 kinds to `library_item`. Its `Down` deletes the items of those kinds before it drops their columns, because no build
-could read them afterwards; the change log stays. Each table is named by its mapping class.
+could read them afterwards; the change log stays. The migration `Resumes` makes the tables `resume`, `resume_item`,
+`resume_section` and `resume_revision`, and touches no older table. Its `Down` drops the four, so a way down loses every
+resume and keeps the changes of the resumes in the log. Each table is named by its mapping class.
 
 | Table | Mapping class | What it stores |
 |-------|---------------|----------------|
@@ -47,12 +50,37 @@ could read them afterwards; the change log stays. Each table is named by its map
 | `library` | `LibraryCounterMapping` | One row per account with the revision of its library. A save that raises the revision is refused when another one raised it since it was read |
 | `profile` | `ProfileMapping` | One row per account with the name and the texts a person gives about themselves |
 | `library_item` | `LibraryItemMapping`, `LibraryKindMapping`, `FlatKindMapping`, `GroupedKindMapping` | The items of an account, one row each, with the kind in a column: contacts; jobs with their roles and bullets; summaries, education entries, spoken languages, projects and certifications; skill groups with their skills, and custom sections with their items. Each field of a kind has a column of its own, which is empty in the rows of the other kinds and for a field without a value. A deleted item keeps its row with the moment it was deleted |
+| `resume` | `ResumeMapping` | One row per resume with its name, its version and its moments. A deleted resume keeps its row, and the rows that belong to it |
+| `resume_item` | `ResumeItemMapping` | What a resume says about one library item: whether it is in, and its place. Both can be empty. The row names the item and holds no text, no date and no name of it |
+| `resume_section` | `ResumeSectionMapping` | The place of one fixed section in a resume, by the number of the section |
+| `resume_revision` | `ResumeRevisionMapping` | One row per resume with the revision of it, as `library` has for the library |
 | `change_set` | `ChangeSetMapping` | One row per change that a user made, numbered within what it changed |
 | `change_entry` | `ChangeEntryMapping` | One row per item that a change touched, with the item before and after |
 
 Every table except `account` and `data_protection_key` names its account by a foreign key, and its rows are deleted
-with the account. In the five tables of user data the owner also starts the primary key and every foreign key between
+with the account. In the nine tables of user data the owner also starts the primary key and every foreign key between
 two rows.
+
+### The tables of a resume
+
+| Table | Primary key | Unique index | Names, beside the account |
+|-------|-------------|--------------|---------------------------|
+| `resume` | `account_id`, `id` | none | nothing |
+| `resume_item` | `account_id`, `id` | `account_id`, `resume_id`, `item_id` | its resume and its library item |
+| `resume_section` | `account_id`, `id` | `account_id`, `resume_id`, `section` | its resume |
+| `resume_revision` | `account_id`, `resume_id` | none | its resume |
+
+- A unique index holds one row for an item, and one for a fixed section, in one resume. `resume_item` has a second index
+  on `account_id`, `item_id`, which serves the key to the library item.
+- The keys to a resume and to a library item carry the owner, so the database refuses a row that names one of another
+  account. They have no delete rule. A resume and an item are only marked as deleted, and a rule would remove rows that
+  the change log never sees. The deletion of an account removes the rows of all tables in one statement, and such keys
+  do not stand in its way.
+- Only `resume` has the filter `deleted`. The rows of a deleted resume stay stored, so a query reaches them through a
+  resume that it has read.
+- The sections of a resume have one order that stands in two tables. A fixed section has its place in
+  `resume_section`. A custom section is a library item, so its place is the `position` of its row in `resume_item`.
+  The places of both count in one sequence, and no column holds a number or an id by turns.
 
 The key of `account_login` is the provider name with the subject, so a subject belongs to one account. A unique
 index on the account with the provider name gives an account one link of a provider. The display name that
@@ -179,9 +207,15 @@ hosted services and of health checks.
   not pooled. `OwnedContextTests`, `OwnedSaveTests` and `OwnedModelTests` in the integration tests enforce this.
 - A change is stored together with its record, as
   [decision record 0009](../../../docs/decisions/0009-library-items-and-the-change-log.md) states. It belongs to one
-  scope: a kind of scope of `ChangeScope` with an id. Today the one kind is the library, whose id is the id of the
-  account. Each scope has a counter, a row whose class implements `IChangeCounter`; for a library it is
-  `LibraryCounter`. The revision of the counter is the number of the last change of the scope.
+  scope: a kind of scope of `ChangeScope` with an id. There are two kinds: the library with the number 1, whose id is
+  the id of the account, and a resume with the number 2, whose id is the id of the resume. Each scope has a counter, a
+  row whose class implements `IChangeCounter`: `LibraryCounter` for a library and `ResumeRevision` for a resume. The
+  revision of the counter is the number of the last change of the scope, so each resume has a sequence of its own.
+- Three kinds of `ChangedItemKind` are rows of a resume and no kinds of library items: 101 is the resume, 102 what it
+  says about an item and 103 the place of a fixed section. A state holds every stored field, and a missing tick or
+  place is written as `null`. Only the resume itself can be marked as deleted, so only its entry can have no state
+  after. The counter is a table of its own and no column of `resume`, because the log would otherwise record the
+  resume at every tick.
 - Both forms of the save of `ResumeDbContext` run `ChangeCapture` after `OwnerCheck`. It finds the counter by the
   owner, the scope and the scope id of the `ChangeStamp`, raises its revision and adds one change with one entry for
   each row that was touched. Counters of other scopes in the same context stay as they are. It throws, and nothing is
@@ -197,7 +231,7 @@ hosted services and of health checks.
   try but the last writes one log line, and the error of the last one reaches the caller. Every other failure of a save
   reaches the caller at the first try, without that line. An account that was deleted during the call ends it without
   an answer.
-- A second scope joins without a change of the capture or of the loop. It needs a number in `ChangeScope`; a counter
+- Another scope joins without a change of the capture or of the loop. It needs a number in `ChangeScope`; a counter
   that implements `IChangeCounter`, with `Scope` and `ScopeId` written explicitly so the mapping finds no column for
   them, and with the revision mapped as a concurrency token; an `IStateWriter` for each kind of row, in the list of
   `StateWriters`, that gives its own `Scope`, `ScopeIdOf` and `IsDeleted`, because the answers of the interface are

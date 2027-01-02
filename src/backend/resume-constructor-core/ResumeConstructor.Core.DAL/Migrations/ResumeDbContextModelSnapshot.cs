@@ -335,6 +335,27 @@ namespace ResumeConstructor.Core.DAL.Migrations
                     b.ToTable("outbox_message", (string)null);
                 });
 
+            modelBuilder.Entity("ResumeConstructor.Core.DAL.Resumes.ResumeRevision", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("ResumeId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("resume_id");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("revision");
+
+                    b.HasKey("AccountId", "ResumeId")
+                        .HasName("pk_resume_revision");
+
+                    b.ToTable("resume_revision", (string)null);
+                });
+
             modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.LibraryItem", b =>
                 {
                     b.Property<Guid>("AccountId")
@@ -417,6 +438,111 @@ namespace ResumeConstructor.Core.DAL.Migrations
                         .HasName("pk_profile");
 
                     b.ToTable("profile", (string)null);
+                });
+
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Resumes.Resume", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<long>("CreatedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("created_at");
+
+                    b.Property<long?>("DeletedAt")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("deleted_at");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("version");
+
+                    b.HasKey("AccountId", "Id")
+                        .HasName("pk_resume");
+
+                    b.ToTable("resume", (string)null);
+                });
+
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Resumes.ResumeItem", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<bool?>("IsShown")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("is_shown");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("item_id");
+
+                    b.Property<int?>("Position")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("ResumeId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("resume_id");
+
+                    b.HasKey("AccountId", "Id")
+                        .HasName("pk_resume_item");
+
+                    b.HasIndex("AccountId", "ItemId")
+                        .HasDatabaseName("ix_resume_item_account_id_item_id");
+
+                    b.HasIndex("AccountId", "ResumeId", "ItemId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_resume_item_account_id_resume_id_item_id");
+
+                    b.ToTable("resume_item", (string)null);
+                });
+
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Resumes.ResumeSection", b =>
+                {
+                    b.Property<Guid>("AccountId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("account_id");
+
+                    b.Property<Guid>("Id")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("Position")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("ResumeId")
+                        .HasColumnType("TEXT")
+                        .HasColumnName("resume_id");
+
+                    b.Property<int>("Section")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("section");
+
+                    b.HasKey("AccountId", "Id")
+                        .HasName("pk_resume_section");
+
+                    b.HasIndex("AccountId", "ResumeId", "Section")
+                        .IsUnique()
+                        .HasDatabaseName("ix_resume_section_account_id_resume_id_section");
+
+                    b.ToTable("resume_section", (string)null);
                 });
 
             modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.Bullet", b =>
@@ -785,6 +911,23 @@ namespace ResumeConstructor.Core.DAL.Migrations
                         .HasConstraintName("fk_outbox_message_account_account_id");
                 });
 
+            modelBuilder.Entity("ResumeConstructor.Core.DAL.Resumes.ResumeRevision", b =>
+                {
+                    b.HasOne("ResumeConstructor.Core.DAL.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_resume_revision_account_account_id");
+
+                    b.HasOne("ResumeConstructor.Core.Domain.Resumes.Resume", null)
+                        .WithOne()
+                        .HasForeignKey("ResumeConstructor.Core.DAL.Resumes.ResumeRevision", "AccountId", "ResumeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_resume_revision_resume_account_id_resume_id");
+                });
+
             modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.LibraryItem", b =>
                 {
                     b.HasOne("ResumeConstructor.Core.DAL.Accounts.Account", null)
@@ -809,6 +952,57 @@ namespace ResumeConstructor.Core.DAL.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_profile_account_account_id");
+                });
+
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Resumes.Resume", b =>
+                {
+                    b.HasOne("ResumeConstructor.Core.DAL.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_resume_account_account_id");
+                });
+
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Resumes.ResumeItem", b =>
+                {
+                    b.HasOne("ResumeConstructor.Core.DAL.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_resume_item_account_account_id");
+
+                    b.HasOne("ResumeConstructor.Core.Domain.Library.LibraryItem", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "ItemId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_resume_item_library_item_account_id_item_id");
+
+                    b.HasOne("ResumeConstructor.Core.Domain.Resumes.Resume", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "ResumeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_resume_item_resume_account_id_resume_id");
+                });
+
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Resumes.ResumeSection", b =>
+                {
+                    b.HasOne("ResumeConstructor.Core.DAL.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_resume_section_account_account_id");
+
+                    b.HasOne("ResumeConstructor.Core.Domain.Resumes.Resume", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId", "ResumeId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("fk_resume_section_resume_account_id_resume_id");
                 });
 
             modelBuilder.Entity("ResumeConstructor.Core.DAL.ChangeLog.ChangeSet", b =>

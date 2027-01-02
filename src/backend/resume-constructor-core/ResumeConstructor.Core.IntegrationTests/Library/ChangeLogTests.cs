@@ -12,7 +12,9 @@ using ResumeConstructor.Core.DAL.Abstractions.Library;
 using ResumeConstructor.Core.DAL.ChangeLog;
 using ResumeConstructor.Core.DAL.Library;
 using ResumeConstructor.Core.DAL.Persistence;
+using ResumeConstructor.Core.DAL.Resumes;
 using ResumeConstructor.Core.Domain.Library;
+using ResumeConstructor.Core.Domain.Resumes;
 using ResumeConstructor.Core.Domain.Text;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
@@ -21,9 +23,9 @@ using Xunit;
 namespace ResumeConstructor.Core.IntegrationTests.Library;
 
 /// <summary>
-/// Proofs of what the change log holds after a change of a library through its port: one change with one entry for
-/// each item that was touched, and in each entry the whole item before and after. They read the log with a context of
-/// their own, because no port gives it out.
+/// Proofs of what the change log holds after a change of a library through its port, and after a change of a resume
+/// through a context: one change with one entry for each item or row that was touched, and in each entry the whole of
+/// it before and after. They read the log with a context of their own, because no port gives it out.
 /// </summary>
 public sealed class ChangeLogTests : IAsyncDisposable
 {
@@ -270,6 +272,42 @@ public sealed class ChangeLogTests : IAsyncDisposable
     }
 
     /// <summary>
+    /// A new resume with one ticked item is stored with one change of its own scope, which names the action, the resume
+    /// and the number 1. Its two entries have no state before. The one of the tick has an empty place, and no state
+    /// holds a text of the library. The library gets no change from it.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SaveChanges_ResumeWithOneTick_WritesOneSetInTheScopeOfTheResume()
+    {
+        Guid accountId = await AddAccountAsync();
+        Guid jobId = await LibraryFiller.AddJobAsync(factory: _host, accountId: accountId, company: "First Ltd");
+        Resume resume = ResumeFiller.NewResume(accountId: accountId, name: "Jefe José");
+        ResumeItem tick = ResumeFiller.NewItem(resume: resume, itemId: jobId);
+        tick.Show(isShown: true);
+
+        await ResumeFiller.AddAsync(factory: _host, resume: resume, rows: tick);
+
+        ChangeSet change = (await ReadChangesAsync(accountId: accountId))
+                .Where(predicate: set => set.Scope is not ChangeScope.Library).ShouldHaveSingleItem();
+        ((int)change.Scope).ShouldBe(expected: 2);
+        change.ScopeId.ShouldBe(expected: resume.Id);
+        change.Number.ShouldBe(expected: 1);
+        ((int)change.Action).ShouldBe(expected: 1010);
+        change.Entries.Select(selector: entry => ((int)entry.Kind, entry.ItemId, entry.Before, entry.After)).ShouldBe(
+                expected:
+                [
+                    (101, resume.Id, null, """{"format":1,"name":"Jefe José","version":1,"""
+                            + "\"created_at\":\"2027-01-02T03:04:05+00:00\"}"),
+                    (102, tick.Id, null, $$"""{"format":1,"resume_id":"{{resume.Id}}","item_id":"{{jobId}}","""
+                            + "\"is_shown\":true,\"position\":null}"),
+                ],
+                ignoreOrder: true);
+        (await ReadRevisionOfAsync(accountId: accountId, resumeId: resume.Id)).ShouldBe(expected: 1);
+        (await ReadRevisionAsync(accountId: accountId)).ShouldBe(expected: 1);
+    }
+
+    /// <summary>
     /// A state of every kind holds the value of every column of its table, by the name of the column. Only the four
     /// columns are left out that the entry holds itself, or that say that there is no state. So a column that is added
     /// later cannot be forgotten.
@@ -290,7 +328,7 @@ public sealed class ChangeLogTests : IAsyncDisposable
 
         change.Entries.Count.ShouldBe(expected: rows.Length);
         change.Entries.Select(selector: entry => entry.Kind).Distinct().Order()
-                .ShouldBe(expected: Enum.GetValues<ChangedItemKind>());
+                .ShouldBe(expected: _kindsOfALibrary);
         foreach (object row in rows)
         {
             Guid itemId = row is LibraryItem item ? item.Id : accountId;
@@ -302,6 +340,88 @@ public sealed class ChangeLogTests : IAsyncDisposable
                     expected: row is LibraryItem { Kind: LibraryItemKind kind } ? (int)kind : 100);
             state.ShouldBe(expected: ColumnsOf(context: context, row: row), ignoreOrder: true);
         }
+    }
+
+    /// <summary>
+    /// A state of each of the three kinds of a resume holds the value of every column of its table, by the name of the
+    /// column, also of a tick and a place that are missing. Together with the kinds of a library these are all kinds,
+    /// so a kind that is added later belongs to one of the two tests.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task State_EveryKindOfAResume_HoldsEveryStoredField()
+    {
+        Guid accountId = await AddAccountAsync();
+        LibraryFiller.Filled library = await LibraryFiller.FillAsync(factory: _host, accountId: accountId);
+
+        ResumeFiller.Filled filled = await ResumeFiller.FillAsync(factory: _host, library: library);
+
+        ChangeSet change = (await ReadChangesOfAsync(accountId: accountId, resumeId: filled.ResumeId))
+                .ShouldHaveSingleItem();
+        Dictionary<Guid, Dictionary<string, string>> stored = await ReadStoredResumeAsync(accountId: accountId);
+        change.Entries.Count.ShouldBe(expected: 1 + ResumeFiller.ItemRows + ResumeFiller.SectionRows);
+        change.Entries.Select(selector: entry => entry.ItemId).ShouldBe(expected: stored.Keys, ignoreOrder: true);
+        change.Entries.Select(selector: entry => entry.Kind).Distinct().Order()
+                .ShouldBe(expected: Enum.GetValues<ChangedItemKind>().Except(second: _kindsOfALibrary));
+        foreach (ChangeEntry entry in change.Entries)
+        {
+            entry.Before.ShouldBeNull();
+            Field(state: entry.After, name: "format").GetInt32().ShouldBe(expected: 1);
+            StoredFieldsOf(state: entry.After).ShouldBe(expected: stored[entry.ItemId], ignoreOrder: true);
+        }
+    }
+
+    /// <summary>
+    /// The state before a change of a resume is the row as it was stored before, in every column, for a resume that
+    /// gets another name, an item that is left out and a section that moves. A resume that is deleted has no state
+    /// after, and its rows are not touched and have no entry. Each change has the next number of the resume.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task State_BeforeAChangeOfAResume_IsTheRowAsItWasStored()
+    {
+        Guid accountId = await AddAccountAsync();
+        LibraryFiller.Filled library = await LibraryFiller.FillAsync(factory: _host, accountId: accountId);
+        ResumeFiller.Filled filled = await ResumeFiller.FillAsync(factory: _host, library: library);
+        Dictionary<Guid, Dictionary<string, string>> before = await ReadStoredResumeAsync(accountId: accountId);
+
+        await ChangeResumeAsync(
+                accountId: accountId,
+                resumeId: filled.ResumeId,
+                action: ChangeAction.ResumeRenamed,
+                change: async context =>
+                {
+                    Resume resume = await context.Set<Resume>().SingleAsync(cancellationToken: Token);
+                    resume.Rename(values: ResumeNameValues.Check(name: "Other name").Values.ShouldNotBeNull());
+                    ResumeItem[] items = await context.Set<ResumeItem>().ToArrayAsync(cancellationToken: Token);
+                    items.Single(predicate: row => row.ItemId == filled.ShownItemId).Show(isShown: false);
+                    ResumeSection[] sections = await context.Set<ResumeSection>()
+                            .ToArrayAsync(cancellationToken: Token);
+                    sections.Single(predicate: row => row.Section is FixedSection.Skills).MoveTo(position: 7);
+                });
+        Dictionary<Guid, Dictionary<string, string>> after = await ReadStoredResumeAsync(accountId: accountId);
+        await ChangeResumeAsync(
+                accountId: accountId,
+                resumeId: filled.ResumeId,
+                action: ChangeAction.ResumeDeleted,
+                change: async context => (await context.Set<Resume>().SingleAsync(cancellationToken: Token))
+                        .MarkDeleted(deletedAt: _now));
+
+        ChangeSet[] changes = await ReadChangesOfAsync(accountId: accountId, resumeId: filled.ResumeId);
+        changes.Select(selector: change => change.Number).ShouldBe(expected: [1, 2, 3]);
+        changes[1].Entries.Select(selector: entry => entry.Kind).ShouldBe(
+                expected: [ChangedItemKind.Resume, ChangedItemKind.ResumeItem, ChangedItemKind.ResumeSection],
+                ignoreOrder: true);
+        foreach (ChangeEntry entry in changes[1].Entries)
+        {
+            StoredFieldsOf(state: entry.Before).ShouldBe(expected: before[entry.ItemId], ignoreOrder: true);
+            StoredFieldsOf(state: entry.After).ShouldBe(expected: after[entry.ItemId], ignoreOrder: true);
+        }
+
+        ChangeEntry deletion = changes[2].Entries.ShouldHaveSingleItem();
+        deletion.ItemId.ShouldBe(expected: filled.ResumeId);
+        StoredFieldsOf(state: deletion.Before).ShouldBe(expected: after[filled.ResumeId], ignoreOrder: true);
+        deletion.After.ShouldBeNull();
     }
 
     /// <summary>
@@ -326,7 +446,7 @@ public sealed class ChangeLogTests : IAsyncDisposable
         Dictionary<Guid, Dictionary<string, string>> after = await ReadStoredAsync(accountId: accountId);
         ChangeSet change = (await ReadChangesAsync(accountId: accountId))[^1];
         change.Entries.Select(selector: entry => entry.Kind).ShouldBe(
-                expected: Enum.GetValues<ChangedItemKind>(),
+                expected: _kindsOfALibrary,
                 ignoreOrder: true);
         foreach (ChangeEntry entry in change.Entries)
         {
@@ -547,6 +667,12 @@ public sealed class ChangeLogTests : IAsyncDisposable
     /// </summary>
     private static readonly string[] _columnsOutsideAState = ["account_id", "kind", "id", "deleted_at"];
 
+    /// <summary>The kinds that a change of a library can hold. Every other kind is a row of a resume.</summary>
+    private static readonly ChangedItemKind[] _kindsOfALibrary =
+    [
+        .. Enum.GetValues<ChangedItemKind>().Where(predicate: kind => kind < ChangedItemKind.Resume),
+    ];
+
     /// <summary>The columns of a row that stay as they are when a user edits it.</summary>
     private static readonly string[] _columnsNoEditChanges = ["parent_id", "position", "created_at", "language"];
 
@@ -733,6 +859,7 @@ public sealed class ChangeLogTests : IAsyncDisposable
         return value switch
         {
             null => "null",
+            bool flag => flag ? "true" : "false",
             DateTimeOffset moment => moment.ToString(
                     format: "yyyy-MM-ddTHH:mm:sszzz",
                     formatProvider: CultureInfo.InvariantCulture),
@@ -762,6 +889,46 @@ public sealed class ChangeLogTests : IAsyncDisposable
                 .Include(navigationPropertyPath: change => change.Entries)
                 .OrderBy(keySelector: change => change.Number)
                 .ToArrayAsync(cancellationToken: Token);
+    }
+
+    private async Task<ChangeSet[]> ReadChangesOfAsync(Guid accountId, Guid resumeId)
+    {
+        return
+        [
+            .. (await ReadChangesAsync(accountId: accountId)).Where(predicate: change =>
+                    change.Scope is ChangeScope.Resume && change.ScopeId == resumeId),
+        ];
+    }
+
+    /// <summary>Changes rows of a resume in one context, as one change of its scope.</summary>
+    private async Task ChangeResumeAsync(
+            Guid accountId,
+            Guid resumeId,
+            ChangeAction action,
+            Func<ResumeDbContext, Task> change)
+    {
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        await context.Set<ResumeRevision>().LoadAsync(cancellationToken: Token);
+        await change(context);
+        await ResumeFiller.SaveAsync(context: context, resumeId: resumeId, action: action);
+    }
+
+    /// <summary>Reads the columns of the only resume of an account and of its rows, by their ids.</summary>
+    private async Task<Dictionary<Guid, Dictionary<string, string>>> ReadStoredResumeAsync(Guid accountId)
+    {
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        Resume resume = await context.Set<Resume>().SingleAsync(cancellationToken: Token);
+        ResumeItem[] items = await context.Set<ResumeItem>().ToArrayAsync(cancellationToken: Token);
+        ResumeSection[] sections = await context.Set<ResumeSection>().ToArrayAsync(cancellationToken: Token);
+        (Guid Id, object Row)[] rows =
+        [
+            (resume.Id, resume),
+            .. items.Select(selector: row => (row.Id, (object)row)),
+            .. sections.Select(selector: row => (row.Id, (object)row)),
+        ];
+        return rows.ToDictionary(
+                keySelector: entry => entry.Id,
+                elementSelector: entry => ColumnsOf(context: context, row: entry.Row));
     }
 
     /// <summary>Reads the columns of every item and of the profile, by the id that an entry gives the row.</summary>
@@ -850,6 +1017,14 @@ public sealed class ChangeLogTests : IAsyncDisposable
         LibraryCounter? counter = await context.Set<LibraryCounter>()
                 .SingleOrDefaultAsync(cancellationToken: Token);
         return counter?.Revision;
+    }
+
+    private async Task<int> ReadRevisionOfAsync(Guid accountId, Guid resumeId)
+    {
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        ResumeRevision counter = await context.Set<ResumeRevision>()
+                .SingleAsync(predicate: row => row.ResumeId == resumeId, cancellationToken: Token);
+        return counter.Revision;
     }
 
     private async Task<LibraryChangeResult> EditJobAsync(Guid accountId, Guid jobId, int version, string company)

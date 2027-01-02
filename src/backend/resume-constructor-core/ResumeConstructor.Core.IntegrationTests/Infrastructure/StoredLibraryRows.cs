@@ -10,8 +10,10 @@ using Microsoft.Extensions.DependencyInjection;
 using ResumeConstructor.Core.DAL.ChangeLog;
 using ResumeConstructor.Core.DAL.Library;
 using ResumeConstructor.Core.DAL.Persistence;
+using ResumeConstructor.Core.DAL.Resumes;
 using ResumeConstructor.Core.Domain.Library;
 using ResumeConstructor.Core.Domain.Ownership;
+using ResumeConstructor.Core.Domain.Resumes;
 using Shouldly;
 using Xunit;
 
@@ -24,8 +26,9 @@ internal static class StoredLibraryRows
 {
     /// <summary>
     /// Reads the rows of an account from every table that has an owner, with every column: the counter of the library
-    /// with its revision, the profile, the items, also the deleted ones, and the changes with their entries. It fails
-    /// when the model has an owned table that it does not read.
+    /// with its revision, the profile, the items, also the deleted ones, the resumes, also the deleted ones, with
+    /// their rows and counters, and the changes with their entries. It fails when the model has an owned table that it
+    /// does not read.
     /// </summary>
     /// <param name="factory">The host under test: the factory itself, or a host derived from it.</param>
     /// <param name="accountId">The id of the account.</param>
@@ -43,6 +46,10 @@ internal static class StoredLibraryRows
             .. await LinesOfAsync<LibraryCounter>(context: context, accountId: accountId),
             .. await LinesOfAsync<Profile>(context: context, accountId: accountId),
             .. await LinesOfAsync<LibraryItem>(context: context, accountId: accountId),
+            .. await LinesOfAsync<Resume>(context: context, accountId: accountId),
+            .. await LinesOfAsync<ResumeItem>(context: context, accountId: accountId),
+            .. await LinesOfAsync<ResumeSection>(context: context, accountId: accountId),
+            .. await LinesOfAsync<ResumeRevision>(context: context, accountId: accountId),
             .. await LinesOfAsync<ChangeSet>(context: context, accountId: accountId),
             .. await LinesOfAsync<ChangeEntry>(context: context, accountId: accountId),
         ];
@@ -59,7 +66,18 @@ internal static class StoredLibraryRows
                 comparisonType: StringComparison.Ordinal));
     }
 
-    private static readonly string[] _tables = ["library", "profile", "library_item", "change_set", "change_entry"];
+    private static readonly string[] _tables =
+    [
+        "library",
+        "profile",
+        "library_item",
+        "resume",
+        "resume_item",
+        "resume_section",
+        "resume_revision",
+        "change_set",
+        "change_entry",
+    ];
 
     private static IEnumerable<string?> OwnedTablesOf(ResumeDbContext context)
     {

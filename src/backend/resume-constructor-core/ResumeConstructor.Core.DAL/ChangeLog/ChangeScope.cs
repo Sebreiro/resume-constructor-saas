@@ -7,4 +7,7 @@ internal enum ChangeScope
 {
     /// <summary>The library of the account; the id of the scope is the id of the account.</summary>
     Library = 1,
+
+    /// <summary>One resume; the id of the scope is the id of the resume.</summary>
+    Resume = 2,
 }
