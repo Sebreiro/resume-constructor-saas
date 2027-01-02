@@ -3,10 +3,20 @@ import type { ReactNode } from "react";
 import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
+import { ApiNetworkError } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { applyChange, changesOf, choicesOf, resolveResume } from "@/shared/resume";
 import type { LibraryInput, ResumeInput, ResumePress } from "@/shared/resume";
-import { fullResume, libraryOf, pressByKey, renderScreen, resumeLibrary, resumeOf } from "@/shared/testing";
+import {
+  pressByKey,
+  renderScreen,
+  libraryOf,
+  libraryItems,
+  resumeOf,
+  ticked,
+  resumeLibrary,
+  fullResume,
+} from "@/shared/testing";
 import { ComposerFrame } from "./composer-frame";
 import type { SaveState } from "./save-bar";
 
@@ -52,6 +62,11 @@ const given = (() => {
   };
 })();
 
+/**
+ * The address of the page with the pattern of the app as its id, so the router of the test has one route for it.
+ */
+const address = "/resumes/$resumeId";
+
 const announceRef = createRef<(text: string) => void>();
 
 const onPress = vi.fn((press: ResumePress): void => {
@@ -74,7 +89,7 @@ const TestPage = () => {
     <main style={{ maxWidth: 1120, margin: "0 auto", padding: "16px 24px 48px" }}>
       <ComposerFrame
         title={title}
-        resumeId="one"
+        resumeId="$resumeId"
         announceRef={announceRef}
         body={
           node === undefined
@@ -100,7 +115,7 @@ const openPage = async (part: Partial<Given> = {}, width = 414, height = 800) =>
   onTestFinished(() => page.viewport(414, 896));
   await page.viewport(width, height);
   given.give(part);
-  const rendered = await renderScreen(<TestPage />, { path: "/resumes/one" });
+  const rendered = await renderScreen(<TestPage />, { path: address });
   await expect.element(title).toBeVisible();
   return rendered;
 };
@@ -336,4 +351,343 @@ test.for(["en", "es"] as const)("at 320 pixels the bar wraps and nothing scrolls
     await expect.element(page.getByRole("alert")).toBeVisible();
     expect(sizes()).toEqual([0, 0]);
   }
+});
+
+/**
+ * Scrolls the page until the top of an element stands at a place in the window.
+ */
+const bringTo = (locator: Locator, top: number): number => {
+  window.scrollBy(0, placeOf(locator).top - top);
+  const place = placeOf(locator).top;
+  expect(Math.abs(place - top)).toBeLessThan(1);
+  return place;
+};
+
+/**
+ * Expects an element where it was in the window, to one pixel.
+ */
+const expectAt = (locator: Locator, top: number): void => {
+  expect(Math.abs(placeOf(locator).top - top)).toBeLessThanOrEqual(1);
+};
+
+const spaceUnderBar = (element: Element | null): number =>
+  (element?.getBoundingClientRect().top ?? Number.NaN) - bar().getBoundingClientRect().bottom;
+
+/**
+ * Expects an element under the bar with a space between them, to one pixel: a browser can scroll by whole pixels only.
+ */
+const expectSpace = (locator: Locator, space: number): void => {
+  expect(Math.abs(spaceUnderBar(found(locator)) - space)).toBeLessThanOrEqual(1);
+};
+
+const failed: SaveState = { phase: "failed", error: new ApiNetworkError() };
+
+const refused: SaveState = { phase: "refused", error: undefined };
+
+const alert = page.getByRole("alert");
+
+const heightOfBar = (): number => bar().getBoundingClientRect().height;
+
+test.for([414, 1000])("at %d pixels no row moves when the bar gets higher and lower again", async (width) => {
+  await openPage({}, width);
+  const top = bringTo(box("Fortran"), 300);
+  const height = heightOfBar();
+
+  given.give({ save: failed });
+  await expect.element(alert).toBeVisible();
+
+  expect(heightOfBar()).toBeGreaterThan(height + 40);
+  expectAt(box("Fortran"), top);
+
+  given.give({ save: atRest });
+  await expect.element(alert).not.toBeInTheDocument();
+
+  expect(heightOfBar()).toBe(height);
+  expectAt(box("Fortran"), top);
+});
+
+test("a change that goes back in the step in which the bar gets higher leaves the rows in their place", async () => {
+  await openPage();
+  const before = given.now().resume;
+  await pressByKey(button("Move down Work experience"));
+  await expect.poll(() => given.now().resume).not.toBe(before);
+  const top = bringTo(box("Wrote the stock list."), 300);
+
+  given.give({ save: failed, resume: before });
+  await expect.element(alert).toBeVisible();
+
+  expect(sectionLinkTexts()[1]).toBe("Work experience");
+  expect(placeOf(box("Wrote the stock list.")).top - top).toBeLessThanOrEqual(1);
+});
+
+test.for([
+  { what: "has space", space: 20, change: {} },
+  { what: "has space while its change goes back", space: 20, change: { resume: { ...fullResume } } },
+  { what: "is covered a little while its change goes back", space: 4, change: { resume: { ...fullResume } } },
+])("a row with focus that $what stands 16 pixels under the higher bar", async ({ space, change }) => {
+  await openPage();
+  found(box("Fortran")).focus();
+  bringTo(box("Fortran"), heightOfBar() + space);
+
+  given.give({ save: failed, ...change });
+  await expect.element(alert).toBeVisible();
+
+  expectSpace(box("Fortran"), 16);
+  await expect.element(box("Fortran")).toHaveFocus();
+});
+
+test("in a low window the bar takes half of it, and its text scrolls in the bar", async () => {
+  await openPage({}, 320, 400);
+  found(box("Fortran")).focus();
+  bringTo(box("Fortran"), 150);
+
+  given.give({ save: refused });
+  await expect.element(alert).toBeVisible();
+
+  const inside = bar().firstElementChild;
+  expect(heightOfBar()).toBe(200);
+  expect(inside?.scrollHeight).toBeGreaterThan((inside?.clientHeight ?? Number.NaN) + 20);
+  expectSpace(box("Fortran"), 16);
+  found(toSections).focus();
+  await expect.poll(() => placeOf(toSections).bottom).toBeLessThanOrEqual(200);
+  expect(placeOf(toSections).top).toBeGreaterThanOrEqual(0);
+});
+
+test.for([atRest, failed])(
+  "what a link leads to and what Tab goes back to is free of the bar: $phase",
+  async (save) => {
+    await openPage({ save }, 414, 600);
+    const places: [string, number][] = [];
+
+    for (const [name, heading] of [
+      ["Skills", choices.getByRole("heading", { name: "Skills", exact: true })],
+      ["Volunteering", box("Volunteering")],
+      ["To the content", content.getByRole("heading", { name: "Content", exact: true })],
+      ["To the sections", choices.getByRole("heading", { name: "Choose items", exact: true })],
+    ] as const) {
+      await link(name).click();
+      await expect.element(heading).toHaveFocus();
+      places.push([name, spaceUnderBar(found(heading))]);
+    }
+    expect(places.filter(([, space]) => space < 15.5 || space > 60)).toEqual([]);
+
+    found(box("Fortran")).focus();
+    for (let at = 0; at < 20; at += 1) {
+      await userEvent.tab({ shift: true });
+      places.push([document.activeElement?.id ?? "", spaceUnderBar(document.activeElement)]);
+    }
+    expect(new Set(places.map(([name]) => name)).size).toBeGreaterThan(10);
+    expect(places.filter(([, space]) => space < 15.5)).toEqual([]);
+  },
+);
+
+const made = libraryItems();
+
+const numbers = Array.from({ length: 200 }, (_, at) => String(at + 1));
+
+/**
+ * A library whose first section is followed by one with 200 items, and a resume that shows everything of it.
+ */
+const longPage = {
+  library: libraryOf({
+    spokenLanguages: [made.language("Dutch"), made.language("Danish")],
+    projects: numbers.map((number) => made.project(`project ${number}`)),
+    certifications: [made.certification("license"), made.certification("badge"), made.certification("course")],
+  }),
+  resume: resumeOf(
+    ticked("Dutch", "Danish", ...numbers.map((number) => `project ${number}`), "license", "badge", "course"),
+  ),
+};
+
+test.for([
+  { what: "past one item", name: "The badge", given: longPage },
+  { what: "past a section of 200 items", name: "Languages", given: longPage },
+  { what: "past a whole job", name: "Example Harbour Systems", given: atFirst },
+  { what: "past an own section", name: "Volunteering", given: atFirst },
+])("a button that moves $what stays in its place and keeps focus, down and up", async ({ name, given: start }) => {
+  await openPage(start, 414, 700);
+  const [down, up] = [button(`Move down ${name}`), button(`Move up ${name}`)];
+  const before = given.now().resume;
+  found(down).focus();
+  const top = bringTo(down, 350);
+  const atStart = window.scrollY;
+
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => given.now().resume).not.toBe(before);
+  await expect.poll(() => window.scrollY).toBeGreaterThan(atStart + 30);
+  expectAt(down, top);
+  await expect.element(down).toHaveFocus();
+
+  found(up).focus();
+  const topOfUp = placeOf(up).top;
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => Math.abs(window.scrollY - atStart)).toBeLessThanOrEqual(1);
+  expectAt(up, topOfUp);
+  await expect.element(up).toHaveFocus();
+});
+
+test("a button that is pressed twenty times at one point of the window stays under the pointer", async () => {
+  await openPage(longPage, 414, 700);
+  const down = button("Move down The project 1");
+  const top = bringTo(down, 400);
+  const { left, width, height } = placeOf(down);
+
+  for (const number of numbers.slice(1, 21)) {
+    await userEvent.click(document.documentElement, {
+      position: { x: left + width / 2, y: top + height / 2 + window.scrollY },
+    });
+    await expect
+      .poll(() => found(box("The project 1")).compareDocumentPosition(found(box(`The project ${number}`))))
+      .toBe(Node.DOCUMENT_POSITION_PRECEDING);
+    expectAt(down, top);
+  }
+});
+
+test("a pressed button that the bar covers a little stays in its place too", async () => {
+  await openPage();
+  const down = button("Move down Volunteering");
+  found(down).focus();
+  const top = bringTo(down, heightOfBar() + 4);
+
+  await userEvent.keyboard("{Enter}");
+
+  await expect.poll(() => sectionLinkTexts()[4]).toBe("Volunteering");
+  expectAt(down, top);
+});
+
+test.for([
+  ["Try again", failed, { save: { phase: "sending", error: undefined } }],
+  ["Try again", failed, { save: refused, resume: { ...fullResume } }],
+  ["Got it", refused, { save: atRest }],
+] as const)("when %s leaves with focus on it, focus is on the first link of the bar", async ([name, now, later]) => {
+  await openPage({ save: now });
+  bringTo(box("Fortran"), 400);
+  found(button(name)).focus();
+  const top = placeOf(box("Fortran")).top;
+
+  given.give(later);
+
+  await expect.element(toSections).toHaveFocus();
+  expect(button(name).elements()).toHaveLength(0);
+  expectAt(box("Fortran"), top);
+});
+
+test("when a button of the bar leaves without focus, focus stays where it is", async () => {
+  await openPage({ save: failed });
+  found(box("Fortran")).focus();
+
+  given.give({ save: atRest });
+
+  await expect.element(button("Try again")).not.toBeInTheDocument();
+  await expect.element(box("Fortran")).toHaveFocus();
+});
+
+test("when a button of the bar leaves and focus is nowhere, it stays nowhere", async () => {
+  await openPage({ save: refused });
+
+  given.give({ save: atRest });
+
+  await expect.element(savedLine).toBeVisible();
+  expect(button("Got it").elements()).toHaveLength(0);
+  expect(document.body).toBe(document.activeElement);
+});
+
+/** The shared library after a change elsewhere: one job more at the top and no summary any more. */
+const changedLibrary: LibraryInput = {
+  ...resumeLibrary,
+  summaries: [],
+  jobs: [made.job("dockyard", made.role("welder", made.bullet("seam"))), ...resumeLibrary.jobs],
+};
+
+test("after a change elsewhere the first choice in the window stays in its place", async () => {
+  await openPage({}, 414, 600);
+  const top = bringTo(box("TypeScript"), heightOfBar() + 30);
+
+  given.give({ library: changedLibrary });
+
+  await expect.element(box("The seam")).toBeInTheDocument();
+  expect(choices.getByRole("heading", { name: "Summaries", exact: true }).elements()).toHaveLength(0);
+  expectAt(box("TypeScript"), top);
+});
+
+test("with no choice in the window the content stays in its place", async () => {
+  await openPage({}, 414, 300);
+  const top = bringTo(content, 100);
+
+  given.give({ library: changedLibrary });
+
+  await expect.element(box("The seam")).toBeInTheDocument();
+  expectAt(content, top);
+});
+
+const without = (...ids: readonly string[]): ResumeInput => ({
+  ...fullResume,
+  items: fullResume.items.filter(({ itemId }) => !ids.includes(itemId)),
+});
+
+const [tools] = resumeLibrary.skillGroups;
+
+test.for([
+  {
+    what: "the checkbox of its item",
+    from: button("Move down TypeScript"),
+    change: { resume: without(tools?.skills[0]?.id ?? "") },
+    to: box("TypeScript"),
+  },
+  {
+    what: "the heading of its section when the item is gone",
+    from: box("TypeScript"),
+    change: { library: { ...resumeLibrary, skillGroups: resumeLibrary.skillGroups.slice(1) } },
+    to: choices.getByRole("heading", { name: "Skills", exact: true }),
+  },
+  {
+    what: "the checkbox of its own section when the item is gone",
+    from: box("Beach clean-up"),
+    change: {
+      library: {
+        ...resumeLibrary,
+        customSections: resumeLibrary.customSections.map((section) => ({
+          ...section,
+          items: section.items.slice(0, 1),
+        })),
+      },
+    },
+    to: box("Volunteering"),
+  },
+  {
+    what: "the heading of the choices when the section is gone",
+    from: box("TypeScript"),
+    change: { library: { ...resumeLibrary, skillGroups: [] } },
+    to: choices.getByRole("heading", { name: "Choose items", exact: true }),
+  },
+])("when a control with focus is gone, focus goes to $what", async ({ from, change, to }) => {
+  await openPage({}, 414, 600);
+  found(from).focus();
+
+  given.give(change);
+
+  await expect.element(to).toHaveFocus();
+  expect(spaceUnderBar(found(to))).toBeGreaterThan(15.5);
+  expect(placeOf(to).bottom).toBeLessThan(601);
+});
+
+test("when a control without focus is gone, focus stays nowhere", async () => {
+  await openPage();
+
+  given.give({ library: { ...resumeLibrary, skillGroups: [] } });
+
+  await expect.element(box("TypeScript")).not.toBeInTheDocument();
+  expect(document.activeElement).toBe(document.body);
+});
+
+test("the settings of the root come with the bar and leave when a node takes its place", async () => {
+  const { style } = document.documentElement;
+  await openPage();
+  expect(style.getPropertyValue("--bar-height")).toBe(`${String(heightOfBar())}px`);
+  expect(style.getPropertyValue("overflow-anchor")).toBe("none");
+
+  given.give({ node: loading });
+
+  await expect.element(choices).not.toBeInTheDocument();
+  expect(document.documentElement.getAttribute("style") ?? "").toBe("");
 });

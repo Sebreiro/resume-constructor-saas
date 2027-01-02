@@ -22,7 +22,7 @@ const TestBar = ({ states }: { readonly states: readonly SaveState[] }) => {
 
   return (
     <>
-      {now && <SaveBar resumeId="one" save={now} onTryAgain={onTryAgain} onClose={onClose} />}
+      {now && <SaveBar resumeId="$resumeId" save={now} onTryAgain={onTryAgain} onClose={onClose} />}
       <button
         type="button"
         onClick={() => {
@@ -44,7 +44,7 @@ const alert = page.getByRole("alert");
 const openBar = async (...states: readonly SaveState[]) => {
   onTryAgain.mockClear();
   onClose.mockClear();
-  const { screen, router } = await renderScreen(<TestBar states={states} />, { path: "/resumes/one" });
+  const { screen, router } = await renderScreen(<TestBar states={states} />, { path: "/resumes/$resumeId" });
   await expect.element(page.getByRole("link").first()).toBeVisible();
   return { bar: screen.container, router };
 };
@@ -181,9 +181,9 @@ test("the links lead to the two regions of this page, and the one to the content
     Array.from(bar.querySelectorAll("a"))
       .filter((link) => link.checkVisibility())
       .map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")]);
-  const toSections = ["To the sections", "/resumes/one#choices", null];
+  const toSections = ["To the sections", "/resumes/%24resumeId#choices", null];
 
-  expect(shownLinks()).toEqual([toSections, ["To the content", "/resumes/one#content", null]]);
+  expect(shownLinks()).toEqual([toSections, ["To the content", "/resumes/%24resumeId#content", null]]);
 
   await page.viewport(960, 800);
   await expect.poll(shownLinks).toEqual([toSections]);
