@@ -13,11 +13,19 @@ import type { AddCertificationRequestDto } from "../model/add-certification-requ
 
 import type { AddContactRequestDto } from "../model/add-contact-request-dto";
 
+import type { AddCustomItemRequestDto } from "../model/add-custom-item-request-dto";
+
+import type { AddCustomSectionRequestDto } from "../model/add-custom-section-request-dto";
+
 import type { AddEducationRequestDto } from "../model/add-education-request-dto";
 
 import type { AddJobRequestDto } from "../model/add-job-request-dto";
 
 import type { AddProjectRequestDto } from "../model/add-project-request-dto";
+
+import type { AddSkillGroupRequestDto } from "../model/add-skill-group-request-dto";
+
+import type { AddSkillRequestDto } from "../model/add-skill-request-dto";
 
 import type { AddSpokenLanguageRequestDto } from "../model/add-spoken-language-request-dto";
 
@@ -29,11 +37,19 @@ import type { CertificationResponseDto } from "../model/certification-response-d
 
 import type { ContactResponseDto } from "../model/contact-response-dto";
 
+import type { CustomItemResponseDto } from "../model/custom-item-response-dto";
+
+import type { CustomSectionResponseDto } from "../model/custom-section-response-dto";
+
 import type { EditBulletRequestDto } from "../model/edit-bullet-request-dto";
 
 import type { EditCertificationRequestDto } from "../model/edit-certification-request-dto";
 
 import type { EditContactRequestDto } from "../model/edit-contact-request-dto";
+
+import type { EditCustomItemRequestDto } from "../model/edit-custom-item-request-dto";
+
+import type { EditCustomSectionRequestDto } from "../model/edit-custom-section-request-dto";
 
 import type { EditEducationRequestDto } from "../model/edit-education-request-dto";
 
@@ -42,6 +58,10 @@ import type { EditJobRequestDto } from "../model/edit-job-request-dto";
 import type { EditProjectRequestDto } from "../model/edit-project-request-dto";
 
 import type { EditRoleRequestDto } from "../model/edit-role-request-dto";
+
+import type { EditSkillGroupRequestDto } from "../model/edit-skill-group-request-dto";
+
+import type { EditSkillRequestDto } from "../model/edit-skill-request-dto";
 
 import type { EditSpokenLanguageRequestDto } from "../model/edit-spoken-language-request-dto";
 
@@ -65,6 +85,10 @@ import type { RoleResponseDto } from "../model/role-response-dto";
 
 import type { SaveProfileRequestDto } from "../model/save-profile-request-dto";
 
+import type { SkillGroupResponseDto } from "../model/skill-group-response-dto";
+
+import type { SkillResponseDto } from "../model/skill-response-dto";
+
 import type { SpokenLanguageResponseDto } from "../model/spoken-language-response-dto";
 
 import type { SummaryResponseDto } from "../model/summary-response-dto";
@@ -73,19 +97,27 @@ import {
   getAddBulletResponseMock,
   getAddCertificationResponseMock,
   getAddContactResponseMock,
+  getAddCustomItemResponseMock,
+  getAddCustomSectionResponseMock,
   getAddEducationResponseMock,
   getAddJobResponseMock,
   getAddProjectResponseMock,
   getAddRoleResponseMock,
+  getAddSkillGroupResponseMock,
+  getAddSkillResponseMock,
   getAddSpokenLanguageResponseMock,
   getAddSummaryResponseMock,
   getEditBulletResponseMock,
   getEditCertificationResponseMock,
   getEditContactResponseMock,
+  getEditCustomItemResponseMock,
+  getEditCustomSectionResponseMock,
   getEditEducationResponseMock,
   getEditJobResponseMock,
   getEditProjectResponseMock,
   getEditRoleResponseMock,
+  getEditSkillGroupResponseMock,
+  getEditSkillResponseMock,
   getEditSpokenLanguageResponseMock,
   getEditSummaryResponseMock,
   getGetLibraryResponseMock,
@@ -113,6 +145,14 @@ export {
   getEditProjectResponseMock,
   getAddCertificationResponseMock,
   getEditCertificationResponseMock,
+  getAddSkillGroupResponseMock,
+  getEditSkillGroupResponseMock,
+  getAddSkillResponseMock,
+  getEditSkillResponseMock,
+  getAddCustomSectionResponseMock,
+  getEditCustomSectionResponseMock,
+  getAddCustomItemResponseMock,
+  getEditCustomItemResponseMock,
 } from "./library.faker";
 
 export const getGetLibraryMockHandler = (
@@ -913,6 +953,345 @@ export const getOrderCertificationsMockHandler = (
     options,
   );
 };
+
+export const getAddSkillGroupMockHandler = (
+  overrideResponse?:
+    | SkillGroupResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, AddSkillGroupRequestDto>>[0],
+      ) => Promise<SkillGroupResponseDto> | SkillGroupResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, AddSkillGroupRequestDto>(
+    "*/api/library/skill-groups",
+    async (info: Parameters<HttpResponseResolver<PathParams, AddSkillGroupRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getAddSkillGroupResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getEditSkillGroupMockHandler = (
+  overrideResponse?:
+    | SkillGroupResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<{ skillGroupId: string }, EditSkillGroupRequestDto>>[0],
+      ) => Promise<SkillGroupResponseDto> | SkillGroupResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ skillGroupId: string }, EditSkillGroupRequestDto>(
+    "*/api/library/skill-groups/:skillGroupId",
+    async (info: Parameters<HttpResponseResolver<{ skillGroupId: string }, EditSkillGroupRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getEditSkillGroupResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getDeleteSkillGroupMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<{ skillGroupId: string }>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ skillGroupId: string }>(
+    "*/api/library/skill-groups/:skillGroupId",
+    async (info: Parameters<HttpResponseResolver<{ skillGroupId: string }>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getOrderSkillGroupsMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<PathParams, OrderRequestDto>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<PathParams, OrderRequestDto>(
+    "*/api/library/skill-groups/order",
+    async (info: Parameters<HttpResponseResolver<PathParams, OrderRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getAddSkillMockHandler = (
+  overrideResponse?:
+    | SkillResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<{ skillGroupId: string }, AddSkillRequestDto>>[0],
+      ) => Promise<SkillResponseDto> | SkillResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<{ skillGroupId: string }, AddSkillRequestDto>(
+    "*/api/library/skill-groups/:skillGroupId/skills",
+    async (info: Parameters<HttpResponseResolver<{ skillGroupId: string }, AddSkillRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getAddSkillResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getEditSkillMockHandler = (
+  overrideResponse?:
+    | SkillResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<{ skillId: string }, EditSkillRequestDto>>[0],
+      ) => Promise<SkillResponseDto> | SkillResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ skillId: string }, EditSkillRequestDto>(
+    "*/api/library/skills/:skillId",
+    async (info: Parameters<HttpResponseResolver<{ skillId: string }, EditSkillRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getEditSkillResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getDeleteSkillMockHandler = (
+  overrideResponse?: void | ((info: Parameters<HttpResponseResolver<{ skillId: string }>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ skillId: string }>(
+    "*/api/library/skills/:skillId",
+    async (info: Parameters<HttpResponseResolver<{ skillId: string }>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getOrderSkillsMockHandler = (
+  overrideResponse?:
+    | void
+    | ((info: Parameters<HttpResponseResolver<{ skillGroupId: string }, OrderRequestDto>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ skillGroupId: string }, OrderRequestDto>(
+    "*/api/library/skill-groups/:skillGroupId/skills/order",
+    async (info: Parameters<HttpResponseResolver<{ skillGroupId: string }, OrderRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getAddCustomSectionMockHandler = (
+  overrideResponse?:
+    | CustomSectionResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<PathParams, AddCustomSectionRequestDto>>[0],
+      ) => Promise<CustomSectionResponseDto> | CustomSectionResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, AddCustomSectionRequestDto>(
+    "*/api/library/custom-sections",
+    async (info: Parameters<HttpResponseResolver<PathParams, AddCustomSectionRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getAddCustomSectionResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getEditCustomSectionMockHandler = (
+  overrideResponse?:
+    | CustomSectionResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<{ customSectionId: string }, EditCustomSectionRequestDto>>[0],
+      ) => Promise<CustomSectionResponseDto> | CustomSectionResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ customSectionId: string }, EditCustomSectionRequestDto>(
+    "*/api/library/custom-sections/:customSectionId",
+    async (info: Parameters<HttpResponseResolver<{ customSectionId: string }, EditCustomSectionRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getEditCustomSectionResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getDeleteCustomSectionMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<{ customSectionId: string }>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ customSectionId: string }>(
+    "*/api/library/custom-sections/:customSectionId",
+    async (info: Parameters<HttpResponseResolver<{ customSectionId: string }>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getOrderCustomSectionsMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<PathParams, OrderRequestDto>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<PathParams, OrderRequestDto>(
+    "*/api/library/custom-sections/order",
+    async (info: Parameters<HttpResponseResolver<PathParams, OrderRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getAddCustomItemMockHandler = (
+  overrideResponse?:
+    | CustomItemResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<{ customSectionId: string }, AddCustomItemRequestDto>>[0],
+      ) => Promise<CustomItemResponseDto> | CustomItemResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<{ customSectionId: string }, AddCustomItemRequestDto>(
+    "*/api/library/custom-sections/:customSectionId/items",
+    async (info: Parameters<HttpResponseResolver<{ customSectionId: string }, AddCustomItemRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getAddCustomItemResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getEditCustomItemMockHandler = (
+  overrideResponse?:
+    | CustomItemResponseDto
+    | ((
+        info: Parameters<HttpResponseResolver<{ customItemId: string }, EditCustomItemRequestDto>>[0],
+      ) => Promise<CustomItemResponseDto> | CustomItemResponseDto),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ customItemId: string }, EditCustomItemRequestDto>(
+    "*/api/library/custom-items/:customItemId",
+    async (info: Parameters<HttpResponseResolver<{ customItemId: string }, EditCustomItemRequestDto>>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getEditCustomItemResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getDeleteCustomItemMockHandler = (
+  overrideResponse?:
+    void | ((info: Parameters<HttpResponseResolver<{ customItemId: string }>>[0]) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.delete<{ customItemId: string }>(
+    "*/api/library/custom-items/:customItemId",
+    async (info: Parameters<HttpResponseResolver<{ customItemId: string }>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
+
+export const getOrderCustomItemsMockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<HttpResponseResolver<{ customSectionId: string }, OrderRequestDto>>[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.put<{ customSectionId: string }, OrderRequestDto>(
+    "*/api/library/custom-sections/:customSectionId/items/order",
+    async (info: Parameters<HttpResponseResolver<{ customSectionId: string }, OrderRequestDto>>[0]) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
 export const getLibraryMock = () => [
   getGetLibraryMockHandler(),
   getSaveProfileMockHandler(),
@@ -952,4 +1331,20 @@ export const getLibraryMock = () => [
   getEditCertificationMockHandler(),
   getDeleteCertificationMockHandler(),
   getOrderCertificationsMockHandler(),
+  getAddSkillGroupMockHandler(),
+  getEditSkillGroupMockHandler(),
+  getDeleteSkillGroupMockHandler(),
+  getOrderSkillGroupsMockHandler(),
+  getAddSkillMockHandler(),
+  getEditSkillMockHandler(),
+  getDeleteSkillMockHandler(),
+  getOrderSkillsMockHandler(),
+  getAddCustomSectionMockHandler(),
+  getEditCustomSectionMockHandler(),
+  getDeleteCustomSectionMockHandler(),
+  getOrderCustomSectionsMockHandler(),
+  getAddCustomItemMockHandler(),
+  getEditCustomItemMockHandler(),
+  getDeleteCustomItemMockHandler(),
+  getOrderCustomItemsMockHandler(),
 ];

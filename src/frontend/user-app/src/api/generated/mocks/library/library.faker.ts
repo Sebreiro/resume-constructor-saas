@@ -14,6 +14,10 @@ import type { ContactResponseDto } from "../model/contact-response-dto";
 
 import { ContactType } from "../model/contact-type";
 
+import type { CustomItemResponseDto } from "../model/custom-item-response-dto";
+
+import type { CustomSectionResponseDto } from "../model/custom-section-response-dto";
+
 import type { EducationResponseDto } from "../model/education-response-dto";
 
 import type { JobResponseDto } from "../model/job-response-dto";
@@ -27,6 +31,10 @@ import type { ProfileResponseDto } from "../model/profile-response-dto";
 import type { ProjectResponseDto } from "../model/project-response-dto";
 
 import type { RoleResponseDto } from "../model/role-response-dto";
+
+import type { SkillGroupResponseDto } from "../model/skill-group-response-dto";
+
+import type { SkillResponseDto } from "../model/skill-response-dto";
 
 import type { SpokenLanguageResponseDto } from "../model/spoken-language-response-dto";
 
@@ -513,5 +521,153 @@ export const getEditCertificationResponseMock = (
   issued: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
   expires: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
   link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  ...overrideResponse,
+});
+
+export const getAddSkillGroupResponseMock = (
+  overrideResponse: Partial<Extract<SkillGroupResponseDto, object>> = {},
+): SkillGroupResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+  name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  skills: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
+  ...overrideResponse,
+});
+
+export const getEditSkillGroupResponseMock = (
+  overrideResponse: Partial<Extract<SkillGroupResponseDto, object>> = {},
+): SkillGroupResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+  name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  skills: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  })),
+  ...overrideResponse,
+});
+
+export const getAddSkillResponseMock = (
+  overrideResponse: Partial<Extract<SkillResponseDto, object>> = {},
+): SkillResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+  name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
+
+export const getEditSkillResponseMock = (
+  overrideResponse: Partial<Extract<SkillResponseDto, object>> = {},
+): SkillResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+  name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  ...overrideResponse,
+});
+
+export const getAddCustomSectionResponseMock = (
+  overrideResponse: Partial<Extract<CustomSectionResponseDto, object>> = {},
+): CustomSectionResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+  title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+    title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    subtitle: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    start: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    runs: faker.helpers.arrayElement([
+      Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+        text: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        bold: faker.datatype.boolean(),
+        link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+      })),
+      null,
+    ]),
+  })),
+  ...overrideResponse,
+});
+
+export const getEditCustomSectionResponseMock = (
+  overrideResponse: Partial<Extract<CustomSectionResponseDto, object>> = {},
+): CustomSectionResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+  title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+    title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    subtitle: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    start: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    runs: faker.helpers.arrayElement([
+      Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+        text: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        bold: faker.datatype.boolean(),
+        link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+      })),
+      null,
+    ]),
+  })),
+  ...overrideResponse,
+});
+
+export const getAddCustomItemResponseMock = (
+  overrideResponse: Partial<Extract<CustomItemResponseDto, object>> = {},
+): CustomItemResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+  title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  subtitle: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  start: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  runs: faker.helpers.arrayElement([
+    Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+      text: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      bold: faker.datatype.boolean(),
+      link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    })),
+    null,
+  ]),
+  ...overrideResponse,
+});
+
+export const getEditCustomItemResponseMock = (
+  overrideResponse: Partial<Extract<CustomItemResponseDto, object>> = {},
+): CustomItemResponseDto => ({
+  id: faker.string.uuid(),
+  version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+  title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+  subtitle: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  start: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  runs: faker.helpers.arrayElement([
+    Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+      text: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      bold: faker.datatype.boolean(),
+      link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    })),
+    null,
+  ]),
   ...overrideResponse,
 });

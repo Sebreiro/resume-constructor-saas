@@ -177,11 +177,19 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
   collects the texts from the bodies of the flow and from the library it reads, so nobody lists them by hand. A later
   kind of item gets one `Step` for each of its routes: an invented text in every member of the body, one stored call
   that names an item no other step deletes, and refused calls for an old version, for a broken rule and for a body that
-  cannot be read. A member with an enum gets one more refused call, with a text the contract does not name. A changing
-  route without a step fails the test.
+  cannot be read. `StepsOfAList` and `StepsOfAnInnerList` make the steps of an add and an edit from such values, for a
+  list of the library and for one under an item. A member with an enum gets one more refused call, with a text the
+  contract does not name. The dates (`start`, `end`, `issued` and `expires`) are not looked for, because
+  their few digits stand in ids and times by chance. A changing route without a step fails the test.
+- `LibraryLists` is the table of the lists that a user orders, with one entry for each. `LibraryOrderTests` prove the
+  order and `CreationMomentTests` the moment an item was made for every entry, and an order route without an entry fails
+  the first of them. `SectionProofs` adds and edits an item of such a list and compares the whole answer and the read of
+  the library, with the items that it holds. `GroupProofs` have the steps for a list whose items hold a list that may be
+  empty.
 - Three walks cover the routes a host has mapped, so a later route cannot be forgotten. `MappedRoutes` reads the routes,
   and `RouteSamples` is the table with one row for each route that needs a session: the named ids of its call, its
-  body, and the action of its change set. `WrongUserTests` fail for a route without a session that is not on their list
+  body, and the action of its change set. `RouteSamples.RowsOfAList` makes the four rows of a list: its add, edit,
+  deletion and order. `WrongUserTests` fail for a route without a session that is not on their list
   of public routes, for a route with one that has no row, and for a row whose body lacks an id that the published
   document takes there, which `ContractIds` reads. They take each id of a row once from another user, and all of them
   together, and expect the answer for ids that nobody has. Then the caller deletes the same items of its own, and the
