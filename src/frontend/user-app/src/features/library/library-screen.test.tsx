@@ -12,10 +12,10 @@ import {
   releaseHeldLibraryRequests,
   sentLibraryRequests,
 } from "@/api";
-import type { LibraryMockAnswer, LibraryOperationName } from "@/api";
+import type { LibraryMockAnswer, LibraryOperationName, LibraryResponseDto } from "@/api";
 import { renderScreen, waitForArrival } from "@/shared/testing";
 import { LibraryScreen } from "./library-screen";
-import { heading, headingsIn, libraryWith, sectionHeadings, sectionLists } from "./library-test-page";
+import { heading, headingsIn, libraryWith, resizePage, sectionHeadings, sectionLists } from "./library-test-page";
 
 const titleText = "Your library";
 
@@ -377,4 +377,48 @@ test("says that the change is saved when another read came between the press and
   releaseHeldLibraryRequests();
 
   await expect.element(page.getByRole("alert")).toHaveTextContent(savedText);
+});
+
+/**
+ * The members of the stored items that hold the first line of an item.
+ */
+const firstLines = ["fullName", "value", "label", "company", "title", "name", "qualification", "text"];
+
+/**
+ * Makes the first line of every item of a library 200 letters long with no blank, so it takes several lines.
+ */
+const withLongNames = (library: LibraryResponseDto): LibraryResponseDto =>
+  JSON.parse(JSON.stringify(library), (key, value: unknown) =>
+    firstLines.includes(key) && typeof value === "string" ? value.padEnd(200, "W") : value,
+  ) as LibraryResponseDto;
+
+/**
+ * Finds the middle of the first line of the first text in a part of the page. It is no number for a part without one.
+ */
+const middleOfFirstLine = (part: Element | null | undefined): number => {
+  const line = document.createRange();
+  const first = part == null ? null : document.createTreeWalker(part, NodeFilter.SHOW_TEXT).nextNode();
+  if (first !== null) {
+    line.selectNodeContents(first);
+  }
+  const [{ top, bottom } = { top: NaN, bottom: NaN }] = line.getClientRects();
+  return (top + bottom) / 2;
+};
+
+test.for([
+  { names: "one line", library: (stored: LibraryResponseDto) => stored, hasLongNames: false },
+  { names: "several lines", library: withLongNames, hasLongNames: true },
+])("in a wide window the first line of an item stands on one line with its buttons: $names", async (row) => {
+  await resizePage(1200);
+  const { headingsNow, screen } = await renderLibrary(row.library({ ...mockFilledLibrary, ...sectionLists }));
+  await expect.poll(headingsNow).toEqual(sectionHeadings.en);
+  const edits = [...screen.container.querySelectorAll("button")].filter(({ textContent }) => textContent === "Edit");
+  const rows = edits.map((edit) => ({ edit, text: edit.parentElement?.previousElementSibling }));
+  const heights = rows.map(({ text }) => text?.getBoundingClientRect().height ?? 0);
+
+  expect(rows.length).toBeGreaterThanOrEqual(13);
+  expect(heights.every((height) => height > (row.hasLongNames ? 46 : 0))).toBe(true);
+  for (const { edit, text } of rows) {
+    expect(Math.abs(middleOfFirstLine(text) - middleOfFirstLine(edit)), text?.textContent).toBeLessThan(1.5);
+  }
 });

@@ -296,7 +296,8 @@ phase):
 ### How an item reads
 
 Every part that is not filled is left out, with no label and no dash. From 960 px the text stands beside the action
-column, below it the action row is under the text (P4).
+column, and its first line stands on one line with the labels of the buttons. Below 960 px the action row is under the
+text (P4).
 
 | Kind | Lines, in this order | Name line | Source |
 |------|----------------------|-----------|--------|
@@ -586,6 +587,7 @@ at 320 px, in both languages, with no sideways scroll:
 | "Library" in the header does nothing on its own page, and is held while a form is changed | It goes to the top and puts focus on the title; it is not held | With nine sections a way to the top is needed, and nothing is lost |
 | "Where focus goes": after a save or a delete focus always goes to its place | Only when focus is still in the form or the question, or was lost with it. A user who went to another place of the page meanwhile stays there: a section link, "Library" in the header, a typed section, or a button, also one that waits for the save | Only now can a user go elsewhere while a request runs without leaving the page |
 | The heading of a section ("Profile", "Work experience") has 15 px / 700 and a line of 23 px | 20 px / 700 and a line of 28 px. "Contacts", a company and a role title keep 15 px | Review: among nine sections the eye has to find where one starts |
+| From 960 px the action column has its top at the top of the first line of the text | The first line and the labels of the buttons stand on one line | Review: the text stood 6 px higher than the labels, and skills are rows close to each other |
 | A page has one navigation landmark | `/library` has two, the second with a name | CONTEXT |
 | A form with a formatted text is 560 px wide and holds nothing else | It is 560 px wide, its other fields 400 px | New forms have both |
 | A field that may stay empty says "(optional)" in its label | For dates the line of the group says it once | The word in every label would not fit the year field of 96 px |
