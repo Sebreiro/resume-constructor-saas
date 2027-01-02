@@ -191,3 +191,37 @@ Under `src/frontend/user-app/src/`:
 
 Context read: `05-UI-SPEC.md`, `05-CONTEXT.md`, `04-UI-REVIEW.md`, parts of `04-UI-SPEC.md`, and the headings of the two
 frontend reviews of this phase.
+
+---
+
+## Fixes
+
+Made on 2027-01-02, each with a test that was seen failing first. The scores above are those of the audit.
+
+| Finding | Severity | Commit | What was done |
+|---------|----------|--------|---------------|
+| The first wrong field is cut, WebKit | major | `ff454bd` | See under the table |
+| A section heading looks like the names in it | major | `1d33f92` | 20 px / 700, line of 28 px, for level 2 on the library page alone. The contract says so in "Typography" |
+| The text stands 6 px above its buttons | minor | `4e7bab3` | `align-items: baseline`, for names of one line and of several. The discs of the lists follow their text |
+| Forced colors, unavailable buttons | minor | `823a6e1` | `GrayText` for the text and the border, also under the pointer |
+| The ring is cut at the edge of the window | minor | `cbe22b0` | `scroll-margin-block: 4px` on `.button` |
+
+**The first wrong field.** The proposal of this review was tried. It showed the field, but it also moved the page by 8 px
+when the field and its label stood in the window already, because a margin of 32 px is more than the label needs. So
+`use-error-lines.ts` measures the field and its label. When one of them is cut or outside, both go to the middle of the
+window, where Chromium puts a field by itself, with room for the error line. Else nothing moves. It holds for a line, a
+select, a formatted text and a box, in every form that uses these lines. A formatted text that is higher than the
+window with its label is left where the browser shows its cursor.
+
+These stay, by decision:
+
+| Finding | Severity | Why it stays |
+|---------|----------|--------------|
+| Equal names of buttons for equal items | minor | Each button stands in a group with a name |
+| The question for a summary without a label | taste | It stands under the text it asks about |
+| The length of the page | taste | The links to the sections are the way through it |
+| Grey buttons while a save runs | taste | The contract asks for it |
+| In WebKit a pressed button takes no focus from the mouse | known limit | It is the way of that browser, as in Phase 4 |
+
+The contrast theme was measured in Chromium alone, the only engine of the tests that can show one. Firefox does not
+start on the machine of these repairs, so its run is the one of CI.

@@ -13,6 +13,7 @@
   font-weight: 700;
   white-space: nowrap;
   cursor: pointer;
+  scroll-margin-block: 4px;
 }
 
 .filled {
@@ -74,4 +75,15 @@
 .outlined[aria-disabled="true"],
 .outlined[aria-disabled="true"]:hover {
   border-color: var(--line);
+}
+
+/* A contrast theme of the system paints every button alike, so an unavailable one takes the color it has for that. */
+@media (forced-colors: active) {
+  .button:disabled,
+  .button:disabled:hover,
+  .button[aria-disabled="true"],
+  .button[aria-disabled="true"]:hover {
+    border-color: GrayText;
+    color: GrayText;
+  }
 }

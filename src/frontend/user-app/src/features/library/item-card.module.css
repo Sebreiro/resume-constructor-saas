@@ -50,7 +50,7 @@
     display: grid;
     grid-template-columns: minmax(0, 560px) 320px;
     gap: 24px;
-    align-items: start;
+    align-items: baseline;
     justify-content: space-between;
   }
 }

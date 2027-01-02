@@ -124,3 +124,62 @@ test("puts a field error of the server on its field", async () => {
 
   await expect.poll(() => lines.current.lineOf("notes").error).toBe(`${dishTexts.es.tooLong} 900`);
 });
+
+/**
+ * Puts the editing area of the notes far down on the page, 90 px under the start of its label.
+ *
+ * @param notes - The editing area.
+ * @param height - The height of the area in px.
+ * @returns The label.
+ */
+const placeFarDown = (notes: HTMLElement, height: number): HTMLElement => {
+  const label = document.createElement("p");
+  label.id = "notes-label";
+  label.textContent = "Notes";
+  label.style.cssText = "height: 90px; margin: 2000px 0 0";
+  notes.before(onPage(label));
+  notes.setAttribute("aria-labelledby", label.id);
+  notes.style.cssText = `height: ${String(height)}px; margin-bottom: 2000px`;
+  onTestFinished(() => {
+    window.scrollTo(0, 0);
+  });
+  return label;
+};
+
+/**
+ * Sees that a step leaves a scrolled page where it is.
+ */
+const expectNoScroll = (step: () => void): void => {
+  const scrolled = window.scrollY;
+  expect(scrolled).toBeGreaterThan(0);
+
+  step();
+
+  expect(window.scrollY).toBe(scrolled);
+};
+
+test("puts a cut field in the middle of the window with its label, and then leaves the page as it is", async () => {
+  const { notes, lines } = await renderLines();
+  const label = placeFarDown(notes, 100);
+  const spaces = () => [label.getBoundingClientRect().top, window.innerHeight - notes.getBoundingClientRect().bottom];
+  notes.scrollIntoView({ block: "start", behavior: "instant" });
+  expect(spaces()[0]).toBeCloseTo(-90, 0);
+
+  lines.current.show({ notes: required });
+
+  const [above = NaN, below = NaN] = spaces();
+  expect(above).toBeGreaterThan(0);
+  expect(Math.abs(above - below)).toBeLessThanOrEqual(1.5);
+
+  window.scrollBy({ top: above, behavior: "instant" });
+  expectNoScroll(() => lines.current.show({ notes: required }));
+});
+
+test("leaves a field that is higher than the window where the user reads it", async () => {
+  const { notes, lines } = await renderLines();
+  placeFarDown(notes, 2 * window.innerHeight);
+  notes.focus();
+  notes.scrollIntoView({ block: "end", behavior: "instant" });
+
+  expectNoScroll(() => lines.current.show({ notes: required }));
+});

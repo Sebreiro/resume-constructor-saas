@@ -257,7 +257,8 @@ imports only that file.
       the card of another item. The list in it stays while the form of the item is open.
     - `item-view.tsx` is one stored item in any of these looks: its text with its actions, and the places of its
       question, of its form and of the text of a move. `headed-item.tsx` adds the heading, which can take focus.
-      `item-heading.tsx` is that heading and the one of a list.
+      `item-heading.tsx` is that heading and the one of a list. The heading of a section, which has level 2, is larger
+      than every name inside it.
     - Three parts act on a stored item. `ItemSection` gives each of them what it needs, and none of them names a kind:
       - The action row (`ItemActions`) gets the kind and the id of the item and the id of the element with its name,
         which each button adds to its own text. It has "Edit", and the other buttons only when the item has them:
@@ -417,7 +418,8 @@ imports only that file.
     form. A request the server refuses for a value of a field carries the server's field errors in its outcome.
   - `use-error-lines.ts` is the hook of the error lines of the fields, for the checks of the browser and the field
     errors of the server alike. It moves focus to the first field with an error, which may be an input, a select or an
-    editing area, and holds the one rule of when a line is an alert.
+    editing area, brings that field into the window with its label when one of the two is not whole in it, because
+    Safari would cut them, and holds the one rule of when a line is an alert.
   - `use-asked-request.ts` builds the message of a status block, for a request a page sends on its own: the checking
     text or the text of the failure. It keeps the error of the last request while the request is sent again.
     `try-again-button.tsx` is the button "Try again" under it.
@@ -609,8 +611,9 @@ imports only that file.
     another page, texts that look like code, and no style element in the page), `library-sections.spec.ts` (the
     sections whose list stands on the page: two items are added to each, and one is edited, moved and deleted, each
     read after a reload, with its bold words and its links), `library-groups.spec.ts` (a group of skills and an own
-    section with what stands in them: several skills one after the other, a group that is deleted with its skills, and
-    two items with one title), `library-keyboard.spec.ts` (the library with the keyboard alone: a job, a bullet, a
+    section with what stands in them: several skills one after the other, a group that is deleted with its skills,
+    two items with one title, and a whole group and a whole own section that are moved, the section with another title
+    too, while what stands in them stays there), `library-keyboard.spec.ts` (the library with the keyboard alone: a job, a bullet, a
     move and a delete, the tab order of the page with every kind of item and of each form of the profile, the contacts
     and the jobs, and where focus goes, each time with its ring in the window), `library-keyboard-sections.spec.ts`
     (both forms of every other kind: the fields forward and back, "Save", "Cancel" and Enter, and where focus goes),
@@ -622,7 +625,9 @@ imports only that file.
     form holds), `library-section-links.spec.ts` (the links to the sections and their addresses: where the view and
     focus go after a press, "Back", "Forward", a typed address and "Library" in the header, with a changed form or a
     question that stays open, a save that ends after the user went to another section, and a form that closes below
-    its button), `library-isolation.spec.ts` (two accounts in one browser: the next user sees an empty library and no
+    its button), `library-wrong-field.spec.ts` (after a submit with an error the first wrong field stands in the
+    window with its label, for each kind of field and for the sign-up form, and the page does not move when it did
+    before), `library-isolation.spec.ts` (two accounts in one browser: the next user sees an empty library and no
     word of the one before, also in a page that stayed open) and `foreign-origin-guard.spec.ts` (the guard of
     `fixtures.ts` itself).
   - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a
