@@ -5,10 +5,11 @@ import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { useErrorLines } from "@/shared/forms";
 import { I18nProvider } from "@/shared/i18n";
+import { useFieldErrorText } from "./field-texts";
 import { roleFields, roleFormValues, toRoleRequest } from "./item-values";
 import type { RoleFormValues, RoleRequest } from "./item-values";
 import { checkRole } from "./library-field-checks";
-import { useLibraryTexts } from "./library-texts";
+import { roleTexts } from "./library-texts";
 import { RoleFields } from "./role-fields";
 
 const texts = {
@@ -56,7 +57,7 @@ const RoleForm = ({ start, onRequest }: RoleFormProps) => {
   const startRef = useRef<HTMLInputElement>(null);
   const endRef = useRef<HTMLInputElement>(null);
   const inputs = { title: titleRef, location: locationRef, start: startRef, end: endRef };
-  const { fieldErrorText } = useLibraryTexts();
+  const fieldErrorText = useFieldErrorText(roleTexts);
   const lines = useErrorLines(roleFields, inputs, (field, error) => fieldErrorText(field, error, values));
   const submit: SubmitEventHandler<HTMLFormElement> = (event) => {
     event.preventDefault();

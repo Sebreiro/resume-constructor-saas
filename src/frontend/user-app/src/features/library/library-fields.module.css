@@ -4,6 +4,10 @@
   gap: 16px;
 }
 
+.fields > :not(.paragraph) {
+  max-width: 400px;
+}
+
 .date {
   display: flex;
   flex-wrap: wrap;
@@ -20,9 +24,26 @@
   min-width: 0;
 }
 
-.firstRole {
+.firstRole,
+.groupLine {
   margin: 0;
   color: var(--bright);
   font-size: 15px;
   font-weight: 700;
+}
+
+.groupHint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.storedLine {
+  margin: 4px 0 0;
+}
+
+.storedText {
+  margin-top: 8px;
 }

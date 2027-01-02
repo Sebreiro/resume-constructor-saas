@@ -1,109 +1,13 @@
-import { useId } from "react";
 import { useTranslation } from "@/shared/i18n";
-import { CheckboxField, FieldErrorLine, NarrowTextField, SelectField, TextField } from "@/shared/ui";
-import type { NarrowTextFieldProps } from "@/shared/ui";
+import { CheckboxField, TextField } from "@/shared/ui";
+import { EdgeDateField } from "./date-fields";
 import type { FieldGroupProps, RoleField, RoleFormValues } from "./item-values";
 import styles from "./library-fields.module.css";
-import { monthNames } from "./partial-date";
-
-/**
- * The props of {@link MonthField}.
- */
-interface MonthFieldProps {
-  /** The text of the label. */
-  readonly label: string;
-
-  /** The chosen month in two digits, or an empty text for none. */
-  readonly value: string;
-
-  /** Called with the month the user chose. */
-  readonly onChoose: (month: string) => void;
-}
-
-/**
- * The select of a month. It starts with "No month" and has the months of the translation files.
- */
-const MonthField = ({ label, value, onChoose }: MonthFieldProps) => {
-  const { t } = useTranslation("library");
-
-  return (
-    <div className={styles["month"]}>
-      <SelectField
-        label={label}
-        autoComplete="off"
-        value={value}
-        onChange={({ target }) => {
-          onChoose(target.value);
-        }}
-      >
-        <option value="">{t("month.none")}</option>
-        {monthNames.map((name, index) => (
-          <option key={name} value={String(index + 1).padStart(2, "0")}>
-            {t(`month.${name}`)}
-          </option>
-        ))}
-      </SelectField>
-    </div>
-  );
-};
-
-/**
- * The field of a year, 96 px wide, with the keyboard for numbers on a phone.
- */
-const YearField = (props: NarrowTextFieldProps) => (
-  <div className={styles["year"]}>
-    <NarrowTextField {...props} required inputMode="numeric" autoComplete="off" />
-  </div>
-);
 
 /**
  * The props of {@link RoleFields}.
  */
 export type RoleFieldsProps = FieldGroupProps<RoleFormValues, RoleField>;
-
-/**
- * The props of {@link DateFields}.
- */
-interface DateFieldsProps extends RoleFieldsProps {
-  /** The date the two fields hold. */
-  readonly date: "start" | "end";
-}
-
-/**
- * The month and the year of one date, side by side; the year stands under the month in a narrow column. The error line
- * of the date stands under both, as wide as the form: the year field is too narrow for a sentence.
- */
-const DateFields = ({ date, values, inputs, lineOf, onChange }: DateFieldsProps) => {
-  const { t } = useTranslation("library");
-  const { [date]: yearRef } = inputs;
-  const [month, year] = [`${date}Month`, `${date}Year`] as const;
-  const errorId = useId();
-  const line = lineOf(date);
-
-  return (
-    <div>
-      <div className={styles["date"]}>
-        <MonthField
-          label={t(`field.${month}`)}
-          value={values[month]}
-          onChoose={(chosen) => {
-            onChange({ [month]: chosen }, [date]);
-          }}
-        />
-        <YearField
-          ref={yearRef}
-          label={t(`field.${year}`)}
-          value={values[year]}
-          errorId={line.error === undefined ? undefined : errorId}
-          onChange={({ target }) => {
-            onChange({ [year]: target.value }, [date]);
-          }}
-        />
-      </div>
-      <FieldErrorLine id={errorId} text={line.error} alertKey={line.errorAlertKey} />
-    </div>
-  );
-};
 
 /**
  * The field of a location, which may stay empty: of a role and of the profile.
@@ -161,7 +65,7 @@ export const RoleFields = (props: RoleFieldsProps) => {
         }}
       />
       <LocationField {...props} />
-      <DateFields {...props} date="start" />
+      <EdgeDateField {...props} edge="start" isRequired />
       <CheckboxField
         checked={values.worksHere}
         onChange={({ target }) => {
@@ -170,7 +74,7 @@ export const RoleFields = (props: RoleFieldsProps) => {
       >
         {t("field.worksHere")}
       </CheckboxField>
-      {values.worksHere ? null : <DateFields {...props} date="end" />}
+      {values.worksHere ? null : <EdgeDateField {...props} edge="end" isRequired />}
     </div>
   );
 };

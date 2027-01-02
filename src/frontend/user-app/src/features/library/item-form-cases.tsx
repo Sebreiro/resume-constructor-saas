@@ -209,14 +209,20 @@ const accountCases = (kind: ItemFormKind): void => {
   );
 };
 
+/**
+ * The keyboard presses "Cancel" here, because its focus is the point of the case. Safari gives a button that is pressed
+ * with the pointer no focus. Nothing is lost by that: the next Tab goes on from the pressed button, and after the read
+ * focus goes to the same heading.
+ */
 const goneCase = (kind: ItemFormKind, { what, library, focus }: GoneItem): void => {
   test(`${kind.name}, the ${what} is gone: Cancel reads the library and focus goes to what is left`, async () => {
     await renderTypedForm(kind);
     await refuse(kind);
     await expect.element(message).toHaveTextContent(goneTexts[what]);
+    await expect.element(save).toHaveFocus();
     await applyLibraryMock({ library: { late: library } });
 
-    await button("Cancel").click();
+    await userEvent.keyboard("{Tab}{Enter}");
 
     await expect.element(form.getByRole("status")).toHaveTextContent("Loading your library…");
     await expect.element(button("Cancel")).toHaveFocus();

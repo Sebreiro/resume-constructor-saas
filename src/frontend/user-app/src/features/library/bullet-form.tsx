@@ -1,50 +1,32 @@
-import { useRef } from "react";
 import { useAddBullet, useEditBullet } from "@/api";
 import type { BulletResponseDto } from "@/api";
-import { FormattedText, FormattedTextField, haveSameText } from "@/shared/formatted-text";
-import type { FormattedTextHandle } from "@/shared/formatted-text";
+import { FormattedText } from "@/shared/formatted-text";
 import { useTranslation } from "@/shared/i18n";
+import { useFieldErrorText } from "./field-texts";
 import type { ItemFields, ItemKind } from "./item-kind";
 import { bulletFields, bulletFormValues, toBulletRequest } from "./item-values";
 import type { BulletField, BulletFormValues } from "./item-values";
 import { KindForm } from "./kind-form";
 import { checkBullet } from "./library-field-checks";
 import { libraryKinds } from "./library-kinds";
-import { libraryLimits } from "./library-limits";
 import { toTextRuns } from "./library-runs";
-import { useLibraryTexts } from "./library-texts";
+import { bulletTexts } from "./library-texts";
 import type { OpenItemProps } from "./library-page";
+import { isSameText, TextPart, useTextPart } from "./text-part";
 
 /**
- * The one field of a bullet, with its two error lines on it: the one of the text and the one of an address in it. An
- * address that is typed and not set yet counts as a change, and a save sets it first.
+ * The one field of a bullet. It is the first one of its form, so the form enters it by its own way in.
  */
 const useBulletFields = (): ItemFields<BulletFormValues, BulletField> => {
   const { t } = useTranslation("library");
-  const areaRef = useRef<HTMLElement>(null);
-  const handleRef = useRef<FormattedTextHandle>(null);
+  const { inputs, handleRef, settle, enter } = useTextPart();
 
   return {
-    inputs: { runs: areaRef, "runs.link": areaRef },
-    enter: () => handleRef.current?.focus(),
-    settle: () => handleRef.current?.settleLink() ?? true,
-    draw: ({ values, lineOf, onChange }, save) => (
-      <FormattedTextField
-        label={t("field.bulletText")}
-        maxLength={libraryLimits.bulletText}
-        initialRuns={values.runs}
-        {...lineOf("runs")}
-        {...lineOf("runs.link")}
-        onChange={(runs) => {
-          onChange({ runs }, bulletFields);
-        }}
-        onLinkTyped={(isLinkTyped) => {
-          onChange({ isLinkTyped }, []);
-        }}
-        onEnter={save}
-        areaRef={areaRef}
-        ref={handleRef}
-      />
+    inputs,
+    enter,
+    settle,
+    draw: (state, save) => (
+      <TextPart {...state} inputs={inputs} handleRef={handleRef} label={t("field.bulletText")} onEnter={save} />
     ),
   };
 };
@@ -57,14 +39,11 @@ const bulletKind: ItemKind<BulletResponseDto, BulletFormValues, BulletField> = {
   isHeaded: false,
   isWide: true,
   valuesOf: bulletFormValues,
-  isSame: ({ runs, isLinkTyped }, bullet) => !isLinkTyped && haveSameText(runs, bulletFormValues(bullet).runs),
+  isSame: (values, bullet) => isSameText(values, bulletFormValues(bullet)),
   requestOf: (values) => ({ ...toBulletRequest(values), isLinkTyped: values.isLinkTyped }),
   check: checkBullet,
   savedText: ({ runs }) => <FormattedText runs={toTextRuns(runs)} />,
-  useErrorText: () => {
-    const { fieldErrorText } = useLibraryTexts();
-    return (field, error) => fieldErrorText(field, error);
-  },
+  useErrorText: () => useFieldErrorText(bulletTexts),
   useFields: useBulletFields,
   useCalls: () => {
     const [addBullet, editBullet] = [useAddBullet(), useEditBullet()];

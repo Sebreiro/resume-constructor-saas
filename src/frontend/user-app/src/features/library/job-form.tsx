@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 import { ApiHttpError, useAddJob, useEditJob, useEditRole } from "@/api";
 import type { JobResponseDto, LibraryChange, RoleResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import { useFieldErrorText } from "./field-texts";
 import { ItemForm } from "./item-form";
 import type { ItemKind } from "./item-kind";
 import {
@@ -21,7 +22,7 @@ import { JobFields, NewJobFields } from "./job-fields";
 import { KindForm } from "./kind-form";
 import { checkJob, checkNewJob } from "./library-field-checks";
 import { libraryKinds } from "./library-kinds";
-import { useLibraryTexts } from "./library-texts";
+import { jobTexts, newJobTexts } from "./library-texts";
 import { RoleText } from "./role-form";
 import { useItemSave } from "./use-item-save";
 import type { OpenItemProps } from "./library-page";
@@ -77,10 +78,7 @@ const jobKind: ItemKind<JobResponseDto, JobFormValues, JobField> = {
   requestOf: toJobRequest,
   check: checkJob,
   savedText: (job) => <JobText job={job} />,
-  useErrorText: () => {
-    const { fieldErrorText } = useLibraryTexts();
-    return (field, error) => fieldErrorText(field, error);
-  },
+  useErrorText: () => useFieldErrorText(jobTexts),
   useFields: () => {
     const companyRef: RefObject<HTMLInputElement | null> = useRef(null);
     const descriptionRef: RefObject<HTMLInputElement | null> = useRef(null);
@@ -196,7 +194,7 @@ const useSaveMadeJob = ({
  */
 export const NewJobForm = ({ page, part }: OpenItemProps) => {
   const { t } = useTranslation("library");
-  const { fieldErrorText } = useLibraryTexts();
+  const errorText = useFieldErrorText(newJobTexts);
   const requests = useSaveMadeJob({ page, part });
   const companyRef: RefObject<HTMLInputElement | null> = useRef(null);
   const descriptionRef: RefObject<HTMLInputElement | null> = useRef(null);
@@ -237,7 +235,7 @@ export const NewJobForm = ({ page, part }: OpenItemProps) => {
       </>
     ),
     check: checkNewJob,
-    errorText: (field, error, { role }) => fieldErrorText(field, error, role),
+    errorText,
     ...requests,
     savedPlace: ({ id }) => (part.spot === "add" ? { spot: "heading", kind: "job", id } : part),
   });

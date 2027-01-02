@@ -90,3 +90,30 @@ test("a stored text that is no date is shown as it is", async () => {
 
   await expect.element(dates).toHaveTextContent("spring 2021 – 2022-13");
 });
+
+test.for([
+  ["en", "2012", "2016-06", "2012 – June 2016"],
+  ["en", "2021", undefined, "2021 – present"],
+  ["en", undefined, "2016-06", "June 2016"],
+  ["en", null, "2016", "2016"],
+  ["en", undefined, null, undefined],
+  ["es", "2012", "2016-06", "2012 – junio de 2016"],
+  ["es", "2021", null, "2021 – actualidad"],
+  ["es", null, "2016-06", "junio de 2016"],
+  ["es", null, undefined, undefined],
+] as const)("in %s dates that may be missing, %s and %s, are “%s”", async ([language, start, end, expected]) => {
+  await setLanguage(language);
+  const { result } = await renderHook(useDateTexts, { wrapper: I18nProvider });
+
+  expect(result.current.rangeText(start, end)).toBe(expected);
+});
+
+test.for([
+  ["en", "Issued March 2024", "Valid until 2027"],
+  ["es", "Emitida en marzo de 2024", "Válida hasta 2027"],
+] as const)("in %s the two dates of a certification are “%s” and “%s”", async ([language, issued, validUntil]) => {
+  await setLanguage(language);
+  const { result } = await renderHook(useDateTexts, { wrapper: I18nProvider });
+
+  expect([result.current.issuedText("2024-03"), result.current.validUntilText("2027")]).toEqual([issued, validUntil]);
+});

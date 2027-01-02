@@ -5,12 +5,13 @@ import type { ProfileResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { ItemActions } from "./item-actions";
 import styles from "./item-card.module.css";
+import { useFieldErrorText } from "./field-texts";
 import { FormPlace } from "./form-place";
 import { ItemForm, PageButton } from "./item-form";
 import { profileFields, profileFormValues, toProfileRequest } from "./item-values";
 import type { ProfileFormValues } from "./item-values";
 import { checkProfile } from "./library-field-checks";
-import { useLibraryTexts } from "./library-texts";
+import { profileTexts } from "./library-texts";
 import { ProfileFields } from "./profile-fields";
 import { useItemSave } from "./use-item-save";
 import type { LibraryPage, OpenItemProps } from "./library-page";
@@ -83,7 +84,7 @@ const ProfileValues = ({ profile: { fullName, location } }: ProfileValuesProps) 
  */
 export const ProfileForm = ({ page, part }: OpenItemProps) => {
   const { t } = useTranslation("library");
-  const { fieldErrorText } = useLibraryTexts();
+  const errorText = useFieldErrorText(profileTexts);
   const saveProfile = useSaveProfile();
   const { libraryId } = page.library;
   const fullNameRef: RefObject<HTMLInputElement | null> = useRef(null);
@@ -100,7 +101,7 @@ export const ProfileForm = ({ page, part }: OpenItemProps) => {
     requestOf: toProfileRequest,
     savedText: (profile) => <ProfileValues profile={profile} />,
     check: checkProfile,
-    errorText: (field, error) => fieldErrorText(field, error),
+    errorText,
     savedPlace: () => editProfile,
     add: (values) => saveProfile({ data: { libraryId, ...toProfileRequest(values) } }),
     edit: (values, { version }) => saveProfile({ data: { libraryId, ...toProfileRequest(values), version } }),

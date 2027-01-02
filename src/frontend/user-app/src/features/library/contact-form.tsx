@@ -2,9 +2,9 @@ import { useRef } from "react";
 import type { RefObject } from "react";
 import { useAddContact, useEditContact } from "@/api";
 import type { ContactResponseDto } from "@/api";
-import { TextLink } from "@/shared/ui";
 import { ContactFields } from "./contact-fields";
 import { contactLookOf, useContactName } from "./contact-kinds";
+import { useFieldErrorText } from "./field-texts";
 import styles from "./item-card.module.css";
 import type { ItemKind } from "./item-kind";
 import { contactFields, contactFormValues, toContactRequest } from "./item-values";
@@ -12,8 +12,9 @@ import type { ContactField, ContactFormValues } from "./item-values";
 import { KindForm } from "./kind-form";
 import { checkContact } from "./library-field-checks";
 import { libraryKinds } from "./library-kinds";
-import { useLibraryTexts } from "./library-texts";
+import { contactTexts } from "./library-texts";
 import type { OpenItemProps } from "./library-page";
+import { StoredLink } from "./web-link";
 
 /**
  * The props of {@link ContactText}.
@@ -40,13 +41,7 @@ export const ContactText = ({ contact }: ContactTextProps) => {
         {nameOf(contact)}
       </p>
       <p className={styles["value"]} dir="auto">
-        {href === undefined ? (
-          contact.value
-        ) : (
-          <TextLink href={href} newTab>
-            {contact.value}
-          </TextLink>
-        )}
+        {href === undefined ? contact.value : <StoredLink address={href} />}
       </p>
     </div>
   );
@@ -66,7 +61,7 @@ const contactKind: ItemKind<ContactResponseDto, ContactFormValues, ContactField>
   requestOf: toContactRequest,
   check: checkContact,
   savedText: (contact) => <ContactText contact={contact} />,
-  useErrorText: () => useLibraryTexts().fieldErrorText,
+  useErrorText: () => useFieldErrorText(contactTexts),
   useFields: () => {
     const typeRef: RefObject<HTMLSelectElement | null> = useRef(null);
     const labelRef: RefObject<HTMLInputElement | null> = useRef(null);
