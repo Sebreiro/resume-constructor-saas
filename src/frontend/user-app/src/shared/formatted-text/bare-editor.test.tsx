@@ -36,7 +36,7 @@ const renderEditor = async (
     wrap(
       <>
         <span id="label">{label}</span>
-        <BareEditor initialRuns={initialRuns} onChange={onChange} labelId="label" lineIds="hint" />
+        <BareEditor initialRuns={initialRuns} onChange={onChange} labelId="label" lineIds="hint" isRequired />
         <p id="hint">{hint}</p>
         <input aria-label={other} />
       </>,
@@ -73,7 +73,7 @@ test("has no description when no line describes it", async () => {
   const screen = await render(
     <>
       <span id="label">{label}</span>
-      <BareEditor initialRuns={[]} onChange={vi.fn()} labelId="label" lineIds={undefined} />
+      <BareEditor initialRuns={[]} onChange={vi.fn()} labelId="label" lineIds={undefined} isRequired />
     </>,
   );
 

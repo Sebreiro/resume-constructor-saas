@@ -76,7 +76,7 @@ export const DeleteQuestion = ({ question, confirm, isOnlyRole = true, ...option
   const { openPart, focus } = page;
   const groupRef = useQuestionElement(options);
   const { message, isSending, isLastRole, onDelete } = useItemDelete(options);
-  const answerRef = useAnswerInSight<HTMLDivElement>(message, isSending);
+  const answerRef = useAnswerInSight<HTMLDivElement>(message, isSending, () => [groupRef.current]);
   const isBlocked = isLastRole && isOnlyRole;
 
   const onKeep = (): void => {

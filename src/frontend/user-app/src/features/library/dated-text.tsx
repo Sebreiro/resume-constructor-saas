@@ -136,7 +136,7 @@ export interface DatedTextFieldsProps
 export const DatedTextFields = ({ boxLabel, textLabel, handleRef, onEnter, ...group }: DatedTextFieldsProps) => (
   <>
     <DateRange {...group} boxLabel={boxLabel} />
-    <TextPart {...group} label={textLabel} handleRef={handleRef} onEnter={onEnter} />
+    <TextPart {...group} label={textLabel} handleRef={handleRef} onEnter={onEnter} isOptional />
   </>
 );
 

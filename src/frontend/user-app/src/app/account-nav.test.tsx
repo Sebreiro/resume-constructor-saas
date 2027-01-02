@@ -2,7 +2,14 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
-import { applyAccountMock, markSessionStale, resetMockScenarios, sessionQueryOptions } from "@/api";
+import {
+  applyAccountMock,
+  applyLibraryMock,
+  markSessionStale,
+  mockFilledLibrary,
+  resetMockScenarios,
+  sessionQueryOptions,
+} from "@/api";
 import type { AccountSessionMock } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { App } from "./app";
@@ -250,6 +257,33 @@ test.for(bothSessions)("while the session is asked again, the items stay: %s", a
   await expect.poll(isFetchingSession).toBe(true);
   expect(headerControls()).toEqual(controlsOf.en[session]);
 });
+
+test.for(["/library#experience", "/library"])(
+  "'Library' on the library page at %s goes to its top and its title, and leaves a changed form open",
+  async (address) => {
+    onTestFinished(() => page.viewport(414, 896));
+    await page.viewport(414, 300);
+    await applyLibraryMock({ library: mockFilledLibrary });
+    await openHeader(address, "signed-in");
+    await page.getByRole("button", { name: "Edit Profile", exact: true }).click();
+    const name = page.getByRole("textbox", { name: "Full name", exact: true });
+    await name.fill("Ada Lovelace");
+    window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" });
+
+    for (const press of ["first", "second"]) {
+      await nav.getByRole("link", { name: "Library", exact: true }).click();
+
+      const title = page.getByRole("heading", { level: 1, name: "Your library", exact: true });
+      await expect.element(title, { message: `the ${press} press` }).toHaveFocus();
+      await expect.poll(() => router.state.location.href).toBe("/library");
+      await expect.poll(() => window.scrollY).toBe(0);
+      (document.activeElement as HTMLElement | null)?.blur();
+    }
+
+    await expect.element(name).toHaveValue("Ada Lovelace");
+    await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+  },
+);
 
 test.for((["en", "es"] as const).flatMap((language) => bothSessions.map((session) => ({ language, session }))))(
   "at 320 px the header wraps and the page does not scroll sideways: $language, $session",

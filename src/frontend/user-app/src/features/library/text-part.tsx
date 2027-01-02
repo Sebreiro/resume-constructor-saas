@@ -99,6 +99,9 @@ export interface TextPartProps extends FieldGroupProps<TextValues, TextPartField
 
   /** Called for Enter in the text, which saves as in every other field. */
   readonly onEnter: () => void;
+
+  /** Whether the text may be missing; it has to be there when absent. */
+  readonly isOptional?: boolean;
 }
 
 /**
@@ -108,7 +111,8 @@ export interface TextPartProps extends FieldGroupProps<TextValues, TextPartField
  * @param props - The label, the values, what {@link useTextPart} gives, the error lines and the change handler.
  * @returns The field.
  */
-export const TextPart = ({ label, values, inputs, handleRef, lineOf, onChange, onEnter }: TextPartProps) => {
+export const TextPart = (props: TextPartProps) => {
+  const { label, values, inputs, handleRef, lineOf, onChange, onEnter, isOptional = false } = props;
   const { runs: areaRef } = inputs;
 
   return (
@@ -116,6 +120,7 @@ export const TextPart = ({ label, values, inputs, handleRef, lineOf, onChange, o
       <FormattedTextField
         label={label}
         maxLength={libraryLimits.bulletText}
+        isOptional={isOptional}
         initialRuns={values.runs}
         {...lineOf("runs")}
         {...lineOf("runs.link")}

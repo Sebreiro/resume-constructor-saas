@@ -1,0 +1,22 @@
+.links {
+  margin-top: 16px;
+}
+
+.list {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  max-width: 100%;
+}
+
+.link {
+  display: block;
+  padding-block: 4px;
+  overflow-wrap: anywhere;
+}

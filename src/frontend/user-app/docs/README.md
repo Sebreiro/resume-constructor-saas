@@ -64,8 +64,8 @@ imports only that file.
   reads data only through the api module. `src/features/legal/` holds the document pages, the terms at `/terms`
   and the privacy policy at `/privacy`; they make no request.
   - `src/features/library/` holds the library page at `/library`, which the router shows only to a signed-in user. It
-    is the title, a sentence and three headings, Profile with Contacts inside it and Work experience, each with a
-    text of its own while the library has nothing for it. A user adds and edits the profile, the contacts and the jobs
+    is the title, a sentence, links to the sections and the sections: Profile with Contacts inside it, and Work
+    experience, each with a text of its own while the library has nothing for it. A user adds and edits the profile, the contacts and the jobs
     with their roles and bullets in place, and moves and deletes all of them but the profile.
     - `library-screen.tsx` loads what the page needs: the session, and for a signed-in user the library
       (`libraryQueryOptions`) together with the code of the editor, so a form opens without a wait. The parts are on
@@ -73,6 +73,19 @@ imports only that file.
       read failed is not shown. The parts are keyed by the id of the library. When an answer carries the id of another
       library, another account signed in elsewhere in the browser: the page drops everything of the first one, asks the
       session again and then loads the library of that account.
+    - `library-sections.ts` is the one list of the sections, each with its id, its kind and the key of its heading. The
+      links, the addresses and the order of the page come from it, and it holds only the sections that are on the page.
+      `library-screen.tsx` says beside it what stands in each one, and `library-part.tsx` draws a section with its id.
+      - `section-links.tsx` has the links. A press brings the heading to the top of the window with 16 px above it and
+        puts focus on it, also the second time. A link is no button of the page: it closes, saves and asks nothing, so
+        an open form stays as it is.
+      - `use-section-address.ts` follows an address such as `/library#experience`. The page opens there once in a
+        visit, when the library is shown for the first time. A section that is typed later counts as a press, and "Back"
+        and "Forward" move the view and no focus. A name that is no section does nothing. It also keeps the section
+        with focus in its place while something above it changes its height, because Safari does not.
+      - Focus tells where the user is. An answer moves focus or the view only while focus is still in the form, in the
+        question or on the button of the move, or was lost. A user who went on to another section, or to the header,
+        stays there and hears the result.
     - `library-load.tsx` is the one block that stands in their place until then: one loading text for every wait, and
       after a failure the text of its kind, the trace id line and "Try again", which asks only what failed. After a
       change that was stored and could not be read again, the text says that the change is saved.
@@ -88,7 +101,8 @@ imports only that file.
       button waits.
     - `use-leaving-guard.ts` does the same for a link and for "Back", and lets the browser ask before a reload, each
       only while the form is changed. It holds nothing once the session is not signed in, so "Sign out" and the move of
-      a guard always work, and the typed text is gone then.
+      a guard always work, and the typed text is gone then. It compares the paths, so a move between places of the
+      page is never held.
     - `open-form.tsx` draws the one open form, from a table with the form of each kind. A new job has one of its own
       in it, because it is made with its first role. An item and an add button hold only the place of the form
       (`FormPlace` of `form-place.tsx`). So the form of a new item can become the form of the item it stored, and
@@ -152,7 +166,7 @@ imports only that file.
     - `date-texts.ts` has the words of dates: one date, a start and an end of which each may be missing, and the two
       dates of a certification.
     - `answer-in-sight.ts` brings the answer to a request into the window, in a form, in a question and under a moved
-      item, and what has focus with it when both fit. The answer to a move does not scroll the page while a form or a
+      item, and what has focus with it when both fit, but only for a user who is still there. The answer to a move does not scroll the page while a form or a
       question is open.
     - `item-form-cases.tsx` is for the component tests only: the cases about a text typed during the save, another
       account, a gone item and a change in another tab, and about the place of each message in the window.
@@ -545,6 +559,9 @@ imports only that file.
     a long bullet, a message and the heading after a delete are in view), `library-two-tabs.spec.ts` (a change, a
     delete and a move that are refused because another tab was faster, a form of one account that saves nothing into
     the library of another one, a session that ends with a form open, and the ways out that a changed form holds),
+    `library-section-links.spec.ts` (the links to the sections and their addresses: where the view and focus go after a
+    press, "Back", "Forward", a typed address and "Library" in the header, with a changed form that stays open, and a
+    save that ends after the user went to another section),
     `library-isolation.spec.ts` (two accounts in one browser: the next user sees an empty library and no word of the
     one before, also in a page that stayed open) and
     `foreign-origin-guard.spec.ts` (the guard of `fixtures.ts` itself).
@@ -599,7 +616,9 @@ otherwise.
    every language and its key to `field-texts.ts`.
 4. **The parts.** Write the group of fields from the ready ones that [the structure](#structure) names, and in `<kind>-form.tsx` the `ItemKind` and the component that hands it to
    `KindForm`. Write the `ListKind` and give it to an `ItemSection`, as [the structure](#structure) describes: in
-   `library-screen.tsx` for a list of the page, or in the `listOf` of the kind it stands under.
+   `library-screen.tsx` for a list of the page, with the section in `library-sections.ts`, or in the `listOf` of the
+   kind it stands under. The browser tests have the links to the sections once, as `sectionLinkStops` in
+   `e2e/library.ts`.
 5. **The tests.** Call `formCases` once for each form and `sectionCases` once for the list, and write a browser test
    that adds, edits, moves and deletes an item and reads it after a reload.
 

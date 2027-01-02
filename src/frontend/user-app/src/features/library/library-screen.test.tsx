@@ -1,6 +1,7 @@
 import { focusManager, onlineManager } from "@tanstack/react-query";
 import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
+import type { Locator } from "vitest/browser";
 import {
   applyAccountMock,
   applyLibraryMock,
@@ -14,6 +15,7 @@ import {
 import type { LibraryMockAnswer, LibraryOperationName } from "@/api";
 import { renderScreen, waitForArrival } from "@/shared/testing";
 import { LibraryScreen } from "./library-screen";
+import { heading } from "./library-test-page";
 
 const titleText = "Your library";
 
@@ -86,7 +88,7 @@ test("another library gets parts of its own, and the same one keeps its parts", 
   const { queryClient, headingsNow } = await renderLibrary();
   await expect.poll(headingsNow).toEqual(headings);
   const { queryKey } = libraryQueryOptions();
-  const first = page.getByText("Profile", { exact: true }).element();
+  const first = heading("Profile").element();
 
   queryClient.setQueryData(queryKey, { ...mockFilledLibrary, libraryId: mockEmptyLibrary.libraryId });
   await expect.element(page.getByText(emptyTexts.profile, { exact: true })).not.toBeInTheDocument();
@@ -97,21 +99,24 @@ test("another library gets parts of its own, and the same one keeps its parts", 
   expect(first.isConnected).toBe(false);
 });
 
-test("stands on the spacing of the page: 8, 32, 16, 24 and 48 pixels", async () => {
+test("stands on the spacing of the page: 8, 16, 32, 24 and 48 pixels", async () => {
   const { title, headingsNow } = await renderLibrary();
   await expect.poll(headingsNow).toEqual(headings);
-  const boxOf = (text: string): DOMRect => page.getByText(text, { exact: true }).element().getBoundingClientRect();
+  const boxOf = (part: string | Locator): DOMRect =>
+    (typeof part === "string" ? page.getByText(part, { exact: true }) : part).element().getBoundingClientRect();
+  const links = page.getByRole("navigation", { name: "Sections of your library", exact: true });
   const gaps = [
     boxOf(sentence).top - title.element().getBoundingClientRect().bottom,
-    boxOf("Profile").top - boxOf(sentence).bottom,
-    boxOf(emptyTexts.profile).top - boxOf("Profile").bottom,
+    boxOf(links).top - boxOf(sentence).bottom,
+    boxOf(heading("Profile")).top - boxOf(links).bottom,
+    boxOf(emptyTexts.profile).top - boxOf(heading("Profile")).bottom,
     boxOf("Add your profile").top - boxOf(emptyTexts.profile).bottom,
     boxOf("Contacts").top - boxOf("Add your profile").bottom,
     boxOf("Add a contact").top - boxOf(emptyTexts.contacts).bottom,
-    boxOf("Work experience").top - boxOf("Add a contact").bottom,
+    boxOf(heading("Work experience")).top - boxOf("Add a contact").bottom,
   ];
 
-  expect(gaps.map(Math.round)).toEqual([8, 32, 16, 16, 24, 16, 48]);
+  expect(gaps.map(Math.round)).toEqual([8, 16, 32, 16, 16, 24, 16, 48]);
 });
 
 test("each heading can take focus, is as wide as its text and is no stop of the Tab key", async () => {

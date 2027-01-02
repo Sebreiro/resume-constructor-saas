@@ -110,6 +110,13 @@ test.for([
   expect(isSameDatedText(datedTextValuesOf(item), datedTextValuesOf(item))).toBe(true);
 });
 
+test("the text may be missing, so its field is not said to be required", async () => {
+  await renderForm();
+
+  await expect.element(area).toBeVisible();
+  await expect.element(area).not.toBeRequired();
+});
+
 test("a wrong date and a wrong address in the text are told at their own fields", async () => {
   const onSent = await renderForm({ runs: [{ text: "Here", bold: false }] });
   await userEvent.fill(startYear, "2016");

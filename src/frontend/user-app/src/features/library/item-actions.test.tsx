@@ -10,6 +10,8 @@ const [first, second, third] = ["+351 900 000 001", "+351 900 000 002", "+351 90
 
 const numbers = [first, second, third];
 
+const contacts = page.getByRole("region", { name: /^Contact(?:s|os)$/u });
+
 /**
  * Renders the library page with phone numbers as its contacts.
  *
@@ -21,12 +23,12 @@ const renderItems = async (values: readonly string[]) => {
   await applyLibraryMock({
     library: { ...mockFilledLibrary, contacts: values.map((value, index) => testContact(index + 1, value)) },
   });
-  const { screen } = await renderScreen(<LibraryScreen />, { path: "/library" });
-  await expect.poll(() => screen.container.querySelectorAll("li:not([role='group'] li)").length).toBe(values.length);
+  await renderScreen(<LibraryScreen />, { path: "/library" });
+  await expect.poll(() => contacts.getByRole("listitem").elements()).toHaveLength(values.length);
 
   return {
     moves: () =>
-      page
+      contacts
         .getByRole("button", { name: /^Move /u })
         .elements()
         .map((button) => [button.textContent, button.getAttribute("aria-disabled")]),

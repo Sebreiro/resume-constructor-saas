@@ -49,7 +49,7 @@ export interface FormattedTextEditing extends Pick<BareEditorProps, "initialRuns
 /**
  * The props of {@link FormattedTextEditor}.
  */
-export interface FormattedTextEditorProps extends FormattedTextEditing {
+export interface FormattedTextEditorProps extends FormattedTextEditing, Pick<BareEditorProps, "isRequired"> {
   /** The id of the label. */
   readonly labelId: string;
 
@@ -233,6 +233,7 @@ export const FormattedTextEditor = (props: FormattedTextEditorProps) => (
     onEnter={props.onEnter}
     labelId={props.labelId}
     lineIds={props.lineIds}
+    isRequired={props.isRequired}
     isInvalid={props.isInvalid}
   >
     {(editor, area) => <EditorParts editor={editor} area={area} field={props} />}

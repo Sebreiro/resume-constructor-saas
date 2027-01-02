@@ -10,6 +10,7 @@ import type { FormMessageProps } from "@/shared/ui";
 import type { ConflictChoice } from "./conflict-block";
 import type { FieldGroupProps } from "./item-values";
 import { useLibraryTexts } from "./library-texts";
+import { isFocusWith } from "./use-library-focus";
 import type { LibraryPlace } from "./use-library-focus";
 import type { OpenItemProps } from "./library-page";
 import { useFormVoice } from "./use-form-voice";
@@ -207,7 +208,9 @@ const useTypedValues = <Item, Values, Field extends string>(
 
 /**
  * Gives the ways a form closes: with no word and focus on a place of the page, with a result that is announced, and
- * after a change that was stored. When the library was not read after that one, the page itself says so.
+ * after a change that was stored. When the library was not read after that one, the page itself says so. Focus moves
+ * only when it was in the form, was lost, or is on a button of the page that waits for this save, so a press on it did
+ * nothing. A user who went to another place while the save ran stays there.
  *
  * @param options - What the form tells of its kind of item.
  * @returns The three functions. The last one takes what to do when the page has the library.
@@ -217,8 +220,12 @@ const useClosings = <Item, Values, Field extends string>(options: ItemSaveOption
   const { t } = useTranslation("library");
 
   const leaveFor = (...places: readonly LibraryPlace[]): void => {
+    const form = page.openPart.formRef.current?.element() ?? null;
+    const isUserWaiting = isFocusWith(form) || page.focus.isOnWaitingButton();
     page.openPart.close();
-    page.focus.moveTo(...places);
+    if (isUserWaiting) {
+      page.focus.moveTo(...places);
+    }
   };
 
   const finish = (item: Item, result: "added" | "saved" | "savedTextKept"): void => {

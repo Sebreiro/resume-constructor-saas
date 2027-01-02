@@ -22,8 +22,9 @@ export interface MoveProblemProps {
 
 /**
  * The alert itself, with what only a text needs, so every other item of a long list does not ask for it.
+ * A user who waits for the answer has focus on a button of the move, or on the heading that took it when the item left.
  */
-const ProblemAlert = ({ page, reason, alertKey }: Omit<KnownProblem, "place"> & Pick<MoveProblemProps, "page">) => {
+const ProblemAlert = ({ page, place, reason, alertKey }: KnownProblem & Pick<MoveProblemProps, "page">) => {
   const { t } = useTranslation("library");
   const { problemText } = useLibraryTexts();
   const problemProps = useProblemProps();
@@ -32,7 +33,11 @@ const ProblemAlert = ({ page, reason, alertKey }: Omit<KnownProblem, "place"> & 
       ? { text: t("conflict.listChanged") }
       : toFormProblem(toRequestDisplayState(reason, "failed"), { fields: [], problemText });
   const message = shown === undefined ? {} : { problem: problemProps(shown, alertKey) };
-  const answerRef = useAnswerInSight<HTMLDivElement>(message, page.openPart.part !== undefined);
+  const answerRef = useAnswerInSight<HTMLDivElement>(message, page.openPart.part !== undefined, () =>
+    ([place.spot, "moveUp", "moveDown"] as const).map((spot) =>
+      document.getElementById(page.focus.idOf({ ...place, spot })),
+    ),
+  );
 
   return (
     shown && (
@@ -57,6 +62,6 @@ export const MoveProblem = ({ page, place }: MoveProblemProps) => {
   const { problem } = page.moves;
 
   return problem !== undefined && isSamePlace(problem.place, place) ? (
-    <ProblemAlert page={page} reason={problem.reason} alertKey={problem.alertKey} />
+    <ProblemAlert page={page} place={place} reason={problem.reason} alertKey={problem.alertKey} />
   ) : null;
 };

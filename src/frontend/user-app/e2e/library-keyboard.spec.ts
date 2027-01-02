@@ -13,6 +13,7 @@ import {
   partOf,
   pressCommand,
   saveForm,
+  sectionLinkStops,
   selectBack,
 } from "./library.ts";
 import type { LibraryContent } from "./library.ts";
@@ -137,14 +138,14 @@ interface Journey {
  *
  * @param page - The page of the test.
  * @param content - What the library holds.
- * @param stops - The stops of the main part of the page at rest, in order.
+ * @param stops - The stops of the sections at rest, in order. The links to the sections stand before them.
  * @returns The walks of the journey.
  */
 const startJourney = async (page: Page, content: LibraryContent, stops: readonly FocusStop[]): Promise<Journey> => {
   const reachesLinks = await tabReachesLinks(page);
   await openFilledLibrary(page, content);
   await openLibrary(page);
-  const all = [...headerStops, ...stops, ...footerStops];
+  const all = [...headerStops, ...sectionLinkStops, ...stops, ...footerStops];
   const own = (stop: FocusStop): FocusStop =>
     all.find(({ role, name }) => role === stop.role && name === stop.name) ?? stop;
   await page.evaluate(() => {

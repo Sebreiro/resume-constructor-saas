@@ -23,6 +23,9 @@ export interface FormattedTextFieldProps extends FormattedTextEditing {
    * each number, so it is announced every time; when absent, the error line is no live region.
    */
   readonly errorAlertKey?: number | undefined;
+
+  /** Whether the text may be missing; it has to be there when absent. */
+  readonly isOptional?: boolean;
 }
 
 /**
@@ -53,13 +56,15 @@ export const loadFormattedTextEditor = async (): Promise<void> => {
 /**
  * The field in which a formatted text is written: the label, the buttons "Bold" and "Link", the area, the link part
  * while it is open, the error line and the hint line. The user sees bold words bold and links as links, and no sign
- * of markup. The area grows with its text. It is required, and a press on the label puts the cursor into it, as in
- * every other field: the area is no form control, so the browser does neither by itself.
+ * of markup. The area grows with its text. It says that it is required unless the text may be missing, and a press on
+ * the label puts the cursor into it, as in every other field: the area is no form control, so the browser does neither
+ * by itself.
  *
  * @param props - The texts of the field and what the form gives the editor.
  * @returns The field.
  */
-export const FormattedTextField = ({ label, maxLength, error, errorAlertKey, ...editing }: FormattedTextFieldProps) => {
+export const FormattedTextField = (props: FormattedTextFieldProps) => {
+  const { label, maxLength, error, errorAlertKey, isOptional = false, ...editing } = props;
   const { t, language } = useTranslation("library");
   const [showEditor] = useState(() => showLoadedEditor);
   const id = useId();
@@ -69,6 +74,7 @@ export const FormattedTextField = ({ label, maxLength, error, errorAlertKey, ...
     labelId,
     hintId,
     lineIds: error === undefined ? hintId : `${errorId} ${hintId}`,
+    isRequired: !isOptional,
     isInvalid: error !== undefined,
   };
 

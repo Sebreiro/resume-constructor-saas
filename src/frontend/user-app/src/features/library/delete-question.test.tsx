@@ -35,6 +35,8 @@ const [deleteEmail, confirm, keep] = [
 
 const heading = page.getByRole("heading", { name: "Contacts", exact: true });
 
+const contacts = page.getByRole("region", { name: "Contacts", exact: true });
+
 const alert = question.getByRole("alert");
 
 /**
@@ -56,9 +58,10 @@ const openQuestion = async (answer: LibraryCallAnswer = "ok") => {
   return {
     queryClient,
     valuesNow: () =>
-      [...screen.container.querySelectorAll("li:not([role='group'] li)")].map(
-        (item) => item.querySelector("p + p[dir]")?.textContent,
-      ),
+      contacts
+        .getByRole("listitem")
+        .elements()
+        .map((item) => item.querySelector("p + p[dir]")?.textContent),
     announced: () => screen.container.querySelector("[role='status']")?.textContent,
   };
 };
@@ -171,7 +174,6 @@ test("shows the empty text after the last contact was deleted", async () => {
   await expect.element(page.getByText(/^No contacts yet\./u)).toBeVisible();
   await expect.element(heading).toHaveFocus();
   await expect.poll(announced).toBe("Deleted.");
-  const contacts = page.getByRole("region", { name: "Contacts", exact: true });
   expect(contacts.getByRole("list").elements()).toEqual([]);
 });
 
