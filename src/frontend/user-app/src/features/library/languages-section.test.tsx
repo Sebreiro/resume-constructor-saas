@@ -258,6 +258,21 @@ test("in the narrowest form the select is as wide as its column, and it can be c
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320 - 2 * 24);
 });
 
+test("the words of every level fit into the narrowest select, in both languages", async () => {
+  await resizePage(320 - 2 * 24);
+  await renderLibraryScreen({ library: withLanguages(spanish) });
+  await editSpanish.click();
+  await expect.element(levelField).toBeVisible();
+  const { font, paddingLeft, paddingRight } = getComputedStyle(levelField.element());
+  const free = levelField.element().clientWidth - Number.parseFloat(paddingLeft) - Number.parseFloat(paddingRight);
+  const ruler = document.createElement("canvas").getContext("2d");
+  Object.assign(ruler ?? {}, { font });
+  const widths = [...levelWords.en, ...levelWords.es].map((words) => ruler?.measureText(words).width ?? Infinity);
+
+  expect(Math.min(...widths)).toBeGreaterThan(35);
+  expect(Math.max(...widths)).toBeLessThan(free);
+});
+
 test("a level the app does not know is left out of the item, and its form asks for one", async () => {
   const { queryClient, textsIn } = await renderLibraryScreen({ library: withLanguages(spanish) });
   const newer = Object.assign({ ...spanish, name: "Latin" }, { level: "D1" });
