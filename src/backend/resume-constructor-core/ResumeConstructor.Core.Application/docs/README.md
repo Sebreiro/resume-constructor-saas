@@ -11,7 +11,8 @@ The application layer: the use cases of the product. A use case is a class that 
 | `ServiceStatus/` | `ServiceStatusService`, which tells whether the service can read its database |
 | `Account/` | The use cases of the account, one class per port: `SignUpService`, `EmailVerificationService`, `SignInService`, `SessionService`, `PasswordResetService`, `GoogleSignInService`, `GoogleSignUpService`, `GoogleConnectService` and `SignInMethodsService`. With them the rules of the values of an account request (`AccountRules`), the settings of those rules and of the document versions (`AccountOptions`, `DocumentOptions`, each with its validator), and `AccountMailRequest`, through which a use case queues an e-mail a user asks for |
 | `Mail/` | What turns a row of the e-mail queue into a sent e-mail: the settings of the sender and of the public address of the app, the texts of the e-mails, the builder of their links, the composer of an e-mail, the sender that runs one pass over the queue, the delay between two tries of a failed e-mail, the signal by which a use case tells the worker of a queued e-mail, and the hosted worker that runs a pass after each wait on the signal |
-| `Library/` | The use cases of the library of an account, one class per port: `LibraryService`, `ContactService`, `JobService`, `RoleService`, `BulletService`, `SummaryService`, `EducationService`, `SpokenLanguageService`, `ProjectService`, `CertificationService`, `SkillGroupService`, `SkillService`, `CustomSectionService` and `CustomItemService`. With them `LibraryChangeRunner`, the one way of a change to the store; the mapping between the items of the domain and the DTOs: `LibraryMapping` for the whole library, the profile, the contacts and the jobs with what stands under them, `FlatItemMapping` for the summaries, the education entries, the spoken languages, the projects and the certifications, `GroupedItemMapping` for the skill groups and the custom sections with what stands under them, `TextRunMapping` for the runs of every formatted text and `LanguageLevelMapping` for the level of a spoken language, the last two in both directions; `LibraryFieldPaths`, which names a broken rule by its path in the request; and `LibraryRegistration` |
+| `Library/` | The use cases of the library of an account, one class per port: `LibraryService`, `ContactService`, `JobService`, `RoleService`, `BulletService`, `SummaryService`, `EducationService`, `SpokenLanguageService`, `ProjectService`, `CertificationService`, `SkillGroupService`, `SkillService`, `CustomSectionService` and `CustomItemService`. With them `LibraryChangeRunner`, the one way of a change to the store; the mapping between the items of the domain and the DTOs: `LibraryMapping` for the whole library, the profile, the contacts and the jobs with what stands under them, `FlatItemMapping` for the summaries, the education entries, the spoken languages, the projects and the certifications, `GroupedItemMapping` for the skill groups and the custom sections with what stands under them, `TextRunMapping` for the runs of every formatted text and `LanguageLevelMapping` for the level of a spoken language, the last two in both directions; `LibraryFieldPaths`, which names a broken rule by its path in the request, also for a resume; `IdListCheck`, the check of a list of ids with a bound and a path of its caller; and `LibraryRegistration` |
+| `Resumes/` | The eight use cases of the resumes of an account, all in `ResumeService`, which implements `IResumeService`; and `ResumeMapping`, the mapping between the resumes of the domain and the DTOs |
 
 The use cases of the account answer what happened and nothing more. They make no session and end none: the HTTP
 layer sets and deletes the session cookie. None signs anybody in, and none writes a log line, so no address, no
@@ -204,6 +205,40 @@ stored item, read after the change. A deletion and an order answer no item.
 No class of `Library/` takes a logger, so no name, no contact and no text of a library reaches a log through it.
 `WorkUseCaseTests`, `FlatKindUseCaseTests` and `GroupedKindUseCaseTests` in the integration tests look for them in
 the log of a host at every level.
+
+The use cases of the resumes change what one resume says about the library, and never the library. They reach the
+stored resumes through the port `IResumeStore` alone. `AddApplication` does not register `ResumeService` yet: no class
+stands behind that port, and a host that checks its services at the start would not start. The change that adds the
+store registers both.
+
+`ResumeService` reads the list and one resume, makes, renames and deletes a resume, ticks items or leaves them out, and
+puts a list of items or all sections into another order. Every change answers the whole stored resume, but the
+deletion, which answers none. The checks run in this order, and the first that fails ends the use case with nothing
+stored:
+
+1. The values. Otherwise the outcome is `Invalid`, and the store is not asked:
+   - a name of a resume is required and has at most 200 characters (path `name`);
+   - a tick names at most 500 items and an order of items at most 200 (path `itemIds`), and an order of the sections has
+     at most 207 places (path `sections`): the seven fixed sections and 200 own ones;
+   - each of these lists has an entry and none twice. A place names exactly one section, a fixed one by its name or an
+     own one by its id; a place with neither, with both or with a section that does not exist is refused.
+2. The library a new resume is made for is the one of the account. Otherwise the outcome is `NotFound`, and the store
+   is not asked.
+3. The account exists. Otherwise the outcome is `AccountGone`. The read of one resume cannot tell it, so it ends as
+   `NotFound`.
+4. The account has the resume, and the library every item the request names. Otherwise the outcome is `NotFound`. A
+   resume of another account, a deleted one and one that never was end alike.
+5. The resume has the version the user saw, for a rename and a deletion (`ItemChanged`); an order names one whole list
+   or every section (`OrderChanged`); and the account has fewer than 200 resumes, for a new one (`ListFull`).
+
+The bounds of a list are constants of `ResumeLimits` in the domain, and the use case is the only place that checks
+them. The use cases hold no rule of what a resume shows: an item that is put in under one that is not is stored as it
+was sent.
+
+**The store can run a change several times**, as the one of the library. So `ResumeService` makes every id before it
+asks the store: the id of a new resume, and a row id for each entry of a tick or of an order. An id whose item has a
+row already is dropped. The moment of a creation and of a deletion is the one the store gives to the run.
+`ResumeUseCaseTests` in the integration tests proves it on a store in memory that runs each change twice.
 
 ## Allowed dependencies
 

@@ -8,8 +8,8 @@ using ResumeConstructor.Core.Domain.Library;
 namespace ResumeConstructor.Core.Application.Library;
 
 /// <summary>
-/// The path of each field in the body of a library request, and the field errors that name it. A path is the JSON
-/// name of the member, with a dot before a nested one.
+/// The path of each field in the body of a request about a library or a resume, and the field errors that name it. A
+/// path is the JSON name of the member, with a dot before a nested one.
 /// </summary>
 internal static class LibraryFieldPaths
 {
@@ -18,6 +18,12 @@ internal static class LibraryFieldPaths
 
     /// <summary>The ids of an order.</summary>
     internal const string Ids = "ids";
+
+    /// <summary>The items of the library in a tick or an order of a resume.</summary>
+    internal const string ItemIds = "itemIds";
+
+    /// <summary>The places in an order of the sections of a resume.</summary>
+    internal const string Sections = "sections";
 
     /// <summary>What stands before each field of the first role of a new job.</summary>
     internal const string FirstRole = "role.";
