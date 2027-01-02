@@ -254,6 +254,61 @@ test.for([
   expect(router.state.location.pathname).toBe(path);
 });
 
+const firstResume = "0d5b8a71-3c2e-4f90-b6a4-7e1f2c9d8a03";
+
+const secondResume = "5f2c6e19-8a47-4d3b-9c50-1b7d0e6a4f28";
+
+test.for([
+  {
+    address: "/resumes",
+    title: "Your resumes",
+    content: ["Your experience stays whole in your library. A resume is a selection from it."],
+    links: [],
+  },
+  {
+    address: `/resumes/${firstResume}`,
+    title: "Resume",
+    content: ["Back to your resumes", "Edit your library"],
+    links: [
+      ["/resumes", null],
+      ["/library", null],
+    ],
+  },
+])("the address $address shows its page of the resumes", async ({ address, title, content, links }) => {
+  await applyAccountMock({ session: "signed-in" });
+  const { main } = await renderShellAt(address);
+
+  await expect.element(main.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+  expect(main.element().textContent).toBe([title, ...content].join(""));
+  expect(
+    [...main.element().querySelectorAll("a")].map((link) => [
+      link.getAttribute("href"),
+      link.getAttribute("aria-current"),
+    ]),
+  ).toEqual(links);
+  expect(router.state.location.pathname).toBe(address);
+});
+
+test("a move from one resume to another makes the screen anew, and a move on the page of one does not", async () => {
+  await applyAccountMock({ session: "signed-in" });
+  const { main } = await renderShellAt(`/resumes/${firstResume}`);
+  const screenNow = () => main.element().querySelector("[data-resume-id]");
+  const namedResume = () => screenNow()?.getAttribute("data-resume-id");
+  await expect.poll(namedResume).toBe(firstResume);
+  const screens = new Set([screenNow()]);
+
+  for (const resumeId of [secondResume, firstResume]) {
+    await router.navigate({ to: "/resumes/$resumeId", params: { resumeId } });
+    await expect.poll(namedResume).toBe(resumeId);
+    screens.add(screenNow());
+  }
+  await router.navigate({ to: "/resumes/$resumeId", params: { resumeId: firstResume }, hash: "experience" });
+  await expect.poll(() => router.state.location.hash).toBe("experience");
+  screens.add(screenNow());
+
+  expect(screens.size).toBe(3);
+});
+
 test("an address with no page still shows the not-found screen", async () => {
   const { main } = await renderShellAt("/sign-up/no-such-page");
 

@@ -87,8 +87,9 @@ const LibraryLink = () => {
  *   placeholder.
  * - For a visitor, and when the session request failed before any answer, the `nav` holds the links "Sign in" to
  *   `/sign-in` and "Sign up" to `/sign-up`.
- * - For a signed-in user it holds the link "Library" to `/library` ({@link LibraryLink}), the link "Account" to
- *   `/account` and the button "Sign out".
+ * - For a signed-in user it holds the link "Resumes" to `/resumes`, the link "Library" to `/library`
+ *   ({@link LibraryLink}), the link "Account" to `/account` and the button "Sign out". A longer address counts as
+ *   the page of its link, so "Resumes" is also the link of the open page on the page of one resume.
  *
  * The last answer stays while the session is asked again, also by a page that opens, so the items never go blank and
  * never change before the new answer is there. Every item is a fixed text of the shared translation files: the header
@@ -139,6 +140,9 @@ export const AccountNav = ({ failurePlace }: AccountNavProps) => {
     <nav className={styles["nav"]} aria-busy={isSigningOut ? "true" : undefined}>
       {session?.state === "SignedIn" ? (
         <>
+          <Link to="/resumes" className={styles["item"]}>
+            {t("header.resumes")}
+          </Link>
           <LibraryLink />
           <Link to="/account" className={styles["item"]}>
             {t("header.account")}

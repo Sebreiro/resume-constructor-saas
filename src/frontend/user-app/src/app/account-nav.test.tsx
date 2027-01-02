@@ -31,11 +31,11 @@ const languageSelect = "the language select";
 const controlsOf = {
   en: {
     "signed-out": [productName, "Sign in", "Sign up", languageSelect],
-    "signed-in": [productName, "Library", "Account", "Sign out", languageSelect],
+    "signed-in": [productName, "Resumes", "Library", "Account", "Sign out", languageSelect],
   },
   es: {
     "signed-out": [productName, "Iniciar sesión", "Crear cuenta", languageSelect],
-    "signed-in": [productName, "Biblioteca", "Cuenta", "Cerrar sesión", languageSelect],
+    "signed-in": [productName, "Currículums", "Biblioteca", "Cuenta", "Cerrar sesión", languageSelect],
   },
 } as const;
 
@@ -124,9 +124,10 @@ test("a visitor sees 'Sign in' and 'Sign up' inside a navigation element, before
   expect(banner.getByRole("combobox", { name: "Language", exact: true }).element().closest("nav")).toBeNull();
 });
 
-test("a signed-in user sees 'Library', 'Account' and 'Sign out'", async () => {
+test("a signed-in user sees 'Resumes', 'Library', 'Account' and 'Sign out'", async () => {
   await openHeader("/", "signed-in");
 
+  await expect.element(nav.getByRole("link", { name: "Resumes", exact: true })).toHaveAttribute("href", "/resumes");
   await expect.element(nav.getByRole("link", { name: "Library", exact: true })).toHaveAttribute("href", "/library");
   await expect.element(nav.getByRole("link", { name: "Account", exact: true })).toHaveAttribute("href", "/account");
   const signOut = nav.getByRole("button", { name: "Sign out", exact: true });
@@ -195,16 +196,30 @@ test.for([
     links: [plain(productName), plain("Sign in"), plain("Sign up")],
   },
   {
+    address: "/resumes",
+    session: "signed-in",
+    links: [plain(productName), current("Resumes"), plain("Library"), plain("Account")],
+  },
+  {
+    address: "/resumes/0d5b8a71-3c2e-4f90-b6a4-7e1f2c9d8a03",
+    session: "signed-in",
+    links: [plain(productName), current("Resumes"), plain("Library"), plain("Account")],
+  },
+  {
     address: "/library",
     session: "signed-in",
-    links: [plain(productName), current("Library"), plain("Account")],
+    links: [plain(productName), plain("Resumes"), current("Library"), plain("Account")],
   },
   {
     address: "/account",
     session: "signed-in",
-    links: [plain(productName), plain("Library"), current("Account")],
+    links: [plain(productName), plain("Resumes"), plain("Library"), current("Account")],
   },
-  { address: "/terms", session: "signed-in", links: [plain(productName), plain("Library"), plain("Account")] },
+  {
+    address: "/terms",
+    session: "signed-in",
+    links: [plain(productName), plain("Resumes"), plain("Library"), plain("Account")],
+  },
 ] as const)(
   "on $address the link of the open page has aria-current=page and is underlined, and the others are not",
   async ({ address, session, links }) => {

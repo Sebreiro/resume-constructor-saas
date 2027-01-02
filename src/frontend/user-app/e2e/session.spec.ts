@@ -15,6 +15,13 @@ const accountPath = "/account";
 const signInPath = "/sign-in";
 const signInFromAccountPath = "/sign-in?returnTo=%2Faccount";
 const termsPath = "/terms";
+
+/**
+ * The address of a resume that no account has: an address holds an id, and not that there is such a resume.
+ */
+const resumePath = "/resumes/0d5b8a71-3c2e-4f90-b6a4-7e1f2c9d8a03";
+
+const signInFromResumePath = `/sign-in?returnTo=${encodeURIComponent(resumePath)}`;
 const signInRoute = "/api/account/sign-in";
 
 const sessionCookieName = "rc_session";
@@ -26,6 +33,7 @@ const probeCookieName = "resume-constructor.e2e.same-site-probe";
 const english = {
   code: "en",
   accountTitle: "Your account",
+  resumeTitle: "Resume",
   signInTitle: "Sign in",
   termsTitle: "Terms of Service",
   account: "Account",
@@ -236,6 +244,28 @@ test("a visitor who opens /account is sent to sign-in and brought back after sig
 
   await expectAccountPage(page, address);
   await expectSignedInHeader(page);
+});
+
+test("a visitor who opens the address of a resume is brought back to it after signing in", async ({ page }) => {
+  const address = await makeVerifiedAccount(page);
+
+  await page.goto(resumePath);
+
+  await expect(page).toHaveURL(signInFromResumePath);
+  await expect(titleOf(page)).toHaveText(english.signInTitle);
+  await expectVisitorHeader(page);
+
+  await submitSignInForm(page, address, testPassword);
+
+  await expect(titleOf(page)).toHaveText(english.resumeTitle);
+  await expect(page).toHaveURL(resumePath);
+  await expectSignedInHeader(page);
+
+  await page.reload();
+
+  await expectSignedInHeader(page);
+  await expect(titleOf(page)).toHaveText(english.resumeTitle);
+  await expect(page).toHaveURL(resumePath);
 });
 
 test("a user signs out on the account page and can no longer open it", async ({ page }) => {

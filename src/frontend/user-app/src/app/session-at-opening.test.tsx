@@ -58,7 +58,7 @@ const header = page.getByRole("banner");
 
 const pressInHeader = (name: string): Promise<void> => header.getByRole("link", { name, exact: true }).click();
 
-const userItems = "LibraryAccountSign out";
+const userItems = "ResumesLibraryAccountSign out";
 
 /**
  * Opens a page of the app as Ada, and waits until the header knows her.
@@ -270,7 +270,7 @@ test("the header keeps its items while a page asks the session, and after that r
   session.letThrough();
 
   await expect.element(main.getByRole("alert")).toHaveTextContent(failedText);
-  expect(new Set(states)).toEqual(new Set([userItems, "BibliotecaCuentaCerrar sesión"]));
+  expect(new Set(states)).toEqual(new Set([userItems, "CurrículumsBibliotecaCuentaCerrar sesión"]));
   expect(header.getByRole("navigation").element().textContent).toBe(userItems);
 });
 
