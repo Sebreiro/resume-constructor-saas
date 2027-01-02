@@ -114,3 +114,14 @@ export const withRetry = (state: ResumeChangeState): ResumeChangeState =>
   state.phase === "failed"
     ? { ...state, waiting: state.failed, failed: [], phase: "retrying", error: undefined }
     : state;
+
+/** A stub. */
+export const withRefusal = (error: unknown): ResumeChangeState => ({ ...atRest, error });
+/** A stub. */
+export const withReadAgain = (state: ResumeChangeState): ResumeChangeState => state;
+/** A stub. */
+export const withReadFailed = (state: ResumeChangeState, error: unknown): ResumeChangeState => ({ ...state, error });
+/** A stub. */
+export const withClosed = (state: ResumeChangeState): ResumeChangeState => state;
+/** A stub. */
+export const withDrop = (state: ResumeChangeState): ResumeChangeState => state;

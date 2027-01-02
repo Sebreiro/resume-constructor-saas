@@ -9,6 +9,8 @@ export interface ResumeChangesOptions<Answer> {
   readonly send: (resumeId: string, change: ResumeChange) => Promise<Answer>;
   /** Stores an answer. It also gets one that raised nothing, and it alone knows which answer is too old. */
   readonly accept: (answer: Answer) => void;
+  /** Whether an error is a `404` or a `409`: the change can never be stored, and the page is out of date. */
+  readonly isRefusal: (error: unknown) => boolean;
   /** Is told every error, once the state holds it, so a lost session can be noticed. */
   readonly onLost: (error: unknown) => void;
 }
@@ -21,6 +23,16 @@ export interface ResumeChanges {
   readonly press: (resumeId: string, changes: readonly ResumeChange[]) => boolean;
   /** Sends what went back. */
   readonly tryAgain: (resumeId: string) => void;
+  /** "Got it": takes the word of a refusal away. */
+  readonly close: (resumeId: string) => void;
+  /** Gives the queue the reader of the page that is open on a resume, and answers the function that takes it back. */
+  readonly attach: (resumeId: string, read: () => Promise<unknown>) => () => void;
+  /** Drops every change of one resume. */
+  readonly drop: (resumeId: string) => void;
+  /** Drops every change of every resume. */
+  readonly dropAll: () => void;
+  /** Whether a change waits, is sent or has failed. */
+  readonly hasUnsaved: () => boolean;
   /** The state of one resume, the same object until something changed. */
   readonly stateOf: (resumeId: string) => ResumeChangeState;
   /** Calls the listener after each step of any resume, and answers the function that ends this. */
@@ -120,6 +132,11 @@ export const createResumeChanges = <Answer>(options: ResumeChangesOptions<Answer
       put(resumeId, withRetry(stateOf(resumeId)));
       goOn(resumeId);
     },
+    close: () => undefined,
+    attach: () => () => undefined,
+    drop: () => undefined,
+    dropAll: () => undefined,
+    hasUnsaved: () => false,
     stateOf,
     subscribe,
   };
