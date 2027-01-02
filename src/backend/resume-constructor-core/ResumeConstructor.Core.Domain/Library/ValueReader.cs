@@ -99,7 +99,13 @@ internal sealed class ValueReader
     /// <returns>The address without the blanks around it.</returns>
     internal string ReadRequiredWebAddress(LibraryField field, string? value)
     {
-        return ReadOptionalWebAddress(field: field, value: value) ?? string.Empty;
+        string? address = ReadOptionalWebAddress(field: field, value: value);
+        if (address is null)
+        {
+            Refuse(field: field, kind: RuleKind.Required);
+        }
+
+        return address ?? string.Empty;
     }
 
     /// <summary>
@@ -111,8 +117,22 @@ internal sealed class ValueReader
     /// <returns>The address, or nothing when it is left out or blank.</returns>
     internal string? ReadOptionalWebAddress(LibraryField field, string? value)
     {
-        Refuse(field: field, kind: RuleKind.InvalidEmail);
-        return value;
+        string address = value?.Trim() ?? string.Empty;
+        if (address.Length == 0)
+        {
+            return null;
+        }
+
+        if (address.Length > LinkAddress.MaxLength)
+        {
+            Refuse(field: field, kind: RuleKind.TooLong, limit: LinkAddress.MaxLength);
+        }
+        else if (!LinkAddress.IsWebAddress(value: address))
+        {
+            Refuse(field: field, kind: RuleKind.Invalid);
+        }
+
+        return address;
     }
 
     /// <summary>Reads a formatted text that must be given.</summary>
@@ -120,7 +140,7 @@ internal sealed class ValueReader
     /// <returns>The text in its canonical form, or a stand-in when it broke a rule.</returns>
     internal FormattedText ReadRequiredText(IReadOnlyList<TextRun?>? runs)
     {
-        return ReadOptionalText(runs: runs) ?? _standInText;
+        return ReadText(runs: runs, isRequired: true) ?? _standInText;
     }
 
     /// <summary>
@@ -131,10 +151,7 @@ internal sealed class ValueReader
     /// <returns>The text in its canonical form, or nothing when it is left out or broke a rule.</returns>
     internal FormattedText? ReadOptionalText(IReadOnlyList<TextRun?>? runs)
     {
-        TextRun[] known = [.. (runs ?? []).OfType<TextRun>()];
-        FormattedText.Check(runs: known, text: out FormattedText? text);
-        Refuse(field: LibraryField.Text, kind: RuleKind.InvalidEmail);
-        return text;
+        return ReadText(runs: runs, isRequired: false);
     }
 
     /// <summary>Notes a broken rule.</summary>
@@ -170,5 +187,29 @@ internal sealed class ValueReader
     {
         FormattedText.Check(runs: [new TextRun(text: "-", isBold: false, link: null)], text: out FormattedText? text);
         return text ?? throw new InvalidOperationException(message: "The stand-in of a text broke a rule.");
+    }
+
+    /// <summary>
+    /// Reads a formatted text. A missing run is refused before the text is checked, so the other runs are never taken
+    /// for the whole text. A text without a sign breaks a rule only when it is required.
+    /// </summary>
+    private FormattedText? ReadText(IReadOnlyList<TextRun?>? runs, bool isRequired)
+    {
+        IReadOnlyList<TextRun?> typed = runs ?? [];
+        TextRun[] known = [.. typed.OfType<TextRun>()];
+        if (known.Length < typed.Count)
+        {
+            Refuse(field: LibraryField.Text, kind: RuleKind.Invalid);
+            return null;
+        }
+
+        TextProblem problem = FormattedText.Check(runs: known, text: out FormattedText? text);
+        bool isMissing = problem is TextProblem.Empty && !isRequired;
+        if (text is null && !isMissing)
+        {
+            _violations.Add(item: TextRules.ViolationOf(problem: problem));
+        }
+
+        return text;
     }
 }
