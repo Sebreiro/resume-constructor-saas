@@ -10,12 +10,6 @@ const [stored] = mockResumes;
 
 const options = resumeQueryOptions(stored.id);
 
-/** Waits as long as a request that should not have been sent would need to reach the mock worker. */
-const settled = (): Promise<void> =>
-  new Promise((resolve) => {
-    setTimeout(resolve, 100);
-  });
-
 /** Makes a query client with the defaults of the app, for a user with two resumes. */
 const openClient = async (mock: ResumesMock = {}): Promise<QueryClient> => {
   await applyAccountMock({ session: "signed-in" });
@@ -42,6 +36,9 @@ test("the list has the names, and a resume its rows", async () => {
   expect(resume).toEqual(stored);
 });
 
+/** Waits as long as a request that should not have been sent would need to reach the mock worker. */
+const timeToArrive = (): Promise<void> => new Promise((resolve) => void setTimeout(resolve, 100));
+
 test("the focus of the window and a network that is back ask neither of them again", async () => {
   const client = await openClient();
   client.mount();
@@ -55,7 +52,7 @@ test("the focus of the window and a network that is back ask neither of them aga
     focusManager.setFocused(isThere);
     onlineManager.setOnline(isThere);
   }
-  await settled();
+  await timeToArrive();
   client.unmount();
   focusManager.setFocused(undefined);
 

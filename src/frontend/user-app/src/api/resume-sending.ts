@@ -9,6 +9,7 @@ import { createResumeChanges } from "./resume-changes";
 import type { ResumeChanges } from "./resume-changes";
 import { newerResume, resumeQueryOptions } from "./resume-query";
 import { isSessionLostError, markSessionStale } from "./session-query";
+import { dropWithUserData, watchUserData } from "./user-data";
 
 export type { ResumeChange, ResumeChangePhase, ResumeChangeState } from "./resume-change-steps";
 export type { ResumeChanges } from "./resume-changes";
@@ -53,10 +54,29 @@ const accept = (queryClient: QueryClient, answer: ResumeResponseDto): ResumeResp
   return queryClient.setQueryData(options.queryKey, newer) ?? newer;
 };
 
+/**
+ * Gives the one way for a call outside the queue to store the whole resume it gets back. It is called before the
+ * request is sent. The function it gives stores an answer as the queue does, and stores nothing when the data of the
+ * user was dropped since: the answer belongs to somebody who is gone.
+ *
+ * @param queryClient - The query client of the app.
+ * @returns A function that takes an answer and gives the resume that is in the cache then, which may be a newer one,
+ * or nothing after a drop.
+ */
+export const answerTaker = (
+  queryClient: QueryClient,
+): ((answer: ResumeResponseDto) => ResumeResponseDto | undefined) => {
+  const isDropped = watchUserData(queryClient);
+  return (answer) => (isDropped() ? undefined : accept(queryClient, answer));
+};
+
 const queues = new WeakMap<QueryClient, ResumeChanges>();
 
-const makeQueue = (queryClient: QueryClient): ResumeChanges =>
-  createResumeChanges<ResumeResponseDto>({
+/**
+ * Makes the queue of a query client. It ends with the data of its user.
+ */
+const makeQueue = (queryClient: QueryClient): ResumeChanges => {
+  const queue = createResumeChanges<ResumeResponseDto>({
     send,
     accept: (answer) => {
       accept(queryClient, answer);
@@ -68,22 +88,24 @@ const makeQueue = (queryClient: QueryClient): ResumeChanges =>
       }
     },
   });
+  queues.set(queryClient, queue);
+  dropWithUserData(queryClient, queue.dropAll);
+  return queue;
+};
 
 /**
  * Gives the queue of the changes of all resumes. It belongs to the query client and not to a page, so the sending goes
  * on when a page is left. Each answer goes into the cache of {@link resumeQueryOptions}, unless a newer one is there,
  * and never a guess: what a page shows before the answer it makes itself from the changes that wait.
  *
- * A change that is answered with a lost session marks the session stale, as every other call does.
+ * A change that is answered with a lost session marks the session stale, as every other call does. `dropUserData` ends
+ * the queue: nothing that waits is sent any more, and the answer to what was sent is stored nowhere.
  *
  * @param queryClient - The query client of the app.
  * @returns The queue, the same one each time.
  */
-export const resumeChangesOf = (queryClient: QueryClient): ResumeChanges => {
-  const queue = queues.get(queryClient) ?? makeQueue(queryClient);
-  queues.set(queryClient, queue);
-  return queue;
-};
+export const resumeChangesOf = (queryClient: QueryClient): ResumeChanges =>
+  queues.get(queryClient) ?? makeQueue(queryClient);
 
 /**
  * Follows what the queue does for one resume: what waits, what was not stored, and the phase.

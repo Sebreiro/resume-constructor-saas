@@ -1,17 +1,18 @@
 import { QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
-import { createElement } from "react";
-import type { PropsWithChildren } from "react";
 import { expect, onTestFinished, test } from "vitest";
 import { renderHook } from "vitest-browser-react";
+import { createElement } from "react";
+import type { PropsWithChildren } from "react";
 import { mockFilledLibrary } from "./library-mock-scenarios";
 import { applyAccountMock, applyLibraryMock, applyResumesMock } from "./mock-worker";
 import { requestDefaults } from "./request-defaults";
 import type { ResumeChange } from "./resume-change-steps";
 import { mockResumes, releaseHeldResumeRequests, resumeReads, sentResumeRequests } from "./resume-mock-scenarios";
 import type { ResumesMock } from "./resume-mock-scenarios";
-import { resumeQueryOptions } from "./resume-query";
-import { resumeChangesOf, useResumeChangeState } from "./resume-sending";
+import { resumeQueryOptions, resumesQueryOptions } from "./resume-query";
+import { answerTaker, resumeChangesOf, useResumeChangeState } from "./resume-sending";
 import { sessionQueryOptions } from "./session-query";
+import { dropUserData, userDataKey } from "./user-data";
 
 const [, stored] = mockResumes;
 
@@ -153,6 +154,107 @@ test("any other failure asks nothing about the session", async () => {
 
   await expect.poll(phase).toBe("failed");
   expect(client.getQueryState(sessionQueryOptions().queryKey)?.isInvalidated).toBe(false);
+});
+
+const keptOfUser = (client: QueryClient) => client.getQueryCache().findAll({ queryKey: userDataKey });
+
+/** Waits as long as a request that should not have been sent would need to reach the mock worker. */
+const timeToArrive = (): Promise<void> => new Promise((resolve) => void setTimeout(resolve, 100));
+
+test("after a drop no change that waited is sent, and the first one of the next user goes alone", async () => {
+  const { client, queue, answer } = await setUp({ showResumeItems: "loading" });
+  client.setQueryData(queryKey, stored);
+  queue.press(stored.id, [tickJob, orderContacts, orderSections]);
+  await expect.poll(sentKinds).toEqual(["showResumeItems"]);
+
+  dropUserData(client);
+  const afterDrop = [queue.hasUnsaved(), queue.stateOf(stored.id).isDropped, keptOfUser(client).length];
+  releaseHeldResumeRequests();
+  await timeToArrive();
+
+  expect(afterDrop).toEqual([false, true, 0]);
+  expect(sentKinds()).toEqual(["showResumeItems"]);
+  expect(keptOfUser(client)).toEqual([]);
+
+  const ofNextUser = { ...stored, name: "Of the next user" };
+  await applyAccountMock({ session: "signed-in-as-another" });
+  await applyResumesMock({ resumes: [ofNextUser], calls: { showResumeItems: "ok" } });
+  queue.press(stored.id, [tickJob]);
+
+  await expect.poll(queue.hasUnsaved).toBe(false);
+  await timeToArrive();
+  expect(sentKinds()).toEqual(["showResumeItems", "showResumeItems"]);
+  expect(answer()).toMatchObject({ name: "Of the next user", revision: 2 });
+});
+
+test("a drop takes what failed and what was refused away too", async () => {
+  const { client, queue } = await setUp({ showResumeItems: "failed", orderResumeItems: "OrderChanged" });
+  const [other] = mockResumes;
+  queue.press(stored.id, [tickJob]);
+  queue.press(other.id, [orderContacts]);
+  const phases = () => [stored.id, other.id].map((id) => queue.stateOf(id).phase);
+  await expect.poll(phases).toEqual(["failed", "refused"]);
+
+  dropUserData(client);
+
+  expect(phases()).toEqual(["rest", "rest"]);
+  expect(queue.hasUnsaved()).toBe(false);
+});
+
+test.for(["loading", "NotSignedIn", "NotFound", "OrderChanged", "offline"] as const)(
+  "a tick that ends after the drop with %s stores nothing, reads nothing and asks nothing about the session",
+  async (end) => {
+    const { client, queue } = await setUp({ showResumeItems: end === "loading" ? end : { late: end } });
+    const session = new QueryObserver(client, sessionQueryOptions());
+    onTestFinished(session.subscribe(() => undefined));
+    await expect.poll(() => session.getCurrentResult().isSuccess).toBe(true);
+    queue.press(stored.id, [tickJob, orderContacts]);
+    await expect.poll(sentKinds).toEqual(["showResumeItems"]);
+
+    dropUserData(client);
+    releaseHeldResumeRequests();
+    await timeToArrive();
+
+    expect(keptOfUser(client)).toEqual([]);
+    expect(queue.stateOf(stored.id).phase).toBe("rest");
+    expect(sentKinds()).toEqual(["showResumeItems"]);
+    expect(resumeReads()).toEqual({ list: 0, resume: 0 });
+    expect(client.getQueryState(sessionQueryOptions().queryKey)?.dataUpdateCount).toBe(1);
+  },
+);
+
+test.for(["ok", "NotFound"] as const)("reads that the drop meets store nothing when they end with %s", async (end) => {
+  const held = end === "ok" ? "loading" : { late: end };
+  const { client } = await setUp({ listResumes: held, getResume: held });
+  const reads = [client.query(resumesQueryOptions()), client.query(resumeQueryOptions(stored.id))].map((read) =>
+    read.then(
+      () => "answered",
+      () => "ended",
+    ),
+  );
+  await expect.poll(resumeReads).toEqual({ list: 1, resume: 1 });
+
+  dropUserData(client);
+  releaseHeldResumeRequests();
+  await timeToArrive();
+
+  await expect(Promise.all(reads)).resolves.toEqual(["ended", "ended"]);
+  expect(keptOfUser(client)).toEqual([]);
+  expect(resumeReads()).toEqual({ list: 1, resume: 1 });
+});
+
+test("an answer is taken until the data of its user is dropped, and an older one gives the newer", async () => {
+  const { client, answer } = await setUp();
+  const take = answerTaker(client);
+
+  const taken = [take({ ...stored, revision: 5 })?.revision, take(stored)?.revision, answer()?.revision];
+  dropUserData(client);
+  const afterDrop = [take({ ...stored, revision: 9 }), answer()];
+  const ofNextUser = answerTaker(client)(stored);
+
+  expect(taken).toEqual([5, 5, 5]);
+  expect(afterDrop).toEqual([undefined, undefined]);
+  expect(ofNextUser).toEqual(stored);
 });
 
 test("a part of the page follows the changes of its resume", async () => {
