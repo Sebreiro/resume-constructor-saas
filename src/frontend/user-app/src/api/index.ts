@@ -44,9 +44,10 @@ export { googlePendingSignUpQueryOptions } from "./google-sign-up-query";
 export type { GooglePendingSignUpResponseDto } from "./google-sign-up-query";
 export { leaveForProvider, LeaveForProviderContext, useLeaveForProvider } from "./leave-for-provider";
 export type { LeaveForProvider } from "./leave-for-provider";
+export { readPageLibrary } from "./library-call";
+export type { LibraryChange } from "./library-call";
 export {
   ContactType,
-  readPageLibrary,
   readStoredLibrary,
   showStoredLibrary,
   useAddBullet,
@@ -71,13 +72,20 @@ export type {
   BulletResponseDto,
   ContactResponseDto,
   JobResponseDto,
-  LibraryChange,
   ProfileResponseDto,
   RoleResponseDto,
   SaveProfileRequestDto,
   TextRunRequestDto,
   TextRunResponseDto,
 } from "./library-calls";
+export {
+  LanguageLevel,
+  useAddSpokenLanguage,
+  useDeleteSpokenLanguage,
+  useEditSpokenLanguage,
+  useOrderSpokenLanguages,
+} from "./library-flat-calls";
+export type { SpokenLanguageResponseDto } from "./library-flat-calls";
 export {
   libraryReads,
   mockCreatedAt,

@@ -167,6 +167,7 @@ test("a kind enters its first field itself, and finishes a field before the valu
 
   expect(enter).toHaveBeenCalledOnce();
   await expect.element(field).not.toHaveFocus();
+  await field.fill("ada@example.test");
 
   await button("Save").click();
   settle.mockReturnValue(true);
