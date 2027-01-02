@@ -1,8 +1,8 @@
 import { useMemo } from "react";
+import { useNewest } from "@/shared/page-parts";
 import type { ItemPlace } from "./use-library-focus";
 import type { LibraryPage } from "./library-page";
 import type { MovableList } from "./use-list-moves";
-import { useNewest } from "./use-newest";
 
 /**
  * What a list gives {@link useItemOrder}.

@@ -43,8 +43,8 @@ const knownValue = (before: unknown, now: unknown): unknown => {
 export const withKnownParts = <Answer>(before: Answer, now: Answer): Answer => knownValue(before, now) as Answer;
 
 /**
- * Gives each answer with the parts that are known from the one before it: see {@link withKnownParts}. The query of the
- * library shares no parts itself, because the page tells by a new object that the library was read.
+ * Gives each answer with the parts that are known from the one before it: see {@link withKnownParts}. It is for a query
+ * that shares no parts itself, because its page tells by a new object that the answer was read.
  *
  * @typeParam Answer - An answer of the server.
  * @param answer - The answer that was read last, which is another object after each read.

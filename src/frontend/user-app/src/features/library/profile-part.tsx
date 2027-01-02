@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 import { useSaveProfile } from "@/api";
 import type { ProfileResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import { WaitingPart } from "@/shared/page-parts";
 import { ItemActions } from "./item-actions";
 import styles from "./item-card.module.css";
 import { useFieldErrorText } from "./field-texts";
@@ -16,7 +17,6 @@ import { ProfileFields } from "./profile-fields";
 import { useItemSave } from "./use-item-save";
 import type { LibraryOpenPart, LibraryPage, OpenItemProps } from "./library-page";
 import { pageAt } from "./page-at-rest";
-import { WaitingPart } from "./waiting-part";
 
 /**
  * The props of {@link ProfilePart}.

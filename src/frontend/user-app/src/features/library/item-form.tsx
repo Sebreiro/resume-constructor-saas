@@ -1,14 +1,13 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import type { ReactNode, SubmitEvent } from "react";
 import { useTranslation } from "@/shared/i18n";
-import { ConflictBlock, useAnswerInSight } from "@/shared/page-parts";
+import { ConflictBlock, useAnswerInSight, useIsWaiting } from "@/shared/page-parts";
 import { Button, FormMessage, PrimaryButton } from "@/shared/ui";
 import type { ButtonProps, FormMessageProps } from "@/shared/ui";
 import styles from "./item-form.module.css";
 import type { LibraryPage } from "./library-page";
 import type { ItemFormState } from "./use-item-save";
 import type { LibraryPlace } from "./use-library-focus";
-import { useIsWaiting } from "./waiting-part";
 
 /**
  * The props of {@link ItemForm}.

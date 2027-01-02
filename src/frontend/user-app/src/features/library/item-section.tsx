@@ -1,6 +1,7 @@
 import { memo, useId } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "@/shared/i18n";
+import { WaitingPart } from "@/shared/page-parts";
 import { AddItem } from "./add-item";
 import { DeleteQuestion } from "./delete-question";
 import { HeadedItem } from "./headed-item";
@@ -14,7 +15,6 @@ import type { ListKind } from "./list-kind";
 import { pageAround, pageAt } from "./page-at-rest";
 import { useItemOrder } from "./use-item-order";
 import type { ItemMoves } from "./use-item-order";
-import { WaitingPart } from "./waiting-part";
 
 /**
  * The stored item a list stands in.
