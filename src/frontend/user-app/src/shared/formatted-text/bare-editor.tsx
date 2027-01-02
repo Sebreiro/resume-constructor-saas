@@ -24,6 +24,9 @@ export interface BareEditorProps {
   /** The ids of the lines that describe the editor, separated by blanks; no line describes it when undefined. */
   readonly lineIds: string | undefined;
 
+  /** Whether the text has to be there. */
+  readonly isRequired: boolean;
+
   /** Whether the text has an error; it has none when absent. */
   readonly isInvalid?: boolean | undefined;
 
@@ -53,7 +56,7 @@ const openNothing = (_view: unknown, event: Event): void => {
  * @returns The element with the editor.
  */
 export const BareEditor = (props: BareEditorProps) => {
-  const { initialRuns, onChange, labelId, lineIds, isInvalid = false, onEnter, children } = props;
+  const { initialRuns, onChange, labelId, lineIds, isRequired, isInvalid = false, onEnter, children } = props;
   const editor = useEditor({
     extensions: formattedTextExtensions,
     content: toDocument(initialRuns),
@@ -74,7 +77,7 @@ export const BareEditor = (props: BareEditorProps) => {
         role: "textbox",
         dir: "auto",
         "aria-multiline": "false",
-        "aria-required": "true",
+        ...(isRequired ? { "aria-required": "true" } : {}),
         "aria-labelledby": labelId,
         ...(lineIds === undefined ? {} : { "aria-describedby": lineIds }),
         ...(isInvalid ? { "aria-invalid": "true" } : {}),

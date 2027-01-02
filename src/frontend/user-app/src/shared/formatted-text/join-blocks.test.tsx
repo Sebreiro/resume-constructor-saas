@@ -28,7 +28,13 @@ const renderFocusedEditor = async (initialText = "") => {
   const screen = await render(
     <>
       <span id="label">Pasted text</span>
-      <BareEditor initialRuns={[plainRun(initialText)]} onChange={onChange} labelId="label" lineIds={undefined} />
+      <BareEditor
+        initialRuns={[plainRun(initialText)]}
+        onChange={onChange}
+        labelId="label"
+        lineIds={undefined}
+        isRequired
+      />
     </>,
   );
   const area = screen.getByRole("textbox", { name: "Pasted text" });
