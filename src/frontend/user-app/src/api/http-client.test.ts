@@ -18,7 +18,7 @@ const signUpRequest = {
   password: "a password of the test",
   acceptsDocuments: true,
   termsVersion: "2026-12-draft",
-  privacyVersion: "2027-01-draft",
+  privacyVersion: "2027-01-draft-2",
   language: "en",
 };
 

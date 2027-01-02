@@ -34,10 +34,10 @@ internal static class TestAccounts
 
     /// <summary>
     /// The version name of the privacy policy that a sign-up of a test carries. It is newer than
-    /// <see cref="DocumentVersion"/>: the privacy policy changed when Google sign-in arrived and again with the
-    /// library, and the terms of service did not.
+    /// <see cref="DocumentVersion"/>: the privacy policy changed when Google sign-in arrived, with the library and
+    /// with the further sections of the library, and the terms of service did not.
     /// </summary>
-    internal const string PrivacyVersion = "2027-01-draft";
+    internal const string PrivacyVersion = "2027-01-draft-2";
 
     /// <summary>
     /// Makes the body of a sign-up that the product accepts: the given address, <see cref="Password"/>, the
