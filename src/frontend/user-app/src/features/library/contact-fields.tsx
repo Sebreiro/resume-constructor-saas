@@ -6,6 +6,7 @@ import { contactKindNames } from "./contact-kinds";
 import { contactKinds, contactValueKinds } from "./item-values";
 import type { ContactField, ContactFormValues, ContactValueKind, FieldGroupProps } from "./item-values";
 import styles from "./library-fields.module.css";
+import { LineField } from "./line-field";
 import { WebLinkField } from "./web-link";
 
 /**
@@ -74,7 +75,7 @@ const ValueField = ({ values, inputs: { value: valueRef }, lineOf, onChange }: C
  */
 export const ContactFields = (props: ContactFieldsProps) => {
   const { values, inputs, lineOf, onChange } = props;
-  const { type: typeRef, label: labelRef } = inputs;
+  const { type: typeRef } = inputs;
   const { t } = useTranslation("library");
 
   return (
@@ -98,17 +99,7 @@ export const ContactFields = (props: ContactFieldsProps) => {
         ))}
       </SelectField>
       {values.type === "Other" ? (
-        <TextField
-          ref={labelRef}
-          label={t("field.contactLabel")}
-          required
-          autoComplete="off"
-          value={values.label}
-          {...lineOf("label")}
-          onChange={({ target }) => {
-            onChange({ label: target.value }, ["label"]);
-          }}
-        />
+        <LineField {...props} name="label" label={t("field.contactLabel")} isRequired />
       ) : null}
       <ValueField {...props} />
     </div>

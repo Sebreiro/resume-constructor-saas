@@ -1,7 +1,7 @@
 import { useTranslation } from "@/shared/i18n";
-import { TextField } from "@/shared/ui";
 import type { FieldGroupProps, JobField, JobFormValues, NewJobField, NewJobFormValues } from "./item-values";
 import styles from "./library-fields.module.css";
+import { LineField } from "./line-field";
 import { RoleFields } from "./role-fields";
 
 /**
@@ -15,37 +15,13 @@ export type JobFieldsProps = FieldGroupProps<JobFormValues, JobField>;
  * @param props - The values, the inputs, the error lines and the change handler.
  * @returns The fields.
  */
-export const JobFields = ({
-  values,
-  inputs: { company: companyRef, description: descriptionRef },
-  lineOf,
-  onChange,
-}: JobFieldsProps) => {
+export const JobFields = (props: JobFieldsProps) => {
   const { t } = useTranslation("library");
 
   return (
     <div className={styles["fields"]}>
-      <TextField
-        ref={companyRef}
-        label={t("field.company")}
-        required
-        autoComplete="off"
-        value={values.company}
-        {...lineOf("company")}
-        onChange={({ target }) => {
-          onChange({ company: target.value }, ["company"]);
-        }}
-      />
-      <TextField
-        ref={descriptionRef}
-        label={t("field.description")}
-        autoComplete="off"
-        value={values.description}
-        {...lineOf("description")}
-        onChange={({ target }) => {
-          onChange({ description: target.value }, ["description"]);
-        }}
-      />
+      <LineField {...props} name="company" label={t("field.company")} isRequired />
+      <LineField {...props} name="description" label={t("field.description")} isRequired={false} />
     </div>
   );
 };

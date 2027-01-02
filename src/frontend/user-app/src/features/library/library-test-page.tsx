@@ -252,6 +252,17 @@ export const lastRoleText =
   "This is the only role of the job, so it cannot be deleted. Delete the whole job, or add another role first.";
 
 /**
+ * The error of a text on one line that is longer than 200 characters.
+ */
+export const tooLongText = "This can have 200 characters at most.";
+
+/**
+ * The error of a text with a character that no text may hold.
+ */
+export const wrongCharacterText =
+  "This text holds a character that cannot be saved. Delete the text and type it again.";
+
+/**
  * The languages of the app, each with the text of "Edit", which tells a test that the page is in the language.
  */
 export const languageRows = [
@@ -278,6 +289,24 @@ export const showLanguage = async ({ language, edit }: (typeof languageRows)[num
  */
 export const gapBetween = (upper: Locator, lower: Locator): number =>
   Math.round(lower.element().getBoundingClientRect().top - upper.element().getBoundingClientRect().bottom);
+
+/**
+ * Finds the right edge of what stands in a part of the page, for a test that looks for a text that runs out of it.
+ *
+ * @param part - The part.
+ * @returns The place of the right edge that is furthest to the right, in pixels. It is endless for a part that is not
+ * there or is empty, so a test that measures nothing fails.
+ */
+export const rightmostIn = (part: Element | null | undefined): number => {
+  const edges = [...(part?.querySelectorAll("*") ?? [])].map((inner) => inner.getBoundingClientRect().right);
+  return edges.length === 0 ? Infinity : Math.max(...edges);
+};
+
+/**
+ * The width a page of 320 pixels leaves for the library, in pixels: a component test draws the library without the
+ * gutters of 24 pixels beside it.
+ */
+export const phoneWidth = 320 - 2 * 24;
 
 /**
  * Gives the page another size until the test ends.

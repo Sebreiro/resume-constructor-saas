@@ -1,6 +1,5 @@
 import type { RefObject } from "react";
 import { useTranslation } from "@/shared/i18n";
-import { TextField } from "@/shared/ui";
 import { DatedTextFields } from "./dated-text";
 import type { DatedTextFieldsProps, DatedTextInputs, DatedTextValues } from "./dated-text";
 import type { EducationField, EducationFormValues, EducationLine } from "./education-values";
@@ -8,6 +7,7 @@ import { dateRangeTexts, formattedTexts, lineTexts } from "./field-texts";
 import type { FieldTexts } from "./field-texts";
 import type { FieldGroupProps } from "./item-values";
 import styles from "./library-fields.module.css";
+import { LineField } from "./line-field";
 import { LocationField } from "./role-fields";
 
 /**
@@ -41,35 +41,18 @@ export type EducationFieldsProps = FieldGroupProps<EducationFormValues, Educatio
  * @returns The fields.
  */
 export const EducationFields = (props: EducationFieldsProps) => {
-  const { values, inputs, lineOf, onChange } = props;
-  const { qualification: qualificationRef, institution: institutionRef } = inputs;
   const { t } = useTranslation("library");
 
   return (
     <div className={styles["fields"]}>
-      <TextField
-        ref={qualificationRef}
+      <LineField
+        {...props}
+        name="qualification"
         label={t("field.qualification")}
         hint={t("hint.qualification")}
-        required
-        autoComplete="off"
-        value={values.qualification}
-        {...lineOf("qualification")}
-        onChange={({ target }) => {
-          onChange({ qualification: target.value }, ["qualification"]);
-        }}
+        isRequired
       />
-      <TextField
-        ref={institutionRef}
-        label={t("field.institution")}
-        required
-        autoComplete="off"
-        value={values.institution}
-        {...lineOf("institution")}
-        onChange={({ target }) => {
-          onChange({ institution: target.value }, ["institution"]);
-        }}
-      />
+      <LineField {...props} name="institution" label={t("field.institution")} isRequired />
       <LocationField {...props} />
       <DatedTextFields {...props} boxLabel={t("field.studiesHere")} textLabel={t("field.detailsOptional")} />
     </div>

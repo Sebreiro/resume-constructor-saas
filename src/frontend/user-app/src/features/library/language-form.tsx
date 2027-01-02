@@ -4,7 +4,7 @@ import { useAddSpokenLanguage, useEditSpokenLanguage } from "@/api";
 import type { LanguageLevel, SpokenLanguageResponseDto } from "@/api";
 import { requiredError } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
-import { SelectField, TextField } from "@/shared/ui";
+import { SelectField } from "@/shared/ui";
 import { checkRequiredLine, errorsOf } from "./field-rules";
 import { generalTexts, lineTexts, useFieldErrorText } from "./field-texts";
 import type { FieldTexts } from "./field-texts";
@@ -14,10 +14,11 @@ import type { FieldGroupProps } from "./item-values";
 import { KindForm } from "./kind-form";
 import { languageLevels, levelOf, useLevelText } from "./language-levels";
 import { LanguageText } from "./language-view";
-import styles from "./library-fields.module.css";
 import { libraryKinds } from "./library-kinds";
 import { libraryLimits } from "./library-limits";
 import type { OpenItemProps } from "./library-page";
+import { LineField } from "./line-field";
+import styles from "./library-fields.module.css";
 
 /**
  * The fields of a language in the order of the form, by the names of their members in the request body.
@@ -79,12 +80,9 @@ const languageTexts: FieldTexts<LanguageField> = {
  * The fields of a language: its name, and its level as a select of the browser. "Choose a level" stands first and can
  * be chosen again.
  */
-const LanguageFields = ({
-  values,
-  inputs: { name: nameRef, level: levelRef },
-  lineOf,
-  onChange,
-}: FieldGroupProps<LanguageFormValues, LanguageField, LanguageInputs>) => {
+const LanguageFields = (props: FieldGroupProps<LanguageFormValues, LanguageField, LanguageInputs>) => {
+  const { values, inputs, lineOf, onChange } = props;
+  const { name: nameRef, level: levelRef } = inputs;
   const { t } = useTranslation("library");
   const levelText = useLevelText();
   const levelOptions = languageLevels.map((level) => (
@@ -95,17 +93,7 @@ const LanguageFields = ({
 
   return (
     <div className={styles["fields"]}>
-      <TextField
-        ref={nameRef}
-        label={t("field.languageName")}
-        required
-        autoComplete="off"
-        value={values.name}
-        {...lineOf("name")}
-        onChange={({ target }) => {
-          onChange({ name: target.value }, ["name"]);
-        }}
-      />
+      <LineField {...props} inputs={{ name: nameRef }} name="name" label={t("field.languageName")} isRequired />
       <SelectField
         ref={levelRef}
         label={t("field.level")}

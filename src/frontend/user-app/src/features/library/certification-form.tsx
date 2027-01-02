@@ -1,9 +1,8 @@
 import { useRef } from "react";
-import type { ChangeEvent, RefObject } from "react";
+import type { RefObject } from "react";
 import { useAddCertification, useEditCertification } from "@/api";
 import type { CertificationResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
-import { TextField } from "@/shared/ui";
 import { CertificationText } from "./certification-view";
 import { DateField, DateGroup, dateValueOf } from "./date-fields";
 import type { DateValue } from "./date-fields";
@@ -21,13 +20,14 @@ import { dateTexts, lineTexts, linkTexts, useFieldErrorText } from "./field-text
 import type { FieldTexts } from "./field-texts";
 import type { ItemKind } from "./item-kind";
 import type { OpenItemProps } from "./library-page";
-import { toSingleLine } from "./item-values";
+import { optionalMember, toSingleLine } from "./item-values";
 import type { FieldGroupProps } from "./item-values";
 import { KindForm } from "./kind-form";
 import { libraryKinds } from "./library-kinds";
 import { libraryLimits } from "./library-limits";
+import { LineField } from "./line-field";
 import styles from "./library-fields.module.css";
-import { WebLinkField } from "./web-link";
+import { LinkField } from "./web-link";
 
 /**
  * The fields of a certification in the order of the form, by the names of their members in the request body. The error
@@ -62,12 +62,11 @@ const isSameDate = (one: DateValue, other: DateValue): boolean => one.month === 
  * Turns values into the members of a request. A value that is not given makes no member.
  */
 const toCertificationRequest = (values: CertificationFormValues) => {
-  const issuer = toSingleLine(values.issuer);
   const [issued, expires] = [writtenDateOf(values.issued), writtenDateOf(values.expires)];
   const link = writtenLinkOf(values.link);
   return {
     name: toSingleLine(values.name),
-    ...(issuer === "" ? {} : { issuer }),
+    ...optionalMember("issuer", values.issuer),
     ...(issued === undefined ? {} : { issued }),
     ...(expires === undefined ? {} : { expires }),
     ...(link === undefined ? {} : { link }),
@@ -118,30 +117,15 @@ const NamedDate = ({
  * The fields of a certification. Only its name has to be there.
  */
 const CertificationFields = (props: CertificationFieldsProps) => {
-  const { values, inputs, lineOf, onChange } = props;
-  const { name: nameRef, issuer: issuerRef, link: linkRef } = inputs;
   const { t } = useTranslation("library");
-  const lineProps = (field: "name" | "issuer" | "link") => ({
-    value: values[field],
-    ...lineOf(field),
-    onChange: ({ target }: ChangeEvent<HTMLInputElement>) => {
-      onChange({ [field]: target.value }, [field]);
-    },
-  });
 
   return (
     <div className={styles["fields"]}>
-      <TextField
-        ref={nameRef}
-        {...lineProps("name")}
-        label={t("field.certificationName")}
-        required
-        autoComplete="off"
-      />
-      <TextField ref={issuerRef} {...lineProps("issuer")} label={t("field.issuerOptional")} autoComplete="off" />
+      <LineField {...props} name="name" label={t("field.certificationName")} isRequired />
+      <LineField {...props} name="issuer" label={t("field.issuerOptional")} isRequired={false} />
       <NamedDate {...props} name="issued" label={t("field.issuedOptional")} />
       <NamedDate {...props} name="expires" label={t("field.expiresOptional")} />
-      <WebLinkField ref={linkRef} {...lineProps("link")} label={t("field.linkOptional")} />
+      <LinkField {...props} />
     </div>
   );
 };

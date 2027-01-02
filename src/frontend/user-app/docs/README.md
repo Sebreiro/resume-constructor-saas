@@ -162,8 +162,13 @@ imports only that file.
       - `text-part.tsx` has the formatted text (`TextPart`), and `useTextPart` gives a form its elements, `settle` and
         `enter`. A form hands `settle` on always, and `enter` only when the text is its first field. `isSameText`
         counts a typed address as a change. `requestOf` of the kind has to hold it too, as the one of a bullet does.
-      - `web-link.tsx` has the field of a web address (`WebLinkField`) and a stored address as it is read
-        (`StoredLink`): a link only when `isSafeWebLink` allows it, else plain text.
+      - `line-field.tsx` has the field for a name, a title or another text on one line (`LineField`). It takes the
+        group of fields as it is and the name of its own field, so a form hands on its props. `LocationField` of
+        `role-fields.tsx` is the one for a place. `optionalMember` of `item-values.ts` leaves an empty line out of a
+        request.
+      - `web-link.tsx` has the field of a web address (`WebLinkField`), the one of the link an item may have
+        (`LinkField`), and a stored address as it is read (`StoredLink`): a link only when `isSafeWebLink` allows it,
+        else plain text.
       - `dated-text.tsx` joins two dates and a text that may all be missing: their values, their check, their request,
         their fields and their lines under the name of an item. A form with them hands over the words of the box and the
         label of the text.
@@ -196,6 +201,10 @@ imports only that file.
       lists it is given, `testItem` a stored item of any kind, `testJob`, `testRole` and `testBullet` those of the work
       experience, and `formField` finds a field of the open form. `sectionHeadings` is the one list of the headings of
       the page in both languages. `LibraryTestPage` is a page with the parts of a test in place of the real ones.
+      A test of a long text on a phone sets the page to `phoneWidth`, which is what a window of 320 px leaves for the
+      library, and compares `rightmostIn` of an item with the edge of its card. Its import list names the helpers in
+      groups by their purpose, in an order of its own, because the duplication check counts a list that stands in two
+      files as copied code.
     - `large-library.test.tsx` is the guard for a full library: with 2,000 items on the page a form has focus within two
       seconds of the press.
     - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings. It moves focus

@@ -44,8 +44,13 @@ export const toSingleLine = (text: string): string => text.replace(/\p{White_Spa
 
 /**
  * Builds a member of a request that is left out while its field is empty.
+ *
+ * @typeParam Name - The name of the member.
+ * @param name - The name of the member.
+ * @param text - The text, as it was typed.
+ * @returns The member with its text on one line; no member for blanks only.
  */
-const optionalMember = <Name extends string>(name: Name, text: string): Partial<Record<Name, string>> => {
+export const optionalMember = <Name extends string>(name: Name, text: string): Partial<Record<Name, string>> => {
   const value = toSingleLine(text);
   return value === "" ? {} : ({ [name]: value } as Record<Name, string>);
 };

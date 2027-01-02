@@ -4,16 +4,20 @@ import { applyLibraryMock, mockEmptyLibrary, sentLibraryRequests } from "@/api";
 import type { CustomItemResponseDto, CustomSectionResponseDto, LibraryResponseDto } from "@/api";
 import { waitForArrival } from "@/shared/testing";
 import {
-  testItem,
   libraryWith,
-  kindCases,
+  testItem,
   languageRows,
   showLanguage,
-  renderLibraryScreen,
-  resizePage,
-  heading,
-  formField,
   button,
+  formField,
+  heading,
+  renderLibraryScreen,
+  kindCases,
+  tooLongText,
+  wrongCharacterText,
+  phoneWidth,
+  resizePage,
+  rightmostIn,
 } from "./library-test-page";
 
 const emptyText = "Nothing in this section yet. Add its first item.";
@@ -225,10 +229,10 @@ test("the form of a section leaves its items on the page, and a conflict shows t
 
 test.for([
   { title: " ", text: "Enter the title of the section.", requests: 0 },
-  { title: "W".repeat(201), text: "This can have 200 characters at most.", requests: 0 },
+  { title: "W".repeat(201), text: tooLongText, requests: 0 },
   {
     title: "Talks",
-    text: "This text holds a character that cannot be saved. Delete the text and type it again.",
+    text: wrongCharacterText,
     requests: 1,
   },
 ])("refuses a section: $text", async ({ title, text, requests }) => {
@@ -245,17 +249,11 @@ test.for([
 });
 
 /**
- * The width a page of 320 pixels leaves for the library: a test draws it without the gutters of 24 pixels beside it.
- */
-const phoneWidth = 320 - 2 * 24;
-
-/**
  * Tells how far the widest part of the own sections reaches over the room inside their card, in whole pixels.
  */
 const reachOver = (container: Element): number => {
   const box = container.querySelector("#own-sections [role='group']");
-  const rights = [...(box?.querySelectorAll("*") ?? [])].map((part) => part.getBoundingClientRect().right);
-  return Math.ceil(Math.max(...rights) - (box?.getBoundingClientRect().right ?? 0) + 16);
+  return Math.ceil(rightmostIn(box) - (box?.getBoundingClientRect().right ?? 0) + 16);
 };
 
 test.for([

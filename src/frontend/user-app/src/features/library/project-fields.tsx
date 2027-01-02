@@ -1,14 +1,14 @@
 import type { RefObject } from "react";
 import { useTranslation } from "@/shared/i18n";
-import { TextField } from "@/shared/ui";
 import { DatedTextFields } from "./dated-text";
 import type { DatedTextFieldsProps, DatedTextInputs, DatedTextValues } from "./dated-text";
 import { dateRangeTexts, formattedTexts, lineTexts, linkTexts } from "./field-texts";
 import type { FieldTexts } from "./field-texts";
 import type { FieldGroupProps } from "./item-values";
 import styles from "./library-fields.module.css";
+import { LineField } from "./line-field";
 import type { ProjectField, ProjectFormValues } from "./project-values";
-import { WebLinkField } from "./web-link";
+import { LinkField } from "./web-link";
 
 /**
  * The texts of the field errors of a project. Those of the dates name the box of its form.
@@ -40,32 +40,12 @@ export type ProjectFieldsProps = FieldGroupProps<ProjectFormValues, ProjectField
  * @returns The fields.
  */
 export const ProjectFields = (props: ProjectFieldsProps) => {
-  const { values, inputs, lineOf, onChange } = props;
-  const { name: nameRef, link: linkRef } = inputs;
   const { t } = useTranslation("library");
 
   return (
     <div className={styles["fields"]}>
-      <TextField
-        ref={nameRef}
-        label={t("field.projectName")}
-        required
-        autoComplete="off"
-        value={values.name}
-        {...lineOf("name")}
-        onChange={({ target }) => {
-          onChange({ name: target.value }, ["name"]);
-        }}
-      />
-      <WebLinkField
-        ref={linkRef}
-        label={t("field.linkOptional")}
-        value={values.link}
-        {...lineOf("link")}
-        onChange={({ target }) => {
-          onChange({ link: target.value }, ["link"]);
-        }}
-      />
+      <LineField {...props} name="name" label={t("field.projectName")} isRequired />
+      <LinkField {...props} />
       <DatedTextFields {...props} boxLabel={t("field.worksOnIt")} textLabel={t("field.descriptionOptional")} />
     </div>
   );

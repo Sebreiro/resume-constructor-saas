@@ -1,9 +1,7 @@
 import { useRef } from "react";
-import type { ReactNode, RefObject } from "react";
+import type { ReactNode } from "react";
 import type { LibraryChange } from "@/api";
-import type { ErrorLineProps } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
-import { TextField } from "@/shared/ui";
 import { checkRequiredLine, errorsOf } from "./field-rules";
 import { lineTexts, useFieldErrorText } from "./field-texts";
 import type { ItemKind, LibraryTextKey, StoredItem } from "./item-kind";
@@ -11,54 +9,8 @@ import { toSingleLine } from "./item-values";
 import { KindForm } from "./kind-form";
 import { libraryLimits } from "./library-limits";
 import type { OpenItemProps } from "./library-page";
+import { LineField } from "./line-field";
 import styles from "./work-part.module.css";
-
-/**
- * The props of {@link LineField}.
- */
-export interface LineFieldProps {
-  /** The text of the label. */
-  readonly label: string;
-
-  /** The text of the hint; no hint when absent. */
-  readonly hint?: string | undefined;
-
-  /** Whether the field has to be filled. */
-  readonly isRequired: boolean;
-
-  /** What the field holds. */
-  readonly text: string;
-
-  /** The element of the field. */
-  readonly inputRef: RefObject<HTMLInputElement | null>;
-
-  /** The error line of the field. */
-  readonly line: ErrorLineProps;
-
-  /** Called with what the field holds after a change. */
-  readonly onType: (text: string) => void;
-}
-
-/**
- * A field for a name, a title or another text on one line. It does not limit what can be typed or pasted: the check
- * says when a text is too long.
- *
- * @param props - The label, the hint, the text, the element, the error line and the change handler.
- * @returns The field.
- */
-export const LineField = ({ isRequired, text, inputRef, line, onType, ...texts }: LineFieldProps) => (
-  <TextField
-    {...texts}
-    {...line}
-    ref={inputRef}
-    required={isRequired}
-    autoComplete="off"
-    value={text}
-    onChange={({ target }) => {
-      onType(target.value);
-    }}
-  />
-);
 
 /**
  * What the form holds, as the user typed it.
@@ -151,14 +103,15 @@ const lineKindOf = <Item extends StoredItem, Field extends string>(
         inputs: named(inputRef),
         draw: ({ values: { text }, lineOf, onChange }) => (
           <LineField
+            name={field}
             label={t(label)}
             hint={hint && t(hint)}
             isRequired
-            text={text}
-            inputRef={inputRef}
-            line={lineOf(field)}
-            onType={(typed) => {
-              onChange({ text: typed }, [field]);
+            values={named(text)}
+            inputs={named(inputRef)}
+            lineOf={lineOf}
+            onChange={({ [field]: typed }, changedFields) => {
+              onChange({ text: typed }, changedFields);
             }}
           />
         ),

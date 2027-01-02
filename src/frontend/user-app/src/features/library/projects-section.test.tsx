@@ -5,16 +5,20 @@ import type { LibraryMock, ProjectResponseDto } from "@/api";
 import { waitForArrival } from "@/shared/testing";
 import { changedSinceText } from "./item-form-cases";
 import {
-  testItem,
-  libraryWith,
-  renderLibraryScreen,
-  kindCases,
-  heading,
-  button,
-  formField,
+  phoneWidth,
+  resizePage,
+  rightmostIn,
   languageRows,
   showLanguage,
-  resizePage,
+  tooLongText,
+  wrongCharacterText,
+  button,
+  formField,
+  heading,
+  renderLibraryScreen,
+  kindCases,
+  libraryWith,
+  testItem,
 } from "./library-test-page";
 
 const atlas: ProjectResponseDto = {
@@ -287,16 +291,14 @@ test("an edit takes the link and the dates away, and one that changes nothing se
   expect(sentLibraryRequests()[0]?.body).toEqual({ version: 1, name: "Harbour atlas", runs });
 });
 
-const wrongCharacter = "This text holds a character that cannot be saved. Delete the text and type it again.";
-
 const [tooMixed, tooEarly] = [
   "This text has too many bold parts and links. Use fewer of them.",
   "The end is before the start. Check both dates.",
 ];
 
 test.for([
-  ["name", name, { code: "TooLong", limit: 200 }, "This can have 200 characters at most."],
-  ["name", name, { code: "Invalid" }, wrongCharacter],
+  ["name", name, { code: "TooLong", limit: 200 }, tooLongText],
+  ["name", name, { code: "Invalid" }, wrongCharacterText],
   ["link", link, { code: "TooLong", limit: 1000 }, "This can have 1,000 characters at most."],
   ["link", link, { code: "Invalid" }, "Enter a web address, such as https://example.com."],
   ["start", startYear, { code: "Required" }, "Enter the year it started, or untick “I still work on it”."],
@@ -304,7 +306,7 @@ test.for([
   ["end", endYear, { code: "Invalid" }, tooEarly],
   ["runs", description, { code: "TooLong", limit: 2000 }, "This can have 2,000 characters at most."],
   ["runs", description, { code: "TooLong", limit: 80 }, tooMixed],
-  ["runs", description, { code: "Invalid" }, wrongCharacter],
+  ["runs", description, { code: "Invalid" }, wrongCharacterText],
   ["runs.link", description, { code: "Invalid" }, /^Enter a web address or an e-mail link, such as/u],
 ] as const)("the server refuses %s with %o: its words stand at the field", async ([field, at, error, text]) => {
   await renderProjects([{ ...atlas, end: "2022" }], { editProject: [{ field, ...error }] });
@@ -318,28 +320,22 @@ test.for([
   await expect.element(form.getByText(text)).toBeVisible();
 });
 
-/**
- * Measures the right edge of everything in a part of the page.
- */
-const rightEdgeIn = (part: Element | null | undefined): number =>
-  Math.max(...[...(part?.querySelectorAll("*") ?? [])].map((inner) => inner.getBoundingClientRect().right));
-
 test.for(languageRows)(
   "a long name and a long link wrap at 320 pixels, read and in the form: $language",
   async (row) => {
-    await resizePage(320);
+    await resizePage(phoneWidth);
     const long = { ...atlas, name: "N".repeat(200), link: `https://example.test/${"a".repeat(979)}` };
     await renderProjects([long, bare]);
     await showLanguage(row);
     const list = document.querySelector("#projects ul");
     const edge = (list?.getBoundingClientRect().right ?? 0) - 16;
-    expect(rightEdgeIn(list)).toBeLessThanOrEqual(edge);
+    expect(rightmostIn(list)).toBeLessThanOrEqual(edge);
 
     await page.getByRole("button", { name: `${row.edit} Tide table`, exact: true }).click();
     await expect.element(form).toBeVisible();
 
-    expect(rightEdgeIn(form.element())).toBeLessThanOrEqual(edge);
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+    expect(rightmostIn(form.element())).toBeLessThanOrEqual(edge);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
   },
 );
 

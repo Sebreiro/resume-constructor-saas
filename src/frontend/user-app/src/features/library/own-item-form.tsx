@@ -9,7 +9,7 @@ import { KindForm } from "./kind-form";
 import styles from "./library-fields.module.css";
 import { libraryKinds } from "./library-kinds";
 import type { OpenItemProps } from "./library-page";
-import { LineField } from "./one-line-form";
+import { LineField } from "./line-field";
 import { checkOwnItem, isSameOwnItem, ownItemFields, ownItemValuesOf, toOwnItemRequest } from "./own-item-values";
 import type { OwnItemField, OwnItemValues } from "./own-item-values";
 import { OwnItemView } from "./own-item-view";
@@ -31,32 +31,15 @@ const useOwnItemFields = (): ItemFields<OwnItemValues, OwnItemField> => {
   const titleRef = useRef<HTMLInputElement>(null);
   const subtitleRef = useRef<HTMLInputElement>(null);
   const { settle, ...dated } = useDatedText();
+  const inputs = { title: titleRef, subtitle: subtitleRef, ...dated.inputs };
 
   return {
-    inputs: { title: titleRef, subtitle: subtitleRef, ...dated.inputs },
+    inputs,
     settle,
     draw: (state, save) => (
       <div className={styles["fields"]}>
-        <LineField
-          label={t("field.itemTitle")}
-          isRequired
-          text={state.values.title}
-          inputRef={titleRef}
-          line={state.lineOf("title")}
-          onType={(title) => {
-            state.onChange({ title }, ["title"]);
-          }}
-        />
-        <LineField
-          label={t("field.subtitleOptional")}
-          isRequired={false}
-          text={state.values.subtitle}
-          inputRef={subtitleRef}
-          line={state.lineOf("subtitle")}
-          onType={(subtitle) => {
-            state.onChange({ subtitle }, ["subtitle"]);
-          }}
-        />
+        <LineField {...state} inputs={inputs} name="title" label={t("field.itemTitle")} isRequired />
+        <LineField {...state} inputs={inputs} name="subtitle" label={t("field.subtitleOptional")} isRequired={false} />
         <DatedTextFields
           {...state}
           {...dated}

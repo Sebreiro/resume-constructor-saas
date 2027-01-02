@@ -5,15 +5,17 @@ import type { SummaryResponseDto } from "@/api";
 import { waitForArrival } from "@/shared/testing";
 import { changedSinceText, makeTallPage } from "./item-form-cases";
 import {
+  renderLibraryScreen,
+  kindCases,
   button,
   formField,
-  gapBetween,
   heading,
-  kindCases,
   libraryWith,
-  renderLibraryScreen,
-  resizePage,
   testItem,
+  resizePage,
+  gapBetween,
+  tooLongText,
+  wrongCharacterText,
 } from "./library-test-page";
 
 const plain = (text: string) => [{ text, bold: false }];
@@ -257,23 +259,21 @@ test("the cursor of a long summary is at its end and in a low window in the step
   expect(seen).toEqual([[2000, true]]);
 });
 
-const tooLongText = "This can have 2,000 characters at most.";
+const tooLongSummary = "This can have 2,000 characters at most.";
 
 const tooMixed = "This text has too many bold parts and links. Use fewer of them.";
-
-const wrongCharacter = "This text holds a character that cannot be saved. Delete the text and type it again.";
 
 const describedBy = (text: string) => new RegExp(`^${text.replaceAll(".", "\\.")}`, "u");
 
 test.for([
   { fault: "no text", runs: [], text: "Enter the text of the summary." },
-  { fault: "2,001 characters", runs: plain("a".repeat(2000)), text: tooLongText },
+  { fault: "2,001 characters", runs: plain("a".repeat(2000)), text: tooLongSummary },
   {
     fault: "more than 80 parts",
     runs: Array.from({ length: 81 }, (_, index) => ({ text: "a", bold: index % 2 === 0 })),
     text: tooMixed,
   },
-  { fault: "a wrong character", runs: plain("Calm\u0007"), text: wrongCharacter },
+  { fault: "a wrong character", runs: plain("Calm\u0007"), text: wrongCharacterText },
 ])("refuses a text with $fault and sends nothing", async ({ runs, text }) => {
   await renderSummaries({ ...backend, runs });
   await editBackend.click();
@@ -290,8 +290,8 @@ test.for([
 });
 
 test.for([
-  { fault: "201 characters", typed: "L".repeat(201), text: "This can have 200 characters at most." },
-  { fault: "a control character", typed: "Le\u0007ad", text: wrongCharacter },
+  { fault: "201 characters", typed: "L".repeat(201), text: tooLongText },
+  { fault: "a control character", typed: "Le\u0007ad", text: wrongCharacterText },
 ])("refuses a label with $fault and sends nothing", async ({ typed, text }) => {
   await renderSummaries(backend);
   await editBackend.click();
@@ -309,14 +309,14 @@ const wrongLink = "Enter a web address or an e-mail link, such as https://exampl
 
 test.for([
   { field: "runs", code: "Required", limit: {}, text: "Enter the text of the summary." },
-  { field: "runs", code: "TooLong", limit: { limit: 2000 }, text: tooLongText },
+  { field: "runs", code: "TooLong", limit: { limit: 2000 }, text: tooLongSummary },
   { field: "runs", code: "TooLong", limit: { limit: 4000 }, text: tooMixed },
-  { field: "runs", code: "Invalid", limit: {}, text: wrongCharacter },
+  { field: "runs", code: "Invalid", limit: {}, text: wrongCharacterText },
   { field: "runs.link", code: "Required", limit: {}, text: "Enter a link address." },
   { field: "runs.link", code: "TooLong", limit: { limit: 1000 }, text: "This can have 1,000 characters at most." },
   { field: "runs.link", code: "Invalid", limit: {}, text: wrongLink },
-  { field: "label", code: "TooLong", limit: {}, text: "This can have 200 characters at most." },
-  { field: "label", code: "Invalid", limit: {}, text: wrongCharacter },
+  { field: "label", code: "TooLong", limit: {}, text: tooLongText },
+  { field: "label", code: "Invalid", limit: {}, text: wrongCharacterText },
 ] as const)("shows the answer $code of the server for $field on its field: $text", async (row) => {
   const { field, code, limit, text } = row;
   await renderSummaries(backend);

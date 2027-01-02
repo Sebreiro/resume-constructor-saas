@@ -5,17 +5,20 @@ import type { SpokenLanguageResponseDto } from "@/api";
 import { waitForArrival } from "@/shared/testing";
 import { languageLevels } from "./language-levels";
 import {
+  phoneWidth,
+  resizePage,
+  gapBetween,
+  libraryWith,
+  testItem,
   button,
   formField,
-  gapBetween,
   heading,
+  tooLongText,
+  wrongCharacterText,
+  renderLibraryScreen,
   kindCases,
   languageRows,
-  libraryWith,
-  renderLibraryScreen,
-  resizePage,
   showLanguage,
-  testItem,
 } from "./library-test-page";
 
 const spanish = testItem(21, { name: "Spanish", level: "B1" } as const);
@@ -192,14 +195,10 @@ test("the list of the levels has each level of the contract once", () => {
   expect(languageLevels.toSorted()).toEqual(LanguageLevel.options.toSorted());
 });
 
-const tooLong = "This can have 200 characters at most.";
-
-const wrongCharacter = "This text holds a character that cannot be saved. Delete the text and type it again.";
-
 test.for([
   { fault: "blanks", typed: "   ", text: "Enter the name of the language." },
-  { fault: "201 characters", typed: "L".repeat(201), text: tooLong },
-  { fault: "a control character", typed: "Lat\u0007in", text: wrongCharacter },
+  { fault: "201 characters", typed: "L".repeat(201), text: tooLongText },
+  { fault: "a control character", typed: "Lat\u0007in", text: wrongCharacterText },
 ])("refuses a name with $fault and sends nothing", async ({ typed, text }) => {
   await renderLibraryScreen({ library: withLanguages(spanish) });
   await editSpanish.click();
@@ -215,8 +214,8 @@ test.for([
 
 test.for([
   { field: "name", code: "Required", text: "Enter the name of the language." },
-  { field: "name", code: "TooLong", text: tooLong },
-  { field: "name", code: "Invalid", text: wrongCharacter },
+  { field: "name", code: "TooLong", text: tooLongText },
+  { field: "name", code: "Invalid", text: wrongCharacterText },
   { field: "level", code: "Required", text: "Choose a level." },
   { field: "level", code: "Invalid", text: "Choose a level." },
 ] as const)("shows the answer $code of the server for the $field on its field", async ({ field, code, text }) => {
@@ -237,7 +236,7 @@ test.for([
 });
 
 test("in the narrowest form the select is as wide as its column, and it can be changed while a save runs", async () => {
-  await resizePage(320 - 2 * 24);
+  await resizePage(phoneWidth);
   await renderLibraryScreen({
     library: withLanguages(spanish),
     calls: { editSpokenLanguage: "loading" },
@@ -255,11 +254,11 @@ test("in the narrowest form the select is as wide as its column, and it can be c
 
   await expect.element(levelField).toHaveDisplayValue("Advanced (C1)");
   await expect.element(levelField).toBeEnabled();
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320 - 2 * 24);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
 });
 
 test("the words of every level fit into the narrowest select, in both languages", async () => {
-  await resizePage(320 - 2 * 24);
+  await resizePage(phoneWidth);
   await renderLibraryScreen({ library: withLanguages(spanish) });
   await editSpanish.click();
   await expect.element(levelField).toBeVisible();

@@ -4,17 +4,20 @@ import { applyLibraryMock, sentLibraryRequests } from "@/api";
 import type { CustomItemResponseDto, LibraryMock, LibraryResponseDto } from "@/api";
 import { waitForArrival } from "@/shared/testing";
 import {
-  testItem,
-  testItemId,
+  renderLibraryScreen,
   kindCases,
   libraryWith,
-  renderLibraryScreen,
+  testItem,
+  testItemId,
+  phoneWidth,
   resizePage,
+  rightmostIn,
+  tooLongText,
   languageRows,
   showLanguage,
-  heading,
-  formField,
   button,
+  formField,
+  heading,
 } from "./library-test-page";
 
 const festivalValues = {
@@ -182,8 +185,6 @@ test("an unchanged item closes without a request", async () => {
   expect(sentLibraryRequests()).toEqual([]);
 });
 
-const tooLong = "This can have 200 characters at most.";
-
 test("names what is missing or too long in the two lines of text, and sends nothing", async () => {
   await renderNewItem();
   await expect.element(title).toBeRequired();
@@ -194,10 +195,10 @@ test("names what is missing or too long in the two lines of text, and sends noth
 
   await expect.element(title).toHaveAccessibleDescription("Enter the title.");
   await expect.element(title).toHaveFocus();
-  await expect.element(place).toHaveAccessibleDescription(tooLong);
+  await expect.element(place).toHaveAccessibleDescription(tooLongText);
   await title.fill("W".repeat(201));
   await button("Save").click();
-  await expect.element(title).toHaveAccessibleDescription(tooLong);
+  await expect.element(title).toHaveAccessibleDescription(tooLongText);
   await waitForArrival();
   expect(sentLibraryRequests()).toEqual([]);
 });
@@ -275,11 +276,6 @@ test("the one-line fields keep 400 pixels, and the description is as wide as the
   expect(widthOf(description.element().closest("[class*='paragraph']"))).toBe(560);
 });
 
-/**
- * The width a page of 320 pixels leaves for the library: a test draws it without the gutters of 24 pixels beside it.
- */
-const phoneWidth = 320 - 2 * 24;
-
 test("the saved item in the choice after a conflict shows its lines inside the card at 320 pixels", async () => {
   await resizePage(phoneWidth);
   const long = { ...festival, title: "T".repeat(200), subtitle: "P".repeat(200) };
@@ -294,7 +290,6 @@ test("the saved item in the choice after a conflict shows its lines inside the c
   for (const text of [long.title, long.subtitle, "April 2018 – 2019", "Led the lights"]) {
     await expect.element(saved.getByText(text, { exact: true })).toBeVisible();
   }
-  const rights = [...saved.element().querySelectorAll("*")].map((part) => part.getBoundingClientRect().right);
-  expect(Math.max(...rights)).toBeLessThanOrEqual(saved.element().getBoundingClientRect().right);
+  expect(rightmostIn(saved.element())).toBeLessThanOrEqual(saved.element().getBoundingClientRect().right);
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
 });

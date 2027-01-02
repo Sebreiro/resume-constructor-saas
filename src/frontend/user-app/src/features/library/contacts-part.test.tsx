@@ -24,7 +24,9 @@ import {
   languageRows,
   libraryWith,
   listChangedText,
+  phoneWidth,
   renderWithLibrary,
+  rightmostIn,
   testEmail,
   testPhone,
 } from "./library-test-page";
@@ -395,7 +397,7 @@ test.for(languageRows)(
   async (row) => {
     onTestFinished(() => page.viewport(414, 896));
     await setLanguage(row.language);
-    await page.viewport(320, 800);
+    await page.viewport(phoneWidth, 800);
     const value = `https://ada.example.test/${"a".repeat(975)}`;
     const long: ContactResponseDto = {
       id: testEmail.id,
@@ -410,12 +412,9 @@ test.for(languageRows)(
 
     const [item] = items();
     const card = item?.parentElement?.getBoundingClientRect();
-    const right = Math.max(
-      ...[...(item?.querySelectorAll("*") ?? [])].map((element) => element.getBoundingClientRect().right),
-    );
 
-    expect(right).toBeLessThanOrEqual((card?.right ?? 0) - 16);
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+    expect(rightmostIn(item)).toBeLessThanOrEqual((card?.right ?? 0) - 16);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
   },
 );
 

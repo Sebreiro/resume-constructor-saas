@@ -4,14 +4,16 @@ import { applyLibraryMock, releaseHeldLibraryRequests, sentLibraryRequests } fro
 import type { LibraryMock, LibraryResponseDto, SkillResponseDto } from "@/api";
 import { waitForArrival } from "@/shared/testing";
 import {
-  kindCases,
+  tooLongText,
+  wrongCharacterText,
   libraryWith,
-  renderLibraryScreen,
   testItem,
   testItemId,
   button,
   formField,
   heading,
+  renderLibraryScreen,
+  kindCases,
 } from "./library-test-page";
 
 const skillOf = (number: number, name: string): SkillResponseDto => testItem(number, { name });
@@ -180,8 +182,8 @@ test("says what is wrong with a skill, and takes the line away with the next key
 
   for (const [name, text] of [
     ["  ", "Enter the skill."],
-    ["W".repeat(201), "This can have 200 characters at most."],
-    ["SQL", "This text holds a character that cannot be saved. Delete the text and type it again."],
+    ["W".repeat(201), tooLongText],
+    ["SQL", wrongCharacterText],
   ] as const) {
     await skill.fill(name);
     await button("Save").click();

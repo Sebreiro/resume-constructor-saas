@@ -4,17 +4,21 @@ import { applyLibraryMock, mockEmptyLibrary, sentLibraryRequests } from "@/api";
 import type { LibraryResponseDto, SkillGroupResponseDto } from "@/api";
 import { waitForArrival } from "@/shared/testing";
 import {
+  languageRows,
+  showLanguage,
   button,
   formField,
-  gapBetween,
   heading,
-  kindCases,
-  languageRows,
-  libraryWith,
-  renderLibraryScreen,
+  phoneWidth,
   resizePage,
-  showLanguage,
+  rightmostIn,
+  gapBetween,
+  libraryWith,
   testItem,
+  renderLibraryScreen,
+  kindCases,
+  tooLongText,
+  wrongCharacterText,
 } from "./library-test-page";
 
 const emptyText = "No skills in this group yet. Add them one at a time.";
@@ -178,10 +182,10 @@ test("the form of a group leaves its skills on the page, and a conflict shows th
 
 test.for([
   { name: "  ", text: "Enter the name of the group.", sent: 0 },
-  { name: "W".repeat(201), text: "This can have 200 characters at most.", sent: 0 },
+  { name: "W".repeat(201), text: tooLongText, sent: 0 },
   {
     name: "Tools",
-    text: "This text holds a character that cannot be saved. Delete the text and type it again.",
+    text: wrongCharacterText,
     sent: 1,
   },
 ])("says what is wrong with the name of a group: $text", async ({ name, text, sent }) => {
@@ -217,14 +221,6 @@ test.for([
     Math.round(button("Edit Programming languages").element().getBoundingClientRect().bottom) + 16,
   );
 });
-
-/**
- * The width a page of 320 pixels leaves for the library: a test draws it without the gutters of 24 pixels beside it.
- */
-const phoneWidth = 320 - 2 * 24;
-
-const rightmostIn = (box: Element): number =>
-  Math.max(...[...box.querySelectorAll("*")].map((part) => part.getBoundingClientRect().right));
 
 test.for([
   { ...languageRows[0], add: "Add a skill", remove: "Delete" },
@@ -276,6 +272,6 @@ test.for([1200, phoneWidth])(
       await expect.element(button(name)).toBeEnabled();
       expect(box?.contains(button(name).element())).toBe(true);
     }
-    expect(box ? rightmostIn(box) : Infinity).toBeLessThanOrEqual((box?.getBoundingClientRect().right ?? 0) - 16);
+    expect(rightmostIn(box)).toBeLessThanOrEqual((box?.getBoundingClientRect().right ?? 0) - 16);
   },
 );

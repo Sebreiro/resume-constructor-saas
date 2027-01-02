@@ -127,6 +127,7 @@ How to read an entry:
 | 109 | 5 | decision | The library stays one page with all sections open, links to the sections at the top, a fixed order of sections, and skills added one at a time. Is that comfortable enough? | Yes | small |
 | 110 | 5 | check | The bound of a request body rises from 16,384 to 24,576 bytes, because the longest allowed project would not fit. Is that accepted? | Yes; the bounds of the texts stay as they are | small |
 | 111 | 5 | input | The final texts of the new sections in both languages, and the privacy policy that now names summaries, education, skills, languages, projects, certifications and the user's own sections | Drafts; the privacy policy gets a new version name, and users are not asked to accept it again | small |
+| 171 | 5 | decision | The duplication check of the web app also counts import lists: two test files that use the same helpers fail it. May it skip import statements, written down as an exemption in the rule matrix? | No; the check stays as it is, and such lists name their helpers in different orders | small |
 
 ## Answered
 

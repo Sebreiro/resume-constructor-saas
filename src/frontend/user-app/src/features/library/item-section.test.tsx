@@ -6,7 +6,15 @@ import { useTranslation } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import { ItemSection } from "./item-section";
 import type { ListOwner } from "./item-section";
-import { button, gapBetween, LibraryTestPage, renderWithLibrary, resizePage, testContact } from "./library-test-page";
+import {
+  button,
+  gapBetween,
+  LibraryTestPage,
+  phoneWidth,
+  renderWithLibrary,
+  resizePage,
+  testContact,
+} from "./library-test-page";
 import type { ListCalls, ListKind } from "./list-kind";
 
 const order = vi.fn<ListCalls["order"]>(() => Promise.resolve());
@@ -143,7 +151,7 @@ test("the question is asked in the words of the kind, and the page waits while i
 });
 
 test("a name of 200 characters without a space stays inside the question at 320 pixels", async () => {
-  await resizePage(320);
+  await resizePage(phoneWidth);
   const long = "W".repeat(200);
   await renderList({ ...testKind, textOf: () => null }, testContact(1, long));
   await button("Delete Number 1").click();
@@ -160,7 +168,7 @@ test("a name of 200 characters without a space stays inside the question at 320 
   );
 
   expect(right).toBeLessThanOrEqual(card.right - 16);
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
 });
 
 const owner: ListOwner = { id: "01980000-0000-7000-8000-000000000099", name: "Example Works" };

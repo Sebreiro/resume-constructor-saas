@@ -4,14 +4,17 @@ import { mockFilledLibrary, sentLibraryRequests } from "@/api";
 import type { CertificationResponseDto, LibraryMock } from "@/api";
 import { waitForArrival } from "@/shared/testing";
 import {
+  tooLongText,
+  wrongCharacterText,
+  renderLibraryScreen,
+  kindCases,
+  libraryWith,
+  testItem,
   button,
   formField,
   heading,
-  kindCases,
-  libraryWith,
-  renderLibraryScreen,
+  phoneWidth,
   resizePage,
-  testItem,
 } from "./library-test-page";
 
 const care: CertificationResponseDto = testItem(61, {
@@ -232,9 +235,9 @@ const fields = {
 
 const texts = {
   name: "Enter the name of the certification.",
-  long: "This can have 200 characters at most.",
+  long: tooLongText,
   longLink: "This can have 1,000 characters at most.",
-  character: "This text holds a character that cannot be saved. Delete the text and type it again.",
+  character: wrongCharacterText,
   noYear: "Enter the year too, or choose “No month”.",
   wrongYear: "Enter a year from 1900 to 2100.",
   tooEarly: "The expiry date is before the issue date. Check both dates.",
@@ -311,8 +314,7 @@ test.for([
 });
 
 test("long values break inside the card of the narrowest page, as lines and in the form", async () => {
-  const widthPx = 320 - 2 * 24;
-  await resizePage(widthPx);
+  await resizePage(phoneWidth);
   const long = {
     ...care,
     name: "N".repeat(200),
@@ -323,10 +325,10 @@ test("long values break inside the card of the narrowest page, as lines and in t
   const rightOf = (selector: string) =>
     Math.max(...[...container.querySelectorAll(selector)].map((part) => part.getBoundingClientRect().right));
 
-  expect(rightOf("#certifications li *")).toBeLessThanOrEqual(widthPx - 16);
+  expect(rightOf("#certifications li *")).toBeLessThanOrEqual(phoneWidth - 16);
   await button(`Edit ${long.name}`).click();
   await expect.element(nameField).toHaveFocus();
 
-  expect(rightOf("#certifications form *")).toBeLessThanOrEqual(widthPx - 16);
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(widthPx);
+  expect(rightOf("#certifications form *")).toBeLessThanOrEqual(phoneWidth - 16);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
 });

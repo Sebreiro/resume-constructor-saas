@@ -1,8 +1,9 @@
 import { useTranslation } from "@/shared/i18n";
-import { CheckboxField, TextField } from "@/shared/ui";
+import { CheckboxField } from "@/shared/ui";
 import { EdgeDateField } from "./date-fields";
 import type { FieldGroupProps, RoleField, RoleFormValues } from "./item-values";
 import styles from "./library-fields.module.css";
+import { LineField } from "./line-field";
 
 /**
  * The props of {@link RoleFields}.
@@ -15,26 +16,10 @@ export type RoleFieldsProps = FieldGroupProps<RoleFormValues, RoleField>;
  * @param props - The values, the inputs, the error lines and the change handler of a group with a location.
  * @returns The field.
  */
-export const LocationField = ({
-  values,
-  inputs: { location: locationRef },
-  lineOf,
-  onChange,
-}: FieldGroupProps<{ readonly location: string }, "location">) => {
+export const LocationField = (props: FieldGroupProps<{ readonly location: string }, "location">) => {
   const { t } = useTranslation("library");
 
-  return (
-    <TextField
-      ref={locationRef}
-      label={t("field.locationOptional")}
-      autoComplete="off"
-      value={values.location}
-      {...lineOf("location")}
-      onChange={({ target }) => {
-        onChange({ location: target.value }, ["location"]);
-      }}
-    />
-  );
+  return <LineField {...props} name="location" label={t("field.locationOptional")} isRequired={false} />;
 };
 
 /**
@@ -47,23 +32,12 @@ export const LocationField = ({
  * @returns The fields.
  */
 export const RoleFields = (props: RoleFieldsProps) => {
-  const { values, inputs, lineOf, onChange } = props;
-  const { title: titleRef } = inputs;
+  const { values, onChange } = props;
   const { t } = useTranslation("library");
 
   return (
     <div className={styles["fields"]}>
-      <TextField
-        ref={titleRef}
-        label={t("field.roleTitle")}
-        required
-        autoComplete="off"
-        value={values.title}
-        {...lineOf("title")}
-        onChange={({ target }) => {
-          onChange({ title: target.value }, ["title"]);
-        }}
-      />
+      <LineField {...props} name="title" label={t("field.roleTitle")} isRequired />
       <LocationField {...props} />
       <EdgeDateField {...props} edge="start" isRequired />
       <CheckboxField

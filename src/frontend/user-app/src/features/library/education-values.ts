@@ -3,7 +3,7 @@ import type { FieldErrorsOf } from "@/shared/forms";
 import { checkDatedText, datedTextFields, datedTextValuesOf, isSameDatedText, toDatedTextRequest } from "./dated-text";
 import type { DatedTextField, DatedTextRequest, DatedTextValues } from "./dated-text";
 import { checkOptionalLine, checkRequiredLine, errorsOf } from "./field-rules";
-import { toSingleLine } from "./item-values";
+import { optionalMember, toSingleLine } from "./item-values";
 import { libraryLimits } from "./library-limits";
 
 /**
@@ -76,15 +76,12 @@ export const isSameEducation = (values: EducationFormValues, education?: Educati
  * @param values - What the fields hold; they passed the checks.
  * @returns The members of the request.
  */
-export const toEducationRequest = (values: EducationFormValues): EducationRequest => {
-  const location = toSingleLine(values.location);
-  return {
-    qualification: toSingleLine(values.qualification),
-    institution: toSingleLine(values.institution),
-    ...(location === "" ? {} : { location }),
-    ...toDatedTextRequest(values),
-  };
-};
+export const toEducationRequest = (values: EducationFormValues): EducationRequest => ({
+  qualification: toSingleLine(values.qualification),
+  institution: toSingleLine(values.institution),
+  ...optionalMember("location", values.location),
+  ...toDatedTextRequest(values),
+});
 
 /**
  * Checks an education entry by the server's rules: the qualification and the institution have to be there.

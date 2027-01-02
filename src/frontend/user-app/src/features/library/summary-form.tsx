@@ -3,17 +3,17 @@ import type { RefObject } from "react";
 import { useAddSummary, useEditSummary } from "@/api";
 import type { SummaryResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
-import { TextField } from "@/shared/ui";
 import { checkOptionalLine, checkRequiredText, errorsOf } from "./field-rules";
 import { formattedTexts, lineTexts, useFieldErrorText } from "./field-texts";
 import type { FieldTexts } from "./field-texts";
 import type { ItemFields, ItemKind } from "./item-kind";
-import { toSingleLine } from "./item-values";
+import { optionalMember } from "./item-values";
 import { KindForm } from "./kind-form";
 import type { OpenItemProps } from "./library-page";
 import styles from "./library-fields.module.css";
 import { libraryKinds } from "./library-kinds";
 import { libraryLimits } from "./library-limits";
+import { LineField } from "./line-field";
 import { SummaryText } from "./summary-view";
 import { isSameText, textFields, TextPart, textValuesOf, toTextRequest, useTextPart } from "./text-part";
 import type { TextValues } from "./text-part";
@@ -41,10 +41,10 @@ const summaryValuesOf = (stored?: SummaryResponseDto): SummaryFormValues => ({
 /**
  * Turns values into the members of a request. A label of blanks is no label, and makes no member.
  */
-const toSummaryRequest = (values: SummaryFormValues) => {
-  const label = toSingleLine(values.label);
-  return { runs: toTextRequest(values) ?? [], ...(label === "" ? {} : { label }) };
-};
+const toSummaryRequest = (values: SummaryFormValues) => ({
+  runs: toTextRequest(values) ?? [],
+  ...optionalMember("label", values.label),
+});
 
 const summaryTexts: FieldTexts<SummaryField> = { ...formattedTexts("summaryRequired"), label: lineTexts() };
 
@@ -65,16 +65,13 @@ const useSummaryFields = (): ItemFields<SummaryFormValues, SummaryField> => {
     draw: (state, save) => (
       <div className={styles["fields"]}>
         <TextPart {...state} inputs={inputs} handleRef={handleRef} label={t("field.summaryText")} onEnter={save} />
-        <TextField
-          ref={labelRef}
+        <LineField
+          {...state}
+          inputs={inputs}
+          name="label"
           label={t("field.summaryLabel")}
           hint={t("hint.summaryLabel")}
-          autoComplete="off"
-          value={state.values.label}
-          {...state.lineOf("label")}
-          onChange={({ target }) => {
-            state.onChange({ label: target.value }, ["label"]);
-          }}
+          isRequired={false}
         />
       </div>
     ),

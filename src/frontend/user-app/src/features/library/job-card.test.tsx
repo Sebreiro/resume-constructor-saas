@@ -10,8 +10,10 @@ import {
   heading,
   languageRows,
   listChangedText,
+  phoneWidth,
   renderLibraryScreen,
   resizePage,
+  rightmostIn,
   showLanguage,
   testBullet,
   testJob,
@@ -228,16 +230,15 @@ test("puts the text of a move of a role that is gone under the open form of its 
 test.for(languageRows)(
   "a company of 200 characters with no space wraps in the card at 320 pixels: $language",
   async (row) => {
-    await resizePage(320);
+    await resizePage(phoneWidth);
     const long = "W".repeat(200);
     const job = { ...testJob(1, long, testRole(1, long, { location: long })), description: "D".repeat(300) };
     await renderLibraryScreen({ library: withJobs(job) });
     await showLanguage(row);
 
     const box = page.getByRole("group", { name: long, exact: true }).first().element();
-    const right = Math.max(...[...box.querySelectorAll("*")].map((part) => part.getBoundingClientRect().right));
 
-    expect(right).toBeLessThanOrEqual(box.getBoundingClientRect().right - 16);
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+    expect(rightmostIn(box)).toBeLessThanOrEqual(box.getBoundingClientRect().right - 16);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
   },
 );

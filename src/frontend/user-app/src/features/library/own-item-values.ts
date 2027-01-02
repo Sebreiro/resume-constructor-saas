@@ -2,9 +2,9 @@ import type { FieldErrorsOf } from "@/shared/forms";
 import { checkDatedText, datedTextFields, datedTextValuesOf, isSameDatedText, toDatedTextRequest } from "./dated-text";
 import type { DatedTextRequest, DatedTextValues } from "./dated-text";
 import { checkOptionalLine, checkRequiredLine, errorsOf } from "./field-rules";
-import { toSingleLine } from "./item-values";
-import { libraryLimits } from "./library-limits";
 import type { OwnItemLines } from "./own-item-view";
+import { optionalMember, toSingleLine } from "./item-values";
+import { libraryLimits } from "./library-limits";
 
 /**
  * The fields of an item of an own section in the order of the form.
@@ -76,14 +76,11 @@ export const isSameOwnItem = (typed: OwnItemValues, item?: StoredOwnItem): boole
  * @param values - What the fields hold; they passed the checks.
  * @returns The members that are given.
  */
-export const toOwnItemRequest = (values: OwnItemValues): OwnItemRequest => {
-  const subtitle = toSingleLine(values.subtitle);
-  return {
-    title: toSingleLine(values.title),
-    ...(subtitle === "" ? {} : { subtitle }),
-    ...toDatedTextRequest(values),
-  };
-};
+export const toOwnItemRequest = (values: OwnItemValues): OwnItemRequest => ({
+  title: toSingleLine(values.title),
+  ...optionalMember("subtitle", values.subtitle),
+  ...toDatedTextRequest(values),
+});
 
 /**
  * Checks what the fields of an item hold by the server's rules. Only the title has to be there.

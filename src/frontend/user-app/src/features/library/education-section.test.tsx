@@ -8,13 +8,17 @@ import {
   button,
   formField,
   heading,
+  tooLongText,
+  wrongCharacterText,
+  libraryWith,
+  testItem,
+  phoneWidth,
+  resizePage,
+  rightmostIn,
+  renderLibraryScreen,
   kindCases,
   languageRows,
-  libraryWith,
-  renderLibraryScreen,
-  resizePage,
   showLanguage,
-  testItem,
 } from "./library-test-page";
 
 const diploma = {
@@ -346,17 +350,13 @@ test("a stored address of another scheme in the details is no link", async () =>
   expect(page.getByRole("link", { name: "Thesis" }).elements()).toEqual([]);
 });
 
-const tooLong = "This can have 200 characters at most.";
-
-const wrongCharacter = "This text holds a character that cannot be saved. Delete the text and type it again.";
-
 test.for([
-  { field: "qualification", at: qualification, code: "TooLong", limit: 200, text: tooLong },
-  { field: "qualification", at: qualification, code: "Invalid", text: wrongCharacter },
-  { field: "institution", at: institution, code: "TooLong", limit: 200, text: tooLong },
-  { field: "institution", at: institution, code: "Invalid", text: wrongCharacter },
-  { field: "location", at: location, code: "TooLong", limit: 200, text: tooLong },
-  { field: "location", at: location, code: "Invalid", text: wrongCharacter },
+  { field: "qualification", at: qualification, code: "TooLong", limit: 200, text: tooLongText },
+  { field: "qualification", at: qualification, code: "Invalid", text: wrongCharacterText },
+  { field: "institution", at: institution, code: "TooLong", limit: 200, text: tooLongText },
+  { field: "institution", at: institution, code: "Invalid", text: wrongCharacterText },
+  { field: "location", at: location, code: "TooLong", limit: 200, text: tooLongText },
+  { field: "location", at: location, code: "Invalid", text: wrongCharacterText },
   { field: "runs", at: details, code: "TooLong", limit: 2000, text: "This can have 2,000 characters at most." },
   {
     field: "runs",
@@ -365,7 +365,7 @@ test.for([
     limit: 4000,
     text: "This text has too many bold parts and links. Use fewer of them.",
   },
-  { field: "runs", at: details, code: "Invalid", text: wrongCharacter },
+  { field: "runs", at: details, code: "Invalid", text: wrongCharacterText },
   { field: "runs.link", at: details, code: "TooLong", limit: 1000, text: "This can have 1,000 characters at most." },
 ] as const)("the server refuses $field with $code $limit: its words stand at the field", async (refusal) => {
   const { field, at, code, text } = refusal;
@@ -389,23 +389,22 @@ test.for([qualification, institution, location])("201 characters in a line are n
   await save.click();
 
   await expect.element(at).toHaveFocus();
-  await expect.element(form.getByText(tooLong, { exact: true })).toBeVisible();
+  await expect.element(form.getByText(tooLongText, { exact: true })).toBeVisible();
   await waitForArrival();
   expect(sentBodies()).toEqual([]);
 });
 
 test.for(languageRows)("long texts wrap in the card at 320 pixels: $language", async (row) => {
-  await resizePage(320);
+  await resizePage(phoneWidth);
   const long = "W".repeat(200);
   const runs = [{ text: "D".repeat(2000), bold: false }];
   await renderEducation([{ ...degree, qualification: long, institution: long, location: long, runs }]);
   await showLanguage(row);
 
   const card = page.getByRole("heading", { name: long, exact: true }).element().closest("ul");
-  const right = Math.max(...[...(card?.querySelectorAll("*") ?? [])].map((part) => part.getBoundingClientRect().right));
 
-  expect(right).toBeLessThanOrEqual((card?.getBoundingClientRect().right ?? 0) - 16);
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+  expect(rightmostIn(card)).toBeLessThanOrEqual((card?.getBoundingClientRect().right ?? 0) - 16);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
 });
 
 test("a form with details is 560 pixels wide and its other fields 400", async () => {
