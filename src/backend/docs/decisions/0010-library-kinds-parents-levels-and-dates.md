@@ -90,5 +90,6 @@ now; and bullets under a project, whose text is enough for now.
   greatest project, the greatest education entry and the greatest item of a section compare their sizes with it.
 - A kind of its own for voluntary work or another use of a custom section can come later. The entries typed until then
   stay where they are, because nothing says what they are about.
-- A build from before these kinds cannot read a database that holds one of them. The
-  [steps for local data](../../../../README.md#local-data) say what to do when going back.
+- A build from before these kinds starts on a database that holds them, and answers an error for each account with such
+  an item. A build that knows them says that it is not ready when the database holds a migration it does not know.
+  [Local data](../../../../README.md#local-data) says what to do when going back.

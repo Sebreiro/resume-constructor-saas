@@ -7,7 +7,7 @@ data, with the DTOs and the enums they speak. A port sits in the folder of its f
 
 | Folder | What it holds |
 |--------|---------------|
-| `Persistence/` | The port `IDatabaseStatusReader`, which tells whether the database opens and every migration is applied in it |
+| `Persistence/` | The port `IDatabaseStatusReader`, which tells whether the database opens, every migration is applied in it and it holds none that the build does not know |
 | `Account/` | The five account ports: `IAccountStore` with the values it takes and the enum `DocumentKind` of the documents an account accepts; the sign-in port `IAccountSignInStore` with its answer `PasswordCheckResultDto` and the enum `PasswordCheckOutcome`; the link port `IAccountLinkStore` with the enum `LinkOutcome`; the login port `IAccountLoginStore` with its answers `SignInMethodsDto` and `LoginChangeResultDto`, the enum `LoginChangeOutcome` and the provider names `AccountLoginProviders`; and the restart port `IAccountRestartStore` with the values it takes, `RestartSignUpDto` and `NewLinkedAccountDto`, and the enum `LinkedAccountOutcome` |
 | `Outbox/` | The queue port `IOutboxStore` of the e-mail queue with its row `OutboxMessageDto`, and the enum `MailKind` of the e-mails that are queued |
 | `Library/` | The library port `ILibraryStore`, which reads and changes the library of one account |
