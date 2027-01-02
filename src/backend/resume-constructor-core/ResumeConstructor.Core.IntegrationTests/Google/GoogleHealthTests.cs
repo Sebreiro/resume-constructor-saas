@@ -38,7 +38,7 @@ public sealed class GoogleHealthTests
     [Fact]
     public async Task GetHealth_DevelopmentHost_ReportsGoogleAsHealthy()
     {
-        await using var host = new ResumeApiFactory();
+        await using var host = new ResumeApiFactory(testServices: TestClock.AddWithoutTimers);
         using HttpClient client = host.CreateClient();
 
         Health health = await ReadHealthAsync(client: client);
@@ -80,7 +80,11 @@ public sealed class GoogleHealthTests
         using var log = new EveryLogEntry();
         await using var host = new ResumeApiFactory(
                 environment: Environments.Production,
-                testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: log));
+                testServices: services =>
+                {
+                    TestClock.AddWithoutTimers(services: services);
+                    services.AddSingleton<ILoggerProvider>(implementationInstance: log);
+                });
         using HttpClient client = host.CreateClient();
 
         LoggedEntry warning = log.InNamespace(rootNamespace: AdapterNamespace).ShouldHaveSingleItem();
@@ -136,7 +140,13 @@ public sealed class GoogleHealthTests
     public async Task GetHealth_ManyRequests_AskTheProviderNothing(string environment, string status)
     {
         var calls = new ProviderCalls();
-        await using var host = new ResumeApiFactory(environment: environment, testServices: calls.AddTo);
+        await using var host = new ResumeApiFactory(
+                environment: environment,
+                testServices: services =>
+                {
+                    TestClock.AddWithoutTimers(services: services);
+                    calls.AddTo(services: services);
+                });
         using HttpClient client = host.CreateClient();
         string[] askedAtTheStart = calls.Paths;
 
@@ -160,7 +170,11 @@ public sealed class GoogleHealthTests
     public async Task Start_DevelopmentHost_LoadsTheConfigurationOnce()
     {
         var calls = new ProviderCalls();
-        await using var host = new ResumeApiFactory(testServices: calls.AddTo);
+        await using var host = new ResumeApiFactory(testServices: services =>
+        {
+            TestClock.AddWithoutTimers(services: services);
+            calls.AddTo(services: services);
+        });
         using HttpClient client = host.CreateClient();
 
         calls.Paths.ShouldBe(expected: [StandInDiscoveryPath, StandInKeysPath]);

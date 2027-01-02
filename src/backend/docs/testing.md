@@ -247,7 +247,10 @@ misbehaves when a test asks it to. There are no recorded responses and no `Fixtu
 - **The clock.** The stand-in and the client read the `TimeProvider` of the host. A test puts a `TestClock` in
   its place and moves it, which moves the provider and the client together: the lifetime of a code and of a
   token, the thirty seconds between two loads for an unknown key id and the twelve hours a configuration is
-  kept all pass without a wait. `KeyRolloverTests` prove the cache of the client this way.
+  kept all pass without a wait. `KeyRolloverTests` prove the cache of the client this way. The five seconds
+  the client gives its first load run in real time, and a busy machine can use them up: a second load and one more
+  warning follow. A test that counts calls or warnings from the start of its host therefore takes a clock without
+  timers, `TestClock.AddWithoutTimers` or `timersRun: false`.
 - **A provider that is unavailable from the start.** A test that needs the stand-in to misbehave before the
   host starts makes a `StandInState` itself, sets the switch, and adds the instance to the test services of the
   factory, where it replaces the one of the host.
