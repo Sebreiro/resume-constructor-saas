@@ -75,6 +75,7 @@ internal static class LibraryMapping
         return new ContactDto(
                 id: contact.Id,
                 version: contact.Version,
+                createdAt: contact.CreatedAt,
                 type: TypeOf(type: contact.Type),
                 value: contact.Value,
                 label: contact.Label);
@@ -89,6 +90,7 @@ internal static class LibraryMapping
         return new JobDto(
                 id: job.Id,
                 version: job.Version,
+                createdAt: job.CreatedAt,
                 company: job.Company,
                 description: job.Description,
                 roles:
@@ -107,6 +109,7 @@ internal static class LibraryMapping
         return new RoleDto(
                 id: role.Id,
                 version: role.Version,
+                createdAt: role.CreatedAt,
                 title: role.Title,
                 start: role.Start.ToString(),
                 end: role.End?.ToString(),
@@ -122,6 +125,7 @@ internal static class LibraryMapping
         return new BulletDto(
                 id: bullet.Id,
                 version: bullet.Version,
+                createdAt: bullet.CreatedAt,
                 runs: TextRunMapping.RunsOf(text: bullet.Text));
     }
 

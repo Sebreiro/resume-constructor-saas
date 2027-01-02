@@ -65,8 +65,7 @@ The values of an add and of an edit are a `…ValuesDto` of the kind. A kind wit
 itself: a bullet the list of its runs, a skill group and a skill a name, and a custom section a title. A value
 that is missing is nothing there, also the level of a spoken language, and the use case refuses the ones the
 kind needs. In an answer a text, a date, a link or a label that the item has not is nothing. The DTO of every
-item but a contact, a job, a role and a bullet carries `CreatedAt`, the moment the item was made, which no edit
-changes.
+item carries `CreatedAt`, the moment the item was made, which no edit changes.
 
 Every one answers a `LibraryResultDto<T>`. It holds an item only when a read, an addition or an edit is `Done`; a
 deletion and an order hold none. `LibraryOutcome` says how the use case ended:

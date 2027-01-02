@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
 using ResumeConstructor.Core.Domain.Library;
 using ResumeConstructor.Core.Domain.Text;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
@@ -161,6 +162,66 @@ public sealed class LibraryUseCaseTests
         JsonElement answer = await AddJobAsync(host: host);
 
         InMemoryLibraryStore.ShouldEnd(answer: answer, outcome: "AccountGone");
+    }
+
+    /// <summary>
+    /// A contact, a job, a role and a bullet are answered with the moment they were made. An edit on a later day keeps
+    /// it, in its answer and in the read of the library. The other kinds have this proof with their use cases.
+    /// </summary>
+    /// <returns>A task that completes when the proof is done.</returns>
+    [Fact]
+    public async Task EditItem_OfTheFirstKindsOnALaterDay_KeepsTheMomentItWasMade()
+    {
+        var clock = new TestClock(now: InMemoryLibraryStore.Now);
+        var store = new InMemoryLibraryStore(accountIds: [_accountId]);
+        await using ResumeApiFactory host = store.CreateHost(
+                testServices: services => services.AddSingleton<TimeProvider>(implementationInstance: clock));
+        object contact = InMemoryLibraryStore.Dto(name: "ContactValuesDto", values: ["Phone", "+00 1", null]);
+        object otherContact = InMemoryLibraryStore.Dto(name: "ContactValuesDto", values: ["Phone", "+00 2", null]);
+
+        Guid contactId = IdOf(item: await DoneAsync(
+                host: host,
+                useCase: "IContactService.AddAsync",
+                arguments: [_accountId, contact]));
+        clock.Advance(by: TimeSpan.FromHours(hours: 1));
+        JsonElement job = InMemoryLibraryStore.DoneItemOf(answer: await AddJobAsync(host: host));
+        Guid roleId = IdOf(item: job.GetProperty(propertyName: "Roles")[0]);
+        clock.Advance(by: TimeSpan.FromHours(hours: 1));
+        Guid bulletId = IdOf(item: await DoneAsync(
+                host: host,
+                useCase: "IBulletService.AddAsync",
+                arguments: [roleId, RunOf(text: "Led")]));
+        clock.Advance(by: TimeSpan.FromDays(days: 1));
+        (string Port, Guid Id, object Values)[] edits =
+        [
+            ("IContactService", contactId, otherContact),
+            ("IJobService", IdOf(item: job), JobOf(company: "Other Ltd")),
+            ("IRoleService", roleId, RoleOf(title: "Lead", start: "2020")),
+            ("IBulletService", bulletId, RunOf(text: "Built")),
+        ];
+        double[] edited = new double[edits.Length];
+        for (int index = 0; index < edits.Length; index++)
+        {
+            (string port, Guid id, object values) = edits[index];
+            edited[index] = HoursOf(item: await DoneAsync(
+                    host: host,
+                    useCase: $"{port}.EditAsync",
+                    arguments: [id, 1, values]));
+        }
+
+        double[] hours = [0, 1, 1, 2];
+        edited.ShouldBe(expected: hours);
+        JsonElement library = await ReadAsync(host: host);
+        JsonElement readJob = library.GetProperty(propertyName: "Jobs")[0];
+        JsonElement readRole = readJob.GetProperty(propertyName: "Roles")[0];
+        JsonElement[] read =
+        [
+            library.GetProperty(propertyName: "Contacts")[0],
+            readJob,
+            readRole,
+            readRole.GetProperty(propertyName: "Bullets")[0],
+        ];
+        read.Select(selector: HoursOf).ShouldBe(expected: hours);
     }
 
     /// <summary>The library is read with its profile, and with every list in its order under its parent.</summary>
@@ -361,6 +422,37 @@ public sealed class LibraryUseCaseTests
                 host: host,
                 useCase: "ILibraryService.ReadAsync",
                 arguments: [_accountId]));
+    }
+
+    /// <summary>Calls a use case that answers an item.</summary>
+    private static async Task<JsonElement> DoneAsync(
+            ResumeApiFactory host,
+            string useCase,
+            params object?[] arguments)
+    {
+        return InMemoryLibraryStore.DoneItemOf(answer: await InMemoryLibraryStore.AskAsync(
+                host: host,
+                useCase: useCase,
+                arguments: [_accountId, .. arguments]));
+    }
+
+    private static object RunOf(string text)
+    {
+        return InMemoryLibraryStore.Runs(runs: InMemoryLibraryStore.Dto(
+                name: "TextRunDto",
+                values: [text, false, null]));
+    }
+
+    private static Guid IdOf(JsonElement item)
+    {
+        return item.GetProperty(propertyName: "Id").GetGuid();
+    }
+
+    /// <summary>Gives how many hours after the start of the test an item was made.</summary>
+    private static double HoursOf(JsonElement item)
+    {
+        DateTimeOffset createdAt = item.GetProperty(propertyName: "CreatedAt").GetDateTimeOffset();
+        return (createdAt - InMemoryLibraryStore.Now).TotalHours;
     }
 
     private static string? Text(JsonElement element, string name)
