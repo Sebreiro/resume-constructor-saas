@@ -66,6 +66,48 @@ public sealed class ChangeLogTests : IAsyncDisposable
         (await ReadRevisionAsync(accountId: accountId)).ShouldBe(expected: 1);
     }
 
+    /// <summary>
+    /// A spoken language is stored with its name and its level, and a second host on the same database reads both. Its
+    /// entry has the number of its kind, no state before, and a state with the level as its number.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_AddASpokenLanguage_IsRecordedAndReadAgain()
+    {
+        Guid accountId = await AddAccountAsync();
+        ItemSeed seed = LibraryFiller.NewSeeds(count: 1)[0];
+
+        await LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: ChangeAction.SpokenLanguageAdded,
+                change: library => library.Add(
+                        seed: seed,
+                        values: SpokenLanguageValues.Check(name: "Español", level: LanguageLevel.C1)
+                                .Values.ShouldNotBeNull()));
+
+        ChangeSet change = (await ReadChangesAsync(accountId: accountId)).ShouldHaveSingleItem();
+        change.Action.ShouldBe(expected: ChangeAction.SpokenLanguageAdded);
+        ChangeEntry entry = change.Entries.ShouldHaveSingleItem();
+        entry.ItemId.ShouldBe(expected: seed.Id);
+        ((int)entry.Kind).ShouldBe(expected: 9);
+        entry.Before.ShouldBeNull();
+        entry.After.ShouldBe(
+                expected: """{"format":1,"parent_id":null,"position":1,"version":1,"""
+                        + "\"created_at\":\"2027-01-02T03:04:05+00:00\",\"language\":null,"
+                        + "\"spoken_language_name\":\"Español\",\"spoken_language_level\":5}");
+        await using var second = new ResumeApiFactory(
+                databasePath: _host.Services.GetRequiredService<DatabaseFile>().FullPath);
+        UserLibrary? read = await second.Services.GetRequiredService<ILibraryStore>().ReadAsync(
+                accountId: accountId,
+                cancellationToken: Token);
+        SpokenLanguage language = read.ShouldNotBeNull().ListOf<SpokenLanguage>(parentId: null)
+                .ShouldHaveSingleItem();
+        language.Id.ShouldBe(expected: seed.Id);
+        language.Name.ShouldBe(expected: "Español");
+        language.Level.ShouldBe(expected: LanguageLevel.C1);
+    }
+
     /// <summary>An edit has one entry, with the values and the version before and after.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]

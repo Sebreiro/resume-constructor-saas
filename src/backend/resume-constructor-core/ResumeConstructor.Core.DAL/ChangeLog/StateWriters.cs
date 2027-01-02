@@ -60,6 +60,7 @@ internal static class StateWriters
         new JobStateWriter(),
         new RoleStateWriter(),
         new BulletStateWriter(),
+        new SpokenLanguageStateWriter(),
         new ProfileStateWriter(),
     ];
 

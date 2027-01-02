@@ -500,6 +500,23 @@ namespace ResumeConstructor.Core.DAL.Migrations
                     b.HasDiscriminator().HasValue(3);
                 });
 
+            modelBuilder.Entity("ResumeConstructor.Core.Domain.Library.SpokenLanguage", b =>
+                {
+                    b.HasBaseType("ResumeConstructor.Core.Domain.Library.LibraryItem");
+
+                    b.Property<int>("Level")
+                        .HasColumnType("INTEGER")
+                        .HasColumnName("spoken_language_level");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("spoken_language_name");
+
+                    b.HasDiscriminator().HasValue(9);
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<System.Guid>", b =>
                 {
                     b.HasOne("ResumeConstructor.Core.DAL.Accounts.Account", null)

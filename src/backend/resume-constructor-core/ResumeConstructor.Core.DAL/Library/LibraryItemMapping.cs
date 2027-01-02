@@ -23,7 +23,8 @@ internal sealed class LibraryItemMapping : IEntityTypeConfiguration<LibraryItem>
                 .HasValue<Contact>(value: LibraryItemKind.Contact)
                 .HasValue<Job>(value: LibraryItemKind.Job)
                 .HasValue<Role>(value: LibraryItemKind.Role)
-                .HasValue<Bullet>(value: LibraryItemKind.Bullet);
+                .HasValue<Bullet>(value: LibraryItemKind.Bullet)
+                .HasValue<SpokenLanguage>(value: LibraryItemKind.SpokenLanguage);
         builder.HasQueryFilter(filterKey: DeletedFilterName, filter: item => item.DeletedAt == null);
         builder.HasOne<Account>()
                 .WithMany()

@@ -19,6 +19,9 @@ internal enum ChangedItemKind
     /// <summary>A bullet.</summary>
     Bullet = 4,
 
+    /// <summary>A spoken language.</summary>
+    SpokenLanguage = 9,
+
     /// <summary>The profile; the id of the item is the id of the account.</summary>
     Profile = 100,
 }
