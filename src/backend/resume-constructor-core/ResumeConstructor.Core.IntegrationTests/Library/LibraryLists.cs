@@ -88,6 +88,81 @@ internal static class LibraryLists
                     version: 1,
                     runs: LibraryCalls.Run(text: "Changed it")),
         },
+        new Entry
+        {
+            Name = "spokenLanguages",
+            AddressOf = _ => ApiRoutes.LibrarySpokenLanguages,
+            AddressOfItems = ApiRoutes.LibrarySpokenLanguages,
+            PathInAnswer = ["spokenLanguages"],
+            IdsOf = filled => filled.SpokenLanguageIds,
+            IdsOfOtherListsOf = filled => [filled.EducationIds[0]],
+            NewItemOf = libraryId => LibraryBodies.Add(
+                    libraryId: libraryId,
+                    values: LibraryBodies.SpokenLanguage(name: "Basque", level: "B1")),
+            EditOfTheNewItem = () => LibraryBodies.Edit(
+                    version: 1,
+                    values: LibraryBodies.SpokenLanguage(name: "Basque", level: "B2")),
+        },
+        new Entry
+        {
+            Name = "summaries",
+            AddressOf = _ => ApiRoutes.LibrarySummaries,
+            AddressOfItems = ApiRoutes.LibrarySummaries,
+            PathInAnswer = ["summaries"],
+            IdsOf = filled => filled.SummaryIds,
+            IdsOfOtherListsOf = filled => [filled.ProjectIds[0]],
+            NewItemOf = libraryId => LibraryBodies.Add(
+                    libraryId: libraryId,
+                    values: LibraryBodies.Summary(label: null, runs: LibraryCalls.Run(text: "Keeps bees"))),
+            EditOfTheNewItem = () => LibraryBodies.Edit(
+                    version: 1,
+                    values: LibraryBodies.Summary(label: "For a farm", runs: LibraryCalls.Run(text: "Keeps goats"))),
+        },
+        new Entry
+        {
+            Name = "education",
+            AddressOf = _ => ApiRoutes.LibraryEducation,
+            AddressOfItems = ApiRoutes.LibraryEducation,
+            PathInAnswer = ["education"],
+            IdsOf = filled => filled.EducationIds,
+            IdsOfOtherListsOf = filled => [filled.ProjectIds[0]],
+            NewItemOf = libraryId => LibraryBodies.Add(
+                    libraryId: libraryId,
+                    values: LibraryBodies.Education(qualification: "Course in weaving", institution: "Example Mill")),
+            EditOfTheNewItem = () => LibraryBodies.Edit(
+                    version: 1,
+                    values: LibraryBodies.Education(qualification: "Course in dyeing", institution: "Example Mill")),
+        },
+        new Entry
+        {
+            Name = "projects",
+            AddressOf = _ => ApiRoutes.LibraryProjects,
+            AddressOfItems = ApiRoutes.LibraryProjects,
+            PathInAnswer = ["projects"],
+            IdsOf = filled => filled.ProjectIds,
+            IdsOfOtherListsOf = filled => [filled.CertificationIds[0]],
+            NewItemOf = libraryId => LibraryBodies.Add(
+                    libraryId: libraryId,
+                    values: LibraryBodies.Project(name: "Kite", start: "2023")),
+            EditOfTheNewItem = () => LibraryBodies.Edit(
+                    version: 1,
+                    values: LibraryBodies.Project(name: "Box kite", start: "2023")),
+        },
+        new Entry
+        {
+            Name = "certifications",
+            AddressOf = _ => ApiRoutes.LibraryCertifications,
+            AddressOfItems = ApiRoutes.LibraryCertifications,
+            PathInAnswer = ["certifications"],
+            IdsOf = filled => filled.CertificationIds,
+            IdsOfOtherListsOf = filled => [filled.EducationIds[0]],
+            NewItemOf = libraryId => LibraryBodies.Add(
+                    libraryId: libraryId,
+                    values: LibraryBodies.Certification(name: "Forklift licence", issued: "2023")),
+            EditOfTheNewItem = () => LibraryBodies.Edit(
+                    version: 1,
+                    values: LibraryBodies.Certification(name: "Crane licence", issued: "2023")),
+        },
     ];
 
     /// <summary>

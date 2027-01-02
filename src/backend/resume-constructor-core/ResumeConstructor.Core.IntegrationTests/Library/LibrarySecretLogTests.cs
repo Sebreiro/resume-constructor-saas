@@ -336,6 +336,11 @@ public sealed class LibrarySecretLogTests
             .. JobSteps(filled: filled),
             .. RoleSteps(filled: filled),
             .. BulletSteps(filled: filled),
+            .. SummarySteps(filled: filled),
+            .. EducationSteps(filled: filled),
+            .. ProjectSteps(filled: filled),
+            .. CertificationSteps(filled: filled),
+            .. SpokenLanguageSteps(filled: filled),
             .. DeletionSteps(filled: filled),
         ];
     }
@@ -354,6 +359,14 @@ public sealed class LibrarySecretLogTests
                     ApiRoutes.LibraryRoleBulletsOrder,
                     LibraryCalls.BulletsOf(roleId: filled.RoleIds[0]),
                     [.. filled.BulletIds]),
+            (ApiRoutes.LibrarySummariesOrder, ApiRoutes.LibrarySummaries, [.. filled.SummaryIds]),
+            (ApiRoutes.LibraryEducationOrder, ApiRoutes.LibraryEducation, [.. filled.EducationIds]),
+            (ApiRoutes.LibraryProjectsOrder, ApiRoutes.LibraryProjects, [.. filled.ProjectIds]),
+            (ApiRoutes.LibraryCertificationsOrder, ApiRoutes.LibraryCertifications, [.. filled.CertificationIds]),
+            (
+                    ApiRoutes.LibrarySpokenLanguagesOrder,
+                    ApiRoutes.LibrarySpokenLanguages,
+                    [.. filled.SpokenLanguageIds]),
         ];
         return lists.Select(selector: list => Step.At(
                 method: HttpMethod.Put,
@@ -576,6 +589,217 @@ public sealed class LibrarySecretLogTests
         ];
     }
 
+    private static Step[] SummarySteps(LibraryFiller.Filled filled)
+    {
+        return StepsOfAList(
+                libraryId: filled.LibraryId,
+                listPattern: ApiRoutes.LibrarySummaries,
+                itemPattern: ApiRoutes.LibrarySummary,
+                itemId: filled.SummaryIds[0],
+                added:
+                [
+                    LibraryBodies.Summary(
+                            label: "For quokka parks",
+                            runs: LibraryCalls.Run(
+                                    text: "Patient quokka warden",
+                                    link: "https://warden.example.test/quokka")),
+                    LibraryBodies.Summary(
+                            label: "For numbat parks",
+                            runs: LibraryCalls.Run(text: "Patient numbat warden")),
+                    LibraryBodies.Summary(
+                            label: "For dingo parks",
+                            runs: LibraryCalls.Run(text: $"Patient dingo warden{Bell}")),
+                    LibraryBodies.Summary(
+                            label: "For potoroo parks",
+                            runs: LibraryCalls.Run(text: "Patient potoroo warden", link: "javascript:potoroo(2)")),
+                ],
+                edited:
+                [
+                    LibraryBodies.Summary(
+                            label: "For quokka zoos",
+                            runs: LibraryCalls.Run(
+                                    text: "Cheerful quokka guide",
+                                    link: "mailto:guide.quokka@example.test")),
+                    LibraryBodies.Summary(
+                            label: "For numbat zoos",
+                            runs: LibraryCalls.Run(text: "Cheerful numbat guide")),
+                    LibraryBodies.Summary(
+                            label: "For dingo zoos",
+                            runs: LibraryCalls.Run(text: $"Cheerful dingo guide{Bell}")),
+                ]);
+    }
+
+    private static Step[] EducationSteps(LibraryFiller.Filled filled)
+    {
+        return StepsOfAList(
+                libraryId: filled.LibraryId,
+                listPattern: ApiRoutes.LibraryEducation,
+                itemPattern: ApiRoutes.LibraryEducationEntry,
+                itemId: filled.EducationIds[0],
+                added:
+                [
+                    EducationOf(words: "Quokka care", textLink: "https://care.example.test/quokka"),
+                    EducationOf(words: "Numbat care"),
+                    EducationOf(words: "Dingo care", last: $"{Bell}"),
+                    EducationOf(words: "Potoroo care", textLink: "javascript:potoroo(3)"),
+                ],
+                edited:
+                [
+                    EducationOf(words: "Quokka history", textLink: "https://history.example.test/quokka"),
+                    EducationOf(words: "Numbat history"),
+                    EducationOf(words: "Dingo history", last: $"{Bell}"),
+                ]);
+    }
+
+    /// <summary>Makes an education entry with a text in every member, each of them with the given words.</summary>
+    private static JsonObject EducationOf(string words, string last = "", string? textLink = null)
+    {
+        return LibraryBodies.Education(
+                qualification: $"{words} diploma",
+                institution: $"{words} school{last}",
+                location: $"{words} valley",
+                start: "2020",
+                end: "2021",
+                runs: [LibraryCalls.Run(text: $"Wrote of {words}", link: textLink)]);
+    }
+
+    private static Step[] ProjectSteps(LibraryFiller.Filled filled)
+    {
+        return StepsOfAList(
+                libraryId: filled.LibraryId,
+                listPattern: ApiRoutes.LibraryProjects,
+                itemPattern: ApiRoutes.LibraryProject,
+                itemId: filled.ProjectIds[0],
+                added:
+                [
+                    ProjectOf(
+                            words: "Quokka fence",
+                            link: "https://fence.example.test/quokka",
+                            textLink: "https://fence.example.test/posts"),
+                    ProjectOf(words: "Numbat fence", link: "https://fence.example.test/numbat"),
+                    ProjectOf(words: "Dingo fence", link: "ftp://fence.example.test/dingo"),
+                    ProjectOf(
+                            words: "Potoroo fence",
+                            link: "https://fence.example.test/potoroo",
+                            textLink: "javascript:potoroo(4)"),
+                ],
+                edited:
+                [
+                    ProjectOf(words: "Quokka bridge", link: "https://bridge.example.test/quokka"),
+                    ProjectOf(words: "Numbat bridge", link: "https://bridge.example.test/numbat"),
+                    ProjectOf(words: "Dingo bridge", link: "mailto:bridge.dingo@example.test"),
+                ]);
+    }
+
+    /// <summary>Makes a project with a text in every member, each of them with the given words.</summary>
+    private static JsonObject ProjectOf(string words, string link, string? textLink = null)
+    {
+        return LibraryBodies.Project(
+                name: $"{words} plan",
+                link: link,
+                start: "2020",
+                end: "2021",
+                runs: [LibraryCalls.Run(text: $"Put up a {words}", link: textLink)]);
+    }
+
+    private static Step[] CertificationSteps(LibraryFiller.Filled filled)
+    {
+        return StepsOfAList(
+                libraryId: filled.LibraryId,
+                listPattern: ApiRoutes.LibraryCertifications,
+                itemPattern: ApiRoutes.LibraryCertification,
+                itemId: filled.CertificationIds[0],
+                added:
+                [
+                    CertificationOf(words: "Quokka handler", link: "https://handler.example.test/quokka"),
+                    CertificationOf(words: "Numbat handler", link: "https://handler.example.test/numbat"),
+                    CertificationOf(words: "Dingo handler", link: "https://crane.example.test/dingo", last: $"{Bell}"),
+                    CertificationOf(words: "Potoroo handler", link: "javascript:potoroo(5)"),
+                ],
+                edited:
+                [
+                    CertificationOf(words: "Quokka driver", link: "https://driver.example.test/quokka"),
+                    CertificationOf(words: "Numbat driver", link: "https://driver.example.test/numbat"),
+                    CertificationOf(words: "Dingo driver", link: "https://driver.example.test/dingo", last: $"{Bell}"),
+                ]);
+    }
+
+    /// <summary>Makes a certification with a text in every member, each of them with the given words.</summary>
+    private static JsonObject CertificationOf(string words, string link, string last = "")
+    {
+        return LibraryBodies.Certification(
+                name: $"{words} licence{last}",
+                issuer: $"{words} board",
+                issued: "2020",
+                expires: "2021",
+                link: link);
+    }
+
+    private static Step[] SpokenLanguageSteps(LibraryFiller.Filled filled)
+    {
+        return StepsOfAList(
+                libraryId: filled.LibraryId,
+                listPattern: ApiRoutes.LibrarySpokenLanguages,
+                itemPattern: ApiRoutes.LibrarySpokenLanguage,
+                itemId: filled.SpokenLanguageIds[0],
+                added:
+                [
+                    LibraryBodies.SpokenLanguage(name: "Quokkish", level: "C1"),
+                    LibraryBodies.SpokenLanguage(name: "Numbatish", level: "B1"),
+                    LibraryBodies.SpokenLanguage(name: $"Dingoish{Bell}", level: "A2"),
+                    LibraryBodies.SpokenLanguage(name: "Potorooish", level: "Level Potoroo"),
+                ],
+                edited:
+                [
+                    LibraryBodies.SpokenLanguage(name: "Old Quokkish", level: "C2"),
+                    LibraryBodies.SpokenLanguage(name: "Old Numbatish", level: "B2"),
+                    LibraryBodies.SpokenLanguage(name: $"Old Dingoish{Bell}", level: "A1"),
+                    LibraryBodies.SpokenLanguage(name: "Old Potorooish", level: "Level Pademelon"),
+                ]);
+    }
+
+    /// <summary>
+    /// Makes the steps that add an item to a list of the library itself and edit its first item. Of each values the
+    /// first ones are stored. The second ones are refused for the library of somebody else or for the version, and the
+    /// rest for themselves. A body that cannot be read is refused too.
+    /// </summary>
+    private static Step[] StepsOfAList(
+            Guid libraryId,
+            string listPattern,
+            string itemPattern,
+            Guid itemId,
+            JsonObject[] added,
+            JsonObject[] edited)
+    {
+        return
+        [
+            Step.At(
+                    method: HttpMethod.Post,
+                    pattern: listPattern,
+                    address: listPattern,
+                    stored: LibraryBodies.Add(libraryId: libraryId, values: added[0]),
+                    refused:
+                    [
+                        LibraryBodies.Add(libraryId: Guid.NewGuid(), values: added[1]),
+                        .. added.Skip(count: 2)
+                                .Select(selector: values => LibraryBodies.Add(libraryId: libraryId, values: values)),
+                        Unbound(text: "Section Bandicoot"),
+                    ]),
+            Step.At(
+                    method: HttpMethod.Put,
+                    pattern: itemPattern,
+                    address: LibraryCalls.AddressOf(list: listPattern, id: itemId),
+                    stored: LibraryBodies.Edit(version: 1, values: edited[0]),
+                    refused:
+                    [
+                        LibraryBodies.Edit(version: 9, values: edited[1]),
+                        .. edited.Skip(count: 2)
+                                .Select(selector: values => LibraryBodies.Edit(version: 1, values: values)),
+                        Unbound(text: "Section Bilby"),
+                    ]),
+        ];
+    }
+
     /// <summary>
     /// Deletes the second item of every list, from the lowest level up. The role is the second one of the first job,
     /// and the job is the second one, so none of them went with another.
@@ -588,6 +812,11 @@ public sealed class LibrarySecretLogTests
             (ApiRoutes.LibraryRole, LibraryCalls.Roles, filled.RoleIds[1]),
             (ApiRoutes.LibraryJob, ApiRoutes.LibraryJobs, filled.JobIds[1]),
             (ApiRoutes.LibraryContact, ApiRoutes.LibraryContacts, filled.ContactIds[1]),
+            (ApiRoutes.LibrarySummary, ApiRoutes.LibrarySummaries, filled.SummaryIds[1]),
+            (ApiRoutes.LibraryEducationEntry, ApiRoutes.LibraryEducation, filled.EducationIds[1]),
+            (ApiRoutes.LibraryProject, ApiRoutes.LibraryProjects, filled.ProjectIds[1]),
+            (ApiRoutes.LibraryCertification, ApiRoutes.LibraryCertifications, filled.CertificationIds[1]),
+            (ApiRoutes.LibrarySpokenLanguage, ApiRoutes.LibrarySpokenLanguages, filled.SpokenLanguageIds[1]),
         ];
         return items.Select(selector: item => new Step(
                 method: HttpMethod.Delete,

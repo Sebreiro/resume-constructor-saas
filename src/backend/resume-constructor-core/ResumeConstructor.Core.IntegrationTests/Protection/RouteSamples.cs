@@ -54,6 +54,36 @@ internal static class RouteSamples
     /// <summary>The name of the id of the second bullet of the first role.</summary>
     internal const string SecondBulletId = "secondBulletId";
 
+    /// <summary>The name of the id of the first summary.</summary>
+    internal const string SummaryId = "summaryId";
+
+    /// <summary>The name of the id of the second summary.</summary>
+    internal const string SecondSummaryId = "secondSummaryId";
+
+    /// <summary>The name of the id of the first education entry.</summary>
+    internal const string EducationId = "educationId";
+
+    /// <summary>The name of the id of the second education entry.</summary>
+    internal const string SecondEducationId = "secondEducationId";
+
+    /// <summary>The name of the id of the first project.</summary>
+    internal const string ProjectId = "projectId";
+
+    /// <summary>The name of the id of the second project.</summary>
+    internal const string SecondProjectId = "secondProjectId";
+
+    /// <summary>The name of the id of the first certification.</summary>
+    internal const string CertificationId = "certificationId";
+
+    /// <summary>The name of the id of the second certification.</summary>
+    internal const string SecondCertificationId = "secondCertificationId";
+
+    /// <summary>The name of the id of the first spoken language.</summary>
+    internal const string SpokenLanguageId = "spokenLanguageId";
+
+    /// <summary>The name of the id of the second spoken language.</summary>
+    internal const string SecondSpokenLanguageId = "secondSpokenLanguageId";
+
     /// <summary>Gets the rows.</summary>
     internal static IReadOnlyList<RouteSample> All
     {
@@ -84,6 +114,16 @@ internal static class RouteSamples
             [SecondRoleId] = filled.RoleIds[1],
             [BulletId] = filled.BulletIds[0],
             [SecondBulletId] = filled.BulletIds[1],
+            [SummaryId] = filled.SummaryIds[0],
+            [SecondSummaryId] = filled.SummaryIds[1],
+            [EducationId] = filled.EducationIds[0],
+            [SecondEducationId] = filled.EducationIds[1],
+            [ProjectId] = filled.ProjectIds[0],
+            [SecondProjectId] = filled.ProjectIds[1],
+            [CertificationId] = filled.CertificationIds[0],
+            [SecondCertificationId] = filled.CertificationIds[1],
+            [SpokenLanguageId] = filled.SpokenLanguageIds[0],
+            [SecondSpokenLanguageId] = filled.SpokenLanguageIds[1],
         };
     }
 
@@ -219,6 +259,97 @@ internal static class RouteSamples
                 editBody: _ => LibraryCalls.EditBulletBody(
                         version: 1,
                         runs: LibraryCalls.Run(text: "Changed it"))),
+        .. RowsOfAList(
+                parentId: null,
+                firstId: SpokenLanguageId,
+                secondId: SecondSpokenLanguageId,
+                listPattern: ApiRoutes.LibrarySpokenLanguages,
+                itemPattern: ApiRoutes.LibrarySpokenLanguage,
+                orderPattern: ApiRoutes.LibrarySpokenLanguagesOrder,
+                added: ChangeAction.SpokenLanguageAdded,
+                edited: ChangeAction.SpokenLanguageEdited,
+                deleted: ChangeAction.SpokenLanguageDeleted,
+                reordered: ChangeAction.SpokenLanguagesReordered,
+                addBody: ids => LibraryBodies.Add(
+                        libraryId: ids[LibraryId],
+                        values: LibraryBodies.SpokenLanguage(name: "Basque", level: "B1")),
+                editBody: _ => LibraryBodies.Edit(
+                        version: 1,
+                        values: LibraryBodies.SpokenLanguage(name: "Basque", level: "B2"))),
+        .. RowsOfAList(
+                parentId: null,
+                firstId: SummaryId,
+                secondId: SecondSummaryId,
+                listPattern: ApiRoutes.LibrarySummaries,
+                itemPattern: ApiRoutes.LibrarySummary,
+                orderPattern: ApiRoutes.LibrarySummariesOrder,
+                added: ChangeAction.SummaryAdded,
+                edited: ChangeAction.SummaryEdited,
+                deleted: ChangeAction.SummaryDeleted,
+                reordered: ChangeAction.SummariesReordered,
+                addBody: ids => LibraryBodies.Add(
+                        libraryId: ids[LibraryId],
+                        values: LibraryBodies.Summary(label: null, runs: LibraryCalls.Run(text: "Keeps bees"))),
+                editBody: _ => LibraryBodies.Edit(
+                        version: 1,
+                        values: LibraryBodies.Summary(
+                                label: "For a farm",
+                                runs: LibraryCalls.Run(text: "Keeps goats")))),
+        .. RowsOfAList(
+                parentId: null,
+                firstId: EducationId,
+                secondId: SecondEducationId,
+                listPattern: ApiRoutes.LibraryEducation,
+                itemPattern: ApiRoutes.LibraryEducationEntry,
+                orderPattern: ApiRoutes.LibraryEducationOrder,
+                added: ChangeAction.EducationAdded,
+                edited: ChangeAction.EducationEdited,
+                deleted: ChangeAction.EducationDeleted,
+                reordered: ChangeAction.EducationReordered,
+                addBody: ids => LibraryBodies.Add(
+                        libraryId: ids[LibraryId],
+                        values: LibraryBodies.Education(
+                                qualification: "Course in weaving",
+                                institution: "Example Mill")),
+                editBody: _ => LibraryBodies.Edit(
+                        version: 1,
+                        values: LibraryBodies.Education(
+                                qualification: "Course in dyeing",
+                                institution: "Example Mill"))),
+        .. RowsOfAList(
+                parentId: null,
+                firstId: ProjectId,
+                secondId: SecondProjectId,
+                listPattern: ApiRoutes.LibraryProjects,
+                itemPattern: ApiRoutes.LibraryProject,
+                orderPattern: ApiRoutes.LibraryProjectsOrder,
+                added: ChangeAction.ProjectAdded,
+                edited: ChangeAction.ProjectEdited,
+                deleted: ChangeAction.ProjectDeleted,
+                reordered: ChangeAction.ProjectsReordered,
+                addBody: ids => LibraryBodies.Add(
+                        libraryId: ids[LibraryId],
+                        values: LibraryBodies.Project(name: "Kite", start: "2023")),
+                editBody: _ => LibraryBodies.Edit(
+                        version: 1,
+                        values: LibraryBodies.Project(name: "Box kite", start: "2023"))),
+        .. RowsOfAList(
+                parentId: null,
+                firstId: CertificationId,
+                secondId: SecondCertificationId,
+                listPattern: ApiRoutes.LibraryCertifications,
+                itemPattern: ApiRoutes.LibraryCertification,
+                orderPattern: ApiRoutes.LibraryCertificationsOrder,
+                added: ChangeAction.CertificationAdded,
+                edited: ChangeAction.CertificationEdited,
+                deleted: ChangeAction.CertificationDeleted,
+                reordered: ChangeAction.CertificationsReordered,
+                addBody: ids => LibraryBodies.Add(
+                        libraryId: ids[LibraryId],
+                        values: LibraryBodies.Certification(name: "Forklift licence", issued: "2023")),
+                editBody: _ => LibraryBodies.Edit(
+                        version: 1,
+                        values: LibraryBodies.Certification(name: "Crane licence", issued: "2023"))),
     ];
 
     /// <summary>

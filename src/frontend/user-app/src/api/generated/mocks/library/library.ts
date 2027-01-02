@@ -6,29 +6,63 @@
  */
 import type { AddBulletRequestDto } from "../model/add-bullet-request-dto";
 
+import type { AddCertificationRequestDto } from "../model/add-certification-request-dto";
+
 import type { AddContactRequestDto } from "../model/add-contact-request-dto";
+
+import type { AddEducationRequestDto } from "../model/add-education-request-dto";
 
 import type { AddJobRequestDto } from "../model/add-job-request-dto";
 
+import type { AddProjectRequestDto } from "../model/add-project-request-dto";
+
+import type { AddSpokenLanguageRequestDto } from "../model/add-spoken-language-request-dto";
+
+import type { AddSummaryRequestDto } from "../model/add-summary-request-dto";
+
 import type { BulletResponseDto } from "../model/bullet-response-dto";
+
+import type { CertificationResponseDto } from "../model/certification-response-dto";
 
 import type { ContactResponseDto } from "../model/contact-response-dto";
 
 import type { DeleteBulletParams } from "../model/delete-bullet-params";
 
+import type { DeleteCertificationParams } from "../model/delete-certification-params";
+
 import type { DeleteContactParams } from "../model/delete-contact-params";
+
+import type { DeleteEducationParams } from "../model/delete-education-params";
 
 import type { DeleteJobParams } from "../model/delete-job-params";
 
+import type { DeleteProjectParams } from "../model/delete-project-params";
+
 import type { DeleteRoleParams } from "../model/delete-role-params";
+
+import type { DeleteSpokenLanguageParams } from "../model/delete-spoken-language-params";
+
+import type { DeleteSummaryParams } from "../model/delete-summary-params";
 
 import type { EditBulletRequestDto } from "../model/edit-bullet-request-dto";
 
+import type { EditCertificationRequestDto } from "../model/edit-certification-request-dto";
+
 import type { EditContactRequestDto } from "../model/edit-contact-request-dto";
+
+import type { EditEducationRequestDto } from "../model/edit-education-request-dto";
 
 import type { EditJobRequestDto } from "../model/edit-job-request-dto";
 
+import type { EditProjectRequestDto } from "../model/edit-project-request-dto";
+
 import type { EditRoleRequestDto } from "../model/edit-role-request-dto";
+
+import type { EditSpokenLanguageRequestDto } from "../model/edit-spoken-language-request-dto";
+
+import type { EditSummaryRequestDto } from "../model/edit-summary-request-dto";
+
+import type { EducationResponseDto } from "../model/education-response-dto";
 
 import type { JobResponseDto } from "../model/job-response-dto";
 
@@ -40,11 +74,17 @@ import type { ProblemDetails } from "../model/problem-details";
 
 import type { ProfileResponseDto } from "../model/profile-response-dto";
 
+import type { ProjectResponseDto } from "../model/project-response-dto";
+
 import type { RoleRequestDto } from "../model/role-request-dto";
 
 import type { RoleResponseDto } from "../model/role-response-dto";
 
 import type { SaveProfileRequestDto } from "../model/save-profile-request-dto";
+
+import type { SpokenLanguageResponseDto } from "../model/spoken-language-response-dto";
+
+import type { SummaryResponseDto } from "../model/summary-response-dto";
 
 export type getLibraryResponse200 = {
   data: LibraryResponseDto;
@@ -1534,4 +1574,1714 @@ export const orderBullets = async (
 
   const data: orderBulletsResponse["data"] = body ? JSON.parse(body) : undefined;
   return { data, status: res.status, headers: res.headers } as orderBulletsResponse;
+};
+
+export type addSummaryResponse200 = {
+  data: SummaryResponseDto;
+  status: 200;
+};
+
+export type addSummaryResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type addSummaryResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type addSummaryResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type addSummaryResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type addSummaryResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type addSummaryResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type addSummaryResponseSuccess = addSummaryResponse200 & {
+  headers: Headers;
+};
+export type addSummaryResponseError = (
+  | addSummaryResponse400
+  | addSummaryResponse401
+  | addSummaryResponse404
+  | addSummaryResponse409
+  | addSummaryResponse429
+  | addSummaryResponse500
+) & {
+  headers: Headers;
+};
+
+export type addSummaryResponse = addSummaryResponseSuccess | addSummaryResponseError;
+
+export const getAddSummaryUrl = () => {
+  return `/api/library/summaries`;
+};
+
+export const addSummary = async (
+  addSummaryRequestDto: AddSummaryRequestDto,
+  options?: RequestInit,
+): Promise<addSummaryResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getAddSummaryUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(addSummaryRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: addSummaryResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as addSummaryResponse;
+};
+
+export type editSummaryResponse200 = {
+  data: SummaryResponseDto;
+  status: 200;
+};
+
+export type editSummaryResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type editSummaryResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type editSummaryResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type editSummaryResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type editSummaryResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type editSummaryResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type editSummaryResponseSuccess = editSummaryResponse200 & {
+  headers: Headers;
+};
+export type editSummaryResponseError = (
+  | editSummaryResponse400
+  | editSummaryResponse401
+  | editSummaryResponse404
+  | editSummaryResponse409
+  | editSummaryResponse429
+  | editSummaryResponse500
+) & {
+  headers: Headers;
+};
+
+export type editSummaryResponse = editSummaryResponseSuccess | editSummaryResponseError;
+
+export const getEditSummaryUrl = (summaryId: string) => {
+  return `/api/library/summaries/${summaryId}`;
+};
+
+export const editSummary = async (
+  summaryId: string,
+  editSummaryRequestDto: EditSummaryRequestDto,
+  options?: RequestInit,
+): Promise<editSummaryResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getEditSummaryUrl(summaryId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editSummaryRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: editSummaryResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as editSummaryResponse;
+};
+
+export type deleteSummaryResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteSummaryResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type deleteSummaryResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type deleteSummaryResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type deleteSummaryResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type deleteSummaryResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type deleteSummaryResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type deleteSummaryResponseSuccess = deleteSummaryResponse204 & {
+  headers: Headers;
+};
+export type deleteSummaryResponseError = (
+  | deleteSummaryResponse400
+  | deleteSummaryResponse401
+  | deleteSummaryResponse404
+  | deleteSummaryResponse409
+  | deleteSummaryResponse429
+  | deleteSummaryResponse500
+) & {
+  headers: Headers;
+};
+
+export type deleteSummaryResponse = deleteSummaryResponseSuccess | deleteSummaryResponseError;
+
+export const getDeleteSummaryUrl = (summaryId: string, params: DeleteSummaryParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/summaries/${summaryId}?${stringifiedParams}`
+    : `/api/library/summaries/${summaryId}`;
+};
+
+export const deleteSummary = async (
+  summaryId: string,
+  params: DeleteSummaryParams,
+  options?: RequestInit,
+): Promise<deleteSummaryResponse> => {
+  const res = await fetch(getDeleteSummaryUrl(summaryId, params), {
+    ...options,
+    method: "DELETE",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteSummaryResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as deleteSummaryResponse;
+};
+
+export type orderSummariesResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type orderSummariesResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type orderSummariesResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type orderSummariesResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type orderSummariesResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type orderSummariesResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type orderSummariesResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type orderSummariesResponseSuccess = orderSummariesResponse204 & {
+  headers: Headers;
+};
+export type orderSummariesResponseError = (
+  | orderSummariesResponse400
+  | orderSummariesResponse401
+  | orderSummariesResponse404
+  | orderSummariesResponse409
+  | orderSummariesResponse429
+  | orderSummariesResponse500
+) & {
+  headers: Headers;
+};
+
+export type orderSummariesResponse = orderSummariesResponseSuccess | orderSummariesResponseError;
+
+export const getOrderSummariesUrl = () => {
+  return `/api/library/summaries/order`;
+};
+
+export const orderSummaries = async (
+  orderRequestDto: OrderRequestDto,
+  options?: RequestInit,
+): Promise<orderSummariesResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getOrderSummariesUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: orderSummariesResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as orderSummariesResponse;
+};
+
+export type addEducationResponse200 = {
+  data: EducationResponseDto;
+  status: 200;
+};
+
+export type addEducationResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type addEducationResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type addEducationResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type addEducationResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type addEducationResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type addEducationResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type addEducationResponseSuccess = addEducationResponse200 & {
+  headers: Headers;
+};
+export type addEducationResponseError = (
+  | addEducationResponse400
+  | addEducationResponse401
+  | addEducationResponse404
+  | addEducationResponse409
+  | addEducationResponse429
+  | addEducationResponse500
+) & {
+  headers: Headers;
+};
+
+export type addEducationResponse = addEducationResponseSuccess | addEducationResponseError;
+
+export const getAddEducationUrl = () => {
+  return `/api/library/education`;
+};
+
+export const addEducation = async (
+  addEducationRequestDto: AddEducationRequestDto,
+  options?: RequestInit,
+): Promise<addEducationResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getAddEducationUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(addEducationRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: addEducationResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as addEducationResponse;
+};
+
+export type editEducationResponse200 = {
+  data: EducationResponseDto;
+  status: 200;
+};
+
+export type editEducationResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type editEducationResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type editEducationResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type editEducationResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type editEducationResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type editEducationResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type editEducationResponseSuccess = editEducationResponse200 & {
+  headers: Headers;
+};
+export type editEducationResponseError = (
+  | editEducationResponse400
+  | editEducationResponse401
+  | editEducationResponse404
+  | editEducationResponse409
+  | editEducationResponse429
+  | editEducationResponse500
+) & {
+  headers: Headers;
+};
+
+export type editEducationResponse = editEducationResponseSuccess | editEducationResponseError;
+
+export const getEditEducationUrl = (educationId: string) => {
+  return `/api/library/education/${educationId}`;
+};
+
+export const editEducation = async (
+  educationId: string,
+  editEducationRequestDto: EditEducationRequestDto,
+  options?: RequestInit,
+): Promise<editEducationResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getEditEducationUrl(educationId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editEducationRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: editEducationResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as editEducationResponse;
+};
+
+export type deleteEducationResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteEducationResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type deleteEducationResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type deleteEducationResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type deleteEducationResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type deleteEducationResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type deleteEducationResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type deleteEducationResponseSuccess = deleteEducationResponse204 & {
+  headers: Headers;
+};
+export type deleteEducationResponseError = (
+  | deleteEducationResponse400
+  | deleteEducationResponse401
+  | deleteEducationResponse404
+  | deleteEducationResponse409
+  | deleteEducationResponse429
+  | deleteEducationResponse500
+) & {
+  headers: Headers;
+};
+
+export type deleteEducationResponse = deleteEducationResponseSuccess | deleteEducationResponseError;
+
+export const getDeleteEducationUrl = (educationId: string, params: DeleteEducationParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/education/${educationId}?${stringifiedParams}`
+    : `/api/library/education/${educationId}`;
+};
+
+export const deleteEducation = async (
+  educationId: string,
+  params: DeleteEducationParams,
+  options?: RequestInit,
+): Promise<deleteEducationResponse> => {
+  const res = await fetch(getDeleteEducationUrl(educationId, params), {
+    ...options,
+    method: "DELETE",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteEducationResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as deleteEducationResponse;
+};
+
+export type orderEducationResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type orderEducationResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type orderEducationResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type orderEducationResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type orderEducationResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type orderEducationResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type orderEducationResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type orderEducationResponseSuccess = orderEducationResponse204 & {
+  headers: Headers;
+};
+export type orderEducationResponseError = (
+  | orderEducationResponse400
+  | orderEducationResponse401
+  | orderEducationResponse404
+  | orderEducationResponse409
+  | orderEducationResponse429
+  | orderEducationResponse500
+) & {
+  headers: Headers;
+};
+
+export type orderEducationResponse = orderEducationResponseSuccess | orderEducationResponseError;
+
+export const getOrderEducationUrl = () => {
+  return `/api/library/education/order`;
+};
+
+export const orderEducation = async (
+  orderRequestDto: OrderRequestDto,
+  options?: RequestInit,
+): Promise<orderEducationResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getOrderEducationUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: orderEducationResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as orderEducationResponse;
+};
+
+export type addSpokenLanguageResponse200 = {
+  data: SpokenLanguageResponseDto;
+  status: 200;
+};
+
+export type addSpokenLanguageResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type addSpokenLanguageResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type addSpokenLanguageResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type addSpokenLanguageResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type addSpokenLanguageResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type addSpokenLanguageResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type addSpokenLanguageResponseSuccess = addSpokenLanguageResponse200 & {
+  headers: Headers;
+};
+export type addSpokenLanguageResponseError = (
+  | addSpokenLanguageResponse400
+  | addSpokenLanguageResponse401
+  | addSpokenLanguageResponse404
+  | addSpokenLanguageResponse409
+  | addSpokenLanguageResponse429
+  | addSpokenLanguageResponse500
+) & {
+  headers: Headers;
+};
+
+export type addSpokenLanguageResponse = addSpokenLanguageResponseSuccess | addSpokenLanguageResponseError;
+
+export const getAddSpokenLanguageUrl = () => {
+  return `/api/library/spoken-languages`;
+};
+
+export const addSpokenLanguage = async (
+  addSpokenLanguageRequestDto: AddSpokenLanguageRequestDto,
+  options?: RequestInit,
+): Promise<addSpokenLanguageResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getAddSpokenLanguageUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(addSpokenLanguageRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: addSpokenLanguageResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as addSpokenLanguageResponse;
+};
+
+export type editSpokenLanguageResponse200 = {
+  data: SpokenLanguageResponseDto;
+  status: 200;
+};
+
+export type editSpokenLanguageResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type editSpokenLanguageResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type editSpokenLanguageResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type editSpokenLanguageResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type editSpokenLanguageResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type editSpokenLanguageResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type editSpokenLanguageResponseSuccess = editSpokenLanguageResponse200 & {
+  headers: Headers;
+};
+export type editSpokenLanguageResponseError = (
+  | editSpokenLanguageResponse400
+  | editSpokenLanguageResponse401
+  | editSpokenLanguageResponse404
+  | editSpokenLanguageResponse409
+  | editSpokenLanguageResponse429
+  | editSpokenLanguageResponse500
+) & {
+  headers: Headers;
+};
+
+export type editSpokenLanguageResponse = editSpokenLanguageResponseSuccess | editSpokenLanguageResponseError;
+
+export const getEditSpokenLanguageUrl = (spokenLanguageId: string) => {
+  return `/api/library/spoken-languages/${spokenLanguageId}`;
+};
+
+export const editSpokenLanguage = async (
+  spokenLanguageId: string,
+  editSpokenLanguageRequestDto: EditSpokenLanguageRequestDto,
+  options?: RequestInit,
+): Promise<editSpokenLanguageResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getEditSpokenLanguageUrl(spokenLanguageId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editSpokenLanguageRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: editSpokenLanguageResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as editSpokenLanguageResponse;
+};
+
+export type deleteSpokenLanguageResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteSpokenLanguageResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type deleteSpokenLanguageResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type deleteSpokenLanguageResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type deleteSpokenLanguageResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type deleteSpokenLanguageResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type deleteSpokenLanguageResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type deleteSpokenLanguageResponseSuccess = deleteSpokenLanguageResponse204 & {
+  headers: Headers;
+};
+export type deleteSpokenLanguageResponseError = (
+  | deleteSpokenLanguageResponse400
+  | deleteSpokenLanguageResponse401
+  | deleteSpokenLanguageResponse404
+  | deleteSpokenLanguageResponse409
+  | deleteSpokenLanguageResponse429
+  | deleteSpokenLanguageResponse500
+) & {
+  headers: Headers;
+};
+
+export type deleteSpokenLanguageResponse = deleteSpokenLanguageResponseSuccess | deleteSpokenLanguageResponseError;
+
+export const getDeleteSpokenLanguageUrl = (spokenLanguageId: string, params: DeleteSpokenLanguageParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/spoken-languages/${spokenLanguageId}?${stringifiedParams}`
+    : `/api/library/spoken-languages/${spokenLanguageId}`;
+};
+
+export const deleteSpokenLanguage = async (
+  spokenLanguageId: string,
+  params: DeleteSpokenLanguageParams,
+  options?: RequestInit,
+): Promise<deleteSpokenLanguageResponse> => {
+  const res = await fetch(getDeleteSpokenLanguageUrl(spokenLanguageId, params), {
+    ...options,
+    method: "DELETE",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteSpokenLanguageResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as deleteSpokenLanguageResponse;
+};
+
+export type orderSpokenLanguagesResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type orderSpokenLanguagesResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type orderSpokenLanguagesResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type orderSpokenLanguagesResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type orderSpokenLanguagesResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type orderSpokenLanguagesResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type orderSpokenLanguagesResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type orderSpokenLanguagesResponseSuccess = orderSpokenLanguagesResponse204 & {
+  headers: Headers;
+};
+export type orderSpokenLanguagesResponseError = (
+  | orderSpokenLanguagesResponse400
+  | orderSpokenLanguagesResponse401
+  | orderSpokenLanguagesResponse404
+  | orderSpokenLanguagesResponse409
+  | orderSpokenLanguagesResponse429
+  | orderSpokenLanguagesResponse500
+) & {
+  headers: Headers;
+};
+
+export type orderSpokenLanguagesResponse = orderSpokenLanguagesResponseSuccess | orderSpokenLanguagesResponseError;
+
+export const getOrderSpokenLanguagesUrl = () => {
+  return `/api/library/spoken-languages/order`;
+};
+
+export const orderSpokenLanguages = async (
+  orderRequestDto: OrderRequestDto,
+  options?: RequestInit,
+): Promise<orderSpokenLanguagesResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getOrderSpokenLanguagesUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: orderSpokenLanguagesResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as orderSpokenLanguagesResponse;
+};
+
+export type addProjectResponse200 = {
+  data: ProjectResponseDto;
+  status: 200;
+};
+
+export type addProjectResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type addProjectResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type addProjectResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type addProjectResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type addProjectResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type addProjectResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type addProjectResponseSuccess = addProjectResponse200 & {
+  headers: Headers;
+};
+export type addProjectResponseError = (
+  | addProjectResponse400
+  | addProjectResponse401
+  | addProjectResponse404
+  | addProjectResponse409
+  | addProjectResponse429
+  | addProjectResponse500
+) & {
+  headers: Headers;
+};
+
+export type addProjectResponse = addProjectResponseSuccess | addProjectResponseError;
+
+export const getAddProjectUrl = () => {
+  return `/api/library/projects`;
+};
+
+export const addProject = async (
+  addProjectRequestDto: AddProjectRequestDto,
+  options?: RequestInit,
+): Promise<addProjectResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getAddProjectUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(addProjectRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: addProjectResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as addProjectResponse;
+};
+
+export type editProjectResponse200 = {
+  data: ProjectResponseDto;
+  status: 200;
+};
+
+export type editProjectResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type editProjectResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type editProjectResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type editProjectResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type editProjectResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type editProjectResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type editProjectResponseSuccess = editProjectResponse200 & {
+  headers: Headers;
+};
+export type editProjectResponseError = (
+  | editProjectResponse400
+  | editProjectResponse401
+  | editProjectResponse404
+  | editProjectResponse409
+  | editProjectResponse429
+  | editProjectResponse500
+) & {
+  headers: Headers;
+};
+
+export type editProjectResponse = editProjectResponseSuccess | editProjectResponseError;
+
+export const getEditProjectUrl = (projectId: string) => {
+  return `/api/library/projects/${projectId}`;
+};
+
+export const editProject = async (
+  projectId: string,
+  editProjectRequestDto: EditProjectRequestDto,
+  options?: RequestInit,
+): Promise<editProjectResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getEditProjectUrl(projectId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editProjectRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: editProjectResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as editProjectResponse;
+};
+
+export type deleteProjectResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteProjectResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type deleteProjectResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type deleteProjectResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type deleteProjectResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type deleteProjectResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type deleteProjectResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type deleteProjectResponseSuccess = deleteProjectResponse204 & {
+  headers: Headers;
+};
+export type deleteProjectResponseError = (
+  | deleteProjectResponse400
+  | deleteProjectResponse401
+  | deleteProjectResponse404
+  | deleteProjectResponse409
+  | deleteProjectResponse429
+  | deleteProjectResponse500
+) & {
+  headers: Headers;
+};
+
+export type deleteProjectResponse = deleteProjectResponseSuccess | deleteProjectResponseError;
+
+export const getDeleteProjectUrl = (projectId: string, params: DeleteProjectParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/projects/${projectId}?${stringifiedParams}`
+    : `/api/library/projects/${projectId}`;
+};
+
+export const deleteProject = async (
+  projectId: string,
+  params: DeleteProjectParams,
+  options?: RequestInit,
+): Promise<deleteProjectResponse> => {
+  const res = await fetch(getDeleteProjectUrl(projectId, params), {
+    ...options,
+    method: "DELETE",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteProjectResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as deleteProjectResponse;
+};
+
+export type orderProjectsResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type orderProjectsResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type orderProjectsResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type orderProjectsResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type orderProjectsResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type orderProjectsResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type orderProjectsResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type orderProjectsResponseSuccess = orderProjectsResponse204 & {
+  headers: Headers;
+};
+export type orderProjectsResponseError = (
+  | orderProjectsResponse400
+  | orderProjectsResponse401
+  | orderProjectsResponse404
+  | orderProjectsResponse409
+  | orderProjectsResponse429
+  | orderProjectsResponse500
+) & {
+  headers: Headers;
+};
+
+export type orderProjectsResponse = orderProjectsResponseSuccess | orderProjectsResponseError;
+
+export const getOrderProjectsUrl = () => {
+  return `/api/library/projects/order`;
+};
+
+export const orderProjects = async (
+  orderRequestDto: OrderRequestDto,
+  options?: RequestInit,
+): Promise<orderProjectsResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getOrderProjectsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: orderProjectsResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as orderProjectsResponse;
+};
+
+export type addCertificationResponse200 = {
+  data: CertificationResponseDto;
+  status: 200;
+};
+
+export type addCertificationResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type addCertificationResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type addCertificationResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type addCertificationResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type addCertificationResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type addCertificationResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type addCertificationResponseSuccess = addCertificationResponse200 & {
+  headers: Headers;
+};
+export type addCertificationResponseError = (
+  | addCertificationResponse400
+  | addCertificationResponse401
+  | addCertificationResponse404
+  | addCertificationResponse409
+  | addCertificationResponse429
+  | addCertificationResponse500
+) & {
+  headers: Headers;
+};
+
+export type addCertificationResponse = addCertificationResponseSuccess | addCertificationResponseError;
+
+export const getAddCertificationUrl = () => {
+  return `/api/library/certifications`;
+};
+
+export const addCertification = async (
+  addCertificationRequestDto: AddCertificationRequestDto,
+  options?: RequestInit,
+): Promise<addCertificationResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getAddCertificationUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(addCertificationRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: addCertificationResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as addCertificationResponse;
+};
+
+export type editCertificationResponse200 = {
+  data: CertificationResponseDto;
+  status: 200;
+};
+
+export type editCertificationResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type editCertificationResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type editCertificationResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type editCertificationResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type editCertificationResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type editCertificationResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type editCertificationResponseSuccess = editCertificationResponse200 & {
+  headers: Headers;
+};
+export type editCertificationResponseError = (
+  | editCertificationResponse400
+  | editCertificationResponse401
+  | editCertificationResponse404
+  | editCertificationResponse409
+  | editCertificationResponse429
+  | editCertificationResponse500
+) & {
+  headers: Headers;
+};
+
+export type editCertificationResponse = editCertificationResponseSuccess | editCertificationResponseError;
+
+export const getEditCertificationUrl = (certificationId: string) => {
+  return `/api/library/certifications/${certificationId}`;
+};
+
+export const editCertification = async (
+  certificationId: string,
+  editCertificationRequestDto: EditCertificationRequestDto,
+  options?: RequestInit,
+): Promise<editCertificationResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getEditCertificationUrl(certificationId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editCertificationRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: editCertificationResponse["data"] = body ? JSON.parse(body) : {};
+  return { data, status: res.status, headers: res.headers } as editCertificationResponse;
+};
+
+export type deleteCertificationResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteCertificationResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type deleteCertificationResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type deleteCertificationResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type deleteCertificationResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type deleteCertificationResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type deleteCertificationResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type deleteCertificationResponseSuccess = deleteCertificationResponse204 & {
+  headers: Headers;
+};
+export type deleteCertificationResponseError = (
+  | deleteCertificationResponse400
+  | deleteCertificationResponse401
+  | deleteCertificationResponse404
+  | deleteCertificationResponse409
+  | deleteCertificationResponse429
+  | deleteCertificationResponse500
+) & {
+  headers: Headers;
+};
+
+export type deleteCertificationResponse = deleteCertificationResponseSuccess | deleteCertificationResponseError;
+
+export const getDeleteCertificationUrl = (certificationId: string, params: DeleteCertificationParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/certifications/${certificationId}?${stringifiedParams}`
+    : `/api/library/certifications/${certificationId}`;
+};
+
+export const deleteCertification = async (
+  certificationId: string,
+  params: DeleteCertificationParams,
+  options?: RequestInit,
+): Promise<deleteCertificationResponse> => {
+  const res = await fetch(getDeleteCertificationUrl(certificationId, params), {
+    ...options,
+    method: "DELETE",
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: deleteCertificationResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as deleteCertificationResponse;
+};
+
+export type orderCertificationsResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type orderCertificationsResponse400 = {
+  data: ProblemDetails;
+  status: 400;
+};
+
+export type orderCertificationsResponse401 = {
+  data: ProblemDetails;
+  status: 401;
+};
+
+export type orderCertificationsResponse404 = {
+  data: ProblemDetails;
+  status: 404;
+};
+
+export type orderCertificationsResponse409 = {
+  data: ProblemDetails;
+  status: 409;
+};
+
+export type orderCertificationsResponse429 = {
+  data: ProblemDetails;
+  status: 429;
+};
+
+export type orderCertificationsResponse500 = {
+  data: ProblemDetails;
+  status: 500;
+};
+
+export type orderCertificationsResponseSuccess = orderCertificationsResponse204 & {
+  headers: Headers;
+};
+export type orderCertificationsResponseError = (
+  | orderCertificationsResponse400
+  | orderCertificationsResponse401
+  | orderCertificationsResponse404
+  | orderCertificationsResponse409
+  | orderCertificationsResponse429
+  | orderCertificationsResponse500
+) & {
+  headers: Headers;
+};
+
+export type orderCertificationsResponse = orderCertificationsResponseSuccess | orderCertificationsResponseError;
+
+export const getOrderCertificationsUrl = () => {
+  return `/api/library/certifications/order`;
+};
+
+export const orderCertifications = async (
+  orderRequestDto: OrderRequestDto,
+  options?: RequestInit,
+): Promise<orderCertificationsResponse> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  const res = await fetch(getOrderCertificationsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+
+  const body = [204, 205, 304].includes(res.status) ? null : await res.text();
+
+  const data: orderCertificationsResponse["data"] = body ? JSON.parse(body) : undefined;
+  return { data, status: res.status, headers: res.headers } as orderCertificationsResponse;
 };

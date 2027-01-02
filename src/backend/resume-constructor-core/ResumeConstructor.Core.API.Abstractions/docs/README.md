@@ -68,17 +68,32 @@ The folder `Library/` holds the types of the library routes:
 | `ApiRoutes.LibraryBullet` | `PUT /api/library/bullets/{bulletId}` | `editBullet` | `EditBulletRequestDto` with `TextRunRequestDto`, and `BulletResponseDto` |
 | `ApiRoutes.LibraryBullet` | `DELETE /api/library/bullets/{bulletId}` | `deleteBullet` | The query value `version`; no body |
 | `ApiRoutes.LibraryRoleBulletsOrder` | `PUT /api/library/roles/{roleId}/bullets/order` | `orderBullets` | `OrderRequestDto` |
+| `ApiRoutes.LibrarySummaries` | `POST /api/library/summaries` | `addSummary` | `AddSummaryRequestDto` with `TextRunRequestDto`, and `SummaryResponseDto` |
+| `ApiRoutes.LibrarySummary` | `PUT /api/library/summaries/{summaryId}` | `editSummary` | `EditSummaryRequestDto` with `TextRunRequestDto`, and `SummaryResponseDto` |
+| `ApiRoutes.LibrarySummary` | `DELETE /api/library/summaries/{summaryId}` | `deleteSummary` | The query value `version`; no body |
+| `ApiRoutes.LibrarySummariesOrder` | `PUT /api/library/summaries/order` | `orderSummaries` | `OrderRequestDto` |
+| `ApiRoutes.LibraryEducation` | `POST /api/library/education` | `addEducation` | `AddEducationRequestDto` with `TextRunRequestDto`, and `EducationResponseDto` |
+| `ApiRoutes.LibraryEducationEntry` | `PUT /api/library/education/{educationId}` | `editEducation` | `EditEducationRequestDto` with `TextRunRequestDto`, and `EducationResponseDto` |
+| `ApiRoutes.LibraryEducationEntry` | `DELETE /api/library/education/{educationId}` | `deleteEducation` | The query value `version`; no body |
+| `ApiRoutes.LibraryEducationOrder` | `PUT /api/library/education/order` | `orderEducation` | `OrderRequestDto` |
+| `ApiRoutes.LibrarySpokenLanguages` | `POST /api/library/spoken-languages` | `addSpokenLanguage` | `AddSpokenLanguageRequestDto` with the enum `LanguageLevel`, and `SpokenLanguageResponseDto` |
+| `ApiRoutes.LibrarySpokenLanguage` | `PUT /api/library/spoken-languages/{spokenLanguageId}` | `editSpokenLanguage` | `EditSpokenLanguageRequestDto` with the enum `LanguageLevel`, and `SpokenLanguageResponseDto` |
+| `ApiRoutes.LibrarySpokenLanguage` | `DELETE /api/library/spoken-languages/{spokenLanguageId}` | `deleteSpokenLanguage` | The query value `version`; no body |
+| `ApiRoutes.LibrarySpokenLanguagesOrder` | `PUT /api/library/spoken-languages/order` | `orderSpokenLanguages` | `OrderRequestDto` |
+| `ApiRoutes.LibraryProjects` | `POST /api/library/projects` | `addProject` | `AddProjectRequestDto` with `TextRunRequestDto`, and `ProjectResponseDto` |
+| `ApiRoutes.LibraryProject` | `PUT /api/library/projects/{projectId}` | `editProject` | `EditProjectRequestDto` with `TextRunRequestDto`, and `ProjectResponseDto` |
+| `ApiRoutes.LibraryProject` | `DELETE /api/library/projects/{projectId}` | `deleteProject` | The query value `version`; no body |
+| `ApiRoutes.LibraryProjectsOrder` | `PUT /api/library/projects/order` | `orderProjects` | `OrderRequestDto` |
+| `ApiRoutes.LibraryCertifications` | `POST /api/library/certifications` | `addCertification` | `AddCertificationRequestDto` and `CertificationResponseDto` |
+| `ApiRoutes.LibraryCertification` | `PUT /api/library/certifications/{certificationId}` | `editCertification` | `EditCertificationRequestDto` and `CertificationResponseDto` |
+| `ApiRoutes.LibraryCertification` | `DELETE /api/library/certifications/{certificationId}` | `deleteCertification` | The query value `version`; no body |
+| `ApiRoutes.LibraryCertificationsOrder` | `PUT /api/library/certifications/order` | `orderCertifications` | `OrderRequestDto` |
 
-The folder `Library/` also holds the types of the further sections of the library, and `ApiRoutes` their addresses.
+The folder `Library/` also holds the types of the skills and of the custom sections, and `ApiRoutes` their addresses.
 The operations of these addresses are added with their routes:
 
 | Route constants | Addresses | Contract types |
 |-----------------|-----------|----------------|
-| `ApiRoutes.LibrarySummaries`, `LibrarySummary`, `LibrarySummariesOrder` | `/api/library/summaries`, with `/{summaryId}` and `/order` | `AddSummaryRequestDto`, `EditSummaryRequestDto`, `SummaryResponseDto` |
-| `ApiRoutes.LibraryEducation`, `LibraryEducationEntry`, `LibraryEducationOrder` | `/api/library/education`, with `/{educationId}` and `/order` | `AddEducationRequestDto`, `EditEducationRequestDto`, `EducationResponseDto` |
-| `ApiRoutes.LibrarySpokenLanguages`, `LibrarySpokenLanguage`, `LibrarySpokenLanguagesOrder` | `/api/library/spoken-languages`, with `/{spokenLanguageId}` and `/order` | `AddSpokenLanguageRequestDto`, `EditSpokenLanguageRequestDto`, `SpokenLanguageResponseDto`, with the enum `LanguageLevel` |
-| `ApiRoutes.LibraryProjects`, `LibraryProject`, `LibraryProjectsOrder` | `/api/library/projects`, with `/{projectId}` and `/order` | `AddProjectRequestDto`, `EditProjectRequestDto`, `ProjectResponseDto` |
-| `ApiRoutes.LibraryCertifications`, `LibraryCertification`, `LibraryCertificationsOrder` | `/api/library/certifications`, with `/{certificationId}` and `/order` | `AddCertificationRequestDto`, `EditCertificationRequestDto`, `CertificationResponseDto` |
 | `ApiRoutes.LibrarySkillGroups`, `LibrarySkillGroup`, `LibrarySkillGroupsOrder` | `/api/library/skill-groups`, with `/{skillGroupId}` and `/order` | `AddSkillGroupRequestDto`, `EditSkillGroupRequestDto`, `SkillGroupResponseDto` with its `SkillResponseDto` |
 | `ApiRoutes.LibrarySkillGroupSkills`, `LibrarySkillGroupSkillsOrder` | `/api/library/skill-groups/{skillGroupId}/skills`, with `/order` | `AddSkillRequestDto`, `SkillResponseDto` |
 | `ApiRoutes.LibrarySkill` | `/api/library/skills/{skillId}` | `EditSkillRequestDto`, `SkillResponseDto` |
@@ -94,8 +109,8 @@ refused with a `400` without a code.
 
 Every stored item has an `id`, which never changes, a `version`, which the next change of the item names, and
 `createdAt`, the moment it was made, which no edit changes and no request holds; the profile has a version only,
-because an account has one. A list is in the order its user gave it. The text of a bullet is a list of runs, each with
-its marks: `text` is plain and holds no markup. A request that names no stored item carries the `libraryId` of the
+because an account has one. A list is in the order its user gave it. A formatted text is a list of runs, each with its
+marks: `text` is plain and holds no markup. A request that names no stored item carries the `libraryId` of the
 answer it was made from. A value that a rule requires, such as `fullName`, `value`, `company`, `title`, `start` or
 `runs`, is not in the required list of its request, so a body without it is answered with a field error and not with a
 `400` without a code. A `TextRunRequestDto` is made by the editor and not typed, so its `text` and `bold` are

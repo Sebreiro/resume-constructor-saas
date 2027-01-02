@@ -15,7 +15,8 @@ the language of the account, the start of a sign-in with Google or of a connect,
 question whose sign-up with Google is pending, the sign-up with Google, the question which ways to sign in the
 account has, the two routes that add and remove the password of the account, and the route that disconnects
 Google), the [library routes](#library-routes) (the whole library, the save of the profile, and the changes of the
-contacts, the jobs, the roles and the bullets) and, in the Development environment only, the OpenAPI document.
+contacts, the jobs, the roles, the bullets, the summaries, the education entries, the spoken languages, the projects
+and the certifications) and, in the Development environment only, the OpenAPI document.
 
 ## Folders
 
@@ -24,7 +25,7 @@ contacts, the jobs, the roles and the bullets) and, in the Development environme
 | `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each of the seventeen routes is one class (`SignUpEndpoint`, `VerifyEmailEndpoint`, `ResendVerificationEndpoint`, `SignInEndpoint`, `SignOutEndpoint`, `SessionEndpoint`, `ForgotPasswordEndpoint`, `ResetPasswordEndpoint`, `LanguageEndpoint`, `GoogleStartEndpoint`, `GoogleCallbackEndpoint`, `GooglePendingSignUpEndpoint`, `GoogleSignUpEndpoint`, `SignInMethodsEndpoint`, `SetPasswordEndpoint`, `RemovePasswordEndpoint`, `GoogleUnlinkEndpoint`), `FieldErrorMapping` maps the field errors of a use case to the contract, `WayInAnswers` maps the outcome of a change of the ways to sign in to its answer, `GoogleCallbackLog` holds the error line of a callback that failed, and the cookies of a sign-in with Google have their helper (`GoogleCookies`), the payloads of the flow cookie and of the cookie of a pending sign-up (`GoogleFlowState`, `GooglePendingSignUp`), the builder of the addresses a sign-in sends the browser to (`GoogleRedirects`) and their settings with their check (`GoogleFlowOptions`, `GoogleFlowOptionsValidator`) |
 | `Health/` | The writer of the health answer |
 | `Json/` | The shared JSON settings and the enum converter |
-| `Library/` | The library routes under `/api/library`: `LibraryEndpoints` maps them in one group, with the routes that change something in a group of their own inside it, `GetLibraryEndpoint` and `SaveProfileEndpoint` hold one route each, `ContactEndpoints`, `JobEndpoints`, `RoleEndpoints` and `BulletEndpoints` the four routes of their kind, which `KindRoutes` maps for each of them, `LibraryAnswers` maps the outcome of a use case to its answer, and `LibraryResponses` maps between the types of the contract and those of the use cases, with `FlatItemResponses` and `GroupedItemResponses` for the sections beside the contacts and the jobs and `LanguageLevelNames` for the level of a spoken language |
+| `Library/` | The library routes under `/api/library`: `LibraryEndpoints` maps them in one group, with the routes that change something in a group of their own inside it, `GetLibraryEndpoint` and `SaveProfileEndpoint` hold one route each, `ContactEndpoints`, `JobEndpoints`, `RoleEndpoints`, `BulletEndpoints`, `SummaryEndpoints`, `EducationEndpoints`, `SpokenLanguageEndpoints`, `ProjectEndpoints` and `CertificationEndpoints` the four routes of their kind, which `KindRoutes` maps for each of them, `LibraryAnswers` maps the outcome of a use case to its answer, and `LibraryResponses` maps between the types of the contract and those of the use cases, with `FlatItemResponses` and `GroupedItemResponses` for the sections beside the contacts and the jobs and `LanguageLevelNames` for the level of a spoken language |
 | `OpenApi/` | The shape of the published OpenAPI document |
 | `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer: with a code, with field errors, or the one answer `503` without a code |
 | `Protection/` | The request header check, the limit policies per client address and the limit of library changes per account with their settings, the answer of a request over a limit, and the greatest size of a request body |
@@ -577,6 +578,26 @@ is made from.
 | `PUT /api/library/bullets/{bulletId}` | `editBullet` | `200` with the stored bullet; `400` `ValidationFailed` with the field errors of `addBullet`; the rest as `editContact` |
 | `DELETE /api/library/bullets/{bulletId}?version=` | `deleteBullet` | as `deleteContact` |
 | `PUT /api/library/roles/{roleId}/bullets/order` | `orderBullets` | as `orderContacts`, and `404` `NotFound` for a role that is not in the library |
+| `POST /api/library/summaries` | `addSummary` | `200` with the stored summary, which stands last; `400` `ValidationFailed` with field errors on `runs`, `runs.link` and `label`; the rest as `addContact` |
+| `PUT /api/library/summaries/{summaryId}` | `editSummary` | `200` with the stored summary; `400` `ValidationFailed` with the field errors of `addSummary`; the rest as `editContact` |
+| `DELETE /api/library/summaries/{summaryId}?version=` | `deleteSummary` | as `deleteContact` |
+| `PUT /api/library/summaries/order` | `orderSummaries` | as `orderContacts` |
+| `POST /api/library/education` | `addEducation` | `200` with the stored education entry, which stands last; `400` `ValidationFailed` with field errors on `qualification`, `institution`, `location`, `start`, `end`, `runs` and `runs.link`; the rest as `addContact` |
+| `PUT /api/library/education/{educationId}` | `editEducation` | `200` with the stored education entry; `400` `ValidationFailed` with the field errors of `addEducation`; the rest as `editContact` |
+| `DELETE /api/library/education/{educationId}?version=` | `deleteEducation` | as `deleteContact` |
+| `PUT /api/library/education/order` | `orderEducation` | as `orderContacts` |
+| `POST /api/library/spoken-languages` | `addSpokenLanguage` | `200` with the stored spoken language, which stands last; `400` `ValidationFailed` with field errors on `name` and `level`; the rest as `addContact` |
+| `PUT /api/library/spoken-languages/{spokenLanguageId}` | `editSpokenLanguage` | `200` with the stored spoken language; `400` `ValidationFailed` with the field errors of `addSpokenLanguage`; the rest as `editContact` |
+| `DELETE /api/library/spoken-languages/{spokenLanguageId}?version=` | `deleteSpokenLanguage` | as `deleteContact` |
+| `PUT /api/library/spoken-languages/order` | `orderSpokenLanguages` | as `orderContacts` |
+| `POST /api/library/projects` | `addProject` | `200` with the stored project, which stands last; `400` `ValidationFailed` with field errors on `name`, `link`, `start`, `end`, `runs` and `runs.link`; the rest as `addContact` |
+| `PUT /api/library/projects/{projectId}` | `editProject` | `200` with the stored project; `400` `ValidationFailed` with the field errors of `addProject`; the rest as `editContact` |
+| `DELETE /api/library/projects/{projectId}?version=` | `deleteProject` | as `deleteContact` |
+| `PUT /api/library/projects/order` | `orderProjects` | as `orderContacts` |
+| `POST /api/library/certifications` | `addCertification` | `200` with the stored certification, which stands last; `400` `ValidationFailed` with field errors on `name`, `issuer`, `issued`, `expires` and `link`; the rest as `addContact` |
+| `PUT /api/library/certifications/{certificationId}` | `editCertification` | `200` with the stored certification; `400` `ValidationFailed` with the field errors of `addCertification`; the rest as `editContact` |
+| `DELETE /api/library/certifications/{certificationId}?version=` | `deleteCertification` | as `deleteContact` |
+| `PUT /api/library/certifications/order` | `orderCertifications` | as `orderContacts` |
 
 **An item in a request.** An edit sends every own value of the item and the `version` the user saw. Values that the
 item already has answer `200` with the same version, and nothing is stored. A deletion carries the version in the query
@@ -588,23 +609,43 @@ the service. An edit answers the same moment beside the next version, and no req
 tells by it whether an item is newer than something else. The profile is no item and has none. `CreationMomentTests`
 in `IntegrationTests/Library/` prove it for every list a user can add to.
 
-**A role** is added under its job and is edited and deleted under its own id. An edit that leaves out `end` makes the
-role the one the person still holds. A start and an end are `YYYY-MM` or `YYYY`, from 1900 to 2100, and are answered as
-they were sent.
+**A role** is added under its job and is edited and deleted under its own id.
 
-**The text of a bullet** is a list of runs. The answer holds the stored form, which can differ from what was sent:
-neighbours with the same marks are one run, an empty run is gone, and every stretch of white space, a line break too,
-is one blank. The signs themselves come back as they were typed, because no part of the text is read as markup. The
+**A value that may be missing** is left out of the answer. An edit that leaves it out removes it, and so does one that
+sends blanks only.
+
+**A date** is `YYYY-MM` or `YYYY`, from 1900 to 2100, and is answered as it was sent. Only the start of a role is
+required. A missing date means what its kind says:
+
+| Kind | Dates | A missing end |
+|------|-------|---------------|
+| Role | `start`, `end` | The person still holds the role |
+| Education entry | `start`, `end` | The person still studies there, when there is a start |
+| Project | `start`, `end` | The project still goes on, when there is a start |
+| Certification | `issued`, `expires` | No end is known |
+
+An end alone is allowed where the start may be missing. An end before the start has the field error `Invalid` on the
+end, `end` or `expires`. A date that is none has it on its own field.
+
+**The level of a spoken language** is one of `A1` to `C2` or `Native`. A missing level has the field error `Invalid` on
+`level`. A word that is no level, `Unknown` included, cannot be read.
+
+**A formatted text** is the member `runs` of a bullet, a summary, an education entry and a project: a list of runs. A
+bullet and a summary must have one, so an empty list has the field error `Required` on `runs`. For the other two an
+empty list is no text, and the answer has no `runs`. The answer holds the stored form, which can differ from what was
+sent: neighbours with the same marks are one run, an empty run is gone, and every stretch of white space, a line break
+too, is one blank. The signs themselves come back as they were typed, because no part of the text is read as markup. The
 limits count the stored form: a field error `TooLong` on `runs` names the limit that was passed, 2000 characters, 80
-runs or 4000 characters together with the addresses. The greatest bullet fits into the
+runs or 4000 characters together with the addresses. The greatest item of every kind fits into the
 [limit of a body](#request-protection). A run that is `null` has the field error `Invalid` on `runs`, and a run without
 `text` or `bold` cannot be read.
 
-**A link of a bullet** is an address that starts with `https://`, `http://` or `mailto:`, and a mail address names one
-person. Everything else has the field error `Invalid` on `runs.link`.
+**A link in a formatted text** is an address that starts with `https://`, `http://` or `mailto:`, and a mail address
+names one person. Everything else has the field error `Invalid` on `runs.link`.
 
-**A link of a contact** is the address of a web page: it starts with `https://` or `http://`. Everything else, such as
-`javascript:`, `data:` and `mailto:`, is refused with the field error `Invalid` on `value`.
+**A link of an item** is the address of a web page: it starts with `https://` or `http://`. A contact has it in `value`,
+and a project and a certification have it in `link`. Everything else, such as `javascript:`, `data:` and `mailto:`, is
+refused with the field error `Invalid` on that field.
 
 **Whose library it is** comes from the session alone. `GET /api/library` takes no id. The `libraryId` in the body of a
 save is only compared with the library of the session. So a form that was opened for one account saves nothing after
@@ -619,8 +660,8 @@ added to that group and has it. The read stands outside and has no limit.
 1. The [request header](#request-protection): `400` `RequestHeaderMissing`. A `GET` needs none.
 2. The session: `401` `NotSignedIn`.
 3. A body that can be read as the JSON of the route: `400` without a code, or `415` for another media type. A body
-   without `libraryId`, a job without a `role`, a contact with a `type` the contract does not name, a run without
-   `text` or `bold`, a number in place of a text and half of a surrogate pair end here.
+   without `libraryId`, a job without a `role`, a contact with a `type` and a language with a `level` the contract does
+   not name, a run without `text` or `bold`, a number in place of a text and half of a surrogate pair end here.
 4. The limit: `429` `RateLimited`.
 5. The rules of the values: `400` `ValidationFailed` with every broken rule. A name that is missing ends here, as a
    blank one does, and so does an order that names an id twice, none, or more than 200.
@@ -649,7 +690,8 @@ A session whose principal names no account passes the limit without a count, and
 **No log holds what a user wrote.** The line of a request holds its address with the ids of the items, and never its
 body.
 
-`LibraryReadTests`, `ProfileTests`, `ContactTests`, `JobTests`, `RoleTests`, `BulletTests`, `LibraryOrderTests` and
+`LibraryReadTests`, `ProfileTests`, `ContactTests`, `JobTests`, `RoleTests`, `BulletTests`, `SummaryTests`,
+`EducationTests`, `SpokenLanguageTests`, `ProjectTests`, `CertificationTests`, `LibraryOrderTests` and
 `LibrarySecretLogTests` in `IntegrationTests/Library/`, and `LibraryChangeLimitTests` and `WrongUserTests` in
 `IntegrationTests/Protection/`, prove this part.
 

@@ -446,6 +446,16 @@ public sealed class WrongUserTests
         (RouteSamples.SecondBulletId, LibraryCalls.Bullets),
         (RouteSamples.ContactId, ApiRoutes.LibraryContacts),
         (RouteSamples.SecondContactId, ApiRoutes.LibraryContacts),
+        (RouteSamples.SummaryId, ApiRoutes.LibrarySummaries),
+        (RouteSamples.SecondSummaryId, ApiRoutes.LibrarySummaries),
+        (RouteSamples.EducationId, ApiRoutes.LibraryEducation),
+        (RouteSamples.SecondEducationId, ApiRoutes.LibraryEducation),
+        (RouteSamples.ProjectId, ApiRoutes.LibraryProjects),
+        (RouteSamples.SecondProjectId, ApiRoutes.LibraryProjects),
+        (RouteSamples.CertificationId, ApiRoutes.LibraryCertifications),
+        (RouteSamples.SecondCertificationId, ApiRoutes.LibraryCertifications),
+        (RouteSamples.SpokenLanguageId, ApiRoutes.LibrarySpokenLanguages),
+        (RouteSamples.SecondSpokenLanguageId, ApiRoutes.LibrarySpokenLanguages),
     ];
 
     /// <summary>
