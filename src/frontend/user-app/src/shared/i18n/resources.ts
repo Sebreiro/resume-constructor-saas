@@ -2,11 +2,13 @@ import enAccount from "./locales/en/account.json";
 import enCommon from "./locales/en/common.json";
 import enLegal from "./locales/en/legal.json";
 import enLibrary from "./locales/en/library.json";
+import enResumes from "./locales/en/resumes.json";
 import enStart from "./locales/en/start.json";
 import esAccount from "./locales/es/account.json";
 import esCommon from "./locales/es/common.json";
 import esLegal from "./locales/es/legal.json";
 import esLibrary from "./locales/es/library.json";
+import esResumes from "./locales/es/resumes.json";
 import esStart from "./locales/es/start.json";
 
 /**
@@ -35,8 +37,8 @@ export const defaultNamespace = "common";
  * missing in another language fails the type check here.
  */
 export const resources = {
-  en: { account: enAccount, common: enCommon, legal: enLegal, library: enLibrary, start: enStart },
-  es: { account: esAccount, common: esCommon, legal: esLegal, library: esLibrary, start: esStart },
+  en: { account: enAccount, common: enCommon, legal: enLegal, library: enLibrary, resumes: enResumes, start: enStart },
+  es: { account: esAccount, common: esCommon, legal: esLegal, library: esLibrary, resumes: esResumes, start: esStart },
 } as const satisfies Record<
   Language,
   {
@@ -44,6 +46,7 @@ export const resources = {
     common: typeof enCommon;
     legal: typeof enLegal;
     library: typeof enLibrary;
+    resumes: typeof enResumes;
     start: typeof enStart;
   }
 >;

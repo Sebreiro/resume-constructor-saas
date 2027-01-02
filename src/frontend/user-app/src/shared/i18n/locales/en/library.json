@@ -257,7 +257,8 @@
     "confirmProject": "Delete the project",
     "confirmCertification": "Delete the certification",
     "confirmOwnSection": "Delete the section",
-    "confirmOwnItem": "Delete the item"
+    "confirmOwnItem": "Delete the item",
+    "leavesResumes": "It also disappears from every resume that shows it."
   },
   "conflict": {
     "changed": "This was changed in another tab or on another device after you opened it. Your text is not saved yet. Choose which one to keep.",

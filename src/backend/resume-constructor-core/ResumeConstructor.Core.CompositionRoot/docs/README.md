@@ -104,7 +104,7 @@ the setting has no default there and the host does not start without it.
 | `Account` | `ResetLinkLifetime` | `01:00:00` | base | DAL | How long a reset link can be used | Default |
 | `Account` | `MailInterval` | `00:01:00` | base | Application | The least time between two e-mails of one kind to one account | Default |
 | `Documents` | `TermsVersion` | `2026-12-draft` | base | Application | The version name of the terms a sign-up has to carry | Default |
-| `Documents` | `PrivacyVersion` | `2027-01-draft-2` | base | Application | The version name of the privacy policy a sign-up has to carry | Default |
+| `Documents` | `PrivacyVersion` | `2027-01-draft-3` | base | Application | The version name of the privacy policy a sign-up has to carry | Default |
 | `Google` | `Provider` | `Google` | base | The Google sign-in | Which identity provider a Google sign-in asks: Google itself | Stays `Google` |
 | `Google` | `Provider` | `StandIn` | Development | The Google sign-in | The same, for the local run: the stand-in that the backend serves itself | Never `StandIn` |
 | `Google` | `Authority` | `https://accounts.google.com` | base | The Google sign-in | The address of the identity provider, under which its discovery document is read | Default |
