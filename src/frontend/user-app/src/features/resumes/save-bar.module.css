@@ -1,0 +1,84 @@
+/* What scrolls with the page passes under the bar, also a control with a layer of its own. */
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin-top: 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+/*
+ * The bar is at most half as high as the window, with its line, and a longer text scrolls in it. Such a box cuts off
+ * what stands over its edge, so it is wider than the bar by the ring of a control with focus.
+ */
+.inside {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  box-sizing: border-box;
+  max-height: calc(50dvh - 1px);
+  margin-inline: -4px;
+  padding: 8px 4px;
+  overflow-y: auto;
+  background: var(--bg);
+}
+
+.save {
+  flex: 1 1 240px;
+  min-width: 0;
+  max-width: 560px;
+}
+
+.line {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.line::before {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-top: calc((1lh - 8px) / 2);
+  border-radius: 50%;
+  background: var(--muted);
+  content: "";
+}
+
+.line[data-tone="success"]::before {
+  background: var(--green);
+}
+
+.line[data-tone="problem"]::before {
+  background: var(--red);
+}
+
+.trace {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.button {
+  margin-top: 8px;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  margin: 0;
+}
+
+/* From here on the content stands beside the choices. */
+@media (width >= 960px) {
+  .content {
+    display: none;
+  }
+}

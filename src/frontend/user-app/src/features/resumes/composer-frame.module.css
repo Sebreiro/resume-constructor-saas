@@ -1,0 +1,26 @@
+.sentence {
+  max-width: 560px;
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 16px;
+  margin: 16px 0 0;
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 48px;
+  margin-top: 16px;
+}
+
+@media (width >= 960px) {
+  .columns {
+    grid-template-columns: minmax(0, 11fr) minmax(0, 9fr);
+    column-gap: 24px;
+  }
+}
