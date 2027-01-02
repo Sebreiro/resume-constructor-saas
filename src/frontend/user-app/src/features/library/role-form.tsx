@@ -1,17 +1,17 @@
 import { useRef } from "react";
 import type { RefObject } from "react";
 import { useAddRole, useEditRole } from "@/api";
-import type { LibraryResponseDto, RoleResponseDto } from "@/api";
-import { useTranslation } from "@/shared/i18n";
+import type { RoleResponseDto } from "@/api";
 import { useDateTexts } from "./date-texts";
-import { ItemForm } from "./item-form";
+import type { ItemKind } from "./item-kind";
 import { areSameRoleValues, roleFields, roleFormValues, toRoleRequest } from "./item-values";
-import type { RoleFormValues } from "./item-values";
+import type { RoleField, RoleFormValues } from "./item-values";
+import { KindForm } from "./kind-form";
 import { checkRole } from "./library-field-checks";
+import { libraryKinds } from "./library-kinds";
 import { useLibraryTexts } from "./library-texts";
 import { RoleFields } from "./role-fields";
-import { useItemSave } from "./use-item-save";
-import type { OwnedItemProps } from "./library-page";
+import type { OpenItemProps } from "./library-page";
 import styles from "./work-part.module.css";
 
 /**
@@ -58,50 +58,40 @@ export const RoleText = ({ role }: StoredRoleProps) => (
   </div>
 );
 
-const isSameRole = (values: RoleFormValues, role: RoleResponseDto | undefined): boolean =>
-  areSameRoleValues(values, roleFormValues(role));
-
-const roleIn = ({ jobs }: LibraryResponseDto, roleId: string): RoleResponseDto | undefined =>
-  jobs.flatMap(({ roles }) => roles).find(({ id }) => id === roleId);
+const roleKind: ItemKind<RoleResponseDto, RoleFormValues, RoleField> = {
+  place: libraryKinds.role,
+  fields: roleFields,
+  newTitle: "role.new",
+  editTitle: "role.edit",
+  isHeaded: true,
+  valuesOf: roleFormValues,
+  isSame: (values, role) => areSameRoleValues(values, roleFormValues(role)),
+  requestOf: toRoleRequest,
+  check: checkRole,
+  savedText: (role) => <RoleText role={role} />,
+  useErrorText: () => useLibraryTexts().fieldErrorText,
+  useFields: () => {
+    const titleRef: RefObject<HTMLInputElement | null> = useRef(null);
+    const locationRef: RefObject<HTMLInputElement | null> = useRef(null);
+    const startRef: RefObject<HTMLInputElement | null> = useRef(null);
+    const endRef: RefObject<HTMLInputElement | null> = useRef(null);
+    const inputs = { title: titleRef, location: locationRef, start: startRef, end: endRef };
+    return { inputs, draw: (state) => <RoleFields inputs={inputs} {...state} /> };
+  },
+  useCalls: () => {
+    const [addRole, editRole] = [useAddRole(), useEditRole()];
+    return {
+      add: (values, jobId) => addRole({ jobId, data: toRoleRequest(values) }),
+      edit: (values, { id, version }) => editRole({ roleId: id, data: { version, ...toRoleRequest(values) } }),
+    };
+  },
+};
 
 /**
  * The form of a role, a new one of a job or a stored one: the title, the location and the dates. Its bullets are items
- * of their own and stay as they are. After a new role focus goes to its title, because the next step is under it.
+ * of their own and stay as they are.
  *
  * @param props - The page, and the name of the form: with the id of the role, or for a new one of its job.
  * @returns The form.
  */
-export const RoleForm = ({ page, part }: OwnedItemProps) => {
-  const { t } = useTranslation("library");
-  const { fieldErrorText } = useLibraryTexts();
-  const addRole = useAddRole();
-  const editRole = useEditRole();
-  const titleRef: RefObject<HTMLInputElement | null> = useRef(null);
-  const locationRef: RefObject<HTMLInputElement | null> = useRef(null);
-  const startRef: RefObject<HTMLInputElement | null> = useRef(null);
-  const endRef: RefObject<HTMLInputElement | null> = useRef(null);
-  const inputs = { title: titleRef, location: locationRef, start: startRef, end: endRef };
-  const isNew = part.spot === "add";
-  const { form, ...fields } = useItemSave({
-    page,
-    part,
-    fields: roleFields,
-    inputs,
-    find: (library) => (isNew ? undefined : roleIn(library, part.id)),
-    valuesOf: roleFormValues,
-    isSame: isSameRole,
-    requestOf: toRoleRequest,
-    savedText: (role) => <RoleText role={role} />,
-    check: checkRole,
-    errorText: fieldErrorText,
-    savedPlace: ({ id }) => (isNew ? { spot: "heading", kind: "role", id } : part),
-    add: (values) => addRole({ jobId: part.id, data: toRoleRequest(values) }),
-    edit: (values, { id, version }) => editRole({ roleId: id, data: { version, ...toRoleRequest(values) } }),
-  });
-
-  return (
-    <ItemForm title={t(isNew ? "role.new" : "role.edit")} form={form}>
-      <RoleFields inputs={inputs} {...fields} />
-    </ItemForm>
-  );
-};
+export const RoleForm = (props: OpenItemProps) => <KindForm {...props} kind={roleKind} />;

@@ -4,6 +4,7 @@ import { ApiHttpError, useAddJob, useEditJob, useEditRole } from "@/api";
 import type { JobResponseDto, LibraryChange, RoleResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { ItemForm } from "./item-form";
+import type { ItemKind } from "./item-kind";
 import {
   areSameRoleValues,
   jobFields,
@@ -15,13 +16,15 @@ import {
   toNewJobRequest,
   toRoleRequest,
 } from "./item-values";
-import type { JobFormValues, NewJobField, NewJobFormValues, NewJobRequest } from "./item-values";
+import type { JobField, JobFormValues, NewJobField, NewJobFormValues, NewJobRequest } from "./item-values";
 import { JobFields, NewJobFields } from "./job-fields";
+import { KindForm } from "./kind-form";
 import { checkJob, checkNewJob } from "./library-field-checks";
+import { libraryKinds } from "./library-kinds";
 import { useLibraryTexts } from "./library-texts";
 import { RoleText } from "./role-form";
 import { useItemSave } from "./use-item-save";
-import type { OpenItemProps, OwnedItemProps } from "./library-page";
+import type { OpenItemProps } from "./library-page";
 import type { ItemSaveOptions } from "./use-item-save";
 import styles from "./work-part.module.css";
 
@@ -63,41 +66,43 @@ const isSameJob = (values: JobFormValues, job: JobResponseDto | undefined): bool
   return values.company === company && values.description === description;
 };
 
+const jobKind: ItemKind<JobResponseDto, JobFormValues, JobField> = {
+  place: libraryKinds.job,
+  fields: jobFields,
+  newTitle: "job.new",
+  editTitle: "job.edit",
+  isHeaded: true,
+  valuesOf: jobFormValues,
+  isSame: isSameJob,
+  requestOf: toJobRequest,
+  check: checkJob,
+  savedText: (job) => <JobText job={job} />,
+  useErrorText: () => {
+    const { fieldErrorText } = useLibraryTexts();
+    return (field, error) => fieldErrorText(field, error);
+  },
+  useFields: () => {
+    const companyRef: RefObject<HTMLInputElement | null> = useRef(null);
+    const descriptionRef: RefObject<HTMLInputElement | null> = useRef(null);
+    const inputs = { company: companyRef, description: descriptionRef };
+    return { inputs, draw: (state) => <JobFields inputs={inputs} {...state} /> };
+  },
+  useCalls: () => {
+    const editJob = useEditJob();
+    return {
+      edit: (values, { id, version }) => editJob({ jobId: id, data: { version, ...toJobRequest(values) } }),
+    };
+  },
+};
+
 /**
- * The form of a stored job: the company and the description. Its roles are items of their own and stay as they are.
+ * The form of a stored job: the company and the description. Its roles are items of their own and stay as they are. A
+ * new job has {@link NewJobForm}.
  *
  * @param props - The page and the name of the form, with the id of the job.
  * @returns The form.
  */
-export const JobForm = ({ page, part }: OwnedItemProps) => {
-  const { t } = useTranslation("library");
-  const { fieldErrorText } = useLibraryTexts();
-  const editJob = useEditJob();
-  const companyRef: RefObject<HTMLInputElement | null> = useRef(null);
-  const descriptionRef: RefObject<HTMLInputElement | null> = useRef(null);
-  const inputs = { company: companyRef, description: descriptionRef };
-  const { form, ...fields } = useItemSave({
-    page,
-    part,
-    fields: jobFields,
-    inputs,
-    find: ({ jobs }) => jobs.find(({ id }) => id === part.id),
-    valuesOf: jobFormValues,
-    isSame: isSameJob,
-    requestOf: toJobRequest,
-    savedText: (stored) => <JobText job={stored} />,
-    check: checkJob,
-    errorText: (field, error) => fieldErrorText(field, error),
-    savedPlace: () => part,
-    edit: (values, { id, version }) => editJob({ jobId: id, data: { version, ...toJobRequest(values) } }),
-  });
-
-  return (
-    <ItemForm title={t("job.edit")} form={form}>
-      <JobFields inputs={inputs} {...fields} />
-    </ItemForm>
-  );
-};
+export const JobForm = (props: OpenItemProps) => <KindForm {...props} kind={jobKind} />;
 
 /**
  * A job that was just made, with the role that was made with it.

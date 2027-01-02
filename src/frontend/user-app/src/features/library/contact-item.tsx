@@ -1,69 +1,17 @@
-import { useId, useRef } from "react";
-import type { RefObject } from "react";
-import { useAddContact, useDeleteContact, useEditContact } from "@/api";
-import type { ContactResponseDto } from "@/api";
+import { useId } from "react";
+import { useDeleteContact } from "@/api";
 import { useTranslation } from "@/shared/i18n";
-import { TextLink } from "@/shared/ui";
-import { ContactFields } from "./contact-fields";
-import { contactLookOf, useContactName } from "./contact-kinds";
+import { ContactText } from "./contact-form";
+import type { ContactTextProps } from "./contact-form";
 import { DeleteQuestion } from "./delete-question";
 import styles from "./item-card.module.css";
-import { ItemForm } from "./item-form";
-import { contactFields, contactFormValues, toContactRequest } from "./item-values";
-import type { ContactFormValues } from "./item-values";
 import { ItemView } from "./item-view";
-import { checkContact } from "./library-field-checks";
-import { useLibraryTexts } from "./library-texts";
 import type { ListedItemProps } from "./use-item-order";
-import { useItemSave } from "./use-item-save";
-import type { OpenItemProps } from "./library-page";
-
-/**
- * The props of {@link ContactText}.
- */
-interface ContactTextProps {
-  /** The stored contact. */
-  readonly contact: ContactResponseDto;
-}
 
 /**
  * The props of {@link ContactItem}.
  */
 export type ContactItemProps = ContactTextProps & ListedItemProps;
-
-const isSameContact = (values: ContactFormValues, contact: ContactResponseDto | undefined): boolean => {
-  const { type, label, value } = contactFormValues(contact);
-  return values.type === type && values.value === value && (type !== "Other" || values.label === label);
-};
-
-/**
- * The stored contact as its text: the kind, or for the kind "Other" the label of the user, and the value. The value is
- * a link in a new tab when {@link contactLookOf} allows it.
- *
- * @param props - The contact.
- * @returns The two lines.
- */
-const ContactText = ({ contact }: ContactTextProps) => {
-  const nameOf = useContactName();
-  const { href } = contactLookOf(contact);
-
-  return (
-    <div>
-      <p className={styles["label"]} dir="auto">
-        {nameOf(contact)}
-      </p>
-      <p className={styles["value"]} dir="auto">
-        {href === undefined ? (
-          contact.value
-        ) : (
-          <TextLink href={href} newTab>
-            {contact.value}
-          </TextLink>
-        )}
-      </p>
-    </div>
-  );
-};
 
 /**
  * The question before the delete of a contact.
@@ -81,46 +29,6 @@ const ContactQuestion = ({ page, contact: { id, version } }: Pick<ContactItemPro
       question={t("delete.contact")}
       confirm={t("delete.confirmContact")}
     />
-  );
-};
-
-/**
- * The form of a contact, a new one or a stored one: the kind, the label for the kind "Other", and the address or the
- * number. After an add focus goes back to the add button, because the next step is often another contact.
- *
- * @param props - The page and the name of the form.
- * @returns The form.
- */
-export const ContactForm = ({ page, part }: OpenItemProps) => {
-  const { t } = useTranslation("library");
-  const { fieldErrorText } = useLibraryTexts();
-  const addContact = useAddContact();
-  const editContact = useEditContact();
-  const typeRef: RefObject<HTMLSelectElement | null> = useRef(null);
-  const labelRef: RefObject<HTMLInputElement | null> = useRef(null);
-  const valueRef: RefObject<HTMLInputElement | null> = useRef(null);
-  const inputs = { type: typeRef, label: labelRef, value: valueRef };
-  const { form, ...fields } = useItemSave({
-    page,
-    part,
-    fields: contactFields,
-    inputs,
-    find: ({ contacts }) => contacts.find(({ id }) => id === part.id),
-    valuesOf: contactFormValues,
-    isSame: isSameContact,
-    requestOf: toContactRequest,
-    savedText: (contact) => <ContactText contact={contact} />,
-    check: checkContact,
-    errorText: fieldErrorText,
-    add: (values) => addContact({ data: { libraryId: page.library.libraryId, ...toContactRequest(values) } }),
-    edit: (values, { id, version }) => editContact({ contactId: id, data: { version, ...toContactRequest(values) } }),
-    savedPlace: () => part,
-  });
-
-  return (
-    <ItemForm title={t(part.spot === "add" ? "contacts.new" : "contacts.edit")} form={form}>
-      <ContactFields inputs={inputs} {...fields} />
-    </ItemForm>
   );
 };
 

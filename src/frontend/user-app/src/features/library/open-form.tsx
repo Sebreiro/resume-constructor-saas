@@ -1,27 +1,29 @@
-import type { ReactNode } from "react";
+import type { ComponentType } from "react";
 import { BulletForm } from "./bullet-form";
-import { ContactForm } from "./contact-item";
+import { ContactForm } from "./contact-form";
 import { PlacedForm } from "./form-place";
 import { JobForm, NewJobForm } from "./job-form";
 import { ProfileForm } from "./profile-part";
 import { RoleForm } from "./role-form";
-import type { OpenItemProps, OwnedItemProps, PagePartProps } from "./library-page";
+import type { OpenItemProps, PagePartProps } from "./library-page";
 import type { LibraryItemKind } from "./use-library-focus";
 
-const hasId = (props: OpenItemProps): props is OwnedItemProps => props.part.id !== undefined;
-
-const forms: Readonly<Record<LibraryItemKind, (props: OpenItemProps, isForNew: boolean) => ReactNode>> = {
-  profile: (props) => <ProfileForm {...props} />,
-  contact: (props) => <ContactForm {...props} />,
-  job: (props, isForNew) => {
-    if (isForNew) {
-      return <NewJobForm {...props} />;
-    }
-    return hasId(props) ? <JobForm {...props} /> : null;
-  },
-  role: (props) => (hasId(props) ? <RoleForm {...props} /> : null),
-  bullet: (props) => (hasId(props) ? <BulletForm {...props} /> : null),
+/**
+ * The form of each kind, so a kind without one does not compile.
+ */
+const forms: Readonly<Record<LibraryItemKind, ComponentType<OpenItemProps>>> = {
+  profile: ProfileForm,
+  contact: ContactForm,
+  job: JobForm,
+  role: RoleForm,
+  bullet: BulletForm,
 };
+
+/**
+ * The form of a new item of a kind whose new item is more than the item itself: a job is made with its first role. It
+ * stays the form when that item was stored and the user typed on.
+ */
+const newForms: Readonly<Partial<typeof forms>> = { job: NewJobForm };
 
 /**
  * The one open form of the library page. It is drawn here and not by the part it stands in, so it stays the same form
@@ -34,9 +36,14 @@ const forms: Readonly<Record<LibraryItemKind, (props: OpenItemProps, isForNew: b
 export const OpenForm = ({ page }: PagePartProps) => {
   const { part, opened, openings } = page.openPart;
 
-  return part === undefined || part.spot === "delete" ? null : (
+  if (part === undefined || part.spot === "delete") {
+    return null;
+  }
+  const Form = (opened?.spot === "add" ? newForms[part.kind] : undefined) ?? forms[part.kind];
+
+  return (
     <PlacedForm key={openings} page={page}>
-      {forms[part.kind]({ page, part }, opened?.spot === "add")}
+      <Form page={page} part={part} />
     </PlacedForm>
   );
 };

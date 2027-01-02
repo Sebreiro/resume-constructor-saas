@@ -78,8 +78,10 @@ imports only that file.
       change that was stored and could not be read again, the text says that the change is saved.
     - `use-library-page.ts` builds what every part of the page works with (`library-page.ts`). It holds a library back
       that no longer has the item of the open form, or the job or the role a new item belongs to, until that form is
-      closed. A question before a delete holds nothing back: it closes when its item is gone. `library-rows.ts` finds an
-      item in a library, and names the headings that can take focus after something has left the page.
+      closed. A question before a delete holds nothing back: it closes when its item is gone.
+    - `library-kinds.ts` is the table of the kinds: what each kind stands under, and where its items are in a library.
+      `library-rows.ts` reads it to find an item in a library, and to name the headings that can take focus after
+      something has left the page. A kind without an entry does not compile.
     - One thing is open on the page at a time, a form or a question (`use-open-part.ts`). Every button of the page is a
       `PageButton`, so every press goes through its `press`: it closes an unchanged form and does what was pressed, and
       a changed form stays, says that its text is not saved, and gets focus on its "Save". While a request runs every
@@ -87,9 +89,10 @@ imports only that file.
     - `use-leaving-guard.ts` does the same for a link and for "Back", and lets the browser ask before a reload, each
       only while the form is changed. It holds nothing once the session is not signed in, so "Sign out" and the move of
       a guard always work, and the typed text is gone then.
-    - `open-form.tsx` draws the one open form, from a table with the form of each kind. An item and an add button hold
-      only its place (`FormPlace` of `form-place.tsx`). So the form of a new item can become the form of the item it
-      stored, and keeps its fields, its focus and its cursor.
+    - `open-form.tsx` draws the one open form, from a table with the form of each kind. A new job has one of its own
+      in it, because it is made with its first role. An item and an add button hold only the place of the form
+      (`FormPlace` of `form-place.tsx`). So the form of a new item can become the form of the item it stored, and
+      keeps its fields, its focus and its cursor.
     - `item-form.tsx` is the frame of every form and `use-item-save.ts` its save, for any kind of item. The form keeps
       the values and the version it was opened with, and closes only when the change is stored and the library was read
       again. No refusal and no failure takes a typed text away. `use-item-send.ts` finds out what a refusal means, and
@@ -106,13 +109,21 @@ imports only that file.
         show a failed request.
       - Every other refusal and every failure shows its text, and "Save" is the retry. After a save that got no answer
         the library is read again behind the form, because the change may be stored all the same.
-    - A new kind of form gives `useItemSave` its fields and their elements, how to find its item in a library
-      (`find`), the values of a stored item (`valuesOf`), whether the typed values are still those (`isSame`), the
-      members of its request (`requestOf`), the stored item as text (`savedText`), its check, its error texts, its two
-      calls (`add` and `edit`) and the place that gets focus after the save. A field that holds something apart from the
+    - `kind-form.tsx` is the one form of every kind of item, a new one or a stored one, with `item-form.tsx` and
+      `use-item-save.ts` in it. What differs comes from the kind, as an `ItemKind` (`item-kind.ts`), which knows
+      neither the page nor how the form stands. The profile and a new job do not fit it and call `useItemSave`
+      themselves. An `ItemKind` holds:
+      - its entry in the table of the kinds (`place`), where the form finds its item;
+      - the fields in their order, the two titles, whether the name of an item is a heading with a list under it
+        (`isHeaded`), which takes focus after a new item, and whether the form is wide (`isWide`);
+      - the values of a stored item (`valuesOf`), whether the typed values are still those (`isSame`), the members of
+        its request (`requestOf`), its check, and the stored item as text (`savedText`);
+      - three hooks: the error texts (`useErrorText`), the fields (`useFields`) and the two requests (`useCalls`). An
+        add is given the id of what the new item belongs to: an item, or the library.
+    - `useFields` gives the elements of the fields and draws their group. A field that holds something apart from the
       values, as the field of a formatted text holds a typed link, hands it over in `settle`. A first field that is not
-      an input gives `enter`, which puts focus into it when the form opens. The form itself asks no session and no
-      library.
+      an input gives `enter`, which puts focus into it when the form opens. The form itself asks
+      no session and no library.
     - `answer-in-sight.ts` brings the answer to a request into the window, in a form, in a question and under a moved
       item, and what has focus with it when both fit. The answer to a move does not scroll the page while a form or a
       question is open.
@@ -126,10 +137,10 @@ imports only that file.
       after the next drawing and scrolls that place into the window. `announcement-region.tsx` is the one hidden text
       after the title that says how a change ended; the next press of a button empties it.
     - `profile-part.tsx` is the profile, its text and its form. `contacts-part.tsx` is the list of the contacts and
-      `contact-item.tsx` one contact, its text and its form. `contact-kinds.ts` says how each kind of contact looks:
-      a value is a link only for a kind whose value is one and when `isSafeWebLink` allows the address, and everything
-      else is plain text. A kind the app does not know shows as "Other". `item-card.module.css` is the card of an item
-      or of a list.
+      `contact-item.tsx` one contact; its text and its form are in `contact-form.tsx`. `contact-kinds.ts` says how
+      each kind of contact looks: a value is a link only for a kind whose value is one and when `isSafeWebLink`
+      allows the address, and everything else is plain text. A kind the app does not know shows as "Other".
+      `item-card.module.css` is the card of an item or of a list.
     - `work-part.tsx` is the work experience: one card for each job, and "Add a job" after the last one. A card
       (`job-card.tsx`) is a group named by the company. It holds the company and the description, then each role with a
       line above it, and "Add a role" last. A role (`role-item.tsx`) is a group named by its title. It holds the title,
@@ -146,7 +157,7 @@ imports only that file.
       - One item, such as `contact-item.tsx` or `bullet-item.tsx`: `ItemView` (`item-view.tsx`) with its text and its
         question, which holds the place of its form too. An item with a list of its own under it, as a job and a role
         have, uses `HeadedItem` (`headed-item.tsx`) in its place, which makes the name a heading that can take focus.
-      - Its form, such as `role-form.tsx`: `ItemForm` with the group of its fields, and `useItemSave`.
+      - Its form, such as `role-form.tsx`: its `ItemKind`, drawn by `KindForm`.
       - Its list, such as `bullets-list.tsx`: `useItemOrder`, and `AddItem` (`add-item.tsx`) after the last item, which
         is the add button or the place of the form of a new item. An add button inside a card also names the item it
         adds to (`ownerName`), as in "Add a bullet Senior engineer", because a page has one for each role. `ItemHeading`
@@ -534,14 +545,15 @@ otherwise.
 1. **The api module.** Write the four hooks in `library-calls.ts` and export them from `index.ts`: `libraryCall` for
    the add, the edit and the delete, and `sentCall` for the order. Give `library-mock-scenarios.ts` the four calls and
    an item of the kind, and list the new mocks in `generated-mocks.test.ts`.
-2. **The place on the page.** Add the kind to `LibraryItemKind` in `use-library-focus.ts` and to `rowsOf` in
-   `library-rows.ts`. A kind under another item also goes into `parentKinds` there.
+2. **The place on the page.** Add the kind to `LibraryItemKind` in `use-library-focus.ts`. The type check then asks for
+   its line in the table of the kinds (`library-kinds.ts`) and for its line in the table of forms (`open-form.tsx`). Add
+   it to the kinds that `library-rows.test.ts` walks.
 3. **The values.** Write the fields, the values of the form and the request in `item-values.ts`, and the check in
    `library-field-checks.ts`. A new bound in `library-limits.ts` is a copy of the one of the backend. Name the text of
    each field error in `library-texts.ts`, and add the texts to the namespace `library` in every language.
-4. **The parts.** Write the group of fields, the form, the item with its question and the list from the shared parts
-   that [the structure](#structure) describes. Name the form in `open-form.tsx`. Put the list into `library-screen.tsx`,
-   or into the item it belongs to.
+4. **The parts.** Write the group of fields, and in `<kind>-form.tsx` the `ItemKind` and the component that hands it to
+   `KindForm`. Write the item with its question and the list from the shared parts that [the structure](#structure)
+   describes. Put the list into `library-screen.tsx`, or into the item it belongs to.
 5. **The tests.** Call `formCases` once for each form, and write a browser test that adds, edits, moves and deletes an
    item and reads it after a reload.
 
