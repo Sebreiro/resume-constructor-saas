@@ -458,7 +458,7 @@ languages, projects, certifications and a custom section.
   4. User adds a custom section with a title of their own and items in it.
   5. User reorders the items of every section, and every change is private to the user and recorded, as in the
      library core.
-**Plans**: 22/23 plans executed
+**Plans**: 23/23 plans executed
 
 Plans:
 **Wave 1**
@@ -506,7 +506,7 @@ Plans:
 - [x] 05-21-PLAN.md — The proofs of the phase in the browser on the real backend (wave 11)
 
 **Wave 12** *(blocked on Wave 11 completion)*
-- [ ] 05-22-PLAN.md — Record 0010, and every document read against the code (wave 12)
+- [x] 05-22-PLAN.md — Record 0010, and every document read against the code (wave 12)
 
 **UI hint**: yes
 
@@ -1098,7 +1098,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | 2. Accounts | 35/35 | Complete    | 2026-12-31 |
 | 3. Google sign-in | 25/25 | Complete    | 2027-01-01 |
 | 4. Library core | 24/24 | Complete    | 2027-01-02 |
-| 5. Library sections | 22/23 | In Progress | - |
+| 5. Library sections | 23/23 | In Progress | - |
 | 6. Resume selection | 0/TBD | Not started | - |
 | 7. PDF and live preview | 0/TBD | Not started | - |
 | 8. Rewording | 0/TBD | Not started | - |
