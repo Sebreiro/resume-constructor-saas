@@ -17,8 +17,10 @@ using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.DAL.ChangeLog;
 using ResumeConstructor.Core.DAL.Library;
 using ResumeConstructor.Core.DAL.Persistence;
+using ResumeConstructor.Core.DAL.Resumes;
 using ResumeConstructor.Core.Domain.Library;
 using ResumeConstructor.Core.Domain.Ownership;
+using ResumeConstructor.Core.Domain.Resumes;
 using ResumeConstructor.Core.Domain.Text;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
@@ -29,7 +31,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Persistence;
 /// <summary>
 /// Proofs of the committed migration chain: every migration runs down to the empty database and up again, a library
 /// that was stored before the newest kinds keeps every row, one that holds the newest kinds stays in use after the way
-/// down and after the way up, and the model of the context holds no change that a migration is missing for.
+/// down and after the way up, one that was stored before the resumes keeps every row and every table, a way down over
+/// the resumes takes them and leaves the library with the whole log, and the model of the context holds no change that
+/// a migration is missing for.
 /// </summary>
 public sealed class MigrationChainTests
 {
@@ -112,8 +116,8 @@ public sealed class MigrationChainTests
         IReadOnlyDictionary<string, string> schema = await ReadSchemaAsync(factory: factory);
         rows.Count.ShouldBe(expected: 24);
 
-        await migrator.MigrateAsync(cancellationToken: Token);
-        await ShouldHoldAsync(factory: factory, accountId: accountId, rows: rows);
+        await migrator.MigrateAsync(targetMigration: Sections, cancellationToken: Token);
+        await ShouldHoldAtTheSectionsAsync(factory: factory, accountId: accountId, rows: rows);
         ShouldOnlyHaveNewColumns(schema: await ReadSchemaAsync(factory: factory), before: schema);
 
         await migrator.MigrateAsync(targetMigration: BeforeTheSections, cancellationToken: Token);
@@ -122,8 +126,8 @@ public sealed class MigrationChainTests
                 expected: LinesOf(schema: schema),
                 ignoreOrder: true);
 
-        await migrator.MigrateAsync(cancellationToken: Token);
-        await ShouldHoldAsync(factory: factory, accountId: accountId, rows: rows);
+        await migrator.MigrateAsync(targetMigration: Sections, cancellationToken: Token);
+        await ShouldHoldAtTheSectionsAsync(factory: factory, accountId: accountId, rows: rows);
         ShouldOnlyHaveNewColumns(schema: await ReadSchemaAsync(factory: factory), before: schema);
         (await AddASkillAsync(factory: factory, accountId: accountId)).Outcome.ShouldBe(
                 expected: LibraryChangeOutcome.Done);
@@ -172,7 +176,74 @@ public sealed class MigrationChainTests
                 expected: LibraryChangeOutcome.Done);
     }
 
+    /// <summary>
+    /// A library with every kind of item, its changes and deleted items, stored before the migration <c>Resumes</c>,
+    /// goes through it, back and through it again, and keeps every row with every value: the ids, positions, versions
+    /// and texts, the counter, the changes and their entries. The migration adds its four tables, which are empty,
+    /// with three indexes, and the statement of no older table or index changes. The way back takes exactly these away.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Migrate_LibraryStoredBeforeTheResumes_KeepsEveryRowAndTable()
+    {
+        await using var factory = new ResumeApiFactory();
+        Guid accountId = await TestAccounts.AddStoredAsync(factory: factory, email: "ada.lovelace@example.test");
+        await using ResumeDbContext context = await OpenAsync(factory: factory, accountId: accountId);
+        IMigrator migrator = context.GetService<IMigrator>();
+        await migrator.MigrateAsync(targetMigration: Sections, cancellationToken: Token);
+        await StoreEveryKindAsync(factory: factory, accountId: accountId);
+        IReadOnlyList<string> rows = await ReadLibraryAndLogAsync(factory: factory, accountId: accountId);
+        IReadOnlyDictionary<string, string> schema = await ReadSchemaAsync(factory: factory);
+
+        await migrator.MigrateAsync(targetMigration: Resumes, cancellationToken: Token);
+        (await ReadLibraryAndLogAsync(factory: factory, accountId: accountId)).ShouldBe(expected: rows);
+        (await CountResumeRowsAsync(factory: factory, accountId: accountId)).ShouldBe(expected: [0, 0, 0, 0]);
+        ShouldOnlyHaveTheResumes(schema: await ReadSchemaAsync(factory: factory), before: schema);
+
+        await migrator.MigrateAsync(targetMigration: Sections, cancellationToken: Token);
+        (await ReadLibraryAndLogAsync(factory: factory, accountId: accountId)).ShouldBe(expected: rows);
+        (await ReadSchemaAsync(factory: factory)).ShouldBe(expected: schema, ignoreOrder: true);
+
+        await migrator.MigrateAsync(targetMigration: Resumes, cancellationToken: Token);
+        (await ReadLibraryAndLogAsync(factory: factory, accountId: accountId)).ShouldBe(expected: rows);
+        ShouldOnlyHaveTheResumes(schema: await ReadSchemaAsync(factory: factory), before: schema);
+    }
+
+    /// <summary>
+    /// An account with a resume goes down to the migration before <c>Resumes</c> and up again. The resume is gone with
+    /// its rows and its counter. The library is the same, and so is the whole log: the change of the resume, which is
+    /// in the scope 2, is still there with its entries, because the log has no key to a resume.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Migrate_DownAndUpWithAResume_LosesTheResumeAndKeepsItsChanges()
+    {
+        await using var factory = new ResumeApiFactory();
+        Guid accountId = await TestAccounts.AddStoredAsync(factory: factory, email: "ada.lovelace@example.test");
+        LibraryFiller.Filled library = await LibraryFiller.FillAsync(factory: factory, accountId: accountId);
+        ResumeFiller.Filled filled = await ResumeFiller.FillAsync(factory: factory, library: library);
+        IReadOnlyList<string> rows = await ReadLibraryAndLogAsync(factory: factory, accountId: accountId);
+        int[] resumeRows = await CountResumeRowsAsync(factory: factory, accountId: accountId);
+        await using ResumeDbContext context = await OpenAsync(factory: factory, accountId: accountId);
+        IMigrator migrator = context.GetService<IMigrator>();
+
+        await migrator.MigrateAsync(targetMigration: Sections, cancellationToken: Token);
+        (await ReadLibraryAndLogAsync(factory: factory, accountId: accountId)).ShouldBe(expected: rows);
+        await migrator.MigrateAsync(targetMigration: Resumes, cancellationToken: Token);
+
+        resumeRows.ShouldBe(expected: [1, ResumeFiller.ItemRows, ResumeFiller.SectionRows, 1]);
+        (await CountResumeRowsAsync(factory: factory, accountId: accountId)).ShouldBe(expected: [0, 0, 0, 0]);
+        (await ReadLibraryAndLogAsync(factory: factory, accountId: accountId)).ShouldBe(expected: rows);
+        ChangeSet change = await context.Set<ChangeSet>()
+                .Include(navigationPropertyPath: set => set.Entries)
+                .SingleAsync(predicate: set => set.Scope == ChangeScope.Resume, cancellationToken: Token);
+        change.ScopeId.ShouldBe(expected: filled.ResumeId);
+        change.Entries.Count.ShouldBe(expected: 1 + ResumeFiller.ItemRows + ResumeFiller.SectionRows);
+    }
+
     private const string BeforeTheSections = "20270101110349_Library";
+    private const string Sections = "20270102010609_LibrarySections";
+    private const string Resumes = "20270102110435_Resumes";
     private const string ItemTable = "library_item";
 
     /// <summary>The table into which the way down copies every row, so the log shows that it ran.</summary>
@@ -188,6 +259,18 @@ public sealed class MigrationChainTests
         "Rewrote it",
         "https://example.test/it",
         "Lathe",
+    ];
+
+    /// <summary>The tables and the indexes that the migration <c>Resumes</c> makes.</summary>
+    private static readonly string[] _madeForTheResumes =
+    [
+        "resume",
+        "resume_item",
+        "resume_section",
+        "resume_revision",
+        "ix_resume_item_account_id_item_id",
+        "ix_resume_item_account_id_resume_id_item_id",
+        "ix_resume_section_account_id_resume_id_section",
     ];
 
     private static readonly DateTimeOffset _changedAt = new(
@@ -357,6 +440,38 @@ public sealed class MigrationChainTests
         ];
     }
 
+    /// <summary>
+    /// Reads every row of the library of an account with the whole log. It asks for no table of a resume, so it reads
+    /// the same before and after the migration <c>Resumes</c>.
+    /// </summary>
+    private static async Task<IReadOnlyList<string>> ReadLibraryAndLogAsync(ResumeApiFactory factory, Guid accountId)
+    {
+        await using ResumeDbContext context = await OpenAsync(factory: factory, accountId: accountId);
+        return
+        [
+            .. await LinesOfAsync<LibraryCounter>(context: context),
+            .. await LinesOfAsync<Profile>(context: context),
+            .. await ReadItemsAndLogAsync(
+                    contexts: factory.Services.GetRequiredService<OwnedContexts>(),
+                    accountId: accountId),
+        ];
+    }
+
+    /// <summary>Counts the resumes of an account, also the deleted ones, their rows and their counters.</summary>
+    private static async Task<int[]> CountResumeRowsAsync(ResumeApiFactory factory, Guid accountId)
+    {
+        await using ResumeDbContext context = await OpenAsync(factory: factory, accountId: accountId);
+        return
+        [
+            await context.Set<Resume>()
+                    .IgnoreQueryFilters(filterKeys: [LibraryItemMapping.DeletedFilterName])
+                    .CountAsync(cancellationToken: Token),
+            await context.Set<ResumeItem>().CountAsync(cancellationToken: Token),
+            await context.Set<ResumeSection>().CountAsync(cancellationToken: Token),
+            await context.Set<ResumeRevision>().CountAsync(cancellationToken: Token),
+        ];
+    }
+
     private static bool IsItemOrLog(string line)
     {
         return line.StartsWith(value: $"{ItemTable}:", comparisonType: StringComparison.Ordinal)
@@ -427,6 +542,18 @@ public sealed class MigrationChainTests
                 ignoreOrder: true);
     }
 
+    private static void ShouldOnlyHaveTheResumes(
+            IReadOnlyDictionary<string, string> schema,
+            IReadOnlyDictionary<string, string> before)
+    {
+        schema.Keys.Except(second: before.Keys, comparer: StringComparer.Ordinal).ShouldBe(
+                expected: _madeForTheResumes,
+                ignoreOrder: true);
+        schema.Where(predicate: entry => before.ContainsKey(key: entry.Key)).ShouldBe(
+                expected: before,
+                ignoreOrder: true);
+    }
+
     private static bool IsItemTable(KeyValuePair<string, string> entry)
     {
         return string.Equals(a: entry.Key, b: ItemTable, comparisonType: StringComparison.Ordinal);
@@ -436,6 +563,20 @@ public sealed class MigrationChainTests
     {
         (await ReadTheFirstKindsAsync(factory: factory, accountId: accountId)).ShouldBe(expected: rows);
         (await StoredLibraryRows.ReadAsync(factory: factory, accountId: accountId)).ShouldBe(
+                expected: rows,
+                ignoreOrder: true);
+    }
+
+    /// <summary>
+    /// The same proof for a database at the migration <c>LibrarySections</c>, which has no table of a resume yet.
+    /// </summary>
+    private static async Task ShouldHoldAtTheSectionsAsync(
+            ResumeApiFactory factory,
+            Guid accountId,
+            IReadOnlyList<string> rows)
+    {
+        (await ReadTheFirstKindsAsync(factory: factory, accountId: accountId)).ShouldBe(expected: rows);
+        (await ReadLibraryAndLogAsync(factory: factory, accountId: accountId)).ShouldBe(
                 expected: rows,
                 ignoreOrder: true);
     }
