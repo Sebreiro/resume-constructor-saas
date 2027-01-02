@@ -233,4 +233,34 @@ public static class ApiRoutes
 
     /// <summary>The route of the endpoints that edit and delete one custom item.</summary>
     public const string LibraryCustomItem = "/api/library/custom-items/{customItemId:guid}";
+
+    /// <summary>
+    /// The route of the endpoints that list the resumes of the signed-in account and make a new one, which takes a
+    /// <see cref="Abstractions.Resumes.CreateResumeRequestDto"/>.
+    /// </summary>
+    public const string Resumes = "/api/resumes";
+
+    /// <summary>
+    /// The route of the endpoints that answer, rename and delete one resume. The rename takes a
+    /// <see cref="Abstractions.Resumes.RenameResumeRequestDto"/>, and the deletion the version as a query value.
+    /// </summary>
+    public const string Resume = "/api/resumes/{resumeId:guid}";
+
+    /// <summary>
+    /// The route of the endpoint that lets a resume show items of the library or leave them out. It takes a
+    /// <see cref="Abstractions.Resumes.ShowItemsRequestDto"/>.
+    /// </summary>
+    public const string ResumeItemsShown = "/api/resumes/{resumeId:guid}/items/shown";
+
+    /// <summary>
+    /// The route of the endpoint that gives one list of the library an order of its own in a resume. It takes an
+    /// <see cref="Abstractions.Resumes.OrderResumeItemsRequestDto"/>.
+    /// </summary>
+    public const string ResumeItemsOrder = "/api/resumes/{resumeId:guid}/items/order";
+
+    /// <summary>
+    /// The route of the endpoint that puts the sections of a resume, the fixed and the custom ones, into another
+    /// order. It takes an <see cref="Abstractions.Resumes.OrderSectionsRequestDto"/>.
+    /// </summary>
+    public const string ResumeSectionsOrder = "/api/resumes/{resumeId:guid}/sections/order";
 }
