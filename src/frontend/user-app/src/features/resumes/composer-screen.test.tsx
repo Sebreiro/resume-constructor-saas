@@ -1,5 +1,5 @@
-import { expect, test } from "vitest";
 import { page } from "vitest/browser";
+import { expect, test } from "vitest";
 import {
   applyAccountMock,
   applyLibraryMock,
@@ -193,31 +193,31 @@ const expectFrame = async (): Promise<void> => {
 test.for([
   {
     part: "session",
-    fail: () => applyAccountMock({ session: "failed" }),
-    mend: () => applyAccountMock({ session: "signed-in" }),
+    breakPart: () => applyAccountMock({ session: "failed" }),
+    mendPart: () => applyAccountMock({ session: "signed-in" }),
     asks: { library: 1, resume: 1 },
   },
   {
     part: "library",
-    fail: () => applyLibraryMock({ library: "failed" }),
-    mend: () => applyLibraryMock({ library: resumeLibrary }),
+    breakPart: () => applyLibraryMock({ library: "failed" }),
+    mendPart: () => applyLibraryMock({ library: resumeLibrary }),
     asks: { library: 1, resume: 0 },
   },
   {
     part: "resume",
-    fail: () => applyResumesMock({ calls: { getResume: "failed" } }),
-    mend: () => applyResumesMock({ calls: { getResume: "ok" } }),
+    breakPart: () => applyResumesMock({ calls: { getResume: "failed" } }),
+    mendPart: () => applyResumesMock({ calls: { getResume: "ok" } }),
     asks: { library: 0, resume: 1 },
   },
-])("when the $part cannot be read, Try again asks only what failed", async ({ fail, mend, asks }) => {
+])("when the $part cannot be read, Try again asks only what failed", async ({ breakPart, mendPart, asks }) => {
   await fillServer();
-  await fail();
+  await breakPart();
   await openComposer();
   await expect.element(alert).toBeVisible();
   await expectFrame();
   expect([choices, content, savedLine].map((part) => part.elements().length)).toEqual([0, 0, 0]);
   const before = readsNow();
-  await mend();
+  await mendPart();
 
   await pressByKey(button("Try again"));
 

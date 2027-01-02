@@ -19,7 +19,8 @@ const signInFromAccountPath = "/sign-in?returnTo=%2Faccount";
 const termsPath = "/terms";
 
 /**
- * The address of a resume that no account has: an address holds an id, and not that there is such a resume.
+ * The address of a resume that no account has. The way back after the sign-in looks at the address alone, so it leads
+ * there all the same, and the page then says that there is no such resume.
  */
 const resumePath = "/resumes/0d5b8a71-3c2e-4f90-b6a4-7e1f2c9d8a03";
 
@@ -35,7 +36,7 @@ const probeCookieName = "resume-constructor.e2e.same-site-probe";
 const english = {
   code: "en",
   accountTitle: "Your account",
-  resumeTitle: "Resume",
+  noResumeTitle: "Resume not found",
   signInTitle: "Sign in",
   termsTitle: "Terms of Service",
   account: "Account",
@@ -259,14 +260,14 @@ test("a visitor who opens the address of a resume is brought back to it after si
 
   await submitSignInForm(page, address, testPassword);
 
-  await expect(titleOf(page)).toHaveText(english.resumeTitle);
+  await expect(titleOf(page)).toHaveText(english.noResumeTitle);
   await expect(page).toHaveURL(resumePath);
   await expectSignedInHeader(page);
 
   await page.reload();
 
   await expectSignedInHeader(page);
-  await expect(titleOf(page)).toHaveText(english.resumeTitle);
+  await expect(titleOf(page)).toHaveText(english.noResumeTitle);
   await expect(page).toHaveURL(resumePath);
 });
 
