@@ -131,8 +131,8 @@ completed: 2027-01-02
 
 | Test | State | Message |
 |------|-------|---------|
-| `SpokenLanguageTests`, 19 cases | No route | `added.IsNoStore should be True but was False` and the wrong status: the address was unknown |
-| The four other classes, 57 cases | No route | The same |
+| `SpokenLanguageTests`, 19 cases | No route | `added.IsNoStore should be True but was False` in the cases that were read one by one: the address was unknown |
+| The four other classes, 57 cases | No route | All 57 failed; their messages were not read one by one |
 | `LibraryOrderTests.EveryOrderRoute_…` | Entry without a route, then route without an entry | "Every list whose order a user can change has one entry in LibraryLists.", with the address |
 | `WrongUserTests.EveryRouteWithASession_…` | Route without a row | "Each route named here needs a session and has no row.", with the four, later sixteen routes |
 | `WrongUserTests.EveryIdOfEveryRoute_…`, 5 cases | Row without a deletion | "Each name here is an item that a row of RouteSamples names. Add the address …" |
@@ -190,8 +190,7 @@ None that is open.
 - `LibraryBodies.Add(libraryId, values)` and `Edit(version, values)` take the values of a kind. Add one method per new
   kind. A child's add sends its values alone.
 - `SectionProofs` works for a root list as it is. For a child list its add sends `libraryId` too, which the JSON contract
-  ignores or refuses: check it, and let the helper use `NewItemOf` or a flag of the entry when it refuses. It expects two
-  stored items in the list, which the filler has for skills and custom items.
+  skips as a member it does not know (`UnmappedMemberHandling` in `JsonContract`). It expects two stored items in the list, which the filler has for skills and custom items.
 - A skill group and a custom section also answer `skills` and `items`, an empty list for a new one and the stored ones
   for the first. `ShouldKeepAsync` compares all members, so it needs to know that member.
 - `LibrarySecretLogTests.StepsOfAList` makes the add and the edit of a root list: the first values are stored, the
