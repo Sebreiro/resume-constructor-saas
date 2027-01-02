@@ -257,7 +257,8 @@ imports only that file.
       the card of another item. The list in it stays while the form of the item is open.
     - `item-view.tsx` is one stored item in any of these looks: its text with its actions, and the places of its
       question, of its form and of the text of a move. `headed-item.tsx` adds the heading, which can take focus.
-      `item-heading.tsx` is that heading and the one of a list.
+      `item-heading.tsx` is that heading and the one of a list. The heading of a section, which has level 2, is larger
+      than every name inside it.
     - Three parts act on a stored item. `ItemSection` gives each of them what it needs, and none of them names a kind:
       - The action row (`ItemActions`) gets the kind and the id of the item and the id of the element with its name,
         which each button adds to its own text. It has "Edit", and the other buttons only when the item has them:

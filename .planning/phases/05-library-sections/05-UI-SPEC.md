@@ -150,16 +150,19 @@ line of text and its padding, calculated), which is above the least target of 24
 
 ## Typography
 
-Three sizes and two weights, unchanged since Phase 1. No new size and no new weight.
+Four sizes and two weights. The size of 20 px is new, for the headings of the sections alone. It was added after the
+review of the screens (`05-UI-REVIEW.md`): with nine sections and up to three levels of names, a heading of 15 px could
+not be told from the names under it. The other three sizes and the weights are unchanged since Phase 1.
 
 | Role | Size | Weight | Line Height | Color | Used for in this phase | Source |
 |------|------|--------|-------------|-------|------------------------|--------|
 | Display | 32px | 700 | 1.25 | `--bright` | The page title | P1 |
-| Heading | 15px | 700 | 1.55 | `--bright` | The heading of each section (`h2`); the name of a skill group, of an own section and of an item of a flat section (`h3`); the title of an item of an own section (`h4`); the title line of a form and a group line in it (each a `p`, no heading) | P4 |
+| Section heading | 20px | 700 | 1.4 (28px) | `--bright` | The heading of each of the nine sections (`h2`) | Review |
+| Heading | 15px | 700 | 1.55 | `--bright` | "Contacts" (`h3`); the name of a skill group, of an own section and of an item of a flat section (`h3`); the title of an item of an own section (`h4`); the title line of a form and a group line in it (each a `p`, no heading) | P4 |
 | Body | 15px | 400 | 1.55 | `--text` | Organisations, dates, levels, links, formatted texts, a skill, empty texts. A section link, in `--blue` | P4 |
 | Label | 13px | 400 | 1.55 | `--muted` | Field labels, hint lines, the label of a summary, the location of an education entry. An error line: `--red` | P4 |
 
-Sizes: 13, 15, 32. Weights: 400, 700. Underline keeps its one meaning, a link.
+Sizes: 13, 15, 20, 32. Weights: 400, 700. Underline keeps its one meaning, a link.
 
 ---
 
@@ -247,7 +250,7 @@ Your own sections                                                        h2   NE
 |------|----------|--------|
 | Order | Title, sentence, section links, then: Profile (with Contacts), Summaries, Work experience, Education, Skills, Languages, Projects, Certifications, Your own sections | CONTEXT |
 | Fixed | The order is the same for every user and every state. A section with items never moves up, and an empty one never moves down or leaves: the user finds a section where it was the last time | CONTEXT, default |
-| An empty section | Its heading, 16 px under it its empty text, 16 px under that its add button. No card. So it takes about 120 px, and the sections that have items stand out by their cards | CONTEXT, P4 |
+| An empty section | Its heading, 16 px under it its empty text, 16 px under that its add button. No card. So it takes about 123 px (28 px of them the heading), and the sections that have items stand out by their cards | CONTEXT, P4 |
 | Nearly everything is empty | Nothing else changes: no start text, no numbered steps, no "not filled yet" mark at a section link, no count. The empty texts say what belongs where, and every add button has the same rank, because no section has to be filled | default |
 | One item in a section | The card with one item and no move buttons (P4) | P4 |
 | The title, the page sentence and the texts of the profile | Unchanged | P4 |
@@ -582,6 +585,7 @@ at 320 px, in both languages, with no sideways scroll:
 | After "Try again" went well focus goes to the page title | To the heading of the section, when the address names one and the library was not shown yet in this visit. Else the title, as before | The same |
 | "Library" in the header does nothing on its own page, and is held while a form is changed | It goes to the top and puts focus on the title; it is not held | With nine sections a way to the top is needed, and nothing is lost |
 | "Where focus goes": after a save or a delete focus always goes to its place | Only when focus is still in the form or the question, or was lost with it. A user who went to another place of the page meanwhile stays there: a section link, "Library" in the header, a typed section, or a button, also one that waits for the save | Only now can a user go elsewhere while a request runs without leaving the page |
+| The heading of a section ("Profile", "Work experience") has 15 px / 700 and a line of 23 px | 20 px / 700 and a line of 28 px. "Contacts", a company and a role title keep 15 px | Review: among nine sections the eye has to find where one starts |
 | A page has one navigation landmark | `/library` has two, the second with a name | CONTEXT |
 | A form with a formatted text is 560 px wide and holds nothing else | It is 560 px wide, its other fields 400 px | New forms have both |
 | A field that may stay empty says "(optional)" in its label | For dates the line of the group says it once | The word in every label would not fit the year field of 96 px |
@@ -898,4 +902,5 @@ This phase adds no package. The editor of Phase 4 is used as it is.
 - [x] Dimension 6 Registry Safety: PASS
 - [x] Dimension 7 Inventory Provenance: PASS
 
-**Approval:** approved 2027-01-01, after one round of corrections
+**Approval:** approved 2027-01-01, after one round of corrections. Changed 2027-01-02 after the review of the screens: the
+size of a section heading, see "Typography"

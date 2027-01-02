@@ -137,6 +137,17 @@ test("stands on the spacing of the page: 8, 16, 32, 24 and 48 pixels", async () 
   expect(gaps.map(Math.round)).toEqual([8, 16, 32, 16, 16, 24, 16, 48]);
 });
 
+test("the heading of a section is larger than every name inside the sections", async () => {
+  const { headingsNow, screen } = await renderLibrary({ ...mockFilledLibrary, ...sectionLists });
+  await expect.poll(headingsNow).toEqual(sectionHeadings.en);
+  const looks = [...screen.container.querySelectorAll("section :is(h2, h3, h4)")].map((element) => {
+    const { fontSize, fontWeight, lineHeight } = getComputedStyle(element);
+    return [element.tagName, fontSize, fontWeight, lineHeight].join(" ");
+  });
+
+  expect([...new Set(looks)].toSorted()).toEqual(["H2 20px 700 28px", "H3 15px 700 23.25px", "H4 15px 700 23.25px"]);
+});
+
 test("each heading can take focus, is as wide as its text and is no stop of the Tab key", async () => {
   const { headingsNow, screen } = await renderLibrary();
   await expect.poll(headingsNow).toEqual(sectionHeadings.en);
