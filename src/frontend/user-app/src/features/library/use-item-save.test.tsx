@@ -25,13 +25,13 @@ import type {
   RoleResponseDto,
 } from "@/api";
 import { setLanguage } from "@/shared/i18n";
+import { AnnouncementRegion, LoadBlock, useAnnouncement } from "@/shared/page-parts";
 import { expectRequestProblem, pressByKey, requestKindCases, waitForArrival } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
-import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
 import { ItemForm, PageButton } from "./item-form";
 import { changedSinceText, itemFormCases, renderTypedForm } from "./item-form-cases";
 import type { ItemFormKind } from "./item-form-cases";
-import { LibraryLoad } from "./library-load";
+import { isAnyButton } from "./library-screen";
 import { renderWithLibrary } from "./library-test-page";
 import { useItemSave } from "./use-item-save";
 import type { LibraryOpenPart, LibraryPage } from "./library-page";
@@ -261,7 +261,7 @@ const TestParts = ({ library }: { readonly library: LibraryResponseDto }) => {
 
   return (
     <>
-      <AnnouncementRegion announceRef={announceRef} />
+      <AnnouncementRegion announceRef={announceRef} emptiesOn={isAnyButton} />
       <h2 {...headingOf({ kind: "contact" })}>Contacts</h2>
       <ul style={{ overflowWrap: "anywhere" }}>
         {shown.contacts.map(({ id, value }) => (
@@ -288,11 +288,12 @@ const TestPage = () => {
   const { data, error, isFetching, errorUpdateCount } = useQuery(libraryQueryOptions());
 
   return data === undefined || error !== null ? (
-    <LibraryLoad
+    <LoadBlock
       failure={error ?? undefined}
       failedTimes={errorUpdateCount}
       isAsking={isFetching}
       onTryAgain={vi.fn()}
+      loadingText="Loading your library…"
     />
   ) : (
     <TestParts key={data.libraryId} library={data} />
