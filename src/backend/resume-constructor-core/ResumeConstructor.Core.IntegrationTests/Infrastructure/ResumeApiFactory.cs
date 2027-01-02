@@ -3,6 +3,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Net.Http;
 using System.Threading;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -38,7 +39,8 @@ namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 /// the host itself and never leaves the process: in Development it finds the stand-in, and elsewhere an unknown
 /// path. One method hands that handler over, and it is the one exemption of the ban on the test server. A host
 /// starts only when the factory listens for the outcome (<see cref="HeldHost"/>), so a test of a refused start
-/// gets the error of the host at every speed of the machine. A disposed host leaves the memory.
+/// gets the error of the host at every speed of the machine. A host builds its routes once, and a disposed host leaves
+/// the memory: a test run makes more than a thousand hosts, so each of the two decides how long it takes.
 /// </summary>
 internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
 {
@@ -86,6 +88,7 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
                 value: _databasePath ?? Path.Combine(path1: _databaseFolder, path2: $"{Guid.NewGuid():N}.db"));
         UseTestSettings(builder: builder);
         builder.ConfigureTestServices(servicesConfiguration: KeepTheIdentityAdapterInProcess);
+        builder.ConfigureTestServices(servicesConfiguration: BuildTheRoutesOnce);
         LeaveNothingBehind(builder: builder);
         if (_testServices is not null)
         {
@@ -188,6 +191,11 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
         services.AddHttpClient(name: GoogleRegistration.HttpClientName)
                 .ConfigurePrimaryHttpMessageHandler(configureHandler: InProcessHandler)
                 .SetHandlerLifetime(handlerLifetime: Timeout.InfiniteTimeSpan);
+    }
+
+    private static void BuildTheRoutesOnce(IServiceCollection services)
+    {
+        services.AddSingleton<IAuthorizationPolicyProvider, PoliciesWithoutCache>();
     }
 
     /// <summary>
