@@ -62,6 +62,27 @@ public sealed class ServiceStatusEndpointTests
     }
 
     /// <summary>
+    /// A database that holds a migration the build does not know was changed by a later build. The reader says that it
+    /// is not ready, although no migration of the build is missing, and the route answers 200 with a body that is
+    /// exactly the readiness code <c>NotReady</c>.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetServiceStatus_MigrationOfALaterBuild_Returns200NotReady()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = factory.CreateClient();
+        await LaterMigration.AddAsync(factory: factory);
+
+        bool isReady = await factory.Services.GetRequiredService<IDatabaseStatusReader>()
+                .IsReadyAsync(cancellationToken: TestContext.Current.CancellationToken);
+        StatusResult result = await GetStatusAsync(client: client);
+
+        isReady.ShouldBeFalse();
+        ShouldBeTheBody(result: result, expectedBody: NotReadyBody);
+    }
+
+    /// <summary>
     /// A host whose database file was removed after its start answers 200 with <c>NotReady</c>, and the question
     /// does not make the file again.
     /// </summary>
@@ -138,6 +159,20 @@ public sealed class ServiceStatusEndpointTests
                 breakTheDatabase: MigrateDownAsync,
                 eventId: MigrationMissingEventId,
                 text: "The database lacks a migration, so it is not ready");
+    }
+
+    /// <summary>
+    /// One question to a database that holds a migration the build does not know writes exactly one entry of the
+    /// reader, at error level, with the event id 2006 and the name of the migration.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetServiceStatus_MigrationOfALaterBuild_WritesTheReasonToTheLog()
+    {
+        await ShouldWriteTheReasonAsync(
+                breakTheDatabase: LaterMigration.AddAsync,
+                eventId: MigrationUnknownEventId,
+                text: $"The database holds the migration {LaterMigration.Name}, which this build does not know");
     }
 
     /// <summary>A database that is ready writes no entry of the reader.</summary>
@@ -221,6 +256,7 @@ public sealed class ServiceStatusEndpointTests
     private const int DatabaseUnreadableEventId = 2002;
     private const int DatabaseUnopenedEventId = 2003;
     private const int MigrationMissingEventId = 2004;
+    private const int MigrationUnknownEventId = 2006;
 
     private static ResumeApiFactory CreateFactory(EveryLogEntry logs)
     {
