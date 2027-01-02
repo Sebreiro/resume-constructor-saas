@@ -101,6 +101,10 @@ imports only that file.
     - `use-library-page.ts` builds what every part of the page works with (`library-page.ts`). It holds a library back
       that no longer has the item of the open form, or the job or the role a new item belongs to, until that form is
       closed. A question before a delete holds nothing back: it closes when its item is gone.
+    - An item is drawn again only when something it shows has changed. An item that nothing of the page is at gets
+      the page at rest (`page-at-rest.ts`): the same object at each drawing, which acts on the page of now.
+      `known-parts.ts` keeps the parts of a library that say the same as before, and `waiting-part.tsx` tells the
+      buttons alone that the page waits. `drawn-items.test.tsx` counts the drawings.
     - `library-kinds.ts` is the table of the thirteen kinds of item: what each kind stands under, and where its items
       are in a library. A skill stands under a group (`skillGroup`) and an item of the user's own (`ownItem`) under an
       own section (`ownSection`), as a role stands under a job. Every other new kind has one list on the page.
