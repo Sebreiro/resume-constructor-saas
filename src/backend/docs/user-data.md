@@ -153,7 +153,8 @@ Every route that needs a session gets one row in `RouteSamples` of the integrati
   address has the name of its id, such as `{contactId:guid}`. A route without an id says why in `ReasonWithoutIds`;
 - **its body and its query,** so that the call succeeds for the owner of the library that `LibraryFiller` makes, and
   changes something;
-- **its action,** when it changes the library.
+- **its action,** when it changes what a user wrote or chose. Every address of the API counts as user data until it is
+  on the list of the others in `RouteSamples`, with its reason.
 
 The row proves the isolation, the record and the limit of the route: another user gets the common 404 for each id, and
 so does the owner for an item that was deleted; the owner gets one change set with the action, and an account over its
@@ -164,7 +165,7 @@ A new kind of item gets its names in `RouteSamples` first, and the address under
 deletions in `WrongUserTests`. Its list gets one entry in `LibraryLists`, for which `LibraryOrderTests` prove the
 order and `CreationMomentTests` the moment an item was made. The entry gives the body of a new item (`NewItemOf`) and,
 in `EditOfTheNewItem`, an edit of that item, which has version 1, to other values. A route that asks for no session
-joins the list of public routes in `WrongUserTests` with its reason; a route of the library never does.
+joins the list of public routes in `WrongUserTests` with its reason; a route of user data never does.
 
 ### Loading and saving
 

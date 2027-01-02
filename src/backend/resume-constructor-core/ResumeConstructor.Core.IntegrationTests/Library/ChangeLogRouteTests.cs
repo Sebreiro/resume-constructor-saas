@@ -89,9 +89,8 @@ public sealed class ChangeLogRouteTests
     }
 
     /// <summary>
-    /// Every mapped route under <c>/api/library</c> and <c>/api/resumes</c> that is no read has a row with an action,
-    /// so the walks over the record and over the limit call it. The failure names the routes without one and says what
-    /// to add.
+    /// Every mapped route of user data that is no read has a row with an action, so the walks over the record and over
+    /// the limit call it. The failure names the routes without one and says what to add.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -108,13 +107,14 @@ public sealed class ChangeLogRouteTests
 
     /// <summary>
     /// The check that finds a changing route without an action is proved on a host of the test, which maps one more
-    /// changing route under the address of the library and one under the address of the resumes.
+    /// changing route: under the address of the library, of the resumes, and of a kind of user data that nobody named.
     /// </summary>
     /// <param name="address">The address the route is under.</param>
     /// <returns>A task that completes when the test has run.</returns>
     [Theory]
     [InlineData(ApiRoutes.Library)]
     [InlineData(ApiRoutes.Resumes)]
+    [InlineData("/api/a-later-kind")]
     public async Task Table_ChangingRouteWithoutAnAction_IsFound(string address)
     {
         string forgotten = $"{address}/forgotten-by-the-test";

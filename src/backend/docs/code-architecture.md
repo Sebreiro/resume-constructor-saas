@@ -329,7 +329,7 @@ records the decision.
 - A new route that sends an e-mail or checks a secret, such as a password or the token of a link, takes a limit
   policy: one of the existing ones, or a new class that derives from `ClientAddressLimitPolicy`. A review item.
 - A new route that changes what the user wrote or chose stands in a group with `ContentChangeLimit`.
-  `ChangeLogRouteTests` fail for a changing route of the library without a row in `RouteSamples`, and
+  `ChangeLogRouteTests` fail for a changing route of user data without a row in `RouteSamples`, and
   `ContentChangeLimitTests` for a row without the limit.
 - A request body has at most 24576 bytes (`RequestBodyLimitMiddleware.MaxBodyBytes`). A larger one answers
   `413` as a problem body without a code and reaches no route, whether the request says its length or not. The

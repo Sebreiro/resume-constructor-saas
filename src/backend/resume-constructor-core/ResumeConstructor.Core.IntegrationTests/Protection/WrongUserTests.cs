@@ -103,8 +103,8 @@ public sealed class WrongUserTests
     }
 
     /// <summary>
-    /// Every route of the library and of the resumes asks for a session. The list of public routes cannot make an
-    /// exception for one.
+    /// Every route of user data, such as the library and the resumes, asks for a session. The list of public routes
+    /// cannot make an exception for one.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -298,7 +298,7 @@ public sealed class WrongUserTests
     /// <summary>
     /// The checks that find a forgotten route are proved on a host of the test, which maps one more route with a
     /// session, one more without, and one without under the address of each kind of user data: each check names its
-    /// route.
+    /// route. An address that nobody named counts as user data.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -317,7 +317,7 @@ public sealed class WrongUserTests
                 expected: $"GET {ForgottenPublicRoute}",
                 comparer: StringComparer.Ordinal);
         PublicRoutesOfUserData(routes: routes).ShouldBe(
-                expected: [$"GET {PublicLibraryRoute}", $"GET {PublicResumeRoute}"],
+                expected: [$"GET {ForgottenPublicRoute}", $"GET {PublicLibraryRoute}", $"GET {PublicResumeRoute}"],
                 ignoreOrder: true);
     }
 

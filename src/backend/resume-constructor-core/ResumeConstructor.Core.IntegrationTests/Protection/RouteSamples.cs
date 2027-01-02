@@ -25,8 +25,9 @@ internal static class RouteSamples
 
     /// <summary>What a failed walk says about a changing route of user data without an action.</summary>
     internal const string HowToAddAnAction =
-            "Each route named here changes the library or a resume, and its row in RouteSamples names no action. Add "
-                    + "the ChangeAction of the change set that it writes.";
+            "Each route named here changes user data, and its row in RouteSamples names no action. Add the "
+                    + "ChangeAction of the change set that it writes. When the route holds nothing a user wrote or "
+                    + "chose, its address joins the list of those addresses in RouteSamples, with the reason.";
 
     /// <summary>The name of the id of the library, which is the id of its account.</summary>
     internal const string LibraryId = "libraryId";
@@ -178,15 +179,20 @@ internal static class RouteSamples
         ];
     }
 
-    /// <summary>Tells whether a route reads or changes what a user wrote or chose: the library or a resume.</summary>
+    /// <summary>
+    /// Tells whether a route reads or changes what a user wrote or chose, such as the library or a resume. Every route
+    /// of the API counts as one until its address is on the list of the others, so a new kind of user data is walked
+    /// over without a change here.
+    /// </summary>
     /// <param name="route">A mapped route.</param>
-    /// <returns>Whether it is under one of the addresses of user data.</returns>
+    /// <returns>Whether it is a route of the API and under none of the other addresses.</returns>
     internal static bool IsOfUserData(MappedRoutes.MappedRoute route)
     {
-        return route.IsUnder(address: ApiRoutes.Library) || route.IsUnder(address: ApiRoutes.Resumes);
+        return route.IsUnder(address: ApiAddress)
+                && !_addressesWithoutUserData.Keys.Any(predicate: address => route.IsUnder(address: address));
     }
 
-    /// <summary>Finds the routes that change the library or a resume and have no row with an action.</summary>
+    /// <summary>Finds the routes that change user data and have no row with an action.</summary>
     /// <param name="routes">The mapped routes of a host.</param>
     /// <returns>The names of the routes.</returns>
     internal static IReadOnlyList<string> ChangesWithoutAnAction(IReadOnlyList<MappedRoutes.MappedRoute> routes)
@@ -200,8 +206,17 @@ internal static class RouteSamples
         ];
     }
 
+    private const string ApiAddress = "/api";
+    private const string AccountAddress = "/api/account";
     private const string SeenVersion = "version=1";
     private const string OnlyTheSession = "It works on the account of the session and names nothing else.";
+
+    /// <summary>The addresses of the API that hold nothing a user wrote or chose, each with its reason.</summary>
+    private static readonly Dictionary<string, string> _addressesWithoutUserData = new(comparer: StringComparer.Ordinal)
+    {
+        [ApiRoutes.ServiceStatus] = "It tells whether the service can read its database.",
+        [AccountAddress] = "It is about who signs in and how, which has tests of its own and no change log.",
+    };
 
     private static readonly RouteSample[] _all =
     [
