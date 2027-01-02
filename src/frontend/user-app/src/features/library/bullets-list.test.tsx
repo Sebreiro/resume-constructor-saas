@@ -243,6 +243,7 @@ test.for(["click", "Enter"] as const)(
     await activate("Delete the bullet");
 
     await expect.element(title).toHaveFocus();
+    await expect.poll(() => isInSight(title)).toBe(true);
     await waitForArrival();
     expect(isInSight(title)).toBe(true);
   },

@@ -266,6 +266,7 @@ test("holds a link while the save of a changed form runs, and keeps the progress
   await renderForm("Ada Lovelace", "loading");
   await save.click();
   await expect.element(page.getByText("Saving…", { exact: true })).toBeVisible();
+  await expect.poll(sentLibraryRequests).toHaveLength(1);
 
   await accountLink.click();
   await waitForArrival();

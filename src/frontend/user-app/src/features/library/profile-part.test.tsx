@@ -388,6 +388,7 @@ test("says Saving while it runs, keeps the fields and lets every button wait", a
   await expect.element(cancel).toHaveAttribute("aria-disabled", "true");
   await expect.element(nameField).not.toHaveAttribute("disabled");
   await expect.element(nameField).not.toHaveAttribute("readonly");
+  await expect.poll(sentBodies).toHaveLength(1);
   await cancel.click({ force: true });
   await nameField.click();
   await userEvent.keyboard("{Enter}");

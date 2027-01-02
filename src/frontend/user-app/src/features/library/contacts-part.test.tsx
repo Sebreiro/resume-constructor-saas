@@ -485,6 +485,7 @@ test("two presses in one moment move the item once", async () => {
   moveDown.click();
   moveDown.click();
 
+  await expect.poll(sentBodies).toHaveLength(1);
   await waitForArrival();
   expect(sentBodies()).toEqual([{ ids: [talks.id, testEmail.id, testPhone.id] }]);
 });

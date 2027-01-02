@@ -315,6 +315,7 @@ test("the set-password mock answers field errors for the new password", async ()
 test("a held set-password changes nothing, and the reset answers it and brings the first ways in back", async () => {
   await applyAccountMock({ waysIn: "google-only", calls: { setPassword: "loading" } });
   const held = answerOf(send("setPassword", newPassword));
+  await expect.poll(sentAccountRequests).toHaveLength(1);
 
   const openBefore = await stillOpenAfter(held, 300);
   const waysWhileOpen = await askWaysIn();
@@ -443,6 +444,7 @@ test("the Google sign-up mock answers field errors and a retry time as every cal
 test("a held Google sign-up changes nothing until the reset answers it", async () => {
   await applyAccountMock({ pendingSignUp: "pending", calls: { googleSignUp: "loading" } });
   const held = answerOf(send("googleSignUp", acceptance));
+  await expect.poll(sentAccountRequests).toHaveLength(1);
 
   const openBefore = await stillOpenAfter(held, 300);
   const pendingWhileOpen = await askPending();
@@ -698,6 +700,7 @@ test.for(sentBothWays)(
   async ({ operation, body, accepted }) => {
     await applyAccountMock({ calls: { [operation]: "loading" } });
     const held = answerOf(send(operation, body));
+    await expect.poll(sentAccountRequests).toHaveLength(1);
 
     const openBefore = await stillOpenAfter(held, 300);
     const sentWhileOpen = sentAccountRequests();
@@ -749,6 +752,7 @@ test("a stop of the worker answers a held call, and a mock without a running wor
   const loading: AccountCallAnswer = "loading";
   await applyAccountMock({ calls: { forgotPassword: loading } });
   const held = answerOf(send("forgotPassword", credentials));
+  await expect.poll(sentAccountRequests).toHaveLength(1);
   const openBefore = await stillOpenAfter(held, 300);
 
   await stopMockWorker();

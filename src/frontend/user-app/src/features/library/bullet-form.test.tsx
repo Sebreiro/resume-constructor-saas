@@ -2,7 +2,7 @@ import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyLibraryMock, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
 import { waitForArrival } from "@/shared/testing";
-import { changedSinceText, isInSight, makeTallPage, putAtLowerEdge } from "./item-form-cases";
+import { changedSinceText, isCursorInSight, isInSight, makeTallPage, putAtLowerEdge } from "./item-form-cases";
 import { button, formCases, heading, otherRole, renderBullets, testBullet, withBullets } from "./library-test-page";
 
 const [first, second] = [testBullet(1, "Led a team"), testBullet(2, "Cut the cost")];
@@ -198,14 +198,6 @@ test("puts the cursor at the end of the text", async () => {
 });
 
 /**
- * Tells whether the whole height of the cursor is in the window.
- */
-const isCursorInSight = (): boolean => {
-  const { top, bottom } = document.getSelection()?.getRangeAt(0).getClientRects()[0] ?? new DOMRect(0, -1);
-  return top >= 0 && bottom <= window.innerHeight;
-};
-
-/**
  * The width of the page in a window of 375 pixels. In the app it has 24 pixels on each side.
  */
 const columnPx = 375 - 2 * 24;
@@ -230,6 +222,7 @@ test.for([
   }
 
   await expect.element(area).toHaveFocus();
+  await expect.poll(isCursorInSight).toBe(true);
   await waitForArrival();
   expect(isCursorInSight()).toBe(true);
   await userEvent.keyboard("!");
@@ -274,6 +267,7 @@ test("the form of a new bullet opens with its buttons in the window from an add 
   await addButton.click();
 
   await expect.element(area).toHaveFocus();
+  await expect.poll(() => [area, save].map(isInSight)).toEqual([true, true]);
   await waitForArrival();
   expect([area, save].map(isInSight)).toEqual([true, true]);
 });

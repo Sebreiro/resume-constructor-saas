@@ -512,6 +512,7 @@ test("a running sign-up keeps focus on the button, and Enter on it sends nothing
   const { create, form } = await sendAcceptance("loading");
 
   await expectRunningRequest({ block: form(), button: create });
+  await expect.poll(sentAccountRequests).toHaveLength(1);
   await userEvent.keyboard("{Enter}");
 
   expect(await signUpsAfterWait()).toEqual([acceptance]);

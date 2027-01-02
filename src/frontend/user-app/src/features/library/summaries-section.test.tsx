@@ -4,7 +4,7 @@ import { applyLibraryMock, releaseHeldLibraryRequests, sentLibraryRequests } fro
 import type { SummaryResponseDto } from "@/api";
 import { isolatedName } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
-import { changedSinceText, makeTallPage } from "./item-form-cases";
+import { changedSinceText, isCursorInSight, makeTallPage } from "./item-form-cases";
 import {
   renderLibraryScreen,
   kindCases,
@@ -231,10 +231,9 @@ test.for(["click", "Enter"])(
     }
 
     await expect.element(textField).toHaveFocus();
+    await expect.poll(isCursorInSight).toBe(true);
     await waitForArrival();
-    const cursor = document.getSelection()?.getRangeAt(0).getClientRects()[0];
-    expect(cursor?.top).toBeGreaterThanOrEqual(0);
-    expect(cursor?.bottom).toBeLessThanOrEqual(window.innerHeight);
+    expect(isCursorInSight()).toBe(true);
     await userEvent.keyboard("!");
     expect(textField.element().textContent).toBe(`${text}!`);
   },
