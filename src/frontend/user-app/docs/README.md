@@ -124,6 +124,33 @@ imports only that file.
       values, as the field of a formatted text holds a typed link, hands it over in `settle`. A first field that is not
       an input gives `enter`, which puts focus into it when the form opens. The form itself asks
       no session and no library.
+    - The fields that several kinds have are ready parts. None of them knows a kind: labels, words and values come from
+      the form, and a form of a new kind is a list of them.
+      - `date-fields.tsx` has the dates. `DateField` is the month and the year of one date with its error line under
+        both, and `DateGroup` a line with a hint that names what stands under it. `DateRange` is two dates that may be
+        missing and a box that says that it still goes on. The form asks what a start without an end means and never
+        guesses it. A role uses the single date only, because its start is required.
+      - `text-part.tsx` has the formatted text (`TextPart`), and `useTextPart` gives a form its elements, `settle` and
+        `enter`. A form hands `settle` on always, and `enter` only when the text is its first field. `isSameText`
+        counts a typed address as a change. `requestOf` of the kind has to hold it too, as the one of a bullet does.
+      - `web-link.tsx` has the field of a web address (`WebLinkField`) and a stored address as it is read
+        (`StoredLink`): a link only when `isSafeWebLink` allows it, else plain text.
+      - `dated-text.tsx` joins two dates and a text that may all be missing: their values, their check, their request,
+        their fields and their lines under the name of an item. A form with them hands over the words of the box and the
+        label of the text.
+      - In a form with a text (`isWide`) only the text is as wide as the form. The class `fields` of
+        `library-fields.module.css` keeps every other field at 400 px.
+    - `field-rules.ts` has the checks that every kind uses, for a line, a date, a web address and a text, each as one
+      that has to be there and as one that may be missing. `writtenDateOf` and `writtenLinkOf` give the value a request
+      carries. `library-field-checks.ts` has the checks of whole forms.
+    - The text of a field error is found by kind and field. Each form has a table (`FieldTexts` of `field-texts.ts`)
+      with the text of each code of the server for each of its fields, so the same field name can say something else in
+      another kind. `lineTexts`, `linkTexts`, `formattedTexts`, `dateTexts` and `dateRangeTexts` make the entries.
+      An entry is a function of the values when the text depends on them, as the value of a contact does on its kind and
+      a wrong date on its year. `useFieldErrorText` turns the table into the function a form needs. The tables of the
+      profile, the contacts, the jobs, the roles and the bullets stand in `library-texts.ts`.
+    - `date-texts.ts` has the words of dates: one date, a start and an end of which each may be missing, and the two
+      dates of a certification.
     - `answer-in-sight.ts` brings the answer to a request into the window, in a form, in a question and under a moved
       item, and what has focus with it when both fit. The answer to a move does not scroll the page while a form or a
       question is open.
@@ -565,10 +592,12 @@ otherwise.
 2. **The place on the page.** Add the kind to `LibraryItemKind` in `use-library-focus.ts`. The type check then asks for
    its line in the table of the kinds (`library-kinds.ts`) and for its line in the table of forms (`open-form.tsx`). Add
    it to the kinds that `library-rows.test.ts` walks.
-3. **The values.** Write the fields, the values of the form and the request in `item-values.ts`, and the check in
-   `library-field-checks.ts`. A new bound in `library-limits.ts` is a copy of the one of the backend. Name the text of
-   each field error in `library-texts.ts`, and add the texts to the namespace `library` in every language.
-4. **The parts.** Write the group of fields, and in `<kind>-form.tsx` the `ItemKind` and the component that hands it to
+3. **The values.** Write the fields, the values of the form, the request and the check, with the rules of
+   `field-rules.ts`. The values, the check and the request of dates, a text or both come from `date-fields.tsx`,
+   `text-part.tsx` and `dated-text.tsx`. A new bound in `library-limits.ts` is a copy of the one of the backend. Write
+   the table of the error texts with the helpers of `field-texts.ts`, and add a new text to the namespace `library` in
+   every language and its key to `field-texts.ts`.
+4. **The parts.** Write the group of fields from the ready ones that [the structure](#structure) names, and in `<kind>-form.tsx` the `ItemKind` and the component that hands it to
    `KindForm`. Write the `ListKind` and give it to an `ItemSection`, as [the structure](#structure) describes: in
    `library-screen.tsx` for a list of the page, or in the `listOf` of the kind it stands under.
 5. **The tests.** Call `formCases` once for each form and `sectionCases` once for the list, and write a browser test

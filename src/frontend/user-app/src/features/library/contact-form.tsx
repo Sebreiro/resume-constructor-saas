@@ -2,7 +2,6 @@ import { useRef } from "react";
 import type { RefObject } from "react";
 import { useAddContact, useEditContact } from "@/api";
 import type { ContactResponseDto } from "@/api";
-import { TextLink } from "@/shared/ui";
 import { ContactFields } from "./contact-fields";
 import { contactLookOf, useContactName } from "./contact-kinds";
 import { useFieldErrorText } from "./field-texts";
@@ -15,6 +14,7 @@ import { checkContact } from "./library-field-checks";
 import { libraryKinds } from "./library-kinds";
 import { contactTexts } from "./library-texts";
 import type { OpenItemProps } from "./library-page";
+import { StoredLink } from "./web-link";
 
 /**
  * The props of {@link ContactText}.
@@ -41,13 +41,7 @@ export const ContactText = ({ contact }: ContactTextProps) => {
         {nameOf(contact)}
       </p>
       <p className={styles["value"]} dir="auto">
-        {href === undefined ? (
-          contact.value
-        ) : (
-          <TextLink href={href} newTab>
-            {contact.value}
-          </TextLink>
-        )}
+        {href === undefined ? contact.value : <StoredLink address={href} />}
       </p>
     </div>
   );

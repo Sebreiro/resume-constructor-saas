@@ -1,4 +1,4 @@
-import { isSafeLink, isSafeWebLink, toCanonicalRuns } from "@/shared/formatted-text";
+import { isSafeLink, isSafeWebLink, toCanonicalRuns, withScheme } from "@/shared/formatted-text";
 import type { TextRun } from "@/shared/formatted-text";
 import { requiredError } from "@/shared/forms";
 import type { FieldError, FieldErrorsOf } from "@/shared/forms";
@@ -152,6 +152,28 @@ export const checkRequiredWebLink = (address: string): FieldError | undefined =>
   );
 };
 
+/**
+ * Gives the address of a web page as a request carries it. An address that was typed without a scheme gets `https://`.
+ *
+ * @param typed - What the field holds, as the user typed it.
+ * @returns The address, or nothing for blanks only.
+ */
+export const writtenLinkOf = (typed: string): string | undefined => {
+  const line = toSingleLine(typed);
+  return line === "" ? undefined : withScheme(line);
+};
+
+/**
+ * Checks the address of a web page that may be missing.
+ *
+ * @param typed - What the field holds, as the user typed it.
+ * @returns The first broken rule.
+ */
+export const checkOptionalWebLink = (typed: string): FieldError | undefined => {
+  const address = writtenLinkOf(typed);
+  return address === undefined ? undefined : checkRequiredWebLink(address);
+};
+
 const lengthOf = (texts: readonly string[]): number => texts.reduce((length, text) => length + text.length, 0);
 
 const checkTextLinks = (links: readonly string[]): FieldError | undefined =>
@@ -159,21 +181,18 @@ const checkTextLinks = (links: readonly string[]): FieldError | undefined =>
   (links.every((link) => isAllowedBy(isSafeLink, link)) ? undefined : invalidError);
 
 /**
- * Checks a formatted text that has to be there by the server's rules, in the server's order. The lengths are counted on
+ * Checks a formatted text that may be missing by the server's rules, in the server's order. The lengths are counted on
  * the canonical form of the text. A text that is too long has the limit of its length, and one with too many bold parts
  * and links has the limit of the runs or of the characters with the addresses, so the two can be told apart.
  *
  * @param runs - The runs of the text, as they were typed.
  * @returns The first broken rule: of the text as `runs`, or of an address in it as `runs.link`.
  */
-export const checkRequiredText = (runs: readonly TextRun[]): FieldErrorsOf<"runs" | "runs.link"> => {
+export const checkOptionalText = (runs: readonly TextRun[]): FieldErrorsOf<"runs" | "runs.link"> => {
   if (runs.some(({ text }) => hasRefusedCharacter(text))) {
     return { runs: invalidError };
   }
   const canonical = toCanonicalRuns(runs);
-  if (canonical.length === 0) {
-    return { runs: requiredError };
-  }
   const links = canonical.flatMap(({ link }) => link ?? []);
   const textLength = lengthOf(canonical.map(({ text }) => text));
   const textError =
@@ -185,4 +204,15 @@ export const checkRequiredText = (runs: readonly TextRun[]): FieldErrorsOf<"runs
   return errorsOf({
     runs: textError ?? checkLength(textLength + lengthOf(links), libraryLimits.bulletCharacters),
   });
+};
+
+/**
+ * Checks a formatted text that has to be there, by the rules of {@link checkOptionalText}. Blanks alone are no text.
+ *
+ * @param runs - The runs of the text, as they were typed.
+ * @returns The first broken rule: of the text as `runs`, or of an address in it as `runs.link`.
+ */
+export const checkRequiredText = (runs: readonly TextRun[]): FieldErrorsOf<"runs" | "runs.link"> => {
+  const isMissing = toCanonicalRuns(runs).length === 0 && !runs.some(({ text }) => hasRefusedCharacter(text));
+  return isMissing ? { runs: requiredError } : checkOptionalText(runs);
 };

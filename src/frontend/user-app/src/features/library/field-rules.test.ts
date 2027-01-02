@@ -1,8 +1,17 @@
 import { expect, test } from "vitest";
+import { boldRun, plainRun } from "@/shared/formatted-text";
 import { requiredError } from "@/shared/forms";
 import { emptyDateRange } from "./date-fields";
 import type { DateRangeValues } from "./date-fields";
-import { checkDateRange, checkLaterDate, checkOptionalDate, invalidError } from "./field-rules";
+import {
+  checkDateRange,
+  checkLaterDate,
+  checkOptionalDate,
+  checkOptionalText,
+  checkOptionalWebLink,
+  invalidError,
+  writtenLinkOf,
+} from "./field-rules";
 
 const [required, invalid] = [requiredError, invalidError];
 
@@ -67,4 +76,32 @@ test.for([
   ["a month without a year", "02", "", required],
 ] as const)("the check of a date that follows March 2024 with %s", ([, month, year, expected]) => {
   expect(checkLaterDate({ month, year }, { month: "03", year: "2024" })).toEqual(expected);
+});
+
+test.for([
+  ["nothing", "", undefined, undefined],
+  ["blanks", " \u00a0", undefined, undefined],
+  ["an address without a scheme", " example.test ", "https://example.test", undefined],
+  ["an address", "http://example.test/work", "http://example.test/work", undefined],
+  ["another scheme", "ftp://example.test", "ftp://example.test", invalid],
+  ["a script", "javascript:alert(1)", "javascript:alert(1)", invalid],
+  ["1,001 characters", "a".repeat(993), `https://${"a".repeat(993)}`, { code: "TooLong", limit: 1000 }],
+] as const)("a link that may be missing with %s", ([, typed, written, expected]) => {
+  expect(writtenLinkOf(typed)).toBe(written);
+  expect(checkOptionalWebLink(typed)).toEqual(expected);
+});
+
+test.for([
+  ["no run", [], {}],
+  ["blanks only", [plainRun("  "), boldRun("\u00a0")], {}],
+  ["words", [plainRun("Led a team")], {}],
+  ["2,001 characters", [plainRun("a".repeat(2001))], { runs: { code: "TooLong", limit: 2000 } }],
+  ["a control character", [plainRun("\u0007")], { runs: invalid }],
+  [
+    "an address that is not safe",
+    [{ text: "Here", isBold: false, link: "javascript:alert(1)" }],
+    { "runs.link": invalid },
+  ],
+] as const)("a text that may be missing with %s", ([, runs, expected]) => {
+  expect(checkOptionalText(runs)).toEqual(expected);
 });

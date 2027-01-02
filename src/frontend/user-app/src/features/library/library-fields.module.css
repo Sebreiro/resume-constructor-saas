@@ -4,6 +4,10 @@
   gap: 16px;
 }
 
+.fields > :not(.paragraph) {
+  max-width: 400px;
+}
+
 .date {
   display: flex;
   flex-wrap: wrap;
@@ -34,4 +38,12 @@
   font-size: 13px;
   font-weight: 400;
   overflow-wrap: anywhere;
+}
+
+.storedLine {
+  margin: 4px 0 0;
+}
+
+.storedText {
+  margin-top: 8px;
 }

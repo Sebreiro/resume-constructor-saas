@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import type { ChangeEvent, RefObject } from "react";
 import { useTranslation } from "@/shared/i18n";
 import { SelectField, TextField } from "@/shared/ui";
 import type { TextFieldProps } from "@/shared/ui";
@@ -6,6 +6,7 @@ import { contactKindNames } from "./contact-kinds";
 import { contactKinds, contactValueKinds } from "./item-values";
 import type { ContactField, ContactFormValues, ContactValueKind, FieldGroupProps } from "./item-values";
 import styles from "./library-fields.module.css";
+import { WebLinkField } from "./web-link";
 
 /**
  * The elements of the fields of a contact.
@@ -27,13 +28,13 @@ export interface ContactInputs {
 export type ContactFieldsProps = FieldGroupProps<ContactFormValues, ContactField, ContactInputs>;
 
 /**
- * The attributes of the input of each kind of value. The input is a plain text input for all of them, because the
- * browser changes what is typed into an e-mail or an address input, and a change of the kind has to keep it.
+ * The attributes of the input of each kind of value that is no address of a web page. The input is a plain text input
+ * for all of them, because the browser changes what is typed into an e-mail input, and a change of the kind has to keep
+ * it.
  */
-const valueAttributes: Readonly<Record<ContactValueKind, Partial<TextFieldProps>>> = {
+const valueAttributes: Readonly<Record<Exclude<ContactValueKind, "link">, Partial<TextFieldProps>>> = {
   email: { inputMode: "email", autoComplete: "email", autoCapitalize: "none", spellCheck: false },
   phone: { inputMode: "tel", autoComplete: "tel" },
-  link: { inputMode: "url", autoComplete: "url", autoCapitalize: "none", spellCheck: false },
 };
 
 /**
@@ -43,20 +44,23 @@ const ValueField = ({ values, inputs: { value: valueRef }, lineOf, onChange }: C
   const { t } = useTranslation("library");
   const { t: accountText } = useTranslation("account");
   const kind = contactValueKinds[values.type];
-  const labels = { email: accountText("field.email"), phone: t("field.phone"), link: t("field.link") };
+  const field = {
+    ref: valueRef,
+    required: true,
+    value: values.value,
+    ...lineOf("value"),
+    onChange: ({ target }: ChangeEvent<HTMLInputElement>) => {
+      onChange({ value: target.value }, ["value"]);
+    },
+  };
 
-  return (
+  return kind === "link" ? (
+    <WebLinkField {...field} label={t("field.link")} autoComplete="url" />
+  ) : (
     <TextField
+      {...field}
       {...valueAttributes[kind]}
-      ref={valueRef}
-      label={labels[kind]}
-      hint={kind === "link" ? t("link.hint") : undefined}
-      required
-      value={values.value}
-      {...lineOf("value")}
-      onChange={({ target }) => {
-        onChange({ value: target.value }, ["value"]);
-      }}
+      label={kind === "email" ? accountText("field.email") : t("field.phone")}
     />
   );
 };
