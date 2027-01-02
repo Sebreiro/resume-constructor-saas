@@ -40,6 +40,8 @@ export type ItemRows = ReadonlyMap<string, ResumeItemInput>;
  * Everything that a resume says, ready to be looked up.
  */
 export interface ResumeWords {
+  /** The moment at which the resume was made. */
+  readonly createdAt: string;
   readonly rows: ItemRows;
 
   /** The places of the fixed sections, by their names. */
@@ -63,7 +65,8 @@ export type IndexedSection =
  * @param resume - The stored resume.
  * @returns What it says.
  */
-export const wordsOf = ({ items, sections }: ResumeInput): ResumeWords => ({
+export const wordsOf = ({ createdAt, items, sections }: ResumeInput): ResumeWords => ({
+  createdAt,
   rows: new Map(items.map((row) => [row.itemId, row])),
   places: new Map(sections.map(({ section, position }) => [section, position])),
 });
@@ -172,6 +175,16 @@ const isTickedToTheTop = (rows: ItemRows, indexed: IndexedItem): boolean =>
 export const isShown = (rows: ItemRows, indexed: IndexedItem): boolean =>
   isTickedToTheTop(rows, indexed) &&
   (!headingKinds.has(indexed.kind) || indexed.children.some((child) => isShown(rows, child)));
+
+/**
+ * Tells whether a resume shows a section: something in it is shown.
+ *
+ * @param rows - What the resume says about the items.
+ * @param section - The section.
+ * @returns Whether the section is in the resume.
+ */
+export const isSectionShown = (rows: ItemRows, { items }: IndexedSection): boolean =>
+  items.some((indexed) => isShown(rows, indexed));
 
 /**
  * Puts a list into the order of a resume: the entries with a place stand first, by their place, and the others stand

@@ -1,6 +1,15 @@
-import type { IndexedItem, ItemRows } from "./library-index";
-import { hasWord, indexOfLibrary, wordsOf } from "./library-index";
-import type { LibraryInput, ResumeChange, ResumeInput, ResumePress } from "./resume-types";
+import { choicesOf } from "./choices-of";
+import type { IndexedItem, ItemRows, LibraryIndex, ResumeWords } from "./library-index";
+import {
+  hasWord,
+  indexOfLibrary,
+  isSectionShown,
+  isShown,
+  itemsInOrder,
+  sectionsInOrder,
+  wordsOf,
+} from "./library-index";
+import type { LibraryInput, ResumeChange, ResumeInput, ResumePress, SectionPlace } from "./resume-types";
 
 /**
  * The most ids that the server takes in one change of ticks.
@@ -38,6 +47,83 @@ const itemsOfTick = (rows: ItemRows, indexed: IndexedItem): readonly IndexedItem
   return [...itemsAbove(indexed), indexed, ...(isFirstTick ? below : [])];
 };
 
+type PressOf<Kind extends ResumePress["kind"]> = Extract<ResumePress, { readonly kind: Kind }>;
+
+const changesOfTick = (
+  index: LibraryIndex,
+  { rows }: ResumeWords,
+  { itemId, isShown: isPutIn }: PressOf<"tick">,
+): readonly ResumeChange[] => {
+  const indexed = index.get(itemId);
+  if (indexed === undefined) {
+    return [];
+  }
+  const items = isPutIn ? itemsOfTick(rows, indexed) : [indexed];
+  return shownChanges(
+    isPutIn,
+    items.map(({ item }) => item.id),
+  );
+};
+
+/**
+ * Moves an entry past the next shown one in a direction, and past what is not shown between the two.
+ *
+ * @returns The whole list in its new order; undefined when the entry is not shown or no shown one is left to pass.
+ */
+const movedPast = <Entry>(
+  entries: readonly Entry[],
+  direction: "up" | "down",
+  isPressed: (entry: Entry) => boolean,
+  isEntryShown: (entry: Entry) => boolean,
+): readonly Entry[] | undefined => {
+  const line = direction === "down" ? entries : entries.toReversed();
+  const from = line.findIndex(isPressed);
+  const pressed = line[from];
+  const past = line.findIndex((entry, at) => at > from && isEntryShown(entry));
+  if (pressed === undefined || !isEntryShown(pressed) || past === -1) {
+    return undefined;
+  }
+  const moved = line.toSpliced(past + 1, 0, pressed).toSpliced(from, 1);
+  return direction === "down" ? moved : moved.toReversed();
+};
+
+const changesOfMove = (
+  index: LibraryIndex,
+  { rows }: ResumeWords,
+  { itemId, direction }: PressOf<"move">,
+): readonly ResumeChange[] => {
+  const pressed = index.get(itemId);
+  if (pressed === undefined || pressed.kind === "ownSection") {
+    return [];
+  }
+  const moved = movedPast(
+    itemsInOrder(rows, pressed.list),
+    direction,
+    (indexed) => indexed === pressed,
+    (indexed) => isShown(rows, indexed),
+  );
+  return moved === undefined ? [] : [{ kind: "itemOrder", itemIds: moved.map(({ item }) => item.id) }];
+};
+
+const isSamePlace = (first: SectionPlace, second: SectionPlace): boolean =>
+  "itemId" in first
+    ? "itemId" in second && first.itemId === second.itemId
+    : "section" in second && first.section === second.section;
+
+const changesOfSectionMove = (
+  index: LibraryIndex,
+  words: ResumeWords,
+  { section, direction }: PressOf<"moveSection">,
+): readonly ResumeChange[] => {
+  const moved = movedPast(
+    sectionsInOrder(index, words),
+    direction,
+    ({ place }) => isSamePlace(place, section),
+    (entry) => isSectionShown(words.rows, entry),
+  );
+  return moved === undefined ? [] : [{ kind: "sectionOrder", sections: moved.map(({ place }) => place) }];
+};
+
 /**
  * Turns a press in the choices into what it changes. Everything that a press does stands here.
  *
@@ -48,17 +134,15 @@ const itemsOfTick = (rows: ItemRows, indexed: IndexedItem): readonly IndexedItem
  */
 export const changesOf = (library: LibraryInput, resume: ResumeInput, press: ResumePress): readonly ResumeChange[] => {
   const index = indexOfLibrary(library);
-  const { rows } = wordsOf(resume);
-  if (press.kind !== "tick") {
-    return [];
+  const words = wordsOf(resume);
+  switch (press.kind) {
+    case "tick":
+      return changesOfTick(index, words, press);
+    case "leaveOutNew":
+      return shownChanges(false, choicesOf(library, resume).newItemIds);
+    case "move":
+      return changesOfMove(index, words, press);
+    case "moveSection":
+      return changesOfSectionMove(index, words, press);
   }
-  const indexed = index.get(press.itemId);
-  if (indexed === undefined) {
-    return [];
-  }
-  const items = press.isShown ? itemsOfTick(rows, indexed) : [indexed];
-  return shownChanges(
-    press.isShown,
-    items.map(({ item }) => item.id),
-  );
 };

@@ -1,5 +1,15 @@
-import type { IndexedItem, ItemRows } from "./library-index";
-import { indexOfLibrary, isShown, isTicked, itemsInOrder, sectionsInOrder, topItems, wordsOf } from "./library-index";
+import type { IndexedItem, IndexedSection, ItemRows, ResumeWords } from "./library-index";
+import {
+  hasWord,
+  indexOfLibrary,
+  isSectionShown,
+  isShown,
+  isTicked,
+  itemsInOrder,
+  sectionsInOrder,
+  topItems,
+  wordsOf,
+} from "./library-index";
 import type {
   ItemChoice,
   ItemKind,
@@ -8,6 +18,7 @@ import type {
   ResumeChoices,
   ResumeInput,
   SectionChoice,
+  SectionMoves,
 } from "./resume-types";
 
 /**
@@ -29,7 +40,30 @@ const reasonsUnder: ReadonlyMap<ItemKind, NotShownReason> = new Map([
   ["ownSection", "needsItem"],
 ]);
 
-const noMoves = { hasMoves: false, canMoveUp: false, canMoveDown: false };
+type Moves = Omit<SectionMoves, "items">;
+
+/**
+ * An own section is moved as a section, so the choice of its own tick has no moves.
+ */
+const noMoves: Moves = { hasMoves: false, canMoveUp: false, canMoveDown: false };
+
+/**
+ * Gives each entry of a list, which is in the order of the resume, the moves it has. A move passes a shown entry, so an
+ * entry that is not shown has none, and so has the only shown one.
+ */
+const withMoves = <Entry>(
+  entries: readonly Entry[],
+  isEntryShown: (entry: Entry) => boolean,
+): readonly { readonly entry: Entry; readonly moves: Moves }[] => {
+  const shown = entries.map(isEntryShown);
+  const first = shown.indexOf(true);
+  const last = shown.lastIndexOf(true);
+  return entries.map((entry, at) => {
+    const canMoveUp = shown[at] === true && at > first;
+    const canMoveDown = shown[at] === true && at < last;
+    return { entry, moves: { hasMoves: canMoveUp || canMoveDown, canMoveUp, canMoveDown } };
+  });
+};
 
 const nearestNotTicked = (rows: ItemRows, { parent }: IndexedItem): IndexedItem | undefined =>
   parent === undefined || !isTicked(rows, parent) ? parent : nearestNotTicked(rows, parent);
@@ -45,19 +79,32 @@ const reasonOf = (rows: ItemRows, indexed: IndexedItem): NotShownReason | undefi
   return indexed.children.length === 0 ? "empty" : reasonsUnder.get(indexed.kind);
 };
 
-const choiceOf = (rows: ItemRows, indexed: IndexedItem): ItemChoice => ({
+const isNew = ({ createdAt, rows }: ResumeWords, indexed: IndexedItem): boolean =>
+  !hasWord(rows, indexed) && indexed.item.createdAt > createdAt;
+
+const choiceOf = (words: ResumeWords, indexed: IndexedItem, moves: Moves): ItemChoice => ({
   ...indexed.kinded,
   id: indexed.item.id,
-  isTicked: isTicked(rows, indexed),
-  isShown: isShown(rows, indexed),
-  isNew: false,
-  ...noMoves,
-  notShown: reasonOf(rows, indexed),
-  children: choicesIn(rows, indexed.children),
+  isTicked: isTicked(words.rows, indexed),
+  isShown: isShown(words.rows, indexed),
+  isNew: isNew(words, indexed),
+  ...moves,
+  notShown: reasonOf(words.rows, indexed),
+  children: choicesIn(words, indexed.children),
 });
 
-const choicesIn = (rows: ItemRows, list: readonly IndexedItem[]): readonly ItemChoice[] =>
-  itemsInOrder(rows, list).map((indexed) => choiceOf(rows, indexed));
+const choicesIn = (words: ResumeWords, list: readonly IndexedItem[]): readonly ItemChoice[] =>
+  withMoves(itemsInOrder(words.rows, list), (indexed) => isShown(words.rows, indexed)).map(({ entry, moves }) =>
+    choiceOf(words, entry, moves),
+  );
+
+const sectionChoiceOf = (words: ResumeWords, { place, own, items }: IndexedSection, moves: Moves): SectionChoice => {
+  if (own === undefined) {
+    return { kind: place.section, place, ...moves, items: choicesIn(words, items) };
+  }
+  const choice = choiceOf(words, own, noMoves);
+  return { kind: "Own", place, ...moves, own: choice, items: choice.children };
+};
 
 const withEverythingUnder = (choices: readonly ItemChoice[]): readonly ItemChoice[] =>
   choices.flatMap((choice) => [choice, ...withEverythingUnder(choice.children)]);
@@ -66,7 +113,7 @@ const withEverythingUnder = (choices: readonly ItemChoice[]): readonly ItemChoic
  * Gives every item of the choices in the order of the page: the contacts, then section by section, and each item
  * before the items under it.
  *
- * @param choices - The choices, without what is counted from them.
+ * @param choices - The choices, or the two lists of them.
  * @returns The items in one list.
  */
 export const everyChoice = ({
@@ -89,15 +136,11 @@ export const everyChoice = ({
 export const choicesOf = (library: LibraryInput, resume: ResumeInput): ResumeChoices => {
   const index = indexOfLibrary(library);
   const words = wordsOf(resume);
-  const contacts = choicesIn(words.rows, topItems(index, "contact"));
-  const sections = sectionsInOrder(index, words)
-    .filter(({ own, items }) => own !== undefined || items.length > 0)
-    .map(({ place, own, items }): SectionChoice => {
-      if (own === undefined) {
-        return { kind: place.section, place, ...noMoves, items: choicesIn(words.rows, items) };
-      }
-      const choice = choiceOf(words.rows, own);
-      return { kind: "Own", place, ...noMoves, own: choice, items: choice.children };
-    });
-  return { contacts, sections, newItemIds: [], isEmpty: index.size === 0 };
+  const contacts = choicesIn(words, topItems(index, "contact"));
+  const offered = sectionsInOrder(index, words).filter(({ own, items }) => own !== undefined || items.length > 0);
+  const sections = withMoves(offered, (section) => isSectionShown(words.rows, section)).map(({ entry, moves }) =>
+    sectionChoiceOf(words, entry, moves),
+  );
+  const newItems = everyChoice({ contacts, sections }).filter((choice) => choice.isNew);
+  return { contacts, sections, newItemIds: newItems.map(({ id }) => id), isEmpty: index.size === 0 };
 };
