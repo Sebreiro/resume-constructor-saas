@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using ResumeConstructor.Core.Domain.Dates;
 using ResumeConstructor.Core.Domain.Text;
 
@@ -91,6 +93,50 @@ internal sealed class ValueReader
         return (startDate, endDate);
     }
 
+    /// <summary>Reads the address of a web page that must be given.</summary>
+    /// <param name="field">The field of the address.</param>
+    /// <param name="value">The address, as it was typed.</param>
+    /// <returns>The address without the blanks around it.</returns>
+    internal string ReadRequiredWebAddress(LibraryField field, string? value)
+    {
+        return ReadOptionalWebAddress(field: field, value: value) ?? string.Empty;
+    }
+
+    /// <summary>
+    /// Reads the address of a web page that may be left out. Only the blanks around it go away; what is left is refused
+    /// when it is too long or is no address of a web page, as <see cref="LinkAddress.IsWebAddress"/> says.
+    /// </summary>
+    /// <param name="field">The field of the address.</param>
+    /// <param name="value">The address, as it was typed.</param>
+    /// <returns>The address, or nothing when it is left out or blank.</returns>
+    internal string? ReadOptionalWebAddress(LibraryField field, string? value)
+    {
+        Refuse(field: field, kind: RuleKind.InvalidEmail);
+        return value;
+    }
+
+    /// <summary>Reads a formatted text that must be given.</summary>
+    /// <param name="runs">The runs, as they were typed; nothing stands for no list and for a missing run.</param>
+    /// <returns>The text in its canonical form, or a stand-in when it broke a rule.</returns>
+    internal FormattedText ReadRequiredText(IReadOnlyList<TextRun?>? runs)
+    {
+        return ReadOptionalText(runs: runs) ?? _standInText;
+    }
+
+    /// <summary>
+    /// Reads a formatted text that may be left out. No list, an empty one and runs of blanks only are no text, so there
+    /// is one form of it. Every other rule holds as for a required text.
+    /// </summary>
+    /// <param name="runs">The runs, as they were typed; nothing stands for no list and for a missing run.</param>
+    /// <returns>The text in its canonical form, or nothing when it is left out or broke a rule.</returns>
+    internal FormattedText? ReadOptionalText(IReadOnlyList<TextRun?>? runs)
+    {
+        TextRun[] known = [.. (runs ?? []).OfType<TextRun>()];
+        FormattedText.Check(runs: known, text: out FormattedText? text);
+        Refuse(field: LibraryField.Text, kind: RuleKind.InvalidEmail);
+        return text;
+    }
+
     /// <summary>Notes a broken rule.</summary>
     /// <param name="field">The field whose value broke the rule.</param>
     /// <param name="kind">The rule that is broken.</param>
@@ -112,5 +158,17 @@ internal sealed class ValueReader
                 : new Checked<T>(violations: [.. _violations]);
     }
 
+    private static readonly FormattedText _standInText = MakeStandInText();
+
     private readonly List<RuleViolation> _violations = [];
+
+    /// <summary>
+    /// Makes the text that stands for a required one that broke a rule. It never leaves the check, because
+    /// <see cref="Answer"/> gives no values then.
+    /// </summary>
+    private static FormattedText MakeStandInText()
+    {
+        FormattedText.Check(runs: [new TextRun(text: "-", isBold: false, link: null)], text: out FormattedText? text);
+        return text ?? throw new InvalidOperationException(message: "The stand-in of a text broke a rule.");
+    }
 }
