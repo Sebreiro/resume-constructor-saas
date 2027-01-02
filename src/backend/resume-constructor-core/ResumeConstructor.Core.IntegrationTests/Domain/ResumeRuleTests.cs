@@ -120,6 +120,7 @@ public sealed class ResumeRuleTests
         made.Items.ShouldBeEmpty();
         made.Sections.ShouldBeEmpty();
         made.AddedItems.ShouldBeEmpty();
+        made.AddedSections.ShouldBeEmpty();
     }
 
     /// <summary>An account has at most 200 resumes that are not deleted.</summary>
@@ -305,6 +306,343 @@ public sealed class ResumeRuleTests
         resume.Items.ShouldBeEmpty();
     }
 
+    /// <summary>
+    /// An order gives every item of the list its place from 1 on, also one without a row, and leaves every word as it
+    /// was: an item that only got a place has none.
+    /// </summary>
+    [Fact]
+    public void OrderItems_RolesOfAJob_GetPlacesAndKeepTheirWords()
+    {
+        UserResume resume = Load(resume: NewResume());
+        Show(resume: resume, isShown: true, itemIds: [_role]);
+        Show(resume: resume, isShown: false, itemIds: [_secondRole]);
+
+        ResumeChangeResult result = Order(resume: resume, itemIds: [_thirdRole, _role, _secondRole]);
+
+        ShouldBeDone(result: result, hasChanged: true);
+        resume.Items.Count.ShouldBe(expected: 3);
+        ShouldSay(resume: resume, itemId: _thirdRole, isShown: null, position: 1);
+        ShouldSay(resume: resume, itemId: _role, isShown: true, position: 2);
+        ShouldSay(resume: resume, itemId: _secondRole, isShown: false, position: 3);
+        resume.AddedItems.Count.ShouldBe(expected: 3);
+        resume.Sections.ShouldBeEmpty();
+        resume.Resume.Version.ShouldBe(expected: 1);
+    }
+
+    /// <summary>The order a list has in the resume changes nothing, also for a list of one item.</summary>
+    [Fact]
+    public void OrderItems_TheSameOrderAgain_ChangesNothing()
+    {
+        UserResume resume = Load(resume: NewResume());
+
+        ShouldBeDone(result: Order(resume: resume, itemIds: [_secondRole, _role, _thirdRole]), hasChanged: true);
+        ShouldBeDone(result: Order(resume: resume, itemIds: [_secondRole, _role, _thirdRole]), hasChanged: false);
+        ShouldBeDone(result: Order(resume: resume, itemIds: [_bullet]), hasChanged: true);
+        ShouldBeDone(result: Order(resume: resume, itemIds: [_bullet]), hasChanged: false);
+        ShouldSay(resume: resume, itemId: _bullet, isShown: null, position: 1);
+        resume.Items.Count.ShouldBe(expected: 4);
+    }
+
+    /// <summary>Another order moves the rows that are there and makes none.</summary>
+    [Fact]
+    public void OrderItems_AnotherOrder_MovesTheSameRows()
+    {
+        UserResume resume = Load(resume: NewResume());
+        Order(resume: resume, itemIds: [_role, _secondRole, _thirdRole]);
+        Guid[] rows = [.. resume.Items.Select(selector: row => row.Id)];
+
+        ShouldBeDone(result: Order(resume: resume, itemIds: [_secondRole, _role, _thirdRole]), hasChanged: true);
+
+        resume.Items.Select(selector: row => row.Id).ShouldBe(expected: rows, ignoreOrder: true);
+        ShouldSay(resume: resume, itemId: _secondRole, isShown: null, position: 1);
+        ShouldSay(resume: resume, itemId: _role, isShown: null, position: 2);
+        ShouldSay(resume: resume, itemId: _thirdRole, isShown: null, position: 3);
+    }
+
+    /// <summary>Every kind but the own sections is a list that can be ordered, under a parent or without one.</summary>
+    /// <param name="kind">The kind of the items.</param>
+    /// <param name="hasParent">Whether the items stand under another one.</param>
+    [Theory]
+    [InlineData(LibraryItemKind.Contact, false)]
+    [InlineData(LibraryItemKind.Job, false)]
+    [InlineData(LibraryItemKind.Role, true)]
+    [InlineData(LibraryItemKind.Bullet, true)]
+    [InlineData(LibraryItemKind.Summary, false)]
+    [InlineData(LibraryItemKind.SkillGroup, false)]
+    [InlineData(LibraryItemKind.Skill, true)]
+    [InlineData(LibraryItemKind.Education, false)]
+    [InlineData(LibraryItemKind.SpokenLanguage, false)]
+    [InlineData(LibraryItemKind.Project, false)]
+    [InlineData(LibraryItemKind.Certification, false)]
+    [InlineData(LibraryItemKind.CustomItem, true)]
+    public void OrderItems_AWholeListOfAKind_IsDone(LibraryItemKind kind, bool hasParent)
+    {
+        Guid? parentId = hasParent ? NewId() : null;
+        Guid[] ids = NewIds(count: 2);
+        UserResume resume = Load(
+                resume: NewResume(),
+                outline: [.. ids.Select(selector: id => new OutlineItem(id: id, kind: kind, parentId: parentId))]);
+
+        ShouldBeDone(result: Order(resume: resume, itemIds: [ids[1], ids[0]]), hasChanged: true);
+
+        ShouldSay(resume: resume, itemId: ids[1], isShown: null, position: 1);
+        ShouldSay(resume: resume, itemId: ids[0], isShown: null, position: 2);
+    }
+
+    /// <summary>
+    /// An item that was deleted in the library is no part of its list any more, and its row keeps its word and place.
+    /// </summary>
+    [Fact]
+    public void OrderItems_ARowOfADeletedItem_StaysAsItWas()
+    {
+        Resume stored = NewResume();
+        ResumeItem deleted = RowAbout(resume: stored, itemId: NewId());
+        deleted.Show(isShown: true);
+        deleted.MoveTo(position: 2);
+        UserResume resume = Load(resume: stored, items: [deleted]);
+
+        ShouldBeDone(result: Order(resume: resume, itemIds: [_thirdRole, _role, _secondRole]), hasChanged: true);
+
+        deleted.IsShown.ShouldBe(expected: true);
+        deleted.Position.ShouldBe(expected: 2);
+    }
+
+    /// <summary>
+    /// The seven fixed sections and the own ones get places of one sequence: a fixed one in a row of its own, an own
+    /// one in the row about the item, whose word stays.
+    /// </summary>
+    [Fact]
+    public void OrderSections_FixedAndOwnOnesMixed_CountInOneSequence()
+    {
+        UserResume resume = Load(resume: NewResume());
+        Show(resume: resume, isShown: true, itemIds: [_own]);
+
+        ResumeChangeResult result = OrderSections(resume: resume, places: MixedOrder());
+
+        ShouldBeDone(result: result, hasChanged: true);
+        resume.Sections.OrderBy(keySelector: row => row.Position)
+                .Select(selector: row => $"{row.Position} {row.Section}")
+                .ShouldBe(expected:
+                [
+                    "1 Skills",
+                    "3 WorkExperience",
+                    "4 Summaries",
+                    "5 Education",
+                    "6 Languages",
+                    "7 Projects",
+                    "9 Certifications",
+                ]);
+        resume.Items.Count.ShouldBe(expected: 2);
+        ShouldSay(resume: resume, itemId: _secondOwn, isShown: null, position: 2);
+        ShouldSay(resume: resume, itemId: _own, isShown: true, position: 8);
+        resume.Sections.ShouldAllBe(elementPredicate: row =>
+                row.AccountId == _accountId && row.ResumeId == resume.Resume.Id);
+        resume.AddedSections.ShouldBe(expected: resume.Sections, ignoreOrder: true);
+        resume.Resume.Version.ShouldBe(expected: 1);
+    }
+
+    /// <summary>The order the sections have changes nothing, and another one moves the rows that are there.</summary>
+    [Fact]
+    public void OrderSections_ASecondTime_MovesTheSameRows()
+    {
+        UserResume resume = Load(resume: NewResume());
+        OrderSections(resume: resume, places: MixedOrder());
+        Guid[] rows = [.. resume.Sections.Select(selector: row => row.Id)];
+        SectionPlace[] reversed = [.. MixedOrder().Reverse()];
+
+        ShouldBeDone(result: OrderSections(resume: resume, places: MixedOrder()), hasChanged: false);
+        ShouldBeDone(result: OrderSections(resume: resume, places: reversed), hasChanged: true);
+
+        resume.Sections.Select(selector: row => row.Id).ShouldBe(expected: rows, ignoreOrder: true);
+        resume.Items.Count.ShouldBe(expected: 2);
+        resume.Sections.Single(predicate: row => row.Section is FixedSection.Certifications)
+                .Position.ShouldBe(expected: 1);
+        ShouldSay(resume: resume, itemId: _own, isShown: null, position: 2);
+    }
+
+    /// <summary>
+    /// A library with 200 own sections has 207 to order. A section that is named twice, fixed or own, is refused,
+    /// beside all others and in place of another one.
+    /// </summary>
+    [Fact]
+    public void OrderSections_207Sections_NamesEachOnce()
+    {
+        Guid[] own = NewIds(count: LibraryLimits.MaxItemsInList);
+        UserResume resume = Load(
+                resume: NewResume(),
+                outline:
+                [
+                    .. own.Select(selector: id => new OutlineItem(
+                            id: id,
+                            kind: LibraryItemKind.CustomSection,
+                            parentId: null)),
+                ]);
+        SectionPlace[] all = [.. _fixedSections.Select(selector: Fixed), .. own.Select(selector: Own)];
+        SectionPlace[][] refused =
+        [
+            [.. all, Fixed(section: FixedSection.Skills)],
+            [.. all, Own(itemId: own[0])],
+            [.. all[1..], Fixed(section: FixedSection.Skills)],
+            [.. all[..^1], Own(itemId: own[0])],
+        ];
+
+        all.Length.ShouldBe(expected: ResumeLimits.MaxSectionsInOrder);
+        foreach (SectionPlace[] places in refused)
+        {
+            ShouldBeRefused(
+                    result: OrderSections(resume: resume, places: places),
+                    outcome: ResumeChangeOutcome.OrderChanged);
+        }
+
+        ShouldBeDone(result: OrderSections(resume: resume, places: all), hasChanged: true);
+        resume.Sections.Select(selector: row => row.Position)
+                .Concat(second: resume.Items.Select(selector: row => row.Position))
+                .Order()
+                .ShouldBe(expected: Enumerable.Range(start: 1, count: 207).Select(selector: place => (int?)place));
+    }
+
+    /// <summary>An entry of an order of the sections names a section that exists.</summary>
+    /// <param name="section">A value that is no section.</param>
+    [Theory]
+    [InlineData(FixedSection.Unknown)]
+    [InlineData((FixedSection)8)]
+    public void SectionPlace_NoSection_Throws(FixedSection section)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(actual: () => SectionPlace.OfFixed(section: section));
+    }
+
+    /// <summary>An order without an id for each row it can make is a fault of the caller and changes nothing.</summary>
+    [Fact]
+    public void Orders_TooFewRowIds_Throw()
+    {
+        UserResume resume = Load(resume: NewResume());
+
+        Should.Throw<ArgumentException>(actual: () => resume.OrderItems(itemIds: [_bullet], rowIds: []));
+        Should.Throw<ArgumentException>(
+                actual: () => resume.OrderSections(places: MixedOrder(), rowIds: NewIds(count: 8)));
+
+        resume.Items.ShouldBeEmpty();
+        resume.Sections.ShouldBeEmpty();
+    }
+
+    /// <summary>Another name raises the version by one, and the stored one changes nothing.</summary>
+    [Fact]
+    public void Rename_StoredVersion_RaisesItOnlyForAnotherName()
+    {
+        UserResume resume = Load(resume: NewResume());
+
+        ShouldBeDone(
+                result: resume.Rename(version: 1, values: NameOf(name: " Backend  roles ")),
+                hasChanged: false);
+        resume.Resume.Version.ShouldBe(expected: 1);
+        ShouldBeDone(result: resume.Rename(version: 1, values: NameOf(name: "Tech lead")), hasChanged: true);
+        resume.Resume.Name.ShouldBe(expected: "Tech lead");
+        resume.Resume.Version.ShouldBe(expected: 2);
+    }
+
+    /// <summary>A change of a version the user did not see is refused, also a rename to the stored name.</summary>
+    /// <param name="version">The version of the change; the resume has version 2.</param>
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    [InlineData(0)]
+    public void RenameAndDelete_AnotherVersion_AnswerVersionChanged(int version)
+    {
+        UserResume resume = Load(resume: NewResume());
+        resume.Rename(version: 1, values: NameOf(name: "Tech lead"));
+
+        ResumeChangeResult[] results =
+        [
+            resume.Rename(version: version, values: NameOf(name: "Architect")),
+            resume.Rename(version: version, values: NameOf(name: "Tech lead")),
+            resume.Delete(version: version, deletedAt: _deletedAt),
+        ];
+
+        results.ShouldAllBe(elementPredicate: result => result.Outcome == ResumeChangeOutcome.VersionChanged);
+        resume.Resume.Name.ShouldBe(expected: "Tech lead");
+        resume.Resume.Version.ShouldBe(expected: 2);
+        resume.Resume.DeletedAt.ShouldBeNull();
+    }
+
+    /// <summary>A deletion marks the resume once and keeps its rows and its version.</summary>
+    [Fact]
+    public void Delete_StoredVersion_MarksTheResumeOnce()
+    {
+        UserResume resume = Load(resume: NewResume());
+        Show(resume: resume, isShown: true, itemIds: [_job]);
+
+        ShouldBeDone(result: resume.Delete(version: 1, deletedAt: _deletedAt), hasChanged: true);
+        ShouldBeRefused(
+                result: resume.Delete(version: 1, deletedAt: _deletedAt.AddDays(days: 1)),
+                outcome: ResumeChangeOutcome.NotFound);
+        ShouldBeRefused(
+                result: resume.Rename(version: 1, values: NameOf(name: "Architect")),
+                outcome: ResumeChangeOutcome.NotFound);
+
+        resume.Resume.DeletedAt.ShouldBe(expected: _deletedAt);
+        resume.Resume.Version.ShouldBe(expected: 1);
+        resume.Items.Count.ShouldBe(expected: 1);
+    }
+
+    /// <summary>
+    /// Every refusal leaves the name, the version and every row as they were. An id that is not what it has to be is
+    /// found before an order that is not whole, so an order with both faults is not found.
+    /// </summary>
+    [Fact]
+    public void Changes_EveryRefusal_LeavesTheResumeAsItWas()
+    {
+        UserResume resume = Load(resume: NewResume());
+        Show(resume: resume, isShown: true, itemIds: [_role, _own]);
+        Order(resume: resume, itemIds: [_role, _secondRole, _thirdRole]);
+        OrderSections(resume: resume, places: MixedOrder());
+        string[] before = StateOf(resume: resume);
+        SectionPlace[] all = MixedOrder();
+        SectionPlace unknown = Own(itemId: NewId());
+        SectionPlace[][] ordersOfNotAllSections =
+        [
+            [],
+            all[1..],
+            [all[0], .. all[2..]],
+            [.. all, all[0]],
+            [.. all, all[1]],
+        ];
+        SectionPlace[][] ordersOfNoSection =
+        [
+            [.. all, unknown],
+            [all[0], unknown, .. all[2..]],
+            [.. all, Own(itemId: _job)],
+        ];
+
+        ShouldBeRefusedWith(
+                outcome: ResumeChangeOutcome.NotFound,
+                results:
+                [
+                    Show(resume: resume, isShown: false, itemIds: [_role, NewId()]),
+                    .. _ordersOfNoItem.Select(selector: ids => Order(resume: resume, itemIds: ids)),
+                    .. ordersOfNoSection.Select(selector: places => OrderSections(resume: resume, places: places)),
+                ]);
+        ShouldBeRefusedWith(
+                outcome: ResumeChangeOutcome.OrderChanged,
+                results:
+                [
+                    .. _ordersOfNoWholeList.Select(selector: ids => Order(resume: resume, itemIds: ids)),
+                    .. ordersOfNotAllSections.Select(selector: places => OrderSections(resume: resume, places: places)),
+                ]);
+        ShouldBeRefusedWith(
+                outcome: ResumeChangeOutcome.VersionChanged,
+                results:
+                [
+                    resume.Rename(version: 2, values: NameOf(name: "Architect")),
+                    resume.Delete(version: 2, deletedAt: _deletedAt),
+                ]);
+
+        void ShouldBeRefusedWith(ResumeChangeOutcome outcome, ResumeChangeResult[] results)
+        {
+            results.ShouldAllBe(elementPredicate: result => result.Outcome == outcome && !result.HasChanged);
+            StateOf(resume: resume).ShouldBe(expected: before);
+        }
+    }
+
     private static readonly DateTimeOffset _createdAt = new(
             year: 2027,
             month: 1,
@@ -319,6 +657,12 @@ public sealed class ResumeRuleTests
     private static readonly Guid _job = NewId();
     private static readonly Guid _role = NewId();
     private static readonly Guid _bullet = NewId();
+    private static readonly Guid _secondRole = NewId();
+    private static readonly Guid _thirdRole = NewId();
+    private static readonly Guid _otherJob = NewId();
+    private static readonly Guid _otherRole = NewId();
+    private static readonly Guid _own = NewId();
+    private static readonly Guid _secondOwn = NewId();
 
     private static readonly FixedSection[] _fixedSections =
     [
@@ -336,6 +680,31 @@ public sealed class ResumeRuleTests
         new(id: _job, kind: LibraryItemKind.Job, parentId: null),
         new(id: _role, kind: LibraryItemKind.Role, parentId: _job),
         new(id: _bullet, kind: LibraryItemKind.Bullet, parentId: _role),
+        new(id: _secondRole, kind: LibraryItemKind.Role, parentId: _job),
+        new(id: _thirdRole, kind: LibraryItemKind.Role, parentId: _job),
+        new(id: _otherJob, kind: LibraryItemKind.Job, parentId: null),
+        new(id: _otherRole, kind: LibraryItemKind.Role, parentId: _otherJob),
+        new(id: _own, kind: LibraryItemKind.CustomSection, parentId: null),
+        new(id: _secondOwn, kind: LibraryItemKind.CustomSection, parentId: null),
+    ];
+
+    private static readonly Guid[][] _ordersOfNoWholeList =
+    [
+        [],
+        [_thirdRole, _role],
+        [_thirdRole, _role, _role],
+        [_thirdRole, _secondRole, _role, _role],
+        [_thirdRole, _secondRole, _role, _otherRole],
+        [_thirdRole, _secondRole, _role, _job],
+    ];
+
+    private static readonly Guid[][] _ordersOfNoItem =
+    [
+        [_thirdRole, _secondRole, _role, NewId()],
+        [NewId(), _role],
+        [_own],
+        [_secondOwn, _own],
+        [_thirdRole, _secondRole, _role, _own],
     ];
 
     private static Guid NewId()
@@ -394,6 +763,50 @@ public sealed class ResumeRuleTests
     private static ResumeChangeResult Show(UserResume resume, bool isShown, Guid[] itemIds)
     {
         return resume.ShowItems(isShown: isShown, itemIds: itemIds, rowIds: NewIds(count: itemIds.Length));
+    }
+
+    private static ResumeChangeResult Order(UserResume resume, Guid[] itemIds)
+    {
+        return resume.OrderItems(itemIds: itemIds, rowIds: NewIds(count: itemIds.Length));
+    }
+
+    private static ResumeChangeResult OrderSections(UserResume resume, SectionPlace[] places)
+    {
+        return resume.OrderSections(places: places, rowIds: NewIds(count: places.Length));
+    }
+
+    private static SectionPlace Fixed(FixedSection section)
+    {
+        return SectionPlace.OfFixed(section: section);
+    }
+
+    private static SectionPlace Own(Guid itemId)
+    {
+        return SectionPlace.OfOwn(itemId: itemId);
+    }
+
+    /// <summary>Gives every section of the outline once, the own ones between the fixed ones.</summary>
+    private static SectionPlace[] MixedOrder()
+    {
+        return
+        [
+            Fixed(section: FixedSection.Skills),
+            Own(itemId: _secondOwn),
+            Fixed(section: FixedSection.WorkExperience),
+            Fixed(section: FixedSection.Summaries),
+            Fixed(section: FixedSection.Education),
+            Fixed(section: FixedSection.Languages),
+            Fixed(section: FixedSection.Projects),
+            Own(itemId: _own),
+            Fixed(section: FixedSection.Certifications),
+        ];
+    }
+
+    private static void ShouldSay(UserResume resume, Guid itemId, bool? isShown, int? position)
+    {
+        ResumeItem row = resume.Items.Single(predicate: item => item.ItemId == itemId);
+        row.IsShown.ShouldBe(expected: isShown);
+        row.Position.ShouldBe(expected: position);
     }
 
     private static string[] NamesOfFields<TRow>()

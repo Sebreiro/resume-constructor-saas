@@ -58,6 +58,16 @@ public sealed class ResumeItem : IOwnedEntity
         return hasChanged;
     }
 
+    /// <summary>Puts the item at a place of its list. The word on its tick stays.</summary>
+    /// <param name="position">The place, from 1 on.</param>
+    /// <returns>True when the item had another place or none before.</returns>
+    internal bool MoveTo(int position)
+    {
+        bool isMoved = Position != position;
+        Position = position;
+        return isMoved;
+    }
+
     [Obsolete(message: "For EF Core only.")]
     private ResumeItem()
     {

@@ -72,6 +72,9 @@ public sealed class UserResume
     /// <summary>Gets the rows about items that were made since the resume was loaded.</summary>
     public IReadOnlyList<ResumeItem> AddedItems => _places.AddedItems;
 
+    /// <summary>Gets the rows about fixed sections that were made since the resume was loaded.</summary>
+    public IReadOnlyList<ResumeSection> AddedSections => _places.AddedSections;
+
     /// <summary>
     /// Makes a resume. It says nothing about any item and about any section. It is made without the outline of the
     /// library, so an item is ticked only after the resume was stored and read again.
@@ -122,6 +125,58 @@ public sealed class UserResume
         }
 
         return Done(hasChanged: hasChanged);
+    }
+
+    /// <summary>
+    /// Puts a list of items into another order for this resume only. The ids must name exactly the items of one list,
+    /// put in or not: the items of one kind under one parent. Each gets its place from 1 on, and no word on its tick.
+    /// Own sections are no such list; their order is the one of <see cref="OrderSections"/>.
+    /// </summary>
+    /// <param name="itemIds">The ids of the whole list in the new order, each once.</param>
+    /// <param name="rowIds">
+    /// New ids, as many as there are items: an item that has no row yet gets the one at its place.
+    /// </param>
+    /// <returns>That the list has the order, or why it has not.</returns>
+    /// <exception cref="ArgumentException">There are not as many row ids as items.</exception>
+    public ResumeChangeResult OrderItems(IReadOnlyList<Guid> itemIds, IReadOnlyList<Guid> rowIds)
+    {
+        return Refuse(outcome: ResumeChangeOutcome.Unknown);
+    }
+
+    /// <summary>
+    /// Puts the sections into another order. The entries must name every fixed section and every own section of the
+    /// library, each once. The places of both count in one sequence from 1 on.
+    /// </summary>
+    /// <param name="places">The sections in the new order.</param>
+    /// <param name="rowIds">
+    /// New ids, as many as there are sections: a section that has no row yet gets the one at its place.
+    /// </param>
+    /// <returns>That the sections have the order, or why they have not.</returns>
+    /// <exception cref="ArgumentException">There are not as many row ids as sections.</exception>
+    public ResumeChangeResult OrderSections(IReadOnlyList<SectionPlace> places, IReadOnlyList<Guid> rowIds)
+    {
+        return Refuse(outcome: ResumeChangeOutcome.Unknown);
+    }
+
+    /// <summary>Gives the resume another name. The name it has changes nothing and raises no version.</summary>
+    /// <param name="version">The version the user saw.</param>
+    /// <param name="values">The checked name.</param>
+    /// <returns>That the resume has the name, or why it has not.</returns>
+    public ResumeChangeResult Rename(int version, ResumeNameValues values)
+    {
+        return Refuse(outcome: ResumeChangeOutcome.Unknown);
+    }
+
+    /// <summary>
+    /// Deletes the resume: it is marked with the moment, and its rows stay. A resume that was deleted before is not
+    /// found, and it keeps its first moment.
+    /// </summary>
+    /// <param name="version">The version the user saw.</param>
+    /// <param name="deletedAt">The moment of the deletion.</param>
+    /// <returns>That the resume is deleted, or why it is not.</returns>
+    public ResumeChangeResult Delete(int version, DateTimeOffset deletedAt)
+    {
+        return Refuse(outcome: ResumeChangeOutcome.Unknown);
     }
 
     private readonly ResumePlaces _places;

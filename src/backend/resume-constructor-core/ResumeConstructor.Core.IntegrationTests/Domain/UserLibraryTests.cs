@@ -62,6 +62,26 @@ public sealed class UserLibraryTests
     }
 
     /// <summary>
+    /// Gets the number and the name of every action on a resume. They belong to no kind of library item.
+    /// </summary>
+    public static TheoryData<int, string> ActionsOfResumes
+    {
+        get
+        {
+            return new TheoryData<int, string>
+            {
+                { 1010, "ResumeCreated" },
+                { 1011, "ResumeRenamed" },
+                { 1012, "ResumeDeleted" },
+                { 1020, "ResumeItemsTicked" },
+                { 1021, "ResumeItemsLeftOut" },
+                { 1022, "ResumeItemsOrdered" },
+                { 1030, "ResumeSectionsOrdered" },
+            };
+        }
+    }
+
+    /// <summary>
     /// The number of each kind and of its four actions is stored in the rows and in the history of changes, so it
     /// never changes: an action has ten times the number of its kind, plus 0 to 3.
     /// </summary>
@@ -78,6 +98,16 @@ public sealed class UserLibraryTests
                 .ShouldBe(expected: actions);
     }
 
+    /// <summary>The number of each action on a resume is stored in the history, so it never changes.</summary>
+    /// <param name="number">The number of the action.</param>
+    /// <param name="action">The name of the action.</param>
+    [Theory]
+    [MemberData(nameof(ActionsOfResumes))]
+    public void ActionsOfResumes_StoredNumber_NamesTheSame(int number, string action)
+    {
+        ((ChangeAction)number).ToString().ShouldBe(expected: action);
+    }
+
     /// <summary>There is no other kind and no other action than the pinned ones and the save of the profile.</summary>
     [Fact]
     public void KindAndActions_All_AreThePinnedOnes()
@@ -91,6 +121,7 @@ public sealed class UserLibraryTests
         [
             1,
             .. kinds.SelectMany(selector: kind => Enumerable.Range(start: kind * 10, count: 4)),
+            .. ActionsOfResumes.Select(selector: row => row.Data.Item1),
         ]);
     }
 

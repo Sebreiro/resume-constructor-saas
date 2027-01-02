@@ -37,6 +37,9 @@ internal sealed class ResumePlaces
     /// <summary>Gets the rows about items that were made since the resume was loaded.</summary>
     internal IReadOnlyList<ResumeItem> AddedItems => _addedItems;
 
+    /// <summary>Gets the rows about fixed sections that were made since the resume was loaded.</summary>
+    internal IReadOnlyList<ResumeSection> AddedSections => _addedSections;
+
     /// <summary>Tells whether every id names an item of the library that is not deleted.</summary>
     /// <param name="itemIds">The ids.</param>
     /// <returns>True when the outline has all of them.</returns>
@@ -61,6 +64,7 @@ internal sealed class ResumePlaces
     private readonly Dictionary<FixedSection, ResumeSection> _sections;
     private readonly Dictionary<Guid, OutlineItem> _outline;
     private readonly List<ResumeItem> _addedItems = [];
+    private readonly List<ResumeSection> _addedSections = [];
 
     private static void CheckCount(IReadOnlyList<Guid> rowIds, int entries)
     {
