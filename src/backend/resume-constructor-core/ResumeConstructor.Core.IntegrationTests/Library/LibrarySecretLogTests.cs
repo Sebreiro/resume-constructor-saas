@@ -13,9 +13,10 @@ using Microsoft.Extensions.Logging;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.API.Abstractions.Library;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
-using ResumeConstructor.Core.IntegrationTests.Protection;
 using Shouldly;
 using Xunit;
+using Call = ResumeConstructor.Core.IntegrationTests.Infrastructure.SecretLogFlow.Call;
+using Step = ResumeConstructor.Core.IntegrationTests.Infrastructure.SecretLogFlow.Step;
 
 namespace ResumeConstructor.Core.IntegrationTests.Library;
 
@@ -40,31 +41,23 @@ public sealed class LibrarySecretLogTests
         using var logs = new EveryLogEntry();
         await using var shared = new ResumeApiFactory(
                 testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: logs));
-        await using WebApplicationFactory<Program> factory = WritingEveryLevel(shared: shared);
+        await using WebApplicationFactory<Program> factory = SecretLogFlow.WritingEveryLevel(shared: shared);
         using HttpClient client = factory.CreateClient();
         LibraryFiller.Filled filled = await SignInAsync(factory: factory, client: client);
         Step[] steps = StepsOf(filled: filled);
-        ShouldCoverEveryChangingRoute(factory: factory, steps: steps);
+        SecretLogFlow.ShouldCoverEveryChangingRoute(
+                factory: factory,
+                steps: steps,
+                address: ApiRoutes.Library);
         JsonObject before = (await LibraryCalls.GetLibraryAsync(client: client)).Body;
 
-        foreach (Step step in steps)
-        {
-            foreach (Call refused in step.Refused)
-            {
-                LibraryAnswer no = await SendAsync(client: client, step: step, call: refused);
-                ((int)no.StatusCode).ShouldBeInRange(from: 400, to: 499, customMessage: step.Route);
-                no.StatusCode.ShouldNotBe(expected: HttpStatusCode.Unauthorized, customMessage: step.Route);
-            }
-
-            LibraryAnswer yes = await SendAsync(client: client, step: step, call: step.Stored);
-            ((int)yes.StatusCode).ShouldBeInRange(from: 200, to: 204, customMessage: step.Route + yes.Text);
-        }
+        await SecretLogFlow.RunAsync(client: client, steps: steps);
 
         JsonObject after = (await LibraryCalls.GetLibraryAsync(client: client)).Body;
         IReadOnlyList<LoggedEntry> entries = logs.Entries;
-        ShouldHoldTheFlow(entries: entries, steps: steps);
+        SecretLogFlow.ShouldHoldTheFlow(entries: entries, steps: steps);
         EveryLogEntry.ShouldHoldNone(entries: entries, secrets: SecretsOf(steps: steps, libraries: [before, after]));
-        ErrorsIn(entries: entries).ShouldBeEmpty();
+        SecretLogFlow.ErrorsIn(entries: entries).ShouldBeEmpty();
     }
 
     /// <summary>
@@ -83,11 +76,14 @@ public sealed class LibrarySecretLogTests
             services.AddSingleton<ILoggerProvider>(implementationInstance: logs);
             failingLog.AddTo(services: services);
         });
-        await using WebApplicationFactory<Program> factory = WritingEveryLevel(shared: shared);
+        await using WebApplicationFactory<Program> factory = SecretLogFlow.WritingEveryLevel(shared: shared);
         using HttpClient client = factory.CreateClient();
         LibraryFiller.Filled filled = await SignInAsync(factory: factory, client: client);
         Step[] steps = StepsOf(filled: filled);
-        ShouldCoverEveryChangingRoute(factory: factory, steps: steps);
+        SecretLogFlow.ShouldCoverEveryChangingRoute(
+                factory: factory,
+                steps: steps,
+                address: ApiRoutes.Library);
         JsonObject library = (await LibraryCalls.GetLibraryAsync(client: client)).Body;
         LoggedSecret[] secrets = SecretsOf(steps: steps, libraries: [library]);
         failingLog.IsFailing = true;
@@ -95,7 +91,7 @@ public sealed class LibrarySecretLogTests
         foreach (Step step in steps)
         {
             int seen = logs.Entries.Count;
-            LibraryAnswer answer = await SendAsync(client: client, step: step, call: step.Stored);
+            LibraryAnswer answer = await SecretLogFlow.SendAsync(client: client, step: step, call: step.Stored);
 
             answer.StatusCode.ShouldBe(expected: HttpStatusCode.InternalServerError, customMessage: step.Route);
             string traceId = TraceOf(answer: answer);
@@ -130,7 +126,7 @@ public sealed class LibrarySecretLogTests
             services.AddSingleton<ILoggerProvider>(implementationInstance: logs);
             seam.AddTo(services: services);
         });
-        await using WebApplicationFactory<Program> factory = WritingEveryLevel(shared: shared);
+        await using WebApplicationFactory<Program> factory = SecretLogFlow.WritingEveryLevel(shared: shared);
         using HttpClient client = factory.CreateClient();
         LibraryFiller.Filled filled = await SignInAsync(factory: factory, client: client);
         seam.BeforeWrite = async () =>
@@ -147,7 +143,7 @@ public sealed class LibrarySecretLogTests
 
         answer.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: answer.Text);
         IReadOnlyList<LoggedEntry> entries = logs.Entries;
-        ErrorsIn(entries: entries).ShouldBeEmpty();
+        SecretLogFlow.ErrorsIn(entries: entries).ShouldBeEmpty();
         foreach (EventId lowered in (EventId[])[CoreEventId.SaveChangesFailed, RelationalEventId.CommandError])
         {
             entries.Where(predicate: entry => entry.EventId == lowered.Id)
@@ -168,21 +164,12 @@ public sealed class LibrarySecretLogTests
     }
 
     private const string Email = "ada.lovelace@example.test";
-    private const string EveryLevel = "Trace";
     private const char Bell = '\u0007';
-    private const string RequestLogCategory = "Microsoft.AspNetCore.HttpLogging.HttpLoggingMiddleware";
     private const string ExceptionHandlerCategory =
             "Microsoft.AspNetCore.Diagnostics.ExceptionHandlerMiddleware";
 
     private const string FailureMessage = "The test lets the write of the change log fail.";
     private const string LibraryStoreCategory = "ResumeConstructor.Core.DAL.Library.LibraryStore";
-
-    private static readonly string[] _levelSettings =
-    [
-        "Logging:LogLevel:Default",
-        "Logging:LogLevel:Microsoft.AspNetCore.Hosting.Diagnostics",
-        "Logging:LogLevel:Microsoft.AspNetCore.Routing",
-    ];
 
     /// <summary>The members of a body whose text is not looked for, for the reason the class names.</summary>
     private static readonly string[] _openMembers = ["start", "end", "issued", "expires"];
@@ -198,58 +185,6 @@ public sealed class LibrarySecretLogTests
         return LibraryFiller.SignInWithALibraryAsync(factory: factory, client: client, email: Email);
     }
 
-    /// <summary>Derives a host that holds no entry back before it reaches a logger.</summary>
-    private static WebApplicationFactory<Program> WritingEveryLevel(ResumeApiFactory shared)
-    {
-        return shared.WithWebHostBuilder(configuration: builder =>
-        {
-            foreach (string setting in _levelSettings)
-            {
-                builder.UseSetting(key: setting, value: EveryLevel);
-            }
-        });
-    }
-
-    private static Task<LibraryAnswer> SendAsync(HttpClient client, Step step, Call call)
-    {
-        return LibraryCalls.SendAsync(
-                client: client,
-                method: step.Method,
-                address: call.Address,
-                body: call.Body?.DeepClone().AsObject());
-    }
-
-    private static void ShouldCoverEveryChangingRoute(WebApplicationFactory<Program> factory, Step[] steps)
-    {
-        IEnumerable<string> changing = MappedRoutes.ReadAll(factory: factory)
-                .Where(predicate: route => route.ChangesSomething && route.IsUnder(address: ApiRoutes.Library))
-                .Select(selector: route => route.ToString());
-        steps.Select(selector: step => step.Route).Order(comparer: StringComparer.Ordinal).ShouldBe(
-                expected: changing.Order(comparer: StringComparer.Ordinal),
-                customMessage: "Every route that changes the library has its steps in this flow.");
-        steps.ShouldAllBe(elementPredicate: step => step.Refused.Count > 0);
-    }
-
-    /// <summary>
-    /// The capture saw the flow and every level: it holds the line of every request with its address, and an entry
-    /// below <c>Information</c>.
-    /// </summary>
-    private static void ShouldHoldTheFlow(IReadOnlyList<LoggedEntry> entries, Step[] steps)
-    {
-        foreach (Step step in steps)
-        {
-            string path = step.Stored.Address.Split(separator: '?')[0];
-            entries.Any(predicate: entry => string.Equals(
-                    a: entry.Category,
-                    b: RequestLogCategory,
-                    comparisonType: StringComparison.Ordinal)
-                    && entry.Text.Contains(value: path, comparisonType: StringComparison.Ordinal))
-                    .ShouldBeTrue(customMessage: step.Route);
-        }
-
-        entries.Any(predicate: entry => entry.Level < LogLevel.Information).ShouldBeTrue();
-    }
-
     /// <summary>
     /// Gives the trace of a problem answer. Its trace id is <c>version-trace-span-flags</c>, and a log writes the parts
     /// one by one.
@@ -261,23 +196,13 @@ public sealed class LibrarySecretLogTests
         return trace;
     }
 
-    private static string[] ErrorsIn(IReadOnlyList<LoggedEntry> entries)
-    {
-        return
-        [
-            .. entries.Where(predicate: entry => entry.Level >= LogLevel.Error)
-                    .Select(selector: entry => entry.Describe()),
-        ];
-    }
-
     /// <summary>Collects every text of every body of the flow and of the libraries that were read.</summary>
     private static LoggedSecret[] SecretsOf(Step[] steps, JsonObject[] libraries)
     {
-        IEnumerable<JsonNode?> bodies = steps.SelectMany(selector: step => step.Refused.Append(element: step.Stored))
-                .Select(selector: call => (JsonNode?)call.Body);
         LoggedSecret[] secrets =
         [
-            .. bodies.Concat(second: libraries)
+            .. steps.SelectMany(selector: step => step.Bodies)
+                    .Concat(second: libraries)
                     .SelectMany(selector: body => TextsOf(node: body, member: "body"))
                     .DistinctBy(keySelector: secret => secret.Value, comparer: StringComparer.Ordinal),
         ];
@@ -1003,54 +928,5 @@ public sealed class LibrarySecretLogTests
             ["name"] = new JsonArray(items: [JsonValue.Create(value: text)]),
             ["runs"] = text,
         };
-    }
-
-    /// <summary>One request of a step.</summary>
-    private sealed class Call
-    {
-        internal Call(string address, JsonObject? body)
-        {
-            Address = address;
-            Body = body;
-        }
-
-        internal string Address { get; }
-
-        internal JsonObject? Body { get; }
-    }
-
-    /// <summary>What the flow does with one route: the refused calls, and then the one that is stored.</summary>
-    private sealed class Step
-    {
-        internal Step(HttpMethod method, string pattern, Call stored, IReadOnlyList<Call> refused)
-        {
-            Method = method;
-            Route = MappedRoutes.MappedRoute.NameOf(method: method, pattern: pattern);
-            Stored = stored;
-            Refused = refused;
-        }
-
-        internal HttpMethod Method { get; }
-
-        internal string Route { get; }
-
-        internal Call Stored { get; }
-
-        internal IReadOnlyList<Call> Refused { get; }
-
-        /// <summary>Makes a step whose calls all have one address.</summary>
-        internal static Step At(
-                HttpMethod method,
-                string pattern,
-                string address,
-                JsonObject stored,
-                JsonObject[] refused)
-        {
-            return new Step(
-                    method: method,
-                    pattern: pattern,
-                    stored: new Call(address: address, body: stored),
-                    refused: [.. refused.Select(selector: body => new Call(address: address, body: body))]);
-        }
     }
 }
