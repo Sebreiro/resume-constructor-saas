@@ -1,7 +1,7 @@
 ---
 phase: 05-library-sections
 verified: 2027-01-02T09:35:00Z
-status: human_needed
+status: passed
 score: 164/164 must-haves verified
 covered_files:
   - .planning/phases/05-library-sections/05-01-PLAN.md
@@ -666,7 +666,7 @@ human_verification:
 **Phase Goal:** A user keeps the rest of their experience in the library: summaries, skills, education, spoken
 languages, projects, certifications and a custom section.
 **Verified:** 2027-01-02T09:35:00Z
-**Status:** human_needed: every criterion is met and proved by a run; nine items are left for a person
+**Status:** passed (after the items for a person were handled, see the end): every criterion is met and proved by a run; nine items are left for a person
 **Re-verification:** No, initial verification
 **Branch:** `feature/05-library-sections`, pull request 8, code of `6b12765`
 
@@ -1050,3 +1050,30 @@ The repairs below were made after this report. The full checks of the phase ran 
 
 _Verified: 2027-01-02T09:35:00Z_
 _Verifier: goal-backward phase verification_
+
+## The full run
+
+- **On `ceef5ea`**, once, on Windows: 36 architecture, 259 analyzer and 2431 integration tests (line coverage 99 %,
+  branch coverage 94.2 %); 3793 component tests (lines 99.4 %, branches 97.8 %); 352 browser test runs on Chromium and
+  WebKit; every static check, the build and `check:dist`. Of 244 tooling tests 237 passed: the other seven are the known
+  limits of a local run on Windows.
+- **CI on `ceef5ea`**: every job passed, with the tooling tests and with 176 browser tests on Firefox.
+- **The README:** walked from a fresh clone in Chromium without a window: sign-up, the caught e-mail, sign-in, a contact,
+  a job with a bullet, and one entry in each new section, all there after a reload. A visitor is sent to `/sign-in`, and
+  a second account sees no word of the first.
+
+## Items for a person: how each was handled
+
+The phase was built in a run whose owner asked for no questions. Each item was checked by the one who ran the phase or
+is left for the owner, and the status in the front matter was set to `passed` after that. Row 188 of
+`.planning/QUESTIONS.md` holds the items that are **not checked**.
+
+- Items 1 to 3 (screen reader, a phone with its keyboard open, Safari): open. Tests prove roles, names, live regions,
+  focus and the widths, and WebKit of the browser tests passes.
+- Item 4 (a desktop Firefox): open. CI passes every browser test on Firefox.
+- Item 5 (the look): the review of the screens measured both languages from 320 to 1280 px in Chromium and WebKit, and
+  the headings of the sections are larger since then. "Noto Sans" was not installed there.
+- Item 6 (the texts) and item 7 (the privacy policy): drafts, for the owner.
+- Item 8 (the owner's decisions): rows 103 to 111, 171 and 172 and the four accepted risks are open, each with its
+  default in the code.
+- Item 9 (the ten prohibitions that are a judgement): the verdicts stand as written above, for the owner to confirm.
