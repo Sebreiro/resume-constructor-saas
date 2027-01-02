@@ -387,9 +387,10 @@ Enforcement: [F-15](rule-matrix.md#f-15)
 
 The component tests run in Vitest Browser Mode on Chromium, beside the files they test, and cover at least 90% of the
 lines and 80% of the branches of the hand-written source under `src/`. A run below either threshold fails. Generated
-code, the tests themselves, the harnesses and helpers that only tests use and the browser entry are outside the
-measure, each as an exemption row. To run component tests on another browser by hand, set the variable
-`COMPONENT_BROWSER` to `webkit` or `firefox`; CI does not set it.
+code, the tests themselves, the harnesses and helpers that only tests use and the browser entry are outside the measure,
+each as an exemption row. To run component tests on another browser by hand, set the variable `COMPONENT_BROWSER` to
+`webkit` or `firefox`; CI does not set it. Not every test holds on WebKit: the comment at the variable in
+`vitest.config.ts` names the two reasons.
 
 ### Every generated mock passes its schema
 

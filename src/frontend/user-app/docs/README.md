@@ -91,15 +91,18 @@ imports only that file.
       - `section-links.tsx` has the links. A press brings the heading to the top of the window with 16 px above it and
         puts focus on it, also the second time. A link is no button of the page: it closes, saves and asks nothing, so
         an open form stays as it is.
-      - `use-section-address.ts` follows an address such as `/library#experience`. The page opens there once in a
-        visit, when the library is shown for the first time. A section that is typed later counts as a press, and "Back"
-        and "Forward" move the view and no focus. A name that is no section does nothing. It also keeps the section
-        with focus in its place while something above it changes its height, because Safari does not. A scroll is no
-        such change: the place it ends at is kept from then on. A difference of one pixel counts as a scroll, because
-        Safari can move the page by that much on its own, so after a form closes the page may stand one pixel off.
+      - `use-section-address.ts` follows an address such as `/library#experience`. The page opens there once in a visit,
+        when the library is shown for the first time. A section that is typed later counts as a press, and "Back" and
+        "Forward" move the view and no focus. A name that is no section does nothing. It also keeps the section with
+        focus in its place while something above it changes its height, because Safari does not. A scroll is no such
+        change: the place it ends at is kept from then on. A difference of one pixel counts as a scroll, because Safari
+        can move the page by that much on its own, so after a form closes the page may stand one pixel off. Known limit:
+        an address with a section that the user types by hand counts as the first entry in the router's history. A jump
+        of two or more entries from it to another page, with a changed form open, can go back by the wrong number of
+        entries or load the page anew. The browser asks before it loads anew, so no typed text is lost unseen.
       - Focus tells where the user is. An answer moves focus or the view only while focus is still in the form, in the
-        question or on the button of the move, or was lost. A user who went on to another section, or to the header,
-        stays there and hears the result.
+        question or on the button of the move, or was lost. A user who went on to another section, to the header or to a
+        button, also one that waits for the answer, stays there and hears the result.
     - `library-load.tsx` is the one block that stands in their place until then: one loading text for every wait, and
       after a failure the text of its kind, the trace id line and "Try again", which asks only what failed. After a
       change that was stored and could not be read again, the text says that the change is saved.
@@ -646,15 +649,20 @@ remembers no form entries: with that memory on, Firefox sometimes keeps a press 
 (`playwright.config.ts` has the numbers).
 
 `tooling/vitest-browser-setup.ts` gives every component test the same start: the mocks answer as at the start, the
-browser's storage is empty, the interface is English, and the mouse pointer stands in the last corner of the window.
-The browser keeps one pointer for all tests, and a control that is drawn under it takes its hover look. A test ends
-only after its page has left and no call of the api module runs, so a request of one test is never counted in the next
-one. A failed read is sent again after a pause, and that wait counts too (`tooling/open-calls.ts`).
+browser's storage is empty, the interface is English, and the mouse pointer stands in the last corner of the window. The
+browser keeps one pointer for all tests, and a control that is drawn under it takes its hover look. A test ends only
+after its page has left and no call of the api module runs, so a request of one test is never counted in the next one. A
+failed read is sent again after a pause, and that wait counts too (`tooling/open-calls.ts`). The file also gives a
+connection that a mock breaks the same error in every browser, and in WebKit it removes the service worker of the mock
+after each file.
 
-The component tests use one fixed port. To run them in two checkouts at the same time, set the variable
-`COMPONENT_PORT` in one of them to another port. They run on Chromium. What depends on the engine, such as the editor,
-focus and the keys, is run on another one by hand with `COMPONENT_BROWSER`, as the
-[rule on coverage](rules.md#component-coverage-of-90-lines-and-80-branches) says.
+The component tests use one fixed port. To run them in two checkouts at the same time, set the variable `COMPONENT_PORT`
+in one of them to another port. They run on Chromium. What depends on the engine, such as the editor, focus and the
+keys, is run on another one by hand with `COMPONENT_BROWSER`, as the
+[rule on coverage](rules.md#component-coverage-of-90-lines-and-80-branches) says. In WebKit the tests of the library
+hold. About fifty tests of the account pages, the sign-up and the header fail there, because Safari gives a button no
+focus from the pointer and its Tab key skips links; `vitest.config.ts` says so at the variable. A test that is about
+focus presses with `pressByKey` of `src/shared/testing`.
 
 ## Adding a kind of library item
 
