@@ -11,7 +11,7 @@ The application layer: the use cases of the product. A use case is a class that 
 | `ServiceStatus/` | `ServiceStatusService`, which tells whether the service can read its database |
 | `Account/` | The use cases of the account, one class per port: `SignUpService`, `EmailVerificationService`, `SignInService`, `SessionService`, `PasswordResetService`, `GoogleSignInService`, `GoogleSignUpService`, `GoogleConnectService` and `SignInMethodsService`. With them the rules of the values of an account request (`AccountRules`), the settings of those rules and of the document versions (`AccountOptions`, `DocumentOptions`, each with its validator), and `AccountMailRequest`, through which a use case queues an e-mail a user asks for |
 | `Mail/` | What turns a row of the e-mail queue into a sent e-mail: the settings of the sender and of the public address of the app, the texts of the e-mails, the builder of their links, the composer of an e-mail, the sender that runs one pass over the queue, the delay between two tries of a failed e-mail, the signal by which a use case tells the worker of a queued e-mail, and the hosted worker that runs a pass after each wait on the signal |
-| `Library/` | The use cases of the library of an account, one class per port: `LibraryService`, `ContactService`, `JobService`, `RoleService`, `BulletService`, `SummaryService`, `EducationService`, `SpokenLanguageService`, `ProjectService` and `CertificationService`. With them `LibraryChangeRunner`, the one way of a change to the store; the mapping between the items of the domain and the DTOs: `LibraryMapping` for the whole library, the profile, the contacts and the jobs with what stands under them, `FlatItemMapping` for the summaries, the education entries, the spoken languages, the projects and the certifications, `TextRunMapping` for the runs of every formatted text and `LanguageLevelMapping` for the level of a spoken language, the last two in both directions; `LibraryFieldPaths`, which names a broken rule by its path in the request; and `LibraryRegistration` |
+| `Library/` | The use cases of the library of an account, one class per port: `LibraryService`, `ContactService`, `JobService`, `RoleService`, `BulletService`, `SummaryService`, `EducationService`, `SpokenLanguageService`, `ProjectService`, `CertificationService`, `SkillGroupService`, `SkillService`, `CustomSectionService` and `CustomItemService`. With them `LibraryChangeRunner`, the one way of a change to the store; the mapping between the items of the domain and the DTOs: `LibraryMapping` for the whole library, the profile, the contacts and the jobs with what stands under them, `FlatItemMapping` for the summaries, the education entries, the spoken languages, the projects and the certifications, `GroupedItemMapping` for the skill groups and the custom sections with what stands under them, `TextRunMapping` for the runs of every formatted text and `LanguageLevelMapping` for the level of a spoken language, the last two in both directions; `LibraryFieldPaths`, which names a broken rule by its path in the request; and `LibraryRegistration` |
 
 The use cases of the account answer what happened and nothing more. They make no session and end none: the HTTP
 layer sets and deletes the session cookie. None signs anybody in, and none writes a log line, so no address, no
@@ -164,8 +164,9 @@ the first that fails ends it with nothing stored:
    checked here too: it has at least one id, no id twice and at most 200 ids.
 2. The library the request names is the one of the account. Only the save of the profile and the add of an item
    without a parent name a library, because no item in the request does it for them: a contact, a job, a summary,
-   an education entry, a spoken language, a project and a certification. Otherwise the outcome is `NotFound`, and
-   the store is not asked. So a form that was opened under another account stores nothing.
+   an education entry, a spoken language, a project, a certification, a skill group and a custom section. Otherwise
+   the outcome is `NotFound`, and the store is not asked. So a form that was opened under another account stores
+   nothing.
 3. The account exists. Otherwise the outcome is `AccountGone`.
 4. The item, or the parent of a new item or of an order, is in the library. Otherwise the outcome is `NotFound`.
 5. The item has the version the user saw (`ItemChanged`), the role is not the only one of its job (`LastRole`), the
@@ -187,6 +188,11 @@ says only what is different: the action, the check of its values and the mapping
 steps of their own: the add of a job checks a job and its first role together and makes two seeds, and the save of
 the profile makes no item.
 
+A job, a role, a skill group and a custom section are deleted with everything under them, in one change. A job keeps
+its last role; a skill group and a custom section may be empty, so their last child can be deleted, and the read gives
+an empty one with an empty list. `GroupedKindUseCaseTests` in the integration tests proves it for these two kinds and
+for what stands under them.
+
 A level of a spoken language that is missing, or that is no level, goes to the domain as nothing and is refused
 there. A stored level without a name stops the answer. So no level is ever shown or stored in place of another.
 `FlatKindUseCaseTests` in the integration tests proves it, with the use cases of the five kinds of
@@ -196,8 +202,8 @@ A change whose values are the stored ones is `Done`, and the version stays. An a
 stored item, read after the change. A deletion and an order answer no item.
 
 No class of `Library/` takes a logger, so no name, no contact and no text of a library reaches a log through it.
-`WorkUseCaseTests` and `FlatKindUseCaseTests` in the integration tests look for them in the log of a host at every
-level.
+`WorkUseCaseTests`, `FlatKindUseCaseTests` and `GroupedKindUseCaseTests` in the integration tests look for them in
+the log of a host at every level.
 
 ## Allowed dependencies
 

@@ -362,7 +362,12 @@ public sealed class WorkUseCaseTests : IAsyncDisposable
                 outcome: "NotFound");
     }
 
-    /// <summary>The list of each kind takes the order of its ids.</summary>
+    /// <summary>
+    /// The list of each kind takes the order of its ids. The orders of the other kinds are proved for the contacts by
+    /// <see cref="ProfileAndContactUseCaseTests"/>, for the kinds without a list of their own by
+    /// <see cref="FlatKindUseCaseTests"/>, and for the skill groups, the custom sections and what stands under them by
+    /// <see cref="GroupedKindUseCaseTests"/>.
+    /// </summary>
     /// <param name="kind">The kind of the items.</param>
     /// <param name="action">The action the store is told.</param>
     /// <returns>A task that completes when the proof is done.</returns>
