@@ -25,11 +25,11 @@ import type {
   RoleResponseDto,
 } from "@/api";
 import { setLanguage } from "@/shared/i18n";
-import { expectRequestProblem, requestKindCases, waitForArrival } from "@/shared/testing";
+import { expectRequestProblem, pressByKey, requestKindCases, waitForArrival } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
 import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
 import { ItemForm, PageButton } from "./item-form";
-import { itemFormCases, renderTypedForm } from "./item-form-cases";
+import { changedSinceText, itemFormCases, renderTypedForm } from "./item-form-cases";
 import type { ItemFormKind } from "./item-form-cases";
 import { LibraryLoad } from "./library-load";
 import { renderWithLibrary } from "./library-test-page";
@@ -538,7 +538,7 @@ test.for(requestKindCases)("shows a failed save with its text, and Save tries ag
   await renderTypedForm(editKind);
   failSave.mockReturnValueOnce(row.error);
 
-  await save.click();
+  await pressByKey(save);
 
   await expectRequestProblem(form, row);
   await expectTyped();
@@ -546,6 +546,58 @@ test.for(requestKindCases)("shows a failed save with its text, and Save tries ag
   await save.click();
   await expect.element(button("Edit contact")).toHaveFocus();
   expect(sentLibraryRequests().map(({ body }) => body)).toMatchObject([{ value: editKind.typed, version: 1 }]);
+});
+
+/**
+ * Saves the contact without an answer and types its first text again. The server stored the change all the same.
+ */
+const typeBackAfterNoAnswer = async (): Promise<void> => {
+  const { first } = await renderTypedForm(editKind);
+  await applyLibraryMock({ library: contactAs(2, editKind.typed), calls: { editContact: "failed" } });
+  await save.click();
+  await expect.element(message).toHaveTextContent("The server failed to answer. Try again.");
+  await expect.element(page.getByText(editKind.typed, { exact: true })).toBeVisible();
+  await applyLibraryMock({ calls: { editContact: "ok" } });
+  await field.fill(first);
+};
+
+test("a text typed back after a save without an answer is not saved for sure: a press elsewhere is held", async () => {
+  await typeBackAfterNoAnswer();
+
+  await button("Add contact").click();
+
+  await expect.element(message).toHaveTextContent("This text is not saved yet. Save it or press Cancel first.");
+  await expect.element(save).toHaveFocus();
+  await expect.element(field).toHaveValue("ada@example.test");
+});
+
+test("Cancel after a save without an answer leaves the page with what the server stored", async () => {
+  await typeBackAfterNoAnswer();
+
+  await cancel.click();
+
+  await expect.element(button("Edit contact")).toHaveFocus();
+  await expect.element(page.getByText(editKind.typed, { exact: true })).toBeVisible();
+  await expect.element(contact).not.toBeInTheDocument();
+  expect(sentLibraryRequests()).toHaveLength(1);
+});
+
+test("a stored item after a save without an answer is the start again: the same text is no change", async () => {
+  await typeBackAfterNoAnswer();
+  await save.click();
+  await expect.element(message).toHaveTextContent(changedText);
+  await applyLibraryMock({ calls: { editContact: "loading" } });
+  await button("Save mine over it").click();
+  await expect.poll(() => sentLibraryRequests().length).toBe(3);
+  await field.fill("later@example.test");
+  releaseHeldLibraryRequests();
+  await expect.element(form.getByRole("status")).toHaveTextContent(changedSinceText);
+  await field.fill("ada@example.test");
+
+  await save.click();
+
+  await expect.element(button("Edit contact")).toHaveFocus();
+  expect(sentLibraryRequests()).toHaveLength(3);
 });
 
 test.for(

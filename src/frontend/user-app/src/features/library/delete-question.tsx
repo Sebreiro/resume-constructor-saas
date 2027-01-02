@@ -19,8 +19,8 @@ export interface DeleteQuestionProps extends ItemDeleteOptions {
   /** The text of the red button. */
   readonly confirm: string;
 
-  /** Whether the item is the only role of its job, which cannot be deleted; left out for every other kind. */
-  readonly isOnlyRole?: boolean;
+  /** Whether the page lets the item be deleted now: every item but the only role of a job. */
+  readonly canDelete: boolean;
 }
 
 /**
@@ -68,7 +68,7 @@ const useQuestionElement = ({ page, part }: OpenItemProps): RefObject<HTMLDivEle
  * @param props - The page, the item, the call and the texts.
  * @returns The question, a group named by its text.
  */
-export const DeleteQuestion = ({ question, confirm, isOnlyRole = true, ...options }: DeleteQuestionProps) => {
+export const DeleteQuestion = ({ question, confirm, canDelete, ...options }: DeleteQuestionProps) => {
   const { t } = useTranslation("library");
   const id = useId();
   const [textId, messageId] = [`${id}-text`, `${id}-message`];
@@ -77,7 +77,7 @@ export const DeleteQuestion = ({ question, confirm, isOnlyRole = true, ...option
   const groupRef = useQuestionElement(options);
   const { message, isSending, isLastRole, onDelete } = useItemDelete(options);
   const answerRef = useAnswerInSight<HTMLDivElement>(message, isSending, () => [groupRef.current]);
-  const isBlocked = isLastRole && isOnlyRole;
+  const isBlocked = isLastRole && !canDelete;
 
   const onKeep = (): void => {
     if (!isSending) {

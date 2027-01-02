@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 import {
   applyAccountMock,
@@ -8,6 +8,7 @@ import {
   mockEmptyLibrary,
   mockFilledLibrary,
   releaseHeldLibraryRequests,
+  sentLibraryRequests,
   sessionQueryOptions,
   signInMethodsQueryOptions,
   applyLibraryMock,
@@ -119,6 +120,20 @@ const signInAsAda = async (): Promise<void> => {
 };
 
 /**
+ * Signs Lin out with the button of the header, signs Ada in and opens her library.
+ *
+ * @returns A promise that settles when the page of her library is open.
+ */
+const signOutAndInAsAda = async (): Promise<void> => {
+  await header.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect.element(titleOf("Sign in")).toBeVisible();
+  await applyLibraryMock({ library: mockFilledLibrary });
+  await signInAsAda();
+  await header.getByRole("link", { name: "Library", exact: true }).click();
+  await expect.element(titleOf("Your library")).toBeVisible();
+};
+
+/**
  * Gives the page time to ask for the library of the second user, then answers the request of the first one, and gives
  * that late answer time to arrive. The second user has to have a request of her own: one that joined the open request
  * of the first would get her answer.
@@ -215,16 +230,41 @@ test("the late answer to the first user is neither shown nor stored on a page th
 
 test("the late answer to the first user does not reach the one who signed in after the sign-out", async () => {
   await openHeldLibraryOfLin();
-  await header.getByRole("button", { name: "Sign out", exact: true }).click();
-  await expect.element(titleOf("Sign in")).toBeVisible();
-  await applyLibraryMock({ library: mockFilledLibrary });
-  await signInAsAda();
-  await header.getByRole("link", { name: "Library", exact: true }).click();
-  await expect.element(titleOf("Your library")).toBeVisible();
+  await signOutAndInAsAda();
 
   await answerLinLate();
 
   await expectLibraryOfAda();
+});
+
+test("the late answer to a save of the first user changes nothing for the one who signed in next", async () => {
+  await openLibraryOfLin();
+  await applyLibraryMock({ calls: { saveProfile: "loading" } });
+  await main.getByRole("button", { name: "Add your profile", exact: true }).click();
+  await main.getByRole("textbox", { name: "Full name", exact: true }).fill("Lin Example");
+  await main.getByRole("button", { name: "Save", exact: true }).click();
+  await expect.poll(sentLibraryRequests).toHaveLength(1);
+  await signOutAndInAsAda();
+  await expectLibraryOfAda();
+  const shown: unknown[] = [];
+  onTestFinished(
+    queryClient.getQueryCache().subscribe(() => {
+      shown.push(queryClient.getQueryData(libraryKey));
+    }),
+  );
+
+  releaseHeldLibraryRequests();
+
+  await expect.poll(() => queryClient.getMutationCache().getAll()).toEqual([]);
+  await waitForArrival();
+  await expectLibraryOfAda();
+  expect(shown).toEqual(shown.map(() => mockFilledLibrary));
+  expect(
+    main
+      .getByRole("status")
+      .elements()
+      .map((element) => element.textContent),
+  ).toEqual([""]);
 });
 
 test("a visitor who opens the library signs in and comes back to it, and no library is asked before", async () => {

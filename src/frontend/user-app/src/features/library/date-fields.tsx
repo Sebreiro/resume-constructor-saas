@@ -278,6 +278,28 @@ export const toDateRangeRequest = (values: DateRangeValues): { readonly start?: 
 };
 
 /**
+ * Gives the month of a date that no request can carry yet, because its year is empty.
+ *
+ * @param date - What the two fields of the date hold.
+ * @returns The month, or an empty text when there is none or the date has a year.
+ */
+export const unsentMonthOf = (date: DateValue): string => (writtenDateOf(date) === undefined ? date.month : "");
+
+/**
+ * Gives what the fields of two dates hold beside the members of their request: the box, and a month without its year.
+ * So a choice that makes no difference in the request still counts as typed. The fields of a stored item, and those
+ * that passed the checks, hold no more than what they say in the request.
+ *
+ * @param values - What the fields hold, as the user typed it.
+ * @returns The box and the two months. The end does not count while the box is ticked.
+ */
+export const unsentDatesOf = (values: DateRangeValues) => ({
+  goesOn: values.goesOn,
+  startMonth: unsentMonthOf({ month: values.startMonth, year: values.startYear }),
+  endMonth: values.goesOn ? "" : unsentMonthOf({ month: values.endMonth, year: values.endYear }),
+});
+
+/**
  * The props of {@link DateGroup}.
  */
 export interface DateGroupProps {
@@ -348,6 +370,7 @@ export const DateRange = ({ boxLabel, ...group }: DateRangeProps) => {
     <DateGroup label={t("field.datesOptional")} hint={t("hint.dates")}>
       <EdgeDateField {...group} edge="start" isRequired={false} />
       <CheckboxField
+        autoComplete="off"
         checked={values.goesOn}
         onChange={({ target }) => {
           onChange({ goesOn: target.checked }, dateRangeFields);

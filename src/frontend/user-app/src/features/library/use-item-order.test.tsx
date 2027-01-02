@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { applyLibraryMock, libraryReads, mockCreatedAt, mockFilledLibrary } from "@/api";
 import type { LibraryResponseDto } from "@/api";
+import { pressByKey } from "@/shared/testing";
 import { ItemActions } from "./item-actions";
 import { button, LibraryTestPage, refusalOf, renderWithLibrary } from "./library-test-page";
 import { MoveProblem } from "./move-problem";
@@ -191,9 +192,9 @@ test.for([
   "a refused move of a role that is gone says so under the nearest heading that is left: $left",
   async ({ library, under }) => {
     const { ends } = await renderLists();
-    await button("Move down Lead").click();
+    await pressByKey(button("Move down Lead"));
     await expect.element(button("Move down Lead")).toHaveFocus();
-    await button("Move up Engineer").click({ force: true });
+    await pressByKey(button("Move up Engineer"));
     await applyLibraryMock({ library: { ...library, jobs: library.jobs.map((job) => ({ ...job, roles: [] })) } });
 
     ends[0]?.reject(refusalOf("NotFound"));

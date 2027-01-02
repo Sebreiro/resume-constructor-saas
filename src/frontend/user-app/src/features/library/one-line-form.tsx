@@ -10,7 +10,7 @@ import { KindForm } from "./kind-form";
 import { libraryLimits } from "./library-limits";
 import type { OpenItemProps } from "./library-page";
 import { LineField } from "./line-field";
-import styles from "./work-part.module.css";
+import styles from "./item-text.module.css";
 
 /**
  * What the form holds, as the user typed it.

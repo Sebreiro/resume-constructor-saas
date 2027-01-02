@@ -14,6 +14,8 @@ import {
   testItem,
   resizePage,
   gapBetween,
+  phoneWidth,
+  rightmostIn,
   tooLongText,
   wrongCharacterText,
 } from "./library-test-page";
@@ -387,4 +389,16 @@ test("a summary that is only opened sends nothing, and its text is wider than it
   await expect.element(editBackend).toHaveFocus();
   await waitForArrival();
   expect(sentBodies()).toEqual([]);
+});
+
+test("a label of 200 characters stays in its card on a phone", async () => {
+  await resizePage(phoneWidth);
+  const label = "L".repeat(200);
+  const { container } = await renderLibraryScreen({ library: withSummaries({ ...backend, label }) });
+
+  await expect.element(page.getByText(label, { exact: true }).first()).toBeVisible();
+
+  const card = container.querySelector("#summaries ul");
+  expect(rightmostIn(card)).toBeLessThanOrEqual((card?.getBoundingClientRect().right ?? 0) - 16);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
 });

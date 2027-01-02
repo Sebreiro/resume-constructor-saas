@@ -12,7 +12,7 @@ import {
   sessionQueryOptions,
 } from "@/api";
 import type { LibraryCallAnswer, LibraryMock } from "@/api";
-import { expectRunningRequest, renderScreen, waitForArrival } from "@/shared/testing";
+import { expectRunningRequest, pressByKey, renderScreen, waitForArrival } from "@/shared/testing";
 import { itemFormCases } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 
@@ -261,7 +261,7 @@ test.for([
   async ({ answer, traceId }) => {
     const { announced } = await renderTyped(answer);
 
-    await save.click();
+    await pressByKey(save);
 
     await expect.element(form.getByRole("alert")).toHaveTextContent(failedText);
     await expect.element(form.getByText(`Trace ID: ${traceId}`, { exact: true })).toBeVisible();
@@ -287,7 +287,7 @@ test.for([
   async ({ answer, text }) => {
     await renderTyped(answer);
 
-    await save.click();
+    await pressByKey(save);
 
     await expect.element(form.getByRole("alert")).toHaveTextContent(text);
     await expect.element(form.getByText(/Trace ID/u)).not.toBeInTheDocument();

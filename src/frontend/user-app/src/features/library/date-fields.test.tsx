@@ -140,6 +140,7 @@ test("asks for no date: no field is required and nothing is ticked", async () =>
   await renderDates();
 
   await expect.element(goesOn).not.toBeChecked();
+  await expect.element(goesOn).toHaveAttribute("autocomplete", "off");
   for (const field of [startMonth, startYear, endMonth, endYear]) {
     await expect.element(field).toHaveValue("");
     await expect.element(field).not.toBeRequired();

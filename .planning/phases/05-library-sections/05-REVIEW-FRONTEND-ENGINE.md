@@ -187,3 +187,18 @@ for example `item-text.module.css`. Do it before Phase 6 takes the views.
   the contract, apart from WR-02.
 - **The shared test helpers** cannot pass on nothing: `rightmostIn` is endless for an empty part, and the test of the
   large library sees its rows and a wait above zero before it compares.
+
+## Fixes
+
+- **WR-01:** fixed in `c922076`. After a save without an answer an edit counts as changed until the form has another
+  stored item, so "Save" sends the text and a press elsewhere is held. "Cancel" shows the library that was read after the
+  failure. One shared case for every kind.
+- **WR-02:** fixed in `d734635`, with the row of `05-UI-SPEC.md`. No browser spec held the old behaviour.
+- **WR-03:** two tests in `cf5f723`. The first fails when the read aside stands outside `userDataKey`, the second when a
+  save writes its answer into the cache.
+- **IN-01:** left. It is for the security audit.
+- **IN-02:** left. It is a known limit, for the app's README.
+- **IN-03:** the comment, in `bb3c1be`.
+- **IN-04:** fixed in `d69ab76`: `item-text.module.css`.
+- **IN-05:** fixed in `bb3c1be`: the comments speak of any item that holds a list, and the question before a delete takes
+  `canDelete`.

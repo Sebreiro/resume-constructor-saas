@@ -15,7 +15,7 @@ import {
   sessionQueryOptions,
 } from "@/api";
 import type { LibraryOperationName, LibraryResponseDto } from "@/api";
-import { renderScreen } from "@/shared/testing";
+import { pressByKey, renderScreen } from "@/shared/testing";
 
 /**
  * For component tests only. The stored item of a form after another tab changed it.
@@ -38,7 +38,7 @@ export interface ChangedItem {
  * For component tests only. What a form says when its item, or what a new item belongs to, is gone.
  */
 export interface GoneItem {
-  /** Whether the item of an edit is gone, or the job or the role of a new item. */
+  /** Whether the item of an edit is gone, or the item a new one belongs to. */
   readonly what: "item" | "parent";
 
   /** The library without it. */
@@ -121,6 +121,12 @@ const form = page.getByRole("form");
 const message = form.getByRole("alert");
 
 /**
+ * Finds a text of the stored item in the choice after a conflict.
+ */
+const savedNow = (text: string): Locator =>
+  form.getByRole("group", { name: "Saved now", exact: true }).getByText(text, { exact: true });
+
+/**
  * Reads what a field holds: a text field has a value, and the area of a formatted text has its text.
  */
 const heldBy = (field: Locator): string | null => {
@@ -141,26 +147,34 @@ const PageOfAccount = ({ children }: { readonly children: ReactElement }) => {
 };
 
 /**
+ * Makes the page a strict one, as in the app: in development React takes each new part off the page once and puts it
+ * back. WebKit cannot move a form without taking it out of the page. When React does so in the step of a key, the key
+ * stands in its place and the cursor goes to the end. That is so in development only, so the page is none there.
+ */
+const AppMode = "moveBefore" in Element.prototype ? StrictMode : Fragment;
+
+/**
  * For component tests only. Renders the page of a form for a signed-in user, as the app does for each account, opens
- * the form and types the text of its kind. As in the app the page is a strict one: in development React takes each new
- * part off the page once and puts it back.
+ * the form and types the text of its kind.
  *
  * @param kind - The form.
- * @returns What the rendered screen gives.
+ * @returns What the rendered screen gives, and what the field held when the form opened.
  */
 export const renderTypedForm = async (kind: ItemFormKind) => {
   await applyAccountMock({ session: "signed-in" });
   await applyLibraryMock({ library: kind.library });
   const strictPage = (
-    <StrictMode>
+    <AppMode>
       <PageOfAccount>{kind.page}</PageOfAccount>
-    </StrictMode>
+    </AppMode>
   );
   const rendered = await renderScreen(strictPage, { path: "/library" });
   await kind.open();
+  await expect.element(kind.field).toBeVisible();
+  const first = heldBy(kind.field) ?? "";
   await kind.field.fill(kind.typed);
 
-  return rendered;
+  return { ...rendered, first };
 };
 
 /**
@@ -169,15 +183,6 @@ export const renderTypedForm = async (kind: ItemFormKind) => {
 const refuse = async ({ operation }: ItemFormKind, press: () => Promise<void> = () => save.click()): Promise<void> => {
   await applyLibraryMock({ calls: { [operation]: "NotFound" } });
   await press();
-};
-
-/**
- * Presses "Save" with the keyboard, for a case whose point is the focus after it. Safari gives a button that is pressed
- * with the pointer no focus. Nothing is lost by that: the next Tab goes on from the pressed button.
- */
-const pressSaveByKey = async (): Promise<void> => {
-  save.element().focus();
-  await userEvent.keyboard("{Enter}");
 };
 
 const accountCases = (kind: ItemFormKind): void => {
@@ -202,7 +207,7 @@ const accountCases = (kind: ItemFormKind): void => {
       await applyAccountMock({ session });
       const isGone = kind.gone !== undefined;
 
-      await refuse(kind, pressSaveByKey);
+      await refuse(kind, () => pressByKey(save));
 
       await expect.element(message).toHaveTextContent(isGone ? goneTexts[kind.gone.what] : failedText);
       expect(form.getByText("Trace ID: 00-mock-trace-02", { exact: true }).elements()).toHaveLength(isGone ? 0 : 1);
@@ -250,8 +255,7 @@ const changedCases = (kind: ItemFormKind, { library, savedText, version, edit }:
     await renderTypedForm(kind);
     await applyLibraryMock({ library, calls: { [kind.operation]: "ItemChanged" } });
     await save.click();
-    const block = form.getByRole("group", { name: "Saved now", exact: true });
-    await expect.element(block.getByText(savedText, { exact: true })).toBeVisible();
+    await expect.element(savedNow(savedText)).toBeVisible();
     expect(heldBy(kind.field)).toBe(kind.typed);
   };
 
@@ -274,6 +278,28 @@ const changedCases = (kind: ItemFormKind, { library, savedText, version, edit }:
     await expect.element(edit).toHaveFocus();
     const [refused, sent] = sentLibraryRequests().map(({ body }) => body);
     expect(sent).toEqual({ ...Object(refused), version });
+  });
+};
+
+/**
+ * For the form of a stored item: the server stored the text, or another one came meanwhile, and the page got no answer.
+ */
+const unansweredCase = (kind: ItemFormKind, { library, savedText }: ChangedItem): void => {
+  test(`${kind.name}, stored without an answer, then typed back: Save asks the server`, async () => {
+    const { first } = await renderTypedForm(kind);
+    await applyLibraryMock({ calls: { [kind.operation]: "failed" }, library });
+    await save.click();
+    await expect.element(message).toHaveTextContent(failedText);
+    await expect.poll(libraryReads).toBe(2);
+    await applyLibraryMock({ calls: { [kind.operation]: "ok" } });
+    await kind.field.fill(first);
+
+    await save.click();
+
+    await expect.element(savedNow(savedText)).toBeVisible();
+    expect(heldBy(kind.field)).toBe(first);
+    const versions = sentLibraryRequests().map(({ body }) => (body as { readonly version: number }).version);
+    expect(versions).toEqual([kind.kept.version - 1, kind.kept.version - 1]);
   });
 };
 
@@ -585,6 +611,9 @@ export const itemFormCases = (kind: ItemFormKind): void => {
   }
   if (kind.changed !== undefined) {
     changedCases(kind, kind.changed);
+    if (kind.kept.version > 1) {
+      unansweredCase(kind, kind.changed);
+    }
     conflictInSightCases(kind, kind.changed);
   }
 };

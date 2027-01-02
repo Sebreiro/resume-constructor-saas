@@ -4,7 +4,7 @@ import { useAddCertification, useEditCertification } from "@/api";
 import type { CertificationResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { CertificationText } from "./certification-view";
-import { DateField, DateGroup, dateValueOf } from "./date-fields";
+import { DateField, DateGroup, dateValueOf, unsentMonthOf } from "./date-fields";
 import type { DateValue } from "./date-fields";
 import {
   checkLaterDate,
@@ -142,7 +142,10 @@ const certificationKind: ItemKind<CertificationResponseDto, CertificationFormVal
     const isSameLine = (["name", "issuer", "link"] as const).every((field) => values[field] === stored[field]);
     return isSameLine && isSameDate(values.issued, stored.issued) && isSameDate(values.expires, stored.expires);
   },
-  requestOf: toCertificationRequest,
+  requestOf: (values) => ({
+    ...toCertificationRequest(values),
+    unsentMonths: [unsentMonthOf(values.issued), unsentMonthOf(values.expires)],
+  }),
   check: ({ name, issuer, issued, expires, link }) =>
     errorsOf({
       name: checkRequiredLine(name, libraryLimits.name),

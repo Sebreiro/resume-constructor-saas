@@ -6,9 +6,9 @@ export type { LibraryResponseDto } from "./generated/model/library-response-dto.
 
 /**
  * The query options for the `getLibrary` operation, for `useQuery(libraryQueryOptions())`: the whole library of the
- * signed-in user in one answer, with the profile, the contacts and the jobs. The query function sends the request
- * through the api module's mutator, so the data is the validated answer and the error is one of the api module's
- * errors. A visitor has no library, so the page asks only when the session answer says signed in.
+ * signed-in user in one answer, with the profile and the list of each other section. The query function sends the
+ * request through the api module's mutator, so the data is the validated answer and the error is one of the api
+ * module's errors. A visitor has no library, so the page asks only when the session answer says signed in.
  *
  * The library is asked each time its page opens. The answer is dropped as soon as no part of the page reads it, so an
  * answer of an earlier visit is never shown, and it is stale at once. The query never asks again by itself while

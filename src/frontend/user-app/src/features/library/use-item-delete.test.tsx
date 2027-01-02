@@ -3,6 +3,7 @@ import { page } from "vitest/browser";
 import { applyLibraryMock, mockCreatedAt, mockFilledLibrary } from "@/api";
 import type { LibraryChange, LibraryResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import { pressByKey } from "@/shared/testing";
 import { DeleteQuestion } from "./delete-question";
 import { ItemActions } from "./item-actions";
 import { button, lastRoleText, LibraryTestPage, refusalOf, renderWithLibrary } from "./library-test-page";
@@ -62,7 +63,7 @@ const TestRoles = ({ page: libraryPage }: Pick<OpenItemProps, "page">) => {
               version={version}
               question={t("delete.role", { name: title })}
               confirm={t("delete.confirmRole")}
-              isOnlyRole={roles.length === 1}
+              canDelete={roles.length > 1}
               remove={(shownVersion) => remove(id, shownVersion)}
             />
           ) : null}
@@ -104,7 +105,7 @@ const deleteAsLastRole = async (left: Role) => {
   const queryClient = await openQuestion(withRoles(role, secondRole), "Senior engineer");
   remove.mockRejectedValue(refusalOf("LastRole"));
   await applyLibraryMock({ library: withRoles(left) });
-  await confirm.click();
+  await pressByKey(confirm);
   return queryClient;
 };
 

@@ -2,7 +2,7 @@ import { useRef } from "react";
 import type { RefObject } from "react";
 import { useAddEducation, useEditEducation } from "@/api";
 import type { EducationResponseDto } from "@/api";
-import { useDatedText } from "./dated-text";
+import { unsentDatedTextOf, useDatedText } from "./dated-text";
 import { EducationFields, educationTexts } from "./education-fields";
 import {
   checkEducation,
@@ -47,7 +47,7 @@ const educationKind: ItemKind<EducationResponseDto, EducationFormValues, Educati
   isWide: true,
   valuesOf: educationFormValues,
   isSame: isSameEducation,
-  requestOf: (values) => ({ ...toEducationRequest(values), isLinkTyped: values.isLinkTyped }),
+  requestOf: (values) => ({ ...toEducationRequest(values), ...unsentDatedTextOf(values) }),
   check: checkEducation,
   savedText: (education) => <EducationText education={education} />,
   useErrorText: () => useFieldErrorText(educationTexts),

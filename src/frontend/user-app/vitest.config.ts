@@ -8,6 +8,12 @@ type ComponentBrowser = (typeof componentBrowsers)[number];
 /**
  * Reads the browser the component tests run in from the variable `COMPONENT_BROWSER`. CI does not set it.
  *
+ * In WebKit the tests of the library hold. About fifty of the account pages and of the sign-up, and the two of the tab
+ * order of the header, fail there, and neither is a fault of the app:
+ * - A test presses a button or a box with the pointer and then expects focus on it. Safari gives it none. A test that
+ *   has to hold in WebKit too presses with `pressByKey` of `src/shared/testing`.
+ * - A test expects the Tab key to stop at links. Safari skips them, unless the user turned that on.
+ *
  * @returns The browser of the variable, and Chromium when it is not set.
  */
 const readComponentBrowser = (): ComponentBrowser => {

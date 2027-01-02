@@ -1,4 +1,11 @@
-import { MutationCache, onlineManager, QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
+import {
+  CancelledError,
+  MutationCache,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+  QueryObserver,
+} from "@tanstack/react-query";
 import type { PropsWithChildren } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
@@ -376,6 +383,22 @@ test("a page that was left gets no library and asks for none", async () => {
 
   expect(client.getQueryData(libraryKey)).not.toEqual(mockFilledLibrary);
   expect(readsAgain()).toBe(1);
+});
+
+test("the stored library of a user whose data was dropped meanwhile does not come into the cache", async () => {
+  const { client, readsAgain } = await renderCall();
+  await applyLibraryMock({ library: { late: mockFilledLibrary } });
+  const onRead = vi.fn();
+  const running = errorOf(readStoredLibrary(client, onRead));
+  await expect.poll(readsAgain).toBe(1);
+
+  dropUserData(client);
+  releaseHeldLibraryRequests();
+
+  const failure = await running;
+  expect(client.getQueryData(libraryKey)).toBeUndefined();
+  expect(onRead).not.toHaveBeenCalled();
+  expect(failure).toBeInstanceOf(CancelledError);
 });
 
 test("a read that is not sent, because the browser says that it has no connection, is no read", async () => {

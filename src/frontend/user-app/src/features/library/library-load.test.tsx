@@ -17,6 +17,7 @@ import {
   expectRetryStaysInPlace,
   expectRunningRequest,
   mockedRequestKindCases,
+  pressByKey,
   renderScreen,
   requestKindCases,
   waitForArrival,
@@ -168,7 +169,7 @@ test("asks the session again when its request failed, then the library, and move
   await applyAccountMock({ session: "signed-in" });
   await applyLibraryMock({ library: "loading" });
 
-  await tryAgain.click();
+  await pressByKey(tryAgain);
   await expect.poll(libraryReads).toBe(1);
 
   await expectRunningRequest({ block: busyBlock(), button: tryAgain, text: loadingText });
@@ -223,7 +224,7 @@ test("a second failure is a new alert, and focus stays on the button", async () 
   const { tryAgain, alertElement } = await renderFailed("library");
   const first = alertElement();
 
-  await tryAgain.click();
+  await pressByKey(tryAgain);
   await expect.poll(() => first?.isConnected).toBe(false);
 
   await expect.poll(() => alertElement()?.textContent).toBe(failedText);

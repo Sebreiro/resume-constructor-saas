@@ -27,7 +27,7 @@ import { RoleText } from "./role-form";
 import { useItemSave } from "./use-item-save";
 import type { OpenItemProps } from "./library-page";
 import type { ItemSaveOptions } from "./use-item-save";
-import styles from "./work-part.module.css";
+import styles from "./item-text.module.css";
 
 /**
  * The props of a part that shows a stored job.

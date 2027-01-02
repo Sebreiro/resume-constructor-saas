@@ -11,7 +11,7 @@ import type { OpenPart } from "./use-open-part";
  *   sent.
  * - `same`: it was refused, and the stored item says what the form says, so nothing is left to choose.
  * - `changed`: it was refused, and the stored item says something else.
- * - `gone`: it was refused, because the item, or the job or the role a new item belongs to, is there no longer.
+ * - `gone`: it was refused, because the item, or the item a new one belongs to, is there no longer.
  * - `dropped`: the browser is signed in to another account or to none, so the page drops the form with everything else.
  */
 export type SaveEnding<Item> =

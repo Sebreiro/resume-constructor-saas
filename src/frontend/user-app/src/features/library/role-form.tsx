@@ -13,7 +13,7 @@ import { libraryKinds } from "./library-kinds";
 import { roleTexts } from "./library-texts";
 import { RoleFields } from "./role-fields";
 import type { OpenItemProps } from "./library-page";
-import styles from "./work-part.module.css";
+import styles from "./item-text.module.css";
 
 /**
  * The props of a part that shows a stored role.

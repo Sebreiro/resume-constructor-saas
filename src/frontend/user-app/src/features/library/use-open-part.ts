@@ -12,7 +12,7 @@ export type OpenPart = LibraryPlace & { readonly spot: "add" | "edit" | "delete"
  * What the open form or question tells the page, so a press elsewhere can be answered. A question is never changed.
  */
 export interface OpenForm {
-  /** Tells whether a field holds something else than when the form opened. */
+  /** Tells whether a field holds something else than when the form opened, or something that is not stored for sure. */
   readonly isChanged: () => boolean;
 
   /** Says in the message of the form that the text is not saved yet, as a new alert for each call. */

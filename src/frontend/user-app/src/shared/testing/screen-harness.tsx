@@ -8,7 +8,7 @@ import {
 } from "@tanstack/react-router";
 import type { ReactElement } from "react";
 import { expect, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { LeaveForProviderContext, requestDefaults } from "@/api";
@@ -101,6 +101,19 @@ export const renderScreenOfTrip = async (element: ReactElement, options: RenderS
 };
 
 /**
+ * For component tests only. Presses a button with the keyboard, for a case whose point is the focus after it. Safari
+ * gives a button that is pressed with the pointer no focus. Nothing is lost by that: the next Tab goes on from the
+ * pressed button.
+ *
+ * @param button - The button.
+ * @returns A promise that settles when the key was pressed.
+ */
+export const pressByKey = async (button: Locator): Promise<void> => {
+  button.element().focus();
+  await userEvent.keyboard("{Enter}");
+};
+
+/**
  * For component tests only. Presses "Try again" under a failed request that has a trace id line, with a next request
  * that stays open, and expects that the button does not move: while the request runs the status element holds the
  * checking text, the old problem is gone, and the trace id line is still between the two, outside the status element.
@@ -115,7 +128,7 @@ export const expectRetryStaysInPlace = async (retry: Locator, checking: string):
   await expect.element(traceLine).toBeVisible();
   const atRest = { top: topOfRetry(), traceText: traceLine.element().textContent };
 
-  await retry.click();
+  await pressByKey(retry);
 
   const status = page.getByRole("status").filter({ hasText: checking });
   await expect.element(status).toBeVisible();

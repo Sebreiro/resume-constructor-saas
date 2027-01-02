@@ -581,7 +581,7 @@ at 320 px, in both languages, with no sideways scroll:
 | On a first load the app moves no focus | It does when the address names a section of `/library`, and only to that heading | The address asks for that place |
 | After "Try again" went well focus goes to the page title | To the heading of the section, when the address names one and the library was not shown yet in this visit. Else the title, as before | The same |
 | "Library" in the header does nothing on its own page, and is held while a form is changed | It goes to the top and puts focus on the title; it is not held | With nine sections a way to the top is needed, and nothing is lost |
-| "Where focus goes": after a save or a delete focus always goes to its place | Not when the user left the form or the question meanwhile by a section link, by "Library" in the header or by a typed section | Only now can a user go elsewhere while a request runs without leaving the page |
+| "Where focus goes": after a save or a delete focus always goes to its place | Only when focus is still in the form or the question, or was lost with it. A user who went to another place of the page meanwhile stays there: a section link, "Library" in the header, a typed section, or a button, also one that waits for the save | Only now can a user go elsewhere while a request runs without leaving the page |
 | A page has one navigation landmark | `/library` has two, the second with a name | CONTEXT |
 | A form with a formatted text is 560 px wide and holds nothing else | It is 560 px wide, its other fields 400 px | New forms have both |
 | A field that may stay empty says "(optional)" in its label | For dates the line of the group says it once | The word in every label would not fit the year field of 96 px |

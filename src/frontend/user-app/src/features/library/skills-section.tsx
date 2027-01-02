@@ -1,6 +1,7 @@
 import { useDeleteSkill, useDeleteSkillGroup, useOrderSkillGroups, useOrderSkills } from "@/api";
 import type { SkillGroupResponseDto, SkillResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import pointStyles from "./bullets-list.module.css";
 import { ItemSection } from "./item-section";
 import type { PagePartProps } from "./library-page";
 import type { ListKind } from "./list-kind";
@@ -8,12 +9,12 @@ import { SkillView } from "./skill-view";
 import styles from "./skills-section.module.css";
 
 /**
- * The skills of a group, each one a point with its name.
+ * The skills of a group, each one a point with its name. They look like bullets, but stand closer on a wide page.
  */
 const skillList: ListKind<SkillResponseDto> = {
   kind: "skill",
   look: "plain",
-  listStyles: { list: styles["list"], item: styles["item"] },
+  listStyles: { list: `${pointStyles["list"] ?? ""} ${styles["list"] ?? ""}`, item: pointStyles["item"] },
   textOf: ({ name }) => <SkillView name={name} />,
   useTexts: () => {
     const { t } = useTranslation("library");

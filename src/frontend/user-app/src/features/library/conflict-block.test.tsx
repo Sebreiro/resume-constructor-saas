@@ -9,7 +9,7 @@ import {
   sentLibraryRequests,
 } from "@/api";
 import type { LibraryCallAnswer } from "@/api";
-import { waitForArrival } from "@/shared/testing";
+import { pressByKey, waitForArrival } from "@/shared/testing";
 import { LibraryScreen } from "./library-screen";
 import { button, renderWithLibrary } from "./library-test-page";
 
@@ -84,7 +84,7 @@ const renderTyped = async (opening = edit) => {
 const renderConflict = async (opening = edit) => {
   const rendered = await renderTyped(opening);
   await applyLibraryMock({ library: storedAs(2, "Ada Byron"), calls: { saveProfile: "ItemChanged" } });
-  await save.click();
+  await pressByKey(save);
   await expect.element(saveMine).toBeVisible();
 
   return rendered;
