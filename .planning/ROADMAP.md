@@ -458,7 +458,7 @@ languages, projects, certifications and a custom section.
   4. User adds a custom section with a title of their own and items in it.
   5. User reorders the items of every section, and every change is private to the user and recorded, as in the
      library core.
-**Plans**: 3/23 plans executed
+**Plans**: 5/23 plans executed
 
 Plans:
 **Wave 1**
@@ -467,9 +467,9 @@ Plans:
 - [x] 05-03-PLAN.md — The contract types and the addresses of the nine new kinds (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
-- [ ] 05-04-PLAN.md — One general add and edit in the domain and the use cases, on the four existing kinds (wave 2)
+- [x] 05-04-PLAN.md — One general add and edit in the domain and the use cases, on the four existing kinds (wave 2)
 - [ ] 05-05-PLAN.md — The general form and the table of kinds, on the existing kinds (wave 2)
-- [ ] 05-23-PLAN.md — One declaration for the routes of a kind, and one table for the walks over them (wave 2)
+- [x] 05-23-PLAN.md — One declaration for the routes of a kind, and one table for the walks over them (wave 2)
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [ ] 05-06-PLAN.md — The nine new kinds in the domain (wave 3)
@@ -1098,7 +1098,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | 2. Accounts | 35/35 | Complete    | 2026-12-31 |
 | 3. Google sign-in | 25/25 | Complete    | 2027-01-01 |
 | 4. Library core | 24/24 | Complete    | 2027-01-02 |
-| 5. Library sections | 3/23 | In Progress | - |
+| 5. Library sections | 5/23 | In Progress | - |
 | 6. Resume selection | 0/TBD | Not started | - |
 | 7. PDF and live preview | 0/TBD | Not started | - |
 | 8. Rewording | 0/TBD | Not started | - |
