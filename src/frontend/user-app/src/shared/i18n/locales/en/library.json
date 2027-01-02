@@ -250,7 +250,7 @@
     "item": "Delete “{{name}}”? You cannot undo this.",
     "summary": "Delete this summary? You cannot undo this.",
     "confirmSummary": "Delete the summary",
-    "confirmEducation": "Delete education entry",
+    "confirmEducation": "Delete the education entry",
     "confirmSkillGroup": "Delete the group",
     "confirmSkill": "Delete the skill",
     "confirmLanguage": "Delete the language",

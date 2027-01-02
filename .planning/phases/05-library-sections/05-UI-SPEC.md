@@ -731,7 +731,7 @@ All in the file `library`. The numbers continue those of Phase 4, which ended at
 | 336 | `delete.item` | Question, every named item | Delete “{{name}}”? You cannot undo this. | ¿Eliminar «{{name}}»? No podrás deshacerlo. |
 | 337 | `delete.summary` | Question, summary without a label | Delete this summary? You cannot undo this. | ¿Eliminar este resumen? No podrás deshacerlo. |
 | 338 | `delete.confirmSummary` | Red button | Delete the summary | Eliminar el resumen |
-| 339 | `delete.confirmEducation` | Red button | Delete education entry | Eliminar la formación |
+| 339 | `delete.confirmEducation` | Red button | Delete the education entry | Eliminar la formación |
 | 340 | `delete.confirmSkillGroup` | Red button | Delete the group | Eliminar el grupo |
 | 341 | `delete.confirmSkill` | Red button | Delete the skill | Eliminar la habilidad |
 | 342 | `delete.confirmLanguage` | Red button | Delete the language | Eliminar el idioma |

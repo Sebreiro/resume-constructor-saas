@@ -272,9 +272,9 @@ public sealed class SignUpRulesTests
     }
 
     /// <summary>
-    /// The privacy policy changed when Google sign-in arrived and again with the library, so its version name is newer
-    /// than the one it had first. A sign-up that names the earlier version of the privacy policy answers 409 with the
-    /// code <c>DocumentsChanged</c> and stores no account, and the same sign-up with the current name is accepted.
+    /// The privacy policy got a new version name with each change: Google sign-in, the library and its other sections.
+    /// A sign-up that names the version before the current one answers 409 with the code <c>DocumentsChanged</c> and
+    /// stores no account, and the same sign-up with the current name is accepted.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -353,7 +353,7 @@ public sealed class SignUpRulesTests
 
     private const string Email = "ada.lovelace@example.test";
     private const string OldVersion = "2025-01-old";
-    private const string EarlierPrivacyVersion = "2026-12-draft";
+    private const string EarlierPrivacyVersion = "2027-01-draft";
     private const string ProblemMediaType = "application/problem+json";
     private const string NoLimit = "none";
     private const int DefaultLeastLength = 12;
