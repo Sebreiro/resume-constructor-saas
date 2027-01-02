@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -255,6 +254,7 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
 
         JsonElement edited = InMemoryLibraryStore.DoneItemOf(
                 answer: await EditAsync(kind: kind, id: id, version: 1, name: $"  {OtherName} "));
+        _store.LastAction.ShouldBe(expected: ActionOf(name: $"{kind}Edited"));
         JsonElement same = InMemoryLibraryStore.DoneItemOf(
                 answer: await EditAsync(kind: kind, id: id, version: 2, name: OtherName));
         JsonElement lateEdit = await EditAsync(kind: kind, id: id, version: 1, name: Name);
@@ -287,7 +287,6 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
         JsonElement edited = InMemoryLibraryStore.DoneItemOf(
                 answer: await EditAsync(kind: parent, id: id, version: 1, name: OtherName));
 
-        _store.LastAction.ShouldBe(expected: ActionOf(name: $"{parent}Edited"));
         ChildrenOf(parent: edited).Select(selector: IdOf).ShouldBe(expected: children);
         ChildrenOf(parent: edited).Select(selector: VersionOf).ShouldBe(expected: [1, 1]);
     }
@@ -595,16 +594,24 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
         return InMemoryLibraryStore.Dto(name: "TextRunDto", values: [text, isBold, link]);
     }
 
-    /// <summary>Gives the values of an answered custom item in one line; a missing one is an empty part.</summary>
+    /// <summary>
+    /// Gives the values of an answered custom item in one line. A missing one is an empty part, and a text without runs
+    /// is not taken for a missing one.
+    /// </summary>
     private static string ValuesIn(JsonElement item)
     {
         string[] names = ["Title", "Subtitle", "Start", "End"];
         JsonElement runs = item.GetProperty(propertyName: "Runs");
-        IEnumerable<string> texts = runs.ValueKind is JsonValueKind.Null
+        bool isMissing = runs.ValueKind is JsonValueKind.Null;
+        string[] texts = isMissing
                 ? []
-                : runs.EnumerateArray().Select(selector: run => string.Join(
-                        separator: ' ',
-                        values: run.EnumerateObject().Select(selector: property => property.Value.ToString())));
+                :
+                [
+                    .. runs.EnumerateArray().Select(selector: run => string.Join(
+                            separator: ' ',
+                            values: run.EnumerateObject().Select(selector: property => property.Value.ToString()))),
+                ];
+        isMissing.ShouldBe(expected: texts.Length == 0, customMessage: "A missing text is nothing, not an empty list.");
         return string.Join(
                 separator: '|',
                 values: names.Select(selector: name => item.GetProperty(propertyName: name).GetString())

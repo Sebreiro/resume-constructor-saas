@@ -129,14 +129,11 @@ internal sealed class InMemoryLibraryStore : ILibraryStore
                 .GetConstructors()
                 .ShouldHaveSingleItem();
         ParameterInfo[] parameters = constructor.GetParameters();
-        object?[] arguments =
+        return constructor.Invoke(parameters:
         [
             .. values.Select(selector: (value, index) =>
-                    value is string text && parameters[index].ParameterType.IsEnum
-                            ? Enum.Parse(enumType: parameters[index].ParameterType, value: text)
-                            : value),
-        ];
-        return constructor.Invoke(parameters: arguments);
+                    ArgumentOf(type: parameters[index].ParameterType, value: value)),
+        ]);
     }
 
     /// <summary>Makes the list of runs that the use cases of a bullet take.</summary>
@@ -218,6 +215,12 @@ internal sealed class InMemoryLibraryStore : ILibraryStore
         return Assembly.Load(assemblyString: assembly)
                 .GetType(name: name, throwOnError: false)
                 .ShouldNotBeNull(customMessage: $"There is no type {name}.");
+    }
+
+    private static object? ArgumentOf(Type type, object? value)
+    {
+        Type named = Nullable.GetUnderlyingType(nullableType: type) ?? type;
+        return value is string text && named.IsEnum ? Enum.Parse(enumType: named, value: text) : value;
     }
 
     private static JsonElement ItemOf(JsonElement answer)

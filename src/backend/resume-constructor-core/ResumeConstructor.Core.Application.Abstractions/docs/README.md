@@ -9,7 +9,7 @@ return. It is what the HTTP layer depends on to reach a use case. A port sits in
 |--------|---------------|
 | `ServiceStatus/` | The port `IServiceStatusService` and its enum `ServiceState` |
 | `Account/` | The nine ports of the account use cases, each with its result DTOs and the enums of its outcomes, and the types of a broken field rule that they share |
-| `Library/` | The ten ports of the library use cases, the DTOs of what a library holds, the DTOs of the values a user typed, the enums of the type of a contact (`ContactType`) and of the level of a spoken language (`LanguageLevel`), and the result with its outcomes |
+| `Library/` | The fourteen ports of the library use cases, the DTOs of what a library holds, the DTOs of the values a user typed, the enums of the type of a contact (`ContactType`) and of the level of a spoken language (`LanguageLevel`), and the result with its outcomes |
 
 The ports of `Account/`:
 
@@ -42,7 +42,7 @@ id of the library the form was opened for:
 
 | Port | Use cases | Item of the result |
 |------|-----------|--------------------|
-| `ILibraryService` | `ReadAsync` reads the whole library; `SaveProfileAsync` (library id) makes or changes the profile | `LibraryDto`; `ProfileDto` |
+| `ILibraryService` | `ReadAsync` reads the whole library; `SaveProfileAsync` (library id) makes or changes the profile | `LibraryDto` with the profile and a list of each kind; `ProfileDto` |
 | `IContactService` | `AddAsync` (library id), `EditAsync`, `DeleteAsync`, `ReorderAsync` | `ContactDto` |
 | `IJobService` | `AddAsync` (library id) makes a job with its first role; `EditAsync`, `DeleteAsync`, `ReorderAsync` | `JobDto` with its roles and their bullets |
 | `IRoleService` | `AddAsync` under a job, `EditAsync`, `DeleteAsync`, `ReorderAsync` under a job | `RoleDto` with its bullets |
@@ -52,12 +52,21 @@ id of the library the form was opened for:
 | `ISpokenLanguageService` | `AddAsync` (library id), `EditAsync`, `DeleteAsync`, `ReorderAsync` | `SpokenLanguageDto` |
 | `IProjectService` | `AddAsync` (library id), `EditAsync`, `DeleteAsync`, `ReorderAsync` | `ProjectDto` |
 | `ICertificationService` | `AddAsync` (library id), `EditAsync`, `DeleteAsync`, `ReorderAsync` | `CertificationDto` |
+| `ISkillGroupService` | `AddAsync` (library id), `EditAsync`, `DeleteAsync`, `ReorderAsync` | `SkillGroupDto` with its skills |
+| `ISkillService` | `AddAsync` under a skill group, `EditAsync`, `DeleteAsync`, `ReorderAsync` under a skill group | `SkillDto` |
+| `ICustomSectionService` | `AddAsync` (library id), `EditAsync`, `DeleteAsync`, `ReorderAsync` | `CustomSectionDto` with its items |
+| `ICustomItemService` | `AddAsync` under a custom section, `EditAsync`, `DeleteAsync`, `ReorderAsync` under a custom section | `CustomItemDto` |
 
-The values of an add and of an edit are a `…ValuesDto` of the kind, and for a bullet the list of its runs. A value
-that is missing is nothing there, also the level of a spoken language, and the use case refuses the ones the kind
-needs. In an answer a text, a date, a link or a label that the item has not is nothing. The DTOs of a summary, an
-education entry, a spoken language, a project and a certification carry `CreatedAt`, the moment the item was made,
-which no edit changes.
+`LibraryDto` holds the lists `Contacts`, `Jobs`, `Summaries`, `Education`, `SkillGroups`, `SpokenLanguages`,
+`Projects`, `Certifications` and `CustomSections`, each in the order the user gave it. A list without items is an empty
+one, also the skills of a skill group and the items of a custom section.
+
+The values of an add and of an edit are a `…ValuesDto` of the kind. A kind with one value takes the value
+itself: a bullet the list of its runs, a skill group and a skill a name, and a custom section a title. A value
+that is missing is nothing there, also the level of a spoken language, and the use case refuses the ones the
+kind needs. In an answer a text, a date, a link or a label that the item has not is nothing. The DTO of every
+item but a contact, a job, a role and a bullet carries `CreatedAt`, the moment the item was made, which no edit
+changes.
 
 Every one answers a `LibraryResultDto<T>`. It holds an item only when a read, an addition or an edit is `Done`; a
 deletion and an order hold none. `LibraryOutcome` says how the use case ended:

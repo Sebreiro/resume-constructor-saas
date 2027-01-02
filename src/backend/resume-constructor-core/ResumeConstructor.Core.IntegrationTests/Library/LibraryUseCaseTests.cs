@@ -196,7 +196,10 @@ public sealed class LibraryUseCaseTests
         JsonElement bullets = roles[1].GetProperty(propertyName: "Bullets");
         RunsOf(bullet: bullets[0]).ShouldBe(expected: ["Led  False ", "it True https://example.test"]);
         RunsOf(bullet: bullets[1]).ShouldBe(expected: ["Built it False "]);
+        ShouldListTheSectionsTurned(library: library);
     }
+
+    private const int ItemsOfTheFirstKinds = 13;
 
     private static readonly Guid _accountId = new(g: "0197a000-0000-7000-8000-000000000001");
     private static readonly Guid _otherAccountId = new(g: "0197a000-0000-7000-8000-000000000002");
@@ -204,8 +207,8 @@ public sealed class LibraryUseCaseTests
     /// <summary>The seeds of the items of <see cref="FillLibrary"/>, made once, as the port asks for.</summary>
     private static readonly ItemSeed[] _seeds =
     [
-        .. Enumerable.Range(start: 0, count: 13).Select(selector: _ =>
-                new ItemSeed(
+        .. Enumerable.Range(start: 0, count: ItemsOfTheFirstKinds + LibraryFiller.ItemsOfTheSections)
+                .Select(selector: _ => new ItemSeed(
                         id: Guid.CreateVersion7(timestamp: InMemoryLibraryStore.Now),
                         createdAt: InMemoryLibraryStore.Now)),
     ];
@@ -236,7 +239,61 @@ public sealed class LibraryUseCaseTests
                 ids: [.. _seeds[5..6].Concat(second: _seeds[..5]).Select(selector: seed => seed.Id)]);
         library.Order<Job>(parentId: null, ids: [_seeds[8].Id, _seeds[6].Id]);
         library.Order<Role>(parentId: _seeds[6].Id, ids: [_seeds[10].Id, _seeds[7].Id]);
+        LibraryFiller.AddSections(library: library, seeds: _seeds[ItemsOfTheFirstKinds..]);
+        TurnSections(library: library);
         return library.Order<Bullet>(parentId: _seeds[7].Id, ids: [_seeds[12].Id, _seeds[11].Id]);
+    }
+
+    /// <summary>Puts each list of two that the filler added into the other order.</summary>
+    private static void TurnSections(UserLibrary library)
+    {
+        Guid groupId = library.ListOf<SkillGroup>(parentId: null)[0].Id;
+        Guid sectionId = library.ListOf<CustomSection>(parentId: null)[0].Id;
+        Turn<Summary>(library: library, parentId: null);
+        Turn<Education>(library: library, parentId: null);
+        Turn<SkillGroup>(library: library, parentId: null);
+        Turn<Skill>(library: library, parentId: groupId);
+        Turn<SpokenLanguage>(library: library, parentId: null);
+        Turn<Project>(library: library, parentId: null);
+        Turn<Certification>(library: library, parentId: null);
+        Turn<CustomSection>(library: library, parentId: null);
+        Turn<CustomItem>(library: library, parentId: sectionId);
+    }
+
+    private static void Turn<TItem>(UserLibrary library, Guid? parentId)
+            where TItem : LibraryItem
+    {
+        Guid[] ids = [.. library.ListOf<TItem>(parentId: parentId).Select(selector: item => item.Id)];
+        ids.Length.ShouldBe(expected: 2);
+        library.Order<TItem>(parentId: parentId, ids: [ids[1], ids[0]])
+                .HasChanged.ShouldBeTrue();
+    }
+
+    private static void ShouldListTheSectionsTurned(JsonElement library)
+    {
+        (string List, string Name, string?[] Expected)[] lists =
+        [
+            ("Summaries", "Label", [null, "For a workshop"]),
+            ("Education", "Qualification", ["Course in glazing", "Diploma in Joinery"]),
+            ("SkillGroups", "Name", ["Measuring", "Hand tools"]),
+            ("SpokenLanguages", "Name", ["Esperanto", "Castilian"]),
+            ("Projects", "Name", ["Reading lamp", "Garden shed"]),
+            ("Certifications", "Name", ["Basic first aid", "Safe lifting"]),
+            ("CustomSections", "Title", ["Exhibitions", "Volunteer work"]),
+        ];
+        foreach ((string list, string name, string?[] expected) in lists)
+        {
+            TextsOf(list: library.GetProperty(propertyName: list), name: name).ShouldBe(expected: expected);
+        }
+
+        JsonElement groups = library.GetProperty(propertyName: "SkillGroups");
+        groups[0].GetProperty(propertyName: "Skills").GetArrayLength().ShouldBe(expected: 0);
+        TextsOf(list: groups[1].GetProperty(propertyName: "Skills"), name: "Name")
+                .ShouldBe(expected: ["Block plane", "Japanese saw"]);
+        JsonElement sections = library.GetProperty(propertyName: "CustomSections");
+        sections[0].GetProperty(propertyName: "Items").GetArrayLength().ShouldBe(expected: 0);
+        TextsOf(list: sections[1].GetProperty(propertyName: "Items"), name: "Title")
+                .ShouldBe(expected: ["Toy collection", "Repair evening host"]);
     }
 
     private static void AddContact(UserLibrary library, ItemSeed seed, ContactType type, string value)
