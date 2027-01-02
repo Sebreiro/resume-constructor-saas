@@ -5,6 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using ResumeConstructor.Core.DAL.Abstractions.Library;
 using ResumeConstructor.Core.DAL.ChangeLog;
 using ResumeConstructor.Core.DAL.Library;
@@ -127,7 +128,7 @@ public sealed class OwnedContextTests
                 new TextRun(text: "<b>\"Café\" & {\"t\":1} \\n ", isBold: false, link: null),
                 new TextRun(text: "grün 🚀", isBold: true, link: null),
                 new TextRun(text: "see", isBold: false, link: "https://example.test/a?b=1&c=%22"));
-        library.AddBullet(roleId: role.Id, seed: NewSeed(), text: text).Outcome.ShouldBe(
+        library.Add(parentId: role.Id, seed: NewSeed(), values: BulletOf(runs: [.. text.Runs])).Outcome.ShouldBe(
                 expected: LibraryChangeOutcome.Done);
         await using (ResumeDbContext writing = await OpenAsync(factory: factory, accountId: accountId))
         {
@@ -154,6 +155,96 @@ public sealed class OwnedContextTests
         storedRole.Start.ToString().ShouldBe(expected: "2021");
         storedRole.End.ShouldNotBeNull().ToString().ShouldBe(expected: "2021-03");
         reading.ChangeTracker.HasChanges().ShouldBeFalse();
+    }
+
+    /// <summary>
+    /// Every kind of the sections comes back with each of its values, read by a second host on the same database. The
+    /// first item of a kind has a value in every field and the second one only in those it needs, so a missing date, a
+    /// missing link and a missing text come back as missing. The database holds nothing for a missing text, and no list
+    /// without runs. No log entry of any level holds what the user typed.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Save_EveryKindOfTheSections_ComesBackToANewHostAsItWasStored()
+    {
+        using var logs = new EveryLogEntry();
+        await using var factory = new ResumeApiFactory(testServices: services => services
+                .AddSingleton<ILoggerProvider>(implementationInstance: logs)
+                .PostConfigure<LoggerFilterOptions>(configureOptions: options => options.Rules.Add(
+                        item: new LoggerFilterRule(
+                                providerName: typeof(EveryLogEntry).FullName,
+                                categoryName: null,
+                                logLevel: LogLevel.Trace,
+                                filter: null))));
+        Guid accountId = await TestAccounts.AddStoredAsync(factory: factory, email: Email);
+        ItemSeed[] seeds = LibraryFiller.NewSeeds(count: LibraryFiller.ItemsOfTheSections);
+        LibraryChangeResult result = await LibraryFiller.ChangeAsync(
+                factory: factory,
+                accountId: accountId,
+                action: ChangeAction.CustomItemAdded,
+                change: library => LibraryFiller.AddSections(library: library, seeds: seeds));
+        IReadOnlyList<LibraryItem> stored = result.Library.AddedItems;
+
+        await using var second = new ResumeApiFactory(
+                databasePath: factory.Services.GetRequiredService<DatabaseFile>().FullPath);
+        await using ResumeDbContext context = await OpenAsync(factory: second, accountId: accountId);
+        LibraryItem[] read = await context.Set<LibraryItem>().ToArrayAsync(cancellationToken: Token);
+
+        read.Length.ShouldBe(expected: seeds.Length);
+        foreach (LibraryItem item in stored)
+        {
+            LibraryItem same = read.Where(predicate: row => row.Id == item.Id).ShouldHaveSingleItem();
+            same.ShouldBeOfType(expected: item.GetType());
+            ValuesOf(item: same, isOwnOnly: false).ShouldBe(expected: ValuesOf(item: item, isOwnOnly: false));
+        }
+
+        foreach (IGrouping<Type, LibraryItem> kind in read.GroupBy(keySelector: item => item.GetType()))
+        {
+            LibraryItem[] items = [.. kind.OrderBy(keySelector: item => item.Position)];
+            items.Length.ShouldBe(expected: 2, customMessage: kind.Key.Name);
+            ValuesOf(item: items[0], isOwnOnly: true).ShouldNotContain(expected: null, customMessage: kind.Key.Name);
+            ValuesOf(item: items[1], isOwnOnly: true).Count(predicate: value => value is null).ShouldBe(
+                    expected: _fieldsThatMayBeMissing[kind.Key],
+                    customMessage: kind.Key.Name);
+        }
+
+        (await context.Set<Education>().CountAsync(predicate: row => row.Text == null, cancellationToken: Token))
+                .ShouldBe(expected: 1);
+        (await context.Set<Project>().CountAsync(predicate: row => row.Text == null, cancellationToken: Token))
+                .ShouldBe(expected: 1);
+        (await context.Set<CustomItem>().CountAsync(predicate: row => row.Text == null, cancellationToken: Token))
+                .ShouldBe(expected: 1);
+        logs.Entries.ShouldContain(elementPredicate: entry => entry.Text.Contains(
+                value: "INSERT INTO \"library_item\"",
+                comparisonType: StringComparison.Ordinal));
+        EveryLogEntry.ShouldHoldNone(entries: logs.Entries, secrets: TextsOf(items: stored));
+    }
+
+    /// <summary>Each level of a language is stored as its number and comes back as the same level.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Save_EveryLevelOfALanguage_ComesBack()
+    {
+        await using var factory = new ResumeApiFactory();
+        Guid accountId = await TestAccounts.AddStoredAsync(factory: factory, email: Email);
+        LanguageLevel[] levels = Enum.GetValues<LanguageLevel>();
+        ItemSeed[] seeds = LibraryFiller.NewSeeds(count: levels.Length);
+
+        await LibraryFiller.ChangeAsync(
+                factory: factory,
+                accountId: accountId,
+                action: ChangeAction.SpokenLanguageAdded,
+                change: library => levels.Zip(second: seeds).Select(selector: pair => library.Add(
+                        seed: pair.Second,
+                        values: SpokenLanguageValues.Check(name: $"Language {pair.First}", level: pair.First)
+                                .Values.ShouldNotBeNull())).ToArray()[^1]);
+
+        await using ResumeDbContext context = await OpenAsync(factory: factory, accountId: accountId);
+        SpokenLanguage[] read = await context.Set<SpokenLanguage>()
+                .OrderBy(keySelector: language => language.Position)
+                .ToArrayAsync(cancellationToken: Token);
+        levels.Length.ShouldBe(expected: 7);
+        read.Select(selector: language => language.Level).ShouldBe(expected: levels);
     }
 
     /// <summary>
@@ -215,6 +306,9 @@ public sealed class OwnedContextTests
     private const string Email = "ada.lovelace@example.test";
     private const string OtherEmail = "alan.turing@example.test";
 
+    /// <summary>One entry for the profile and one for each item, the deleted bullet too.</summary>
+    private const int EntriesOfTheChange = 26;
+
     private static readonly DateTimeOffset _createdAt = new(
             year: 2027,
             month: 1,
@@ -226,12 +320,33 @@ public sealed class OwnedContextTests
 
     /// <summary>
     /// The rows of one full library, in the order of <see cref="ReadOwnersAsync"/>: the counter, the profile, the
-    /// items, the contacts, the jobs, the roles, the bullets, the changes and their entries.
+    /// items, the contacts, the jobs, the roles, the bullets, two rows of each of the nine kinds of the sections, the
+    /// changes and their entries.
     /// </summary>
-    private static readonly int[] _storedRows = [1, 1, 7, 2, 1, 2, 2, 1, 8];
+    private static readonly int[] _storedRows =
+    [
+        1, 1, 25, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, EntriesOfTheChange,
+    ];
 
     /// <summary>The same without the bullet that is marked as deleted.</summary>
-    private static readonly int[] _visibleRows = [1, 1, 6, 2, 1, 2, 1, 1, 8];
+    private static readonly int[] _visibleRows =
+    [
+        1, 1, 24, 2, 1, 2, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, EntriesOfTheChange,
+    ];
+
+    /// <summary>The kinds of the sections, each with the number of its fields that a user may leave empty.</summary>
+    private static readonly Dictionary<Type, int> _fieldsThatMayBeMissing = new()
+    {
+        [typeof(Summary)] = 1,
+        [typeof(SkillGroup)] = 0,
+        [typeof(Skill)] = 0,
+        [typeof(Education)] = 4,
+        [typeof(SpokenLanguage)] = 0,
+        [typeof(Project)] = 4,
+        [typeof(Certification)] = 4,
+        [typeof(CustomSection)] = 0,
+        [typeof(CustomItem)] = 4,
+    };
 
     private static CancellationToken Token
     {
@@ -261,17 +376,57 @@ public sealed class OwnedContextTests
         return new ItemSeed(id: Guid.CreateVersion7(timestamp: _createdAt), createdAt: _createdAt);
     }
 
+    /// <summary>Gives the values of an item, all of them or only those of the fields that its kind adds.</summary>
+    private static object?[] ValuesOf(LibraryItem item, bool isOwnOnly)
+    {
+        return
+        [
+            .. item.GetType().GetProperties()
+                    .Where(predicate: property => !isOwnOnly || property.DeclaringType == item.GetType())
+                    .OrderBy(keySelector: property => property.Name, comparer: StringComparer.Ordinal)
+                    .Select(selector: property => property.GetValue(obj: item)),
+        ];
+    }
+
+    /// <summary>Gives every text of the items that a user typed, each run of a formatted text by itself.</summary>
+    private static LoggedSecret[] TextsOf(IEnumerable<LibraryItem> items)
+    {
+        return
+        [
+            .. items.SelectMany(selector: item => item.GetType().GetProperties().SelectMany(
+                    selector: property => TextsOf(value: property.GetValue(obj: item))
+                            .Select(selector: text => new LoggedSecret(
+                                    name: $"{item.GetType().Name}.{property.Name}",
+                                    value: text)))),
+        ];
+    }
+
+    private static IEnumerable<string> TextsOf(object? value)
+    {
+        return value switch
+        {
+            string text => [text],
+            FormattedText text => text.Runs.Select(selector: run => run.Text),
+            _ => [],
+        };
+    }
+
     private static FormattedText TextOf(params TextRun[] runs)
     {
         FormattedText.Check(runs: runs, text: out FormattedText? text).ShouldBe(expected: TextProblem.None);
         return text.ShouldNotBeNull();
     }
 
+    private static BulletValues BulletOf(params TextRun[] runs)
+    {
+        return BulletValues.Check(runs: runs).Values.ShouldNotBeNull();
+    }
+
     private static void AddContact(UserLibrary library, string phone)
     {
         ContactValues values = ContactValues.Check(type: ContactType.Phone, value: phone, label: null)
                 .Values.ShouldNotBeNull();
-        library.AddContact(seed: NewSeed(), values: values).Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
+        library.Add(seed: NewSeed(), values: values).Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
     }
 
     private static Job AddJob(UserLibrary library, string start, string? end)
@@ -293,16 +448,17 @@ public sealed class OwnedContextTests
 
     private static LibraryChangeResult AddBullet(UserLibrary library, Guid roleId, string text)
     {
-        return library.AddBullet(
-                roleId: roleId,
+        return library.Add(
+                parentId: roleId,
                 seed: NewSeed(),
-                text: TextOf(new TextRun(text: text, isBold: false, link: null)));
+                values: BulletOf(new TextRun(text: text, isBold: false, link: null)));
     }
 
     /// <summary>
     /// Makes an account and stores a full library for it, by one change through the library port: the counter, a
-    /// profile, two contacts, a job with two roles, a bullet under each role, and the change with an entry for each
-    /// item. One bullet is then marked as deleted by a bulk write, which leaves the change the only one.
+    /// profile, two contacts, a job with two roles, a bullet under each role, the sections of
+    /// <see cref="LibraryFiller"/>, and the change with an entry for each item. One bullet is then marked as deleted by
+    /// a bulk write, which leaves the change the only one.
     /// </summary>
     private static async Task<StoredLibrary> AddFullLibraryAsync(ResumeApiFactory factory, string email)
     {
@@ -338,11 +494,14 @@ public sealed class OwnedContextTests
         AddContact(library: library, phone: "+00 2");
         Job job = AddJob(library: library, start: "2020-01", end: null);
         Guid firstRoleId = library.ListOf<Role>(parentId: job.Id).ShouldHaveSingleItem().Id;
-        Guid secondRoleId = library.AddRole(
-                jobId: job.Id,
+        Guid secondRoleId = library.Add(
+                parentId: job.Id,
                 seed: NewSeed(),
                 values: RoleOf(title: "Lead", start: "2022", end: null)).Item.ShouldNotBeNull().Id;
         AddBullet(library: library, roleId: firstRoleId, text: "Kept");
+        LibraryFiller.AddSections(
+                library: library,
+                seeds: LibraryFiller.NewSeeds(count: LibraryFiller.ItemsOfTheSections));
         return AddBullet(library: library, roleId: secondRoleId, text: "Deleted");
     }
 
@@ -361,6 +520,15 @@ public sealed class OwnedContextTests
             await OwnersOfAsync(rows: context.Set<Job>(), ofEveryOwner: ofEveryOwner),
             await OwnersOfAsync(rows: context.Set<Role>(), ofEveryOwner: ofEveryOwner),
             await OwnersOfAsync(rows: context.Set<Bullet>(), ofEveryOwner: ofEveryOwner),
+            await OwnersOfAsync(rows: context.Set<Summary>(), ofEveryOwner: ofEveryOwner),
+            await OwnersOfAsync(rows: context.Set<SkillGroup>(), ofEveryOwner: ofEveryOwner),
+            await OwnersOfAsync(rows: context.Set<Skill>(), ofEveryOwner: ofEveryOwner),
+            await OwnersOfAsync(rows: context.Set<Education>(), ofEveryOwner: ofEveryOwner),
+            await OwnersOfAsync(rows: context.Set<SpokenLanguage>(), ofEveryOwner: ofEveryOwner),
+            await OwnersOfAsync(rows: context.Set<Project>(), ofEveryOwner: ofEveryOwner),
+            await OwnersOfAsync(rows: context.Set<Certification>(), ofEveryOwner: ofEveryOwner),
+            await OwnersOfAsync(rows: context.Set<CustomSection>(), ofEveryOwner: ofEveryOwner),
+            await OwnersOfAsync(rows: context.Set<CustomItem>(), ofEveryOwner: ofEveryOwner),
             await OwnersOfAsync(rows: context.Set<ChangeSet>(), ofEveryOwner: ofEveryOwner),
             await OwnersOfAsync(rows: context.Set<ChangeEntry>(), ofEveryOwner: ofEveryOwner),
         ];
@@ -394,7 +562,7 @@ public sealed class OwnedContextTests
         owners.SelectMany(selector: rows => rows).ShouldAllBe(elementPredicate: owner => owner == own.AccountId);
         ChangeSet change = changes.ShouldHaveSingleItem();
         change.Id.ShouldBe(expected: own.ChangeId);
-        change.Entries.Count.ShouldBe(expected: 8);
+        change.Entries.Count.ShouldBe(expected: EntriesOfTheChange);
         change.Entries.ShouldAllBe(elementPredicate: entry => entry.AccountId == own.AccountId);
         await ShouldFindAsync<Job>(context: context, isFound: true, own.AccountId, own.JobId);
         await ShouldFindAsync<Job>(context: context, isFound: false, foreign.AccountId, foreign.JobId);

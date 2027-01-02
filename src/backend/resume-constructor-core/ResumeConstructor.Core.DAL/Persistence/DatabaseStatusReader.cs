@@ -1,4 +1,4 @@
-using System.Collections.Generic;
+using System;
 using System.Data.Common;
 using System.Linq;
 using System.Threading;
@@ -10,11 +10,12 @@ using ResumeConstructor.Core.DAL.Abstractions.Persistence;
 namespace ResumeConstructor.Core.DAL.Persistence;
 
 /// <summary>
-/// Reads whether the database file opens and holds every committed migration. Each call makes a short-lived
+/// Reads whether the database file opens and holds every committed migration and no other. A migration that this build
+/// does not know comes from a later build, whose rows this one may be unable to read. Each call makes a short-lived
 /// context, and neither question makes a missing file. The one exception is a file that is deleted between the
 /// two questions: the second one then makes an empty file, and the answer is still that the database is not ready.
 /// Every answer that the database is not ready has its reason in one log line: the error of the database, a file that
-/// cannot be opened, or a missing migration.
+/// cannot be opened, a missing migration, or the name of an unknown one.
 /// </summary>
 internal sealed class DatabaseStatusReader : IDatabaseStatusReader
 {
@@ -40,9 +41,19 @@ internal sealed class DatabaseStatusReader : IDatabaseStatusReader
                 return false;
             }
 
-            IEnumerable<string> pendingMigrations = await context.Database.GetPendingMigrationsAsync(
-                    cancellationToken: cancellationToken);
-            if (pendingMigrations.Any())
+            string[] applied =
+            [
+                .. await context.Database.GetAppliedMigrationsAsync(cancellationToken: cancellationToken),
+            ];
+            if (UnknownMigration.FindNewest(context: context, applied: applied) is string unknown)
+            {
+                DalLog.MigrationUnknown(logger: _logger, migration: unknown);
+                return false;
+            }
+
+            if (context.Database.GetMigrations()
+                    .Except(second: applied, comparer: StringComparer.OrdinalIgnoreCase)
+                    .Any())
             {
                 DalLog.MigrationMissing(logger: _logger);
                 return false;

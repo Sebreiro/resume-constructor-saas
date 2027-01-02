@@ -6,7 +6,9 @@ namespace ResumeConstructor.Core.Application.Abstractions.ServiceStatus;
 /// </summary>
 public enum ServiceState
 {
-    /// <summary>The service cannot read its database: it does not open, or a migration is not applied.</summary>
+    /// <summary>
+    /// The service cannot use its database: it does not open, a migration is not applied, or a later build changed it.
+    /// </summary>
     NotReady = 0,
 
     /// <summary>The service can read its database, and every migration is applied in it.</summary>

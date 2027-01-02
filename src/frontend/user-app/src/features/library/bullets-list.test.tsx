@@ -10,8 +10,10 @@ import {
   heading,
   languageRows,
   listChangedText,
+  phoneWidth,
   renderBullets,
   resizePage,
+  rightmostIn,
   showLanguage,
   testBullet,
   withBullets,
@@ -61,17 +63,16 @@ test("shows bold words bold and a safe link as a link, and a stored wrong scheme
 });
 
 test.for(languageRows)("shows 2,000 characters whole at 320 pixels: $language", async (row) => {
-  await resizePage(320);
+  await resizePage(phoneWidth);
   const long = "W".repeat(2000);
   const { bulletsNow, container } = await renderBullets(testBullet(1, long), second);
   await showLanguage(row);
 
   const [item] = container.querySelectorAll("[role='group'] li");
-  const right = Math.max(...[...(item?.querySelectorAll("*") ?? [])].map((part) => part.getBoundingClientRect().right));
 
   expect(bulletsNow()).toEqual([long, "Cut the cost"]);
-  expect(right).toBeLessThanOrEqual(role.element().getBoundingClientRect().right);
-  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+  expect(rightmostIn(item)).toBeLessThanOrEqual(role.element().getBoundingClientRect().right);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
 });
 
 test("names the buttons by the number of the bullet, in both languages", async () => {

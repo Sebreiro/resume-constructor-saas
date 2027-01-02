@@ -15,7 +15,7 @@
   "privacy": {
     "title": "Privacy Policy",
     "s1Heading": "What we store",
-    "s1Text": "Your e-mail address, a protected form of your password when you have one (never the password itself), the identifier of your connected Google account when you have one (no name and no picture from Google), the interface language you chose, which version of each document you accepted and when, and a count of recent failed sign-ins. We also store what you enter in your library: your name, your location, your contacts and your work history. Earlier wordings and deleted items stay stored as the history of your changes until your account is deleted.",
+    "s1Text": "Your e-mail address, a protected form of your password when you have one (never the password itself), the identifier of your connected Google account when you have one (no name and no picture from Google), the interface language you chose, which version of each document you accepted and when, and a count of recent failed sign-ins. We also store what you enter in your library: your name, your location, your contacts, your work history, your summaries, your education, your skills, the languages you speak, your projects, your certifications and the sections you make yourself. Earlier wordings and deleted items stay stored as the history of your changes until your account is deleted.",
     "s2Heading": "Why we store it",
     "s2Text": "To let you sign in, to send you the e-mails of your account, to keep your library so that you can build resumes from it, and to keep a record that you accepted these documents.",
     "s3Heading": "Cookies and browser storage",

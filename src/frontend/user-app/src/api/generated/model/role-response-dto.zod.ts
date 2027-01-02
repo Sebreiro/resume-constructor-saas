@@ -9,6 +9,7 @@ import * as zod from "zod/mini";
 export const RoleResponseDto = /*#__PURE__*/ zod.object({
   id: /*#__PURE__*/ zod.uuid(),
   version: /*#__PURE__*/ zod.int(),
+  createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
   title: /*#__PURE__*/ zod.string(),
   start: /*#__PURE__*/ zod.string(),
   end: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
@@ -17,6 +18,7 @@ export const RoleResponseDto = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.object({
       id: /*#__PURE__*/ zod.uuid(),
       version: /*#__PURE__*/ zod.int(),
+      createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
       runs: /*#__PURE__*/ zod.array(
         /*#__PURE__*/ zod.object({
           text: /*#__PURE__*/ zod.string(),

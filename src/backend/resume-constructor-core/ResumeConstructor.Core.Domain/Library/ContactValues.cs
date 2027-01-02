@@ -1,9 +1,10 @@
+using System;
 using ResumeConstructor.Core.Domain.Text;
 
 namespace ResumeConstructor.Core.Domain.Library;
 
 /// <summary>The checked values of a contact. They are made by <see cref="Check"/> only.</summary>
-public sealed class ContactValues
+public sealed class ContactValues : RootValues<Contact>
 {
     /// <summary>Gets what the contact is.</summary>
     public ContactType Type { get; }
@@ -34,6 +35,18 @@ public sealed class ContactValues
         return reader.Answer(values: new ContactValues(type: type, value: checkedValue, label: checkedLabel));
     }
 
+    /// <inheritdoc/>
+    internal override Contact Make(ItemSeed seed, Guid accountId, int position)
+    {
+        return new Contact(seed: seed, accountId: accountId, position: position, values: this);
+    }
+
+    /// <inheritdoc/>
+    internal override bool ApplyTo(Contact item)
+    {
+        return item.Edit(values: this);
+    }
+
     private ContactValues(ContactType type, string value, string? label)
     {
         Type = type;
@@ -56,7 +69,7 @@ public sealed class ContactValues
             case ContactType.GitHub:
             case ContactType.Website:
             case ContactType.Other:
-                return ReadLink(reader: reader, value: value);
+                return reader.ReadRequiredWebAddress(field: LibraryField.ContactValue, value: value);
             default:
                 reader.Refuse(field: LibraryField.ContactType, kind: RuleKind.Invalid);
                 return ReadAddress(reader: reader, value: value);
@@ -71,24 +84,6 @@ public sealed class ContactValues
         if (address.Length > 0 && !isAddress)
         {
             reader.Refuse(field: LibraryField.ContactValue, kind: RuleKind.InvalidEmail);
-        }
-
-        return address;
-    }
-
-    private static string ReadLink(ValueReader reader, string? value)
-    {
-        string address = ReadAddress(reader: reader, value: value);
-        if (address.Length > LinkAddress.MaxLength)
-        {
-            reader.Refuse(
-                    field: LibraryField.ContactValue,
-                    kind: RuleKind.TooLong,
-                    limit: LinkAddress.MaxLength);
-        }
-        else if (address.Length > 0 && !LinkAddress.IsWebAddress(value: address))
-        {
-            reader.Refuse(field: LibraryField.ContactValue, kind: RuleKind.Invalid);
         }
 
         return address;
@@ -110,14 +105,14 @@ public sealed class ContactValues
         if (type is ContactType.Other)
         {
             return reader.ReadRequired(
-                    field: LibraryField.ContactLabel,
+                    field: LibraryField.Label,
                     value: label,
                     limit: LibraryLimits.MaxNameLength);
         }
 
         if (type is not ContactType.Unknown && !string.IsNullOrWhiteSpace(value: label))
         {
-            reader.Refuse(field: LibraryField.ContactLabel, kind: RuleKind.Invalid);
+            reader.Refuse(field: LibraryField.Label, kind: RuleKind.Invalid);
         }
 
         return null;

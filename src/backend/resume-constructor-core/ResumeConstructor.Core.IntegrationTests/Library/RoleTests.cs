@@ -75,6 +75,7 @@ public sealed class RoleTests
                 {
                   "id": "{{id}}",
                   "version": 1,
+                  "createdAt": "{{added.Body["createdAt"]}}",
                   "title": "Architect",
                   "start": "2021-04",
                   "end": "2023",
@@ -158,8 +159,8 @@ public sealed class RoleTests
         edited.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: edited.Text);
         foreach (JsonObject role in (JsonObject[])[added.Body, edited.Body, roles[0], roles[2]])
         {
-            role["start"]?.GetValue<string>().ShouldBe(expected: start);
-            role["end"]?.GetValue<string>().ShouldBe(expected: end);
+            role["start"].ShouldNotBeNull().GetValue<string>().ShouldBe(expected: start);
+            (role["end"]?.GetValue<string>()).ShouldBe(expected: end);
             role.ContainsKey(propertyName: "end").ShouldBe(expected: end is not null);
         }
     }
@@ -293,7 +294,7 @@ public sealed class RoleTests
                         location: "Example  City"));
 
         answer.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: answer.Text);
-        answer.Body["version"]?.GetValue<int>().ShouldBe(expected: 1);
+        answer.Body["version"].ShouldNotBeNull().GetValue<int>().ShouldBe(expected: 1);
         (await ReadRowsAsync(factory: factory, filled: filled)).ShouldBe(expected: before);
     }
 
@@ -508,7 +509,8 @@ public sealed class RoleTests
     private static async Task<JsonObject[]> ReadRolesAsync(HttpClient client)
     {
         LibraryAnswer library = await LibraryCalls.GetLibraryAsync(client: client);
-        JsonNode roles = library.Body["jobs"]?[0]?["roles"].ShouldNotBeNull() ?? new JsonArray();
+        JsonNode job = library.Body["jobs"].ShouldNotBeNull()[0].ShouldNotBeNull();
+        JsonNode roles = job["roles"].ShouldNotBeNull();
         return [.. roles.AsArray().Select(selector: role => role.ShouldNotBeNull().AsObject())];
     }
 

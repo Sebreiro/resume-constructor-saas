@@ -486,7 +486,7 @@ public sealed class ClientRefusalTests
             });
         }
 
-        internal TestClock Clock { get; } = new(now: _start);
+        internal TestClock Clock { get; } = new(now: _start, timersRun: false);
 
         internal EveryLogEntry Logs { get; } = new();
 

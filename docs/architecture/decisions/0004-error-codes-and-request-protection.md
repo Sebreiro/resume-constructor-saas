@@ -141,7 +141,11 @@ the backend list every limit.
   segment, is not longer than the lockout time, the service does not start and names both settings.
 - The request header is checked before a limit counts, so a request of another site, which cannot carry the
   header, uses up no try of the visitor's address.
-- A request body over 16384 bytes answers `413` as problem details without a code.
+- A request body over 24576 bytes answers `413` as problem details without a code. The bound was raised with the
+  sections of the library, because the longest item their rules allow did not fit into the earlier one. The backend's
+  record
+  [0010 Library kinds, parents, levels and dates](../../../src/backend/docs/decisions/0010-library-kinds-parents-levels-and-dates.md)
+  says which item that is.
 - A limit cannot be switched off by a setting: a service whose number of requests or window is not greater than
   zero does not start and names the setting. A test gives its own service other numbers.
 

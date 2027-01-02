@@ -1,10 +1,12 @@
 # User data
 
-User data is what a user enters and keeps: today the library with its profile, contacts, jobs, roles and bullets,
-and its change log. Every piece belongs to one account, and no other user may see it, change it or learn that it
-exists. [Record 0008](decisions/0008-user-data-belongs-to-one-account.md) says why it works this way, and
-[record 0009](decisions/0009-library-items-and-the-change-log.md) says why every change leaves a record. This page says
-what to do when you add a kind of library item, a table, a use case, a port, a job or a test that touches user data.
+User data is what a user enters and keeps: today the library, which is the profile and every kind of item in
+`LibraryItemKind`, and its change log. Every piece belongs to one account, and no other user may see it, change it or
+learn that it exists. [Record 0008](decisions/0008-user-data-belongs-to-one-account.md) says why it works this way,
+[record 0009](decisions/0009-library-items-and-the-change-log.md) says why every change leaves a record, and
+[record 0010](decisions/0010-library-kinds-parents-levels-and-dates.md) says what each kind stands under. This page
+says what to do when you add a kind of library item, a table, a use case, a port, a job or a test that touches user
+data.
 
 ## The guards
 
@@ -22,35 +24,52 @@ account reads and saves the data of that account.
 
 ## Adding a kind of library item
 
-The next kind, such as a certificate, is a row of `library_item`. It needs no new table and no new port of DAL, and the
-filter, the keys, the check on save and `LibraryStore` cover it as they are. `Contact` is the model of a kind with a
-list of its own, and `Role` and `Bullet` are the models of a kind under another item. In each project the files stand in
-the folder `Library/`, unless a step says otherwise.
+The next kind, such as an award, is a row of `library_item`. It needs no new table and no new port of DAL, and the
+filter, the keys, the check on save and `LibraryStore` cover it as they are. `Certification` is the model
+of a kind with a list of its own and nothing under it, `SkillGroup` of a kind that other items stand under, and `Skill`
+of a kind under another item. In each project the files stand in the folder `Library/`, unless a step says otherwise.
 
 1. **Domain.** Add a number to `LibraryItemKind`, four to `ChangeAction` (added, edited, deleted, reordered), the
    fields to `LibraryField` and a new length to `LibraryLimits`. Write the item, a class that derives from
-   `LibraryItem`, and the check of its values, such as `ContactValues`. Give `UserLibrary` the methods that add and edit
-   it. The deletion, the order and the room of a list work for every kind.
-2. **DAL.** Name the kind in `LibraryItemMapping`. Give each field a column in `LibraryKindMapping`, named after the
-   kind and allowed to be empty, because the other kinds share the table. Add what
-   [records a change](#recording-a-change), then scaffold the migration.
+   `LibraryItem`, and its checked values, such as `CertificationValues`. The values derive from `RootValues` when the
+   item stands directly in the library, and from `ChildValues`, which names the kind of the parent, when it stands
+   under another one. `UserLibrary` gets no method: the add, the edit, the deletion, the order and the room of a list
+   work for every kind.
+2. **DAL.** Name the kind in `LibraryItemMapping`. Give each field a column, named after the kind and allowed to be
+   empty, because the other kinds share the table. A kind without a parent and without children goes into
+   `FlatKindMapping`, and a kind of a group with what stands under it into `GroupedKindMapping`. Add what
+   [records a change](#recording-a-change), then scaffold the migration. It holds one `AddColumn` for each field and
+   nothing else. Anything else in it means that the mapping of an older kind changed: correct the mapping, remove the
+   migration and scaffold it again. Then write one `DeleteData` for each new kind into `Down` by hand, before the
+   dropped columns, children before parents, with the reason in a comment. Otherwise no build can read a library that
+   holds such an item after the way down. `MigrationChainTests` store every kind and prove it.
 3. **Application and its abstractions.** Write the DTOs, the port and its use case, and register it in
-   `LibraryRegistration`. Add the list to `LibraryDto` and `LibraryMapping`, and the path of each field to
-   `LibraryFieldPaths`. Only the use case that adds an item without a parent takes the library id.
+   `LibraryRegistration`. Map the item in `FlatItemMapping` or `GroupedItemMapping`, add the list to `LibraryDto` and
+   `LibraryMapping`, and the path of each new field to `LibraryFieldPaths`. Only the use case that adds an item
+   without a parent takes the library id.
 4. **API and its abstractions.** Add the addresses to `ApiRoutes`, and write the request and response DTOs and the class
-   of the four routes. `OrderRequestDto` serves every kind. Map the class in `LibraryEndpoints.MapChanges`, where it gets
-   [the limit](#naming-the-owner), and add the list to `LibraryResponseDto` and `LibraryResponses`.
+   of the four routes. `OrderRequestDto` serves every kind. A value out of a fixed list, such as `LanguageLevel`, is
+   an enum in the domain, in the abstractions of the application and in the contract, mapped by its name
+   (`LanguageLevelMapping`, `LanguageLevelNames`). Map the class in `LibraryEndpoints.MapChanges`, where it gets
+   [the limit](#naming-the-owner). Map the answer in `FlatItemResponses` or `GroupedItemResponses`, and add the list to
+   `LibraryResponseDto` and `LibraryResponses`.
 5. **The contract.** Write
    [its copy](../resume-constructor-core/ResumeConstructor.Core.API/docs/README.md#the-copy-in-the-web-app) and generate
    the client of the app. [The steps of the app](../../frontend/user-app/docs/README.md#adding-a-kind-of-library-item)
    follow there.
-6. **The tests.** Fill two items of the kind in `LibraryFiller`, and add the rows that [a new route](#a-new-route) needs.
-   Each route gets a `Step` in `LibrarySecretLogTests`, as [testing](testing.md#database-tests) describes.
+6. **The tests.** Fill two items of the kind in `LibraryFiller`, the first with a value in every field and the second
+   with as few as the kind allows, write the bodies of its requests in `LibraryBodies`, and add the rows that
+   [a new route](#a-new-route) needs. Add the kind to the whole library in `LibraryReadTests` and `LibraryUseCaseTests`,
+   to the addresses in `LibraryContractTests` and to the actions in `UserLibraryTests`. Each route gets a `Step`
+   in `LibrarySecretLogTests`, as [testing](testing.md#database-tests) describes.
 
-Tests fail while the record, a row, a deletion or a `Step` is missing. No test notices when these are forgotten, so a
-reviewer looks for them: the rules of the values (`ItemRuleTests`, `UserLibraryTests`), the use cases on both stores
-(`LibraryUseCaseStoreTests`), what the routes do (a class like `ContactTests`) and the order of the list
-(`LibraryOrderTests`).
+Tests fail while the record, a row, a deletion, the entry of a list or a `Step` is missing. No test notices when these
+are forgotten, so a reviewer looks for them: the rules of the values (`FlatItemRuleTests`, `GroupedItemRuleTests`), the
+deletion and the order of the kind in `ChangeLogTests`, its rows in `OwnedContextTests` and `AccountStoreTests`, a
+parent of another account in `OwnedSaveTests`, the use cases (`FlatKindUseCaseTests`, `GroupedKindUseCaseTests`),
+the same calls on the store of the product (`LibraryUseCaseStoreTests`), and what the routes do: a class like
+`CertificationTests` or `SkillTests`, with the steps of `SectionProofs` and, for a kind with items under it, of
+`GroupProofs`.
 
 ## Adding a table
 
@@ -87,7 +106,8 @@ each item, with its state before and after. No feature writes one by itself.
 1. Add a value to `ChangedItemKind`, and the actions of the user to `ChangeAction`. A kind of item has the number of its
    `LibraryItemKind`, and everything else a number from 100 on. A number is never changed or used again.
 2. Write a class that implements `IStateWriter`, beside the others in `ChangeLog/` of DAL. It writes each field of the
-   kind under the name of its column, also when the field is empty. What every item has is written for it.
+   kind under the name of its column, also when the field is empty. `StateText.Write` writes a formatted text, and
+   `null` for one that is missing. What every item has is written for it.
 3. Add the class to the list in `StateWriters`.
 
 `ChangeLogTests` fail until `LibraryFiller` fills the new kind, and while the state of a kind lacks one of its
@@ -140,8 +160,10 @@ limit gets 429. What the route does has tests of its own. Without the row `Wrong
 fail and name the route.
 
 A new kind of item gets its names in `RouteSamples` first, and the address under which it is deleted in the list of
-deletions in `WrongUserTests`. A route that asks for no session joins the list of public routes in `WrongUserTests` with
-its reason; a route of the library never does.
+deletions in `WrongUserTests`. Its list gets one entry in `LibraryLists`, for which `LibraryOrderTests` prove the
+order and `CreationMomentTests` the moment an item was made. The entry gives the body of a new item (`NewItemOf`) and,
+in `EditOfTheNewItem`, an edit of that item, which has version 1, to other values. A route that asks for no session
+joins the list of public routes in `WrongUserTests` with its reason; a route of the library never does.
 
 ### Loading and saving
 

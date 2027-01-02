@@ -19,7 +19,9 @@ public enum ServiceReadiness
     [JsonStringEnumMemberName("Ready")]
     Ready = 1,
 
-    /// <summary>The service cannot read its database: it does not open, or a migration is not applied.</summary>
+    /// <summary>
+    /// The service cannot use its database: it does not open, a migration is not applied, or a later build changed it.
+    /// </summary>
     [JsonStringEnumMemberName("NotReady")]
     NotReady = 2,
 }

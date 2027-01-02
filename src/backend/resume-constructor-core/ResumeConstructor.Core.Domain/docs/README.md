@@ -11,7 +11,7 @@ one answer to "may this be stored".
 | `Text/` | The rules of a text: `EmailAddress`, the one rule for an e-mail address; `SingleLineText`, a text on one line; `FormattedText` with its `TextRun` and the enum `TextProblem`, a text with bold parts and links; `LinkAddress`, the one rule for a link address |
 | `Dates/` | `PartialDate`, a year with an optional month, such as the start of a role |
 | `Ownership/` | `IOwnedEntity`, the interface by which a stored row names the account that owns it |
-| `Library/` | `UserLibrary`, the library of one account with every change it allows, and its answer `LibraryChangeResult`; the items `Contact`, `Job`, `Role` and `Bullet` with their shared class `LibraryItem`; the `Profile`; the checks `ProfileValues`, `ContactValues`, `JobValues`, `RoleValues` and `BulletRules`; the bounds `LibraryLimits`; and `ChangeAction`, the names of the changes |
+| `Library/` | `UserLibrary`, the library of one account with every change it allows, and its answer `LibraryChangeResult`; the items `Contact`, `Job`, `Role`, `Bullet`, `Summary`, `SkillGroup`, `Skill`, `Education`, `SpokenLanguage`, `Project`, `Certification`, `CustomSection` and `CustomItem` with their shared class `LibraryItem`; the `Profile`; the check of each, named after it, such as `ProfileValues` and `ContactValues`, where those of an item derive from `RootValues`, `ChildValues` or `ItemValues`; the enums `ContactType` and `LanguageLevel`; `TextRules`, which tells the problem of a formatted text as a broken rule; the bounds `LibraryLimits`; and `ChangeAction`, the names of the changes |
 
 ### Texts
 
@@ -40,7 +40,8 @@ one answer to "may this be stored".
 
 `LinkAddress` names what is allowed and refuses everything else. An address is stored exactly as it was checked.
 
-- `IsWebAddress`, for a contact: an absolute address with the scheme `https` or `http` and with a host.
+- `IsWebAddress`, for a contact, a project and a certification: an absolute address with the scheme `https` or `http` and
+  with a host.
 - `IsTextLink`, for a formatted text: the same, or `mailto:` with exactly one e-mail address. A mail link reaches one
   person: a `%` in the e-mail address is refused, because a mail program decodes it and may find a second address
   there, and so is a comma or a semicolon, because a mail program reads it as the end of one address. After a `?` only
@@ -61,12 +62,21 @@ without a month, with a year from 1900 to 2100. `IsBefore` compares the months o
   one, and the items of one account that are not deleted. A change does what it was asked for or answers why not, and
   a refusal leaves everything as it was. `HasChanged` is false when the library already was as the change asked. The
   constructors and the changing methods of an item are internal, so a use case cannot go past this class.
+- **Adding and editing.** Every kind is added and edited in one way, by the type of its checked values, so
+  `UserLibrary` gets no method for a new kind. Values that derive from `RootValues` add an item directly to the library.
+  Values that derive from `ChildValues` add one under a parent, whose kind is part of their type. Both, and values that
+  derive from `ItemValues` only, edit an item. `JobValues` are the one case of the last: no general method takes them
+  for an add, so a job without its first role does not compile, and `AddJob` adds both. The parent is looked up
+  before the room of the list and of the library is counted.
 - **Identity.** An item has an id, which the caller makes and gives in an `ItemSeed`. The id, the owner, the kind and
   the parent of an item never change, and an id is never given to another item. A resume can therefore refer to an
   item by its id. The profile has no id: an account has one profile, and its owner is its key.
-- **Parents.** A contact and a job have no parent, a role stands under a job, and a bullet stands under a role. Every
-  other parent is answered as not found. A job always has a role: it is made with its first one, and its last role is
-  not deleted alone.
+- **Parents.** Four kinds have a parent: a role stands under a job, a bullet under a role, a skill under a skill group
+  and a custom item under a custom section. Every other parent is answered as not found, and a skill or a custom item
+  never stands alone. The other nine kinds stand directly in the library. A job always has a role: it is made with its
+  first one, and its last role is not deleted alone. A skill group and a custom section may be empty: each is added
+  without a child, and its last child can be deleted.
+- **Nothing is unique.** The same skill, language or title twice makes two items with two ids, and nothing is merged.
 - **Positions.** A list is the items of one kind under one parent, read by `Position` and then by the id. A new item
   gets the highest position of its list plus one. A new order names exactly the items of the list and hands the
   positions of the list to them, so only the items that moved change. The numbers of a list need not follow each other.
@@ -86,14 +96,48 @@ empty optional one is stored as none. Of an e-mail address and a link address on
 label of a contact belongs to the type `Other` only, which needs one. Values that were not checked cannot reach an
 item.
 
+These are the fields of the kinds that came after the first four. A text on one line has at most 200 characters, and a
+text with marks is a `FormattedText`.
+
+| Kind | Required | May be left out |
+|------|----------|-----------------|
+| `Summary` | text | label, which is for the user only and is printed by no resume |
+| `SkillGroup` | name | |
+| `Skill` | name | |
+| `Education` | qualification, institution | location, start, end, text |
+| `SpokenLanguage` | name, as it was typed and no code; level | |
+| `Project` | name | link, start, end, text |
+| `Certification` | name | issuer, date of issue, expiry, link |
+| `CustomSection` | title | |
+| `CustomItem` | title | subtitle, start, end, text |
+
+- **A missing date.** For an education entry, a project and a custom item, an end alone means "finished then", and a
+  start alone means "still going on", as for a role. Without both no date is known. No flag is stored beside the dates,
+  so every reader of them goes by this rule.
+- **A level.** A spoken language has one of the seven levels of `LanguageLevel`. A missing level and a number that is no
+  level are both refused as invalid on the level. A skill has no level and no rating.
+
+Three values have one rule each in `ValueReader`, for every kind of item. A kind names its fields and writes no rule of
+its own for them.
+
+- **Two dates.** An end before its start is refused on the end, as `PartialDate.IsBefore` says. While one of the two is
+  missing nothing is compared, and the missing one is not made up: a start without an end is stored as it was given. A
+  kind that needs its start asks for it itself, as a role does.
+- **A web address.** The blanks around it go away, and the rest is at most 1000 characters long and is what
+  `LinkAddress.IsWebAddress` accepts. An optional address that is blank is none.
+- **A formatted text.** `TextRules` names the broken rule on the text or on the address of a link in it. An optional
+  text is none when its runs are left out, are an empty list or hold white space only, so it is never stored as an empty
+  list. A list with a missing run is refused, and a text that is refused is not shortened or cleaned.
+
 These numbers are stored. A number is only added, and never changed or used again.
 [User data](../../../docs/user-data.md#adding-a-kind-of-library-item) says what else a new kind of item needs.
 
 | Enum | Numbers |
 |------|---------|
-| `LibraryItemKind` | Contact 1, Job 2, Role 3, Bullet 4 |
+| `LibraryItemKind` | Contact 1, Job 2, Role 3, Bullet 4, Summary 5, SkillGroup 6, Skill 7, Education 8, SpokenLanguage 9, Project 10, Certification 11, CustomSection 12, CustomItem 13 |
 | `ContactType` | Unknown 0, which is never stored; Email 1, Phone 2, LinkedIn 3, GitHub 4, Website 5, Other 6 |
-| `ChangeAction` | ProfileSaved 1; added, edited, deleted and reordered from 10 for a contact, from 20 for a job, from 30 for a role and from 40 for a bullet |
+| `LanguageLevel` | A1 1, A2 2, B1 3, B2 4, C1 5, C2 6, Native 7; no number stands for a missing level |
+| `ChangeAction` | ProfileSaved 1; for each kind of item ten times its number, plus 0 for added, 1 for edited, 2 for deleted and 3 for reordered: 10 to 13 for a contact, and so on to 130 to 133 for a custom item |
 
 ## Allowed dependencies
 

@@ -7,7 +7,7 @@ namespace ResumeConstructor.Core.DAL.Persistence;
 
 /// <summary>
 /// The health check of the database. It asks the reader that the service status route asks, so both give the
-/// same answer: <c>Healthy</c> when the database file opens and holds every committed migration, and
+/// same answer: <c>Healthy</c> when the database file opens and holds every committed migration and no other, and
 /// <c>Unhealthy</c> otherwise. The result has no description, no exception and no data, so nothing about the
 /// database can leave the server through the health report.
 /// </summary>

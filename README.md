@@ -83,8 +83,9 @@ under the repository root (see [Local data](#local-data)), and a developer reads
    The page "Sign up with Google" shows that address: accept the two documents and create the account. The
    account page opens. From now on "Continue with Google" on the sign-in page, with the same address on the
    developer page, opens this account. [Google sign-in](#google-sign-in) says what the stand-in is.
-7. Press "Library" in the header. The page holds the profile with its contacts and the work experience. Add a contact
-   and a job with its role, and load the page again: both are still there. Another account sees none of it.
+7. Press "Library" in the header. The page holds the profile, the contacts, the summaries, the work experience,
+   the education, the skills, the languages, the projects, the certifications and the sections of the user's own. Add a
+   contact and a job with its role, and load the page again: both are still there. Another account sees none of it.
 
 A forgotten password takes the same road: `/forgot-password` sends an e-mail with the subject "Set a new
 password", and its link opens the page that sets the new one.
@@ -100,7 +101,7 @@ The pages of the local run, each under `http://localhost:5173`:
 | `/forgot-password` | Asks for the e-mail with the link that sets a new password |
 | `/reset-password` | Opened by the link of that e-mail; sets the new password |
 | `/account` | The page of the signed-in user, who adds and removes the ways to sign in here, a password and Google; a visitor is sent to `/sign-in` |
-| `/library` | The library of the signed-in user: the profile, the contacts, the jobs with their roles and bullets; a visitor is sent to `/sign-in` |
+| `/library` | The library of the signed-in user: the profile with the contacts, the summaries, the work experience, the education, the skills, the languages, the projects, the certifications and the sections of the user's own; a visitor is sent to `/sign-in` |
 | `/terms`, `/privacy` | The two documents a sign-up accepts |
 
 Three numbers show on a local run, each a setting of the backend:
@@ -203,6 +204,11 @@ the stand-in, which are no secrets.
 - When a start was killed during a migration, the next start can wait on the migration lock that the killed one
   left in the file, and never begins to listen. Stop the backend and delete the file, with the `-shm` and `-wal`
   files beside it. The next start makes a new one. The file holds only the data of this machine's local run.
+- A file that a newer build of the backend has migrated does not fit an older one. A build that knows the skills, the
+  education and the projects of the library leaves the file as it is and starts, but it is not ready: the start page
+  says so, and an error line of the log names the migration it does not know. A build from before them starts all the
+  same, and answers an error for each account that holds an item it does not know. Nothing in the file is lost either
+  way. Start the newer build again, or delete the file as above to begin with an empty one.
 - The backend writes every e-mail of the local run into the folder `.local/mail/` under the repository root, and
   makes the folder when it is missing. One e-mail is one UTF-8 text file with the extension `.txt` that a person
   can read: the lines `To`, `From`, `Subject` and `Language`, an empty line and the body, which holds the link of

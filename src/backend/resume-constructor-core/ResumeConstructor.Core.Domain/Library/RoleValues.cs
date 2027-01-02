@@ -3,7 +3,7 @@ using ResumeConstructor.Core.Domain.Dates;
 namespace ResumeConstructor.Core.Domain.Library;
 
 /// <summary>The checked values of a role. They are made by <see cref="Check"/> only.</summary>
-public sealed class RoleValues
+public sealed class RoleValues : ChildValues<Role, Job>
 {
     /// <summary>Gets the title of the role.</summary>
     public string Title { get; }
@@ -30,25 +30,40 @@ public sealed class RoleValues
     {
         var reader = new ValueReader();
         string titleLine = reader.ReadRequired(
-                field: LibraryField.RoleTitle,
+                field: LibraryField.Title,
                 value: title,
                 limit: LibraryLimits.MaxNameLength);
-        PartialDate startDate = ReadStart(reader: reader, start: start);
-        PartialDate? endDate = reader.ReadDate(field: LibraryField.RoleEnd, value: end);
-        if (endDate is not null && endDate.IsBefore(other: startDate))
+        if (string.IsNullOrWhiteSpace(value: start))
         {
-            reader.Refuse(field: LibraryField.RoleEnd, kind: RuleKind.Invalid);
+            reader.Refuse(field: LibraryField.Start, kind: RuleKind.Required);
         }
 
+        (PartialDate? startDate, PartialDate? endDate) = reader.ReadDates(
+                startField: LibraryField.Start,
+                start: start,
+                endField: LibraryField.End,
+                end: end);
         string? locationLine = reader.ReadOptional(
-                field: LibraryField.RoleLocation,
+                field: LibraryField.Location,
                 value: location,
                 limit: LibraryLimits.MaxNameLength);
         return reader.Answer(values: new RoleValues(
                 title: titleLine,
-                start: startDate,
+                start: startDate ?? _earliest,
                 end: endDate,
                 location: locationLine));
+    }
+
+    /// <inheritdoc/>
+    internal override Role Make(ItemSeed seed, Job parent, int position)
+    {
+        return new Role(seed: seed, job: parent, position: position, values: this);
+    }
+
+    /// <inheritdoc/>
+    internal override bool ApplyTo(Role item)
+    {
+        return item.Edit(values: this);
     }
 
     private static readonly PartialDate _earliest = new(year: PartialDate.MinYear, month: null);
@@ -59,15 +74,5 @@ public sealed class RoleValues
         Start = start;
         End = end;
         Location = location;
-    }
-
-    private static PartialDate ReadStart(ValueReader reader, string? start)
-    {
-        if (string.IsNullOrWhiteSpace(value: start))
-        {
-            reader.Refuse(field: LibraryField.RoleStart, kind: RuleKind.Required);
-        }
-
-        return reader.ReadDate(field: LibraryField.RoleStart, value: start) ?? _earliest;
     }
 }

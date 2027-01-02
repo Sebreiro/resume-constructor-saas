@@ -149,6 +149,25 @@ public sealed class HealthEndpointTests
     }
 
     /// <summary>
+    /// A host whose database holds a migration of a later build answers 503 with the overall status <c>Unhealthy</c>,
+    /// and the body does not name the migration.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task GetHealth_MigrationOfALaterBuild_Returns503Unhealthy()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = factory.CreateClient();
+        await LaterMigration.AddAsync(factory: factory);
+
+        HealthResult result = await ReadHealthAsync(client: client);
+
+        result.StatusCode.ShouldBe(expected: HttpStatusCode.ServiceUnavailable, customMessage: result.Body);
+        ReadCheckStatus(body: result.Body, name: DatabaseCheckName).ShouldBe(expected: "Unhealthy");
+        result.Body.ShouldNotContain(expected: LaterMigration.Name, caseSensitivity: Case.Insensitive);
+    }
+
+    /// <summary>
     /// A check that reports <c>Unhealthy</c> and is tagged <c>non-critical</c> keeps the answer at 200 with the
     /// overall status <c>Degraded</c>, and its own entry still says <c>Unhealthy</c>.
     /// </summary>

@@ -5,6 +5,7 @@ import {
   applyAccountMock,
   applyLibraryMock,
   libraryReads,
+  mockCreatedAt,
   mockEmptyLibrary,
   mockFilledLibrary,
   releaseHeldLibraryRequests,
@@ -13,9 +14,23 @@ import {
 import type { ContactResponseDto, LibraryCallAnswer, LibraryMock, LibraryResponseDto } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
-import { changedSinceText, isInSight, itemFormCases, makeTallPage, putAtLowerEdge } from "./item-form-cases";
+import { changedSinceText, isInSight, makeTallPage, putAtLowerEdge } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
-import { button, languageRows, listChangedText, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
+import {
+  button,
+  formField,
+  heading,
+  kindCases,
+  languageRows,
+  libraryWith,
+  listChangedText,
+  phoneWidth,
+  renderWithLibrary,
+  rightmostIn,
+  testEmail,
+  testPhone,
+} from "./library-test-page";
+import { watchSteps } from "./section-cases";
 
 const emptyText = "No contacts yet. Add an e-mail address, a phone number or a link.";
 
@@ -30,17 +45,15 @@ const editEmail = button("Edit E-mail ada@example.test");
 
 const editTyped = page.getByRole("button", { name: /^Edit E-mail grace/u });
 
-const contactsHeading = page.getByRole("heading", { name: "Contacts", exact: true });
+const contactsHeading = heading("Contacts");
 
 const form = page.getByRole("form");
 
-const field = (label: string) => page.getByLabelText(label, { exact: true });
-
 const [kindField, emailField, linkField, labelField] = [
-  field("Kind"),
-  field("E-mail address"),
-  field("Link address"),
-  field("Label"),
+  formField("Kind"),
+  formField("E-mail address"),
+  formField("Link address"),
+  formField("Label"),
 ];
 
 const withContacts = (list: readonly ContactResponseDto[]): LibraryResponseDto => ({
@@ -57,65 +70,84 @@ const withContacts = (list: readonly ContactResponseDto[]): LibraryResponseDto =
 const renderContacts = async (mock: LibraryMock = {}) => {
   const { screen, queryClient } = await renderWithLibrary(<LibraryScreen />, mock);
   await expect.element(page.getByRole("heading", { level: 3 }).first()).toBeVisible();
-  const items = (): HTMLElement[] => [...screen.container.querySelectorAll<HTMLElement>("li:not([role='group'] li)")];
+  const items = () => contacts.getByRole("listitem").elements();
 
   return {
     queryClient,
     items,
     listNow: () => items().map((item) => [...item.querySelectorAll("p[dir]")].map(({ textContent }) => textContent)),
     linksNow: () =>
-      [...screen.container.querySelectorAll("li:not([role='group'] li) a")].map((link) => link.getAttribute("href")),
+      contacts
+        .getByRole("link")
+        .elements()
+        .map((link) => link.getAttribute("href")),
     announced: () => screen.container.querySelector("[role='status']")?.textContent,
   };
 };
 
 const sentBodies = () => sentLibraryRequests().map(({ body }) => body);
 
-itemFormCases({
-  name: "an edit of a contact",
-  page: <LibraryScreen />,
-  operation: "editContact",
-  library: mockFilledLibrary,
-  open: () => editEmail.click(),
-  field: emailField,
-  typed: "grace@example.test",
-  kept: {
-    operation: "editContact",
-    version: 2,
-    title: "Edit contact",
-    edit: editTyped,
-    gone: { library: withContacts(mockFilledLibrary.contacts.slice(1)), focus: contactsHeading },
-  },
-  changed: {
-    library: withContacts([
-      { id: testEmail.id, version: 6, type: "Email", value: "byron@example.test", label: null },
-      ...mockFilledLibrary.contacts.slice(1),
-    ]),
-    savedText: "byron@example.test",
-    version: 6,
-    edit: page.getByRole("button", { name: /^Edit E-mail /u }),
-  },
-  gone: {
-    what: "item",
-    library: withContacts(mockFilledLibrary.contacts.slice(1)),
-    focus: contactsHeading,
-  },
-});
+const marked: ContactResponseDto = {
+  id: "01980000-0000-7000-8000-000000000014",
+  version: 1,
+  createdAt: mockCreatedAt,
+  type: "Other",
+  value: "https://ada.example.test/talks",
+  label: "<b>Talks</b>",
+};
 
-itemFormCases({
-  name: "a new contact",
-  page: <LibraryScreen />,
-  operation: "addContact",
-  library: mockFilledLibrary,
-  open: () => addButton.click(),
-  field: emailField,
-  typed: "grace@example.test",
-  kept: {
+const withoutEmail = { library: withContacts(mockFilledLibrary.contacts.slice(1)), focus: contactsHeading };
+
+kindCases({
+  edit: {
+    name: "an edit of a contact",
     operation: "editContact",
-    version: 1,
-    title: "Edit contact",
-    edit: editTyped,
-    gone: { library: mockFilledLibrary, focus: contactsHeading },
+    library: mockFilledLibrary,
+    open: () => editEmail.click(),
+    field: emailField,
+    typed: "grace@example.test",
+    kept: { operation: "editContact", version: 2, title: "Edit contact", edit: editTyped, gone: withoutEmail },
+    changed: {
+      library: withContacts([
+        { ...testEmail, version: 6, value: "byron@example.test" },
+        ...mockFilledLibrary.contacts.slice(1),
+      ]),
+      savedText: "byron@example.test",
+      version: 6,
+      edit: page.getByRole("button", { name: /^Edit E-mail /u }),
+    },
+    gone: { what: "item", ...withoutEmail },
+  },
+  add: {
+    name: "a new contact",
+    operation: "addContact",
+    library: mockFilledLibrary,
+    open: () => addButton.click(),
+    field: emailField,
+    typed: "grace@example.test",
+    kept: {
+      operation: "editContact",
+      version: 1,
+      title: "Edit contact",
+      edit: editTyped,
+      gone: { library: mockFilledLibrary, focus: contactsHeading },
+    },
+  },
+  list: {
+    name: "the contacts",
+    items: [
+      { item: testEmail, name: "E-mail ada@example.test" },
+      { item: testPhone, name: "Phone +351 900 000 000" },
+      { item: marked, name: "<b>Talks</b> https://ada.example.test/talks" },
+    ],
+    libraryWith: (items) => libraryWith({ contacts: [...items] }),
+    order: "orderContacts",
+    remove: "deleteContact",
+    addName: "Add a contact",
+    movedText: (position, total) => `E-mail: now ${String(position)} of ${String(total)}.`,
+    questionOf: () => "Delete this contact? You cannot undo this.",
+    confirmText: "Delete the contact",
+    heading: contactsHeading,
   },
 });
 
@@ -147,7 +179,13 @@ test("shows kind, value and the actions in the order of the user, with links in 
 
 test("a stored address that is no web address, and a label without a text, are shown as plain text", async () => {
   const stored = ["javascript:alert(1)", "data:text/html,x"].map((value, index): ContactResponseDto => {
-    return { id: `01980000-0000-7000-8000-00000000001${String(index)}`, version: 1, type: "Other", value };
+    return {
+      id: `01980000-0000-7000-8000-00000000001${String(index)}`,
+      version: 1,
+      createdAt: mockCreatedAt,
+      type: "Other",
+      value,
+    };
   });
   const { listNow, linksNow } = await renderContacts({ library: withContacts(stored) });
 
@@ -173,7 +211,7 @@ test("adds each kind at the end and gives focus back to the add button", async (
     await addButton.click();
     await expect.element(kindField).toHaveFocus();
     await kindField.selectOptions(kind);
-    await field(name).fill(value);
+    await formField(name).fill(value);
     await userEvent.keyboard("{Enter}");
     await expect.element(addButton).toHaveFocus();
     expect(announced()).toBe("Added.");
@@ -186,13 +224,15 @@ test("adds each kind at the end and gives focus back to the add button", async (
 
 test("opens the form of a new contact in place of the button, in a card of its own", async () => {
   await renderContacts({ library: mockFilledLibrary });
-  const top = addButton.element().getBoundingClientRect().top;
+  const placeOf = (part: Element | null): number =>
+    Math.round((part?.getBoundingClientRect().top ?? 0) + window.scrollY);
+  const place = placeOf(addButton.element());
 
   await addButton.click();
 
   await expect.element(page.getByRole("form", { name: "New contact", exact: true })).toBeVisible();
   await expect.element(addButton).not.toBeInTheDocument();
-  expect(Math.round(form.element().closest("[class*='card']")?.getBoundingClientRect().top ?? 0)).toBe(Math.round(top));
+  expect(placeOf(form.element().closest("[class*='card']"))).toBe(place);
   await cancel.click();
   await expect.element(addButton).toHaveFocus();
 });
@@ -224,7 +264,7 @@ test("keeps what was typed when the kind changes", async () => {
   await expect.element(linkField).toHaveValue("ada.example.test");
   await kindField.selectOptions("Phone");
 
-  await expect.element(field("Phone number")).toHaveValue("ada.example.test");
+  await expect.element(formField("Phone number")).toHaveValue("ada.example.test");
 });
 
 test("asks for a label for Other only, keeps it through a change of the kind and sends it for Other only", async () => {
@@ -357,27 +397,37 @@ test.for(languageRows)(
   async (row) => {
     onTestFinished(() => page.viewport(414, 896));
     await setLanguage(row.language);
-    await page.viewport(320, 800);
+    await page.viewport(phoneWidth, 800);
     const value = `https://ada.example.test/${"a".repeat(975)}`;
-    const long: ContactResponseDto = { id: testEmail.id, version: 1, type: "Other", value, label: "L".repeat(200) };
-    const { items } = await renderContacts({ library: withContacts([long]) });
+    const long: ContactResponseDto = {
+      id: testEmail.id,
+      version: 1,
+      createdAt: mockCreatedAt,
+      type: "Other",
+      value,
+      label: "L".repeat(200),
+    };
+    await renderContacts({ library: withContacts([long]) });
     await expect.element(page.getByText(row.edit, { exact: true }).first()).toBeVisible();
 
-    const [item] = items();
+    const item = page.getByText(value, { exact: true }).element().closest("li");
     const card = item?.parentElement?.getBoundingClientRect();
-    const right = Math.max(
-      ...[...(item?.querySelectorAll("*") ?? [])].map((element) => element.getBoundingClientRect().right),
-    );
 
-    expect(right).toBeLessThanOrEqual((card?.right ?? 0) - 16);
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+    expect(rightmostIn(item)).toBeLessThanOrEqual((card?.right ?? 0) - 16);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
   },
 );
 
 test("shows 200 contacts on the page, in their order and with no paging", async () => {
   const many = Array.from({ length: 200 }, (_, index): ContactResponseDto => {
     const number = String(index).padStart(3, "0");
-    return { id: `01980000-0000-7000-8000-000000000${number}`, version: 1, type: "Phone", value: number };
+    return {
+      id: `01980000-0000-7000-8000-000000000${number}`,
+      version: 1,
+      createdAt: mockCreatedAt,
+      type: "Phone",
+      value: number,
+    };
   });
   const { listNow } = await renderContacts({ library: withContacts(many) });
 
@@ -389,6 +439,7 @@ test("shows 200 contacts on the page, in their order and with no paging", async 
 const talks: ContactResponseDto = {
   id: "01980000-0000-7000-8000-000000000012",
   version: 1,
+  createdAt: mockCreatedAt,
   type: "Other",
   value: "https://ada.example.test/talks",
   label: "Talks",
@@ -401,8 +452,6 @@ const names = {
   talks: "Talks https://ada.example.test/talks",
   phone: "Phone +351 900 000 000",
 };
-
-const moveButtons = page.getByRole("button", { name: /^Move (?:up|down) /u });
 
 const alert = page.getByRole("alert");
 
@@ -426,53 +475,8 @@ const startMove = async (answer: LibraryCallAnswer = "loading") => {
   return { ...rendered, kindsNow };
 };
 
-/**
- * Writes down what the page shows after each of its changes: the kinds of the list, and whether an alert stands.
- */
-const watchSteps = (kindsNow: () => readonly unknown[]): readonly string[] => {
-  const steps: string[] = [];
-  const observer = new MutationObserver(() => {
-    steps.push(`${kindsNow().join()} ${String(alert.elements().length)}`);
-  });
-  observer.observe(document.body, { childList: true, subtree: true });
-  onTestFinished(() => {
-    observer.disconnect();
-  });
-  return steps;
-};
-
 const gapUnder = (upper: Locator): number =>
   Math.round(alert.element().getBoundingClientRect().top - upper.element().getBoundingClientRect().bottom);
-
-test("a move shows the new order at once, sends the whole list, and then follows the library again", async () => {
-  const { queryClient, kindsNow } = await startMove();
-
-  expect(sentLibraryRequests()).toEqual([
-    { operation: "orderContacts", body: { ids: [talks.id, testEmail.id, testPhone.id] } },
-  ]);
-  releaseHeldLibraryRequests();
-
-  await expect.element(button(`Move down ${names.email}`)).toHaveAttribute("aria-disabled", "false");
-  expect(kindsNow()).toEqual(["Talks", "E-mail", "Phone"]);
-  await expect.element(alert).not.toBeInTheDocument();
-  await applyLibraryMock({ library: withContacts([testPhone, talks, testEmail]) });
-  await queryClient.refetchQueries();
-  await expect.poll(kindsNow).toEqual(["Phone", "Talks", "E-mail"]);
-});
-
-test("a move lets the move buttons of this list wait and nothing else", async () => {
-  await startMove();
-
-  await expect.poll(() => moveButtons.elements()).toHaveLength(6);
-  const waiting = moveButtons.elements().map((element) => element.getAttribute("aria-disabled"));
-  await button(`Move up ${names.phone}`).click({ force: true });
-
-  expect(waiting).toEqual(Array.from({ length: 6 }, () => "true"));
-  await expect.element(button(`Edit ${names.email}`)).toHaveAttribute("aria-disabled", "false");
-  await expect.element(addButton).toHaveAttribute("aria-disabled", "false");
-  await waitForArrival();
-  expect(sentLibraryRequests()).toHaveLength(1);
-});
 
 test("two presses in one moment move the item once", async () => {
   await renderContacts({ library: threeContacts, calls: { orderContacts: "loading" } });
@@ -496,33 +500,16 @@ test("a move announces the place, with the label of a contact of the kind Other"
   await expect.poll(announced).toBe("Talks: now 2 of 3.");
 });
 
-test("a move keeps focus on the pressed button, also when it has become unavailable", async () => {
-  const { announced } = await renderContacts({ library: threeContacts });
-  const moveUp = button(`Move up ${names.phone}`);
-
-  await moveUp.click();
-  await expect.poll(announced).toBe("Phone: now 2 of 3.");
-  await expect.element(moveUp).toHaveFocus();
-  await userEvent.keyboard("{Enter}");
-  await expect.poll(announced).toBe("Phone: now 1 of 3.");
-
-  await expect.element(moveUp).toHaveFocus();
-  await expect.element(moveUp).toHaveAttribute("aria-disabled", "true");
-  await userEvent.keyboard("{Enter}");
-  await waitForArrival();
-  expect(sentLibraryRequests()).toHaveLength(2);
-});
-
 test("a move leaves focus where the user put it meanwhile", async () => {
   const { announced, kindsNow } = await startMove();
 
   await button(`Edit ${names.phone}`).click();
-  await field("Phone number").fill("+351 900 000 009");
+  await formField("Phone number").fill("+351 900 000 009");
   releaseHeldLibraryRequests();
 
   await expect.poll(announced).toBe("E-mail: now 2 of 3.");
-  await expect.element(field("Phone number")).toHaveFocus();
-  await expect.element(field("Phone number")).toHaveValue("+351 900 000 009");
+  await expect.element(formField("Phone number")).toHaveFocus();
+  await expect.element(formField("Phone number")).toHaveValue("+351 900 000 009");
   expect(kindsNow()).toEqual(["Talks", "E-mail", undefined]);
 });
 
@@ -560,39 +547,6 @@ test("after a move without an answer the page shows the order the server holds",
   await expect.element(button(`Move down ${names.email}`)).toHaveFocus();
   await expect.element(alert).toHaveTextContent(failedText);
 });
-
-test.for(["OrderChanged", "NotFound"] as const)(
-  "a move refused with %s shows the stored order and says that the list changed",
-  async (answer) => {
-    const { kindsNow, items, announced } = await startMove({ late: answer });
-    await applyLibraryMock({ library: withContacts([testPhone, testEmail]) });
-    const steps = watchSteps(kindsNow);
-
-    releaseHeldLibraryRequests();
-
-    await expect.element(alert).toHaveTextContent(listChangedText);
-    expect(new Set(steps)).toEqual(new Set(["Phone,E-mail 1"]));
-    expect(items()[1]?.contains(alert.element())).toBe(true);
-    await expect.element(button(`Move down ${names.email}`)).toHaveFocus();
-    expect(announced()).toBe("");
-  },
-);
-
-test.for(["OrderChanged", "NotFound"] as const)(
-  "a move refused with %s of a contact that is gone says so under the heading, which gets focus",
-  async (answer) => {
-    const { kindsNow } = await startMove({ late: answer });
-    await applyLibraryMock({ library: withContacts([testPhone]) });
-
-    releaseHeldLibraryRequests();
-
-    await expect.element(alert).toHaveTextContent(listChangedText);
-    expect(kindsNow()).toEqual(["Phone"]);
-    expect(gapUnder(contactsHeading)).toBe(16);
-    await expect.element(contactsHeading).toHaveFocus();
-    expect(moveButtons.elements()).toEqual([]);
-  },
-);
 
 test("a refused move whose read fails puts the old order back and shows that failure", async () => {
   const { kindsNow } = await startMove({ late: "OrderChanged" });
@@ -637,6 +591,9 @@ const makeRoomToScroll = async (): Promise<void> => {
   onTestFinished(() => page.viewport(414, 896));
 };
 
+/**
+ * A browser scrolls by whole pixels, so the lower edge of the button can be half a pixel under the one of the window.
+ */
 test("scrolls the pressed button into view when its item leaves the window", async () => {
   await makeRoomToScroll();
   await renderContacts({ library: threeContacts });
@@ -649,7 +606,7 @@ test("scrolls the pressed button into view when its item leaves the window", asy
 
   await expect.poll(sentLibraryRequests).toHaveLength(1);
   await expect.element(moveDown).toHaveFocus();
-  expect(bottomNow()).toBeLessThanOrEqual(window.innerHeight);
+  expect(bottomNow()).toBeLessThanOrEqual(window.innerHeight + 0.5);
 });
 
 test("brings the text of a failed move into the window, with the pressed button", async () => {
@@ -672,7 +629,11 @@ test("brings the text of a failed move into the window, with the pressed button"
   await expect.element(moveDown).toHaveFocus();
 });
 
-const topOfForm = (): number => Math.round(form.element().getBoundingClientRect().top);
+/**
+ * Measures where the open form stands in the window. The browser scrolls by whole pixels, so a form that keeps its
+ * place can differ by less than half of one.
+ */
+const topOfForm = (): number => form.element().getBoundingClientRect().top;
 
 test("keeps an open form in its place when the text of a move comes above it", async () => {
   await makeRoomToScroll();
@@ -684,7 +645,7 @@ test("keeps an open form in its place when the text of a move comes above it", a
   releaseHeldLibraryRequests();
 
   await expect.element(alert).toHaveTextContent(failedText);
-  expect(topOfForm()).toBe(top);
+  expect(topOfForm()).toBeCloseTo(top, 0);
   expect(alert.element().getBoundingClientRect().top).toBeLessThan(top);
   await expect.element(kindField).toHaveFocus();
 });
@@ -700,7 +661,7 @@ test("keeps an open form in its place when a refused move brings other items abo
   releaseHeldLibraryRequests();
 
   await expect.element(alert).toHaveTextContent(listChangedText);
-  expect(topOfForm()).toBe(top);
+  expect(topOfForm()).toBeCloseTo(top, 0);
 });
 
 test("puts the text of a move under the form when that form is on the moved item", async () => {
@@ -744,7 +705,7 @@ test.for(["ok", "OrderChanged"] as const)(
     await page.viewport(414, 700);
     const { kindsNow } = await startMove(answer === "ok" ? "loading" : { late: answer });
     await button(`Edit ${names.phone}`).click();
-    await field("Phone number").fill("+351 900 000 009");
+    await formField("Phone number").fill("+351 900 000 009");
     await applyLibraryMock({ library: withContacts([talks, testEmail]) });
     const top = topOfForm();
 
@@ -752,10 +713,10 @@ test.for(["ok", "OrderChanged"] as const)(
 
     await expect.element(form.getByRole("alert")).toHaveTextContent(goneText);
     expect(alert.elements()).toHaveLength(1);
-    expect(topOfForm()).toBe(top);
+    expect(topOfForm()).toBeCloseTo(top, 0);
     expect(kindsNow()).toEqual(answer === "ok" ? ["Talks", "E-mail", undefined] : ["E-mail", "Talks", undefined]);
-    await expect.element(field("Phone number")).toHaveValue("+351 900 000 009");
-    await expect.element(field("Phone number")).toHaveFocus();
+    await expect.element(formField("Phone number")).toHaveValue("+351 900 000 009");
+    await expect.element(formField("Phone number")).toHaveFocus();
   },
 );
 
@@ -782,13 +743,13 @@ test("keeps an open question in its place when the text of a move comes above it
   await button(`Delete ${names.phone}`).click();
   const question = page.getByRole("group", { name: /^Delete this contact/u });
   await expect.element(question).toHaveFocus();
-  const topNow = () => Math.round(question.element().getBoundingClientRect().top);
+  const topNow = () => question.element().getBoundingClientRect().top;
   const top = topNow();
 
   releaseHeldLibraryRequests();
 
   await expect.element(alert).toHaveTextContent(failedText);
-  expect(topNow()).toBe(top);
+  expect(topNow()).toBeCloseTo(top, 0);
   await expect.element(question).toHaveFocus();
 });
 

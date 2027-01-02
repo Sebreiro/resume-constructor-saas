@@ -1,10 +1,24 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { focusPageTitle } from "@/shared/ui";
 
 /**
- * The kinds of an item of the library.
+ * The kinds of an item of the library. An own item stands in an own section, whose title the user made up.
  */
-export type LibraryItemKind = "profile" | "contact" | "job" | "role" | "bullet";
+export type LibraryItemKind =
+  | "profile"
+  | "contact"
+  | "job"
+  | "role"
+  | "bullet"
+  | "summary"
+  | "education"
+  | "skillGroup"
+  | "skill"
+  | "language"
+  | "project"
+  | "certification"
+  | "ownSection"
+  | "ownItem";
 
 /**
  * A place of the library page that can take keyboard focus: an add button, a button of the action row of an item, the
@@ -19,8 +33,8 @@ export interface LibraryPlace {
   readonly kind: LibraryItemKind;
 
   /**
-   * The id of the item; for an add button the id of the job or the role the new item belongs to. Left out for a place
-   * the page has once.
+   * The id of the item; for an add button the id of the item the new one belongs to, such as a job or a group of
+   * skills. Left out for a place the page has once.
    */
   readonly id?: string | undefined;
 }
@@ -66,6 +80,18 @@ export interface LibraryFocus {
 }
 
 /**
+ * Tells whether keyboard focus may be moved from where it is: it is inside one of the parts, or it is nowhere, as after
+ * an element with focus left the page. Focus in any other place was put there by the user, and it stays.
+ *
+ * @param parts - The parts the user is asked about; one that is not on the page is `null`.
+ * @returns Whether focus is in one of them or nowhere.
+ */
+export const isFocusWith = (...parts: readonly (Element | null)[]): boolean => {
+  const focused = document.activeElement;
+  return focused === null || focused === document.body || parts.some((part) => part?.contains(focused) === true);
+};
+
+/**
  * Where keyboard focus goes after the next drawing.
  */
 interface FocusTarget {
@@ -92,23 +118,15 @@ const focusFirst = (ids: readonly string[]): void => {
 };
 
 /**
- * Names the places of the library page and moves keyboard focus between them, so a part of the page never holds an
- * element of another part. When no place is on the page, focus goes to the title of the page and is not lost.
+ * Builds what the page is given to work with focus.
  *
- * @returns The id of a place, the two moves, and the way to keep focus through a step.
+ * @param pageId - The id the ids of all places start with.
+ * @param setTarget - Takes where focus goes after the next drawing.
+ * @returns What the page is given.
  */
-export const useLibraryFocus = (): LibraryFocus => {
-  const pageId = useId();
-  const [target, setTarget] = useState<FocusTarget>();
-
+const focusOf = (pageId: string, setTarget: (target: FocusTarget) => void): LibraryFocus => {
   const idOf = ({ spot, kind, id }: LibraryPlace): string =>
     [pageId, spot, kind, id].filter((part) => part !== undefined).join("-");
-
-  useEffect(() => {
-    if (target !== undefined && !(target.isRescue && document.activeElement !== document.body)) {
-      focusFirst(target.ids);
-    }
-  }, [target]);
 
   return {
     idOf,
@@ -132,4 +150,24 @@ export const useLibraryFocus = (): LibraryFocus => {
       };
     },
   };
+};
+
+/**
+ * Names the places of the library page and moves keyboard focus between them, so a part of the page never holds an
+ * element of another part. When no place is on the page, focus goes to the title of the page and is not lost.
+ *
+ * @returns The id of a place, the two moves, and the way to keep focus through a step. It is the same object at each
+ * drawing.
+ */
+export const useLibraryFocus = (): LibraryFocus => {
+  const pageId = useId();
+  const [target, setTarget] = useState<FocusTarget>();
+
+  useEffect(() => {
+    if (target !== undefined && !(target.isRescue && document.activeElement !== document.body)) {
+      focusFirst(target.ids);
+    }
+  }, [target]);
+
+  return useMemo(() => focusOf(pageId, setTarget), [pageId]);
 };

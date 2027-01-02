@@ -2,7 +2,6 @@ using System;
 using System.Linq;
 using ResumeConstructor.Core.Application.Abstractions.Library;
 using ResumeConstructor.Core.Domain.Library;
-using ResumeConstructor.Core.Domain.Text;
 using ContactType = ResumeConstructor.Core.Application.Abstractions.Library.ContactType;
 using StoredContactType = ResumeConstructor.Core.Domain.Library.ContactType;
 
@@ -14,9 +13,9 @@ namespace ResumeConstructor.Core.Application.Library;
 /// </summary>
 internal static class LibraryMapping
 {
-    /// <summary>Gives a whole library, each list in its order.</summary>
+    /// <summary>Gives a whole library, each list in its order. A list without items is an empty one.</summary>
     /// <param name="library">The library.</param>
-    /// <returns>The library with its profile, its contacts and its jobs.</returns>
+    /// <returns>The library with its profile and the items of every kind.</returns>
     internal static LibraryDto LibraryOf(UserLibrary library)
     {
         return new LibraryDto(
@@ -27,6 +26,34 @@ internal static class LibraryMapping
                 [
                     .. library.ListOf<Job>(parentId: null)
                             .Select(selector: job => JobOf(library: library, job: job)),
+                ],
+                summaries: [.. library.ListOf<Summary>(parentId: null).Select(selector: FlatItemMapping.SummaryOf)],
+                education:
+                [
+                    .. library.ListOf<Education>(parentId: null).Select(selector: FlatItemMapping.EducationOf),
+                ],
+                skillGroups:
+                [
+                    .. library.ListOf<SkillGroup>(parentId: null).Select(
+                            selector: group => GroupedItemMapping.SkillGroupOf(library: library, skillGroup: group)),
+                ],
+                spokenLanguages:
+                [
+                    .. library.ListOf<SpokenLanguage>(parentId: null)
+                            .Select(selector: FlatItemMapping.SpokenLanguageOf),
+                ],
+                projects: [.. library.ListOf<Project>(parentId: null).Select(selector: FlatItemMapping.ProjectOf)],
+                certifications:
+                [
+                    .. library.ListOf<Certification>(parentId: null)
+                            .Select(selector: FlatItemMapping.CertificationOf),
+                ],
+                customSections:
+                [
+                    .. library.ListOf<CustomSection>(parentId: null).Select(
+                            selector: section => GroupedItemMapping.CustomSectionOf(
+                                    library: library,
+                                    customSection: section)),
                 ]);
     }
 
@@ -48,6 +75,7 @@ internal static class LibraryMapping
         return new ContactDto(
                 id: contact.Id,
                 version: contact.Version,
+                createdAt: contact.CreatedAt,
                 type: TypeOf(type: contact.Type),
                 value: contact.Value,
                 label: contact.Label);
@@ -62,6 +90,7 @@ internal static class LibraryMapping
         return new JobDto(
                 id: job.Id,
                 version: job.Version,
+                createdAt: job.CreatedAt,
                 company: job.Company,
                 description: job.Description,
                 roles:
@@ -80,6 +109,7 @@ internal static class LibraryMapping
         return new RoleDto(
                 id: role.Id,
                 version: role.Version,
+                createdAt: role.CreatedAt,
                 title: role.Title,
                 start: role.Start.ToString(),
                 end: role.End?.ToString(),
@@ -95,7 +125,8 @@ internal static class LibraryMapping
         return new BulletDto(
                 id: bullet.Id,
                 version: bullet.Version,
-                runs: [.. bullet.Text.Runs.Select(selector: RunOf)]);
+                createdAt: bullet.CreatedAt,
+                runs: TextRunMapping.RunsOf(text: bullet.Text));
     }
 
     /// <summary>Gives the type of a contact as the domain knows it.</summary>
@@ -114,11 +145,6 @@ internal static class LibraryMapping
             ContactType.Unknown => StoredContactType.Unknown,
             _ => StoredContactType.Unknown,
         };
-    }
-
-    private static TextRunDto RunOf(TextRun run)
-    {
-        return new TextRunDto(text: run.Text, isBold: run.IsBold, link: run.Link);
     }
 
     private static ContactType TypeOf(StoredContactType type)

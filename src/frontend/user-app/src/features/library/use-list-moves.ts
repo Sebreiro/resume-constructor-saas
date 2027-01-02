@@ -70,14 +70,17 @@ export interface ListMoves {
 
   /** The text of the last move; nothing while there is none to show. */
   readonly problem: MoveProblem | undefined;
+
+  /** The lists that have a held order or a move that runs. One that has both is named twice. */
+  readonly lists: readonly LibraryPlace[];
 }
 
 /**
  * What {@link useListMoves} needs of the page.
  */
 export interface ListMovesOptions {
-  /** The library that was read last. */
-  readonly library: LibraryResponseDto;
+  /** The answer with the library that was read last, as it came: each read gives another object. */
+  readonly answer: LibraryResponseDto;
 
   /** The library on the page. */
   readonly shown: LibraryResponseDto;
@@ -108,10 +111,18 @@ interface KeptProblem {
 }
 
 /**
+ * The order that is held over the stored one of a list.
+ */
+interface HeldOrder {
+  readonly list: LibraryPlace;
+  readonly ids: readonly string[];
+}
+
+/**
  * The end of a move, which the page takes in one step: the order, the text, the place of an open form and focus.
  */
 interface MoveEnding {
-  /** The library the page had read before this end; the step waits for another one. Nothing for a step at once. */
+  /** The answer the page had read before this end; the step waits for another one. Nothing for a step at once. */
   readonly after: LibraryResponseDto | undefined;
   /** The order that is held no longer. */
   readonly release: readonly string[];
@@ -127,8 +138,10 @@ interface MoveEnding {
  * Everything the page keeps of its moves.
  */
 interface MovesState {
-  readonly held: ReadonlyMap<string, readonly string[]>;
-  readonly running: ReadonlySet<string>;
+  /** The held orders, by the id of the place of their list. */
+  readonly held: ReadonlyMap<string, HeldOrder>;
+  /** The lists whose move runs, by the id of their place. */
+  readonly running: ReadonlyMap<string, LibraryPlace>;
   readonly endings: readonly MoveEnding[];
   readonly problem: KeptProblem | undefined;
   /** What is open, by the id of its place; a question that is asked for again stays the same one. */
@@ -148,7 +161,7 @@ const nothing = (): void => undefined;
 
 const atRest: MovesState = {
   held: new Map(),
-  running: new Set(),
+  running: new Map(),
   endings: [],
   problem: undefined,
   part: undefined,
@@ -162,18 +175,18 @@ const atRest: MovesState = {
  * its own.
  *
  * @param state - What the page kept until now.
- * @param library - The library that was read last.
+ * @param answer - The answer with the library that was read last.
  * @param isKept - Whether the page shows an older one.
  * @param part - What is open, by the id of its place.
  * @returns The state for this render: the same one when nothing is new.
  */
 const upToDate = (
   state: MovesState,
-  library: LibraryResponseDto,
+  answer: LibraryResponseDto,
   isKept: boolean,
   part: string | undefined,
 ): MovesState => {
-  const isReady = ({ after, isStored }: MoveEnding): boolean => library !== after && !(isStored && isKept);
+  const isReady = ({ after, isStored }: MoveEnding): boolean => answer !== after && !(isStored && isKept);
   const ready = state.endings.filter(isReady);
   if (ready.length === 0 && part === state.part) {
     return state;
@@ -185,7 +198,7 @@ const upToDate = (
     ...state,
     part,
     endings: state.endings.filter((ending) => !isReady(ending)),
-    held: new Map([...state.held].filter(([, ids]) => !released.has(ids))),
+    held: new Map([...state.held].filter(([, { ids }]) => !released.has(ids))),
     problem: shown.at(-1) ?? (part === state.part ? state.problem : undefined),
     settle:
       ready.length === 0
@@ -297,7 +310,7 @@ const useMoveRun = (options: ListMovesOptions, change: ChangeMoves): ((move: Ite
 
 /**
  * Keeps the moves of every list of the library page. They are kept here and not in a list, because a move can outlive
- * its list: the job or the role it belongs to may be gone when the answer comes.
+ * its list: the item that holds the list may be gone when the answer comes.
  *
  * The pressed order is held over the one of the cache, which never gets a guessed order, until the library was read
  * again. The text of a move stands at its item, or at the nearest heading that is left. It leaves with the next move of
@@ -305,15 +318,15 @@ const useMoveRun = (options: ListMovesOptions, change: ChangeMoves): ((move: Ite
  * moves that form nowhere on the screen.
  *
  * @param options - The libraries, what is open, the focus and the announcements.
- * @returns The held orders, the lists whose buttons wait, the function that starts a move, and the text of the last
- * one.
+ * @returns The held orders, the lists whose buttons wait, the function that starts a move, the text of the last one,
+ * and the lists a move is about now.
  */
 export const useListMoves = (options: ListMovesOptions): ListMoves => {
-  const { library, shown, isPartGone, openPart, focus } = options;
+  const { answer, shown, isPartGone, openPart, focus } = options;
   const [kept, setKept] = useState<MovesState>(atRest);
   const runningRef = useRef(new Set<string>());
   const run = useMoveRun(options, setKept);
-  const state = upToDate(kept, library, isPartGone, openPart.part && focus.idOf(openPart.part));
+  const state = upToDate(kept, answer, isPartGone, openPart.part && focus.idOf(openPart.part));
   const { held, running, problem, settle } = state;
 
   if (state !== kept) {
@@ -332,14 +345,14 @@ export const useListMoves = (options: ListMovesOptions): ListMoves => {
     runningRef.current.add(list);
     setKept((before) => ({
       ...before,
-      held: new Map(before.held).set(list, move.ids),
-      running: new Set(before.running).add(list),
+      held: new Map(before.held).set(list, { list: move.list, ids: move.ids }),
+      running: new Map(before.running).set(list, move.list),
       problem: before.problem?.list === list ? undefined : before.problem,
     }));
     focus.moveTo(move.button);
     void run(move).finally(() => {
       runningRef.current.delete(list);
-      setKept((before) => ({ ...before, running: new Set([...before.running].filter((other) => other !== list)) }));
+      setKept((before) => ({ ...before, running: new Map([...before.running].filter(([other]) => other !== list)) }));
     });
   };
   const placeOf = ({ item, before }: KeptProblem): LibraryPlace => {
@@ -348,9 +361,10 @@ export const useListMoves = (options: ListMovesOptions): ListMoves => {
   };
 
   return {
-    heldOrder: (list) => held.get(focus.idOf(list)),
+    heldOrder: (list) => held.get(focus.idOf(list))?.ids,
     isRunning: (list) => running.has(focus.idOf(list)),
     start,
     problem: problem && { place: placeOf(problem), reason: problem.reason, alertKey: problem.alertKey },
+    lists: [...[...held.values()].map(({ list }) => list), ...running.values()],
   };
 };

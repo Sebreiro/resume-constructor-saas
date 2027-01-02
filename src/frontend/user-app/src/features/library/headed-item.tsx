@@ -4,7 +4,7 @@ import type { ItemHeadingProps } from "./item-heading";
 import { ItemView } from "./item-view";
 import type { ItemViewProps } from "./item-view";
 import { MoveProblem } from "./move-problem";
-import styles from "./work-part.module.css";
+import styles from "./item-text.module.css";
 
 /**
  * The props of {@link HeadedItem}.

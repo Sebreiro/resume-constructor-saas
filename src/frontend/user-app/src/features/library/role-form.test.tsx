@@ -7,6 +7,7 @@ import {
   heading,
   juniorRole,
   formCases,
+  formField,
   renderLibraryScreen,
   seniorRole,
   testJob,
@@ -19,22 +20,20 @@ const works = testJob(1, "Example Works", seniorRole, juniorRole);
 const labs = testJob(2, "Sample Labs", testRole(3, "Analyst"));
 
 const goneText =
-  "The job or the role this belongs to is no longer in your library, so your text cannot be saved. " +
+  "This belongs to something that is no longer in your library, so your text cannot be saved. " +
   "Copy what you still need, then press Cancel.";
 
 const addButton = button("Add a role Example Works");
 
 const form = page.getByRole("form");
 
-const field = (label: string) => form.getByLabelText(label, { exact: true });
-
 const [title, startMonth, startYear, worksHere, endMonth, endYear] = [
-  field("Role title"),
-  field("Start month"),
-  field("Start year"),
-  field("I work here now"),
-  field("End month"),
-  field("End year"),
+  formField("Role title"),
+  formField("Start month"),
+  formField("Start year"),
+  formField("I work here now"),
+  formField("End month"),
+  formField("End year"),
 ];
 
 const openNewRole = async (): Promise<void> => {
@@ -181,7 +180,7 @@ test.for([
     await button("Save").click();
 
     await expect.element(form.getByText(text, { exact: true })).toBeVisible();
-    await expect.element(field(at)).toHaveFocus();
+    await expect.element(formField(at)).toHaveFocus();
     await waitForArrival();
     expect(sentLibraryRequests()).toEqual([]);
   },

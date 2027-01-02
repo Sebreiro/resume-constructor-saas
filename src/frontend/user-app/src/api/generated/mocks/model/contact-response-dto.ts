@@ -9,6 +9,7 @@ import type { ContactType } from "./contact-type";
 export interface ContactResponseDto {
   id: string;
   version: number;
+  createdAt: string;
   type: ContactType;
   value: string;
   /** @nullable */

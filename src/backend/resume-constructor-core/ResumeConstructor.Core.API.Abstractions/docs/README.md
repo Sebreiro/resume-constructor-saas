@@ -50,7 +50,7 @@ The folder `Library/` holds the types of the library routes:
 
 | Route constant | Route | Operation | Contract types |
 |----------------|-------|-----------|----------------|
-| `ApiRoutes.Library` | `GET /api/library` | `getLibrary` | `LibraryResponseDto` with `ProfileResponseDto`, `ContactResponseDto` and the enum `ContactType`, `JobResponseDto`, `RoleResponseDto`, `BulletResponseDto` and `TextRunResponseDto` |
+| `ApiRoutes.Library` | `GET /api/library` | `getLibrary` | `LibraryResponseDto` with `ProfileResponseDto`, `ContactResponseDto` and the enum `ContactType`, `JobResponseDto`, `RoleResponseDto`, `BulletResponseDto` and `TextRunResponseDto`, and the response DTO of each further section |
 | `ApiRoutes.LibraryProfile` | `PUT /api/library/profile` | `saveProfile` | `SaveProfileRequestDto` and `ProfileResponseDto` |
 | `ApiRoutes.LibraryContacts` | `POST /api/library/contacts` | `addContact` | `AddContactRequestDto` and `ContactResponseDto` |
 | `ApiRoutes.LibraryContact` | `PUT /api/library/contacts/{contactId}` | `editContact` | `EditContactRequestDto` and `ContactResponseDto` |
@@ -68,21 +68,64 @@ The folder `Library/` holds the types of the library routes:
 | `ApiRoutes.LibraryBullet` | `PUT /api/library/bullets/{bulletId}` | `editBullet` | `EditBulletRequestDto` with `TextRunRequestDto`, and `BulletResponseDto` |
 | `ApiRoutes.LibraryBullet` | `DELETE /api/library/bullets/{bulletId}` | `deleteBullet` | The query value `version`; no body |
 | `ApiRoutes.LibraryRoleBulletsOrder` | `PUT /api/library/roles/{roleId}/bullets/order` | `orderBullets` | `OrderRequestDto` |
+| `ApiRoutes.LibrarySummaries` | `POST /api/library/summaries` | `addSummary` | `AddSummaryRequestDto` with `TextRunRequestDto`, and `SummaryResponseDto` |
+| `ApiRoutes.LibrarySummary` | `PUT /api/library/summaries/{summaryId}` | `editSummary` | `EditSummaryRequestDto` with `TextRunRequestDto`, and `SummaryResponseDto` |
+| `ApiRoutes.LibrarySummary` | `DELETE /api/library/summaries/{summaryId}` | `deleteSummary` | The query value `version`; no body |
+| `ApiRoutes.LibrarySummariesOrder` | `PUT /api/library/summaries/order` | `orderSummaries` | `OrderRequestDto` |
+| `ApiRoutes.LibraryEducation` | `POST /api/library/education` | `addEducation` | `AddEducationRequestDto` with `TextRunRequestDto`, and `EducationResponseDto` |
+| `ApiRoutes.LibraryEducationEntry` | `PUT /api/library/education/{educationId}` | `editEducation` | `EditEducationRequestDto` with `TextRunRequestDto`, and `EducationResponseDto` |
+| `ApiRoutes.LibraryEducationEntry` | `DELETE /api/library/education/{educationId}` | `deleteEducation` | The query value `version`; no body |
+| `ApiRoutes.LibraryEducationOrder` | `PUT /api/library/education/order` | `orderEducation` | `OrderRequestDto` |
+| `ApiRoutes.LibrarySpokenLanguages` | `POST /api/library/spoken-languages` | `addSpokenLanguage` | `AddSpokenLanguageRequestDto` with the enum `LanguageLevel`, and `SpokenLanguageResponseDto` |
+| `ApiRoutes.LibrarySpokenLanguage` | `PUT /api/library/spoken-languages/{spokenLanguageId}` | `editSpokenLanguage` | `EditSpokenLanguageRequestDto` with the enum `LanguageLevel`, and `SpokenLanguageResponseDto` |
+| `ApiRoutes.LibrarySpokenLanguage` | `DELETE /api/library/spoken-languages/{spokenLanguageId}` | `deleteSpokenLanguage` | The query value `version`; no body |
+| `ApiRoutes.LibrarySpokenLanguagesOrder` | `PUT /api/library/spoken-languages/order` | `orderSpokenLanguages` | `OrderRequestDto` |
+| `ApiRoutes.LibraryProjects` | `POST /api/library/projects` | `addProject` | `AddProjectRequestDto` with `TextRunRequestDto`, and `ProjectResponseDto` |
+| `ApiRoutes.LibraryProject` | `PUT /api/library/projects/{projectId}` | `editProject` | `EditProjectRequestDto` with `TextRunRequestDto`, and `ProjectResponseDto` |
+| `ApiRoutes.LibraryProject` | `DELETE /api/library/projects/{projectId}` | `deleteProject` | The query value `version`; no body |
+| `ApiRoutes.LibraryProjectsOrder` | `PUT /api/library/projects/order` | `orderProjects` | `OrderRequestDto` |
+| `ApiRoutes.LibraryCertifications` | `POST /api/library/certifications` | `addCertification` | `AddCertificationRequestDto` and `CertificationResponseDto` |
+| `ApiRoutes.LibraryCertification` | `PUT /api/library/certifications/{certificationId}` | `editCertification` | `EditCertificationRequestDto` and `CertificationResponseDto` |
+| `ApiRoutes.LibraryCertification` | `DELETE /api/library/certifications/{certificationId}` | `deleteCertification` | The query value `version`; no body |
+| `ApiRoutes.LibraryCertificationsOrder` | `PUT /api/library/certifications/order` | `orderCertifications` | `OrderRequestDto` |
+| `ApiRoutes.LibrarySkillGroups` | `POST /api/library/skill-groups` | `addSkillGroup` | `AddSkillGroupRequestDto`, and `SkillGroupResponseDto` with its `SkillResponseDto` |
+| `ApiRoutes.LibrarySkillGroup` | `PUT /api/library/skill-groups/{skillGroupId}` | `editSkillGroup` | `EditSkillGroupRequestDto` and `SkillGroupResponseDto` |
+| `ApiRoutes.LibrarySkillGroup` | `DELETE /api/library/skill-groups/{skillGroupId}` | `deleteSkillGroup` | The query value `version`; no body |
+| `ApiRoutes.LibrarySkillGroupsOrder` | `PUT /api/library/skill-groups/order` | `orderSkillGroups` | `OrderRequestDto` |
+| `ApiRoutes.LibrarySkillGroupSkills` | `POST /api/library/skill-groups/{skillGroupId}/skills` | `addSkill` | `AddSkillRequestDto` and `SkillResponseDto` |
+| `ApiRoutes.LibrarySkill` | `PUT /api/library/skills/{skillId}` | `editSkill` | `EditSkillRequestDto` and `SkillResponseDto` |
+| `ApiRoutes.LibrarySkill` | `DELETE /api/library/skills/{skillId}` | `deleteSkill` | The query value `version`; no body |
+| `ApiRoutes.LibrarySkillGroupSkillsOrder` | `PUT /api/library/skill-groups/{skillGroupId}/skills/order` | `orderSkills` | `OrderRequestDto` |
+| `ApiRoutes.LibraryCustomSections` | `POST /api/library/custom-sections` | `addCustomSection` | `AddCustomSectionRequestDto`, and `CustomSectionResponseDto` with its `CustomItemResponseDto` |
+| `ApiRoutes.LibraryCustomSection` | `PUT /api/library/custom-sections/{customSectionId}` | `editCustomSection` | `EditCustomSectionRequestDto` and `CustomSectionResponseDto` |
+| `ApiRoutes.LibraryCustomSection` | `DELETE /api/library/custom-sections/{customSectionId}` | `deleteCustomSection` | The query value `version`; no body |
+| `ApiRoutes.LibraryCustomSectionsOrder` | `PUT /api/library/custom-sections/order` | `orderCustomSections` | `OrderRequestDto` |
+| `ApiRoutes.LibraryCustomSectionItems` | `POST /api/library/custom-sections/{customSectionId}/items` | `addCustomItem` | `AddCustomItemRequestDto` with `TextRunRequestDto`, and `CustomItemResponseDto` |
+| `ApiRoutes.LibraryCustomItem` | `PUT /api/library/custom-items/{customItemId}` | `editCustomItem` | `EditCustomItemRequestDto` with `TextRunRequestDto`, and `CustomItemResponseDto` |
+| `ApiRoutes.LibraryCustomItem` | `DELETE /api/library/custom-items/{customItemId}` | `deleteCustomItem` | The query value `version`; no body |
+| `ApiRoutes.LibraryCustomSectionItemsOrder` | `PUT /api/library/custom-sections/{customSectionId}/items/order` | `orderCustomItems` | `OrderRequestDto` |
 
-Every stored item has an `id`, which never changes, and a `version`, which the next change of the item names; the
-profile has a version only, because an account has one. A list is in the order its user gave it. The text of a bullet
-is a list of runs, each with its marks: `text` is plain and holds no markup. A request that names no stored item
-carries the `libraryId` of the answer it was made from. A value that a rule requires, such as `fullName`, `value`,
-`company`, `title`, `start` or `runs`, is not in the required list of its request, so a body without it is answered
-with a field error and not with a `400` without a code. A `TextRunRequestDto` is made by the editor and not typed, so
-its `text` and `bold` are required. `OrderRequestDto` is the one request of every order: the ids of the
-whole list.
+A skill group and a custom section may be empty: `skills` and `items` are then
+empty lists and never missing. A text that may be missing is left out of an answer and is never an empty list. A
+skill has a name only, and nothing that rates it. A request holds the level of a spoken language as a value that may
+be `null`, so a body without one is answered with a field error. A name that is no level, `Unknown` included, is
+refused with a `400` without a code.
+
+Every stored item has an `id`, which never changes, a `version`, which the next change of the item names, and
+`createdAt`, the moment it was made, which no edit changes and no request holds; the profile has a version only,
+because an account has one. A list is in the order its user gave it. A formatted text is a list of runs, each with its
+marks: `text` is plain and holds no markup. A request that names no stored item carries the `libraryId` of the
+answer it was made from. A value that a rule requires, such as `fullName`, `value`, `company`, `title`, `start` or
+`runs`, is not in the required list of its request, so a body without it is answered with a field error and not with a
+`400` without a code. A `TextRunRequestDto` is made by the editor and not typed, so its `text` and `bold` are
+required. `OrderRequestDto` is the one request of every order: the ids of the whole list.
 [Library routes](../../ResumeConstructor.Core.API/docs/README.md#library-routes) in the API project's document states
 what each route answers.
 
 | Enum | Values after `Unknown` |
 |------|------------------------|
 | `ContactType` | `Email`, `Phone`, `LinkedIn`, `GitHub`, `Website`, `Other` |
+| `LanguageLevel` | `A1`, `A2`, `B1`, `B2`, `C1`, `C2`, `Native` |
 
 The folder `Problems/` holds the types that the error answer of every route shares: the enum `ProblemCode`, the
 value of the member `code` of a problem body; and `FieldErrorResponseDto` with the enum `FieldErrorCode`, an item

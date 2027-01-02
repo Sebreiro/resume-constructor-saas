@@ -15,7 +15,7 @@ using Xunit;
 namespace ResumeConstructor.Core.IntegrationTests.Protection;
 
 /// <summary>
-/// Proofs of the greatest size of a request body, on the real host: a body of more than 16384 bytes is answered
+/// Proofs of the greatest size of a request body, on the real host: a body of more than 24576 bytes is answered
 /// 413 as a problem body and never reaches a route, whether the request says its length or not, and a body of
 /// exactly that size is answered by its route. Each body is a sign-in request, made longer with blanks after
 /// the JSON object, so a body that reaches the route is answered 401.
@@ -43,10 +43,10 @@ public sealed class RequestBodyLimitTests
                 cancellationToken: Token);
 
         response.StatusCode.ShouldBe(expected: HttpStatusCode.RequestEntityTooLarge);
-        response.Content.Headers.ContentType?.MediaType.ShouldBe(expected: ProblemMediaType);
+        response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe(expected: ProblemMediaType);
         JsonObject body = await ReadBodyAsync(response: response);
-        body["status"]?.GetValue<int>().ShouldBe(expected: (int)HttpStatusCode.RequestEntityTooLarge);
-        body["traceId"]?.GetValue<string>().ShouldNotBeNullOrWhiteSpace();
+        body["status"].ShouldNotBeNull().GetValue<int>().ShouldBe(expected: (int)HttpStatusCode.RequestEntityTooLarge);
+        body["traceId"].ShouldNotBeNull().GetValue<string>().ShouldNotBeNullOrWhiteSpace();
         body.ContainsKey(propertyName: "code").ShouldBeFalse();
         body.ContainsKey(propertyName: "detail").ShouldBeFalse();
     }
@@ -74,10 +74,10 @@ public sealed class RequestBodyLimitTests
 
         response.StatusCode.ShouldBe(expected: HttpStatusCode.Unauthorized);
         JsonObject body = await ReadBodyAsync(response: response);
-        body["code"]?.GetValue<string>().ShouldBe(expected: "InvalidCredentials");
+        body["code"].ShouldNotBeNull().GetValue<string>().ShouldBe(expected: "InvalidCredentials");
     }
 
-    private const int MaxBodyBytes = 16384;
+    private const int MaxBodyBytes = 24576;
     private const string JsonMediaType = "application/json";
     private const string ProblemMediaType = "application/problem+json";
     private const string SignIn = """{"email":"ada.lovelace@example.test","password":"Some-Password-No-001"}""";

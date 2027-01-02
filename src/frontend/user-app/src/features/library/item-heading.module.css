@@ -6,4 +6,11 @@
   font-size: 15px;
   font-weight: 700;
   overflow-wrap: anywhere;
+  scroll-margin-block: 4px;
+}
+
+/* The heading of a section is larger than the names inside it, so the eye finds where a section starts. */
+h2.heading {
+  font-size: 20px;
+  line-height: 1.4;
 }

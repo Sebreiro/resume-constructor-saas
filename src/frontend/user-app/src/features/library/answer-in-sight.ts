@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import type { RefObject } from "react";
 import type { FormMessageProps } from "@/shared/ui";
+import { isFocusWith } from "./use-library-focus";
 
 /**
  * Scrolls the page at once: see {@link bringIntoSight}.
@@ -42,25 +43,31 @@ export const bringIntoSight = (answer: Element): (() => void) => {
 
 /**
  * Keeps the answer to a request in sight, the same way in a form, a question and under a moved item. Each new answer
- * is brought into the window once the page shows it. Nothing is scrolled when only the language of an answer changes.
+ * is brought into the window once the page shows it. Nothing is scrolled when only the language of an answer changes,
+ * and nothing for a user who went to another place of the page while the request ran: keyboard focus tells where the
+ * user is, and it is asked when the answer is shown, before anything else moves it.
  *
  * @typeParam Part - The kind of the element.
  * @param message - The message that says the answer.
  * @param keepsPage - Whether the page stays where it is for now: the request still runs, or what is open beside the
  * answer has to keep its place.
+ * @param partsOf - Gives the parts of the page that a user who waits for the answer has focus in.
  * @returns The ref of the element that holds the message and everything that belongs to the answer.
  */
 export const useAnswerInSight = <Part extends Element>(
   { problem, status }: FormMessageProps,
   keepsPage: boolean,
+  partsOf: () => readonly (Element | null)[],
 ): RefObject<Part | null> => {
   const answerRef = useRef<Part>(null);
   const answer = problem?.alertKey ?? (status === undefined ? undefined : "status");
   const shown = keepsPage ? undefined : answer;
 
+  const isUserHere = useEffectEvent(() => isFocusWith(...partsOf()));
+
   useEffect(() => {
     const answerPart = answerRef.current;
-    return shown === undefined || answerPart === null ? undefined : bringIntoSight(answerPart);
+    return shown === undefined || answerPart === null || !isUserHere() ? undefined : bringIntoSight(answerPart);
   }, [shown]);
 
   return answerRef;

@@ -200,7 +200,7 @@ public sealed class ProfileAndContactUseCaseTests : IAsyncDisposable
     {
         ItemSeed[] seeds = NewSeeds(count: LibraryLimits.MaxItemsInList);
         await FillAsync(change: library =>
-                seeds.Select(selector: seed => library.AddContact(seed: seed, values: Phone())).ToArray()[^1]);
+                seeds.Select(selector: seed => library.Add(seed: seed, values: Phone())).ToArray()[^1]);
 
         JsonElement answer = await AddAsync(libraryId: _accountId, values: EmailOf(value: "ada@example.test"));
 
@@ -278,7 +278,7 @@ public sealed class ProfileAndContactUseCaseTests : IAsyncDisposable
     {
         ItemSeed seed = NewSeeds(count: 1)[0];
         await FillAsync(
-                change: library => library.AddContact(seed: seed, values: Phone()),
+                change: library => library.Add(seed: seed, values: Phone()),
                 accountId: _otherAccountId);
 
         JsonElement answer = await EditAsync(id: seed.Id, version: 1, value: "other@example.test");
@@ -476,7 +476,7 @@ public sealed class ProfileAndContactUseCaseTests : IAsyncDisposable
     /// <summary>Adds a job, its first role and bullets under it, one item for each seed.</summary>
     private static LibraryChangeResult AddFullJob(UserLibrary library, ItemSeed[] part)
     {
-        FormattedText text = BulletRules.Check(runs: [new TextRun(text: "a", isBold: false, link: null)])
+        BulletValues values = BulletValues.Check(runs: [new TextRun(text: "a", isBold: false, link: null)])
                 .Values.ShouldNotBeNull();
         LibraryChangeResult result = library.AddJob(
                 jobSeed: part[0],
@@ -486,7 +486,7 @@ public sealed class ProfileAndContactUseCaseTests : IAsyncDisposable
                         .Values.ShouldNotBeNull());
         foreach (ItemSeed seed in part.Skip(count: 2))
         {
-            result = library.AddBullet(roleId: part[1].Id, seed: seed, text: text);
+            result = library.Add(parentId: part[1].Id, seed: seed, values: values);
         }
 
         return result;

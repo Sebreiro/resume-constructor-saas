@@ -123,7 +123,7 @@ public sealed class IdentityProviderTests
     public async Task StartAsync_ProviderNotReachable_ReturnsNull()
     {
         using var logs = new EveryLogEntry();
-        var clock = new TestClock(now: _start);
+        var clock = new TestClock(now: _start, timersRun: false);
         await using var host = new ResumeApiFactory(
                 environment: Environments.Production,
                 testServices: services =>
@@ -160,7 +160,11 @@ public sealed class IdentityProviderTests
     public async Task StartAsync_ManyCalls_LoadsTheDocumentOnce()
     {
         var calls = new ProviderCalls();
-        await using var host = new ResumeApiFactory(testServices: calls.AddTo);
+        await using var host = new ResumeApiFactory(testServices: services =>
+        {
+            TestClock.AddWithoutTimers(services: services);
+            calls.AddTo(services: services);
+        });
         IIdentityProvider provider = PortOf(host: host);
 
         for (int call = 0; call < ManyCalls; call++)
@@ -449,6 +453,7 @@ public sealed class IdentityProviderTests
     {
         return new ResumeApiFactory(testServices: services =>
         {
+            TestClock.AddWithoutTimers(services: services);
             services.AddSingleton<ILoggerProvider>(implementationInstance: logs);
             calls?.AddTo(services: services);
         });

@@ -1,7 +1,8 @@
 import { expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { applyLibraryMock, libraryReads, mockFilledLibrary } from "@/api";
+import { applyLibraryMock, libraryReads, mockCreatedAt, mockFilledLibrary } from "@/api";
 import type { LibraryResponseDto } from "@/api";
+import { pressByKey } from "@/shared/testing";
 import { ItemActions } from "./item-actions";
 import { button, LibraryTestPage, refusalOf, renderWithLibrary } from "./library-test-page";
 import { MoveProblem } from "./move-problem";
@@ -39,10 +40,17 @@ type Name = (typeof names)[number];
 
 const idOf = (name: Name): string => `01980000-0000-7000-8000-00000000010${String(names.indexOf(name))}`;
 
-const roleOf = (title: Name): Role => ({ id: idOf(title), version: 1, title, start: "2021", bullets: [] });
+const roleOf = (title: Name): Role => ({
+  id: idOf(title),
+  version: 1,
+  createdAt: mockCreatedAt,
+  title,
+  start: "2021",
+  bullets: [],
+});
 
 const jobOf = (company: Name, roles: readonly Name[] = []): Job => {
-  return { id: idOf(company), version: 1, company, roles: roles.map(roleOf) };
+  return { id: idOf(company), version: 1, createdAt: mockCreatedAt, company, roles: roles.map(roleOf) };
 };
 
 const libraryWith = (...jobs: readonly Job[]): LibraryResponseDto => ({ ...mockFilledLibrary, jobs: [...jobs] });
@@ -184,9 +192,9 @@ test.for([
   "a refused move of a role that is gone says so under the nearest heading that is left: $left",
   async ({ library, under }) => {
     const { ends } = await renderLists();
-    await button("Move down Lead").click();
+    await pressByKey(button("Move down Lead"));
     await expect.element(button("Move down Lead")).toHaveFocus();
-    await button("Move up Engineer").click({ force: true });
+    await pressByKey(button("Move up Engineer"));
     await applyLibraryMock({ library: { ...library, jobs: library.jobs.map((job) => ({ ...job, roles: [] })) } });
 
     ends[0]?.reject(refusalOf("NotFound"));

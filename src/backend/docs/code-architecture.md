@@ -330,7 +330,7 @@ records the decision.
   policy: one of the existing ones, or a new class that derives from `ClientAddressLimitPolicy`. A review item.
 - A new route that changes something in the library stands in the group with `LibraryChangeLimit`. `ChangeLogRouteTests`
   fail for such a route without a row in `RouteSamples`, and `LibraryChangeLimitTests` for a row without the limit.
-- A request body has at most 16384 bytes (`RequestBodyLimitMiddleware.MaxBodyBytes`). A larger one answers
+- A request body has at most 24576 bytes (`RequestBodyLimitMiddleware.MaxBodyBytes`). A larger one answers
   `413` as a problem body without a code and reaches no route, whether the request says its length or not. The
   check stands after the header check and the rate limiter, so no body of a request they refuse is read. A new
   route that needs a larger body gets a bound of its own, never a host without one. A review item.
@@ -523,11 +523,11 @@ The check of the identity provider has its tests in `GoogleHealthTests`, in `Int
 - An external dependency has a health check, registered by hand by the layer that owns the dependency, with no
   health check package. The database is the first one: DAL registers `DatabaseHealthCheck` under the name
   `database`. The check asks the reader that the service status route asks, so it is Healthy when the database
-  file opens and holds every committed migration, and Unhealthy otherwise. The mail adapter is the second one:
-  its own project, `Integration.MailCatcher`, registers `MailCatcherHealthCheck` under the name `mail`. The
-  check is Healthy when the folder of the catcher is there or can be made, and Unhealthy when the file system
-  refuses. The identity provider is the third one: the project of its client, `Integration.Google`, registers
-  `GoogleHealthCheck` under the name `google`. The check reads one flag of the client, whether a configuration
+  file opens and holds every committed migration and none that the build does not know, and Unhealthy otherwise. The
+  mail adapter is the second one: its own project, `Integration.MailCatcher`, registers `MailCatcherHealthCheck` under
+  the name `mail`. The check is Healthy when the folder of the catcher is there or can be made, and Unhealthy when the
+  file system refuses. The identity provider is the third one: the project of its client, `Integration.Google`,
+  registers `GoogleHealthCheck` under the name `google`. The check reads one flag of the client, whether a configuration
   of the provider is held, and asks the provider nothing: it is Healthy when a configuration is held and
   Degraded when none was loaded yet. A request to `/health` never causes a call to the provider. The warm-up of
   the client, `GoogleWarmUp`, loads the configuration once right after the host started, bounded to five

@@ -62,24 +62,19 @@ internal sealed class JobService : IJobService
     }
 
     /// <inheritdoc />
-    public async Task<LibraryResultDto<JobDto>> EditAsync(
+    public Task<LibraryResultDto<JobDto>> EditAsync(
             Guid accountId,
             Guid jobId,
             int version,
             JobValuesDto values,
             CancellationToken cancellationToken)
     {
-        Checked<JobValues> job = JobValues.Check(company: values.Company, description: values.Description);
-        if (job.Values is not JobValues jobValues)
-        {
-            return LibraryChangeRunner.Invalid<JobDto>(
-                    errors: LibraryFieldPaths.ErrorsOf(violations: job.Violations));
-        }
-
-        return await _runner.ChangeItemAsync<Job, JobDto>(
+        return _runner.EditAsync<Job, JobValues, JobDto>(
                 accountId: accountId,
+                id: jobId,
+                version: version,
                 action: ChangeAction.JobEdited,
-                change: library => library.EditJob(id: jobId, version: version, values: jobValues),
+                values: JobValues.Check(company: values.Company, description: values.Description),
                 answer: LibraryMapping.JobOf,
                 cancellationToken: cancellationToken);
     }

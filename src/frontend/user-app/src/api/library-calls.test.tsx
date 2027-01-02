@@ -1,4 +1,11 @@
-import { MutationCache, onlineManager, QueryClient, QueryClientProvider, QueryObserver } from "@tanstack/react-query";
+import {
+  CancelledError,
+  MutationCache,
+  onlineManager,
+  QueryClient,
+  QueryClientProvider,
+  QueryObserver,
+} from "@tanstack/react-query";
 import type { PropsWithChildren } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
@@ -111,10 +118,10 @@ test("adds a contact at the end and edits it with the version the user saw", asy
   const values = { type: "Phone", value: "+351 900 000 000" } as const;
 
   const add = await added.call({ data: { libraryId, ...values } });
-  const { id } = add.item;
+  const { id, createdAt } = add.item;
   const edit = await edited.call({ contactId: id, data: { version: 1, ...values, value: "+351 900 000 001" } });
 
-  const stored = { id, version: 2, type: "Phone", value: "+351 900 000 001", label: null };
+  const stored = { id, version: 2, createdAt, type: "Phone", value: "+351 900 000 001", label: null };
   expect(add).toMatchObject({ kind: "saved", library: { contacts: [...contacts, { ...values, id, version: 1 }] } });
   expect(edit).toEqual({
     kind: "saved",
@@ -254,7 +261,10 @@ test("adds a role to its job, edits it, orders the roles and deletes one", async
   await call.remove({ roleId: ids.role, params: { version: 1 } });
 
   expect(added).toMatchObject({ ...values, version: 1, bullets: [] });
-  expect(edited).toMatchObject({ kind: "saved", item: { id: added.id, version: 2, end: null } });
+  expect(edited).toMatchObject({
+    kind: "saved",
+    item: { id: added.id, version: 2, createdAt: added.createdAt, end: null },
+  });
   expect(jobsOf(client).map(({ roles }) => roles)).toEqual([[edited.item]]);
   expect(sentLibraryRequests()).toEqual([
     { operation: "addRole", id: ids.job, body: values },
@@ -280,7 +290,12 @@ test("adds a bullet to its role, edits it, orders the bullets and deletes one", 
   await call.remove({ bulletId: ids.bullet, params: { version: 1 } });
 
   expect(added).toMatchObject({ runs, version: 1 });
-  expect(edited.item).toEqual({ id: added.id, version: 2, runs: [{ text: "Led", bold: false }] });
+  expect(edited.item).toEqual({
+    id: added.id,
+    version: 2,
+    createdAt: added.createdAt,
+    runs: [{ text: "Led", bold: false }],
+  });
   expect(jobsOf(client).flatMap(({ roles }) => roles.map(({ bullets }) => bullets))).toEqual([[edited.item]]);
   expect(sentLibraryRequests()).toEqual([
     { operation: "addBullet", id: ids.role, body: { runs } },
@@ -368,6 +383,22 @@ test("a page that was left gets no library and asks for none", async () => {
 
   expect(client.getQueryData(libraryKey)).not.toEqual(mockFilledLibrary);
   expect(readsAgain()).toBe(1);
+});
+
+test("the stored library of a user whose data was dropped meanwhile does not come into the cache", async () => {
+  const { client, readsAgain } = await renderCall();
+  await applyLibraryMock({ library: { late: mockFilledLibrary } });
+  const onRead = vi.fn();
+  const running = errorOf(readStoredLibrary(client, onRead));
+  await expect.poll(readsAgain).toBe(1);
+
+  dropUserData(client);
+  releaseHeldLibraryRequests();
+
+  const failure = await running;
+  expect(client.getQueryData(libraryKey)).toBeUndefined();
+  expect(onRead).not.toHaveBeenCalled();
+  expect(failure).toBeInstanceOf(CancelledError);
 });
 
 test("a read that is not sent, because the browser says that it has no connection, is no read", async () => {

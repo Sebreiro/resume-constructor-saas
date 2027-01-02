@@ -25,7 +25,8 @@ public sealed partial class LibraryUseCaseStoreTests
 {
     /// <summary>
     /// The same calls of every use case, done and refused ones, get the same answers from both stores, one by one. Only
-    /// the ids differ, so each is replaced by the place where it was first seen.
+    /// the ids differ, so each is replaced by the place where it was first seen. The refused calls name
+    /// ids of the other account, whose library is read before the changes and at the end and is the same.
     /// </summary>
     /// <returns>A task that completes when the proof is done.</returns>
     [Fact]
@@ -57,35 +58,70 @@ public sealed partial class LibraryUseCaseStoreTests
                 ],
                 ignoreOrder: true);
         (await CountChangesAsync(host: storedHost, accountId: accountId)).ShouldBe(expected: ChangesOfTheRun);
-        (await CountChangesAsync(host: storedHost, accountId: otherId)).ShouldBe(expected: 1);
+        (await CountChangesAsync(host: storedHost, accountId: otherId)).ShouldBe(expected: ChangesOfTheOther);
     }
 
-    /// <summary>How many calls of a run change the library of the first account.</summary>
-    private const int ChangesOfTheRun = 22;
+    /// <summary>
+    /// How many calls of a run change the library of the first account: 22 of the profile, the contacts and the jobs
+    /// with what stands under them, and two adds, an edit, an order and a deletion of each of the nine other kinds.
+    /// </summary>
+    private const int ChangesOfTheRun = 22 + (9 * 5);
+
+    /// <summary>
+    /// How many calls fill the library of the other account: a contact, and two adds of each of the nine other kinds.
+    /// </summary>
+    private const int ChangesOfTheOther = 1 + (9 * 2);
 
     private static readonly Guid _accountId = Guid.NewGuid();
     private static readonly Guid _otherAccountId = Guid.NewGuid();
+
+    /// <summary>The kinds beside the contacts and the jobs, each with the kind it stands under, or nothing.</summary>
+    private static readonly (string Kind, string? Parent)[] _sections =
+    [
+        ("Summary", null),
+        ("SkillGroup", null),
+        ("Skill", "SkillGroup"),
+        ("Education", null),
+        ("SpokenLanguage", null),
+        ("Project", null),
+        ("Certification", null),
+        ("CustomSection", null),
+        ("CustomItem", "CustomSection"),
+    ];
 
     /// <summary>Calls the use cases in turn and gives what each answered, with its name in front.</summary>
     private static async Task<string[]> RunAsync(ResumeApiFactory host, Guid accountId, Guid otherId)
     {
         var run = new Run(host: host, accountId: accountId);
+        var other = new Run(host: host, accountId: otherId);
         await run.ReadAsync();
-        await FillAsync(run: run, otherId: otherId);
+        await FillAsync(run: run, other: other);
+        await FillSectionsAsync(run: run);
+        await FillSectionsAsync(run: other);
+        string untouched = (await other.ReadAsync()).GetRawText();
         await run.ReadAsync();
         await ChangeAsync(run: run);
+        await ChangeSectionsAsync(run: run);
         await run.ReadAsync();
         await RefuseAsync(run: run, otherId: otherId);
+        await RefuseSectionsAsync(run: run, other: other);
         await run.ReadAsync();
         await DeleteAsync(run: run);
+        await DeleteSectionsAsync(run: run);
         await run.ReadAsync();
+        (await other.ReadAsync()).GetRawText().ShouldBe(expected: untouched);
         var gone = new Run(host: host, accountId: Guid.NewGuid());
         await gone.ReadAsync();
         await gone.AskAsync(useCase: "IContactService.ReorderAsync", arguments: [Array.Empty<Guid>()]);
-        return [.. run.Answers, .. gone.Answers];
+        foreach ((string kind, _) in _sections)
+        {
+            await gone.AskAsync(useCase: $"I{kind}Service.DeleteAsync", arguments: [gone.AccountId, 1]);
+        }
+
+        return [.. run.Answers, .. gone.Answers, .. other.Answers];
     }
 
-    private static async Task FillAsync(Run run, Guid otherId)
+    private static async Task FillAsync(Run run, Run other)
     {
         await run.AskAsync(
                 useCase: "ILibraryService.SaveProfileAsync",
@@ -115,10 +151,23 @@ public sealed partial class LibraryUseCaseStoreTests
         run.Bullets.Add(item: await run.AddAsync(
                 useCase: "IBulletService.AddAsync",
                 arguments: [run.Roles[0], RunsOf(text: "<b>José</b> & co")]));
-        var other = new Run(host: run.Host, accountId: otherId);
         run.OtherContactId = await other.AddAsync(
                 useCase: "IContactService.AddAsync",
-                arguments: [otherId, ContactOf(value: "+00 3")]);
+                arguments: [other.AccountId, ContactOf(value: "+00 3")]);
+    }
+
+    /// <summary>Adds two items of each kind of the sections; two children stand under the first parent.</summary>
+    private static async Task FillSectionsAsync(Run run)
+    {
+        foreach ((string kind, string? parent) in _sections)
+        {
+            foreach (string name in (string[])["First one", "Second one"])
+            {
+                run.Items[key: kind].Add(item: await run.AddAsync(
+                        useCase: $"I{kind}Service.AddAsync",
+                        arguments: [run.PlaceUnder(parent: parent), ValuesOf(kind: kind, name: name)]));
+            }
+        }
     }
 
     private static async Task ChangeAsync(Run run)
@@ -137,6 +186,19 @@ public sealed partial class LibraryUseCaseStoreTests
         await run.AskAsync(useCase: "IJobService.ReorderAsync", arguments: [Turned(ids: run.Jobs)]);
         await run.AskAsync(useCase: "IJobService.ReorderAsync", arguments: [Turned(ids: run.Jobs)]);
         await run.AskAsync(useCase: "IBulletService.ReorderAsync", arguments: [run.Roles[0], Turned(ids: run.Bullets)]);
+    }
+
+    /// <summary>Edits the first item of each kind, sends the same edit again, and turns the list.</summary>
+    private static async Task ChangeSectionsAsync(Run run)
+    {
+        foreach ((string kind, string? parent) in _sections)
+        {
+            Guid id = run.Items[key: kind][0];
+            object? values = ValuesOf(kind: kind, name: "Edited one");
+            await run.AskAsync(useCase: $"I{kind}Service.EditAsync", arguments: [id, 1, values]);
+            await run.AskAsync(useCase: $"I{kind}Service.EditAsync", arguments: [id, 2, values]);
+            await run.OrderAsync(kind: kind, parent: parent, ids: Turned(ids: run.Items[key: kind]));
+        }
     }
 
     private static async Task RefuseAsync(Run run, Guid otherId)
@@ -161,6 +223,33 @@ public sealed partial class LibraryUseCaseStoreTests
         await run.AskAsync(useCase: "IRoleService.ReorderAsync", arguments: [run.Jobs[1], run.Roles.ToArray()]);
     }
 
+    /// <summary>
+    /// Sends for each kind a missing name, an old version and a part of an order. Then it sends the ids of the other
+    /// account: as the place of a new item, as the item of an edit and of a deletion, and in an order.
+    /// </summary>
+    private static async Task RefuseSectionsAsync(Run run, Run other)
+    {
+        foreach ((string kind, string? parent) in _sections)
+        {
+            Guid id = run.Items[key: kind][0];
+            Guid otherId = other.Items[key: kind][0];
+            object? values = ValuesOf(kind: kind, name: "Late one");
+            await run.AskAsync(
+                    useCase: $"I{kind}Service.AddAsync",
+                    arguments: [run.PlaceUnder(parent: parent), ValuesOf(kind: kind, name: null)]);
+            await run.AskAsync(useCase: $"I{kind}Service.EditAsync", arguments: [id, 1, values]);
+            await run.AskAsync(useCase: $"I{kind}Service.DeleteAsync", arguments: [id, 1]);
+            await run.OrderAsync(kind: kind, parent: parent, ids: [id]);
+            await run.AskAsync(
+                    useCase: $"I{kind}Service.AddAsync",
+                    arguments: [other.PlaceUnder(parent: parent), values]);
+            await run.AskAsync(useCase: $"I{kind}Service.AddAsync", arguments: [run.Jobs[0], values]);
+            await run.AskAsync(useCase: $"I{kind}Service.EditAsync", arguments: [otherId, 1, values]);
+            await run.AskAsync(useCase: $"I{kind}Service.DeleteAsync", arguments: [otherId, 1]);
+            await run.OrderAsync(kind: kind, parent: parent, ids: [otherId]);
+        }
+    }
+
     private static async Task DeleteAsync(Run run)
     {
         await run.AskAsync(useCase: "IBulletService.DeleteAsync", arguments: [run.Bullets[1], 1]);
@@ -172,6 +261,51 @@ public sealed partial class LibraryUseCaseStoreTests
         await run.AskAsync(useCase: "IRoleService.DeleteAsync", arguments: [lastRoleId, 1]);
         await run.AskAsync(useCase: "IJobService.DeleteAsync", arguments: [run.Jobs[0], 2]);
         await run.AskAsync(useCase: "IContactService.DeleteAsync", arguments: [run.Contacts[1], 1]);
+    }
+
+    /// <summary>
+    /// Deletes the second item of each kind that holds no list, twice. Then deletes each parent with the child it still
+    /// has, which is not found after it.
+    /// </summary>
+    private static async Task DeleteSectionsAsync(Run run)
+    {
+        string?[] parents = [.. _sections.Select(selector: section => section.Parent)];
+        foreach ((string kind, _) in _sections.Where(predicate: section => !parents.Contains(value: section.Kind)))
+        {
+            Guid id = run.Items[key: kind][1];
+            await run.AskAsync(useCase: $"I{kind}Service.DeleteAsync", arguments: [id, 1]);
+            await run.AskAsync(useCase: $"I{kind}Service.DeleteAsync", arguments: [id, 1]);
+        }
+
+        foreach ((string kind, string? parent) in _sections)
+        {
+            if (parent is not null)
+            {
+                await run.AskAsync(
+                        useCase: $"I{parent}Service.DeleteAsync",
+                        arguments: [run.PlaceUnder(parent: parent), 2]);
+                await run.AskAsync(
+                        useCase: $"I{kind}Service.EditAsync",
+                        arguments: [run.Items[key: kind][0], 2, ValuesOf(kind: kind, name: "Gone")]);
+            }
+        }
+    }
+
+    /// <summary>Gives what an add and an edit of a kind of the sections take, with a value at every path.</summary>
+    private static object? ValuesOf(string kind, string? name)
+    {
+        object? runs = name is null ? null : RunsOf(text: name);
+        object?[]? values = kind switch
+        {
+            "Summary" => [runs, "For a workshop"],
+            "Education" => [name, "Example College", "Toledo", "2011-09", "2014", runs],
+            "SpokenLanguage" => [name, "B2"],
+            "Project" => [name, "https://example.test/shed", "2022-04", "2022", runs],
+            "Certification" => [name, "Example Guild", "2020-05", "2025", "https://example.test/proof"],
+            "CustomItem" => [name, "Example Neighbourhood", "2018", "2019-11", runs],
+            _ => null,
+        };
+        return values is null ? name : InMemoryLibraryStore.Dto(name: $"{kind}ValuesDto", values: values);
     }
 
     private static object ProfileOf(string name)
@@ -258,6 +392,12 @@ public sealed partial class LibraryUseCaseStoreTests
 
         internal List<Guid> Bullets { get; } = [];
 
+        /// <summary>Gets the ids of the items of each kind of the sections, as they were added.</summary>
+        internal Dictionary<string, List<Guid>> Items { get; } = _sections.ToDictionary(
+                keySelector: section => section.Kind,
+                elementSelector: _ => new List<Guid>(),
+                comparer: StringComparer.Ordinal);
+
         internal List<string> Answers { get; } = [];
 
         internal Guid OtherContactId { get; set; }
@@ -272,6 +412,19 @@ public sealed partial class LibraryUseCaseStoreTests
             string text = IdPattern().Replace(input: answer.GetRawText(), evaluator: PlaceOf);
             Answers.Add(item: $"{Answers.Count} {useCase} {text}");
             return answer;
+        }
+
+        /// <summary>Gives the place of an item: the first parent of its kind, or the library.</summary>
+        internal Guid PlaceUnder(string? parent)
+        {
+            return parent is null ? AccountId : Items[key: parent][0];
+        }
+
+        internal Task<JsonElement> OrderAsync(string kind, string? parent, Guid[] ids)
+        {
+            return AskAsync(
+                    useCase: $"I{kind}Service.ReorderAsync",
+                    arguments: parent is null ? [ids] : [PlaceUnder(parent: parent), ids]);
         }
 
         internal async Task<JsonElement> ReadAsync()

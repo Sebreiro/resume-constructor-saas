@@ -9,6 +9,7 @@ import * as zod from "zod/mini";
 export const ContactResponseDto = /*#__PURE__*/ zod.object({
   id: /*#__PURE__*/ zod.uuid(),
   version: /*#__PURE__*/ zod.int(),
+  createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
   type: /*#__PURE__*/ zod.enum(["Email", "Phone", "LinkedIn", "GitHub", "Website", "Other"]),
   value: /*#__PURE__*/ zod.string(),
   label: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),

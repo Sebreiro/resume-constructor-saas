@@ -64,32 +64,73 @@ imports only that file.
   reads data only through the api module. `src/features/legal/` holds the document pages, the terms at `/terms`
   and the privacy policy at `/privacy`; they make no request.
   - `src/features/library/` holds the library page at `/library`, which the router shows only to a signed-in user. It
-    is the title, a sentence and three headings, Profile with Contacts inside it and Work experience, each with a
-    text of its own while the library has nothing for it. A user adds and edits the profile, the contacts and the jobs
-    with their roles and bullets in place, and moves and deletes all of them but the profile.
+    is the title, a sentence, links to the sections and the nine sections: Profile with Contacts inside it, Summaries,
+    Work experience, Education, Skills, Languages, Projects, Certifications and Your own sections. They stand in this
+    order for every user, whatever they hold, and none is hidden or folded. Each one has a text that says what belongs
+    there while the library has nothing for it. A user adds and edits every kind of item in place, and moves and deletes
+    all of them but the profile.
     - `library-screen.tsx` loads what the page needs: the session, and for a signed-in user the library
       (`libraryQueryOptions`) together with the code of the editor, so a form opens without a wait. The parts are on
       the page only when all of it is there, so an empty text always means an empty library, and a library whose last
       read failed is not shown. The parts are keyed by the id of the library. When an answer carries the id of another
       library, another account signed in elsewhere in the browser: the page drops everything of the first one, asks the
       session again and then loads the library of that account.
+    - `library-sections.ts` is the one list of the sections. Each entry has the id, the kind, the key of the heading,
+      the key of the text of an empty section (`emptyKey`) and the test for it (`hasItems`). The links, the addresses
+      and the order of the page come from this list alone. `library-screen.tsx` says beside it what stands in each
+      section, and `library-part.tsx` draws a section with its id.
+      - A section after the profile has two kinds of files. `<name>-section.tsx` is what stands under its heading, such
+        as `languages-section.tsx`, and `<kind>-form.tsx` is the form of an item, such as `language-form.tsx`. Skills
+        and the own sections have two forms, one for the group or the section and one for what stands in it. The work
+        experience has older names: `work-part.tsx`, with the forms of a job, a role and a bullet.
+      - `<kind>-view.tsx` is what an item shows under its name, such as `certification-view.tsx`. A form with many
+        fields also keeps its group of fields in `<kind>-fields.tsx` and its values, its request and its check in
+        `<kind>-values.ts`. `one-line-form.tsx` is the form of a kind that is one line of text: a group of skills, a
+        skill and an own section. `language-levels.ts` has the levels of a language in their order, each with its
+        words, and a level of the contract without words does not compile.
+      - `section-links.tsx` has the links. A press brings the heading to the top of the window with 16 px above it and
+        puts focus on it, also the second time. A link is no button of the page: it closes, saves and asks nothing, so
+        an open form stays as it is.
+      - `use-section-address.ts` follows an address such as `/library#experience`. The page opens there once in a visit,
+        when the library is shown for the first time. A section that is typed later counts as a press, and "Back" and
+        "Forward" move the view and no focus. A name that is no section does nothing. It also keeps the section with
+        focus in its place while something above it changes its height, because Safari does not. A scroll is no such
+        change: the place it ends at is kept from then on. A difference of one pixel counts as a scroll, because Safari
+        can move the page by that much on its own, so after a form closes the page may stand one pixel off. Known limit:
+        an address with a section that the user types by hand counts as the first entry in the router's history. A jump
+        of two or more entries from it to another page, with a changed form open, can go back by the wrong number of
+        entries or load the page anew. The browser asks before it loads anew, so no typed text is lost unseen.
+      - Focus tells where the user is. An answer moves focus or the view only while focus is still in the form, in the
+        question or on the button of the move, or was lost. A user who went on to another section, to the header or to a
+        button, also one that waits for the answer, stays there and hears the result.
     - `library-load.tsx` is the one block that stands in their place until then: one loading text for every wait, and
       after a failure the text of its kind, the trace id line and "Try again", which asks only what failed. After a
       change that was stored and could not be read again, the text says that the change is saved.
     - `use-library-page.ts` builds what every part of the page works with (`library-page.ts`). It holds a library back
       that no longer has the item of the open form, or the job or the role a new item belongs to, until that form is
-      closed. A question before a delete holds nothing back: it closes when its item is gone. `library-rows.ts` finds an
-      item in a library, and names the headings that can take focus after something has left the page.
+      closed. A question before a delete holds nothing back: it closes when its item is gone.
+    - An item is drawn again only when something it shows has changed. An item that nothing of the page is at gets
+      the page at rest (`page-at-rest.ts`): the same object at each drawing, which acts on the page of now.
+      `known-parts.ts` keeps the parts of a library that say the same as before, and `waiting-part.tsx` tells the
+      buttons alone that the page waits. `drawn-items.test.tsx` counts the drawings.
+    - `library-kinds.ts` is the table of the thirteen kinds of item: what each kind stands under, and where its items
+      are in a library. A skill stands under a group (`skillGroup`) and an item of the user's own (`ownItem`) under an
+      own section (`ownSection`), as a role stands under a job. Every other new kind has one list on the page.
+      `library-rows.ts` reads it to find an item in a library, and to name the headings that can take focus after
+      something has left the page. A kind without an entry does not compile.
     - One thing is open on the page at a time, a form or a question (`use-open-part.ts`). Every button of the page is a
       `PageButton`, so every press goes through its `press`: it closes an unchanged form and does what was pressed, and
       a changed form stays, says that its text is not saved, and gets focus on its "Save". While a request runs every
       button waits.
     - `use-leaving-guard.ts` does the same for a link and for "Back", and lets the browser ask before a reload, each
       only while the form is changed. It holds nothing once the session is not signed in, so "Sign out" and the move of
-      a guard always work, and the typed text is gone then.
-    - `open-form.tsx` draws the one open form, from a table with the form of each kind. An item and an add button hold
-      only its place (`FormPlace` of `form-place.tsx`). So the form of a new item can become the form of the item it
-      stored, and keeps its fields, its focus and its cursor.
+      a guard always work, and the typed text is gone then. It compares the paths, so a move between places of the
+      page is never held.
+    - `open-form.tsx` draws the one open form, from a table with the form of each kind. `open-form.test.tsx` opens
+      both forms of each kind, so a kind whose form draws nothing fails. A new job has one of its own in it, because
+      it is made with its first role. An item and an add button hold only the place of the form (`FormPlace` of
+      `form-place.tsx`). So the form of a new item can become the form of the item it stored, and keeps its fields,
+      its focus and its cursor.
     - `item-form.tsx` is the frame of every form and `use-item-save.ts` its save, for any kind of item. The form keeps
       the values and the version it was opened with, and closes only when the change is stored and the library was read
       again. No refusal and no failure takes a typed text away. `use-item-send.ts` finds out what a refusal means, and
@@ -106,28 +147,82 @@ imports only that file.
         show a failed request.
       - Every other refusal and every failure shows its text, and "Save" is the retry. After a save that got no answer
         the library is read again behind the form, because the change may be stored all the same.
-    - A new kind of form gives `useItemSave` its fields and their elements, how to find its item in a library
-      (`find`), the values of a stored item (`valuesOf`), whether the typed values are still those (`isSame`), the
-      members of its request (`requestOf`), the stored item as text (`savedText`), its check, its error texts, its two
-      calls (`add` and `edit`) and the place that gets focus after the save. A field that holds something apart from the
+    - `kind-form.tsx` is the one form of every kind of item, a new one or a stored one, with `item-form.tsx` and
+      `use-item-save.ts` in it. What differs comes from the kind, as an `ItemKind` (`item-kind.ts`), which knows
+      neither the page nor how the form stands. The profile and a new job do not fit it and call `useItemSave`
+      themselves. An `ItemKind` holds:
+      - its entry in the table of the kinds (`place`), where the form finds its item;
+      - the fields in their order, the two titles, whether the name of an item is a heading with a list under it
+        (`isHeaded`), which takes focus after a new item, and whether the form is wide (`isWide`);
+      - the values of a stored item (`valuesOf`), whether the typed values are still those (`isSame`), the members of
+        its request (`requestOf`), its check, and the stored item as text (`savedText`);
+      - three hooks: the error texts (`useErrorText`), the fields (`useFields`) and the two requests (`useCalls`). An
+        add is given the id of what the new item belongs to: an item, or the library.
+    - `useFields` gives the elements of the fields and draws their group. A field that holds something apart from the
       values, as the field of a formatted text holds a typed link, hands it over in `settle`. A first field that is not
-      an input gives `enter`, which puts focus into it when the form opens. The form itself asks no session and no
-      library.
+      an input gives `enter`, which puts focus into it when the form opens. The form itself asks
+      no session and no library.
+    - The fields that several kinds have are ready parts. None of them knows a kind: labels, words and values come from
+      the form, and a form of a new kind is a list of them.
+      - `date-fields.tsx` has the dates. `DateField` is the month and the year of one date with its error line under
+        both, and `DateGroup` a line with a hint that names what stands under it. `DateRange` is two dates that may be
+        missing and a box that says that it still goes on. The form asks what a start without an end means and never
+        guesses it. A role uses the single date only, because its start is required.
+      - `text-part.tsx` has the formatted text (`TextPart`), and `useTextPart` gives a form its elements, `settle` and
+        `enter`. A form hands `settle` on always, and `enter` only when the text is its first field. `isSameText`
+        counts a typed address as a change. `requestOf` of the kind has to hold it too, as the one of a bullet does.
+      - `line-field.tsx` has the field for a name, a title or another text on one line (`LineField`). It takes the
+        group of fields as it is and the name of its own field, so a form hands on its props. `LocationField` of
+        `role-fields.tsx` is the one for a place. `optionalMember` of `item-values.ts` leaves an empty line out of a
+        request.
+      - `web-link.tsx` has the field of a web address (`WebLinkField`), the one of the link an item may have
+        (`LinkField`), and a stored address as it is read (`StoredLink`): a link only when `isSafeWebLink` allows it,
+        else plain text.
+      - `dated-text.tsx` joins two dates and a text that may all be missing: their values, their check, their request,
+        their fields and their lines under the name of an item. A form with them hands over the words of the box and the
+        label of the text.
+      - In a form with a text (`isWide`) only the text is as wide as the form. The class `fields` of
+        `library-fields.module.css` keeps every other field at 400 px.
+    - `field-rules.ts` has the checks that every kind uses, for a line, a date, a web address and a text, each as one
+      that has to be there and as one that may be missing. `writtenDateOf` and `writtenLinkOf` give the value a request
+      carries. `library-field-checks.ts` has the checks of whole forms.
+    - The text of a field error is found by kind and field. Each form has a table (`FieldTexts` of `field-texts.ts`)
+      with the text of each code of the server for each of its fields, so the same field name can say something else in
+      another kind. `lineTexts`, `linkTexts`, `formattedTexts`, `dateTexts` and `dateRangeTexts` make the entries.
+      An entry is a function of the values when the text depends on them, as the value of a contact does on its kind and
+      a wrong date on its year. `useFieldErrorText` turns the table into the function a form needs. The tables of the
+      profile, the contacts, the jobs, the roles and the bullets stand in `library-texts.ts`.
+    - `date-texts.ts` has the words of dates: one date, a start and an end of which each may be missing, and the two
+      dates of a certification.
     - `answer-in-sight.ts` brings the answer to a request into the window, in a form, in a question and under a moved
-      item, and what has focus with it when both fit. The answer to a move does not scroll the page while a form or a
-      question is open.
+      item, and what has focus with it when both fit, but only for a user who is still there. The answer to a move
+      does not scroll the page while a form or a question is open.
     - `item-form-cases.tsx` is for the component tests only: the cases about a text typed during the save, another
       account, a gone item and a change in another tab, and about the place of each message in the window.
+    - `section-cases.tsx` is for the component tests only as well: the cases about the order of a list, a move and its
+      words, a move that is refused, a delete with its question, and a delete that fails. The test file of a kind calls
+      `sectionCases` once for its list, with three stored items, their names and what the list says. Items that are
+      named by their number, as bullets are, do not fit it.
     - `library-test-page.tsx` is for the component tests only too. `renderLibraryScreen` renders the real page for a
-      signed-in user. The test file of a kind calls `formCases` once for each of its forms, which runs the shared cases
-      on that page. `testJob`, `testRole` and `testBullet` make stored items, and `LibraryTestPage` is a page with the
-      parts of a test in place of the real ones.
-    - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings. It moves focus
-      after the next drawing and scrolls that place into the window. `announcement-region.tsx` is the one hidden text
-      after the title that says how a change ended; the next press of a button empties it.
-    - `profile-part.tsx` is the profile, its text and its form. `contacts-part.tsx` is the list of the contacts and
-      `contact-item.tsx` one contact, its text and its form. `contact-kinds.ts` says how each kind of contact looks:
-      a value is a link only for a kind whose value is one and when `isSafeWebLink` allows the address, and everything
+      signed-in user, and its `textsIn` reads the texts of one section. The test file of a kind calls `kindCases` once,
+      with its form for a stored item, its form for a new one and its list; that runs all shared cases on the real page.
+      A kind whose list does not fit calls `formCases` for each of its forms. `libraryWith` makes a library from the
+      lists it is given, `testItem` a stored item of any kind, `testJob`, `testRole` and `testBullet` those of the work
+      experience, and `formField` finds a field of the open form. `sectionHeadings` is the one list of the headings of
+      the page in both languages. `LibraryTestPage` is a page with the parts of a test in place of the real ones.
+      A test of a long text on a phone sets the page to `phoneWidth`, which is what a window of 320 px leaves for the
+      library, and compares `rightmostIn` of an item with the edge of its card. Its import list names the helpers in
+      groups by their purpose, in an order of its own, because the duplication check counts a list that stands in two
+      files as copied code.
+    - `large-library.test.tsx` is the guard for a full library: with 2,000 items on the page, once bullets and once
+      skills, a form has focus within two seconds of the press.
+    - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings. It moves
+      focus after the next drawing and scrolls that place into the window, a heading with its focus ring.
+      `announcement-region.tsx` is the one hidden text after the title that says how a change ended; the next press of
+      a button empties it.
+    - `profile-part.tsx` is the profile, its text and its form. `contacts-part.tsx` is the list of the contacts; the
+      text and the form of one are in `contact-form.tsx`. `contact-kinds.ts` says how each kind of contact looks: a
+      value is a link only for a kind whose value is one and when `isSafeWebLink` allows the address, and everything
       else is plain text. A kind the app does not know shows as "Other". `item-card.module.css` is the card of an item
       or of a list.
     - `work-part.tsx` is the work experience: one card for each job, and "Add a job" after the last one. A card
@@ -142,16 +237,29 @@ imports only that file.
       - A bullet has no name, so its buttons are named by its number in the list.
       - A bullet is stored as runs. `library-runs.ts` turns them into those of `src/shared/formatted-text/` and back,
         and a request always carries the canonical form. The feature imports no package of the editor.
-    - Every kind is built from the same parts, and its own files say only what is different:
-      - One item, such as `contact-item.tsx` or `bullet-item.tsx`: `ItemView` (`item-view.tsx`) with its text and its
-        question, which holds the place of its form too. An item with a list of its own under it, as a job and a role
-        have, uses `HeadedItem` (`headed-item.tsx`) in its place, which makes the name a heading that can take focus.
-      - Its form, such as `role-form.tsx`: `ItemForm` with the group of its fields, and `useItemSave`.
-      - Its list, such as `bullets-list.tsx`: `useItemOrder`, and `AddItem` (`add-item.tsx`) after the last item, which
-        is the add button or the place of the form of a new item. An add button inside a card also names the item it
-        adds to (`ownerName`), as in "Add a bullet Senior engineer", because a page has one for each role. `ItemHeading`
-        (`item-heading.tsx`) is the heading of a list.
-    - Three parts act on a stored item, and none of them names a kind. A list of another kind uses them like this:
+    - Every kind is built from the same parts, and its own files say only what is different. Its form is its `ItemKind`,
+      drawn by `KindForm`. Its list is its `ListKind`, drawn by `ItemSection`.
+    - `item-section.tsx` is the one list of every kind, on the page or in the card of an item (`owner`). It draws the
+      items with their actions and their question, and after the last one the add button or the place of the form of a
+      new item (`AddItem` of `add-item.tsx`). In a card it also shows the text of an empty list, and the add button
+      names the item it adds to, as in "Add a bullet Senior engineer", because a page has one for each role. What
+      differs comes from the kind, as a `ListKind` (`list-kind.ts`), and the list never asks which kind it is. A
+      `ListKind` holds:
+      - the kind, and how an item stands in the list (`look`): a list item that is named by its whole text, as a contact
+        (`plain`), by a text that is not shown, as a bullet (`hiddenName`), or by a heading (`headed`), or a group of
+        its own (`group`), as a job and a role;
+      - what an item shows (`textOf`), and for a group the list that stands in it (`listOf`);
+      - when they differ from the rest, the classes of the list (`listStyles`), and whether an item can be deleted by
+        the number of items (`canDelete`): the only role of a job cannot;
+      - two hooks: the finished texts (`useTexts`), among them the question, in which the kind itself counts what goes
+        with an item, and the two requests (`useListCalls`).
+    - `item-group-card.tsx` is an item that is a group: a card in a list of the page, and a part with a line above it in
+      the card of another item. The list in it stays while the form of the item is open.
+    - `item-view.tsx` is one stored item in any of these looks: its text with its actions, and the places of its
+      question, of its form and of the text of a move. `headed-item.tsx` adds the heading, which can take focus.
+      `item-heading.tsx` is that heading and the one of a list. The heading of a section, which has level 2, is larger
+      than every name inside it.
+    - Three parts act on a stored item. `ItemSection` gives each of them what it needs, and none of them names a kind:
       - The action row (`ItemActions`) gets the kind and the id of the item and the id of the element with its name,
         which each button adds to its own text. It has "Edit", and the other buttons only when the item has them:
         `moves` for the two move buttons and `canDelete` for "Delete".
@@ -162,7 +270,8 @@ imports only that file.
         its heading has one directly under it, for an item that is gone.
       - The question before a delete (`DeleteQuestion`) gets what is open, the version of the item, the finished
         question, the text of its red button and the call, which reads the library again (`libraryCall`). It stands
-        under the text and the action row. A role also says whether it is the only one of its job (`isOnlyRole`).
+        under the text and the action row. After the refusal of the server that an item is the only one, its red button
+        waits while that is so (`isOnlyRole`).
     - `use-list-moves.ts` keeps the moves of every list of the page, because a move can outlive its list. The pressed
       order is held over the one of the cache, which never gets a guessed order. A move ends in one of these ways:
       - Stored: the library is read again and the new place is announced. When that read fails the page keeps the order.
@@ -309,7 +418,8 @@ imports only that file.
     form. A request the server refuses for a value of a field carries the server's field errors in its outcome.
   - `use-error-lines.ts` is the hook of the error lines of the fields, for the checks of the browser and the field
     errors of the server alike. It moves focus to the first field with an error, which may be an input, a select or an
-    editing area, and holds the one rule of when a line is an alert.
+    editing area, brings that field into the window with its label when one of the two is not whole in it, because
+    Safari would cut them, and holds the one rule of when a line is an alert.
   - `use-asked-request.ts` builds the message of a status block, for a request a page sends on its own: the checking
     text or the text of the failure. It keeps the error of the last request while the request is sent again.
     `try-again-button.tsx` is the button "Try again" under it.
@@ -336,10 +446,11 @@ imports only that file.
     and `FieldErrorCode`.
   - `request-defaults.ts` holds the defaults of every query and every call. A request is sent also while the browser
     says that it has no connection, so it fails with a text and never waits without an end.
-  - The session query (`sessionQueryOptions`) is the app's one query for who is signed in: its answer never goes
-    stale by time. It is asked again each time the browser shows the tab again, because the user may have signed out in
+  - The session query (`sessionQueryOptions`) is the app's one query for who is signed in: its answer never goes stale
+    by time. It is asked again each time the browser shows the tab again, because the user may have signed out in
     another tab, when a page that needs a session opens (`askSessionAnew`), after `markSessionStale`, after an account
-    call that changes the session, and when the browser shows a page it kept. The query client of the shell runs `markSessionStale` for an error that `isSessionLostError` accepts.
+    call that changes the session, and when the browser shows a page it kept. The query client of the shell runs
+    `markSessionStale` for an error that `isSessionLostError` accepts.
   - `user-data.ts` holds the prefix `userDataKey` and `dropUserData`. The key of every query whose answer holds data of
     a signed-in user starts with that prefix, as the library and the ways in do, because the rule of the shell finds
     those answers by it. A test of the module lists the queries with the prefix and the three without such data, so it
@@ -347,14 +458,17 @@ imports only that file.
   - The library query (`libraryQueryOptions`) asks for the whole library. It is asked each time its page opens, never on
     window focus or on reconnect, and its answer is dropped when the page is left, so no visit shows the answer of an
     earlier one.
-  - The calls that change the library (`library-calls.ts`) are one hook per route, for the profile, the contacts, the
-    jobs, the roles and the bullets. A call is sent once, and after the server stored the change the library is read
-    again. It answers `saved` with that library, or `savedNotRead`, and rejects only when the change was not stored. The
-    call of a move, such as `useOrderContacts`, sends only, because the move reads the library itself.
-    `readStoredLibrary` reads the library after a refusal or a move, puts it on the page and gives it back, and rejects
-    when that read fails. `showStoredLibrary` does the same behind the page after a change that got no answer, and
-    `readPageLibrary` is the read after a stored change, in which only an answer counts.
-    `sent-once.ts` holds the options every call of the module shares.
+  - The calls that change the library are one hook per route, named after its operation: `useAddSkill`, `useEditSkill`,
+    `useDeleteSkill` and `useOrderSkills`. `library-calls.ts` holds those of the profile, the contacts, the jobs, the
+    roles and the bullets, `library-flat-calls.ts` those of the summaries, the education, the languages, the projects
+    and the certifications, and `library-grouped-calls.ts` those of the skill groups with their skills and of the own
+    sections with their items. `library-call.ts` makes them all. A call is sent once, and after the server stored the
+    change the library is read again. It answers `saved` with that library, or `savedNotRead`, and rejects only when
+    the change was not stored. The call of a move, such as `useOrderContacts`, sends only, because the move reads the
+    library itself. `readStoredLibrary` reads the library after a refusal or a move, puts it on the page and gives it
+    back, and rejects when that read fails. `showStoredLibrary` does the same behind the page after a change that got
+    no answer, and `readPageLibrary` is the read after a stored change, in which only an answer counts. `sent-once.ts`
+    holds the options every call of the module shares.
   - The account calls are thirteen hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
     `useSetLanguage`, `useGoogleStart`, `useGoogleSignUp`, `useSetPassword`, `useRemovePassword` and
@@ -392,8 +506,14 @@ imports only that file.
     it is an empty library, and a signed-out session always gets the refusal of the server. `libraryReads` counts the
     requests, and `releaseHeldLibraryRequests` answers the held ones. The mock also sets what each call that changes the
     library answers (`calls`), `sentLibraryRequests` lists those calls with their bodies, and an accepted one is in the
-    next library. As on the server, an edit or a deletion with another version than the stored one is refused with
-    `ItemChanged`. `endConnectionWithTheAnswer` ends the connection in the moment a held change is stored.
+    next library. `endConnectionWithTheAnswer` ends the connection in the moment a held change is stored.
+  - The mocked library refuses by itself what the server refuses: an item or a parent that is gone, an older version, an
+    order that is not the one of the whole list, a full list, a full library, and a value that is missing, too long or
+    no date. It does not check the form of an address or the signs of a text, it stores the parts of a text as they are
+    sent, and it deletes the only role of a job: a test of these refusals names the answer itself. The library and its
+    answer stand in `library-mock-store.ts`, the empty and the filled library in `library-mock-fixtures.ts`, the bounds
+    and the reader of the values in `library-mock-values.ts`, and the four calls of a kind in `library-mock-kind.ts`.
+    `library-mock-item-answers.ts` is the table with one description for each of the thirteen kinds.
   - `leave-for-provider.ts` holds the one function of the app that assigns the window's location:
     `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. It
     follows only an absolute `https` address or an address of the app's own origin, which the local stand-in has, and
@@ -440,63 +560,83 @@ imports only that file.
     password (`addPassword`), the step of a whole connect, which presses "Connect Google" in the Google row and
     answers the stand-in (`connectGoogle`), and the texts the Google row shows after that trip
     (`connectResultTexts`).
-  - `library.ts` holds the steps the library tests share: the page opened by its address (`openLibrary`), a part by its
-    heading (`partOf`), the buttons of an item by its name (`itemNamed`) and the save with the Enter key (`saveForm`).
-    `openNewLibrary` opens the page of a new account, and `addContact`, `addJob` and `addBullet` add an item with the
-    form of the page. `openFilledLibrary` opens the page of a new account with a library that the page sent with
-    requests of its own, for a test that looks at a full library and does not prove how it was typed. For the text of a
-    bullet the file holds the stops of its field (`bulletField`), its area (`bulletArea`), a selection made with keys
-    (`selectBack`), a key with the command key of the editor (`pressCommand`) and the comparison of a formatted text by
-    its words, its bold parts and its links (`expectText`).
+  - `library.ts` holds the steps the library tests share: the page opened by its address (`openLibrary`), a part by
+    its heading (`partOf`), the buttons of an item by its name (`itemNamed`) and the save with the Enter key
+    (`saveForm`). `openNewLibrary` opens the page of a new account, and `addContact`, `addJob` and `addBullet` add an
+    item with the form of the page. `openItem` opens the form of a stored item and `deleteItem` deletes one, both with
+    the keyboard. `linkLastWords` makes a link of the last words of a formatted text. For the text of a bullet the
+    file holds the stops of its field (`bulletField`), its area (`bulletArea`), a selection made with keys
+    (`selectBack`, which ends when the browser has told the page what is selected), a key with the command key of the
+    editor (`pressCommand`) and the comparison of a formatted text by its words, its bold parts and its links
+    (`expectText`).
+  - `library-content.ts` says what a filled library can hold (`LibraryContent`). `openFilledLibrary` opens the page of a
+    new account with such a library, which the page sent with requests of its own, for a test that looks at a full
+    library and does not prove how it was typed.
+  - `library-journey.ts` has the walks of a test that uses nothing but keys (`startJourney`), and the stops of the
+    page: those of an item (`actionsOf`, `actionsOfOnly`) and those of all sections (`stopsOfSections`), which knows
+    the add button of each list.
   - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
-    `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link,
-    and what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the
-    browser was closed and opened again, the session cookie, and sign-out from the account page and from a public
-    page), `password-reset.spec.ts` (the reset link of the caught e-mail, the new password, a link that works
-    once, and the reset that ends the sessions of the account), `google-start.spec.ts` (a press on "Continue with
-    Google" on the sign-in page and on the sign-up page opens the page of the stand-in under the app's own
-    origin, with no request to another origin, and "Back" from there shows the sign-in page at rest with a button
-    that works), `google-sign-in.spec.ts` (the trips to Google that sign nobody in: a Google sign-in with the
-    address of an existing account does not open the account, and the password still does; an address Google does
-    not call verified makes no account; a cancel shows its notice; a reload does not show a result again; and the
-    return address survives a refused trip), `google-sign-up.spec.ts` (a
-    visitor signs up with Google and has to accept the two documents on the consent page before the account
-    exists; a later Google sign-in with the same address opens the same account every time, and lands on the
-    return address when the sign-in page has one; a Google sign-up replaces an account of the address that was
-    never verified, so its password opens nothing afterwards; the consent page with no pending sign-up shows the
-    way back; and a signed-in user is sent from the consent page to the account page), `google-ways-in.spec.ts`
-    (the ways into an account on the account page, which proves two things. A user with a password connects
-    Google and signs in with it, and a user who came through Google adds a password and signs in with it. And
-    with both ways a user removes either one while the other stays, and cannot remove the last one: its button is
-    unavailable with its sentence, also after a reload, and a press sends nothing. The spec also holds that a
-    Google account of another account cannot be connected, that a cancelled connect shows its notice, that the
+    `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link, and
+    what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the browser was
+    closed and opened again, the session cookie, and sign-out from the account page and from a public page),
+    `password-reset.spec.ts` (the reset link of the caught e-mail, the new password, a link that works once, and the
+    reset that ends the sessions of the account), `google-start.spec.ts` (a press on "Continue with Google" on the
+    sign-in page and on the sign-up page opens the page of the stand-in under the app's own origin, with no request to
+    another origin, and "Back" from there shows the sign-in page at rest with a button that works),
+    `google-sign-in.spec.ts` (the trips to Google that sign nobody in: a Google sign-in with the address of an
+    existing account does not open the account, and the password still does; an address Google does not call verified
+    makes no account; a cancel shows its notice; a reload does not show a result again; and the return address
+    survives a refused trip), `google-sign-up.spec.ts` (a visitor signs up with Google and has to accept the two
+    documents on the consent page before the account exists; a later Google sign-in with the same address opens the
+    same account every time, and lands on the return address when the sign-in page has one; a Google sign-up replaces
+    an account of the address that was never verified, so its password opens nothing afterwards; the consent page with
+    no pending sign-up shows the way back; and a signed-in user is sent from the consent page to the account page),
+    `google-ways-in.spec.ts` (the ways into an account on the account page, which proves two things. A user with a
+    password connects Google and signs in with it, and a user who came through Google adds a password and signs in
+    with it. And with both ways a user removes either one while the other stays, and cannot remove the last one: its
+    button is unavailable with its sentence, also after a reload, and a press sends nothing. The spec also holds that
+    a Google account of another account cannot be connected, that a cancelled connect shows its notice, that the
     browser that made a change stays signed in, and that another browser of the account is signed out),
-    `google-keyboard.spec.ts` (the Google parts with the keyboard alone: "Continue with Google" comes after the
-    submit button, Enter in a field never starts a trip, a whole Google sign-up, the consent page and the section
-    "Ways to sign in" with their tab order and where focus goes; a result of a trip moves no focus; and no page with
-    a Google part scrolls sideways at 320 px, in English and in Spanish), `keyboard.spec.ts` (the forms with an
-    address, the header and the footer with the keyboard alone: the tab order and where focus goes),
-    `library-profile.spec.ts` (a profile that is added, edited and read after a reload, a changed form that holds a
-    link and "Back", two tabs that edit one profile and never go over each other unseen, and a form of one account
-    that saves nothing into another one), `library-contacts.spec.ts` (a contact of each kind, and a contact that is
-    edited, moved and deleted with the keyboard, each read after a reload), `library-jobs.spec.ts` (jobs, their roles
-    and their bullets, one with a bold word and a link, that are added, edited, moved and deleted with the keyboard,
-    each read after a reload), `library-bullets.spec.ts` (the editor of a bullet: bold by button and by key, a link,
-    undo and redo, a paste of another page, texts that look like code, and no style element in the page),
-    `library-keyboard.spec.ts` (the library with the keyboard alone: a job, a bullet, a move and a delete, the tab
-    order of the page and of each form, and where focus goes, each time with its ring in the window),
-    `library-narrow.spec.ts` (every state of a library with the longest texts at 320 px, in English and in Spanish:
-    nothing stands outside the window and each button label takes one line; and on the window of a phone the cursor of
-    a long bullet, a message and the heading after a delete are in view), `library-two-tabs.spec.ts` (a change, a
-    delete and a move that are refused because another tab was faster, a form of one account that saves nothing into
-    the library of another one, a session that ends with a form open, and the ways out that a changed form holds),
-    `library-isolation.spec.ts` (two accounts in one browser: the next user sees an empty library and no word of the
-    one before, also in a page that stayed open) and
-    `foreign-origin-guard.spec.ts` (the guard of `fixtures.ts` itself).
+    `google-keyboard.spec.ts` (the Google parts with the keyboard alone: "Continue with Google" comes after the submit
+    button, Enter in a field never starts a trip, a whole Google sign-up, the consent page and the section "Ways to
+    sign in" with their tab order and where focus goes; a result of a trip moves no focus; and no page with a Google
+    part scrolls sideways at 320 px, in English and in Spanish), `keyboard.spec.ts` (the forms with an address, the
+    header and the footer with the keyboard alone: the tab order and where focus goes), `library-profile.spec.ts` (a
+    profile that is added, edited and read after a reload, a changed form that holds a link and "Back", two tabs that
+    edit one profile and never go over each other unseen, and a form of one account that saves nothing into another
+    one), `library-contacts.spec.ts` (a contact of each kind, and a contact that is edited, moved and deleted with the
+    keyboard, each read after a reload), `library-jobs.spec.ts` (jobs, their roles and their bullets, one with a bold
+    word and a link, that are added, edited, moved and deleted with the keyboard, each read after a reload),
+    `library-bullets.spec.ts` (the editor of a bullet: bold by button and by key, a link, undo and redo, a paste of
+    another page, texts that look like code, and no style element in the page), `library-sections.spec.ts` (the
+    sections whose list stands on the page: two items are added to each, and one is edited, moved and deleted, each
+    read after a reload, with its bold words and its links), `library-groups.spec.ts` (a group of skills and an own
+    section with what stands in them: several skills one after the other, a group that is deleted with its skills,
+    two items with one title, and a whole group and a whole own section that are moved, the section with another title
+    too, while what stands in them stays there), `library-keyboard.spec.ts` (the library with the keyboard alone: a job, a bullet, a
+    move and a delete, the tab order of the page with every kind of item and of each form of the profile, the contacts
+    and the jobs, and where focus goes, each time with its ring in the window), `library-keyboard-sections.spec.ts`
+    (both forms of every other kind: the fields forward and back, "Save", "Cancel" and Enter, and where focus goes),
+    `library-narrow.spec.ts` (every state of a library with the longest texts of every kind at 320 px, in English and
+    in Spanish: nothing stands outside the window and each button label takes one line; and on the window of a phone
+    the cursor of a long bullet, a message and the heading after a delete are in view), `library-two-tabs.spec.ts` (a
+    change, a delete and a move that are refused because another tab was faster, a form of one account that saves
+    nothing into the library of another one, a session that ends with a form open, and the ways out that a changed
+    form holds), `library-section-links.spec.ts` (the links to the sections and their addresses: where the view and
+    focus go after a press, "Back", "Forward", a typed address and "Library" in the header, with a changed form or a
+    question that stays open, a save that ends after the user went to another section, and a form that closes below
+    its button), `library-wrong-field.spec.ts` (after a submit with an error the first wrong field stands in the
+    window with its label, for each kind of field and for the sign-up form, and the page does not move when it did
+    before), `library-isolation.spec.ts` (two accounts in one browser: the next user sees an empty library and no
+    word of the one before, also in a page that stayed open) and `foreign-origin-guard.spec.ts` (the guard of
+    `fixtures.ts` itself).
   - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a
     setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the
     test leaves the link stops out of the tab order it expects, and its report carries the annotation "Tab stops
     on links" with the answer.
+  - A test that selects text with the keyboard does so with `selectBack`. The browser tells the page what is selected
+    a moment after the key, before it draws its next picture, so a test that presses a button sooner acts on the
+    selection without its last key. `selectBack` ends after that picture.
   - The cookie test of `session.spec.ts` reads the attributes of the session cookie from the `Set-Cookie` header
     of the sign-in answer in every browser. It also reads `SameSite` from the browser's cookie list where a probe
     cookie shows that the list keeps the value, and its report carries the annotation "The cookie list keeps
@@ -514,36 +654,63 @@ remembers no form entries: with that memory on, Firefox sometimes keeps a press 
 (`playwright.config.ts` has the numbers).
 
 `tooling/vitest-browser-setup.ts` gives every component test the same start: the mocks answer as at the start, the
-browser's storage is empty, the interface is English, and the mouse pointer stands in the last corner of the window.
-The browser keeps one pointer for all tests, and a control that is drawn under it takes its hover look. A test ends
-only after its page has left and no call of the api module runs, so a request of one test is never counted in the next
-one. A failed read is sent again after a pause, and that wait counts too (`tooling/open-calls.ts`).
+browser's storage is empty, the interface is English, and the mouse pointer stands in the last corner of the window. The
+browser keeps one pointer for all tests, and a control that is drawn under it takes its hover look. A test ends only
+after its page has left and no call of the api module runs, so a request of one test is never counted in the next one. A
+failed read is sent again after a pause, and that wait counts too (`tooling/open-calls.ts`). The file also gives a
+connection that a mock breaks the same error in every browser, and in WebKit it removes the service worker of the mock
+after each file.
 
-The component tests use one fixed port. To run them in two checkouts at the same time, set the variable
-`COMPONENT_PORT` in one of them to another port. They run on Chromium. What depends on the engine, such as the editor,
-focus and the keys, is run on another one by hand with `COMPONENT_BROWSER`, as the
-[rule on coverage](rules.md#component-coverage-of-90-lines-and-80-branches) says.
+The component tests use one fixed port. To run them in two checkouts at the same time, set the variable `COMPONENT_PORT`
+in one of them to another port. They run on Chromium. What depends on the engine, such as the editor, focus and the
+keys, is run on another one by hand with `COMPONENT_BROWSER`, as the
+[rule on coverage](rules.md#component-coverage-of-90-lines-and-80-branches) says. In WebKit the tests of the library
+hold. About fifty tests of the account pages, the sign-up and the header fail there, because Safari gives a button no
+focus from the pointer and its Tab key skips links; `vitest.config.ts` says so at the variable. A test that is about
+focus presses with `pressByKey` of `src/shared/testing`.
 
 ## Adding a kind of library item
 
 The [steps of the backend](../../../backend/docs/user-data.md#adding-a-kind-of-library-item) come first. They end with
-the new contract and the generated client. A contact is the model of a kind with a list of its own, and a role and a
-bullet are the models of a kind under another item. The files stand in `src/features/library/`, unless a step says
-otherwise.
+the new contract and the generated client. A certification is the model of a kind with a list of its own, a group of
+skills of a kind that other items stand under, and a skill of a kind under another item. The files stand in
+`src/features/library/`, unless a step says otherwise.
 
-1. **The api module.** Write the four hooks in `library-calls.ts` and export them from `index.ts`: `libraryCall` for
-   the add, the edit and the delete, and `sentCall` for the order. Give `library-mock-scenarios.ts` the four calls and
-   an item of the kind, and list the new mocks in `generated-mocks.test.ts`.
-2. **The place on the page.** Add the kind to `LibraryItemKind` in `use-library-focus.ts` and to `rowsOf` in
-   `library-rows.ts`. A kind under another item also goes into `parentKinds` there.
-3. **The values.** Write the fields, the values of the form and the request in `item-values.ts`, and the check in
-   `library-field-checks.ts`. A new bound in `library-limits.ts` is a copy of the one of the backend. Name the text of
-   each field error in `library-texts.ts`, and add the texts to the namespace `library` in every language.
-4. **The parts.** Write the group of fields, the form, the item with its question and the list from the shared parts
-   that [the structure](#structure) describes. Name the form in `open-form.tsx`. Put the list into `library-screen.tsx`,
-   or into the item it belongs to.
-5. **The tests.** Call `formCases` once for each form, and write a browser test that adds, edits, moves and deletes an
-   item and reads it after a reload.
+1. **The api module.** Write the four hooks in `library-flat-calls.ts` or `library-grouped-calls.ts` and export them
+   from `index.ts`: `libraryCall` for the add, the edit and the delete, and `sentCall` for the order. Add the two names
+   of the kind and its description to `library-mock-item-answers.ts` and an item to `library-mock-fixtures.ts`. Add a
+   row to the table of `library-item-calls.test.tsx`, list the new mocks in `generated-mocks.test.ts`, and add a refused
+   request to `library-mock-scenarios.test.ts`.
+2. **The place on the page.** Add the kind to `LibraryItemKind` in `use-library-focus.ts`. The type check then asks
+   for its line in the table of the kinds (`library-kinds.ts`) and for its line in the table of forms
+   (`open-form.tsx`). A kind with a list of the page also gets its section in `library-sections.ts`; the type check
+   then asks for a third line, what stands in the section, in the table of `library-screen.tsx`. Add its row to
+   `library-rows.test.ts`: its parent, its list and the headings around it. Add the heading to `sectionHeadings` and
+   an item to `sectionLists` in `library-test-page.tsx`, the empty text to `library-screen.test.tsx`, the address to
+   `section-links.test.tsx`, and the heading and the empty text to `sectionNames` and `emptyParts` in
+   `e2e/library.ts`.
+3. **The values.** Write the fields, the values of the form, the request and the check, with the rules of
+   `field-rules.ts`. The values, the check and the request of dates, a text or both come from `date-fields.tsx`,
+   `text-part.tsx` and `dated-text.tsx`. A new bound in `library-limits.ts` is a copy of the one of the backend. Write
+   the table of the error texts with the helpers of `field-texts.ts`, and add a new text to the namespace `library` in
+   every language, its key to `locales.test.ts`, and the key of an error text to `field-texts.ts` too.
+4. **The parts.** Write the group of fields from the ready ones that [the structure](#structure) names, and in
+   `<kind>-form.tsx` the `ItemKind` and the component that hands it to `KindForm`. A kind that is one line of text
+   gives its words and its requests to `one-line-form.tsx` instead. Write what an item shows under its name in a file
+   of its own, `<kind>-view.tsx`. Then write the `ListKind` and give it to an `ItemSection`, as
+   [the structure](#structure) describes: in `<name>-section.tsx` for a list of the page, or in the `listOf` of the
+   kind it stands under.
+5. **The tests.** Call `kindCases` once with both forms and the list. Give the kind its line in `open-form.test.tsx`,
+   which the type check asks for, and its rows in `drawn-items.test.tsx`.
+6. **The browser tests.** Add the text of the add button to `libraryTexts` in `e2e/library.ts`, the button to
+   `stopsOfSections` in `e2e/library-journey.ts` and the kind to `LibraryContent` in `e2e/library-content.ts`. A kind
+   with a list of the page is an entry in the table of `library-sections.spec.ts`; one under another item has a test
+   like those of `library-groups.spec.ts`. The forms are an entry in `library-keyboard-sections.spec.ts`. Then give
+   the kind to the full library of `library-keyboard.spec.ts`, the longest one of `library-narrow.spec.ts` and the
+   first user of `library-isolation.spec.ts`.
+7. **The privacy policy.** It names what the product stores. When the kind holds something the policy does not name yet,
+   add it to the namespace `legal` in every language and to `libraryFacts` in `legal-screens.test.tsx`, and give the
+   policy a new version name in `document-versions.ts` and in the settings file of the backend host.
 
 ## Commands
 

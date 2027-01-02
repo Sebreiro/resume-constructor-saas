@@ -392,7 +392,7 @@ public sealed class SignUpTwiceTests
         answer.StatusCode.ShouldBe(expected: statusCode);
         var problem = JsonNode.Parse(json: answer.Text);
         problem.ShouldNotBeNull();
-        problem["code"]?.GetValue<string>().ShouldBe(expected: code);
+        problem["code"].ShouldNotBeNull().GetValue<string>().ShouldBe(expected: code);
     }
 
     private sealed class Answer

@@ -1,51 +1,35 @@
 import type { LibraryResponseDto } from "@/api";
-import type { LibraryItemKind, LibraryPlace } from "./use-library-focus";
+import { libraryKinds } from "./library-kinds";
+import type { KindPlace } from "./library-kinds";
+import type { ItemPlace, LibraryItemKind, LibraryPlace } from "./use-library-focus";
+
+const places: Readonly<Partial<Record<LibraryItemKind, KindPlace>>> = libraryKinds;
+
+const headingOf = ({ kind, id }: ItemPlace): LibraryPlace => ({ spot: "heading", kind, id });
 
 /**
- * A stored item that has an id.
+ * Lists the headings a stored item stands under, the nearest one first: the one of its list, and then those of what
+ * the list stands under, as the table of the kinds names it.
+ *
+ * @returns The headings, or nothing when the library does not hold the item.
  */
-interface LibraryRow {
-  /** Its kind. */
-  readonly kind: LibraryItemKind;
-
-  /** Its id. */
-  readonly id: string;
-
-  /** The headings it stands under, the nearest one first. */
-  readonly around: readonly LibraryPlace[];
-}
-
-const headingOf = (kind: LibraryItemKind, id?: string): LibraryPlace => ({ spot: "heading", kind, id });
-
-const rowsOf = ({ contacts, jobs }: LibraryResponseDto): readonly LibraryRow[] => [
-  ...contacts.map(({ id }): LibraryRow => ({ kind: "contact", id, around: [headingOf("contact")] })),
-  ...jobs.flatMap((job): readonly LibraryRow[] => {
-    const inWork = [headingOf("job")];
-    const inJob = [headingOf("job", job.id), ...inWork];
-    return [
-      { kind: "job", id: job.id, around: inWork },
-      ...job.roles.flatMap((role): readonly LibraryRow[] => {
-        const inRole = [headingOf("role", role.id), ...inJob];
-        return [
-          { kind: "role", id: role.id, around: inJob },
-          ...role.bullets.map(({ id }): LibraryRow => ({ kind: "bullet", id, around: inRole })),
-        ];
-      }),
-    ];
-  }),
-];
+const headingsOver = (library: LibraryResponseDto, { kind, id }: ItemPlace): readonly LibraryPlace[] | undefined => {
+  const { parent, listsOf } = places[kind] ?? {};
+  const list = listsOf?.(library).find(({ items }) => items.some((item) => item.id === id));
+  if (list === undefined || parent === undefined) {
+    return list && [headingOf({ kind })];
+  }
+  const owner = { kind: parent, id: list.parentId };
+  return [headingOf(owner), ...(headingsOver(library, owner) ?? [])];
+};
 
 /**
- * What a new item of a kind belongs to.
+ * Names the stored item a place is about: the item itself, or for a new item the one it belongs to, when it belongs to
+ * one.
  */
-const parentKinds: Readonly<Partial<Record<LibraryItemKind, LibraryItemKind>>> = { role: "job", bullet: "role" };
-
-/**
- * Finds the stored item a place is about: the item itself, or for a new item the job or the role it belongs to.
- */
-const rowAt = (library: LibraryResponseDto, { spot, kind, id }: LibraryPlace): LibraryRow | undefined => {
-  const rowKind = spot === "add" ? parentKinds[kind] : kind;
-  return rowsOf(library).find((row) => row.kind === rowKind && row.id === id);
+const itemOf = ({ spot, kind, id }: LibraryPlace): ItemPlace | undefined => {
+  const parent = places[kind]?.parent;
+  return spot === "add" ? parent && { kind: parent, id } : { kind, id };
 };
 
 /**
@@ -55,13 +39,15 @@ const rowAt = (library: LibraryResponseDto, { spot, kind, id }: LibraryPlace): L
  * @param place - The place of an item, or of a new item by what it belongs to.
  * @returns Whether it is there.
  */
-export const isIn = (library: LibraryResponseDto, place: LibraryPlace): boolean =>
-  place.id === undefined || rowAt(library, place) !== undefined;
+export const isIn = (library: LibraryResponseDto, place: LibraryPlace): boolean => {
+  const item = itemOf(place);
+  return place.id === undefined || (item !== undefined && headingsOver(library, item) !== undefined);
+};
 
 /**
  * Lists the headings that can take focus after something has left the page: the one of its list, and then the ones
- * around it, the nearest first. The list of the roles of a job has the company as its heading, and the list of the
- * bullets of a role has the title of the role. A new item that belongs to no other one has the heading of its list.
+ * around it, the nearest first. A list under an item has the name of that item as its heading. A new item that belongs
+ * to no other one has the heading of its list.
  *
  * @param before - The library that still holds the item and what is around it.
  * @param part - The item, or a new item by what it belongs to.
@@ -69,11 +55,28 @@ export const isIn = (library: LibraryResponseDto, place: LibraryPlace): boolean 
  */
 export const headingsAround = (before: LibraryResponseDto, part: LibraryPlace): readonly LibraryPlace[] => {
   if (part.spot === "add" && part.id === undefined) {
-    return [headingOf(part.kind)];
+    return [headingOf({ kind: part.kind })];
   }
-  const row = rowAt(before, part);
-  const own = part.spot === "add" && row !== undefined ? [headingOf(row.kind, row.id)] : [];
-  return [...own, ...(row?.around ?? [])];
+  const item = itemOf(part);
+  const over = item && headingsOver(before, item);
+  if (item === undefined || over === undefined) {
+    return [];
+  }
+  return part.spot === "add" ? [headingOf(item), ...over] : over;
+};
+
+/**
+ * Lists the stored items a place stands in, the nearest one first: the item the place is about, or for a new item the
+ * one it belongs to, and then every item around that one. A place of a list of the page stands in none.
+ *
+ * @param library - The library.
+ * @param place - The place.
+ * @returns The items, or none when the library does not hold what the place is about.
+ */
+export const itemsAround = (library: LibraryResponseDto, place: LibraryPlace): readonly ItemPlace[] => {
+  const item = itemOf(place);
+  const over = item && headingsOver(library, item);
+  return item === undefined || over === undefined ? [] : [item, ...over.filter(({ id }) => id !== undefined)];
 };
 
 /**

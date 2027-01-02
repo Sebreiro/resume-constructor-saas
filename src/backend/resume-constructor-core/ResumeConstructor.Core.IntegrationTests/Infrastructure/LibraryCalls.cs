@@ -32,6 +32,20 @@ internal static class LibraryCalls
     /// </summary>
     internal const string Bullets = ApiRoutes.Library + "/bullets";
 
+    /// <summary>
+    /// The address under which one skill is edited and deleted. It is no list: a skill stands under a skill group.
+    /// </summary>
+    internal const string Skills = ApiRoutes.Library + "/skills";
+
+    /// <summary>
+    /// The address under which one custom item is edited and deleted. It is no list: a custom item stands under a
+    /// custom section.
+    /// </summary>
+    internal const string CustomItems = ApiRoutes.Library + "/custom-items";
+
+    /// <summary>The moment every item of <see cref="LibraryFiller"/> was made, as an answer names it.</summary>
+    internal const string MomentOfTheFiller = "2027-01-02T03:04:05+00:00";
+
     /// <summary>Makes an account with a verified address and signs the client in to it.</summary>
     /// <param name="factory">The host under test: the factory itself, or a host derived from it.</param>
     /// <param name="client">A client of the same host, which keeps cookies.</param>
@@ -224,6 +238,22 @@ internal static class LibraryCalls
     internal static string BulletsOf(Guid roleId)
     {
         return $"{AddressOf(list: Roles, id: roleId)}/bullets";
+    }
+
+    /// <summary>Gives the address of the skills of a skill group.</summary>
+    /// <param name="skillGroupId">The id of the skill group.</param>
+    /// <returns>The address.</returns>
+    internal static string SkillsOf(Guid skillGroupId)
+    {
+        return $"{AddressOf(list: ApiRoutes.LibrarySkillGroups, id: skillGroupId)}/skills";
+    }
+
+    /// <summary>Gives the address of the items of a custom section.</summary>
+    /// <param name="customSectionId">The id of the custom section.</param>
+    /// <returns>The address.</returns>
+    internal static string CustomItemsOf(Guid customSectionId)
+    {
+        return $"{AddressOf(list: ApiRoutes.LibraryCustomSections, id: customSectionId)}/items";
     }
 
     /// <summary>Gives the address of one item.</summary>

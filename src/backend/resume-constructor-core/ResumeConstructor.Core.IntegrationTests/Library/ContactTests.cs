@@ -104,7 +104,14 @@ public sealed class ContactTests
         added.IsNoStore.ShouldBeTrue();
         Guid id = added.Body["id"].ShouldNotBeNull().GetValue<Guid>();
         id.Version.ShouldBe(expected: 7);
-        var expected = new JsonObject { ["id"] = id, ["version"] = 1, ["type"] = type, ["value"] = value };
+        var expected = new JsonObject
+        {
+            ["id"] = id,
+            ["version"] = 1,
+            ["createdAt"] = added.Body["createdAt"].ShouldNotBeNull().DeepClone(),
+            ["type"] = type,
+            ["value"] = value,
+        };
         if (label is not null)
         {
             expected["label"] = label;
@@ -272,7 +279,7 @@ public sealed class ContactTests
                 factory: factory,
                 accountId: libraryId,
                 action: ChangeAction.ContactAdded,
-                change: library => seeds.Select(selector: seed => library.AddContact(seed: seed, values: phone))
+                change: library => seeds.Select(selector: seed => library.Add(seed: seed, values: phone))
                         .ToArray()[^1]);
         IReadOnlyList<string> before = await StoredLibraryRows.ReadAsync(factory: factory, accountId: libraryId);
 
@@ -314,8 +321,8 @@ public sealed class ContactTests
     }
 
     /// <summary>
-    /// An edit with the version the user saw replaces every value, answers the next version and keeps the id and the
-    /// place. A label goes when the type has none.
+    /// An edit with the version the user saw replaces every value, answers the next version and keeps the id, the
+    /// moment the contact was made and the place. A label goes when the type has none.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -339,9 +346,17 @@ public sealed class ContactTests
         first.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: first.Text);
         first.IsNoStore.ShouldBeTrue();
         first.ShouldHoldJson(expected: $$"""
-                {"id": "{{id}}", "version": 2, "type": "Website", "value": "https://ada.example.test"}
+                {
+                  "id": "{{id}}", "version": 2, "createdAt": "{{LibraryCalls.MomentOfTheFiller}}",
+                  "type": "Website", "value": "https://ada.example.test"
+                }
                 """);
-        second.ShouldHoldJson(expected: $$"""{"id": "{{id}}", "version": 3, "type": "Phone", "value": "600"}""");
+        second.ShouldHoldJson(expected: $$"""
+                {
+                  "id": "{{id}}", "version": 3, "createdAt": "{{LibraryCalls.MomentOfTheFiller}}",
+                  "type": "Phone", "value": "600"
+                }
+                """);
         JsonArray contacts = ContactsOf(library: library);
         IdsOf(contacts: contacts).ShouldBe(expected: filled.ContactIds);
         contacts[1].ShouldNotBeNull().ToJsonString().ShouldBe(expected: second.Body.ToJsonString());
@@ -397,7 +412,7 @@ public sealed class ContactTests
                 body: LibraryCalls.EditContactBody(version: 1, type: "Email", value: " ada@example.test "));
 
         answer.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: answer.Text);
-        answer.Body["version"]?.GetValue<int>().ShouldBe(expected: 1);
+        answer.Body["version"].ShouldNotBeNull().GetValue<int>().ShouldBe(expected: 1);
         (await ReadRowsAsync(factory: factory, filled: filled)).ShouldBe(expected: before);
     }
 
@@ -601,7 +616,7 @@ public sealed class ContactTests
                 .Values.ShouldNotBeNull();
         LibraryFiller.AddJob(library: library, job: seeds[0], role: seeds[1], company: "Full Ltd");
         return seeds.Skip(count: 2)
-                .Select(selector: seed => library.AddRole(jobId: seeds[0].Id, seed: seed, values: role))
+                .Select(selector: seed => library.Add(parentId: seeds[0].Id, seed: seed, values: role))
                 .ToArray()[^1];
     }
 

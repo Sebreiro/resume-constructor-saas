@@ -5,12 +5,15 @@ import { setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import {
   button,
+  formField,
   gapBetween,
   heading,
   languageRows,
   listChangedText,
+  phoneWidth,
   renderLibraryScreen,
   resizePage,
+  rightmostIn,
   showLanguage,
   testBullet,
   testJob,
@@ -29,8 +32,6 @@ const works = { ...testJob(1, "Example Works", senior, junior), description: "A 
 const card = page.getByRole("group", { name: "Example Works", exact: true });
 
 const form = page.getByRole("form");
-
-const field = (label: string) => form.getByLabelText(label, { exact: true });
 
 test("is a group named by the company with the headings of level 3 and 4", async () => {
   await renderLibraryScreen({ library: withJobs(works) });
@@ -62,12 +63,12 @@ test("edits the company in place while the roles stay, and sends every value", a
   await button("Edit Example Works").click();
 
   await expect.element(page.getByRole("form", { name: "Edit job", exact: true })).toBeVisible();
-  await expect.element(field("Company")).toHaveFocus();
-  await expect.element(field("Role title")).not.toBeInTheDocument();
+  await expect.element(formField("Company")).toHaveFocus();
+  await expect.element(formField("Role title")).not.toBeInTheDocument();
   expect(rolesNow()).toEqual(["Senior engineer", "Engineer"]);
   await expect.element(card).toBeVisible();
-  await field("Company").fill("Sample Labs");
-  await field("One-line description (optional)").fill("");
+  await formField("Company").fill("Sample Labs");
+  await formField("One-line description (optional)").fill("");
   await button("Save").click();
 
   await expect.element(button("Edit Sample Labs")).toHaveFocus();
@@ -88,7 +89,7 @@ test.for([
 
   await button(row.edit).click();
   await expect.element(button(row.add)).toBeVisible();
-  await field(row.field).fill("Sample Labs");
+  await formField(row.field).fill("Sample Labs");
 
   await expect.element(button(row.add)).toBeVisible();
 });
@@ -219,26 +220,25 @@ test("the alert of a moved role stands under the company when the role is gone",
 test("puts the text of a move of a role that is gone under the open form of its job", async () => {
   await moveRoleThatGoes(async () => {
     await button("Edit Example Works").click();
-    await expect.element(field("Company")).toHaveFocus();
+    await expect.element(formField("Company")).toHaveFocus();
   });
 
   expect(gapBetween(form, card.getByRole("alert"))).toBe(16);
-  await expect.element(field("Company")).toHaveFocus();
+  await expect.element(formField("Company")).toHaveFocus();
 });
 
 test.for(languageRows)(
   "a company of 200 characters with no space wraps in the card at 320 pixels: $language",
   async (row) => {
-    await resizePage(320);
+    await resizePage(phoneWidth);
     const long = "W".repeat(200);
     const job = { ...testJob(1, long, testRole(1, long, { location: long })), description: "D".repeat(300) };
     await renderLibraryScreen({ library: withJobs(job) });
     await showLanguage(row);
 
     const box = page.getByRole("group", { name: long, exact: true }).first().element();
-    const right = Math.max(...[...box.querySelectorAll("*")].map((part) => part.getBoundingClientRect().right));
 
-    expect(right).toBeLessThanOrEqual(box.getBoundingClientRect().right - 16);
-    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+    expect(rightmostIn(box)).toBeLessThanOrEqual(box.getBoundingClientRect().right - 16);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
   },
 );

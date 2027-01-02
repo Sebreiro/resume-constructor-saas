@@ -10,7 +10,7 @@ const [first, second] = [testBullet(1, "Led a team"), testBullet(2, "Cut the cos
 const address = "https://example.test/work";
 
 const goneText =
-  "The job or the role this belongs to is no longer in your library, so your text cannot be saved. " +
+  "This belongs to something that is no longer in your library, so your text cannot be saved. " +
   "Copy what you still need, then press Cancel.";
 
 const addButton = button("Add a bullet Senior engineer");
@@ -236,6 +236,35 @@ test.for([
   expect(area.element().textContent).toBe(`${text}.!`);
 });
 
+/**
+ * Waits for the area to get focus, and reads the cursor at the end of that same step, before a timer of the editor or a
+ * new picture of the page can come.
+ *
+ * @returns How many characters stand before the cursor, and whether the cursor is in the window.
+ */
+const cursorAtFocus = () =>
+  new Promise<readonly [number | undefined, boolean]>((resolve) => {
+    const read = ({ target }: FocusEvent): void => {
+      if (target === area.query()) {
+        document.removeEventListener("focusin", read);
+        queueMicrotask(() => {
+          resolve([document.getSelection()?.anchorOffset, isCursorInSight()]);
+        });
+      }
+    };
+    document.addEventListener("focusin", read);
+  });
+
+test("a long bullet has its cursor at the end and in the window from the first moment", async () => {
+  await makeTallPage(300);
+  await renderBullets(testBullet(1, "a ".repeat(999).concat("b.")), second);
+  const cursor = cursorAtFocus();
+
+  await button("Edit Bullet 1").click();
+
+  expect(await cursor).toEqual([2000, true]);
+});
+
 test("the form of a new bullet opens with its buttons in the window from an add button at the lower edge", async () => {
   await makeTallPage(667);
   await renderBullets(first);
@@ -263,7 +292,7 @@ test.for([
     fault: "too mixed",
     stored: { ...first, runs: mixedRuns },
     typed: undefined,
-    text: "This bullet has too many bold parts and links. Use fewer of them.",
+    text: "This text has too many bold parts and links. Use fewer of them.",
   },
 ])("shows the empty, the too long and the too mixed bullet on the field: $fault", async ({ stored, typed, text }) => {
   await renderBullets(stored);
@@ -288,7 +317,7 @@ test.for([
 
 test.for([
   { field: "runs", code: "Invalid", limit: undefined, text: /^This text holds a character/u },
-  { field: "runs", code: "TooLong", limit: 4000, text: /^This bullet has too many bold parts/u },
+  { field: "runs", code: "TooLong", limit: 4000, text: /^This text has too many bold parts/u },
   { field: "runs.link", code: "TooLong", limit: 1000, text: /^This can have 1,000 characters/u },
   { field: "runs.link", code: "Invalid", limit: undefined, text: /^Enter a web address or an e-mail link/u },
 ] as const)("shows a server error of $field with $code $limit on the field", async ({ field, code, limit, text }) => {

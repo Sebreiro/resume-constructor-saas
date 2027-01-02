@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.Extensions.DependencyInjection;
 using ResumeConstructor.Core.Domain.Library;
 using ResumeConstructor.Core.Domain.Text;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
@@ -163,6 +164,66 @@ public sealed class LibraryUseCaseTests
         InMemoryLibraryStore.ShouldEnd(answer: answer, outcome: "AccountGone");
     }
 
+    /// <summary>
+    /// A contact, a job, a role and a bullet are answered with the moment they were made. An edit on a later day keeps
+    /// it, in its answer and in the read of the library. The other kinds have this proof with their use cases.
+    /// </summary>
+    /// <returns>A task that completes when the proof is done.</returns>
+    [Fact]
+    public async Task EditItem_OfTheFirstKindsOnALaterDay_KeepsTheMomentItWasMade()
+    {
+        var clock = new TestClock(now: InMemoryLibraryStore.Now);
+        var store = new InMemoryLibraryStore(accountIds: [_accountId]);
+        await using ResumeApiFactory host = store.CreateHost(
+                testServices: services => services.AddSingleton<TimeProvider>(implementationInstance: clock));
+        object contact = InMemoryLibraryStore.Dto(name: "ContactValuesDto", values: ["Phone", "+00 1", null]);
+        object otherContact = InMemoryLibraryStore.Dto(name: "ContactValuesDto", values: ["Phone", "+00 2", null]);
+
+        Guid contactId = IdOf(item: await DoneAsync(
+                host: host,
+                useCase: "IContactService.AddAsync",
+                arguments: [_accountId, contact]));
+        clock.Advance(by: TimeSpan.FromHours(hours: 1));
+        JsonElement job = InMemoryLibraryStore.DoneItemOf(answer: await AddJobAsync(host: host));
+        Guid roleId = IdOf(item: job.GetProperty(propertyName: "Roles")[0]);
+        clock.Advance(by: TimeSpan.FromHours(hours: 1));
+        Guid bulletId = IdOf(item: await DoneAsync(
+                host: host,
+                useCase: "IBulletService.AddAsync",
+                arguments: [roleId, RunOf(text: "Led")]));
+        clock.Advance(by: TimeSpan.FromDays(days: 1));
+        (string Port, Guid Id, object Values)[] edits =
+        [
+            ("IContactService", contactId, otherContact),
+            ("IJobService", IdOf(item: job), JobOf(company: "Other Ltd")),
+            ("IRoleService", roleId, RoleOf(title: "Lead", start: "2020")),
+            ("IBulletService", bulletId, RunOf(text: "Built")),
+        ];
+        double[] edited = new double[edits.Length];
+        for (int index = 0; index < edits.Length; index++)
+        {
+            (string port, Guid id, object values) = edits[index];
+            edited[index] = HoursOf(item: await DoneAsync(
+                    host: host,
+                    useCase: $"{port}.EditAsync",
+                    arguments: [id, 1, values]));
+        }
+
+        double[] hours = [0, 1, 1, 2];
+        edited.ShouldBe(expected: hours);
+        JsonElement library = await ReadAsync(host: host);
+        JsonElement readJob = library.GetProperty(propertyName: "Jobs")[0];
+        JsonElement readRole = readJob.GetProperty(propertyName: "Roles")[0];
+        JsonElement[] read =
+        [
+            library.GetProperty(propertyName: "Contacts")[0],
+            readJob,
+            readRole,
+            readRole.GetProperty(propertyName: "Bullets")[0],
+        ];
+        read.Select(selector: HoursOf).ShouldBe(expected: hours);
+    }
+
     /// <summary>The library is read with its profile, and with every list in its order under its parent.</summary>
     /// <returns>A task that completes when the proof is done.</returns>
     [Fact]
@@ -196,7 +257,10 @@ public sealed class LibraryUseCaseTests
         JsonElement bullets = roles[1].GetProperty(propertyName: "Bullets");
         RunsOf(bullet: bullets[0]).ShouldBe(expected: ["Led  False ", "it True https://example.test"]);
         RunsOf(bullet: bullets[1]).ShouldBe(expected: ["Built it False "]);
+        ShouldListTheSectionsTurned(library: library);
     }
+
+    private const int ItemsOfTheFirstKinds = 13;
 
     private static readonly Guid _accountId = new(g: "0197a000-0000-7000-8000-000000000001");
     private static readonly Guid _otherAccountId = new(g: "0197a000-0000-7000-8000-000000000002");
@@ -204,8 +268,8 @@ public sealed class LibraryUseCaseTests
     /// <summary>The seeds of the items of <see cref="FillLibrary"/>, made once, as the port asks for.</summary>
     private static readonly ItemSeed[] _seeds =
     [
-        .. Enumerable.Range(start: 0, count: 13).Select(selector: _ =>
-                new ItemSeed(
+        .. Enumerable.Range(start: 0, count: ItemsOfTheFirstKinds + LibraryFiller.ItemsOfTheSections)
+                .Select(selector: _ => new ItemSeed(
                         id: Guid.CreateVersion7(timestamp: InMemoryLibraryStore.Now),
                         createdAt: InMemoryLibraryStore.Now)),
     ];
@@ -223,12 +287,12 @@ public sealed class LibraryUseCaseTests
         AddContact(library: library, seed: _seeds[5], type: ContactType.Website, value: "https://example.test");
         AddJob(library: library, job: _seeds[6], company: "First Ltd", role: _seeds[7]);
         AddJob(library: library, job: _seeds[8], company: "Second Ltd", role: _seeds[9]);
-        library.AddRole(jobId: _seeds[6].Id, seed: _seeds[10], values: RoleNamed(title: "Lead"));
-        library.AddBullet(roleId: _seeds[7].Id, seed: _seeds[11], text: TextOf(new TextRun(
+        library.Add(parentId: _seeds[6].Id, seed: _seeds[10], values: RoleNamed(title: "Lead"));
+        library.Add(parentId: _seeds[7].Id, seed: _seeds[11], values: BulletOf(new TextRun(
                 text: "Built it",
                 isBold: false,
                 link: null)));
-        library.AddBullet(roleId: _seeds[7].Id, seed: _seeds[12], text: TextOf(
+        library.Add(parentId: _seeds[7].Id, seed: _seeds[12], values: BulletOf(
                 new TextRun(text: "Led ", isBold: false, link: null),
                 new TextRun(text: "it", isBold: true, link: "https://example.test")));
         library.Order<Contact>(
@@ -236,13 +300,67 @@ public sealed class LibraryUseCaseTests
                 ids: [.. _seeds[5..6].Concat(second: _seeds[..5]).Select(selector: seed => seed.Id)]);
         library.Order<Job>(parentId: null, ids: [_seeds[8].Id, _seeds[6].Id]);
         library.Order<Role>(parentId: _seeds[6].Id, ids: [_seeds[10].Id, _seeds[7].Id]);
+        LibraryFiller.AddSections(library: library, seeds: _seeds[ItemsOfTheFirstKinds..]);
+        TurnSections(library: library);
         return library.Order<Bullet>(parentId: _seeds[7].Id, ids: [_seeds[12].Id, _seeds[11].Id]);
+    }
+
+    /// <summary>Puts each list of two that the filler added into the other order.</summary>
+    private static void TurnSections(UserLibrary library)
+    {
+        Guid groupId = library.ListOf<SkillGroup>(parentId: null)[0].Id;
+        Guid sectionId = library.ListOf<CustomSection>(parentId: null)[0].Id;
+        Turn<Summary>(library: library, parentId: null);
+        Turn<Education>(library: library, parentId: null);
+        Turn<SkillGroup>(library: library, parentId: null);
+        Turn<Skill>(library: library, parentId: groupId);
+        Turn<SpokenLanguage>(library: library, parentId: null);
+        Turn<Project>(library: library, parentId: null);
+        Turn<Certification>(library: library, parentId: null);
+        Turn<CustomSection>(library: library, parentId: null);
+        Turn<CustomItem>(library: library, parentId: sectionId);
+    }
+
+    private static void Turn<TItem>(UserLibrary library, Guid? parentId)
+            where TItem : LibraryItem
+    {
+        Guid[] ids = [.. library.ListOf<TItem>(parentId: parentId).Select(selector: item => item.Id)];
+        ids.Length.ShouldBe(expected: 2);
+        library.Order<TItem>(parentId: parentId, ids: [ids[1], ids[0]])
+                .HasChanged.ShouldBeTrue();
+    }
+
+    private static void ShouldListTheSectionsTurned(JsonElement library)
+    {
+        (string List, string Name, string?[] Expected)[] lists =
+        [
+            ("Summaries", "Label", [null, "For a workshop"]),
+            ("Education", "Qualification", ["Course in glazing", "Diploma in Joinery"]),
+            ("SkillGroups", "Name", ["Measuring", "Hand tools"]),
+            ("SpokenLanguages", "Name", ["Esperanto", "Castilian"]),
+            ("Projects", "Name", ["Reading lamp", "Garden shed"]),
+            ("Certifications", "Name", ["Basic first aid", "Safe lifting"]),
+            ("CustomSections", "Title", ["Exhibitions", "Volunteer work"]),
+        ];
+        foreach ((string list, string name, string?[] expected) in lists)
+        {
+            TextsOf(list: library.GetProperty(propertyName: list), name: name).ShouldBe(expected: expected);
+        }
+
+        JsonElement groups = library.GetProperty(propertyName: "SkillGroups");
+        groups[0].GetProperty(propertyName: "Skills").GetArrayLength().ShouldBe(expected: 0);
+        TextsOf(list: groups[1].GetProperty(propertyName: "Skills"), name: "Name")
+                .ShouldBe(expected: ["Block plane", "Japanese saw"]);
+        JsonElement sections = library.GetProperty(propertyName: "CustomSections");
+        sections[0].GetProperty(propertyName: "Items").GetArrayLength().ShouldBe(expected: 0);
+        TextsOf(list: sections[1].GetProperty(propertyName: "Items"), name: "Title")
+                .ShouldBe(expected: ["Toy collection", "Repair evening host"]);
     }
 
     private static void AddContact(UserLibrary library, ItemSeed seed, ContactType type, string value)
     {
         string? label = type is ContactType.Other ? "Blog" : null;
-        library.AddContact(
+        library.Add(
                 seed: seed,
                 values: ContactValues.Check(type: type, value: value, label: label).Values.ShouldNotBeNull());
     }
@@ -261,9 +379,9 @@ public sealed class LibraryUseCaseTests
         return RoleValues.Check(title: title, start: "2020", end: null, location: null).Values.ShouldNotBeNull();
     }
 
-    private static FormattedText TextOf(params TextRun[] runs)
+    private static BulletValues BulletOf(params TextRun[] runs)
     {
-        return BulletRules.Check(runs: runs).Values.ShouldNotBeNull();
+        return BulletValues.Check(runs: runs).Values.ShouldNotBeNull();
     }
 
     private static object JobOf(string? company)
@@ -304,6 +422,37 @@ public sealed class LibraryUseCaseTests
                 host: host,
                 useCase: "ILibraryService.ReadAsync",
                 arguments: [_accountId]));
+    }
+
+    /// <summary>Calls a use case that answers an item.</summary>
+    private static async Task<JsonElement> DoneAsync(
+            ResumeApiFactory host,
+            string useCase,
+            params object?[] arguments)
+    {
+        return InMemoryLibraryStore.DoneItemOf(answer: await InMemoryLibraryStore.AskAsync(
+                host: host,
+                useCase: useCase,
+                arguments: [_accountId, .. arguments]));
+    }
+
+    private static object RunOf(string text)
+    {
+        return InMemoryLibraryStore.Runs(runs: InMemoryLibraryStore.Dto(
+                name: "TextRunDto",
+                values: [text, false, null]));
+    }
+
+    private static Guid IdOf(JsonElement item)
+    {
+        return item.GetProperty(propertyName: "Id").GetGuid();
+    }
+
+    /// <summary>Gives how many hours after the start of the test an item was made.</summary>
+    private static double HoursOf(JsonElement item)
+    {
+        DateTimeOffset createdAt = item.GetProperty(propertyName: "CreatedAt").GetDateTimeOffset();
+        return (createdAt - InMemoryLibraryStore.Now).TotalHours;
     }
 
     private static string? Text(JsonElement element, string name)

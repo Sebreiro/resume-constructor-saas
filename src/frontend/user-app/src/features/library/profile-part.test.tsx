@@ -12,7 +12,7 @@ import {
   sessionQueryOptions,
 } from "@/api";
 import type { LibraryCallAnswer, LibraryMock } from "@/api";
-import { expectRunningRequest, renderScreen, waitForArrival } from "@/shared/testing";
+import { expectRunningRequest, pressByKey, renderScreen, waitForArrival } from "@/shared/testing";
 import { itemFormCases } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 
@@ -261,7 +261,7 @@ test.for([
   async ({ answer, traceId }) => {
     const { announced } = await renderTyped(answer);
 
-    await save.click();
+    await pressByKey(save);
 
     await expect.element(form.getByRole("alert")).toHaveTextContent(failedText);
     await expect.element(form.getByText(`Trace ID: ${traceId}`, { exact: true })).toBeVisible();
@@ -287,7 +287,7 @@ test.for([
   async ({ answer, text }) => {
     await renderTyped(answer);
 
-    await save.click();
+    await pressByKey(save);
 
     await expect.element(form.getByRole("alert")).toHaveTextContent(text);
     await expect.element(form.getByText(/Trace ID/u)).not.toBeInTheDocument();
@@ -439,15 +439,17 @@ test("wraps a name without a space inside the card, and every text takes its own
 test("puts the actions beside the text on a wide page and under it on a narrow one", async () => {
   onTestFinished(() => page.viewport(414, 896));
   const gapOf = () => {
-    const list = profile.element().querySelector("dl")?.getBoundingClientRect();
+    const list = profile.element().querySelector("dl");
+    const label = list?.querySelector("dt")?.getBoundingClientRect() ?? new DOMRect();
     const button = editButton.element().getBoundingClientRect();
-    return { top: button.top - (list?.top ?? 0), under: button.top - (list?.bottom ?? 0) };
+    const beside = (button.top + button.bottom - label.top - label.bottom) / 2;
+    return { beside, under: button.top - (list?.getBoundingClientRect().bottom ?? 0) };
   };
   await page.viewport(960, 640);
   await renderLibrary({ library: mockFilledLibrary });
   await expect.element(editButton).toBeVisible();
 
-  expect(Math.round(gapOf().top)).toBe(0);
+  expect(Math.abs(gapOf().beside)).toBeLessThan(1);
   await page.viewport(959, 640);
 
   await expect.poll(() => Math.round(gapOf().under)).toBe(8);

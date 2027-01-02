@@ -2,27 +2,28 @@
 
 ## Responsibility
 
-The data access layer: the EF Core context, the mapping, the migrations and the classes that implement the ports
-of `DAL.Abstractions`. `DalRegistration.AddDal` reads the setting `Database:Path` once and registers the factory
-of the context on that database file, the start-up step `DatabaseMigrator`, the implementations of the ports, the
-health check of the database, the accounts and the key ring. The accounts are the user manager of ASP.NET Core
-Identity with its EF Core stores and the token providers of the two links. The key ring is ASP.NET Core Data
-Protection with its keys in the database. `DatabaseStatusReader` implements the port `IDatabaseStatusReader`: it
-tells whether the file opens and every committed migration is applied in it. Five classes implement the five
-account ports on Identity's user manager: `AccountStore` implements `IAccountStore`, `AccountSignInStore`
-implements the sign-in port `IAccountSignInStore`, `AccountLinkStore` implements the link port
-`IAccountLinkStore`, `AccountLoginStore` implements the login port `IAccountLoginStore`, and
-`AccountRestartStore` implements the restart port `IAccountRestartStore`. `OutboxStore` implements the port of the
-e-mail queue, `IOutboxStore`. `LibraryStore` implements the port `ILibraryStore`, which reads and changes the library
-of one account. The model is the eleven tables that [Tables](#tables) lists. Five of them hold user data, and
-`OwnedContexts` opens a context on them for one account.
+The data access layer: the EF Core context, the mapping, the migrations and the classes that implement the ports of
+`DAL.Abstractions`. `DalRegistration.AddDal` reads the setting `Database:Path` once and registers the factory of the
+context on that database file, the start-up step `DatabaseMigrator`, the implementations of the ports, the health
+check of the database, the accounts and the key ring. The accounts are the user manager of ASP.NET Core Identity with
+its EF Core stores and the token providers of the two links. The key ring is ASP.NET Core Data Protection with its
+keys in the database. `DatabaseStatusReader` implements the port `IDatabaseStatusReader`: it tells whether the file
+opens, every committed migration is applied in it, and it holds no migration that this build does not know. Such a
+migration comes from a newer build, whose rows this one may not be able to read. Five classes implement the five
+account ports on Identity's user manager: `AccountStore` implements `IAccountStore`, `AccountSignInStore` implements
+the sign-in port `IAccountSignInStore`, `AccountLinkStore` implements the link port `IAccountLinkStore`,
+`AccountLoginStore` implements the login port `IAccountLoginStore`, and `AccountRestartStore` implements the restart
+port `IAccountRestartStore`. `OutboxStore` implements the port of the e-mail queue, `IOutboxStore`. `LibraryStore`
+implements the port `ILibraryStore`, which reads and changes the library of one account. The model is the eleven
+tables that [Tables](#tables) lists. Five of them hold user data, and `OwnedContexts` opens a context on them for one
+account.
 
 | Folder | What it holds |
 |--------|---------------|
-| `Persistence/` | The context `ResumeDbContext`, the owner of user data with the opener `OwnedContexts`, the filter `OwnerFilter` and the check on save `OwnerCheck`, the time convention `UtcTicksConverter`, the converters of a formatted text and of a date, `FormattedTextConverter` and `PartialDateConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
+| `Persistence/` | The context `ResumeDbContext`, the owner of user data with the opener `OwnedContexts`, the filter `OwnerFilter` and the check on save `OwnerCheck`, the time convention `UtcTicksConverter`, the converters of a formatted text and of a date, `FormattedTextConverter` and `PartialDateConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the check `UnknownMigration`, which finds a migration of a later build, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
 | `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the mapping `AccountLoginMapping` of Identity's login row, which is a type of Identity and no entity of the product; the implementations of the five account ports, `AccountStore`, `AccountSignInStore`, `AccountLinkStore`, `AccountLoginStore` and `AccountRestartStore`; the step `AccountMailQueue`, which queues an e-mail of an account; the form of a token in a link `LinkToken`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
-| `Library/` | The store `LibraryStore`, and the mapping of the library: `ProfileMapping`, `LibraryItemMapping` for what every item has, `LibraryKindMapping` for what each kind adds, and the row `LibraryCounter` with its mapping. The profile and the items are entities of the domain |
-| `ChangeLog/` | The change log of user data: the change `ChangeSet` and its entries `ChangeEntry`, each with its mapping, and the two enums `ChangeScope` and `ChangedItemKind`. `ChangeCapture` makes these rows inside a save, from the action in a `ChangeStamp`. `StateWriters` writes the states, with one `IStateWriter` for the profile and for each kind of item |
+| `Library/` | The store `LibraryStore`, and the mapping of the library: `ProfileMapping`, `LibraryItemMapping` for what every item has, `LibraryKindMapping`, `FlatKindMapping` and `GroupedKindMapping` for what each kind adds, and the row `LibraryCounter` with its mapping. The profile and the items are entities of the domain |
+| `ChangeLog/` | The change log of user data: the change `ChangeSet` and its entries `ChangeEntry`, each with its mapping, and the two enums `ChangeScope` and `ChangedItemKind`. `ChangeCapture` makes these rows inside a save, from the action in a `ChangeStamp`. `StateWriters` writes the states, with one `IStateWriter` for the profile and for each kind of item, and `StateText` writes a formatted text into a state |
 | `Outbox/` | The store of the e-mail queue `OutboxStore`, its row `OutboxMessage`, the mapping `OutboxMessageMapping` and the state `OutboxState` |
 | `Migrations/` | The migration files that EF Core scaffolds, and nothing else |
 
@@ -31,7 +32,9 @@ of one account. The model is the eleven tables that [Tables](#tables) lists. Fiv
 The migration `Accounts` makes the table `account`. The migration `AccountMailAndKeys` makes the tables
 `account_consent`, `account_mail_stamp`, `outbox_message` and `data_protection_key`. The migration
 `AccountLogins` makes the table `account_login`. The migration `Library` makes the tables `library`, `profile`,
-`library_item`, `change_set` and `change_entry`. Each table is named by its mapping class.
+`library_item`, `change_set` and `change_entry`, and the migration `LibrarySections` adds the columns of nine more
+kinds to `library_item`. Its `Down` deletes the items of those kinds before it drops their columns, because no build
+could read them afterwards; the change log stays. Each table is named by its mapping class.
 
 | Table | Mapping class | What it stores |
 |-------|---------------|----------------|
@@ -43,7 +46,7 @@ The migration `Accounts` makes the table `account`. The migration `AccountMailAn
 | `data_protection_key` | `DataProtectionKeyMapping` | The key ring of ASP.NET Core Data Protection: one row per key, as the XML text that Data Protection writes |
 | `library` | `LibraryCounterMapping` | One row per account with the revision of its library. A save that raises the revision is refused when another one raised it since it was read |
 | `profile` | `ProfileMapping` | One row per account with the name and the texts a person gives about themselves |
-| `library_item` | `LibraryItemMapping`, `LibraryKindMapping` | The contacts, jobs, roles and bullets of an account, one row each, with the kind in a column. A deleted item keeps its row with the moment it was deleted |
+| `library_item` | `LibraryItemMapping`, `LibraryKindMapping`, `FlatKindMapping`, `GroupedKindMapping` | The items of an account, one row each, with the kind in a column: contacts; jobs with their roles and bullets; summaries, education entries, spoken languages, projects and certifications; skill groups with their skills, and custom sections with their items. Each field of a kind has a column of its own, which is empty in the rows of the other kinds and for a field without a value. A deleted item keeps its row with the moment it was deleted |
 | `change_set` | `ChangeSetMapping` | One row per change that a user made, numbered within what it changed |
 | `change_entry` | `ChangeEntryMapping` | One row per item that a change touched, with the item before and after |
 
@@ -220,16 +223,18 @@ hosted services and of health checks.
   [host's docs](../../ResumeConstructor.Core.CompositionRoot/docs/README.md) state. `DatabaseStartupTests` and
   `HostProcessTests` in the integration tests enforce this.
 - The migrations are applied at every start of the host, in every environment, before the first request. A start
-  that cannot migrate fails. When the file cannot be made or opened, one error line names its full path first.
-- The layer's log messages are source-generated in `DalLog`, each with a fixed event id. The error line of a
-  database file that cannot be made or opened has the event id `2000`. The path goes to the log only; no HTTP
-  answer holds it. The line of a beaten try to save a library has the event id `2001` and the level Information. It
-  holds the number of the try and no account, no item and no exception. When the database is asked whether it is
-  ready and is not, one error line says why: `2002` for a database that fails, with the error of the engine, `2003`
-  for one that cannot be opened, also when its file is missing, and `2004` for one that lacks a migration. The line
-  of a try to change an account that was not stored has the event id `2005` and the level Information. It holds the
-  number of the try and the kind of the error, which is a code of Identity, the result code of the engine or the type
-  of the error, and no account, no address and no exception.
+  that cannot migrate fails. When the file cannot be made or opened, one error line names its full path first. A
+  database that holds a migration this build does not know was changed by a later build. The start applies nothing to
+  it, writes the error line `2006` and lets the host come up, so it can answer that it is not ready.
+- The layer's log messages are source-generated in `DalLog`, each with a fixed event id. The error line of a database
+  file that cannot be made or opened has the event id `2000`. The path goes to the log only; no HTTP answer holds it.
+  The line of a beaten try to save a library has the event id `2001` and the level Information. It holds the number of
+  the try and no account, no item and no exception. When the database is asked whether it is ready and is not, one error
+  line says why: `2002` for a database that fails, with the error of the engine, `2003` for one that cannot be opened,
+  also when its file is missing, `2004` for one that lacks a migration, and `2006` for one that holds a migration this
+  build does not know, with the name of that migration. The line of a try to change an account that was not stored has
+  the event id `2005` and the level Information. It holds the number of the try and the kind of the error, which is a
+  code of Identity, the result code of the engine or the type of the error, and no account, no address and no exception.
 - A class that reads or writes data takes the factory of the context and makes a short-lived context for each
   call.
 - The database has a health check, `DatabaseHealthCheck`, which `AddDal` registers by hand under the name

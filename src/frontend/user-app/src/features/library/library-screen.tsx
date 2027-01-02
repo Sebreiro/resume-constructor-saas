@@ -1,6 +1,6 @@
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
+import type { ComponentType } from "react";
 import { dropUserData, libraryQueryOptions, markSessionStale, sessionQueryOptions } from "@/api";
 import type { LibraryResponseDto } from "@/api";
 import { loadFormattedTextEditor } from "@/shared/formatted-text";
@@ -9,41 +9,29 @@ import { useTranslation } from "@/shared/i18n";
 import { PageTitle, focusPageTitle } from "@/shared/ui";
 import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
 import type { Announcement } from "./announcement-region";
+import { CertificationsSection } from "./certifications-section";
 import { ContactsPart } from "./contacts-part";
-import { ItemHeading } from "./item-heading";
+import { EducationSection } from "./education-section";
+import { LanguagesSection } from "./languages-section";
 import { LibraryLoad } from "./library-load";
 import type { LibraryLoadProps } from "./library-load";
+import { LibraryPart } from "./library-part";
 import styles from "./library-screen.module.css";
+import { librarySections } from "./library-sections";
+import type { LibrarySection } from "./library-sections";
+import { OwnSectionsSection } from "./own-sections-section";
 import { ProfilePart } from "./profile-part";
+import { ProjectsSection } from "./projects-section";
 import { OpenForm } from "./open-form";
-import type { LibraryPage } from "./library-page";
+import type { PagePartProps } from "./library-page";
+import { SectionLinks } from "./section-links";
+import { SkillsSection } from "./skills-section";
+import { SummariesSection } from "./summaries-section";
 import { useLeavingGuard } from "./use-leaving-guard";
-import type { LibraryItemKind } from "./use-library-focus";
+import { isFocusWith } from "./use-library-focus";
 import { useLibraryPage } from "./use-library-page";
+import { useSectionAddress } from "./use-section-address";
 import { WorkPart } from "./work-part";
-
-/**
- * The props of {@link LibraryPart}.
- */
-interface LibraryPartProps {
-  /** The library page. */
-  readonly page: LibraryPage;
-
-  /** The level of the heading: 2 for a part of the page, 3 for a part inside another one. */
-  readonly level: 2 | 3;
-
-  /** What the part holds: its heading is the place of that kind, and a name can be joined from it. */
-  readonly kind: LibraryItemKind;
-
-  /** The text of the heading, which names the part. */
-  readonly heading: string;
-
-  /** The text that stands under the heading while the part has nothing to show; nothing when the part has something. */
-  readonly empty: string | undefined;
-
-  /** What stands under the heading and the text. */
-  readonly children?: ReactNode;
-}
 
 /**
  * The props of {@link LibraryParts}.
@@ -60,34 +48,54 @@ interface LibraryPartsProps {
 }
 
 /**
- * One part of the library page: a section named by its heading, with the text of an empty part 16 px under it.
- *
- * @param props - The page, the level, the kind and the text of the heading, the text of an empty part, and what the
- * part holds.
- * @returns The section.
+ * The profile with the contacts inside it.
  */
-const LibraryPart = ({ page, level, kind, heading, empty, children }: LibraryPartProps) => (
-  <section className={styles["part"]} aria-labelledby={page.focus.idOf({ spot: "heading", kind })}>
-    <ItemHeading page={page} level={level} item={{ kind }} text={heading} />
-    {empty === undefined ? null : <p className={styles["empty"]}>{empty}</p>}
-    {children}
-  </section>
-);
+const ProfileSection = ({ page }: PagePartProps) => {
+  const { t } = useTranslation("library");
+
+  return (
+    <>
+      <ProfilePart page={page} />
+      <LibraryPart
+        page={page}
+        kind="contact"
+        heading={t("contacts.heading")}
+        empty={page.library.contacts.length > 0 ? undefined : t("contacts.empty")}
+      >
+        <ContactsPart page={page} />
+      </LibraryPart>
+    </>
+  );
+};
 
 /**
- * The parts of a library that was loaded: the profile with the contacts inside it, and the work experience. Each part
- * with nothing in it says so under its heading. What is open on the page is kept here, so it leaves with the library,
- * and the announcement region is emptied then.
+ * What stands in each section of the page under its heading and the text of an empty section. Everything else of a
+ * section, and its place on the page, is in {@link librarySections}.
+ */
+const sectionContents: Readonly<Record<LibrarySection["id"], ComponentType<PagePartProps>>> = {
+  profile: ProfileSection,
+  summaries: SummariesSection,
+  experience: WorkPart,
+  education: EducationSection,
+  skills: SkillsSection,
+  languages: LanguagesSection,
+  projects: ProjectsSection,
+  certifications: CertificationsSection,
+  "own-sections": OwnSectionsSection,
+};
+
+/**
+ * The sections of a library that was loaded, with the links to them above. Each part with nothing in it says so under
+ * its heading. What is open on the page is kept here, so it leaves with the library, and the announcement region is
+ * emptied then.
  *
  * @param props - The library and the functions that take what a change of it ended with.
- * @returns The two parts.
+ * @returns The links and the sections.
  */
 const LibraryParts = ({ library, announce, onSavedNotRead }: LibraryPartsProps) => {
   const { t } = useTranslation("library");
   const page = useLibraryPage(library, { announce, onSavedNotRead });
-  const { library: shown } = page;
   useLeavingGuard(page.openPart);
-  const hasProfile = shown.profile !== undefined && shown.profile !== null;
 
   useEffect(
     () => () => {
@@ -98,33 +106,22 @@ const LibraryParts = ({ library, announce, onSavedNotRead }: LibraryPartsProps) 
 
   return (
     <>
-      <LibraryPart
-        page={page}
-        level={2}
-        kind="profile"
-        heading={t("profile.heading")}
-        empty={hasProfile ? undefined : t("profile.empty")}
-      >
-        <ProfilePart page={page} />
-        <LibraryPart
-          page={page}
-          level={3}
-          kind="contact"
-          heading={t("contacts.heading")}
-          empty={shown.contacts.length > 0 ? undefined : t("contacts.empty")}
-        >
-          <ContactsPart page={page} />
-        </LibraryPart>
-      </LibraryPart>
-      <LibraryPart
-        page={page}
-        level={2}
-        kind="job"
-        heading={t("work.heading")}
-        empty={shown.jobs.length > 0 ? undefined : t("work.empty")}
-      >
-        <WorkPart page={page} />
-      </LibraryPart>
+      <SectionLinks />
+      {librarySections.map(({ id, kind, headingKey, emptyKey, hasItems }) => {
+        const Content = sectionContents[id];
+        return (
+          <LibraryPart
+            key={id}
+            page={page}
+            id={id}
+            kind={kind}
+            heading={t(headingKey)}
+            empty={hasItems(page.library) ? undefined : t(emptyKey)}
+          >
+            <Content page={page} />
+          </LibraryPart>
+        );
+      })}
       <OpenForm page={page} />
     </>
   );
@@ -208,7 +205,9 @@ const useOwnLibrary = () => {
  * "Try again" asks only what failed. When everything is there after it, keyboard focus goes to the title of the page,
  * because the button has left; a first load moves no focus. A read that failed after a stored change says so until a
  * library was read, however often that is tried again. Focus also goes to the title when a library leaves the
- * page, because an open form or a button that had it is gone.
+ * page, because an open form or a button that had it is gone. An address with a section has a place of its own for the
+ * first library of a visit: see {@link useSectionAddress}. Focus that the user put into something else, such as the
+ * header, is left there.
  *
  * @returns The library and what the load block gets.
  */
@@ -219,6 +218,7 @@ const useLibraryLoad = (): LibraryLoadState => {
   const [savedAfter, setSavedAfter] = useState<number>();
   const waitsForTitleRef = useRef(false);
   const wasShownRef = useRef(false);
+  const openAtSection = useSectionAddress();
 
   const requests = isSignedIn ? [library, editor] : [session];
   const isAsking = requests.some(({ fetchStatus }) => fetchStatus !== "idle");
@@ -228,12 +228,14 @@ const useLibraryLoad = (): LibraryLoadState => {
   const isShown = shown !== undefined;
 
   useEffect(() => {
-    if (isShown ? waitsForTitleRef.current : wasShownRef.current) {
+    const isAtSection = isShown && openAtSection();
+    const needsTitle = isShown ? waitsForTitleRef.current : wasShownRef.current;
+    if (needsTitle && !isAtSection && isFocusWith()) {
       focusPageTitle();
     }
     waitsForTitleRef.current &&= !isShown;
     wasShownRef.current = isShown;
-  }, [isShown]);
+  }, [isShown, openAtSection]);
 
   const onTryAgain = (): void => {
     if (isAsking) {
@@ -259,10 +261,11 @@ const useLibraryLoad = (): LibraryLoadState => {
 };
 
 /**
- * The library page at `/library`: its title, one sentence that says how the page works, and under them the parts of
- * the library of the signed-in user. Until the library is there, and after a load that failed, {@link LibraryLoad}
- * stands in the place of the parts: an empty part always means that the library is empty. With a signed-out answer
- * the page shows the title and the sentence only, and the guard of the route moves a visitor to the sign-in page.
+ * The library page at `/library`: its title, one sentence that says how the page works, and under them the links to the
+ * sections and the sections of the library of the signed-in user. Until the library is there, and after a load that
+ * failed, {@link LibraryLoad} stands in the place of both: an empty part always means that the library is empty. With a
+ * signed-out answer the page shows the title and the sentence only, and the guard of the route moves a visitor to the
+ * sign-in page.
  *
  * The parts are keyed by the id of the library, so another library never gets what a part of the last one holds. The
  * announcement region stands directly after the title in every state of the page.

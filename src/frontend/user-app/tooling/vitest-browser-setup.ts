@@ -1,12 +1,34 @@
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
 import { cleanup } from "vitest-browser-react";
-import { page, userEvent } from "vitest/browser";
+import { page, server, userEvent } from "vitest/browser";
 import { callsEnded } from "./open-calls";
 import { resetMockScenarios, startMockWorker, stopMockWorker } from "@/api";
 import "@/app/global.css";
 import { initI18n } from "@/shared/i18n";
 
+/**
+ * What WebKit says when the service worker of the mock answers a request with a network error. A lost connection never
+ * says it, so the client takes it for a failure it does not know.
+ */
+const brokenByWorker = "Response served by service worker is an error";
+
+const { fetch: browserFetch } = globalThis;
+
+/**
+ * Lets a connection that a mock breaks end in every browser with the words of a lost connection that the client knows.
+ */
+const fetchAsWithoutWorker: typeof fetch = async (...request) => {
+  try {
+    return await browserFetch(...request);
+  } catch (error) {
+    throw error instanceof TypeError && error.message === brokenByWorker
+      ? new TypeError("Failed to fetch", { cause: error })
+      : error;
+  }
+};
+
 beforeAll(async () => {
+  globalThis.fetch = fetchAsWithoutWorker;
   await startMockWorker();
   await initI18n("en");
 });
@@ -41,6 +63,16 @@ afterEach(async () => {
   await initI18n("en");
 });
 
+/**
+ * In WebKit the service worker of the mock leaves the browser after the last test of a file. It would else serve the
+ * modules of the next file, where Vitest then cannot put a spy in the place of a module. In Chromium it does no such
+ * thing, and it has to stay there: the files that run at the same time share it.
+ */
 afterAll(async () => {
   await stopMockWorker();
+  if (server.browser !== "webkit") {
+    return;
+  }
+  const registrations = await navigator.serviceWorker.getRegistrations();
+  await Promise.all(registrations.map((registration) => registration.unregister()));
 });

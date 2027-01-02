@@ -250,6 +250,53 @@ public sealed class OwnedSaveTests
     }
 
     /// <summary>
+    /// A skill under a group of another account and a custom item under a section of another account pass the check as
+    /// well, and the database refuses them. Under a parent of the own account both are stored.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SaveChanges_GroupOrSectionOfAnotherAccount_IsRefusedByTheDatabase()
+    {
+        await using var factory = new ResumeApiFactory();
+        (Guid own, Guid foreign) = await AddAccountsAsync(factory: factory);
+        ItemSeed[] foreignParents = [NewSeed(), NewSeed()];
+        ItemSeed[] ownParents = [NewSeed(), NewSeed()];
+        await AddAsync(
+                factory: factory,
+                accountId: foreign,
+                NewGroup(seed: foreignParents[0], accountId: foreign),
+                NewSection(seed: foreignParents[1], accountId: foreign));
+        await AddAsync(
+                factory: factory,
+                accountId: own,
+                NewGroup(seed: ownParents[0], accountId: own),
+                NewSection(seed: ownParents[1], accountId: own));
+
+        await ShouldBeRefusedByTheKeyAsync(add: () => AddAsync(
+                factory: factory,
+                accountId: own,
+                rows: NewSkill(group: NewGroup(seed: foreignParents[0], accountId: own))));
+        await ShouldBeRefusedByTheKeyAsync(add: () => AddAsync(
+                factory: factory,
+                accountId: own,
+                rows: NewCustomItem(section: NewSection(seed: foreignParents[1], accountId: own))));
+        await AddAsync(
+                factory: factory,
+                accountId: own,
+                NewSkill(group: NewGroup(seed: ownParents[0], accountId: own)),
+                NewCustomItem(section: NewSection(seed: ownParents[1], accountId: own)));
+
+        await using ResumeDbContext reading = await CreateWithoutOwnerAsync(factory: factory);
+        LibraryItem[] children = await reading.Set<LibraryItem>()
+                .IgnoreQueryFilters()
+                .Where(predicate: item => item.ParentId != null)
+                .ToArrayAsync(cancellationToken: Token);
+        children.Select(selector: item => (item.AccountId, item.ParentId)).ShouldBe(
+                expected: [(own, ownParents[0].Id), (own, ownParents[1].Id)],
+                ignoreOrder: true);
+    }
+
+    /// <summary>
     /// The error of the check names the kind of the row and its id, so a developer finds it, and nothing that a user
     /// typed.
     /// </summary>
@@ -446,6 +493,35 @@ public sealed class OwnedSaveTests
         RoleValues values = RoleValues.Check(title: "Engineer", start: "2020", end: null, location: null)
                 .Values.ShouldNotBeNull();
         return new Role(seed: NewSeed(), job: job, position: 1, values: values);
+    }
+
+    private static SkillGroup NewGroup(ItemSeed seed, Guid accountId)
+    {
+        SkillGroupValues values = SkillGroupValues.Check(name: "Tools").Values.ShouldNotBeNull();
+        return new SkillGroup(seed: seed, accountId: accountId, position: 1, values: values);
+    }
+
+    private static Skill NewSkill(SkillGroup group)
+    {
+        SkillValues values = SkillValues.Check(name: "Lathe").Values.ShouldNotBeNull();
+        return new Skill(seed: NewSeed(), group: group, position: 1, values: values);
+    }
+
+    private static CustomSection NewSection(ItemSeed seed, Guid accountId)
+    {
+        CustomSectionValues values = CustomSectionValues.Check(title: "Awards").Values.ShouldNotBeNull();
+        return new CustomSection(seed: seed, accountId: accountId, position: 1, values: values);
+    }
+
+    private static CustomItem NewCustomItem(CustomSection section)
+    {
+        CustomItemValues values = CustomItemValues.Check(
+                title: "First place",
+                subtitle: null,
+                start: null,
+                end: null,
+                runs: null).Values.ShouldNotBeNull();
+        return new CustomItem(seed: NewSeed(), section: section, position: 1, values: values);
     }
 
     private static ChangeSet NewChange(Guid id, Guid accountId)

@@ -9,6 +9,7 @@ import type { RoleResponseDto } from "./role-response-dto";
 export interface JobResponseDto {
   id: string;
   version: number;
+  createdAt: string;
   company: string;
   /** @nullable */
   description?: string | null;

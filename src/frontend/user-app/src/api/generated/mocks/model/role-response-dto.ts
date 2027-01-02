@@ -9,6 +9,7 @@ import type { BulletResponseDto } from "./bullet-response-dto";
 export interface RoleResponseDto {
   id: string;
   version: number;
+  createdAt: string;
   title: string;
   start: string;
   /** @nullable */

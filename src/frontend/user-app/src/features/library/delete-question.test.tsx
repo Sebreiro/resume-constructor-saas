@@ -9,7 +9,7 @@ import {
   sentLibraryRequests,
 } from "@/api";
 import type { ContactResponseDto, LibraryCallAnswer, LibraryResponseDto } from "@/api";
-import { mockedRequestKindCases, waitForArrival } from "@/shared/testing";
+import { mockedRequestKindCases, pressByKey, waitForArrival } from "@/shared/testing";
 import { isInSight, makeTallPage, putAtLowerEdge } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 import { button, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
@@ -35,6 +35,8 @@ const [deleteEmail, confirm, keep] = [
 
 const heading = page.getByRole("heading", { name: "Contacts", exact: true });
 
+const contacts = page.getByRole("region", { name: "Contacts", exact: true });
+
 const alert = question.getByRole("alert");
 
 /**
@@ -56,9 +58,10 @@ const openQuestion = async (answer: LibraryCallAnswer = "ok") => {
   return {
     queryClient,
     valuesNow: () =>
-      [...screen.container.querySelectorAll("li:not([role='group'] li)")].map(
-        (item) => item.querySelector("p + p[dir]")?.textContent,
-      ),
+      contacts
+        .getByRole("listitem")
+        .elements()
+        .map((item) => item.querySelector("p + p[dir]")?.textContent),
     announced: () => screen.container.querySelector("[role='status']")?.textContent,
   };
 };
@@ -171,7 +174,6 @@ test("shows the empty text after the last contact was deleted", async () => {
   await expect.element(page.getByText(/^No contacts yet\./u)).toBeVisible();
   await expect.element(heading).toHaveFocus();
   await expect.poll(announced).toBe("Deleted.");
-  const contacts = page.getByRole("region", { name: "Contacts", exact: true });
   expect(contacts.getByRole("list").elements()).toEqual([]);
 });
 
@@ -179,7 +181,7 @@ test("shows a changed item again and asks once more with its new version", async
   const { valuesNow, announced } = await openQuestion("ItemChanged");
   await applyLibraryMock({ library: withContacts({ ...email, version: 7, value: "grace@example.test" }, testPhone) });
 
-  await confirm.click();
+  await pressByKey(confirm);
 
   await expect.element(alert).toHaveTextContent(changedText);
   expect(valuesNow()).toEqual(["grace@example.test", testPhone.value]);
@@ -227,7 +229,7 @@ test("a refused deletion whose read fails keeps the question with that failure",
   const { valuesNow } = await openQuestion("NotFound");
   await applyLibraryMock({ library: "failed" });
 
-  await confirm.click();
+  await pressByKey(confirm);
 
   await expect.element(alert).toHaveTextContent("The server failed to answer. Try again.");
   expect(valuesNow()).toEqual([email.value, testPhone.value]);
@@ -244,7 +246,7 @@ test.for([
 ])("keeps the question for a deletion that ends with $answer, and the red button tries again", async (row) => {
   const { announced, valuesNow } = await openQuestion(row.answer);
 
-  await confirm.click();
+  await pressByKey(confirm);
 
   await expect.element(alert).toHaveTextContent(row.text);
   expect(question.getByText(/^Trace ID: /u).elements()).toHaveLength(row.traceId === undefined ? 0 : 1);

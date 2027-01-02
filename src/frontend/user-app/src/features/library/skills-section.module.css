@@ -1,0 +1,10 @@
+.skill {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (width >= 960px) {
+  ul.list {
+    gap: 8px;
+  }
+}

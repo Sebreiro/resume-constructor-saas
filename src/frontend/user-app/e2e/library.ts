@@ -22,14 +22,40 @@ export const libraryTexts = {
   title: "Your library",
   profile: "Profile",
   contacts: "Contacts",
+  summaries: "Summaries",
   work: "Work experience",
+  education: "Education",
+  skills: "Skills",
+  languages: "Languages",
+  projects: "Projects",
+  certifications: "Certifications",
+  ownSections: "Your own sections",
   addContact: "Add a contact",
   addJob: "Add a job",
   addRole: "Add a role",
   addBullet: "Add a bullet",
+  addSummary: "Add a summary",
+  addEducation: "Add an education entry",
+  addSkillGroup: "Add a skill group",
+  addSkill: "Add a skill",
+  addLanguage: "Add a language",
+  addProject: "Add a project",
+  addCertification: "Add a certification",
+  addOwnSection: "Add a section",
+  addOwnItem: "Add an item",
   noName: "No name yet. Your name and your location stand at the top of every resume.",
   noContacts: "No contacts yet. Add an e-mail address, a phone number or a link.",
+  noSummaries:
+    "No summaries yet. A summary says in a few lines who you are; keep one for each kind of job you look for.",
   noJobs: "No jobs yet. Add a job with its first role, and then the bullets that say what you did.",
+  noEducation: "No education yet. Add a degree, a diploma or a course of study.",
+  noSkills: "No skills yet. Make a group, such as Design tools, and then add the skills in it.",
+  noLanguages: "No languages yet. Add each language you speak, with your level.",
+  noProjects: "No projects yet. Add work you want to show that is not part of a job.",
+  noCertifications:
+    "No certifications yet. Add a certificate or a license, with its dates and its link if it has them.",
+  noOwnSections:
+    "No sections of your own yet. Add one for anything else, such as volunteering, awards or publications.",
   save: "Save",
   cancel: "Cancel",
   edit: "Edit",
@@ -54,6 +80,56 @@ export interface LibraryItem {
   /** Finds a button of the item by its text, such as "Edit". The name of a button is its text and then its item. */
   readonly button: (text: string) => Locator;
 }
+
+/**
+ * The sections of the library page, in the order of the page: the texts of the headings of level 2, which are the texts
+ * of the links to them too.
+ */
+export const sectionNames = [
+  libraryTexts.profile,
+  libraryTexts.summaries,
+  libraryTexts.work,
+  libraryTexts.education,
+  libraryTexts.skills,
+  libraryTexts.languages,
+  libraryTexts.projects,
+  libraryTexts.certifications,
+  libraryTexts.ownSections,
+] as const;
+
+/**
+ * What each part of an empty library says, by its heading.
+ */
+export const emptyParts = [
+  [libraryTexts.profile, libraryTexts.noName],
+  [libraryTexts.contacts, libraryTexts.noContacts],
+  [libraryTexts.summaries, libraryTexts.noSummaries],
+  [libraryTexts.work, libraryTexts.noJobs],
+  [libraryTexts.education, libraryTexts.noEducation],
+  [libraryTexts.skills, libraryTexts.noSkills],
+  [libraryTexts.languages, libraryTexts.noLanguages],
+  [libraryTexts.projects, libraryTexts.noProjects],
+  [libraryTexts.certifications, libraryTexts.noCertifications],
+  [libraryTexts.ownSections, libraryTexts.noOwnSections],
+] as const;
+
+/**
+ * The stops of the Tab key on the links to the sections, in the order of the page. They stand above the first section.
+ */
+export const sectionLinkStops: readonly FocusStop[] = sectionNames.map((name) => ({
+  landmark: "main",
+  role: "link",
+  name,
+}));
+
+/**
+ * Gives an element of the library page as a stop of the Tab key.
+ *
+ * @param role - Its role.
+ * @param name - Its name.
+ * @returns The stop, in the main part of the page.
+ */
+export const inMain = (role: FocusStop["role"], name: string): FocusStop => ({ landmark: "main", role, name });
 
 /**
  * Finds a part of the library page by its heading.
@@ -105,7 +181,7 @@ export const openLibrary = async (page: Page): Promise<void> => {
  * @param page - The page of the test.
  * @returns The address of the account.
  */
-const signInNewAccount = async (page: Page): Promise<string> => {
+export const signInNewAccount = async (page: Page): Promise<string> => {
   const address = await makeVerifiedAccount(page);
   await page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true }).press("Enter");
   await submitSignInForm(page, address, testPassword);
@@ -119,7 +195,7 @@ const signInNewAccount = async (page: Page): Promise<string> => {
  *
  * @param page - A page of a signed-in user.
  */
-const goToLibrary = async (page: Page): Promise<void> => {
+export const goToLibrary = async (page: Page): Promise<void> => {
   await page.getByRole("banner").getByRole("link", { name: "Library", exact: true }).press("Enter");
 
   await expectLibrary(page);
@@ -202,29 +278,28 @@ export interface TypedJob {
  */
 export const addJob = async (page: Page, { company, title, startYear, endYear }: TypedJob): Promise<void> => {
   const { keyboard } = page;
-  const field = (role: FocusStop["role"], name: string): FocusStop => ({ landmark: "main", role, name });
   await page.getByRole("button", { name: libraryTexts.addJob, exact: true }).press("Enter");
-  await expectFocusOn(page, field("textbox", "Company"));
+  await expectFocusOn(page, inMain("textbox", "Company"));
   await keyboard.type(company);
-  await tabThrough(page, [field("textbox", "One-line description (optional)"), field("textbox", "Role title")]);
+  await tabThrough(page, [inMain("textbox", "One-line description (optional)"), inMain("textbox", "Role title")]);
   await keyboard.type(title);
   await tabThrough(page, [
-    field("textbox", "Location (optional)"),
-    field("combobox", "Start month"),
-    field("textbox", "Start year"),
+    inMain("textbox", "Location (optional)"),
+    inMain("combobox", "Start month"),
+    inMain("textbox", "Start year"),
   ]);
   await keyboard.type(startYear);
-  await tabThrough(page, [field("checkbox", "I work here now")]);
+  await tabThrough(page, [inMain("checkbox", "I work here now")]);
   if (endYear === undefined) {
     await keyboard.press("Space");
   } else {
-    await tabThrough(page, [field("combobox", "End month"), field("textbox", "End year")]);
+    await tabThrough(page, [inMain("combobox", "End month"), inMain("textbox", "End year")]);
     await keyboard.type(endYear);
   }
-  await tabThrough(page, [field("button", libraryTexts.save)]);
+  await tabThrough(page, [inMain("button", libraryTexts.save)]);
   await saveForm(page);
 
-  await expectFocusOn(page, field("heading", company));
+  await expectFocusOn(page, inMain("heading", company));
 };
 
 /**
@@ -237,6 +312,44 @@ export const saveForm = async (page: Page): Promise<void> => {
   await page.keyboard.press("Enter");
 
   await expect(page.getByRole("main").getByRole("form")).toHaveCount(0);
+};
+
+/**
+ * Opens the form of a stored item with the keyboard. It ends when its first field has focus.
+ *
+ * @param page - The page of the test.
+ * @param name - The name of the item as its buttons say it.
+ * @param first - The first field of the form.
+ */
+export const openItem = async (page: Page, name: string, first: FocusStop): Promise<void> => {
+  await itemNamed(page, name).button(libraryTexts.edit).press("Enter");
+
+  await expectFocusOn(page, first);
+};
+
+/**
+ * Presses "Delete" of an item and the red button of its question, and says nothing about the answer.
+ *
+ * @param page - The page of the test.
+ * @param item - The name of the item.
+ * @param confirm - The text of the red button.
+ */
+export const pressDelete = async (page: Page, item: string, confirm: string): Promise<void> => {
+  await itemNamed(page, item).button(libraryTexts.delete).press("Enter");
+  await page.getByRole("button", { name: confirm, exact: true }).press("Enter");
+};
+
+/**
+ * Deletes an item with the keyboard. It ends when the question has left.
+ *
+ * @param page - The page of the test.
+ * @param item - The name of the item.
+ * @param confirm - The text of the red button.
+ */
+export const deleteItem = async (page: Page, item: string, confirm: string): Promise<void> => {
+  await pressDelete(page, item, confirm);
+
+  await expect(page.getByRole("button", { name: confirm, exact: true })).toHaveCount(0);
 };
 
 /**
@@ -293,13 +406,17 @@ export const addBullet = async (page: Page, title: string, text: string): Promis
 };
 
 /**
- * Selects characters with the keyboard, from the end of the text to its start.
+ * Selects characters with the keyboard, from the end of the text to its start. A browser tells the page what is
+ * selected a moment after the key, before it draws its next picture. Until then the editor knows the selection without
+ * the last key, and a test can press the next button faster than that, which a person cannot. So this ends after that
+ * picture.
  *
  * @param page - The page of the test. Keyboard focus is in the text of a bullet, which is one line long.
  * @param after - How many characters stand after the selection.
  * @param length - How many characters are selected.
  */
-export const selectBack = async ({ keyboard }: Page, after: number, length: number): Promise<void> => {
+export const selectBack = async (page: Page, after: number, length: number): Promise<void> => {
+  const { keyboard } = page;
   await keyboard.press("End");
   for (let left = after; left > 0; left -= 1) {
     await keyboard.press("ArrowLeft");
@@ -307,6 +424,12 @@ export const selectBack = async ({ keyboard }: Page, after: number, length: numb
   for (let left = length; left > 0; left -= 1) {
     await keyboard.press("Shift+ArrowLeft");
   }
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => setTimeout(resolve));
+      }),
+  );
 };
 
 /**
@@ -321,6 +444,23 @@ export const pressCommand = async (page: Page, key: string): Promise<void> => {
   const isMac = await page.evaluate(() => navigator.platform.startsWith("Mac"));
 
   await page.keyboard.press(`${isMac ? "Meta" : "Control"}+${key}`);
+};
+
+/**
+ * Puts a link on the last words of a text with the keyboard. It ends when the text has focus again.
+ *
+ * @param page - The page of the test. Keyboard focus is in a formatted text, which is one line long.
+ * @param words - The last words.
+ * @param address - What is typed as the address.
+ */
+export const linkLastWords = async (page: Page, words: string, address: string): Promise<void> => {
+  await selectBack(page, 0, words.length);
+  await page.getByRole("button", { name: bulletField.link.name, exact: true }).press("Enter");
+  await expectFocusOn(page, inMain("textbox", "Link address"));
+  await page.keyboard.type(address);
+  await page.getByRole("button", { name: "Set the link", exact: true }).press("Enter");
+
+  await expect(page.getByLabel("Link address", { exact: true })).toHaveCount(0);
 };
 
 /**
@@ -353,109 +493,4 @@ export const expectText = async (paragraph: Locator, expected: ReadText): Promis
     }));
 
   await expect.poll(read, `the text "${expected.text}"`).toEqual(expected);
-};
-
-/**
- * A part of a bullet in {@link LibraryContent}, as the API takes it.
- */
-export interface FilledRun {
-  /** The words. */
-  readonly text: string;
-
-  /** Whether they are bold. */
-  readonly bold: boolean;
-
-  /** The address they link to. */
-  readonly link?: string;
-}
-
-/**
- * A role in {@link LibraryContent}.
- */
-export interface FilledRole {
-  /** The title. */
-  readonly title: string;
-
-  /** The start, a year or a year with its month such as "2021-03". */
-  readonly start: string;
-
-  /** The end; the person still works there when absent. */
-  readonly end?: string;
-
-  /** The location. */
-  readonly location?: string;
-
-  /** The bullets. */
-  readonly bullets?: readonly (readonly FilledRun[])[];
-}
-
-/**
- * What {@link openFilledLibrary} puts into a library, in the order of the page.
- */
-export interface LibraryContent {
-  /** The profile. */
-  readonly profile?: { readonly fullName: string; readonly location?: string };
-
-  /** The contacts, each with its kind by the name the API has for it. */
-  readonly contacts?: readonly { readonly type: string; readonly value: string; readonly label?: string }[];
-
-  /** The jobs, each with at least one role. */
-  readonly jobs?: readonly {
-    readonly company: string;
-    readonly description?: string;
-    readonly roles: readonly [FilledRole, ...FilledRole[]];
-  }[];
-}
-
-/**
- * Makes an account of its own, signs it in, fills its library and opens it. The items are sent by the page with the
- * requests of the app, because a test that looks at a full library does not prove how it was typed.
- *
- * @param page - The page of the test.
- * @param content - What the library holds.
- * @returns The address of the account.
- */
-export const openFilledLibrary = async (page: Page, content: LibraryContent): Promise<string> => {
-  const address = await signInNewAccount(page);
-  await page.evaluate(async ({ profile, contacts = [], jobs = [] }) => {
-    const send = async <Answer>(method: string, path: string, body?: object): Promise<Answer> => {
-      const answer = await fetch(`/api/library${path}`, {
-        method,
-        headers: { "Content-Type": "application/json", "X-RC-Request": "1" },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      });
-      if (!answer.ok) {
-        throw new Error(`${method} ${path} answered ${String(answer.status)}: ${await answer.text()}`);
-      }
-      return (await answer.json()) as Answer;
-    };
-    const { libraryId } = await send<{ readonly libraryId: string }>("GET", "");
-    if (profile !== undefined) {
-      await send("PUT", "/profile", { libraryId, ...profile });
-    }
-    for (const contact of contacts) {
-      await send("POST", "/contacts", { libraryId, ...contact });
-    }
-    for (const { roles, ...job } of jobs) {
-      const [{ bullets: firstBullets = [], ...firstRole }, ...laterRoles] = roles;
-      const added = await send<{ readonly id: string; readonly roles: readonly { readonly id: string }[] }>(
-        "POST",
-        "/jobs",
-        { libraryId, ...job, role: firstRole },
-      );
-      const filled = [{ id: added.roles[0]?.id ?? "", bullets: firstBullets }];
-      for (const { bullets = [], ...role } of laterRoles) {
-        const { id } = await send<{ readonly id: string }>("POST", `/jobs/${added.id}/roles`, role);
-        filled.push({ id, bullets });
-      }
-      for (const { id, bullets } of filled) {
-        for (const runs of bullets) {
-          await send("POST", `/roles/${id}/bullets`, { runs });
-        }
-      }
-    }
-  }, content);
-  await goToLibrary(page);
-
-  return address;
 };

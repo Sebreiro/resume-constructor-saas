@@ -8,7 +8,7 @@ import { I18nProvider, initI18n } from "@/shared/i18n";
 import { showContrastTheme } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
 import { FormattedTextField, loadFormattedTextEditor } from "./index";
-import type { FormattedTextHandle } from "./index";
+import type { FormattedTextFieldProps, FormattedTextHandle } from "./index";
 import { boldRun, plainRun } from "./text-run";
 import type { TextRun } from "./text-run";
 
@@ -17,7 +17,7 @@ const onChange = vi.fn<(runs: TextRun[]) => void>();
 const onEnter = vi.fn<() => void>();
 
 const label = "Text of the bullet";
-const hint = "Select words, then press Bold or Link. A bullet is one paragraph of at most 2,000 characters.";
+const hint = "Select words, then press Bold or Link. The text is one paragraph of at most 2,000 characters.";
 const errorText = "Enter the text of the bullet.";
 const focusArea = "Focus the area";
 const focusField = "Focus the field";
@@ -33,15 +33,9 @@ const onChip = "rgb(20, 42, 69)";
 /**
  * The props a test may set on the field of {@link TestForm}.
  */
-interface TestFormProps {
+interface TestFormProps extends Pick<FormattedTextFieldProps, "error" | "errorAlertKey" | "isOptional"> {
   /** The runs the field starts with. */
   readonly runs: readonly TextRun[];
-
-  /** The text of the error line. */
-  readonly error?: string | undefined;
-
-  /** The alert key of the error line. */
-  readonly errorAlertKey?: number | undefined;
 }
 
 /**
@@ -136,6 +130,16 @@ test("says that the area is required", async () => {
   const { area } = await renderForm([]);
 
   await expect.element(area).toBeRequired();
+});
+
+test("says nothing of it for a text that may be missing", async () => {
+  const { screen, area } = await renderForm([]);
+
+  await screen.rerender(<TestForm key="optional" runs={[]} isOptional />);
+
+  await expect.element(area).toBeVisible();
+  await expect.element(area).not.toBeRequired();
+  await expect.element(area).not.toHaveAttribute("aria-required");
 });
 
 test("puts the cursor into the text when the label is pressed", async () => {

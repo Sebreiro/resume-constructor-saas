@@ -1,90 +1,40 @@
 import type * as MswModule from "msw";
 import type { HttpHandler, PathParams, RequestHandler } from "msw";
 import { mockedSession, responseOf } from "./account-mock-scenarios";
-import type { AccountSessionMock, RefusingAnswer } from "./account-mock-scenarios";
-import type * as LibraryMswModule from "./generated/mocks/library/library.msw";
-import { AddBulletRequestDto } from "./generated/model/add-bullet-request-dto.zod";
-import { AddContactRequestDto } from "./generated/model/add-contact-request-dto.zod";
-import { AddJobRequestDto } from "./generated/model/add-job-request-dto.zod";
-import type { BulletResponseDto } from "./generated/model/bullet-response-dto.zod";
-import type { ContactResponseDto } from "./generated/model/contact-response-dto.zod";
-import { EditBulletRequestDto } from "./generated/model/edit-bullet-request-dto.zod";
-import { EditContactRequestDto } from "./generated/model/edit-contact-request-dto.zod";
-import { EditJobRequestDto } from "./generated/model/edit-job-request-dto.zod";
-import { EditRoleRequestDto } from "./generated/model/edit-role-request-dto.zod";
-import type { JobResponseDto } from "./generated/model/job-response-dto.zod";
+import type { RefusingAnswer } from "./account-mock-scenarios";
 import type { LibraryResponseDto } from "./generated/model/library-response-dto.zod";
-import { OrderRequestDto } from "./generated/model/order-request-dto.zod";
-import { RoleRequestDto } from "./generated/model/role-request-dto.zod";
-import type { RoleResponseDto } from "./generated/model/role-response-dto.zod";
-import { SaveProfileRequestDto } from "./generated/model/save-profile-request-dto.zod";
+import type * as LibraryMswModule from "./generated/mocks/library/library.msw";
+import { isOverfull, libraryMockCalls, libraryMockKindNames, saveMockedProfile } from "./library-mock-item-answers";
+import type { LibraryOperationName, SentLibraryRequest } from "./library-mock-item-answers";
+import type { LibraryCall, LibraryCallEnd } from "./library-mock-kind";
+import {
+  firstLibraryAnswer,
+  isLate,
+  isLibrary,
+  libraryAnswerNow,
+  libraryOf,
+  setLibraryAnswer,
+  storedLibrary,
+} from "./library-mock-store";
+import type { LibraryMockAnswer } from "./library-mock-store";
 
-/**
- * For component tests only. What the route of the library answers a signed-in session.
- *
- * - `empty` answers a library with no profile, no contact and no job, whose id is the one of the account of the
- *   session: {@link mockEmptyLibrary} for the `signed-in` session, and the same with another id for the second account.
- * - A library answers that library. {@link mockFilledLibrary} is one with an item of every kind.
- * - `loading` holds the request until {@link releaseHeldLibraryRequests} runs or the mocks are reset, and then answers
- *   as `empty` does for the session of the moment the request arrived.
- * - The object form holds the request in the same way and then answers its library, for a test of an answer that
- *   arrives late.
- * - `failed`, `offline`, `invalid-response`, a problem code and a list of field errors answer as they do for an
- *   account call.
- */
-export type LibraryMockAnswer =
-  "empty" | "loading" | LibraryResponseDto | { readonly late: LibraryResponseDto } | RefusingAnswer;
+export { mockCreatedAt, mockEmptyLibrary, mockFilledLibrary } from "./library-mock-fixtures";
+export type { LibraryOperationName, SentLibraryRequest } from "./library-mock-item-answers";
+export type { LibraryMockAnswer } from "./library-mock-store";
 
 /**
  * For component tests only. What a call that changes the library answers.
  *
- * - `ok` stores the change, so the next request for the library answers it. An edit or a deletion with another version
- *   than the one of the stored item is refused with `ItemChanged`, as the server does.
+ * - `ok` stores the change, so the next request for the library answers it. What does not fit the stored library is
+ *   refused as the server refuses it: an item or a parent that is not there, another version than the stored one, an
+ *   order that is not the one of the whole list, a list or a library that is full, and a value that is missing or too
+ *   long. The deletion of the only role of a job is not refused: a test names `LastRole` itself.
  * - `loading` holds the call until {@link releaseHeldLibraryRequests} runs or the mocks are reset, and then answers as
  *   `ok` does.
  * - The object form holds the call in the same way and then refuses it, for a test of a refusal that arrives late.
  * - Every other answer refuses the call as the same answer of an account call does, and stores nothing.
  */
 export type LibraryCallAnswer = "ok" | "loading" | { readonly late: RefusingAnswer } | RefusingAnswer;
-
-/**
- * For component tests only. The calls of the library API a mock can answer, by the names of their operations.
- */
-export type LibraryOperationName =
-  | "saveProfile"
-  | "addContact"
-  | "editContact"
-  | "deleteContact"
-  | "orderContacts"
-  | "addJob"
-  | "editJob"
-  | "deleteJob"
-  | "orderJobs"
-  | "addRole"
-  | "editRole"
-  | "deleteRole"
-  | "orderRoles"
-  | "addBullet"
-  | "editBullet"
-  | "deleteBullet"
-  | "orderBullets";
-
-/**
- * For component tests only. A call the app sent to the library API.
- */
-export interface SentLibraryRequest {
-  /** The operation. */
-  readonly operation: LibraryOperationName;
-
-  /** The JSON body; left out for a call that has none, such as a deletion. */
-  readonly body?: unknown;
-
-  /** The id in the path; left out for a call that names no item there. */
-  readonly id?: string;
-
-  /** The version in the query, which a deletion sends. */
-  readonly version?: number;
-}
 
 /**
  * For component tests only. The state of the library API for a test. A member that is left out keeps what was in
@@ -99,101 +49,17 @@ export interface LibraryMock {
 }
 
 /**
- * For component tests only. The library of the `signed-in` session while nothing was added to it.
- */
-export const mockEmptyLibrary: LibraryResponseDto = {
-  libraryId: "01980000-0000-7000-8000-000000000001",
-  profile: null,
-  contacts: [],
-  jobs: [],
-};
-
-/**
- * The id of the library of the second account, the `signed-in-as-another` session.
- */
-const anotherLibraryId = "01980000-0000-7000-8000-000000000002";
-
-/**
- * For component tests only. A library of the `signed-in` session with an item of every kind. The person, the company
- * and every address are invented.
- */
-export const mockFilledLibrary: LibraryResponseDto = {
-  libraryId: mockEmptyLibrary.libraryId,
-  profile: { version: 1, fullName: "Ada Pérez", location: "Lisbon" },
-  contacts: [
-    { id: "01980000-0000-7000-8000-000000000011", version: 1, type: "Email", value: "ada@example.test", label: null },
-    {
-      id: "01980000-0000-7000-8000-000000000012",
-      version: 1,
-      type: "Other",
-      value: "https://ada.example.test/talks",
-      label: "Talks",
-    },
-  ],
-  jobs: [
-    {
-      id: "01980000-0000-7000-8000-000000000021",
-      version: 1,
-      company: "Example Works",
-      description: "A maker of everything",
-      roles: [
-        {
-          id: "01980000-0000-7000-8000-000000000031",
-          version: 1,
-          title: "Senior engineer",
-          start: "2021-03",
-          end: null,
-          location: "Lisbon",
-          bullets: [
-            {
-              id: "01980000-0000-7000-8000-000000000041",
-              version: 1,
-              runs: [
-                { text: "Cut the build time by ", bold: false, link: null },
-                { text: "half", bold: true, link: null },
-              ],
-            },
-          ],
-        },
-      ],
-    },
-  ],
-};
-
-/**
  * The library mock the worker starts with and returns to at every reset: an empty library.
  */
-export const defaultLibraryMock = { library: "empty" } as const satisfies LibraryMock;
+export const defaultLibraryMock = { library: firstLibraryAnswer } as const satisfies LibraryMock;
+
+type CallAnswers = NonNullable<LibraryMock["calls"]>;
 
 /**
- * What the route of the library answers now. Its one handler reads it when a request arrives.
+ * What each call answers now; a call that is not named answers `ok`. The handler of a call reads it when a request
+ * arrives.
  */
-let libraryNow: LibraryMockAnswer = defaultLibraryMock.library;
-
-const defaultCallAnswers: Readonly<Record<LibraryOperationName, LibraryCallAnswer>> = {
-  saveProfile: "ok",
-  addContact: "ok",
-  editContact: "ok",
-  deleteContact: "ok",
-  orderContacts: "ok",
-  addJob: "ok",
-  editJob: "ok",
-  deleteJob: "ok",
-  orderJobs: "ok",
-  addRole: "ok",
-  editRole: "ok",
-  deleteRole: "ok",
-  orderRoles: "ok",
-  addBullet: "ok",
-  editBullet: "ok",
-  deleteBullet: "ok",
-  orderBullets: "ok",
-};
-
-/**
- * What each call answers now. The handler of a call reads it when a request arrives.
- */
-let callsNow = defaultCallAnswers;
+let callsNow: CallAnswers = {};
 
 let reads = 0;
 
@@ -234,8 +100,8 @@ export const releaseHeldLibraryRequests = (): void => {
  */
 export const resetLibraryMockState = (): void => {
   releaseHeldLibraryRequests();
-  libraryNow = defaultLibraryMock.library;
-  callsNow = defaultCallAnswers;
+  setLibraryAnswer(firstLibraryAnswer);
+  callsNow = {};
   sentRequests.length = 0;
   reads = 0;
 };
@@ -244,241 +110,6 @@ const holdUntilReleased = (): Promise<void> =>
   new Promise((release) => {
     heldAnswers.push(release);
   });
-
-const isLibrary = (answer: LibraryMockAnswer): answer is LibraryResponseDto =>
-  typeof answer === "object" && "libraryId" in answer;
-
-const isLate = <Late>(answer: Late): answer is Extract<Late, { readonly late: unknown }> =>
-  typeof answer === "object" && answer !== null && "late" in answer;
-
-const emptyLibraryOf = (session: AccountSessionMock): LibraryResponseDto =>
-  session === "signed-in-as-another" ? { ...mockEmptyLibrary, libraryId: anotherLibraryId } : mockEmptyLibrary;
-
-/**
- * Reads the library an answer stands for.
- *
- * @param answer - What the mock answers.
- * @param session - The session of the request.
- * @returns The library, or the answer itself when it is no success.
- */
-const libraryOf = (answer: LibraryMockAnswer, session: AccountSessionMock): LibraryResponseDto | RefusingAnswer => {
-  if (answer === "empty" || answer === "loading") {
-    return emptyLibraryOf(session);
-  }
-  return isLate(answer) ? answer.late : answer;
-};
-
-/**
- * Changes the library the next request answers. A mock that names a failure, a held answer or the library of another
- * account for the route keeps it.
- *
- * @param change - Builds the library after the change.
- * @param libraryId - The library the call names in its body; a call without one changes the library of the session.
- */
-const changeLibrary = (change: (library: LibraryResponseDto) => LibraryResponseDto, libraryId?: string): void => {
-  const library = libraryNow === "empty" ? emptyLibraryOf(mockedSession()) : libraryNow;
-  if (isLibrary(library) && (libraryId ?? library.libraryId) === library.libraryId) {
-    libraryNow = change(library);
-  }
-};
-
-const changeContacts = (
-  change: (contacts: readonly ContactResponseDto[]) => ContactResponseDto[],
-  libraryId?: string,
-): void => {
-  changeLibrary((library) => ({ ...library, contacts: change(library.contacts) }), libraryId);
-};
-
-const changeJobs = (change: (jobs: readonly JobResponseDto[]) => JobResponseDto[], libraryId?: string): void => {
-  changeLibrary((library) => ({ ...library, jobs: change(library.jobs) }), libraryId);
-};
-
-/**
- * Changes the roles of every job. The change also gets the id of the job.
- */
-const changeRoles = (change: (roles: readonly RoleResponseDto[], jobId: string) => RoleResponseDto[]): void => {
-  changeJobs((jobs) => jobs.map((job) => ({ ...job, roles: change(job.roles, job.id) })));
-};
-
-/**
- * Changes the bullets of every role. The change also gets the id of the role.
- */
-const changeBullets = (
-  change: (bullets: readonly BulletResponseDto[], roleId: string) => BulletResponseDto[],
-): void => {
-  changeRoles((roles) => roles.map((role) => ({ ...role, bullets: change(role.bullets, role.id) })));
-};
-
-const jobsNow = (): readonly JobResponseDto[] => (isLibrary(libraryNow) ? libraryNow.jobs : []);
-
-/**
- * An item of any list.
- */
-interface StoredRow {
-  /** Its id. */
-  readonly id: string;
-}
-
-const replacedBy =
-  <Item extends StoredRow>(item: Item) =>
-  (items: readonly Item[]): Item[] =>
-    items.map((stored) => (stored.id === item.id ? item : stored));
-
-const without =
-  (id: string | undefined) =>
-  <Item extends StoredRow>(items: readonly Item[]): Item[] =>
-    items.filter((stored) => stored.id !== id);
-
-const inOrderOf = (body: unknown) => {
-  const { ids } = OrderRequestDto.parse(body);
-  return <Item extends StoredRow>(items: readonly Item[]): Item[] =>
-    items.toSorted((one, other) => ids.indexOf(one.id) - ids.indexOf(other.id));
-};
-
-const newRoleOf = ({ title, start, end, location }: RoleRequestDto): RoleResponseDto => ({
-  id: crypto.randomUUID(),
-  version: 1,
-  title: title ?? "",
-  start: start ?? "",
-  end: end ?? null,
-  location: location ?? null,
-  bullets: [],
-});
-
-/**
- * What an accepted call stores, by its operation, as the server does: the version of an item grows by one, a new item
- * goes to the end of its list, and the next request for the library answers the change. Each function gives the answer
- * of the call: the stored item, or nothing for a deletion and an order.
- */
-const acceptedCalls: Readonly<Record<LibraryOperationName, (sent: SentLibraryRequest) => object | undefined>> = {
-  saveProfile: ({ body }) => {
-    const { libraryId, fullName, location, version } = SaveProfileRequestDto.parse(body);
-    const profile = { version: (version ?? 0) + 1, fullName: fullName ?? "", location: location ?? null };
-    changeLibrary((library) => ({ ...library, profile }), libraryId);
-    return profile;
-  },
-  addContact: ({ body }) => {
-    const { libraryId, type, value, label } = AddContactRequestDto.parse(body);
-    const contact = { id: crypto.randomUUID(), version: 1, type, value: value ?? "", label: label ?? null };
-    changeContacts((contacts) => [...contacts, contact], libraryId);
-    return contact;
-  },
-  editContact: ({ id = "", body }) => {
-    const { version, type, value, label } = EditContactRequestDto.parse(body);
-    const contact: ContactResponseDto = { id, version: version + 1, type, value: value ?? "", label: label ?? null };
-    changeContacts(replacedBy(contact));
-    return contact;
-  },
-  deleteContact: ({ id }) => {
-    changeContacts(without(id));
-    return undefined;
-  },
-  orderContacts: ({ body }) => {
-    changeContacts(inOrderOf(body));
-    return undefined;
-  },
-  addJob: ({ body }) => {
-    const { libraryId, company, description, role } = AddJobRequestDto.parse(body);
-    const values = { company: company ?? "", description: description ?? null };
-    const job = { id: crypto.randomUUID(), version: 1, ...values, roles: [newRoleOf(role)] };
-    changeJobs((jobs) => [...jobs, job], libraryId);
-    return job;
-  },
-  editJob: ({ id = "", body }) => {
-    const { version, company, description } = EditJobRequestDto.parse(body);
-    const roles = jobsNow().find((job) => job.id === id)?.roles ?? [];
-    const job: JobResponseDto = {
-      id,
-      version: version + 1,
-      company: company ?? "",
-      description: description ?? null,
-      roles,
-    };
-    changeJobs(replacedBy(job));
-    return job;
-  },
-  deleteJob: ({ id }) => {
-    changeJobs(without(id));
-    return undefined;
-  },
-  orderJobs: ({ body }) => {
-    changeJobs(inOrderOf(body));
-    return undefined;
-  },
-  addRole: ({ id, body }) => {
-    const role = newRoleOf(RoleRequestDto.parse(body));
-    changeRoles((roles, jobId) => (jobId === id ? [...roles, role] : [...roles]));
-    return role;
-  },
-  editRole: ({ id = "", body }) => {
-    const { version, ...values } = EditRoleRequestDto.parse(body);
-    const roles = jobsNow().flatMap((job) => job.roles);
-    const bullets = roles.find((role) => role.id === id)?.bullets ?? [];
-    const role = { ...newRoleOf(values), id, version: version + 1, bullets };
-    changeRoles(replacedBy(role));
-    return role;
-  },
-  deleteRole: ({ id }) => {
-    changeRoles(without(id));
-    return undefined;
-  },
-  orderRoles: ({ body }) => {
-    changeRoles(inOrderOf(body));
-    return undefined;
-  },
-  addBullet: ({ id, body }) => {
-    const bullet = { id: crypto.randomUUID(), version: 1, runs: AddBulletRequestDto.parse(body).runs ?? [] };
-    changeBullets((bullets, roleId) => (roleId === id ? [...bullets, bullet] : [...bullets]));
-    return bullet;
-  },
-  editBullet: ({ id = "", body }) => {
-    const { version, runs } = EditBulletRequestDto.parse(body);
-    const bullet: BulletResponseDto = { id, version: version + 1, runs: runs ?? [] };
-    changeBullets(replacedBy(bullet));
-    return bullet;
-  },
-  deleteBullet: ({ id }) => {
-    changeBullets(without(id));
-    return undefined;
-  },
-  orderBullets: ({ body }) => {
-    changeBullets(inOrderOf(body));
-    return undefined;
-  },
-};
-
-/**
- * An item a call can name, with its version.
- */
-interface VersionedRow extends StoredRow {
-  /** Its version. */
-  readonly version: number;
-}
-
-const rowsNow = (): readonly VersionedRow[] => {
-  const roles = jobsNow().flatMap((job) => job.roles);
-  const contacts = isLibrary(libraryNow) ? libraryNow.contacts : [];
-  return [...contacts, ...jobsNow(), ...roles, ...roles.flatMap(({ bullets }) => bullets)];
-};
-
-const isProfileChanged = (body: unknown): boolean => {
-  const { libraryId, version } = SaveProfileRequestDto.parse(body);
-  const library = libraryNow === "empty" ? emptyLibraryOf(mockedSession()) : libraryNow;
-  return isLibrary(library) && library.libraryId === libraryId && library.profile?.version !== version;
-};
-
-/**
- * Tells whether an edit or a deletion names another version than the stored item has. A call that names no stored item
- * is not compared, and neither is one while the mock names no library to compare with.
- */
-const isItemChanged = ({ operation, id, body, version }: SentLibraryRequest): boolean => {
-  if (operation === "saveProfile") {
-    return isProfileChanged(body);
-  }
-  const sent = operation.startsWith("edit") ? EditJobRequestDto.parse(body).version : version;
-  const row = rowsNow().find((stored) => stored.id === id);
-  return sent !== undefined && row !== undefined && row.version !== sent;
-};
 
 /**
  * What the handlers are built with: the functions of MSW and the generated library mocks.
@@ -496,7 +127,7 @@ const readHandler = ({ http, HttpResponse, generated }: LibraryMockTools): Reque
   http.get(generated.getGetLibraryMockHandler().info.path, async () => {
     reads += 1;
     const session = mockedSession();
-    const answer = libraryNow;
+    const answer = libraryAnswerNow();
     if (session === "signed-out") {
       return responseOf({ HttpResponse }, "NotSignedIn");
     }
@@ -517,18 +148,59 @@ const namedBy = (url: string, params: PathParams): Pick<SentLibraryRequest, "id"
 };
 
 /**
+ * Tells how a call ends on a library. One that gives the library too many items is refused.
+ */
+const endOn = (
+  library: LibraryResponseDto | undefined,
+  call: LibraryCall,
+  sent: SentLibraryRequest,
+): LibraryCallEnd => {
+  const end = call(library, sent);
+  const isFull = library !== undefined && !("refusal" in end) && end.library && isOverfull(library, end.library);
+  return isFull === true ? { refusal: "LibraryFull" } : end;
+};
+
+/**
+ * Makes a call change the stored library, so the next request for the library answers the change. A refused call stores
+ * nothing. A test may put another library in place while a call is held. What the library of the arrival accepted is
+ * still accepted then, as a server does that stored the change before the other one came, and it changes nothing of the
+ * library of the test.
+ *
+ * @param arrived - The library when the call arrived.
+ * @param call - What the call does.
+ * @param sent - The call as it arrived.
+ * @returns How it ended.
+ */
+const storeCall = (
+  arrived: LibraryResponseDto | undefined,
+  call: LibraryCall,
+  sent: SentLibraryRequest,
+): LibraryCallEnd => {
+  const end = endOn(storedLibrary(), call, sent);
+  if ("refusal" in end) {
+    return endOn(arrived, call, sent);
+  }
+  if (end.library !== undefined) {
+    setLibraryAnswer(end.library);
+  }
+  return end;
+};
+
+/**
  * Builds the handler of one call. The call is written down before it is answered, and its answer is the one the mock
  * named when it arrived. A signed-out session gets the refusal of the server.
  *
  * @param tools - MSW and the generated library mocks.
  * @param operation - The call.
  * @param route - The handler of the generated mocks, for the method and the path of the call.
+ * @param call - What the call does to the library when the mock accepts it.
  * @returns The handler.
  */
 const callHandler = (
   { http, HttpResponse }: LibraryMockTools,
   operation: LibraryOperationName,
   { info: { method, path } }: HttpHandler,
+  call: LibraryCall,
 ): RequestHandler => {
   const methods = { PUT: http.put, POST: http.post, DELETE: http.delete };
   const on = methods[method as keyof typeof methods];
@@ -540,7 +212,8 @@ const callHandler = (
       ...(text === "" ? {} : { body: JSON.parse(text) as unknown }),
       ...namedBy(request.url, params),
     };
-    const answer = mockedSession() === "signed-out" ? "NotSignedIn" : callsNow[operation];
+    const answer = mockedSession() === "signed-out" ? "NotSignedIn" : (callsNow[operation] ?? "ok");
+    const arrived = storedLibrary();
     sentRequests.push(sent);
     if (answer === "loading" || isLate(answer)) {
       await holdUntilReleased();
@@ -548,12 +221,32 @@ const callHandler = (
     if (answer !== "ok" && answer !== "loading") {
       return responseOf({ HttpResponse }, isLate(answer) ? answer.late : answer);
     }
-    if (isItemChanged(sent)) {
-      return responseOf({ HttpResponse }, "ItemChanged");
+    const end = storeCall(arrived, call, sent);
+    if ("refusal" in end) {
+      return responseOf({ HttpResponse }, end.refusal);
     }
-    const stored = acceptedCalls[operation](sent);
-    return stored === undefined ? new HttpResponse(null, { status: 204 }) : HttpResponse.json(stored, { status: 200 });
+    return end.item === undefined
+      ? new HttpResponse(null, { status: 204 })
+      : HttpResponse.json(end.item, { status: 200 });
   });
+};
+
+/**
+ * Builds the handlers of the four calls of a kind. The first handler whose path fits takes a request, so the order of a
+ * list comes before an item of it.
+ */
+const kindHandlers = (
+  tools: LibraryMockTools,
+  [one, many]: (typeof libraryMockKindNames)[number],
+): readonly RequestHandler[] => {
+  const { generated } = tools;
+  const { add, order, edit, remove } = libraryMockCalls[one];
+  return [
+    callHandler(tools, `add${one}`, generated[`getAdd${one}MockHandler` as const](), add),
+    callHandler(tools, `order${many}`, generated[`getOrder${many}MockHandler` as const](), order),
+    callHandler(tools, `edit${one}`, generated[`getEdit${one}MockHandler` as const](), edit),
+    callHandler(tools, `delete${one}`, generated[`getDelete${one}MockHandler` as const](), remove),
+  ];
 };
 
 /**
@@ -562,8 +255,6 @@ const callHandler = (
  * so it follows a later sign-in or sign-out. A signed-out session gets the refusal of the server, a 401 with the code
  * `NotSignedIn`, whatever the mock names, so a page that asks for the library of a visitor is seen. MSW and the
  * generated mocks are loaded with dynamic imports, so the production bundle carries no mock code.
- *
- * The first handler whose path fits takes a request, so the order of a list comes before an item of it.
  *
  * @param mock - The state of the library API.
  * @returns The handlers of the routes.
@@ -574,26 +265,11 @@ export const createLibraryMockHandlers = async (mock: LibraryMock): Promise<read
     import("msw"),
   ]);
   const tools: LibraryMockTools = { http, HttpResponse, generated };
-  libraryNow = mock.library ?? libraryNow;
+  setLibraryAnswer(mock.library ?? libraryAnswerNow());
   callsNow = { ...callsNow, ...mock.calls };
   return [
     readHandler(tools),
-    callHandler(tools, "saveProfile", generated.getSaveProfileMockHandler()),
-    callHandler(tools, "addContact", generated.getAddContactMockHandler()),
-    callHandler(tools, "orderContacts", generated.getOrderContactsMockHandler()),
-    callHandler(tools, "editContact", generated.getEditContactMockHandler()),
-    callHandler(tools, "deleteContact", generated.getDeleteContactMockHandler()),
-    callHandler(tools, "addJob", generated.getAddJobMockHandler()),
-    callHandler(tools, "orderJobs", generated.getOrderJobsMockHandler()),
-    callHandler(tools, "editJob", generated.getEditJobMockHandler()),
-    callHandler(tools, "deleteJob", generated.getDeleteJobMockHandler()),
-    callHandler(tools, "addRole", generated.getAddRoleMockHandler()),
-    callHandler(tools, "orderRoles", generated.getOrderRolesMockHandler()),
-    callHandler(tools, "editRole", generated.getEditRoleMockHandler()),
-    callHandler(tools, "deleteRole", generated.getDeleteRoleMockHandler()),
-    callHandler(tools, "addBullet", generated.getAddBulletMockHandler()),
-    callHandler(tools, "orderBullets", generated.getOrderBulletsMockHandler()),
-    callHandler(tools, "editBullet", generated.getEditBulletMockHandler()),
-    callHandler(tools, "deleteBullet", generated.getDeleteBulletMockHandler()),
+    callHandler(tools, "saveProfile", generated.getSaveProfileMockHandler(), saveMockedProfile),
+    ...libraryMockKindNames.flatMap((names) => kindHandlers(tools, names)),
   ];
 };

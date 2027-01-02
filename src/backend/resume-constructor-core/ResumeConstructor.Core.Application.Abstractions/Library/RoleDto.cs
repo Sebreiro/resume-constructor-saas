@@ -9,6 +9,7 @@ public sealed class RoleDto
     /// <summary>Initializes a new instance of the <see cref="RoleDto"/> class.</summary>
     /// <param name="id">The id of the role.</param>
     /// <param name="version">The version of the role, which the next edit or deletion names.</param>
+    /// <param name="createdAt">The moment the role was made, which no edit changes.</param>
     /// <param name="title">The title.</param>
     /// <param name="start">The start as <c>YYYY-MM</c> or <c>YYYY</c>.</param>
     /// <param name="end">The end in the same form, or nothing for a role the person still holds.</param>
@@ -17,6 +18,7 @@ public sealed class RoleDto
     public RoleDto(
             Guid id,
             int version,
+            DateTimeOffset createdAt,
             string title,
             string start,
             string? end,
@@ -25,6 +27,7 @@ public sealed class RoleDto
     {
         Id = id;
         Version = version;
+        CreatedAt = createdAt;
         Title = title;
         Start = start;
         End = end;
@@ -37,6 +40,9 @@ public sealed class RoleDto
 
     /// <summary>Gets the version of the role, which the next edit or deletion names.</summary>
     public int Version { get; private set; }
+
+    /// <summary>Gets the moment the role was made, which no edit changes.</summary>
+    public DateTimeOffset CreatedAt { get; private set; }
 
     /// <summary>Gets the title.</summary>
     public string Title { get; private set; }

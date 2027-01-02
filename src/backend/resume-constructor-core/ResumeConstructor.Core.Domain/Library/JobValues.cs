@@ -1,7 +1,10 @@
 namespace ResumeConstructor.Core.Domain.Library;
 
-/// <summary>The checked values of a job. They are made by <see cref="Check"/> only.</summary>
-public sealed class JobValues
+/// <summary>
+/// The checked values of a job. They are made by <see cref="Check"/> only. They edit a job and do not add one: a job
+/// always has a role, so <see cref="UserLibrary.AddJob"/> takes the values of both.
+/// </summary>
+public sealed class JobValues : ItemValues<Job>
 {
     /// <summary>Gets the name of the company.</summary>
     public string Company { get; }
@@ -26,6 +29,12 @@ public sealed class JobValues
                         value: description,
                         limit: LibraryLimits.MaxDescriptionLength));
         return reader.Answer(values: values);
+    }
+
+    /// <inheritdoc/>
+    internal override bool ApplyTo(Job item)
+    {
+        return item.Edit(values: this);
     }
 
     private JobValues(string company, string? description)

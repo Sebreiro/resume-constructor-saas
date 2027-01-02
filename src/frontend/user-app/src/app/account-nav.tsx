@@ -1,7 +1,8 @@
-import { Link, useRouter } from "@tanstack/react-router";
+import { Link, useLinkProps, useRouter } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "@/shared/i18n";
+import { focusPageTitle } from "@/shared/ui";
 import styles from "./account-nav.module.css";
 import { useShownSession } from "./shown-session";
 import { SignOutButton } from "./sign-out-button";
@@ -49,6 +50,36 @@ const VisitorLinks = () => {
 };
 
 /**
+ * The link "Library". On the library page itself it goes to the top of the page and puts keyboard focus on the title,
+ * as a move to another page does. The rule of `focus-after-move.ts` looks at moves of the path only, and a second press
+ * is no move at all, so the link does it. Nothing that is open on the page closes. A press that opens another tab or
+ * window moves nothing here.
+ *
+ * @returns The link.
+ */
+const LibraryLink = () => {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { onClick, ...link } = useLinkProps({ to: "/library", className: styles["item"] });
+
+  return (
+    <a
+      {...link}
+      onClick={(event) => {
+        const isHere = router.state.location.pathname === "/library";
+        onClick?.(event);
+        if (isHere && event.isDefaultPrevented()) {
+          focusPageTitle();
+          window.scrollTo({ top: 0, behavior: "instant" });
+        }
+      }}
+    >
+      {t("header.library")}
+    </a>
+  );
+};
+
+/**
  * The account items of the page header, inside one `nav` element. They follow the app's one session query, the same
  * answer the guards read, so the header asks nothing of its own.
  *
@@ -56,8 +87,8 @@ const VisitorLinks = () => {
  *   placeholder.
  * - For a visitor, and when the session request failed before any answer, the `nav` holds the links "Sign in" to
  *   `/sign-in` and "Sign up" to `/sign-up`.
- * - For a signed-in user it holds the link "Library" to `/library`, the link "Account" to `/account` and the button
- *   "Sign out".
+ * - For a signed-in user it holds the link "Library" to `/library` ({@link LibraryLink}), the link "Account" to
+ *   `/account` and the button "Sign out".
  *
  * The last answer stays while the session is asked again, also by a page that opens, so the items never go blank and
  * never change before the new answer is there. Every item is a fixed text of the shared translation files: the header
@@ -108,9 +139,7 @@ export const AccountNav = ({ failurePlace }: AccountNavProps) => {
     <nav className={styles["nav"]} aria-busy={isSigningOut ? "true" : undefined}>
       {session?.state === "SignedIn" ? (
         <>
-          <Link to="/library" className={styles["item"]}>
-            {t("header.library")}
-          </Link>
+          <LibraryLink />
           <Link to="/account" className={styles["item"]}>
             {t("header.account")}
           </Link>

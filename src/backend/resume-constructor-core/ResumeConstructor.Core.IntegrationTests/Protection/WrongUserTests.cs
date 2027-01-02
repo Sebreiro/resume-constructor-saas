@@ -165,7 +165,11 @@ public sealed class WrongUserTests
     {
         IReadOnlyDictionary<string, Guid> ids = RouteSamples.IdsOf(filled: new LibraryFiller.Filled(
                 libraryId: Guid.NewGuid(),
-                ids: [.. Enumerable.Range(start: 0, count: 9).Select(selector: _ => Guid.NewGuid())]));
+                ids:
+                [
+                    .. Enumerable.Range(start: 0, count: LibraryFiller.ItemsOfAFullLibrary)
+                            .Select(selector: _ => Guid.NewGuid()),
+                ]));
         await using var factory = new ResumeApiFactory();
         JsonObject document = await ContractIds.ReadDocumentAsync(factory: factory);
 
@@ -295,7 +299,8 @@ public sealed class WrongUserTests
 
         ofAnotherUser.ShouldRefuse(statusCode: HttpStatusCode.NotFound, code: "NotFound");
         ofAnotherUser.WithoutTheTraceId().ShouldBe(expected: ofNobody.WithoutTheTraceId());
-        StoredLibraryRows.CountOf(rows: before, table: "library_item").ShouldBe(expected: 18);
+        StoredLibraryRows.CountOf(rows: before, table: "library_item").ShouldBe(
+                expected: 2 * LibraryFiller.ItemsOfAFullLibrary);
         (await ReadRowsOfBothAsync(factory: factory, first: foreign, second: own)).ShouldBe(expected: before);
         await ShouldAnswerDeletedItemsAsync(
                 factory: factory,
@@ -361,14 +366,13 @@ public sealed class WrongUserTests
         LibraryAnswer own = await LibraryCalls.GetLibraryAsync(client: other);
         LibraryAnswer after = await LibraryCalls.GetLibraryAsync(client: client);
 
-        empty.ShouldHoldJson(expected: $$"""{"libraryId":"{{otherId}}","contacts":[],"jobs":[]}""");
+        empty.ShouldHoldJson(expected: $$"""{"libraryId": "{{otherId}}", {{NoItems}}}""");
         saved.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
         own.ShouldHoldJson(expected: $$"""
                 {
                   "libraryId": "{{otherId}}",
                   "profile": {"version": 1, "fullName": "Grace Example"},
-                  "contacts": [],
-                  "jobs": []
+                  {{NoItems}}
                 }
                 """);
         before.Text.ShouldContain(expected: "Ada Example");
@@ -381,6 +385,13 @@ public sealed class WrongUserTests
     private const string ForgottenRoute = "/api/test/forgotten/{itemId:guid}";
     private const string ForgottenPublicRoute = "/api/test/forgotten-public";
     private const char NameSeparator = '+';
+
+    /// <summary>The lists of a library without an item, as members of its JSON.</summary>
+    private const string NoItems =
+            """
+            "contacts": [], "jobs": [], "summaries": [], "education": [], "skillGroups": [], "spokenLanguages": [],
+            "projects": [], "certifications": [], "customSections": []
+            """;
 
     private const string HowToListAPublicRoute =
             "Each route named here asks for no session. Give it RequireAuthorization(), or add it with its reason to "
@@ -435,6 +446,24 @@ public sealed class WrongUserTests
         (RouteSamples.SecondBulletId, LibraryCalls.Bullets),
         (RouteSamples.ContactId, ApiRoutes.LibraryContacts),
         (RouteSamples.SecondContactId, ApiRoutes.LibraryContacts),
+        (RouteSamples.SummaryId, ApiRoutes.LibrarySummaries),
+        (RouteSamples.SecondSummaryId, ApiRoutes.LibrarySummaries),
+        (RouteSamples.EducationId, ApiRoutes.LibraryEducation),
+        (RouteSamples.SecondEducationId, ApiRoutes.LibraryEducation),
+        (RouteSamples.ProjectId, ApiRoutes.LibraryProjects),
+        (RouteSamples.SecondProjectId, ApiRoutes.LibraryProjects),
+        (RouteSamples.CertificationId, ApiRoutes.LibraryCertifications),
+        (RouteSamples.SecondCertificationId, ApiRoutes.LibraryCertifications),
+        (RouteSamples.SpokenLanguageId, ApiRoutes.LibrarySpokenLanguages),
+        (RouteSamples.SecondSpokenLanguageId, ApiRoutes.LibrarySpokenLanguages),
+        (RouteSamples.SkillGroupId, ApiRoutes.LibrarySkillGroups),
+        (RouteSamples.SecondSkillGroupId, ApiRoutes.LibrarySkillGroups),
+        (RouteSamples.SkillId, LibraryCalls.Skills),
+        (RouteSamples.SecondSkillId, LibraryCalls.Skills),
+        (RouteSamples.CustomSectionId, ApiRoutes.LibraryCustomSections),
+        (RouteSamples.SecondCustomSectionId, ApiRoutes.LibraryCustomSections),
+        (RouteSamples.CustomItemId, LibraryCalls.CustomItems),
+        (RouteSamples.SecondCustomItemId, LibraryCalls.CustomItems),
     ];
 
     /// <summary>
