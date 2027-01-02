@@ -1,20 +1,19 @@
 /**
- * The name of a fixed section of a resume, as the contract writes it.
+ * What the request of each kind of change carries. The queue reads only the ids of the items; the rest it hands on.
  */
-export type ResumeChangeSection =
-  "Summaries" | "WorkExperience" | "Education" | "Skills" | "Languages" | "Projects" | "Certifications";
+interface ResumeChangeBodies {
+  readonly shown: { readonly isShown: boolean; readonly itemIds: readonly string[] };
+  readonly itemOrder: { readonly itemIds: readonly string[] };
+  readonly sectionOrder: { readonly sections: readonly ({ readonly section: string } | { readonly itemId: string })[] };
+}
 
 /**
  * One change of a resume, as one request carries it. It names a state or a whole order and never a step from what was
  * there, so sending it twice stores the same as sending it once.
  */
-export type ResumeChange =
-  | { readonly kind: "shown"; readonly isShown: boolean; readonly itemIds: readonly string[] }
-  | { readonly kind: "itemOrder"; readonly itemIds: readonly string[] }
-  | {
-      readonly kind: "sectionOrder";
-      readonly sections: readonly ({ readonly section: ResumeChangeSection } | { readonly itemId: string })[];
-    };
+export type ResumeChange = {
+  readonly [Kind in keyof ResumeChangeBodies]: { readonly kind: Kind } & ResumeChangeBodies[Kind];
+}[keyof ResumeChangeBodies];
 
 /**
  * What the queue of one resume does now. These events lead from one phase to another; every other one keeps it:
