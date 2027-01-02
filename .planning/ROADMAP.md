@@ -458,7 +458,56 @@ languages, projects, certifications and a custom section.
   4. User adds a custom section with a title of their own and items in it.
   5. User reorders the items of every section, and every change is private to the user and recorded, as in the
      library core.
-**Plans**: TBD
+**Plans**: 0/23 plans executed
+
+Plans:
+**Wave 1**
+- [ ] 05-01-PLAN.md — The value rules the new kinds share, general field names, the bound of a request body (wave 1)
+- [ ] 05-02-PLAN.md — Every text of the phase in both languages, and the draft privacy policy with its new version (wave 1)
+- [ ] 05-03-PLAN.md — The contract types and the addresses of the nine new kinds (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [ ] 05-04-PLAN.md — One general add and edit in the domain and the use cases, on the four existing kinds (wave 2)
+- [ ] 05-05-PLAN.md — The general form and the table of kinds, on the existing kinds (wave 2)
+- [ ] 05-23-PLAN.md — One declaration for the routes of a kind, and one table for the walks over them (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [ ] 05-06-PLAN.md — The nine new kinds in the domain (wave 3)
+- [ ] 05-07-PLAN.md — The general list and the card with a list inside, on the existing kinds (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [ ] 05-08-PLAN.md — Columns, one migration, the change log of every new kind, a filled test library (wave 4)
+- [ ] 05-09-PLAN.md — The use cases of the five flat kinds (wave 4)
+- [ ] 05-10-PLAN.md — The shared date, text and link fields, and error texts by kind and field (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [ ] 05-11-PLAN.md — The use cases of groups, skills, own sections and their items (wave 5)
+- [ ] 05-12-PLAN.md — The links to the sections, an address for each, and the guard of an open form (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [ ] 05-13-PLAN.md — The published read answers every new kind, and the app takes the wider answer (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 05-14-PLAN.md — The twenty routes of the flat kinds (wave 7)
+- [ ] 05-17-PLAN.md — The nine sections on the page, and the guard for a library of 2,000 items (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 05-15-PLAN.md — The sixteen routes of groups, skills, own sections and items (wave 8)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 05-16-PLAN.md — The calls of the app for all new routes, and their mocks (wave 9)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [ ] 05-18-PLAN.md — Summaries, languages and certifications on the page (wave 10)
+- [ ] 05-19-PLAN.md — Education and projects on the page (wave 10)
+- [ ] 05-20-PLAN.md — Skill groups with skills, and own sections with items (wave 10)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [ ] 05-21-PLAN.md — The proofs of the phase in the browser on the real backend (wave 11)
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [ ] 05-22-PLAN.md — Record 0010, and every document read against the code (wave 12)
+
 **UI hint**: yes
 
 ### Phase 6: Resume selection
