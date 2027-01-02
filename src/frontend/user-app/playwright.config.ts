@@ -17,7 +17,7 @@ const databasePath = join(runDatabaseFolder(), "resume-constructor.db");
  * at the app under test. The worker looks for an e-mail to send every 200 ms, so a test that waits for a caught
  * e-mail gets it at once. The password hash has few iterations, the same kind of e-mail may go to one account again
  * without a wait, and no limit by client address is reached: every test of every engine calls from one address. No
- * test reaches the limit of library changes of one account either. These weak values are fit only for a test, so they
+ * test reaches the limit of content changes of one account either. These weak values are fit only for a test, so they
  * exist only here, as environment variables of the backend this run starts, and in no settings file of the backend.
  */
 const accountSettings = {
@@ -30,7 +30,7 @@ const accountSettings = {
   RateLimits__SignIn__PermitLimit: "100000",
   RateLimits__ResendVerification__PermitLimit: "100000",
   RateLimits__ForgotPassword__PermitLimit: "100000",
-  RateLimits__LibraryChange__PermitLimit: "100000",
+  RateLimits__ContentChange__PermitLimit: "100000",
 };
 
 /**

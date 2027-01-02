@@ -24,7 +24,7 @@ using Xunit;
 namespace ResumeConstructor.Core.IntegrationTests.Protection;
 
 /// <summary>
-/// Proofs of the limit of library changes, on the route that saves the profile. It counts the changes of one account,
+/// Proofs of the limit of content changes, on the route that saves the profile. It counts the changes of one account,
 /// whichever client sends them, and never counts them for another account. A change over the limit answers 429 as
 /// every other limit does and stores nothing, and the read has no limit. A host whose permit limit or window is not
 /// positive does not start, so the limit cannot be switched off by a wrong number. That every other changing route has
@@ -32,15 +32,15 @@ namespace ResumeConstructor.Core.IntegrationTests.Protection;
 /// that exists only in the tests. Every call of a test host comes from no client address, so all accounts of a test
 /// share one.
 /// </summary>
-public sealed class LibraryChangeLimitTests
+public sealed class ContentChangeLimitTests
 {
     /// <summary>
-    /// A host whose permit limit of library changes is zero does not start, and the one failure it reports names
+    /// A host whose permit limit of content changes is zero does not start, and the one failure it reports names
     /// that setting.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task CreateClient_LibraryChangePermitZero_FailsAndNamesTheSetting()
+    public async Task CreateClient_ContentChangePermitZero_FailsAndNamesTheSetting()
     {
         await using var shared = new ResumeApiFactory();
         await using WebApplicationFactory<Program> factory = WithSetting(
@@ -57,12 +57,12 @@ public sealed class LibraryChangeLimitTests
     }
 
     /// <summary>
-    /// A host whose window of library changes is zero does not start, and the one failure it reports names that
+    /// A host whose window of content changes is zero does not start, and the one failure it reports names that
     /// setting.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task CreateClient_LibraryChangeWindowZero_FailsAndNamesTheSetting()
+    public async Task CreateClient_ContentChangeWindowZero_FailsAndNamesTheSetting()
     {
         await using var shared = new ResumeApiFactory();
         await using WebApplicationFactory<Program> factory = WithSetting(
@@ -416,8 +416,8 @@ public sealed class LibraryChangeLimitTests
         next.ShouldBe(expected: HttpStatusCode.TooManyRequests);
     }
 
-    private const string PermitLimitKey = "RateLimits:LibraryChange:PermitLimit";
-    private const string WindowKey = "RateLimits:LibraryChange:Window";
+    private const string PermitLimitKey = "RateLimits:ContentChange:PermitLimit";
+    private const string WindowKey = "RateLimits:ContentChange:Window";
     private const string FirstEmail = "first@example.test";
     private const string OtherEmail = "other@example.test";
     private const string OtherLibrary = "0197a1c4-5b7e-7c3a-9a41-2f6d0e8b1c55";
@@ -496,7 +496,7 @@ public sealed class LibraryChangeLimitTests
         {
             endpoints.MapPut(pattern: Path + "/{id}", handler: Change)
                     .RequireAuthorization()
-                    .AddEndpointFilter<LibraryChangeLimit>();
+                    .AddEndpointFilter<ContentChangeLimit>();
         }
 
         private static NoContent Change(Guid id)

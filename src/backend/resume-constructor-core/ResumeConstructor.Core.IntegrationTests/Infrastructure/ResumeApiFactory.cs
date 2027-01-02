@@ -173,7 +173,7 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
         "GoogleStart",
         "GoogleCallback",
         "GoogleSignUp",
-        "LibraryChange",
+        "ContentChange",
     ];
 
     private readonly string _environment;
