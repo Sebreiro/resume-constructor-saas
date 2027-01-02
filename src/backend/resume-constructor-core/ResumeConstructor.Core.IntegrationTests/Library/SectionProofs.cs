@@ -94,15 +94,14 @@ internal static class SectionProofs
     }
 
     /// <summary>
-    /// The text that the add of an item sends, with each sign as itself, so its size is the one of the app.
+    /// Gives the text that the add of an item sends, with each sign as itself and not as a code, which is how a browser
+    /// writes it. So its size is the one of a request of the app.
     /// </summary>
-    /// <param name="libraryId">The id of the library.</param>
     /// <param name="values">The values of the item.</param>
-    /// <returns>The body as it is sent.</returns>
-    internal static string TextOfAnAdd(Guid libraryId, JsonObject values)
+    /// <returns>The body, with the id of any library.</returns>
+    internal static string TextOfAnAdd(JsonObject values)
     {
-        return LibraryBodies.Add(libraryId: libraryId, values: values.DeepClone().AsObject())
-                .ToJsonString(options: _unescaped);
+        return TextOf(body: LibraryBodies.Add(libraryId: Guid.NewGuid(), values: values.DeepClone().AsObject()));
     }
 
     private const string Email = "ada.lovelace@example.test";
@@ -148,7 +147,7 @@ internal static class SectionProofs
                 client: client,
                 method: HttpMethod.Post,
                 address: entry.AddressOf(filled),
-                json: TextOfAnAdd(libraryId: filled.LibraryId, values: ObjectOf(json: values)));
+                json: TextOf(body: LibraryBodies.Add(libraryId: filled.LibraryId, values: ObjectOf(json: values))));
     }
 
     private static Task<LibraryAnswer> EditAsync(
@@ -162,8 +161,12 @@ internal static class SectionProofs
                 client: client,
                 method: HttpMethod.Put,
                 address: LibraryCalls.AddressOf(list: entry.AddressOfItems, id: id),
-                json: LibraryBodies.Edit(version: version, values: ObjectOf(json: values))
-                        .ToJsonString(options: _unescaped));
+                json: TextOf(body: LibraryBodies.Edit(version: version, values: ObjectOf(json: values))));
+    }
+
+    private static string TextOf(JsonObject body)
+    {
+        return body.ToJsonString(options: _unescaped);
     }
 
     /// <summary>

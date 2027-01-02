@@ -51,7 +51,11 @@ internal static class LibraryEndpoints
         JobEndpoints.Map(app: changes);
         RoleEndpoints.Map(app: changes);
         BulletEndpoints.Map(app: changes);
+        SummaryEndpoints.Map(app: changes);
+        EducationEndpoints.Map(app: changes);
         SpokenLanguageEndpoints.Map(app: changes);
+        ProjectEndpoints.Map(app: changes);
+        CertificationEndpoints.Map(app: changes);
     }
 
     private static ValueTask<object?> ForbidStoring(
