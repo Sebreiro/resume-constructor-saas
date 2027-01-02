@@ -1,6 +1,12 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { applyLibraryMock, mockFilledLibrary, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
+import {
+  applyLibraryMock,
+  mockEmptyLibrary,
+  mockFilledLibrary,
+  releaseHeldLibraryRequests,
+  sentLibraryRequests,
+} from "@/api";
 import type { LibraryCallAnswer, LibraryOperationName } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
@@ -9,9 +15,12 @@ import { LibraryScreen } from "./library-screen";
 import {
   button,
   heading,
+  headingsIn,
   renderLibraryScreen,
   renderWithLibrary,
   resizePage,
+  sectionHeadings,
+  sectionLists,
   testEmail,
   testPhone,
 } from "./library-test-page";
@@ -22,7 +31,14 @@ const linkTo = (name: string) => links.getByRole("link", { name, exact: true });
 
 const addresses = [
   ["Profile", "/library#profile"],
+  ["Summaries", "/library#summaries"],
   ["Work experience", "/library#experience"],
+  ["Education", "/library#education"],
+  ["Skills", "/library#skills"],
+  ["Languages", "/library#languages"],
+  ["Projects", "/library#projects"],
+  ["Certifications", "/library#certifications"],
+  ["Your own sections", "/library#own-sections"],
 ] as const;
 
 const topOf = (name: string): number => Math.round(heading(name).element().getBoundingClientRect().top);
@@ -44,16 +60,25 @@ test("is a named navigation with a list of one link for each section", async () 
   expect(linksNow()).toEqual(addresses.map(([name, address]) => [name, address, null]));
 });
 
-test.for(["en", "es"] as const)("each link has the text of its heading: %s", async (language) => {
-  await renderLibraryScreen({});
+test.for([
+  { language: "en", what: "an empty library", library: mockEmptyLibrary },
+  { language: "en", what: "a filled library", library: { ...mockFilledLibrary, ...sectionLists } },
+  { language: "es", what: "an empty library", library: mockEmptyLibrary },
+  { language: "es", what: "a filled library", library: { ...mockFilledLibrary, ...sectionLists } },
+] as const)(
+  "the headings stand in their fixed order, and each link has the text of its heading: $what, $language",
+  async ({ language, library }) => {
+    const { container } = await renderLibraryScreen({ library });
 
-  await setLanguage(language);
+    await setLanguage(language);
 
-  await expect.element(heading(language === "en" ? "Profile" : "Perfil")).toBeVisible();
-  const headings = page.getByRole("heading", { level: 2 }).elements();
-  const shown = page.getByRole("navigation").getByRole("link").elements();
-  expect(shown.map(({ textContent }) => textContent)).toEqual(headings.map(({ textContent }) => textContent));
-});
+    await expect.poll(() => headingsIn(container)).toEqual(sectionHeadings[language]);
+    const shown = page.getByRole("navigation").getByRole("link").elements();
+    expect(shown.map(({ textContent }) => ["H2", textContent])).toEqual(
+      sectionHeadings[language].filter(([level]) => level === "H2"),
+    );
+  },
+);
 
 test("is not on the page while the library loads and after a failed load", async () => {
   const { queryClient } = await renderWithLibrary(<LibraryScreen />, { library: "loading" });
@@ -160,12 +185,12 @@ test.for([
   const [first, second] = boxes();
   expect((second?.left ?? 0) - (first?.right ?? 0)).toBeCloseTo(16, 0);
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
-  nav.element().setAttribute("style", "width: 150px");
+  nav.element().setAttribute("style", "width: 110px");
 
   const [upper, lower] = boxes();
   expect(lower?.top).toBe(upper?.bottom);
   expect(lower?.left).toBe(upper?.left);
-  expect(boxes().map(({ height }) => Math.round(height))).toEqual([31, 31]);
+  expect([upper, lower].map((box) => Math.round(box?.height ?? 0))).toEqual([31, 31]);
 });
 
 /**

@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures.ts";
 import {
   addContact,
   addJob,
+  emptyParts,
   itemNamed,
   libraryPath,
   libraryTexts,
@@ -12,6 +13,7 @@ import {
   openNewLibrary,
   partOf,
   saveForm,
+  sectionNames,
 } from "./library.ts";
 
 /**
@@ -54,11 +56,8 @@ const watchForFirstUser = async (page: Page): Promise<() => Promise<readonly str
 };
 
 const expectEmptyLibrary = async (page: Page): Promise<void> => {
-  for (const [part, text] of [
-    [libraryTexts.profile, libraryTexts.noName],
-    [libraryTexts.contacts, libraryTexts.noContacts],
-    [libraryTexts.work, libraryTexts.noJobs],
-  ] as const) {
+  await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText([...sectionNames]);
+  for (const [part, text] of emptyParts) {
     await expect(partOf(page, part).getByText(text, { exact: true })).toBeVisible();
     await expect(partOf(page, part).getByRole("listitem")).toHaveCount(0);
   }

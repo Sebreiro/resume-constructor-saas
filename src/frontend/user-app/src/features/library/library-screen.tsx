@@ -9,17 +9,24 @@ import { useTranslation } from "@/shared/i18n";
 import { PageTitle, focusPageTitle } from "@/shared/ui";
 import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
 import type { Announcement } from "./announcement-region";
+import { CertificationsSection } from "./certifications-section";
 import { ContactsPart } from "./contacts-part";
+import { EducationSection } from "./education-section";
+import { LanguagesSection } from "./languages-section";
 import { LibraryLoad } from "./library-load";
 import type { LibraryLoadProps } from "./library-load";
 import { LibraryPart } from "./library-part";
 import styles from "./library-screen.module.css";
 import { librarySections } from "./library-sections";
 import type { LibrarySection } from "./library-sections";
+import { OwnSectionsSection } from "./own-sections-section";
 import { ProfilePart } from "./profile-part";
+import { ProjectsSection } from "./projects-section";
 import { OpenForm } from "./open-form";
 import type { PagePartProps } from "./library-page";
 import { SectionLinks } from "./section-links";
+import { SkillsSection } from "./skills-section";
+import { SummariesSection } from "./summaries-section";
 import { useLeavingGuard } from "./use-leaving-guard";
 import { isFocusWith } from "./use-library-focus";
 import { useLibraryPage } from "./use-library-page";
@@ -38,20 +45,6 @@ interface LibraryPartsProps {
 
   /** Says that a change was stored and the library could not be read after it. */
   readonly onSavedNotRead: () => void;
-}
-
-/**
- * What the page draws in a section beside its heading.
- */
-interface SectionContent {
-  /** Tells whether the section has something to show, so its empty text leaves. */
-  readonly hasItems: (library: LibraryResponseDto) => boolean;
-
-  /** The key of the empty text. */
-  readonly emptyKey: "profile.empty" | "work.empty";
-
-  /** What stands under the heading and the empty text. */
-  readonly Content: ComponentType<PagePartProps>;
 }
 
 /**
@@ -76,15 +69,19 @@ const ProfileSection = ({ page }: PagePartProps) => {
 };
 
 /**
- * What stands in each section of the page. The order of the sections is the one of {@link librarySections}.
+ * What stands in each section of the page under its heading and the text of an empty section. Everything else of a
+ * section, and its place on the page, is in {@link librarySections}.
  */
-const sectionContents: Readonly<Record<LibrarySection["id"], SectionContent>> = {
-  profile: {
-    hasItems: ({ profile }) => profile !== undefined && profile !== null,
-    emptyKey: "profile.empty",
-    Content: ProfileSection,
-  },
-  experience: { hasItems: ({ jobs }) => jobs.length > 0, emptyKey: "work.empty", Content: WorkPart },
+const sectionContents: Readonly<Record<LibrarySection["id"], ComponentType<PagePartProps>>> = {
+  profile: ProfileSection,
+  summaries: SummariesSection,
+  experience: WorkPart,
+  education: EducationSection,
+  skills: SkillsSection,
+  languages: LanguagesSection,
+  projects: ProjectsSection,
+  certifications: CertificationsSection,
+  "own-sections": OwnSectionsSection,
 };
 
 /**
@@ -110,8 +107,8 @@ const LibraryParts = ({ library, announce, onSavedNotRead }: LibraryPartsProps) 
   return (
     <>
       <SectionLinks />
-      {librarySections.map(({ id, kind, headingKey }) => {
-        const { hasItems, emptyKey, Content } = sectionContents[id];
+      {librarySections.map(({ id, kind, headingKey, emptyKey, hasItems }) => {
+        const Content = sectionContents[id];
         return (
           <LibraryPart
             key={id}
