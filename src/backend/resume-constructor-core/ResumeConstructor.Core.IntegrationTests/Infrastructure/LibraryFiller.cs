@@ -144,10 +144,10 @@ internal static class LibraryFiller
         library.SaveProfile(
                 version: null,
                 values: ProfileValues.Check(fullName: "Ada Example", location: "Madrid").Values.ShouldNotBeNull());
-        library.AddContact(
+        library.Add(
                 seed: seeds[0],
                 values: ContactOf(type: ContactType.Email, value: "ada@example.test", label: null));
-        library.AddContact(
+        library.Add(
                 seed: seeds[1],
                 values: ContactOf(type: ContactType.Other, value: "https://blog.example.test", label: "Blog"));
         AddJob(library: library, job: seeds[2], role: seeds[4], company: "First Ltd");

@@ -87,15 +87,17 @@ public sealed class UserLibrary
         return Done(hasChanged: true, item: null);
     }
 
-    /// <summary>Adds a contact at the end of the contacts.</summary>
+    /// <summary>Adds an item that stands directly in the library at the end of the items of its kind.</summary>
+    /// <typeparam name="TItem">The kind of the item.</typeparam>
     /// <param name="seed">The id and the time of creation.</param>
-    /// <param name="values">The values of the contact.</param>
-    /// <returns>The contact, or why it was not added.</returns>
-    public LibraryChangeResult AddContact(ItemSeed seed, ContactValues values)
+    /// <param name="values">The values of the item.</param>
+    /// <returns>The item, or why it was not added.</returns>
+    public LibraryChangeResult Add<TItem>(ItemSeed seed, RootValues<TItem> values)
+            where TItem : LibraryItem
     {
         return AddTo(
                 parentId: null,
-                make: position => new Contact(seed: seed, accountId: AccountId, position: position, values: values));
+                make: position => values.Make(seed: seed, accountId: AccountId, position: position));
     }
 
     /// <summary>Adds a job with its first role at the end of the jobs.</summary>
@@ -155,14 +157,16 @@ public sealed class UserLibrary
                 : Refuse(outcome: LibraryChangeOutcome.NotFound);
     }
 
-    /// <summary>Gives a contact other values.</summary>
-    /// <param name="id">The id of the contact.</param>
+    /// <summary>Gives an item other values.</summary>
+    /// <typeparam name="TItem">The kind of the item.</typeparam>
+    /// <param name="id">The id of the item.</param>
     /// <param name="version">The version the user saw.</param>
     /// <param name="values">The values, all of them.</param>
-    /// <returns>The contact, or why it was not changed.</returns>
-    public LibraryChangeResult EditContact(Guid id, int version, ContactValues values)
+    /// <returns>The item, or why it was not changed.</returns>
+    public LibraryChangeResult Edit<TItem>(Guid id, int version, ItemValues<TItem> values)
+            where TItem : LibraryItem
     {
-        return Edit<Contact>(id: id, version: version, edit: contact => contact.Edit(values: values));
+        return Edit<TItem>(id: id, version: version, edit: values.ApplyTo);
     }
 
     /// <summary>Gives a job other values.</summary>

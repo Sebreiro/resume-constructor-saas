@@ -18,49 +18,36 @@ internal sealed class ContactService : IContactService
     }
 
     /// <inheritdoc />
-    public async Task<LibraryResultDto<ContactDto>> AddAsync(
+    public Task<LibraryResultDto<ContactDto>> AddAsync(
             Guid accountId,
             Guid libraryId,
             ContactValuesDto values,
             CancellationToken cancellationToken)
     {
-        Checked<ContactValues> contact = Check(values: values);
-        if (contact.Values is not ContactValues contactValues)
-        {
-            return Invalid(contact: contact);
-        }
-
-        if (libraryId != accountId)
-        {
-            return LibraryChangeRunner.Ended<ContactDto>(outcome: LibraryOutcome.NotFound);
-        }
-
-        ItemSeed seed = _runner.NewSeed();
-        return await ChangeAsync(
+        return _runner.AddAsync<Contact, ContactValues, ContactDto>(
                 accountId: accountId,
+                libraryId: libraryId,
                 action: ChangeAction.ContactAdded,
-                change: library => library.AddContact(seed: seed, values: contactValues),
+                values: Check(values: values),
+                answer: (_, contact) => LibraryMapping.ContactOf(contact: contact),
                 cancellationToken: cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<LibraryResultDto<ContactDto>> EditAsync(
+    public Task<LibraryResultDto<ContactDto>> EditAsync(
             Guid accountId,
             Guid contactId,
             int version,
             ContactValuesDto values,
             CancellationToken cancellationToken)
     {
-        Checked<ContactValues> contact = Check(values: values);
-        if (contact.Values is not ContactValues contactValues)
-        {
-            return Invalid(contact: contact);
-        }
-
-        return await ChangeAsync(
+        return _runner.EditAsync<Contact, ContactValues, ContactDto>(
                 accountId: accountId,
+                id: contactId,
+                version: version,
                 action: ChangeAction.ContactEdited,
-                change: library => library.EditContact(id: contactId, version: version, values: contactValues),
+                values: Check(values: values),
+                answer: (_, contact) => LibraryMapping.ContactOf(contact: contact),
                 cancellationToken: cancellationToken);
     }
 
@@ -101,25 +88,5 @@ internal sealed class ContactService : IContactService
                 type: LibraryMapping.StoredTypeOf(type: values.Type),
                 value: values.Value,
                 label: values.Label);
-    }
-
-    private static LibraryResultDto<ContactDto> Invalid(Checked<ContactValues> contact)
-    {
-        return LibraryChangeRunner.Invalid<ContactDto>(
-                errors: LibraryFieldPaths.ErrorsOf(violations: contact.Violations));
-    }
-
-    private Task<LibraryResultDto<ContactDto>> ChangeAsync(
-            Guid accountId,
-            ChangeAction action,
-            Func<UserLibrary, LibraryChangeResult> change,
-            CancellationToken cancellationToken)
-    {
-        return _runner.ChangeItemAsync<Contact, ContactDto>(
-                accountId: accountId,
-                action: action,
-                change: change,
-                answer: (_, contact) => LibraryMapping.ContactOf(contact: contact),
-                cancellationToken: cancellationToken);
     }
 }

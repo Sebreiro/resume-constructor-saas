@@ -1,9 +1,10 @@
+using System;
 using ResumeConstructor.Core.Domain.Text;
 
 namespace ResumeConstructor.Core.Domain.Library;
 
 /// <summary>The checked values of a contact. They are made by <see cref="Check"/> only.</summary>
-public sealed class ContactValues
+public sealed class ContactValues : RootValues<Contact>
 {
     /// <summary>Gets what the contact is.</summary>
     public ContactType Type { get; }
@@ -32,6 +33,18 @@ public sealed class ContactValues
         string checkedValue = ReadValue(reader: reader, type: type, value: value);
         string? checkedLabel = ReadLabel(reader: reader, type: type, label: label);
         return reader.Answer(values: new ContactValues(type: type, value: checkedValue, label: checkedLabel));
+    }
+
+    /// <inheritdoc/>
+    internal override Contact Make(ItemSeed seed, Guid accountId, int position)
+    {
+        return new Contact(seed: seed, accountId: accountId, position: position, values: this);
+    }
+
+    /// <inheritdoc/>
+    internal override bool ApplyTo(Contact item)
+    {
+        return item.Edit(values: this);
     }
 
     private ContactValues(ContactType type, string value, string? label)

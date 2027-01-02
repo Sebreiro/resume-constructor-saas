@@ -242,7 +242,7 @@ public sealed class LibraryUseCaseTests
     private static void AddContact(UserLibrary library, ItemSeed seed, ContactType type, string value)
     {
         string? label = type is ContactType.Other ? "Blog" : null;
-        library.AddContact(
+        library.Add(
                 seed: seed,
                 values: ContactValues.Check(type: type, value: value, label: label).Values.ShouldNotBeNull());
     }

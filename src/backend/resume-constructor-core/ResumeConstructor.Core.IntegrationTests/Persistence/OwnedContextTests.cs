@@ -271,7 +271,7 @@ public sealed class OwnedContextTests
     {
         ContactValues values = ContactValues.Check(type: ContactType.Phone, value: phone, label: null)
                 .Values.ShouldNotBeNull();
-        library.AddContact(seed: NewSeed(), values: values).Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
+        library.Add(seed: NewSeed(), values: values).Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
     }
 
     private static Job AddJob(UserLibrary library, string start, string? end)

@@ -272,7 +272,7 @@ public sealed class ContactTests
                 factory: factory,
                 accountId: libraryId,
                 action: ChangeAction.ContactAdded,
-                change: library => seeds.Select(selector: seed => library.AddContact(seed: seed, values: phone))
+                change: library => seeds.Select(selector: seed => library.Add(seed: seed, values: phone))
                         .ToArray()[^1]);
         IReadOnlyList<string> before = await StoredLibraryRows.ReadAsync(factory: factory, accountId: libraryId);
 

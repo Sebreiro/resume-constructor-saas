@@ -488,7 +488,7 @@ public sealed class UserLibraryTests
         UserLibrary library = NewLibrary();
         Contact phone = AddContact(library: library);
         ItemSeed seed = NewSeed();
-        Contact link = library.AddContact(seed: seed, values: OtherLink(path: "a", label: "Blog"))
+        Contact link = library.Add(seed: seed, values: OtherLink(path: "a", label: "Blog"))
                 .Item.ShouldBeOfType<Contact>();
 
         ShouldBeNew(item: link, kind: LibraryItemKind.Contact, seed: seed, parentId: null);
@@ -598,7 +598,7 @@ public sealed class UserLibraryTests
         AddContacts(library: library, count: 200);
 
         ShouldBeRefused(
-                result: library.AddContact(seed: NewSeed(), values: PhoneOf(number: "1")),
+                result: library.Add(seed: NewSeed(), values: PhoneOf(number: "1")),
                 outcome: LibraryChangeOutcome.ListFull);
         library.ListOf<Contact>(parentId: null).Count.ShouldBe(expected: 200);
     }
@@ -611,7 +611,7 @@ public sealed class UserLibraryTests
         AddContact(library: library);
 
         ShouldBeRefused(
-                result: library.AddContact(seed: NewSeed(), values: PhoneOf(number: "1")),
+                result: library.Add(seed: NewSeed(), values: PhoneOf(number: "1")),
                 outcome: LibraryChangeOutcome.LibraryFull);
     }
 
@@ -641,7 +641,7 @@ public sealed class UserLibraryTests
         library.Delete<Contact>(id: first.Id, version: 1, deletedAt: _deletedAt);
 
         ShouldBeDone(
-                result: library.AddContact(seed: NewSeed(), values: PhoneOf(number: "1")),
+                result: library.Add(seed: NewSeed(), values: PhoneOf(number: "1")),
                 hasChanged: true);
     }
 
@@ -726,7 +726,7 @@ public sealed class UserLibraryTests
 
     private static Contact AddContact(UserLibrary library)
     {
-        return library.AddContact(seed: NewSeed(), values: PhoneOf(number: "+34 600 000 001"))
+        return library.Add(seed: NewSeed(), values: PhoneOf(number: "+34 600 000 001"))
                 .Item.ShouldBeOfType<Contact>();
     }
 
@@ -740,7 +740,7 @@ public sealed class UserLibraryTests
 
     private static int EditContact(UserLibrary library, Contact contact, ContactValues values)
     {
-        library.EditContact(id: contact.Id, version: contact.Version, values: values)
+        library.Edit(id: contact.Id, version: contact.Version, values: values)
                 .Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
         return contact.Version;
     }

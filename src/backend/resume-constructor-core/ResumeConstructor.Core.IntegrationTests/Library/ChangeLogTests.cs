@@ -427,7 +427,7 @@ public sealed class ChangeLogTests : IAsyncDisposable
                     version: 1,
                     values: ProfileValues.Check(fullName: "Ada Byron", location: "Example City")
                             .Values.ShouldNotBeNull()),
-            library.EditContact(
+            library.Edit(
                     id: filled.ContactIds[1],
                     version: 1,
                     values: ContactValues.Check(type: ContactType.Phone, value: "+00 555 0100", label: null)
