@@ -2,9 +2,10 @@ import { isSafeLink, isSafeWebLink, toCanonicalRuns } from "@/shared/formatted-t
 import type { TextRun } from "@/shared/formatted-text";
 import { requiredError } from "@/shared/forms";
 import type { FieldError, FieldErrorsOf } from "@/shared/forms";
+import type { DateRangeValues, DateValue } from "./date-fields";
 import { toSingleLine } from "./item-values";
 import { libraryLimits } from "./library-limits";
-import { readPartialDate } from "./partial-date";
+import { isBefore, joinPartialDate, readPartialDate } from "./partial-date";
 
 /**
  * The error of a value that is wrong in another way than by its length.
@@ -79,6 +80,58 @@ export const checkRequiredDate = (year: string, written: string): FieldError | u
     return requiredError;
   }
   return readPartialDate(written) === undefined ? invalidError : undefined;
+};
+
+/**
+ * Gives the written form of a date, as a request carries it.
+ *
+ * @param date - What the fields of the date hold.
+ * @returns The written form, or nothing when no year is given.
+ */
+export const writtenDateOf = ({ month, year }: DateValue): string | undefined => {
+  const line = toSingleLine(year);
+  return line === "" ? undefined : joinPartialDate(line, month);
+};
+
+/**
+ * Checks a date that may be missing. A month without a year is refused: nobody can tell what it means.
+ *
+ * @param date - What the fields of the date hold, as the user typed it.
+ * @returns The first broken rule.
+ */
+export const checkOptionalDate = (date: DateValue): FieldError | undefined => {
+  const written = writtenDateOf(date);
+  return written === undefined && date.month === "" ? undefined : checkRequiredDate(date.year, written ?? "");
+};
+
+/**
+ * Checks a date that may be missing and must not lie before another one.
+ *
+ * @param date - What the fields of the date hold, as the user typed it.
+ * @param first - What the fields of the earlier date hold. It has a check of its own.
+ * @returns The first broken rule.
+ */
+export const checkLaterDate = (date: DateValue, first: DateValue): FieldError | undefined =>
+  checkOptionalDate(date) ??
+  (isBefore(writtenDateOf(date) ?? "", writtenDateOf(first) ?? "") ? invalidError : undefined);
+
+/**
+ * Checks two dates that may be missing and the box beside them. No date is an answer, and so is an end alone. A start
+ * without an end can mean two things, so it needs the box, and the box needs a start: the form asks and guesses
+ * nothing. The end is not checked while the box is ticked.
+ *
+ * @param values - What the fields hold, as the user typed it.
+ * @returns The first broken rule of each date that breaks one.
+ */
+export const checkDateRange = (values: DateRangeValues): FieldErrorsOf<"start" | "end"> => {
+  const start = { month: values.startMonth, year: values.startYear };
+  const end = { month: values.endMonth, year: values.endYear };
+  const hasStart = writtenDateOf(start) !== undefined;
+  const hasEnd = writtenDateOf(end) !== undefined;
+  return errorsOf({
+    start: checkOptionalDate(start) ?? (values.goesOn && !hasStart ? requiredError : undefined),
+    end: values.goesOn ? undefined : (checkLaterDate(end, start) ?? (hasStart && !hasEnd ? requiredError : undefined)),
+  });
 };
 
 const isAllowedBy = (rule: (address: string) => boolean, address: string): boolean =>

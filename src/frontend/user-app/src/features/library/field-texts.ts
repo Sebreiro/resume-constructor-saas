@@ -1,6 +1,7 @@
 import type { FieldErrorCode } from "@/api";
 import type { FieldError } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
+import type { StartAndEndValues } from "./date-fields";
 import { isYear } from "./field-rules";
 import type { LibraryTextKey } from "./item-kind";
 import { libraryLimits } from "./library-limits";
@@ -132,27 +133,55 @@ export const formattedTexts = (required?: PlainErrorKey) =>
  * What the texts of a date depend on.
  */
 interface DateCase {
+  /** The chosen month of a date that may be missing; left out for a date that has to be there, which needs its year. */
+  readonly month?: string;
+
   /** What the year field holds. */
   readonly year: string;
 
-  /** The text for a missing date. */
-  readonly required: FieldErrorKey;
+  /** The text for a missing date; the one of a month without a year when absent. */
+  readonly required?: FieldErrorKey;
 
   /** The text for a date that lies before the one it follows; left out for a date that follows none. */
   readonly tooEarly?: PlainErrorKey;
 }
 
 /**
- * Gives the texts of a date. The server has one code for a year that is none and for a date that is too early, so what
- * the year field holds tells them apart.
+ * Gives the texts of a date. Two codes of the server have two meanings each, which what the fields hold tells apart: a
+ * wrong date is a year that is none or a date that is too early, and a missing one can be a month without its year.
  *
- * @param date - What the year field holds and the texts of the date.
+ * @param date - What the fields hold, and the texts of the date.
  * @returns The texts.
  */
-export const dateTexts = ({ year, required, tooEarly = "yearInvalid" }: DateCase): TextsOfField => {
-  const keys = { ...generalTexts.keys, Required: required, Invalid: isYear(year) ? tooEarly : "yearInvalid" } as const;
+export const dateTexts = ({
+  month = "",
+  year,
+  required = "yearMissing",
+  tooEarly = "yearInvalid",
+}: DateCase): TextsOfField => {
+  const missing = month === "" ? required : "yearMissing";
+  const keys = { ...generalTexts.keys, Required: missing, Invalid: isYear(year) ? tooEarly : "yearInvalid" } as const;
   return { ...generalTexts, keys };
 };
+
+/**
+ * Gives the texts of two dates that may be missing, which name the box beside them.
+ *
+ * @param box - The key of the words beside the box, as the form shows them.
+ * @returns The texts of both fields.
+ */
+export const dateRangeTexts = (box: LibraryTextKey) =>
+  ({
+    start: ({ startMonth, startYear }) =>
+      dateTexts({ month: startMonth, year: startYear, required: { key: "startForBox", box } }),
+    end: ({ endMonth, endYear }) =>
+      dateTexts({
+        month: endMonth,
+        year: endYear,
+        required: { key: "endForBox", box },
+        tooEarly: "endBeforeStart",
+      }),
+  }) as const satisfies FieldTexts<"start" | "end", StartAndEndValues>;
 
 /**
  * Gives the function that turns an error on a field of a form into a finished text in the active language: an error of
