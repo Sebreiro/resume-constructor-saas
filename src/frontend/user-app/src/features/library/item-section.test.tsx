@@ -6,7 +6,7 @@ import { useTranslation } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import { ItemSection } from "./item-section";
 import type { ListOwner } from "./item-section";
-import { button, gapBetween, LibraryTestPage, renderWithLibrary, resizePage } from "./library-test-page";
+import { button, gapBetween, LibraryTestPage, renderWithLibrary, resizePage, testContact } from "./library-test-page";
 import type { ListCalls, ListKind } from "./list-kind";
 
 const order = vi.fn<ListCalls["order"]>(() => Promise.resolve());
@@ -33,14 +33,7 @@ const testKind: ListKind<ContactResponseDto> = {
   },
 };
 
-const contactOf = (number: number, value: string): ContactResponseDto => ({
-  id: `01980000-0000-7000-8000-00000000000${String(number)}`,
-  version: 1,
-  type: "Phone",
-  value,
-});
-
-const [first, second] = [contactOf(1, "one"), contactOf(2, "two")];
+const [first, second] = [testContact(1, "one"), testContact(2, "two")];
 
 /**
  * Renders a page with one list and waits for its first button.
@@ -152,7 +145,7 @@ test("the question is asked in the words of the kind, and the page waits while i
 test("a name of 200 characters without a space stays inside the question at 320 pixels", async () => {
   await resizePage(320);
   const long = "W".repeat(200);
-  await renderList({ ...testKind, textOf: () => null }, contactOf(1, long));
+  await renderList({ ...testKind, textOf: () => null }, testContact(1, long));
   await button("Delete Number 1").click();
   const question = page.getByRole("group", { name: `Delete ${long}?`, exact: true });
   await expect.element(question).toBeVisible();

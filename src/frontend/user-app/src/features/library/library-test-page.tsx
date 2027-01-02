@@ -53,6 +53,21 @@ export const testPhone: ContactResponseDto = {
 };
 
 /**
+ * Makes a phone number as a contact.
+ *
+ * @param number - The last figure of its id.
+ * @param value - The phone number, or a text in its place.
+ * @returns The contact.
+ */
+export const testContact = (number: number, value: string): ContactResponseDto => ({
+  id: `01980000-0000-7000-8000-00000000000${String(number)}`,
+  version: 1,
+  createdAt: mockCreatedAt,
+  type: "Phone",
+  value,
+});
+
+/**
  * Makes a stored bullet.
  *
  * @param number - The number of the bullet, from 1 to 999, which makes its id; no two bullets of a test share it.

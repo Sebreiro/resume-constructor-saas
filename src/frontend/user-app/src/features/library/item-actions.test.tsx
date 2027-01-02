@@ -1,22 +1,14 @@
 import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { applyAccountMock, applyLibraryMock, mockCreatedAt, mockFilledLibrary, sentLibraryRequests } from "@/api";
-import type { ContactResponseDto } from "@/api";
+import { applyAccountMock, applyLibraryMock, mockFilledLibrary, sentLibraryRequests } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { renderScreen, waitForArrival } from "@/shared/testing";
 import { LibraryScreen } from "./library-screen";
+import { testContact } from "./library-test-page";
 
 const [first, second, third] = ["+351 900 000 001", "+351 900 000 002", "+351 900 000 003"];
 
 const numbers = [first, second, third];
-
-const contactOf = (value: string): ContactResponseDto => ({
-  id: `01980000-0000-7000-8000-00000000000${value.slice(-1)}`,
-  version: 1,
-  createdAt: mockCreatedAt,
-  type: "Phone",
-  value,
-});
 
 /**
  * Renders the library page with phone numbers as its contacts.
@@ -26,7 +18,9 @@ const contactOf = (value: string): ContactResponseDto => ({
  */
 const renderItems = async (values: readonly string[]) => {
   await applyAccountMock({ session: "signed-in" });
-  await applyLibraryMock({ library: { ...mockFilledLibrary, contacts: values.map(contactOf) } });
+  await applyLibraryMock({
+    library: { ...mockFilledLibrary, contacts: values.map((value, index) => testContact(index + 1, value)) },
+  });
   const { screen } = await renderScreen(<LibraryScreen />, { path: "/library" });
   await expect.poll(() => screen.container.querySelectorAll("li:not([role='group'] li)").length).toBe(values.length);
 
