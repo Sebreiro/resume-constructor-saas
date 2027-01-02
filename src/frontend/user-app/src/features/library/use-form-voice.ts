@@ -1,7 +1,7 @@
 import { useEffect, useImperativeHandle, useState } from "react";
 import { useTranslation } from "@/shared/i18n";
+import { bringIntoSight } from "@/shared/page-parts";
 import type { FormMessageProps } from "@/shared/ui";
-import { bringIntoSight } from "./answer-in-sight";
 import type { ItemFormState } from "./use-item-save";
 import type { OpenPartState } from "./use-open-part";
 
