@@ -185,6 +185,31 @@ internal sealed class InMemoryResumeStore : IResumeStore
         return JsonSerializer.SerializeToElement(value: result.ShouldNotBeNull(), options: _json);
     }
 
+    /// <summary>Makes the list of places that the order of the sections takes.</summary>
+    /// <param name="places">
+    /// The places, each with its fixed section by name or number and the id of its own one; or nothing in place of one.
+    /// </param>
+    /// <returns>The list.</returns>
+    internal static object Places(params (string? Section, Guid? ItemId)?[] places)
+    {
+        Type type = TypeOf(assembly: PortAssembly, name: "SectionPlaceDto");
+        Type section = TypeOf(assembly: PortAssembly, name: "FixedSection");
+        ConstructorInfo constructor = type.GetConstructors().ShouldHaveSingleItem();
+        object?[] made =
+        [
+            .. places.Select(selector: place => place is null
+                    ? null
+                    : constructor.Invoke(parameters:
+                    [
+                        place.Value.Section is string name ? Enum.Parse(enumType: section, value: name) : null,
+                        place.Value.ItemId,
+                    ])),
+        ];
+        var list = Array.CreateInstance(elementType: type, length: made.Length);
+        made.CopyTo(array: list, index: 0);
+        return list;
+    }
+
     /// <summary>Gives an account the items of its library, in place of the ones it had.</summary>
     /// <param name="accountId">The id of the account.</param>
     /// <param name="items">The items.</param>
