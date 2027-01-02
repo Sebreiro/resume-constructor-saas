@@ -215,6 +215,7 @@ public sealed class MigrationChainTests
     {
         context.BeginChange(stamp: new ChangeStamp(
                 scope: ChangeScope.Library,
+                scopeId: context.OwnerId.ShouldNotBeNull(),
                 action: action,
                 changedAt: _changedAt));
         await context.SaveChangesAsync(cancellationToken: Token);

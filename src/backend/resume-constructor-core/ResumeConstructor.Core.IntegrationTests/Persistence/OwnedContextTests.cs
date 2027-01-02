@@ -134,6 +134,7 @@ public sealed class OwnedContextTests
         {
             writing.BeginChange(stamp: new ChangeStamp(
                     scope: ChangeScope.Library,
+                    scopeId: accountId,
                     action: ChangeAction.JobAdded,
                     changedAt: _createdAt));
             writing.Add(entity: new LibraryCounter(accountId: accountId));

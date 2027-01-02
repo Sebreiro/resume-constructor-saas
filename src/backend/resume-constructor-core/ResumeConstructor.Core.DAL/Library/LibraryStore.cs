@@ -185,7 +185,11 @@ internal sealed class LibraryStore : ILibraryStore
         }
 
         AddNewRows(context: context, library: library);
-        context.BeginChange(stamp: new ChangeStamp(scope: ChangeScope.Library, action: action, changedAt: now));
+        context.BeginChange(stamp: new ChangeStamp(
+                scope: ChangeScope.Library,
+                scopeId: accountId,
+                action: action,
+                changedAt: now));
         await context.SaveChangesAsync(cancellationToken: cancellationToken);
         return result;
     }

@@ -474,7 +474,7 @@ public sealed class LibrarySaveTests : IAsyncDisposable
 
         if (hasAction)
         {
-            await ChangeTheJobAsync(context: context);
+            await ChangeTheJobAsync(accountId: accountId, context: context);
         }
 
         await ShouldBeRefusedAsync(
@@ -520,7 +520,7 @@ public sealed class LibrarySaveTests : IAsyncDisposable
         context.Add(entity: row);
         if (hasAction)
         {
-            await ChangeTheJobAsync(context: context);
+            await ChangeTheJobAsync(accountId: accountId, context: context);
         }
 
         await ShouldBeRefusedAsync(
@@ -541,14 +541,14 @@ public sealed class LibrarySaveTests : IAsyncDisposable
         Guid accountId = await AddAccountAsync();
         await AddJobAsync(accountId: accountId, company: "First Ltd");
         await using ResumeDbContext context = await OpenAsync(accountId: accountId);
-        await ChangeTheJobAsync(context: context);
+        await ChangeTheJobAsync(accountId: accountId, context: context);
         _failingLog.IsFailing = true;
         _ = await Should.ThrowAsync<DbUpdateException>(
                 actual: () => context.SaveChangesAsync(cancellationToken: Token));
         _failingLog.IsFailing = false;
 
         await ShouldBeRefusedAsync(context: context, isAsync: true, kind: nameof(ChangeSet));
-        context.BeginChange(stamp: NewStamp());
+        context.BeginChange(stamp: NewStamp(scopeId: accountId));
         await ShouldBeRefusedAsync(context: context, isAsync: true, kind: nameof(ChangeSet));
 
         await ShouldHoldAsync(accountId: accountId, companies: ["First Ltd"], changes: 1);
@@ -566,10 +566,61 @@ public sealed class LibrarySaveTests : IAsyncDisposable
         await AddJobAsync(accountId: accountId, company: "First Ltd");
         await using ResumeDbContext context = await OpenAsync(accountId: accountId);
         (await ReadJobAsync(context: context)).Edit(values: LibraryFiller.JobOf(company: "Typed Ltd")).ShouldBeTrue();
-        context.BeginChange(stamp: NewStamp());
+        context.BeginChange(stamp: NewStamp(scopeId: accountId));
 
         await ShouldBeRefusedAsync(context: context, isAsync: true, kind: "counter");
         await ShouldHoldAsync(accountId: accountId, companies: ["First Ltd"], changes: 1);
+    }
+
+    /// <summary>
+    /// A change that names the library of another account finds no counter, although the context holds the one of its
+    /// own account: the save throws and raises nothing.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task SaveChanges_StampOfAnotherScope_Throws()
+    {
+        Guid accountId = await AddAccountAsync();
+        await AddJobAsync(accountId: accountId, company: "First Ltd");
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        await ChangeTheJobAsync(accountId: Guid.NewGuid(), context: context);
+
+        await ShouldBeRefusedAsync(context: context, isAsync: true, kind: "counter");
+        await ShouldHoldAsync(accountId: accountId, companies: ["First Ltd"], changes: 1);
+    }
+
+    /// <summary>
+    /// A changed row that belongs to something else than what the change names is refused by the capture itself: no
+    /// record is made and no revision is raised. A save cannot show it with a library, because the check of the owner
+    /// refuses a row of another account first, so the test calls the capture.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Run_RowOfAnotherScope_Throws()
+    {
+        Guid accountId = await AddAccountAsync();
+        await AddJobAsync(accountId: accountId, company: "First Ltd");
+        Guid otherId = await TestAccounts.AddStoredAsync(factory: _host, email: "alan.turing@example.test");
+        await AddJobAsync(accountId: otherId, company: "Other Ltd");
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        LibraryCounter counter = await context.Set<LibraryCounter>().SingleAsync(cancellationToken: Token);
+        Job job = await context.Set<Job>()
+                .IgnoreQueryFilters()
+                .SingleAsync(predicate: row => row.AccountId == otherId, cancellationToken: Token);
+        job.Edit(values: LibraryFiller.JobOf(company: "Typed Ltd")).ShouldBeTrue();
+        context.ChangeTracker.DetectChanges();
+
+        InvalidOperationException error = Should.Throw<InvalidOperationException>(actual: () => ChangeCapture.Run(
+                changes: context.ChangeTracker,
+                ownerId: accountId,
+                stamp: NewStamp(scopeId: accountId)));
+
+        error.Message.ShouldStartWith(
+                expected: "A Job is not part of what its change names.",
+                caseSensitivity: Case.Sensitive);
+        context.ChangeTracker.Entries<ChangeSet>().ShouldBeEmpty();
+        context.ChangeTracker.Entries<ChangeEntry>().ShouldBeEmpty();
+        counter.Revision.ShouldBe(expected: 1);
     }
 
     /// <summary>
@@ -604,7 +655,7 @@ public sealed class LibrarySaveTests : IAsyncDisposable
 
         if (hasAction)
         {
-            await ChangeTheJobAsync(context: context);
+            await ChangeTheJobAsync(accountId: accountId, context: context);
         }
 
         await ShouldBeRefusedAsync(context: context, isAsync: true, kind: nameof(LibraryCounter));
@@ -631,12 +682,14 @@ public sealed class LibrarySaveTests : IAsyncDisposable
     [Fact]
     public async Task BeginChange_BeforeTheSaveOfTheLast_Throws()
     {
-        await using ResumeDbContext context = await OpenAsync(accountId: Guid.NewGuid());
-        context.BeginChange(stamp: NewStamp());
+        var accountId = Guid.NewGuid();
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        context.BeginChange(stamp: NewStamp(scopeId: accountId));
 
-        _ = Should.Throw<InvalidOperationException>(actual: () => context.BeginChange(stamp: NewStamp()));
+        _ = Should.Throw<InvalidOperationException>(
+                actual: () => context.BeginChange(stamp: NewStamp(scopeId: accountId)));
         await context.SaveChangesAsync(cancellationToken: Token);
-        Should.NotThrow(action: () => context.BeginChange(stamp: NewStamp()));
+        Should.NotThrow(action: () => context.BeginChange(stamp: NewStamp(scopeId: accountId)));
     }
 
     /// <summary>
@@ -655,9 +708,9 @@ public sealed class LibrarySaveTests : IAsyncDisposable
                 action: ChangeAction.JobDeleted,
                 change: library => library.Delete<Job>(id: jobId, version: 1, deletedAt: _changedAt));
         await using ResumeDbContext changing = await OpenAsync(accountId: accountId);
-        await ChangeTheJobAsync(context: changing);
+        await ChangeTheJobAsync(accountId: accountId, context: changing);
         await using ResumeDbContext returning = await OpenAsync(accountId: accountId);
-        await ChangeTheJobAsync(context: returning);
+        await ChangeTheJobAsync(accountId: accountId, context: returning);
         Job job = await ReadJobAsync(context: returning);
         returning.Entry(entity: job).Property(propertyExpression: row => row.DeletedAt).CurrentValue = null;
 
@@ -709,10 +762,12 @@ public sealed class LibrarySaveTests : IAsyncDisposable
         get { return _host.Services.GetRequiredService<ILibraryStore>(); }
     }
 
-    private static ChangeStamp NewStamp()
+    /// <summary>Names an edit of a job in the library with an id, which is the id of its account.</summary>
+    private static ChangeStamp NewStamp(Guid scopeId)
     {
         return new ChangeStamp(
                 scope: ChangeScope.Library,
+                scopeId: scopeId,
                 action: ChangeAction.JobEdited,
                 changedAt: _changedAt);
     }
@@ -725,12 +780,12 @@ public sealed class LibrarySaveTests : IAsyncDisposable
     }
 
     /// <summary>Reads the counter and the only job, edits the job and names an action, as the store does.</summary>
-    private static async Task ChangeTheJobAsync(ResumeDbContext context)
+    private static async Task ChangeTheJobAsync(Guid accountId, ResumeDbContext context)
     {
         await context.Set<LibraryCounter>().LoadAsync(cancellationToken: Token);
         Job job = await ReadJobAsync(context: context);
         job.Edit(values: LibraryFiller.JobOf(company: "Typed Ltd")).ShouldBeTrue();
-        context.BeginChange(stamp: NewStamp());
+        context.BeginChange(stamp: NewStamp(scopeId: accountId));
     }
 
     private static async Task<InvalidOperationException> ShouldBeRefusedAsync(
