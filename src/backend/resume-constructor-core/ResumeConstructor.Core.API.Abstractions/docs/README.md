@@ -50,7 +50,7 @@ The folder `Library/` holds the types of the library routes:
 
 | Route constant | Route | Operation | Contract types |
 |----------------|-------|-----------|----------------|
-| `ApiRoutes.Library` | `GET /api/library` | `getLibrary` | `LibraryResponseDto` with `ProfileResponseDto`, `ContactResponseDto` and the enum `ContactType`, `JobResponseDto`, `RoleResponseDto`, `BulletResponseDto` and `TextRunResponseDto` |
+| `ApiRoutes.Library` | `GET /api/library` | `getLibrary` | `LibraryResponseDto` with `ProfileResponseDto`, `ContactResponseDto` and the enum `ContactType`, `JobResponseDto`, `RoleResponseDto`, `BulletResponseDto` and `TextRunResponseDto`, and the response DTO of each further section |
 | `ApiRoutes.LibraryProfile` | `PUT /api/library/profile` | `saveProfile` | `SaveProfileRequestDto` and `ProfileResponseDto` |
 | `ApiRoutes.LibraryContacts` | `POST /api/library/contacts` | `addContact` | `AddContactRequestDto` and `ContactResponseDto` |
 | `ApiRoutes.LibraryContact` | `PUT /api/library/contacts/{contactId}` | `editContact` | `EditContactRequestDto` and `ContactResponseDto` |

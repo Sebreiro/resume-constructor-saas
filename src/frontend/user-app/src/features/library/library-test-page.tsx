@@ -3,7 +3,14 @@ import type { ReactElement, ReactNode } from "react";
 import { expect, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { Locator } from "vitest/browser";
-import { ApiHttpError, applyAccountMock, applyLibraryMock, libraryQueryOptions, mockFilledLibrary } from "@/api";
+import {
+  ApiHttpError,
+  applyAccountMock,
+  applyLibraryMock,
+  libraryQueryOptions,
+  mockEmptyLibrary,
+  mockFilledLibrary,
+} from "@/api";
 import type {
   BulletResponseDto,
   ContactResponseDto,
@@ -107,6 +114,7 @@ export const testJob = (number: number, company: string, ...roles: readonly Role
  * @returns The library.
  */
 export const withJobs = (...jobs: readonly JobResponseDto[]): LibraryResponseDto => ({
+  ...mockEmptyLibrary,
   libraryId: mockFilledLibrary.libraryId,
   profile: null,
   contacts: [],

@@ -106,6 +106,13 @@ export const mockEmptyLibrary: LibraryResponseDto = {
   profile: null,
   contacts: [],
   jobs: [],
+  summaries: [],
+  education: [],
+  skillGroups: [],
+  spokenLanguages: [],
+  projects: [],
+  certifications: [],
+  customSections: [],
 };
 
 /**
@@ -118,6 +125,7 @@ const anotherLibraryId = "01980000-0000-7000-8000-000000000002";
  * and every address are invented.
  */
 export const mockFilledLibrary: LibraryResponseDto = {
+  ...mockEmptyLibrary,
   libraryId: mockEmptyLibrary.libraryId,
   profile: { version: 1, fullName: "Ada Pérez", location: "Lisbon" },
   contacts: [
