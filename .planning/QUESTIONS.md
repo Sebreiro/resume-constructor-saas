@@ -117,6 +117,7 @@ How to read an entry:
 | 99 | 4 | decision | Are the bounds against misuse right: 200 items in a list, 2,000 in a library, 2,000 characters in a bullet, 200 in a name or title, 300 in a job description? | Yes; they are technical bounds, not plan limits | small |
 | 100 | 4 | input | The final texts of the library screens in both languages, and the privacy policy that now names the profile, the contacts, the work history and the history of changes | Drafts; the privacy policy gets a new version name, and users are not asked to accept it again | small |
 | 101 | 4 | decision | A session that a password reset ended works on for at most five minutes, until its next check. Since Phase 4 it can read and change the library in that time. Is the window short enough? | Yes, as in Phase 2; a shorter time costs more reads of the database | small |
+| 102 | 4 | check | Checks of the library only a person can do: a screen reader, a real phone with its keyboard open, Safari on a Mac and an iPhone, a desktop Firefox, the look with "Noto Sans" and with a contrast theme of Windows. The steps are in `04-VERIFICATION.md`, "Human Verification Required". | Not checked; do it before real users arrive | medium |
 
 ## Answered
 
