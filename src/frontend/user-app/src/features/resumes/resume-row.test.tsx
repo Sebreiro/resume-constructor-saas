@@ -1,14 +1,17 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 import {
   applyAccountMock,
   applyResumesMock,
   mockResumes,
   releaseHeldResumeRequests,
+  resumeChangesOf,
   resumeReads,
+  sentLibraryRequests,
   sentResumeRequests,
 } from "@/api";
 import type { ResumeResponseDto, ResumesMock } from "@/api";
+import { setLanguage } from "@/shared/i18n";
 import { pressByKey, waitForArrival } from "@/shared/testing";
 import { button, expectNames, nameField, newResume, pageTitle, renderResumes, testResume } from "./resumes-test-page";
 
@@ -115,6 +118,7 @@ test("a new name is saved with the seen version, and focus goes back to its butt
     { operation: "renameResume", id: lead.id, body: { version: 1, name: "Head of engineering" } },
   ]);
   expect(resumeReads().list).toBe(2);
+  expect(sentLibraryRequests()).toEqual([]);
 });
 
 test("Cancel and an unchanged name close the form and send nothing", async () => {
@@ -340,4 +344,57 @@ test("a blank name is refused at the field", async () => {
   await expect.element(form.getByText("Enter a name for the resume.", { exact: true })).toBeVisible();
   await expect.element(nameField).toHaveFocus();
   expect(sentResumeRequests()).toEqual([]);
+});
+
+const unsavedText = "The last changes to this resume may not be saved. Open it and press “Try again”.";
+
+const droppedText =
+  "Some of your last changes to this resume were not saved, because it or your library was changed in another tab " +
+  "or on another device. Open it to see what is saved.";
+
+test.for([
+  { name: "may not be saved", answer: "failed", text: unsavedText },
+  { name: "were refused", answer: "NotFound", text: droppedText },
+] as const)("changes of a resume that $name are said at it, as an alert when they come", async ({ answer, text }) => {
+  const { router, queryClient } = await renderResumes({
+    resumes: mockResumes,
+    calls: { showResumeItems: answer },
+  });
+  await expectNames(names);
+  const row = page.getByRole("listitem").nth(0);
+
+  resumeChangesOf(queryClient).press(lead.id, [
+    { kind: "shown", isShown: false, itemIds: ["01980000-0000-7000-8000-000000000011"] },
+  ]);
+
+  await expect.element(row.getByRole("alert")).toHaveTextContent(text);
+  expect(page.getByRole("alert").elements()).toHaveLength(1);
+
+  await router.navigate({ to: "/account" });
+  await router.navigate({ to: "/resumes" });
+  await expectNames(names);
+
+  await expect.element(row.getByText(text, { exact: true })).toBeVisible();
+  expect(page.getByRole("alert").elements()).toHaveLength(0);
+});
+
+test.for(["en", "es"] as const)("a name of 200 characters fits a phone of 320 pixels in %s", async (language) => {
+  await setLanguage(language);
+  onTestFinished(() => page.viewport(414, 896));
+  await page.viewport(320 - 2 * 24, 800);
+  const isWithin = () => document.documentElement.scrollWidth <= document.documentElement.clientWidth;
+  await renderResumes({ resumes: [testResume(1, { name: "W".repeat(200) })] });
+  const buttons = page.getByRole("listitem").getByRole("button");
+  await expect.element(buttons.nth(1)).toBeVisible();
+  expect(isWithin()).toBe(true);
+
+  await buttons.nth(1).click();
+
+  await expect.element(page.getByRole("group")).toBeVisible();
+  expect(isWithin()).toBe(true);
+
+  await buttons.nth(0).click();
+
+  await expect.element(page.getByRole("form")).toBeVisible();
+  expect(isWithin()).toBe(true);
 });
