@@ -154,7 +154,7 @@ search for a bullet would have gone through all roles once for each role.
   type check failed in `library-kinds.ts` (TS1360) and in `open-form.tsx` (TS2741).
 - **The new tests see the faults they are for.** The general form keyed by the spot, without its check of the id, and
   without `settle` and `enter`: a test of `kind-form.test.tsx` failed each time. A role that is not `isHeaded` failed
-  `work-part.test.tsx`, a bullet without `settle` three tests of `bullet-form.test.tsx`, and a wrong `parent` of a bullet
+  `role-form.test.tsx`, a bullet without `settle` three tests of `bullet-form.test.tsx`, and a wrong `parent` of a bullet
   four rows of `library-rows.test.ts`.
 - The first run of `kind-form.test.tsx` was after the form was written; the faults above stand in for the failing first run.
 
