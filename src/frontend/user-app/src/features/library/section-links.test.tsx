@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { applyLibraryMock, mockFilledLibrary, releaseHeldLibraryRequests } from "@/api";
+import { applyLibraryMock, mockFilledLibrary, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
 import type { LibraryCallAnswer, LibraryOperationName } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
@@ -231,19 +231,29 @@ const runningChanges: readonly [RunningChange, ...RunningChange[]] = [
 ];
 
 /**
+ * Starts a change whose answer is held, and waits until the server has it, so its answer can be let go from then on.
+ *
+ * @param change - The change.
+ */
+const startHeld = async ({ start }: RunningChange): Promise<void> => {
+  await start();
+  await expect.poll(() => sentLibraryRequests()).toHaveLength(1);
+};
+
+/**
  * Starts a change whose answer is held, and goes to the work experience meanwhile.
  *
  * @param change - The change.
  * @param answer - The answer of the server.
  * @returns The reader of the announcement region, and the check that focus and the view stayed at that section.
  */
-const goOnDuring = async ({ operation, start }: RunningChange, answer: LibraryCallAnswer) => {
+const goOnDuring = async (change: RunningChange, answer: LibraryCallAnswer) => {
   await makeTallPage(300);
   const { announced } = await renderLibraryScreen({
     library: { ...mockFilledLibrary, contacts: [testEmail, testPhone] },
-    calls: { [operation]: answer },
+    calls: { [change.operation]: answer },
   });
-  await start();
+  await startHeld(change);
   await linkTo("Work experience").click();
   await expect.element(heading("Work experience")).toHaveFocus();
   await expect.poll(() => topOf("Work experience")).toBe(16);
@@ -290,7 +300,7 @@ test("a save that ends well leaves the user in the header", async () => {
     { library: mockFilledLibrary, calls: { editContact: "loading" } },
   );
   await expect.element(heading("Contacts")).toBeVisible();
-  await runningChanges[0].start();
+  await startHeld(runningChanges[0]);
   button("Elsewhere").element().focus();
 
   releaseHeldLibraryRequests();
