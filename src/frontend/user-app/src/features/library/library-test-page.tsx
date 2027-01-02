@@ -10,7 +10,6 @@ import {
   libraryQueryOptions,
   mockCreatedAt,
   mockEmptyLibrary,
-  mockFilledLibrary,
 } from "@/api";
 import type {
   BulletResponseDto,
@@ -28,7 +27,70 @@ import { itemFormCases } from "./item-form-cases";
 import type { ItemFormKind } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 import type { LibraryPage } from "./library-page";
+import type { LibrarySection } from "./library-sections";
 import { useLibraryPage } from "./use-library-page";
+
+/**
+ * The headings of a loaded library in the order of the page, each with its level and its text in the two languages.
+ */
+const headingTexts = [
+  ["H2", "Profile", "Perfil"],
+  ["H3", "Contacts", "Contactos"],
+  ["H2", "Summaries", "Resúmenes"],
+  ["H2", "Work experience", "Experiencia laboral"],
+] as const;
+
+/**
+ * The headings a loaded library always has, whatever it holds: in each language the level and the text of each one, in
+ * the order of the page, as {@link headingsIn} reads them.
+ */
+export const sectionHeadings = {
+  en: headingTexts.map(([level, text]) => [level, text]),
+  es: headingTexts.map(([level, , text]) => [level, text]),
+};
+
+/**
+ * Reads the headings of the sections and of the parts inside them, and none of an item.
+ *
+ * @param container - The element of the page.
+ * @returns The level and the text of each heading, in the order of the page.
+ */
+export const headingsIn = (container: Element) =>
+  [...container.querySelectorAll("section > h2, section > h3")].map(({ tagName, textContent }) => [
+    tagName,
+    textContent,
+  ]);
+
+/**
+ * Makes the id of an item of {@link testItem}.
+ *
+ * @param number - The number of the item, from 1 to 999; no two items of a test share it.
+ * @returns The id.
+ */
+export const testItemId = (number: number): string =>
+  `01980000-0000-7000-8000-000000009${String(number).padStart(3, "0")}`;
+
+/**
+ * Makes a stored item of any kind from the values that only its kind has.
+ *
+ * @typeParam Values - The values.
+ * @param number - The number of the item, which makes its id: see {@link testItemId}.
+ * @param values - The values.
+ * @returns The item in its first version.
+ */
+export const testItem = <Values extends object>(number: number, values: Values) => ({
+  id: testItemId(number),
+  version: 1,
+  createdAt: mockCreatedAt,
+  ...values,
+});
+
+/**
+ * One stored item for each list of the sections that have a list of their own beside the contacts and the jobs.
+ */
+export const sectionLists = {
+  summaries: [testItem(1, { label: "Backend roles", runs: [{ text: "Builds quiet systems", bold: false }] })],
+} satisfies Partial<LibraryResponseDto>;
 
 /**
  * An e-mail address of the library. It has the id of the one in the filled library of the mock.
@@ -129,18 +191,23 @@ export const testJob = (number: number, company: string, ...roles: readonly Role
 });
 
 /**
+ * Makes a library of the signed-in user that holds what it is given and nothing else.
+ *
+ * @param lists - The lists by their names in the library, such as `summaries`, and the profile.
+ * @returns The library, with every other list empty.
+ */
+export const libraryWith = (lists: Partial<Omit<LibraryResponseDto, "libraryId">>): LibraryResponseDto => ({
+  ...mockEmptyLibrary,
+  ...lists,
+});
+
+/**
  * Makes a library of the signed-in user that holds only jobs.
  *
  * @param jobs - The jobs.
  * @returns The library.
  */
-export const withJobs = (...jobs: readonly JobResponseDto[]): LibraryResponseDto => ({
-  ...mockEmptyLibrary,
-  libraryId: mockFilledLibrary.libraryId,
-  profile: null,
-  contacts: [],
-  jobs: [...jobs],
-});
+export const withJobs = (...jobs: readonly JobResponseDto[]): LibraryResponseDto => libraryWith({ jobs: [...jobs] });
 
 /**
  * Makes a library whose one job "Example Works" has the one role "Senior engineer".
@@ -281,21 +348,21 @@ export const renderWithLibrary = async (ui: ReactElement, mock: LibraryMock) => 
  * Renders the library page of a signed-in user and waits until the library is on it.
  *
  * @param mock - The state of the library API.
- * @returns The query client, and the readers of the names of the jobs and of the roles in the order of the page, and of
- * the announcement region.
+ * @returns The query client, the element of the page, and the readers of the texts of a section by its id, of the
+ * names of the jobs and of the roles in the order of the page, and of the announcement region.
  */
 export const renderLibraryScreen = async (mock: LibraryMock) => {
   const { screen, queryClient } = await renderWithLibrary(<LibraryScreen />, mock);
   await expect.element(heading("Contacts")).toBeVisible();
-  const textsOf = (selector: string) =>
-    [...screen.container.querySelectorAll(selector)].map((part) => part.textContent);
+  const textsIn = (section: LibrarySection["id"], selector: string) =>
+    [...screen.container.querySelectorAll(`#${section} ${selector}`)].map((part) => part.textContent);
 
   return {
     queryClient,
     container: screen.container,
-    textsOf,
-    jobsNow: () => textsOf("[role='group'] h3"),
-    rolesNow: () => textsOf("h4"),
+    textsIn,
+    jobsNow: () => textsIn("experience", "[role='group'] h3"),
+    rolesNow: () => textsIn("experience", "h4"),
     announced: () => screen.container.querySelector("[role='status']")?.textContent,
   };
 };
@@ -308,7 +375,7 @@ export const renderLibraryScreen = async (mock: LibraryMock) => {
  */
 export const renderBullets = async (...bullets: readonly BulletResponseDto[]) => {
   const rendered = await renderLibraryScreen({ library: withBullets(...bullets) });
-  return { ...rendered, bulletsNow: () => rendered.textsOf("[role='group'] li p[dir]") };
+  return { ...rendered, bulletsNow: () => rendered.textsIn("experience", "[role='group'] li p[dir]") };
 };
 
 /**

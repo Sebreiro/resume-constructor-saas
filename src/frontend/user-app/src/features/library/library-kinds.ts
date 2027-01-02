@@ -54,4 +54,8 @@ export const libraryKinds = {
     listsOf: ({ jobs }) =>
       jobs.flatMap(({ roles }) => roles.map(({ id, bullets }) => ({ parentId: id, items: bullets }))),
   },
+  summary: {
+    parent: undefined,
+    listsOf: ({ summaries }) => [{ parentId: undefined, items: summaries }],
+  },
 } as const satisfies Readonly<Record<ListedKind, KindPlace>>;

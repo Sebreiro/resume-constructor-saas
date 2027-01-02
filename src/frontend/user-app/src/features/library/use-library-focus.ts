@@ -4,7 +4,7 @@ import { focusPageTitle } from "@/shared/ui";
 /**
  * The kinds of an item of the library.
  */
-export type LibraryItemKind = "profile" | "contact" | "job" | "role" | "bullet";
+export type LibraryItemKind = "profile" | "contact" | "job" | "role" | "bullet" | "summary";
 
 /**
  * A place of the library page that can take keyboard focus: an add button, a button of the action row of an item, the

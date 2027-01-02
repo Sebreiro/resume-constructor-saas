@@ -22,6 +22,7 @@ const linkTo = (name: string) => links.getByRole("link", { name, exact: true });
 
 const addresses = [
   ["Profile", "/library#profile"],
+  ["Summaries", "/library#summaries"],
   ["Work experience", "/library#experience"],
 ] as const;
 
@@ -160,12 +161,12 @@ test.for([
   const [first, second] = boxes();
   expect((second?.left ?? 0) - (first?.right ?? 0)).toBeCloseTo(16, 0);
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
-  nav.element().setAttribute("style", "width: 150px");
+  nav.element().setAttribute("style", "width: 110px");
 
   const [upper, lower] = boxes();
   expect(lower?.top).toBe(upper?.bottom);
   expect(lower?.left).toBe(upper?.left);
-  expect(boxes().map(({ height }) => Math.round(height))).toEqual([31, 31]);
+  expect([upper, lower].map((box) => Math.round(box?.height ?? 0))).toEqual([31, 31]);
 });
 
 /**

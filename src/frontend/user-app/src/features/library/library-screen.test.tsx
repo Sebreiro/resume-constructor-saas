@@ -15,7 +15,7 @@ import {
 import type { LibraryMockAnswer, LibraryOperationName } from "@/api";
 import { renderScreen, waitForArrival } from "@/shared/testing";
 import { LibraryScreen } from "./library-screen";
-import { heading } from "./library-test-page";
+import { heading, headingsIn, libraryWith, sectionHeadings, sectionLists } from "./library-test-page";
 
 const titleText = "Your library";
 
@@ -25,19 +25,11 @@ const sentence =
 const emptyTexts = {
   profile: "No name yet. Your name and your location stand at the top of every resume.",
   contacts: "No contacts yet. Add an e-mail address, a phone number or a link.",
+  summaries: "No summaries yet. A summary says in a few lines who you are; keep one for each kind of job you look for.",
   work: "No jobs yet. Add a job with its first role, and then the bullets that say what you did.",
 } as const;
 
 const savedText = "Your change is saved, but your library could not be loaded again. Try again.";
-
-/**
- * The headings of a loaded library, with their levels, in the order of the page.
- */
-const headings = [
-  ["H2", "Profile"],
-  ["H3", "Contacts"],
-  ["H2", "Work experience"],
-];
 
 /**
  * Renders the library page of a signed-in user and gives a test its parts.
@@ -55,22 +47,20 @@ const renderLibrary = async (library: LibraryMockAnswer = "empty") => {
   return {
     ...rendered,
     title: page.getByRole("heading", { level: 1, name: titleText, exact: true }),
-    headingsNow: () =>
-      [...container.querySelectorAll("section > h2, section > h3")].map(({ tagName, textContent }) => [
-        tagName,
-        textContent,
-      ]),
+    headingsNow: () => headingsIn(container),
     paragraphs: () =>
-      [...container.querySelectorAll("section p:not(:empty, [role='group'] *)")].map(({ textContent }) => textContent),
+      [...container.querySelectorAll("section p:not(:empty, [role='group'] *, li *)")].map(
+        ({ textContent }) => textContent,
+      ),
   };
 };
 
-test("shows the title, the sentence and the three headings with their empty texts", async () => {
+test("shows the title, the sentence and every heading with its empty text", async () => {
   const { title, headingsNow, paragraphs } = await renderLibrary();
 
   await expect.element(title).toBeVisible();
-  await expect.poll(headingsNow).toEqual(headings);
-  expect(paragraphs()).toEqual([sentence, emptyTexts.profile, emptyTexts.contacts, emptyTexts.work]);
+  await expect.poll(headingsNow).toEqual(sectionHeadings.en);
+  expect(paragraphs()).toEqual([sentence, ...Object.values(emptyTexts)]);
   const profile = page.getByRole("region", { name: "Profile", exact: true });
   await expect.element(profile.getByRole("region", { name: "Contacts", exact: true })).toBeVisible();
   await expect.element(page.getByRole("region", { name: "Work experience", exact: true })).toBeVisible();
@@ -79,14 +69,25 @@ test("shows the title, the sentence and the three headings with their empty text
 test("an empty text leaves when its own list has an item", async () => {
   const { headingsNow, paragraphs } = await renderLibrary({ ...mockFilledLibrary, contacts: [] });
 
-  await expect.poll(headingsNow).toEqual(headings);
+  await expect.poll(headingsNow).toEqual(sectionHeadings.en);
 
-  expect(paragraphs()).toEqual([sentence, emptyTexts.contacts]);
+  expect(paragraphs()).toEqual([sentence, emptyTexts.contacts, emptyTexts.summaries]);
 });
+
+test.for([{ list: "summaries", text: emptyTexts.summaries }] as const)(
+  "an item in the list $list takes the empty text of its section away and no other one",
+  async ({ list, text }) => {
+    const { headingsNow, paragraphs } = await renderLibrary(libraryWith({ [list]: sectionLists[list] }));
+
+    await expect.poll(headingsNow).toEqual(sectionHeadings.en);
+
+    expect(paragraphs()).toEqual([sentence, ...Object.values(emptyTexts).filter((other) => other !== text)]);
+  },
+);
 
 test("another library gets parts of its own, and the same one keeps its parts", async () => {
   const { queryClient, headingsNow } = await renderLibrary();
-  await expect.poll(headingsNow).toEqual(headings);
+  await expect.poll(headingsNow).toEqual(sectionHeadings.en);
   const { queryKey } = libraryQueryOptions();
   const first = heading("Profile").element();
 
@@ -101,7 +102,7 @@ test("another library gets parts of its own, and the same one keeps its parts", 
 
 test("stands on the spacing of the page: 8, 16, 32, 24 and 48 pixels", async () => {
   const { title, headingsNow } = await renderLibrary();
-  await expect.poll(headingsNow).toEqual(headings);
+  await expect.poll(headingsNow).toEqual(sectionHeadings.en);
   const boxOf = (part: string | Locator): DOMRect =>
     (typeof part === "string" ? page.getByText(part, { exact: true }) : part).element().getBoundingClientRect();
   const links = page.getByRole("navigation", { name: "Sections of your library", exact: true });
@@ -113,7 +114,7 @@ test("stands on the spacing of the page: 8, 16, 32, 24 and 48 pixels", async () 
     boxOf("Add your profile").top - boxOf(emptyTexts.profile).bottom,
     boxOf("Contacts").top - boxOf("Add your profile").bottom,
     boxOf("Add a contact").top - boxOf(emptyTexts.contacts).bottom,
-    boxOf(heading("Work experience")).top - boxOf("Add a contact").bottom,
+    boxOf(heading("Summaries")).top - boxOf("Add a contact").bottom,
   ];
 
   expect(gaps.map(Math.round)).toEqual([8, 16, 32, 16, 16, 24, 16, 48]);
@@ -121,7 +122,7 @@ test("stands on the spacing of the page: 8, 16, 32, 24 and 48 pixels", async () 
 
 test("each heading can take focus, is as wide as its text and is no stop of the Tab key", async () => {
   const { headingsNow, screen } = await renderLibrary();
-  await expect.poll(headingsNow).toEqual(headings);
+  await expect.poll(headingsNow).toEqual(sectionHeadings.en);
   const found = [...screen.container.querySelectorAll<HTMLElement>("h2, h3")];
 
   const focused = found.map((heading) => {
@@ -206,7 +207,7 @@ test("a later load that fails without a change before it does not say that one i
 
 test("asks once when it opens and again on the next visit, and shows nothing of the first answer", async () => {
   const { router, title, headingsNow, paragraphs } = await renderLibrary();
-  await expect.poll(headingsNow).toEqual(headings);
+  await expect.poll(headingsNow).toEqual(sectionHeadings.en);
   await waitForArrival();
   expect(libraryReads()).toBe(1);
 
@@ -226,7 +227,7 @@ test("does not ask again when the window gets focus", async () => {
     focusManager.setFocused(undefined);
   });
   const { headingsNow } = await renderLibrary();
-  await expect.poll(headingsNow).toEqual(headings);
+  await expect.poll(headingsNow).toEqual(sectionHeadings.en);
 
   focusManager.setFocused(false);
   focusManager.setFocused(true);

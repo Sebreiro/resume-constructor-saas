@@ -5,6 +5,7 @@ import { PlacedForm } from "./form-place";
 import { JobForm, NewJobForm } from "./job-form";
 import { ProfileForm } from "./profile-part";
 import { RoleForm } from "./role-form";
+import { SummaryForm } from "./summary-form";
 import type { OpenItemProps, PagePartProps } from "./library-page";
 import type { LibraryItemKind } from "./use-library-focus";
 
@@ -17,6 +18,7 @@ const forms: Readonly<Record<LibraryItemKind, ComponentType<OpenItemProps>>> = {
   job: JobForm,
   role: RoleForm,
   bullet: BulletForm,
+  summary: SummaryForm,
 };
 
 /**

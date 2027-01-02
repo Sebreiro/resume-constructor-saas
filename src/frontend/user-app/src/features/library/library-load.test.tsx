@@ -23,6 +23,7 @@ import {
 } from "@/shared/testing";
 import { LibraryLoad } from "./library-load";
 import { LibraryScreen } from "./library-screen";
+import { headingsIn, sectionHeadings } from "./library-test-page";
 
 const loadingText = "Loading your library…";
 
@@ -62,8 +63,7 @@ const renderLoad = async (session: AccountSessionMock, library: LibraryMockAnswe
     busyBlock: () => page.elementLocator(container.querySelector("[aria-busy]") ?? container),
     sessionAnswers: () => queryClient.getQueryState(sessionKey)?.dataUpdateCount,
     alertElement: () => container.querySelector("[role='alert']"),
-    headingsNow: () =>
-      [...container.querySelectorAll("section > h2, section > h3")].map(({ textContent }) => textContent),
+    headingsNow: () => headingsIn(container),
     statusTexts: () => [...container.querySelectorAll("[role='status']")].map(({ textContent }) => textContent),
   };
 };
@@ -129,7 +129,7 @@ test("shows one loading text while the session and then the library is asked, an
 test("leaves focus alone on a first load, and the block leaves", async () => {
   const { headingsNow, statusTexts, busyBlock, screen } = await renderLoad("signed-in");
 
-  await expect.poll(headingsNow).toEqual(["Profile", "Contacts", "Work experience"]);
+  await expect.poll(headingsNow).toEqual(sectionHeadings.en);
 
   expect(document.activeElement).toBe(document.body);
   expect(statusTexts()).toEqual([""]);
@@ -176,7 +176,7 @@ test("asks the session again when its request failed, then the library, and move
   await expect.element(screen.getByText(/Trace ID:/u)).toBeVisible();
   releaseHeldLibraryRequests();
   await expect.element(title).toHaveFocus();
-  expect(headingsNow()).toHaveLength(3);
+  expect(headingsNow()).toEqual(sectionHeadings.en);
   expect(tryAgain.elements()).toHaveLength(0);
   expect([sessionAnswers(), libraryReads()]).toEqual([1, 1]);
 });
@@ -188,7 +188,7 @@ test("asks the library alone when the library request failed, and moves focus to
   await tryAgain.click();
 
   await expect.element(title).toHaveFocus();
-  expect(headingsNow()).toHaveLength(3);
+  expect(headingsNow()).toEqual(sectionHeadings.en);
   await waitForArrival();
   expect([sessionAnswers(), readsAgain()]).toEqual([1, 1]);
 });
@@ -232,7 +232,7 @@ test("a second failure is a new alert, and focus stays on the button", async () 
 
 test("the library waits for the code of the editor, and 'Try again' loads that alone when it failed", async () => {
   const { screen, queryClient, title, tryAgain, headingsNow } = await renderLoad("signed-in");
-  await expect.poll(headingsNow).toHaveLength(3);
+  await expect.poll(headingsNow).toEqual(sectionHeadings.en);
 
   failEditor(queryClient);
   await expect.element(screen.getByRole("alert")).toHaveTextContent(failedText);
@@ -240,13 +240,13 @@ test("the library waits for the code of the editor, and 'Try again' loads that a
   await tryAgain.click();
 
   await expect.element(title).toHaveFocus();
-  expect(headingsNow()).toHaveLength(3);
+  expect(headingsNow()).toEqual(sectionHeadings.en);
   expect(libraryReads()).toBe(1);
 });
 
 test("a library that could not be read again is not shown any more", async () => {
   const { screen, queryClient, headingsNow, tryAgain } = await renderLoad("signed-in", mockFilledLibrary);
-  await expect.poll(headingsNow).toHaveLength(3);
+  await expect.poll(headingsNow).toEqual(sectionHeadings.en);
   await applyLibraryMock({ library: "failed" });
 
   await queryClient.invalidateQueries({ queryKey: libraryKey });
