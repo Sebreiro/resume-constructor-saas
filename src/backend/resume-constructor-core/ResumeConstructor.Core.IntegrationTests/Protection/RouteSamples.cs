@@ -154,111 +154,120 @@ internal static class RouteSamples
                     fullName: "Ada Changed",
                     version: 1),
         },
-        new RouteSample(method: HttpMethod.Post, pattern: ApiRoutes.LibraryContacts)
-        {
-            Ids = [LibraryId],
-            Action = ChangeAction.ContactAdded,
-            Body = ids => LibraryCalls.AddContactBody(
-                    libraryId: ids[LibraryId],
-                    type: "Phone",
-                    value: "+34 600 000 000"),
-        },
-        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryContact)
-        {
-            Ids = [ContactId],
-            Action = ChangeAction.ContactEdited,
-            Body = _ => LibraryCalls.EditContactBody(version: 1, type: "Email", value: "changed@example.test"),
-        },
-        new RouteSample(method: HttpMethod.Delete, pattern: ApiRoutes.LibraryContact)
-        {
-            Ids = [ContactId],
-            Action = ChangeAction.ContactDeleted,
-            Query = SeenVersion,
-        },
-        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryContactsOrder)
-        {
-            Ids = [ContactId, SecondContactId],
-            Action = ChangeAction.ContactsReordered,
-            Body = ids => LibraryCalls.OrderBody(ids: [ids[SecondContactId], ids[ContactId]]),
-        },
-        new RouteSample(method: HttpMethod.Post, pattern: ApiRoutes.LibraryJobs)
-        {
-            Ids = [LibraryId],
-            Action = ChangeAction.JobAdded,
-            Body = ids => LibraryCalls.AddJobBody(
-                    libraryId: ids[LibraryId],
-                    company: "Third Ltd",
-                    role: LibraryCalls.RoleBody(title: "Engineer", start: "2022")),
-        },
-        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryJob)
-        {
-            Ids = [JobId],
-            Action = ChangeAction.JobEdited,
-            Body = _ => LibraryCalls.EditJobBody(version: 1, company: "Changed Ltd"),
-        },
-        new RouteSample(method: HttpMethod.Delete, pattern: ApiRoutes.LibraryJob)
-        {
-            Ids = [JobId],
-            Action = ChangeAction.JobDeleted,
-            Query = SeenVersion,
-        },
-        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryJobsOrder)
-        {
-            Ids = [JobId, SecondJobId],
-            Action = ChangeAction.JobsReordered,
-            Body = ids => LibraryCalls.OrderBody(ids: [ids[SecondJobId], ids[JobId]]),
-        },
-        new RouteSample(method: HttpMethod.Post, pattern: ApiRoutes.LibraryJobRoles)
-        {
-            Ids = [JobId],
-            Action = ChangeAction.RoleAdded,
-            Body = _ => LibraryCalls.RoleBody(title: "Architect", start: "2022"),
-        },
-        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryRole)
-        {
-            Ids = [RoleId],
-            Action = ChangeAction.RoleEdited,
-            Body = _ => LibraryCalls.EditRoleBody(
-                    version: 1,
-                    role: LibraryCalls.RoleBody(title: "Architect", start: "2022")),
-        },
-        new RouteSample(method: HttpMethod.Delete, pattern: ApiRoutes.LibraryRole)
-        {
-            Ids = [RoleId],
-            Action = ChangeAction.RoleDeleted,
-            Query = SeenVersion,
-        },
-        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryJobRolesOrder)
-        {
-            Ids = [JobId, RoleId, SecondRoleId],
-            Action = ChangeAction.RolesReordered,
-            Body = ids => LibraryCalls.OrderBody(ids: [ids[SecondRoleId], ids[RoleId]]),
-        },
-        new RouteSample(method: HttpMethod.Post, pattern: ApiRoutes.LibraryRoleBullets)
-        {
-            Ids = [RoleId],
-            Action = ChangeAction.BulletAdded,
-            Body = _ => LibraryCalls.AddBulletBody(runs: LibraryCalls.Run(text: "Added it")),
-        },
-        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryBullet)
-        {
-            Ids = [BulletId],
-            Action = ChangeAction.BulletEdited,
-            Body = _ => LibraryCalls.EditBulletBody(version: 1, runs: LibraryCalls.Run(text: "Changed it")),
-        },
-        new RouteSample(method: HttpMethod.Delete, pattern: ApiRoutes.LibraryBullet)
-        {
-            Ids = [BulletId],
-            Action = ChangeAction.BulletDeleted,
-            Query = SeenVersion,
-        },
-        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.LibraryRoleBulletsOrder)
-        {
-            Ids = [RoleId, BulletId, SecondBulletId],
-            Action = ChangeAction.BulletsReordered,
-            Body = ids => LibraryCalls.OrderBody(ids: [ids[SecondBulletId], ids[BulletId]]),
-        },
+        .. RowsOfAList(
+                parentId: null,
+                firstId: ContactId,
+                secondId: SecondContactId,
+                listPattern: ApiRoutes.LibraryContacts,
+                itemPattern: ApiRoutes.LibraryContact,
+                orderPattern: ApiRoutes.LibraryContactsOrder,
+                added: ChangeAction.ContactAdded,
+                edited: ChangeAction.ContactEdited,
+                deleted: ChangeAction.ContactDeleted,
+                reordered: ChangeAction.ContactsReordered,
+                addBody: ids => LibraryCalls.AddContactBody(
+                        libraryId: ids[LibraryId],
+                        type: "Phone",
+                        value: "+34 600 000 000"),
+                editBody: _ => LibraryCalls.EditContactBody(
+                        version: 1,
+                        type: "Email",
+                        value: "changed@example.test")),
+        .. RowsOfAList(
+                parentId: null,
+                firstId: JobId,
+                secondId: SecondJobId,
+                listPattern: ApiRoutes.LibraryJobs,
+                itemPattern: ApiRoutes.LibraryJob,
+                orderPattern: ApiRoutes.LibraryJobsOrder,
+                added: ChangeAction.JobAdded,
+                edited: ChangeAction.JobEdited,
+                deleted: ChangeAction.JobDeleted,
+                reordered: ChangeAction.JobsReordered,
+                addBody: ids => LibraryCalls.AddJobBody(
+                        libraryId: ids[LibraryId],
+                        company: "Third Ltd",
+                        role: LibraryCalls.RoleBody(title: "Engineer", start: "2022")),
+                editBody: _ => LibraryCalls.EditJobBody(version: 1, company: "Changed Ltd")),
+        .. RowsOfAList(
+                parentId: JobId,
+                firstId: RoleId,
+                secondId: SecondRoleId,
+                listPattern: ApiRoutes.LibraryJobRoles,
+                itemPattern: ApiRoutes.LibraryRole,
+                orderPattern: ApiRoutes.LibraryJobRolesOrder,
+                added: ChangeAction.RoleAdded,
+                edited: ChangeAction.RoleEdited,
+                deleted: ChangeAction.RoleDeleted,
+                reordered: ChangeAction.RolesReordered,
+                addBody: _ => LibraryCalls.RoleBody(title: "Architect", start: "2022"),
+                editBody: _ => LibraryCalls.EditRoleBody(
+                        version: 1,
+                        role: LibraryCalls.RoleBody(title: "Architect", start: "2022"))),
+        .. RowsOfAList(
+                parentId: RoleId,
+                firstId: BulletId,
+                secondId: SecondBulletId,
+                listPattern: ApiRoutes.LibraryRoleBullets,
+                itemPattern: ApiRoutes.LibraryBullet,
+                orderPattern: ApiRoutes.LibraryRoleBulletsOrder,
+                added: ChangeAction.BulletAdded,
+                edited: ChangeAction.BulletEdited,
+                deleted: ChangeAction.BulletDeleted,
+                reordered: ChangeAction.BulletsReordered,
+                addBody: _ => LibraryCalls.AddBulletBody(runs: LibraryCalls.Run(text: "Added it")),
+                editBody: _ => LibraryCalls.EditBulletBody(
+                        version: 1,
+                        runs: LibraryCalls.Run(text: "Changed it"))),
     ];
+
+    /// <summary>
+    /// Makes the four rows of a list: the add, the edit, the deletion and the order of its two items, which it turns
+    /// round. The add and the order of a list under a parent carry the id of the parent. A list without one belongs to
+    /// the library itself, so its add carries the id of the library.
+    /// </summary>
+    private static RouteSample[] RowsOfAList(
+            string? parentId,
+            string firstId,
+            string secondId,
+            string listPattern,
+            string itemPattern,
+            string orderPattern,
+            ChangeAction added,
+            ChangeAction edited,
+            ChangeAction deleted,
+            ChangeAction reordered,
+            Func<IReadOnlyDictionary<string, Guid>, JsonObject> addBody,
+            Func<IReadOnlyDictionary<string, Guid>, JsonObject> editBody)
+    {
+        return
+        [
+            new RouteSample(method: HttpMethod.Post, pattern: listPattern)
+            {
+                Ids = [parentId ?? LibraryId],
+                Action = added,
+                Body = addBody,
+            },
+            new RouteSample(method: HttpMethod.Put, pattern: itemPattern)
+            {
+                Ids = [firstId],
+                Action = edited,
+                Body = editBody,
+            },
+            new RouteSample(method: HttpMethod.Delete, pattern: itemPattern)
+            {
+                Ids = [firstId],
+                Action = deleted,
+                Query = SeenVersion,
+            },
+            new RouteSample(method: HttpMethod.Put, pattern: orderPattern)
+            {
+                Ids = parentId is null ? [firstId, secondId] : [parentId, firstId, secondId],
+                Action = reordered,
+                Body = ids => LibraryCalls.OrderBody(ids: [ids[secondId], ids[firstId]]),
+            },
+        ];
+    }
 
     private static bool IsOf(RouteSample sample, string route)
     {
