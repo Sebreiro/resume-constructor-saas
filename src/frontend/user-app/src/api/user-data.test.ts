@@ -1,7 +1,7 @@
 import { QueryClient } from "@tanstack/react-query";
 import { expect, test } from "vitest";
 import * as api from "./index";
-import { dropUserData, userDataKey } from "./user-data";
+import { dropUserData, dropWithUserData, userDataKey, watchUserData } from "./user-data";
 
 /**
  * The query options of the api module whose answer holds no data of a signed-in user: the session answer itself, which
@@ -19,7 +19,12 @@ test("every query of the api module has the prefix of the user's data, but the t
     (options as () => { readonly queryKey: readonly unknown[] })().queryKey.includes(userDataKey[0]),
   );
 
-  expect(withPrefix.map(([name]) => name).sort()).toEqual(["libraryQueryOptions", "signInMethodsQueryOptions"]);
+  expect(withPrefix.map(([name]) => name).sort()).toEqual([
+    "libraryQueryOptions",
+    "resumeQueryOptions",
+    "resumesQueryOptions",
+    "signInMethodsQueryOptions",
+  ]);
   expect(
     queries
       .filter((query) => !withPrefix.includes(query))
@@ -61,4 +66,36 @@ test("cancels a running request, and its late answer is not stored", async () =>
 
   await expect(outcome).resolves.toBe("cancelled");
   expect(client.getQueryCache().getAll()).toEqual([]);
+});
+
+test("tells a request that was sent before a drop from one that was sent after it, for its own client only", () => {
+  const client = new QueryClient();
+  const isFirstDropped = watchUserData(client);
+  const isOtherDropped = watchUserData(new QueryClient());
+  const beforeDrop = isFirstDropped();
+
+  dropUserData(client);
+  const isSecondDropped = watchUserData(client);
+
+  expect([beforeDrop, isFirstDropped(), isSecondDropped(), isOtherDropped()]).toEqual([false, true, false, false]);
+  dropUserData(client);
+  expect([isFirstDropped(), isSecondDropped()]).toEqual([true, true]);
+});
+
+test("ends every part that joined, at each drop, when the answers are gone and the drop is known", () => {
+  const client = new QueryClient();
+  const isDropped = watchUserData(client);
+  const seen: unknown[] = [];
+  client.setQueryData(libraryKey, "the library");
+  ["first", "second"].forEach((part) => {
+    dropWithUserData(client, () => {
+      seen.push([part, client.getQueryData(libraryKey), isDropped()]);
+    });
+  });
+
+  dropUserData(client);
+  dropUserData(client);
+
+  const each = ["first", "second"].map((part) => [part, undefined, true]);
+  expect(seen).toEqual([...each, ...each]);
 });

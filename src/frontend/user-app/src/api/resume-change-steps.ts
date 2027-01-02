@@ -1,10 +1,22 @@
+import type { OrderResumeItemsRequestDto } from "./generated/model/order-resume-items-request-dto.zod";
+import type { OrderSectionsRequestDto } from "./generated/model/order-sections-request-dto.zod";
+import type { ShowItemsRequestDto } from "./generated/model/show-items-request-dto.zod";
+
 /**
- * What the request of each kind of change carries. The queue reads only the ids of the items; the rest it hands on.
+ * The body of a request that nobody changes after it was made.
+ */
+type Sent<Body> = {
+  readonly [Member in keyof Body]: Body[Member] extends (infer Entry)[] ? readonly Readonly<Entry>[] : Body[Member];
+};
+
+/**
+ * What the request of each kind of change carries, as the contract says it. The queue reads only the ids of the items;
+ * the rest it hands on.
  */
 interface ResumeChangeBodies {
-  readonly shown: { readonly isShown: boolean; readonly itemIds: readonly string[] };
-  readonly itemOrder: { readonly itemIds: readonly string[] };
-  readonly sectionOrder: { readonly sections: readonly ({ readonly section: string } | { readonly itemId: string })[] };
+  readonly shown: Sent<ShowItemsRequestDto>;
+  readonly itemOrder: Sent<OrderResumeItemsRequestDto>;
+  readonly sectionOrder: Sent<OrderSectionsRequestDto>;
 }
 
 /**

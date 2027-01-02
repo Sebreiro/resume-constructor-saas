@@ -1,20 +1,33 @@
+import { QueryClientProvider } from "@tanstack/react-query";
+import type { PropsWithChildren } from "react";
 import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
+import { renderHook } from "vitest-browser-react";
 import {
   applyAccountMock,
+  applyResumesMock,
   libraryQueryOptions,
   libraryReads,
   markSessionStale,
   mockEmptyLibrary,
   mockFilledLibrary,
+  mockResumes,
   releaseHeldLibraryRequests,
+  releaseHeldResumeRequests,
+  resumeChangesOf,
+  resumeQueryOptions,
+  resumeReads,
   sentLibraryRequests,
+  sentResumeRequests,
   sessionQueryOptions,
   signInMethodsQueryOptions,
   applyLibraryMock,
+  useCreateResume,
+  useDeleteResume,
   userDataKey,
+  useRenameResume,
 } from "@/api";
-import type { LibraryMockAnswer } from "@/api";
+import type { LibraryMockAnswer, ResumeOperationName } from "@/api";
 import { waitForArrival } from "@/shared/testing";
 import { openAppAt } from "./app-harness";
 import { queryClient } from "./query-client";
@@ -362,3 +375,120 @@ test("drops the ways to sign in with the library", async () => {
   await expect.element(main.getByText("Checking your ways to sign in…", { exact: true })).toBeVisible();
   expect(userDataInCache().flat()).not.toContain("an answer that outlives its page");
 });
+
+const resumeOfLin = { ...mockResumes[1], name: "Resume of Lin" };
+
+const resumeOfAda = { ...mockResumes[1], name: "Resume of Ada" };
+
+const newNameOfLin = "New name of Lin";
+
+const tick = { kind: "shown", isShown: true, itemIds: [mockFilledLibrary.contacts[0]?.id ?? ""] } as const;
+
+const queue = resumeChangesOf(queryClient);
+
+/**
+ * Opens the page of the resumes as Lin, who has one, with a route that holds its answers.
+ *
+ * @param held - The route.
+ * @returns A promise that settles when the page is there and her resume is in the cache.
+ */
+const openResumesOfLin = async (held: ResumeOperationName): Promise<void> => {
+  await applyAccountMock(lin);
+  await applyLibraryMock({ library: mockFilledLibrary });
+  await applyResumesMock({ resumes: [resumeOfLin], calls: { [held]: "loading" } });
+  await openAppAt("/resumes");
+  await expect.element(titleOf("Your resumes")).toBeVisible();
+  await expect.poll(() => queryClient.getQueryData(sessionKey)?.email).toBe(linAddress);
+  await queryClient.query(resumeQueryOptions(resumeOfLin.id));
+};
+
+/**
+ * Signs Lin out with the button of the header, and waits for the sign-in page.
+ *
+ * @returns A promise that settles when it is there.
+ */
+const signOutLin = async (): Promise<void> => {
+  await header.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect.element(titleOf("Sign in")).toBeVisible();
+};
+
+/**
+ * Lets the held answers go, gives them time to arrive, and expects that nothing of Lin came back into the cache.
+ *
+ * @returns A promise that settles after the wait.
+ */
+const expectNothingOfLinLate = async (): Promise<void> => {
+  releaseHeldResumeRequests();
+  await waitForArrival();
+
+  const answers = queryClient.getQueryCache().getAll();
+  expect(JSON.stringify(answers.map(({ state }) => state.data))).not.toMatch(/(?:Resume|New name) of Lin/u);
+};
+
+test.for([
+  {
+    how: "another account is named",
+    change: () => changeToAda(mockFilledLibrary),
+  },
+  {
+    how: "the user signs out and another one signs in",
+    change: async () => {
+      await signOutLin();
+      await signInAsAda();
+      await expect.element(header.getByRole("button", { name: "Sign out", exact: true })).toBeVisible();
+    },
+  },
+])("the changes that wait leave with their user when $how", async ({ change }) => {
+  onTestFinished(queue.dropAll);
+  await openResumesOfLin("showResumeItems");
+  queue.press(resumeOfLin.id, [tick, tick, tick]);
+  await expect.poll(sentResumeRequests).toHaveLength(1);
+  await applyResumesMock({ resumes: [resumeOfAda], calls: { showResumeItems: "ok" } });
+
+  await change();
+  const unsaved = queue.hasUnsaved();
+  await expectNothingOfLinLate();
+
+  expect([unsaved, sentResumeRequests().length]).toEqual([false, 1]);
+  queue.press(resumeOfAda.id, [tick]);
+  await expect.poll(queue.hasUnsaved).toBe(false);
+  await waitForArrival();
+  expect(sentResumeRequests()).toHaveLength(2);
+  expect(queryClient.getQueryData(resumeQueryOptions(resumeOfAda.id).queryKey)?.name).toBe("Resume of Ada");
+});
+
+const { id: resumeId, version } = resumeOfLin;
+
+/**
+ * Gives the three calls of the resumes as functions without an argument, each for the resume of Lin.
+ */
+const useCallsOfLin = () => {
+  const create = useCreateResume();
+  const rename = useRenameResume();
+  const remove = useDeleteResume();
+  return {
+    createResume: () => create({ data: { libraryId: mockFilledLibrary.libraryId, name: newNameOfLin } }),
+    renameResume: () => rename({ resumeId, data: { version, name: newNameOfLin } }),
+    deleteResume: () => remove({ resumeId, params: { version } }),
+  };
+};
+
+test.for(["createResume", "renameResume", "deleteResume"] as const)(
+  "a held %s that is answered after the sign-out leaves nothing behind",
+  async (name) => {
+    await openResumesOfLin(name);
+    const wrapper = (props: PropsWithChildren) => <QueryClientProvider client={queryClient} {...props} />;
+    const { result, unmount } = await renderHook(useCallsOfLin, { wrapper });
+    const end = result.current[name]();
+    await expect.poll(sentResumeRequests).toHaveLength(1);
+
+    await signOutLin();
+    await unmount();
+    const readsBefore = resumeReads();
+    await expectNothingOfLinLate();
+
+    await expect(end).resolves.toEqual({ kind: "dropped" });
+    expect(queryClient.getMutationCache().getAll()).toEqual([]);
+    expect(resumeReads()).toEqual(readsBefore);
+  },
+);

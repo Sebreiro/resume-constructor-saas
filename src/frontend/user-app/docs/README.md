@@ -28,17 +28,21 @@ imports only that file.
   shell, so it has no `index.ts`.
   - `query-client.ts` holds the TanStack Query client with the 401 rule: a query or a call that fails with a lost
     session marks the session stale, and nothing is repeated. Its defaults are `requestDefaults` of the api module. It
-    also starts the rule of `user-data-rule.ts`.
+    also starts the rules of `user-data-rule.ts` and of `unsaved-changes.ts`.
   - `user-data-rule.ts` keeps the data of one user from the next one on the same browser, in two halves. The cache
     outlives a session, so `userDataRule` follows the session answer in the cache: when an answer names another
-    account than the last one, or none, every cached answer with data of a user is dropped (`dropUserData`), and a
-    request that still runs is cancelled, so its late answer is stored nowhere. It does not matter what brought the
-    answer: a sign-out, a lost session, a session that ended in another tab, or a sign-in of another person. An
-    answer that names the same account, and a session request that failed, drop nothing. The cache is not all there
+    account than the last one, or none, every cached answer with data of a user is dropped (`dropUserData`), the
+    changes of the resumes that wait are dropped with them, and a request that still runs leaves its late answer
+    nowhere. It does not matter what brought the answer: a sign-out, a lost session, a session that ended in another
+    tab, or a sign-in of another person. An answer that names the same account, and a session request that failed, drop nothing. The cache is not all there
     is: a part that is on the page keeps what it holds. So the guard of a signed-in page gives every screen behind it
     the number of `usePageOfAccount` as its React `key`, and another account gets a new page with focus on its title. A
     new page for a signed-in user has that by its place behind the guard. The e-mail address stands for the account,
     because the session answer holds no id and no route changes an address.
+  - `unsaved-changes.ts` makes the browser ask before a reload, before the tab closes and before another site opens, for
+    as long as a change of a resume is sent, waits or has failed. It follows the queue of the changes and not a page,
+    because the sending goes on after the user left the page of the resume. A refused change and a dropped one ask for
+    nothing, a link of the app and "Back" are never held, and at rest the window has no listener of this rule.
   - `session-guards.tsx` holds the two guards of the routes. `behindSession` is the one way to show a page only to a
     signed-in user: it sends a visitor to the sign-in page, and it asks the session anew each time the page opens,
     because another tab may have signed in to another account. `VisitorOnly` shows a page only to a visitor and sends a
@@ -529,6 +533,12 @@ imports only that file.
     a signed-in user starts with that prefix, as the library and the ways in do, because the rule of the shell finds
     those answers by it. A test of the module lists the queries with the prefix and the three without such data, so it
     fails for a new query until that one is listed.
+  - A drop cancels the reads that run, but the answer of a call that changes something still comes, perhaps when another
+    user is signed in. Two functions keep such an answer out of the cache. `watchUserData` is called before the request
+    is sent, and the function it gives tells whether the data of the user was dropped since. `answerTaker` is the same
+    for a call that gets a whole resume back: the function it gives stores the answer, unless the cached one is newer,
+    and stores nothing after a drop. Each new call that stores an answer with data of a user goes through one of them.
+    What is no query joins the drop with `dropWithUserData`, as the queue of the changes does.
   - The library query (`libraryQueryOptions`) asks for the whole library. It is asked each time its page opens, never on
     window focus or on reconnect, and its answer is dropped when the page is left, so no visit shows the answer of an
     earlier one.
@@ -543,6 +553,24 @@ imports only that file.
     back, and rejects when that read fails. `showStoredLibrary` does the same behind the page after a change that got
     no answer, and `readPageLibrary` is the read after a stored change, in which only an answer counts. `sent-once.ts`
     holds the options every call of the module shares.
+  - `resume-query.ts` holds the two queries of the resumes. The list (`resumesQueryOptions`) is kept for one minute
+    after its page was left, and one resume (`resumeQueryOptions`) until the session of its user ends, because changes
+    may still be sent for it after its page was left. Both are asked again each time their page opens, never on window
+    focus or on reconnect. A resume has a revision that grows with each change of it, and `newerResume` is the one rule
+    about it: an answer with a lower revision than the cached one is not stored, whether a read or a change brought it.
+  - `resume-calls.ts` holds the three calls about a whole resume: `useCreateResume`, `useRenameResume` and
+    `useDeleteResume`. Each is sent once and ends as `saved`, as `savedNotRead` when the list could not be read after
+    the change or no page shows it, or as `dropped` when the data of its user was dropped meanwhile: then nothing was
+    stored in the app, also after a failure, and the page does nothing. A change that was not stored rejects. A new
+    resume is put first into the cached list, which is not read for it. A resume that was already gone counts as
+    deleted, and a deletion drops the changes that wait for it. `readPageResumes` reads the list of the open page again,
+    such as after a refusal.
+  - The ticks and the orders of a resume go through a queue. `resume-changes.ts` and `resume-change-steps.ts` hold the
+    queue itself, which knows no route and no cache, and `resume-sending.ts` joins it with the routes, the cache and the
+    session: `resumeChangesOf` gives the one queue of a query client, and `useResumeChangeState` the state of one resume
+    for a page. The changes of one resume are sent one after another, in the order of the presses. The `phase` of a
+    resume is `rest`, `sending`, `retrying` after "Try again", `readingAgain` while the open page is read after a
+    refusal, `failed` when the changes can be sent again, or `refused` after a `404` or a `409`, when they never can.
   - The account calls are thirteen hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
     `useSetLanguage`, `useGoogleStart`, `useGoogleSignUp`, `useSetPassword`, `useRemovePassword` and
@@ -588,6 +616,15 @@ imports only that file.
     answer stand in `library-mock-store.ts`, the empty and the filled library in `library-mock-fixtures.ts`, the bounds
     and the reader of the values in `library-mock-values.ts`, and the four calls of a kind in `library-mock-kind.ts`.
     `library-mock-item-answers.ts` is the table with one description for each of the thirteen kinds.
+  - The mock of the resumes works as the one of the library does: `applyResumesMock` sets the resumes of the server
+    (`resumes`) and what each of the eight operations answers (`calls`), `resumeReads` counts the two reads,
+    `sentResumeRequests` lists the calls with their bodies, and `releaseHeldResumeRequests` answers the held ones. With
+    no mock applied the list is empty. A change is stored when its request arrives, also when its answer is held. The
+    ids of a tick are looked up in the library of the library mock, so a test that ticks names a library with these
+    items. The server stands in `resume-mock-store.ts`, two resumes in `resume-mock-fixtures.ts`, and the scenarios in
+    `resume-mock-scenarios.ts`. A test does not end while a change waits: it waits until `hasUnsaved` of the queue is
+    false, or it drops the queue. Otherwise the next change is sent in the time of the next test. `openAppAt` empties
+    the cache and not the queue.
   - `leave-for-provider.ts` holds the one function of the app that assigns the window's location:
     `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. It
     follows only an absolute `https` address or an address of the app's own origin, which the local stand-in has, and

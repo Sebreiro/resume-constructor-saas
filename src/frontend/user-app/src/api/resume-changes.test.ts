@@ -490,11 +490,11 @@ test("hasUnsaved: true while a change waits, is sent or has failed, and false on
   expect([page.state().phase, hasUnsaved()]).toEqual(["rest", false]);
 });
 
-test("the queue imports its steps and nothing else, and the steps import nothing", () => {
+test("the queue imports its steps and nothing else, and the steps only types of the contract", () => {
   const importsOf = (source: string): readonly string[] => [
     ...new Set([...source.matchAll(/(?:from|import)\s*\(?\s*"([^"]+)"/g)].map(([, path]) => path ?? "")),
   ];
 
   expect(importsOf(queueSource)).toEqual(["./resume-change-steps"]);
-  expect(importsOf(stepsSource)).toEqual([]);
+  expect(importsOf(stepsSource).filter((path) => !path.startsWith("./generated/model/"))).toEqual([]);
 });
