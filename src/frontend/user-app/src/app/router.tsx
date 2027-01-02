@@ -68,7 +68,7 @@ const accountRouteApi = getRouteApi("/account");
 const composerRouteApi = getRouteApi("/resumes/$resumeId");
 
 /**
- * The sign-up page inside the guard for visitors: a signed-in user is sent to `/account`.
+ * The sign-up page inside the guard for visitors: a signed-in user is sent to `/resumes`.
  *
  * @returns The guard around the sign-up screen.
  */
@@ -80,7 +80,7 @@ const SignUpPage = () => (
 
 /**
  * The consent page of a Google sign-up inside the guard for visitors. A visitor sees it at once, before the session
- * answer is there. A signed-in user is sent to `/account` with a move that replaces the entry in the history: so the
+ * answer is there. A signed-in user is sent to `/resumes` with a move that replaces the entry in the history: so the
  * page is left as soon as the sign-up it sends went well and the session answer says so.
  *
  * @returns The guard around the consent screen.
@@ -93,7 +93,7 @@ const GoogleSignUpPage = () => (
 
 /**
  * The sign-in page inside the guard for visitors, which gets the return address of the page: a signed-in user is
- * sent there when it is a page of the app, else to `/account`. The screen gets the same value as it is, and only
+ * sent there when it is a page of the app, else to `/resumes`. The screen gets the same value as it is, and only
  * passes it on to the start of a trip to Google; the guard alone decides whether it is followed.
  *
  * The screen also gets the `google` value of the address, the result of a trip to Google, and shows its text.
@@ -273,7 +273,7 @@ const routeTree = rootRoute.addChildren([
  * session query. `behindSession` puts `/account`, `/library`, `/resumes` and `/resumes/$resumeId` behind
  * `RequireSession`: a visitor is sent to `/sign-in`, and each opening of the page asks the session anew. `/sign-up`,
  * `/sign-up/google` and `/sign-in` are inside `VisitorOnly`: they show at once, and a signed-in user is sent on, from
- * `/sign-up` and from `/sign-up/google` to `/account` and from `/sign-in` to its return address. Every other page is
+ * `/sign-up` and from `/sign-up/google` to `/resumes` and from `/sign-in` to its return address. Every other page is
  * shown to a visitor and to a signed-in user alike. `/sign-up/google` is the consent page of a Google sign-up: the
  * server opens it after a trip to Google, and it has no search values.
  * Two routes have search values, `/sign-in` and `/account`. The optional text `returnTo` of `/sign-in` is the

@@ -42,11 +42,15 @@ imports only that file.
   - `session-guards.tsx` holds the two guards of the routes. `behindSession` is the one way to show a page only to a
     signed-in user: it sends a visitor to the sign-in page, and it asks the session anew each time the page opens,
     because another tab may have signed in to another account. `VisitorOnly` shows a page only to a visitor and sends a
-    signed-in user to the return address.
+    signed-in user to the return address, or to the list of the resumes when there is none.
   - `return-path.ts` holds the return address rule (`safeReturnTarget`): the list of the app's own paths a return
     address may be, and one pattern for the page of one resume, `/resumes/` and an id of lower-case hexadecimal digits
     and hyphens. Both are compared with the whole value. The result is a route of the router, with the id as its
-    parameter, and never a free address. Every other value gives `/account`.
+    parameter, and never a free address. Every other value, and no value, gives `/resumes`: the list of the resumes is
+    the page a user is on after a sign-in with a password or with Google, and after a sign-up with Google, unless a
+    return address names another page. A trip that connects Google to an account ends on `/account`, where it started,
+    because the server sends the browser back there. A sign-up with a password signs nobody in: its user opens the link
+    of the e-mail and signs in.
   - `account-nav.tsx` is the account navigation of the header: the links to sign-in and sign-up for a visitor, the
     links to the resumes, to the library and to the account page and "Sign out" for a signed-in user, and nothing while the first
     session answer is awaited. While a page asks the session anew, it keeps the items of the last answer
@@ -298,7 +302,7 @@ imports only that file.
     and the link "Back to sign up". A submit without the tick sends nothing and shows the consent error on the
     box. With the tick the page sends the acceptance, the two version names of the documents and the interface
     language, and nothing of the address. After a sign-up that went well the session is asked again and the guard
-    of the route moves the user to the account page. With no pending sign-up, and when the server answers that
+    of the route moves the user to the list of the resumes. With no pending sign-up, and when the server answers that
     it is gone, the page shows its ended text as an alert with the link back. When the request for the pending
     sign-up fails, the page shows the text of the failure, the trace id line and "Try again". A sign-up the
     server accepted is never sent a second time: when the session request after it fails, the form shows that
@@ -610,7 +614,9 @@ imports only that file.
   caught: `waitForMail` waits for the newest e-mail for an address and `linkOf` gives the link in it.
   - `account.ts` holds the steps the account tests share: a new address under `example.test` (`newAddress`), the
     sign-up form (`fillSignUpForm`, `signUp`), the link of a caught e-mail opened in the page (`openMailLink`), the
-    sign-in form (`submitSignInForm`, `sendSignInForm`, `signIn`), sign-out from the header (`signOut`), the
+    sign-in form (`submitSignInForm`, `sendSignInForm`, `signIn`), the page after a sign-in, which is the list of the
+    resumes (`expectResumesPage`, where `signIn` ends), the way from there to the account page with the link of the
+    header (`goToAccount`), sign-out from the header (`signOut`), the
     forgot-password form (`askForReset`), what the session route answers for the page (`sessionStateOf`), a
     verified account with nobody signed in (`makeVerifiedAccount`), the requests of a page to one path
     (`requestsTo`) and the helpers of the keyboard tests: what has focus (`focusedStop`, `expectFocusOn`), whether
@@ -623,9 +629,9 @@ imports only that file.
     (`continueWithGoogleAs`) presses that button in the main part of the page and answers the stand-in, and the
     texts the sign-in page shows after a trip that signed nobody in are constants too (`googleResultTexts`). The
     step of a whole Google sign-up (`signUpWithGoogle`) makes the trip from the sign-up page, ticks the consent
-    box of the consent page and presses "Create account"; it ends on the account page, which a shared check sees
-    (`expectAccountPage`). The path and the texts of the consent page are constants of the file
-    (`googleSignUpPage`). For the section "Ways to sign in" the file holds its texts (`waysInSection`), the
+    box of the consent page and presses "Create account"; it ends on the list of the resumes too. A shared check
+    sees the account page of an account (`expectAccountPage`). The path and the texts of the consent page are
+    constants of the file (`googleSignUpPage`). For the section "Ways to sign in" the file holds its texts (`waysInSection`), the
     finders of its heading and of the group of a row (`waysInHeading`, `wayInGroup`), the step that adds a
     password (`addPassword`), the step of a whole connect, which presses "Connect Google" in the Google row and
     answers the stand-in (`connectGoogle`), and the texts the Google row shows after that trip
@@ -649,7 +655,8 @@ imports only that file.
     `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link, and
     what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the browser was
     closed and opened again, the session cookie, the way back to the account page and to the page of one resume after a
-    sign-in, and sign-out from the account page and from a public page),
+    sign-in, a signed-in user who opens the sign-in page and is sent to the list of the resumes, and sign-out from the
+    account page and from a public page),
     `password-reset.spec.ts` (the reset link of the caught e-mail, the new password, a link that works once, and the
     reset that ends the sessions of the account), `google-start.spec.ts` (a press on "Continue with Google" on the
     sign-in page and on the sign-up page opens the page of the stand-in under the app's own origin, with no request to
@@ -661,7 +668,8 @@ imports only that file.
     documents on the consent page before the account exists; a later Google sign-in with the same address opens the
     same account every time, and lands on the return address when the sign-in page has one; a Google sign-up replaces
     an account of the address that was never verified, so its password opens nothing afterwards; the consent page with
-    no pending sign-up shows the way back; and a signed-in user is sent from the consent page to the account page),
+    no pending sign-up shows the way back; and a signed-in user is sent from the consent page to the list of the
+    resumes),
     `google-ways-in.spec.ts` (the ways into an account on the account page, which proves two things. A user with a
     password connects Google and signs in with it, and a user who came through Google adds a password and signs in
     with it. And with both ways a user removes either one while the other stays, and cannot remove the last one: its

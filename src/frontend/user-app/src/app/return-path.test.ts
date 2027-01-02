@@ -14,9 +14,12 @@ const resumeRoutePath = "/resumes/$resumeId";
 
 const inOrder = (paths: readonly string[]): readonly string[] => [...paths].sort();
 
-test.for(["/account", "/", "/terms", "/resumes"])("a page of the app is the target as it is: %s", (path) => {
-  expect(safeReturnTarget(path)).toEqual({ to: path });
-});
+test.for(["/account", "/library", "/", "/terms", "/resumes"])(
+  "a page of the app is the target as it is: %s",
+  (path) => {
+    expect(safeReturnTarget(path)).toEqual({ to: path });
+  },
+);
 
 test.for(["0d5b8a71-3c2e-4f90-b6a4-7e1f2c9d8a03", "abc", "7"])(
   "the path of one resume gives the route of a resume and the id: %s",
@@ -63,8 +66,8 @@ test.for([
   { name: "an object", value: { toString: () => "/terms" } },
   { name: "a list with a page", value: ["/terms"] },
   { name: "a list with a resume", value: ["/resumes/a"] },
-])("everything else gives /account: $name", ({ value }) => {
-  expect(safeReturnTarget(value)).toEqual({ to: "/account" });
+])("everything else gives /resumes: $name", ({ value }) => {
+  expect(safeReturnTarget(value)).toEqual({ to: "/resumes" });
 });
 
 test("the list and the router agree: the list holds every route but the visitor pages and the page of a resume", () => {

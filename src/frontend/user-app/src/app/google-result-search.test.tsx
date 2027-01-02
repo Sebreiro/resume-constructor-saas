@@ -10,6 +10,7 @@ import { router } from "./router";
 
 const signInTitle = "Sign in";
 const accountTitle = "Your account";
+const resumesTitle = "Your resumes";
 const termsTitle = "Terms of Service";
 const emailLabel = "E-mail address";
 const passwordLabel = "Password";
@@ -156,6 +157,11 @@ const expectReplacedEntry = async (main: Main, title: string, address: string, c
  */
 const googleRowOf = (main: Main) => main.getByRole("group", { name: "Google" });
 
+const pageTitleOf =
+  (name: string) =>
+  (main: Main): Locator =>
+    main.getByRole("heading", { level: 1, name, exact: true });
+
 test("a refusal in the address is an alert above the first field, and the value leaves the address", async () => {
   const main = await openApp("/sign-in?google=account-exists");
   const alert = main.getByRole("alert");
@@ -228,12 +234,17 @@ test("an unknown value beside a return address leaves the return address alone",
 });
 
 test.for([
-  { name: "to the account page", address: "/sign-in?google=failed", lands: "/account", contentOf: googleRowOf },
+  {
+    name: "to the list of the resumes",
+    address: "/sign-in?google=failed",
+    lands: "/resumes",
+    contentOf: pageTitleOf(resumesTitle),
+  },
   {
     name: "to the page to return to",
     address: "/sign-in?returnTo=%2Fterms&google=failed",
     lands: "/terms",
-    contentOf: (main: Main) => main.getByRole("heading", { level: 1, name: termsTitle, exact: true }),
+    contentOf: pageTitleOf(termsTitle),
   },
 ])("a signed-in user with a result in the address is moved on $name, and no text is shown", async (row) => {
   const main = await openApp(row.address, "signed-in");
@@ -256,10 +267,9 @@ test("while the session is not known no result is shown, and a user who is signe
   await queryClient.cancelQueries();
   await markSessionStale(queryClient);
 
-  await expectPage(accountTitle);
-  await expect.element(googleRowOf(main)).toBeVisible();
+  await expectPage(resumesTitle);
   await expectNoResult(main);
-  expect(addressNow()).toBe("/account");
+  expect(addressNow()).toBe("/resumes");
 });
 
 test("the result is shown once the session answer says signed out", async () => {

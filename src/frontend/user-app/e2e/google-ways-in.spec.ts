@@ -6,6 +6,8 @@ import {
   connectResultTexts,
   continueWithGoogleAs,
   expectAccountPage,
+  expectResumesPage,
+  goToAccount,
   googleSignUpPage,
   makeVerifiedAccount,
   newAddress,
@@ -115,7 +117,9 @@ const expectSignedIn = async (page: Page, when: string): Promise<void> => {
 };
 
 test("after a Google sign-up the account has Google and no password", async ({ page }) => {
-  await signUpWithGoogle(page, newAddress());
+  const address = newAddress();
+  await signUpWithGoogle(page, address);
+  await goToAccount(page, address);
 
   await expect(waysInHeading(page)).toBeVisible();
   await expectNoPassword(page);
@@ -126,6 +130,7 @@ test("a Google account adds a password and signs in with it", async ({ page }) =
   const address = newAddress();
   const group = wayInGroup(page, "password");
   await signUpWithGoogle(page, address);
+  await goToAccount(page, address);
   await expectNoPassword(page);
 
   await group.getByLabel(waysInSection.newPassword, { exact: true }).fill(addedPassword);
@@ -138,6 +143,7 @@ test("a Google account adds a password and signs in with it", async ({ page }) =
 
   await signOut(page);
   await signIn(page, address, addedPassword);
+  await goToAccount(page, address);
 
   await expect(group.getByText(waysInSection.passwordSet, { exact: true })).toBeVisible();
 
@@ -153,6 +159,7 @@ test("an added password can be removed again while Google is connected", async (
   const group = wayInGroup(page, "password");
   const remove = group.getByRole("button", { name: waysInSection.removePassword, exact: true });
   await signUpWithGoogle(page, address);
+  await goToAccount(page, address);
   await addPassword(page, addedPassword);
   await expect(remove).toHaveAttribute("aria-disabled", "false");
 
@@ -178,6 +185,7 @@ test("an added password can be removed again while Google is connected", async (
 test("a password account cannot remove its only way in", async ({ page }) => {
   const address = await makeVerifiedAccount(page);
   await signIn(page, address, testPassword);
+  await goToAccount(page, address);
   const group = wayInGroup(page, "password");
   const remove = group.getByRole("button", { name: waysInSection.removePassword, exact: true });
   const removals = requestsTo(page, removePasswordRoute);
@@ -205,6 +213,7 @@ test("a password account cannot remove its only way in", async ({ page }) => {
 test("this browser stays signed in after a change", async ({ page }) => {
   const address = newAddress();
   await signUpWithGoogle(page, address);
+  await goToAccount(page, address);
   await expectSignedIn(page, "before a change");
 
   await addPassword(page, addedPassword);
@@ -227,6 +236,7 @@ test("a password account connects Google and signs in with it", async ({ page })
   const googleAddress = newAddress();
   const group = wayInGroup(page, "google");
   await signIn(page, address, testPassword);
+  await goToAccount(page, address);
   await expect(group.getByText(waysInSection.googleNotConnected, { exact: true })).toBeVisible();
 
   await connectGoogle(page, { email: googleAddress });
@@ -248,7 +258,8 @@ test("a password account connects Google and signs in with it", async ({ page })
   await page.goto(signInPath);
   await continueWithGoogleAs(page, { email: googleAddress });
 
-  await expectAccountPage(page, address);
+  await expectResumesPage(page);
+  await goToAccount(page, address);
   await expect(page.getByRole("main").getByText(googleAddress, { exact: true })).toHaveCount(0);
   expect(await sessionStateOf(page)).toBe("SignedIn");
 });
@@ -257,6 +268,7 @@ test("with both ways, removing the password leaves Google as the last way in", a
   const address = newAddress();
   const disconnect = googleButton(page, waysInSection.disconnectGoogle);
   await signUpWithGoogle(page, address);
+  await goToAccount(page, address);
   await addPassword(page, addedPassword);
   await expect(disconnect).toHaveAttribute("aria-disabled", "false");
   const unlinks = requestsTo(page, unlinkRoute);
@@ -289,6 +301,7 @@ test("with both ways, disconnecting Google leaves the password as the last way i
   const googleAddress = newAddress();
   const group = wayInGroup(page, "google");
   await signIn(page, address, testPassword);
+  await goToAccount(page, address);
   await connectGoogle(page, { email: googleAddress });
   await expect(group.getByText(waysInSection.googleConnected, { exact: true })).toBeVisible();
 
@@ -328,6 +341,7 @@ test("no row keeps a message that a change in another tab made untrue", async ({
   const password = wayInGroup(page, "password");
   const google = wayInGroup(page, "google");
   await signUpWithGoogle(page, address);
+  await goToAccount(page, address);
   await addPassword(page, addedPassword);
   await expect(password.getByRole("status")).toHaveText(waysInSection.passwordAdded);
   const otherTab = await page.context().newPage();
@@ -357,6 +371,7 @@ test("a Google account of another account cannot be connected", async ({ page })
   await signOut(page);
   const address = await makeVerifiedAccount(page);
   await signIn(page, address, testPassword);
+  await goToAccount(page, address);
 
   await connectGoogle(page, { email: googleAddress });
 
@@ -378,6 +393,7 @@ test("a cancelled connect shows the cancelled notice", async ({ page }) => {
   const address = await makeVerifiedAccount(page);
   const group = wayInGroup(page, "google");
   await signIn(page, address, testPassword);
+  await goToAccount(page, address);
 
   await connectGoogle(page, { email: newAddress(), action: "cancel" });
 
@@ -397,6 +413,7 @@ test("a cancelled connect shows the cancelled notice", async ({ page }) => {
 test("the other browser is signed out after a change", async ({ page, browser }) => {
   const address = newAddress();
   await signUpWithGoogle(page, address);
+  await goToAccount(page, address);
   await addPassword(page, addedPassword);
   const second = await openGuardedContext(browser);
   try {

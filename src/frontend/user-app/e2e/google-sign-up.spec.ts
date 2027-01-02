@@ -1,7 +1,8 @@
 import {
   appOrigin,
   continueWithGoogleAs,
-  expectAccountPage,
+  expectResumesPage,
+  goToAccount,
   googleSignUpPage,
   newAddress,
   sendSignInForm,
@@ -47,8 +48,10 @@ test("a visitor signs up with Google and must accept the documents", async ({ pa
   await consent.check();
   await createAccount.click();
 
-  await expectAccountPage(page, address);
+  await expectResumesPage(page);
   expect(await sessionStateOf(page)).toBe("SignedIn");
+
+  await goToAccount(page, address);
 });
 
 test("a Google sign-in reaches the same account every time", async ({ page }) => {
@@ -62,8 +65,10 @@ test("a Google sign-in reaches the same account every time", async ({ page }) =>
 
     await continueWithGoogleAs(page, { email: address });
 
-    await expectAccountPage(page, address);
+    await expectResumesPage(page);
     expect(await sessionStateOf(page), `the session after ${trip}`).toBe("SignedIn");
+
+    await goToAccount(page, address);
   }
 });
 
@@ -107,12 +112,11 @@ test("the consent page without a pending sign-up shows the way back", async ({ p
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(signUpTitle);
 });
 
-test("a signed-in user is sent from the consent page to the account page", async ({ page }) => {
-  const address = newAddress();
-  await signUpWithGoogle(page, address);
+test("a signed-in user is sent from the consent page to the list of the resumes", async ({ page }) => {
+  await signUpWithGoogle(page, newAddress());
 
   await page.goto(googleSignUpPage.path);
 
-  await expectAccountPage(page, address);
+  await expectResumesPage(page);
   expect(await sessionStateOf(page)).toBe("SignedIn");
 });

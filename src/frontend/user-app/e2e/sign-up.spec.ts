@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import {
   fillSignUpForm,
+  goToAccount,
   mailSubjects,
   makeVerifiedAccount,
   newAddress,
@@ -17,7 +18,6 @@ import { expect, test } from "./fixtures.ts";
 const signUpPath = "/api/account/sign-up";
 const verifyEmailPath = "/verify-email";
 const verifyEmailRoute = "/api/account/verify-email";
-const accountPath = "/account";
 
 const english = {
   email: "E-mail address",
@@ -36,7 +36,6 @@ const english = {
   sendAgain: "Send the e-mail again",
   sentAgain:
     "Done. If the address still needs verifying, a new e-mail is on its way. E-mails are sent at most once a minute.",
-  accountTitle: "Your account",
   draftNote: "This text is a draft. It is not the final legal text, and it will be replaced before the public launch.",
 } as const;
 
@@ -134,9 +133,7 @@ test("the link of the verification e-mail verifies the address", async ({ page }
 
   await signIn(page, address, testPassword);
 
-  await expect(page).toHaveURL(accountPath);
-  await expect(titleOf(page)).toHaveText(english.accountTitle);
-  await expect(page.getByRole("main").getByText(address, { exact: true })).toBeVisible();
+  await goToAccount(page, address);
 });
 
 test("before the verification, sign-in says the address is not verified and can send the e-mail again", async ({
@@ -160,7 +157,7 @@ test("before the verification, sign-in says the address is not verified and can 
 
   await signIn(page, address, testPassword);
 
-  await expect(page.getByRole("main").getByText(address, { exact: true })).toBeVisible();
+  await goToAccount(page, address);
 });
 
 test("a sign-up in Spanish gets the Spanish e-mail", async ({ page }) => {

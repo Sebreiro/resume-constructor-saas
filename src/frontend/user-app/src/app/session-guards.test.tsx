@@ -15,6 +15,7 @@ const signUpTitle = "Create your account";
 const startTitle = "One library, many resumes";
 const resumesTitle = "Your resumes";
 const composerTitle = "Resume";
+const libraryTitle = "Your library";
 const termsTitle = "Terms of Service";
 const checkingText = "Checking your session…";
 const failedText = "The server failed to answer. Try again.";
@@ -186,11 +187,11 @@ test("'Back' after that redirect does not land on /account again as a visitor", 
   expect(router.history.canGoBack()).toBe(false);
 });
 
-test.for(["/sign-in", "/sign-up"])("a signed-in user who opens %s is sent to /account", async (address) => {
-  const main = await openApp("signed-in", "/terms", address);
+test.for(["/sign-in", "/sign-up"])("a signed-in user who opens %s is sent to /resumes", async (address) => {
+  await openApp("signed-in", "/terms", address);
 
-  await expect.element(main.getByText(mockAddress, { exact: true })).toBeVisible();
-  expect(pathNow()).toBe("/account");
+  await expect.element(titleOf(resumesTitle)).toBeVisible();
+  expect(pathNow()).toBe("/resumes");
 
   router.history.back();
 
@@ -200,6 +201,8 @@ test.for(["/sign-in", "/sign-up"])("a signed-in user who opens %s is sent to /ac
 
 test.for([
   { returnTo: "/terms", title: termsTitle },
+  { returnTo: "/account", title: accountTitle },
+  { returnTo: "/library", title: libraryTitle },
   { returnTo: "/resumes", title: resumesTitle },
   { returnTo: resumeAddress, title: composerTitle },
 ])(
@@ -223,12 +226,12 @@ test.for([
   { name: "the sign-up page", returnTo: "/sign-up" },
   { name: "a number", returnTo: "7" },
 ])(
-  "a signed-in user who opens /sign-in with a foreign return address is sent to /account: $name",
+  "a signed-in user who opens /sign-in with a foreign return address is sent to /resumes: $name",
   async ({ returnTo }) => {
-    const main = await openApp("signed-in", `/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
+    await openApp("signed-in", `/sign-in?returnTo=${encodeURIComponent(returnTo)}`);
 
-    await expect.element(main.getByText(mockAddress, { exact: true })).toBeVisible();
-    expect(pathNow()).toBe("/account");
+    await expect.element(titleOf(resumesTitle)).toBeVisible();
+    expect(router.state.location.href).toBe("/resumes");
   },
 );
 

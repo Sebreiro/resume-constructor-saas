@@ -60,15 +60,18 @@ test("after a press on a link to another page, the title of the new page has foc
   expect(router.state.location.pathname).toBe("/terms");
 });
 
-test("after sign-in the title of the account page has focus", async () => {
-  const main = await openApp("/sign-in");
+test.for([
+  { name: "no return address", address: "/sign-in" },
+  { name: "a return address that is no page of the app", address: "/sign-in?returnTo=%2F%2Fhost.example" },
+])("after sign-in with $name the title of the list of the resumes has focus", async ({ address }) => {
+  const main = await openApp(address);
 
   await main.getByRole("textbox", { name: "E-mail address" }).fill("ada@example.test");
   await main.getByLabelText("Password", { exact: true }).fill("the password of Ada");
   await userEvent.keyboard("{Enter}");
 
-  await expect.element(titleOf("Your account")).toHaveFocus();
-  expect(router.state.location.pathname).toBe("/account");
+  await expect.element(titleOf("Your resumes")).toHaveFocus();
+  expect(router.state.location.href).toBe("/resumes");
 });
 
 test("a first load moves no focus", async () => {
