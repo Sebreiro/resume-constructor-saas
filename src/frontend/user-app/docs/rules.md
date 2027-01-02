@@ -191,6 +191,18 @@ a production file under `src/` does not, by the alias or by a relative path and 
 `import type`, an `export … from` re-export and a dynamic `import()`. The production type check and the coverage leave
 the helpers out, so an import from production code would ship code that neither of them looks at.
 
+### The resume module stands by itself
+
+Enforcement: [F-42](rule-matrix.md#f-42)
+
+The production files of `src/shared/resume/` import only each other, by a path that starts with `./`. They import no
+package, no other module of the app and no type of one, they re-export nothing of them, and they load nothing with
+`import()`. They use no clock, no random number and no object of the browser, such as `Date`, `Math.random`, `window`
+or a timer; a property with such a name is allowed. So [what a resume shows](resume-resolver.md) follows from the library
+and the resume alone, is the same in every browser and can be computed in a worker. The module declares the types of its
+inputs itself, and the types of the generated client fit them by their shape. The tests of the module may import the
+test runner and the test helpers.
+
 ## Components and functions
 
 The backend's member-body rules translate to TypeScript functions: function declarations, function expressions (class
@@ -405,11 +417,12 @@ factory needs a matching schema in the test before the test passes.
 Enforcement: [F-21](rule-matrix.md#f-21)
 
 The colocated component tests, the e2e tests and the tooling tests are linted and formatted with the same rules as
-the production source, as in the backend. No lint or format rule has a test-only exception but two, which the rule
+the production source, as in the backend. No lint or format rule has a test-only exception but three, which the rule
 matrix records. The rule that keeps screen text in the translation files covers production components only, because a
-test asserts the visible texts by their literal values ([FX-33](rule-matrix.md#fx-33)), and the rule that keeps the
-test helpers out of production code leaves out the files for the tests, because the helpers are for them
-([FX-38](rule-matrix.md#fx-38)). Only the proof samples
+test asserts the visible texts by their literal values ([FX-33](rule-matrix.md#fx-33)). The rule that keeps the test
+helpers out of production code leaves out the files for the tests, because the helpers are for them
+([FX-38](rule-matrix.md#fx-38)). The rule that lets the resume module depend on nothing leaves out its tests, because
+they need the test runner ([FX-41](rule-matrix.md#fx-41)). Only the proof samples
 under `proofs/` are left out: all of them from the normal lint run, which the proofs replace by linting each sample in
 a copy of the app, and the known-bad ones from the format run, because they break the rules on purpose.
 

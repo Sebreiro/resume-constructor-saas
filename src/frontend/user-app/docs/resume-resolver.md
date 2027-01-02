@@ -2,7 +2,8 @@
 
 The module `src/shared/resume/` turns a library and a stored resume into what the resume shows, with one function,
 `resolveResume`. It is the only place that holds a rule about it: every page, every file and every comparison reads
-its result.
+its result. The module [stands by itself](rules.md#the-resume-module-stands-by-itself): it reads its two inputs and
+nothing else, so it can run anywhere.
 
 Each rule has an id and a row here, and the name of its test in `src/shared/resume/` starts with the same id.
 `tooling/resume-cases.test.ts` compares the ids, so a rule cannot stand in one place only.
