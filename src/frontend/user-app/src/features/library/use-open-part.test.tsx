@@ -1,7 +1,7 @@
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
 import { expect, test, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { mockCreatedAt, mockEmptyLibrary, mockFilledLibrary } from "@/api";
 import type { LibraryChange, LibraryResponseDto } from "@/api";
 import { renderScreen, waitForArrival } from "@/shared/testing";
@@ -182,7 +182,12 @@ test("a text that is typed back is no change", async () => {
   expect(onMove).toHaveBeenCalledOnce();
 });
 
-test("the sentence leaves with the next save, and every button waits while it runs", async () => {
+/**
+ * Makes a save that ends when the test answers it.
+ *
+ * @returns The save, and the function that lets it end well.
+ */
+const heldSave = () => {
   let answer: (change: LibraryChange<{ readonly version: number }>) => void = () => undefined;
   const save = vi.fn<Save>(
     () =>
@@ -190,6 +195,17 @@ test("the sentence leaves with the next save, and every button waits while it ru
         answer = resolve;
       }),
   );
+
+  return {
+    save,
+    answer: () => {
+      answer({ kind: "saved", item: { version: 2 }, library });
+    },
+  };
+};
+
+test("the sentence leaves with the next save, and every button waits while it runs", async () => {
+  const { save, answer } = heldSave();
   const { onMove } = await renderOpen(save);
   await field.fill("typed");
   await button("Move").click();
@@ -206,11 +222,31 @@ test("the sentence leaves with the next save, and every button waits while it ru
   await expect.element(form("Form second")).not.toBeInTheDocument();
   expect(onMove).not.toHaveBeenCalled();
 
-  answer({ kind: "saved", item: { version: 2 }, library });
+  await field.click();
+
+  answer();
   await expect.element(button("Edit first")).toHaveFocus();
   await expect.element(page.getByText("Saved.", { exact: true })).toBeVisible();
   await expect.element(button("Edit second")).toHaveAttribute("aria-disabled", "false");
   expect(save).toHaveBeenCalledExactlyOnceWith("typed");
+});
+
+test("a save leaves focus on the button the user went to, also when that button waited for it", async () => {
+  const { save, answer } = heldSave();
+  await renderOpen(save);
+  await field.fill("typed");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(button("Edit second")).toHaveAttribute("aria-disabled", "true");
+  button("Edit second").element().focus();
+  await userEvent.keyboard("{Enter}");
+
+  answer();
+
+  await expect.element(page.getByText("Saved.", { exact: true })).toBeVisible();
+  await expect.element(form("Form first")).not.toBeInTheDocument();
+  await expect.element(button("Edit second")).toHaveAttribute("aria-disabled", "false");
+  await expect.element(button("Edit second")).toHaveFocus();
+  await expect.element(form("Form second")).not.toBeInTheDocument();
 });
 
 test("the library of another account after a save is not announced and moves no focus", async () => {
