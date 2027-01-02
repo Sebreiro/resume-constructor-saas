@@ -11,6 +11,7 @@ import {
   bulletsOf,
   deleteItem,
   expectText,
+  inMain,
   itemNamed,
   libraryPath,
   libraryTexts,
@@ -282,6 +283,25 @@ test("a bullet for a role and a role for a job that the other tab deleted keep t
   await expect(page.getByLabel("Role title", { exact: true })).toHaveValue("Director");
   await cancelGoneForm(page, messages.parentGone);
   await expect(page.getByText(libraryTexts.noJobs, { exact: true })).toBeVisible();
+});
+
+test("a skill for a group that the other tab deleted keeps its text until Cancel", async ({ page }) => {
+  const group = "Design tools";
+  const otherPage = await openInTwoTabs(page, { skillGroups: [{ name: group, skills: ["Drawing"] }] });
+  const skill = page.getByLabel("Skill", { exact: true });
+
+  await itemNamed(page, group).button(libraryTexts.addSkill).press("Enter");
+  await expectFocusOn(page, inMain("textbox", "Skill"));
+  await page.keyboard.type("Sketching");
+  await deleteItem(otherPage, group, "Delete the group");
+  await page.keyboard.press("Enter");
+  await expect(formOf(page).getByRole("alert")).toHaveText(messages.parentGone);
+  await expect(skill).toHaveValue("Sketching");
+  await cancelGoneForm(page, messages.parentGone);
+
+  await expectFocusOn(page, inMain("heading", libraryTexts.skills));
+  await expect(page.getByText(libraryTexts.noSkills, { exact: true })).toBeVisible();
+  await expect(page.getByRole("main")).not.toContainText("Sketching");
 });
 
 test("a delete asks again when the item was changed, and is done when it is already gone", async ({ page }) => {

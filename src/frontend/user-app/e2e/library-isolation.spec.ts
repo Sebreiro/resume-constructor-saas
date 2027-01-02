@@ -1,6 +1,8 @@
 import type { Page } from "@playwright/test";
 import { expectFocusOn, makeVerifiedAccount, signOut, submitSignInForm, testPassword } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
+import { openFilledLibrary } from "./library-content.ts";
+import type { LibraryContent } from "./library-content.ts";
 import {
   addContact,
   addJob,
@@ -10,7 +12,6 @@ import {
   libraryTexts,
   expectLibrary,
   openLibrary,
-  openNewLibrary,
   partOf,
   saveForm,
   sectionNames,
@@ -26,7 +27,30 @@ const first = {
   label: "Виступи",
   company: "Löwenzahn Werke",
   role: "Leitende Ingenieurin",
+  summary: "Підсумок для керівниці",
+  qualification: "Diplom in Feinmechanik",
+  institution: "Musterschule Nord",
+  skillGroup: "Werkzeugkunde",
+  skill: "Feilen von Hand",
+  language: "Plattdeutsch",
+  project: "Mondkalender",
+  certification: "Schweißerpass",
+  ownSection: "Ehrenamt",
+  ownItem: "Dorffest am See",
 } as const;
+
+/**
+ * The sections beside the profile and the work experience, each with a text of the first user.
+ */
+const firstSections: LibraryContent = {
+  summaries: [{ runs: [{ text: first.summary, bold: true }] }],
+  education: [{ qualification: first.qualification, institution: first.institution }],
+  skillGroups: [{ name: first.skillGroup, skills: [first.skill] }],
+  languages: [{ name: first.language, level: "Native" }],
+  projects: [{ name: first.project }],
+  certifications: [{ name: first.certification }],
+  ownSections: [{ title: first.ownSection, items: [{ title: first.ownItem }] }],
+};
 
 const secondEmail = "lin.second@example.test";
 
@@ -55,9 +79,15 @@ const watchForFirstUser = async (page: Page): Promise<() => Promise<readonly str
     page.evaluate(() => [...(window as unknown as { readonly seenOfFirstUser: Set<string> }).seenOfFirstUser]);
 };
 
-const expectEmptyLibrary = async (page: Page): Promise<void> => {
+/**
+ * Sees the nine headings, and that each part says that it is empty.
+ *
+ * @param page - The page to look at.
+ * @param filled - The headings of the parts that hold an item, also one inside them; every part is empty when absent.
+ */
+const expectEmptyLibrary = async (page: Page, filled: readonly string[] = []): Promise<void> => {
   await expect(page.getByRole("main").getByRole("heading", { level: 2 })).toHaveText([...sectionNames]);
-  for (const [part, text] of emptyParts) {
+  for (const [part, text] of emptyParts.filter(([name]) => !filled.includes(name))) {
     await expect(partOf(page, part).getByText(text, { exact: true })).toBeVisible();
     await expect(partOf(page, part).getByRole("listitem")).toHaveCount(0);
   }
@@ -65,7 +95,7 @@ const expectEmptyLibrary = async (page: Page): Promise<void> => {
 
 test("the next user of a browser sees an empty library and no word of the one before", async ({ page }) => {
   const secondAddress = await makeVerifiedAccount(page);
-  await openNewLibrary(page);
+  await openFilledLibrary(page, firstSections);
   await page.getByRole("button", { name: "Add your profile", exact: true }).press("Enter");
   await page.getByLabel("Full name", { exact: true }).fill(first.name);
   await saveForm(page);
@@ -73,10 +103,11 @@ test("the next user of a browser sees an empty library and no word of the one be
   await addContact(page, { kind: "Other", field: "Link address", value: first.link, label: first.label });
   await addJob(page, { company: first.company, title: first.role, startYear: "2021" });
   await page.reload();
-  const contacts = partOf(page, libraryTexts.contacts);
-  await expect(contacts.getByRole("listitem")).toHaveCount(2);
-  await expect(partOf(page, libraryTexts.profile).getByText(first.name, { exact: true })).toBeVisible();
-  await expect(page.getByText(libraryTexts.noJobs, { exact: true })).toHaveCount(0);
+  await expectLibrary(page);
+  await expect(partOf(page, libraryTexts.contacts).getByRole("listitem")).toHaveCount(2);
+  for (const word of Object.values(first)) {
+    await expect(page.getByRole("main"), "the page shows each text of the first user").toContainText(word);
+  }
 
   await signOut(page);
   await expect(page.getByRole("main")).not.toContainText(first.name);
@@ -98,8 +129,10 @@ test("after another user signed in, a page that is still open shows the library 
   context,
 }) => {
   const secondAddress = await makeVerifiedAccount(page);
-  const firstAddress = await openNewLibrary(page);
-  await addContact(page, { kind: "E-mail", field: contactField, value: first.email });
+  const firstAddress = await openFilledLibrary(page, {
+    ...firstSections,
+    contacts: [{ type: "Email", value: first.email }],
+  });
   const otherPage = await context.newPage();
   await openLibrary(otherPage);
   await signOut(otherPage);
@@ -115,7 +148,11 @@ test("after another user signed in, a page that is still open shows the library 
   await expect(items).toHaveCount(1);
   await expect(items).toContainText(secondEmail);
   const main = page.getByRole("main");
-  await expect(main).not.toContainText(first.email);
+  await expectEmptyLibrary(page, [libraryTexts.profile, libraryTexts.contacts]);
+  await expect(page.getByText(libraryTexts.noName, { exact: true })).toBeVisible();
+  for (const word of Object.values(first)) {
+    await expect(main).not.toContainText(word);
+  }
   await expect(main.getByRole("alert")).toHaveCount(0);
   await expect(main.getByRole("status").filter({ hasText: /\S/u })).toHaveCount(0);
 
@@ -124,4 +161,5 @@ test("after another user signed in, a page that is still open shows the library 
   await expectLibrary(page);
   await expect(items).toHaveCount(1);
   await expect(items).toContainText(first.email);
+  await expect(main).toContainText(first.ownItem);
 });
