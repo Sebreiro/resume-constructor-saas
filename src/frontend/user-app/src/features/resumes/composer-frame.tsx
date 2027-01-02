@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
+import { useImperativeHandle } from "react";
 import type { ReactNode, RefObject } from "react";
 import { useTranslation } from "@/shared/i18n";
-import { AnnouncementRegion, SectionLinks } from "@/shared/page-parts";
+import { AnnouncementRegion, SectionLinks, useAnnouncement } from "@/shared/page-parts";
 import type { ResolvedResume, ResumeChoices, ResumePress } from "@/shared/resume";
 import { PageTitle, textLinkClassName } from "@/shared/ui";
 import { useChoiceTexts } from "./choice-texts";
@@ -10,7 +11,8 @@ import styles from "./composer-frame.module.css";
 import { composerSections } from "./composer-sections";
 import { ContentArea } from "./content-area";
 import { SaveBar } from "./save-bar";
-import type { SaveState } from "./save-bar";
+import { useJoinedAnnouncements, usePressAnnouncements } from "./use-joined-announcements";
+import type { JoinedAnnouncements, SaveOutcome } from "./use-joined-announcements";
 import { usePressInPlace } from "./use-press-in-place";
 
 /**
@@ -24,7 +26,7 @@ export interface ComposerValues {
   readonly content: ResolvedResume;
 
   /** What the changes of the resume are doing, from their queue. */
-  readonly save: SaveState;
+  readonly save: SaveOutcome;
 
   /** Takes a press in the choices. */
   readonly onPress: (press: ResumePress) => void;
@@ -52,7 +54,10 @@ export interface ComposerFrameProps {
   /** The id of the resume, which stands in the address of the page. */
   readonly resumeId: string;
 
-  /** Takes the function that puts a finished text into the announcement region. */
+  /**
+   * Takes the function that says a finished text, such as that the page shows newer changes. The text waits half a
+   * second with the ones of the presses, and is said once when it comes twice in that time.
+   */
   readonly announceRef: RefObject<((text: string) => void) | null>;
 
   /** What stands under the title and its links. */
@@ -65,20 +70,33 @@ export interface ComposerFrameProps {
  */
 const emptiesOnNoPress = (): boolean => false;
 
+interface LoadedBodyProps extends ComposerValues {
+  readonly resumeId: string;
+  readonly announcements: JoinedAnnouncements;
+}
+
 const LoadedBody = ({
   resumeId,
+  announcements,
   choices,
   content,
   save,
   onPress,
-  ...buttons
-}: ComposerValues & { readonly resumeId: string }) => {
+  onTryAgain,
+  onClose,
+}: LoadedBodyProps) => {
   const { t } = useTranslation("resumes");
   const { headingOf } = useChoiceTexts();
   const { onClickCapture, notePress, keeper } = usePressInPlace(choices);
+  const noteForSaying = usePressAnnouncements({ choices, save, announcements });
   const press: ComposerValues["onPress"] = (given) => {
     notePress();
+    noteForSaying(given);
     onPress(given);
+  };
+  const emptyingRegion = (action: () => void) => () => {
+    announcements.add([]);
+    action();
   };
   const links = (
     <SectionLinks
@@ -90,7 +108,12 @@ const LoadedBody = ({
 
   return (
     <>
-      <SaveBar resumeId={resumeId} save={save} {...buttons} />
+      <SaveBar
+        resumeId={resumeId}
+        save={save}
+        onTryAgain={emptyingRegion(onTryAgain)}
+        onClose={emptyingRegion(onClose)}
+      />
       <div className={styles["columns"]}>
         <div onClickCapture={onClickCapture}>
           <ChoicesPart choices={choices} person={content.head} sectionLinks={links} onPress={press} />
@@ -130,18 +153,32 @@ const Introduction = () => {
  * there, so focus on the title stays. Under them stands what the body says: a node, or the bar with what is saved, the
  * choices and the content. From a window width of 960 px the choices and the content stand side by side.
  *
- * A press goes out through one function, and what it changes comes back with the next values.
+ * A press goes out through one function, and what it changes comes back with the next values. Then the page is put back
+ * in its place, and half a second later the region says what the press did beside the press itself.
  *
  * @param props - The title, the id of the resume, the ref for announcements and the body.
  * @returns The page.
  */
-export const ComposerFrame = ({ title, resumeId, announceRef, body }: ComposerFrameProps) => (
-  <section data-resume-id={resumeId}>
-    <PageTitle>
-      <bdi>{title}</bdi>
-    </PageTitle>
-    <AnnouncementRegion announceRef={announceRef} emptiesOn={emptiesOnNoPress} />
-    <Introduction />
-    {body.kind === "instead" ? body.node : <LoadedBody resumeId={resumeId} {...body} />}
-  </section>
-);
+export const ComposerFrame = ({ title, resumeId, announceRef, body }: ComposerFrameProps) => {
+  const region = useAnnouncement();
+  const announcements = useJoinedAnnouncements(region.announce);
+
+  useImperativeHandle(
+    announceRef,
+    () => (text) => {
+      announcements.add([{ about: text, text }]);
+    },
+    [announcements],
+  );
+
+  return (
+    <section data-resume-id={resumeId}>
+      <PageTitle>
+        <bdi>{title}</bdi>
+      </PageTitle>
+      <AnnouncementRegion announceRef={region.announceRef} emptiesOn={emptiesOnNoPress} />
+      <Introduction />
+      {body.kind === "instead" ? body.node : <LoadedBody resumeId={resumeId} announcements={announcements} {...body} />}
+    </section>
+  );
+};
