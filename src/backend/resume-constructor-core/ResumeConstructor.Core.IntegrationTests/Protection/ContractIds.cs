@@ -45,6 +45,35 @@ internal static class ContractIds
         return Find(document: document, schema: schema as JsonObject, value: body, place: "body");
     }
 
+    /// <summary>
+    /// Finds the ids of an operation that a body lacks or holds with a text that is none of the named ids. An id that
+    /// the contract does not require of the elements of a list counts as there when one element of that list carries
+    /// it: an element then names something else in its place. Each list is judged by itself. So these are still found:
+    /// a list in which no element carries the id, an empty list, an id that the contract requires and one element
+    /// lacks, and every id that is missing outside a list.
+    /// </summary>
+    /// <param name="document">The published document.</param>
+    /// <param name="operation">The operation of the document.</param>
+    /// <param name="body">The body of a call, or nothing.</param>
+    /// <param name="named">The ids that the call may carry.</param>
+    /// <returns>The place of each such id, such as <c>body.ids[]</c>.</returns>
+    internal static IReadOnlyList<string> FindUnnamed(
+            JsonObject document,
+            JsonObject operation,
+            JsonNode? body,
+            IEnumerable<Guid> named)
+    {
+        return
+        [
+            .. Find(document: document, operation: operation, body: body)
+                    .Where(predicate: id => !named.Any(predicate: known => string.Equals(
+                            a: id.Text,
+                            b: known.ToString(),
+                            comparisonType: StringComparison.OrdinalIgnoreCase)))
+                    .Select(selector: id => id.Place),
+        ];
+    }
+
     /// <summary>The keywords under which a schema holds other schemas for the same value.</summary>
     private static readonly string[] _sameValue = ["allOf", "anyOf", "oneOf"];
 

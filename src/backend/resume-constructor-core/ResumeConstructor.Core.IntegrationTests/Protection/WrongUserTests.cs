@@ -154,7 +154,8 @@ public sealed class WrongUserTests
     /// Every row names exactly the ids that its call carries, in the address and in the body, or the reason why there
     /// is none. An id that a call carries and its row does not name would never be taken from the other user, and
     /// neither would one that the contract takes in the body and the call leaves out. So every id of the request schema
-    /// in the published document, also an optional one, has to be in the body of the row, as one of the named ids.
+    /// in the published document, also an optional one, has to be in the body of the row, as one of the named ids. In a
+    /// list whose elements may leave the id out, one element has to carry it.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -189,12 +190,11 @@ public sealed class WrongUserTests
             string.IsNullOrWhiteSpace(value: sample.ReasonWithoutIds).ShouldBe(
                     expected: sample.Ids.Count > 0,
                     customMessage: sample.ToString());
-            ContractIds.Find(
+            ContractIds.FindUnnamed(
                     document: document,
                     operation: sample.FindIn(document: document),
-                    body: body.Length == 0 ? null : JsonNode.Parse(json: body))
-                    .Where(predicate: id => !ids.Values.Any(predicate: named => Holds(text: id.Text, id: named)))
-                    .Select(selector: id => id.Place)
+                    body: body.Length == 0 ? null : JsonNode.Parse(json: body),
+                    named: ids.Values)
                     .ShouldBeEmpty(customMessage: $"The body of {sample} lacks an id that the contract takes.");
         }
     }
@@ -237,6 +237,62 @@ public sealed class WrongUserTests
                 ]);
         ContractIds.Find(document: document, operation: operation, body: new JsonObject())
                 .ShouldBe(expected: [("body.roleId", null), ("body.target.jobId", null), ("body.parts[].jobId", null)]);
+    }
+
+    /// <summary>
+    /// An id that the elements of a list may leave out is there when one element of the same list carries it. A list
+    /// without one, an id that every element must carry and an id that is none of the named ones are still found, here
+    /// on a document of the test.
+    /// </summary>
+    /// <param name="schema">The name of the schema of the body, which says what its list holds.</param>
+    /// <param name="body">The body, in which <c>{known}</c> stands for the one named id.</param>
+    /// <param name="expected">The places that are found.</param>
+    [Theory]
+    [InlineData("Optional", """{"list":[{"itemId":"{known}"},{}]}""", new string[0])]
+    [InlineData("Optional", """{"list":[{},{}]}""", new[] { ItemPlace, ItemPlace })]
+    [InlineData("Optional", """{"list":[]}""", new[] { ItemPlace })]
+    [InlineData("Optional", "{}", new[] { ItemPlace })]
+    [InlineData("Optional", """{"list":[{"itemId":"nobody"},{}]}""", new[] { ItemPlace })]
+    [InlineData("Required", """{"list":[{"itemId":"{known}"},{}]}""", new[] { ItemPlace })]
+    [InlineData("Nested", """{"list":[{"list":[{"itemId":"{known}"},{}]},{"list":[{}]}]}""", new[] { InnerPlace })]
+    [InlineData("Alone", "{}", new[] { "body.itemId" })]
+    public void ContractIds_IdInAList_IsThereWhenTheListCarriesIt(string schema, string body, string[] expected)
+    {
+        var known = Guid.NewGuid();
+        JsonObject document = JsonNode.Parse(json: """
+                {
+                  "components": {"schemas": {
+                    "Alone": {"properties": {"itemId": {"format": "uuid"}}},
+                    "AlwaysThere": {"required": ["itemId"], "properties": {"itemId": {"format": "uuid"}}},
+                    "Optional": {"required": ["list"], "properties": {
+                      "list": {"type": "array", "items": {"$ref": "#/components/schemas/Alone"}}
+                    }},
+                    "Required": {"required": ["list"], "properties": {
+                      "list": {"type": "array", "items": {"$ref": "#/components/schemas/AlwaysThere"}}
+                    }},
+                    "Nested": {"required": ["list"], "properties": {
+                      "list": {"type": "array", "items": {"$ref": "#/components/schemas/Optional"}}
+                    }}
+                  }},
+                  "operation": {"requestBody": {"content": {"application/json": {
+                    "schema": {"$ref": "#/components/schemas/{schema}"}
+                  }}}}
+                }
+                """.Replace(
+                        oldValue: "{schema}",
+                        newValue: schema,
+                        comparisonType: StringComparison.Ordinal)).ShouldNotBeNull().AsObject();
+
+        IReadOnlyList<string> found = ContractIds.FindUnnamed(
+                document: document,
+                operation: document["operation"].ShouldNotBeNull().AsObject(),
+                body: JsonNode.Parse(json: body.Replace(
+                        oldValue: "{known}",
+                        newValue: known.ToString(),
+                        comparisonType: StringComparison.Ordinal)),
+                named: [known]);
+
+        found.ShouldBe(expected: expected);
     }
 
     /// <summary>
@@ -393,6 +449,8 @@ public sealed class WrongUserTests
     private const string PublicLibraryRoute = ApiRoutes.Library + "/forgotten-public";
     private const string PublicResumeRoute = ApiRoutes.Resumes + "/forgotten-public";
     private const char NameSeparator = '+';
+    private const string ItemPlace = "body.list[].itemId";
+    private const string InnerPlace = "body.list[].list[].itemId";
 
     /// <summary>The lists of a library without an item, as members of its JSON.</summary>
     private const string NoItems =

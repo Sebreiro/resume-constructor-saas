@@ -480,6 +480,39 @@ internal static class RouteSamples
             Scope = ChangeScope.Resume,
             Query = SeenVersion,
         },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.Resume)
+        {
+            Ids = [ResumeId],
+            Action = ChangeAction.ResumeRenamed,
+            Scope = ChangeScope.Resume,
+            Body = _ => ResumeCalls.RenameBody(version: 1, name: "Night shift lead"),
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.ResumeItemsShown)
+        {
+            Ids = [ResumeId, SecondContactId, RoleId],
+            Action = ChangeAction.ResumeItemsTicked,
+            Scope = ChangeScope.Resume,
+            Body = ids => ResumeCalls.ShowBody(isShown: true, itemIds: [ids[SecondContactId], ids[RoleId]]),
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.ResumeItemsOrder)
+        {
+            Ids = [ResumeId, JobId, SecondJobId],
+            Action = ChangeAction.ResumeItemsOrdered,
+            Scope = ChangeScope.Resume,
+            Body = ids => ResumeCalls.OrderBody(itemIds: [ids[SecondJobId], ids[JobId]]),
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.ResumeSectionsOrder)
+        {
+            Ids = [ResumeId, CustomSectionId, SecondCustomSectionId],
+            Action = ChangeAction.ResumeSectionsOrdered,
+            Scope = ChangeScope.Resume,
+            Body = ids => ResumeCalls.OrderSectionsBody(places:
+            [
+                ResumeCalls.OwnPlace(itemId: ids[SecondCustomSectionId]),
+                .. ResumeCalls.FixedSections.Select(selector: ResumeCalls.FixedPlace),
+                ResumeCalls.OwnPlace(itemId: ids[CustomSectionId]),
+            ]),
+        },
     ];
 
     /// <summary>

@@ -4,7 +4,9 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
@@ -268,11 +270,329 @@ public sealed class ResumeTests
         (await LibraryCalls.GetLibraryAsync(client: client)).Text.ShouldBe(expected: before.Text);
     }
 
+    /// <summary>
+    /// A rename with the seen version answers the whole resume with the new name and the next version. The list
+    /// follows, and the library is the same before and after. A rename to the name the resume has raises no version.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PutResume_NewNameAndThenTheSame_RaisesTheVersionOnce()
+    {
+        await using var factory = new ResumeApiFactory(testServices: AddClock);
+        using HttpClient client = factory.CreateClient();
+        LibraryFiller.Filled library = await LibraryFiller.SignInWithALibraryAsync(
+                factory: factory,
+                client: client,
+                email: Email);
+        LibraryAnswer before = await LibraryCalls.GetLibraryAsync(client: client);
+        Guid id = await CreatedAsync(client: client, libraryId: library.LibraryId, name: "Workshop lead");
+
+        LibraryAnswer renamed = await ResumeCalls.RenameAsync(
+                client: client,
+                resumeId: id,
+                version: 1,
+                name: " Night shift lead ");
+        LibraryAnswer again = await ResumeCalls.RenameAsync(
+                client: client,
+                resumeId: id,
+                version: 2,
+                name: "Night shift lead");
+
+        renamed.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: renamed.Text);
+        renamed.ShouldHoldJson(expected: $$"""
+                {
+                  "id": "{{id}}", "name": "Night shift lead", "version": 2, "createdAt": "{{Moment}}", "revision": 2,
+                  "items": [], "sections": []
+                }
+                """);
+        again.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: again.Text);
+        again.Text.ShouldBe(expected: renamed.Text);
+        NamesIn(list: await ResumeCalls.ListAsync(client: client)).ShouldBe(expected: ["Night shift lead"]);
+        (await LibraryCalls.GetLibraryAsync(client: client)).Text.ShouldBe(expected: before.Text);
+    }
+
+    /// <summary>
+    /// A rename and a deletion with an older version answer 409 with the code <c>ItemChanged</c>, and the resume stays
+    /// as the change before left it.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task ChangeOfAResume_OlderVersion_Answers409AndChangesNothing()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = factory.CreateClient();
+        Guid libraryId = await LibraryCalls.SignInNewAsync(factory: factory, client: client, email: Email);
+        Guid id = await CreatedAsync(client: client, libraryId: libraryId, name: "Workshop lead");
+        LibraryAnswer stored = await ResumeCalls.RenameAsync(
+                client: client,
+                resumeId: id,
+                version: 1,
+                name: "Night shift lead");
+
+        LibraryAnswer rename = await ResumeCalls.RenameAsync(
+                client: client,
+                resumeId: id,
+                version: 1,
+                name: "Harbour pilot");
+        LibraryAnswer deletion = await ResumeCalls.DeleteAsync(client: client, resumeId: id, version: 1);
+
+        rename.ShouldRefuse(statusCode: HttpStatusCode.Conflict, code: "ItemChanged");
+        deletion.ShouldRefuse(statusCode: HttpStatusCode.Conflict, code: "ItemChanged");
+        (await ResumeCalls.GetAsync(client: client, resumeId: id)).Text.ShouldBe(expected: stored.Text);
+    }
+
+    /// <summary>A wrong name of a rename answers 400 with the field, as the name of a new resume does.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task PutResume_BlankName_Answers400WithTheField()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = factory.CreateClient();
+        Guid libraryId = await LibraryCalls.SignInNewAsync(factory: factory, client: client, email: Email);
+        Guid id = await CreatedAsync(client: client, libraryId: libraryId, name: "Workshop lead");
+
+        LibraryAnswer refused = await ResumeCalls.RenameAsync(client: client, resumeId: id, version: 1, name: " ");
+
+        refused.ShouldNameTheFields(expected: ["name Required"]);
+        NamesIn(list: await ResumeCalls.ListAsync(client: client)).ShouldBe(expected: ["Workshop lead"]);
+    }
+
+    /// <summary>
+    /// Ticks and orders answer the whole resume with every row it has by then and a higher revision. They raise no
+    /// version, so a rename that began before them is not refused. What a row does not say is left out of it.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task TicksAndOrders_OneAfterAnother_AnswerTheWholeResumeAndRaiseNoVersion()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = factory.CreateClient();
+        LibraryFiller.Filled library = await LibraryFiller.SignInWithALibraryAsync(
+                factory: factory,
+                client: client,
+                email: Email);
+        Guid id = await CreatedAsync(client: client, libraryId: library.LibraryId, name: "Workshop lead");
+        (Guid job, Guid secondJob) = (library.JobIds[0], library.JobIds[1]);
+        Guid contact = library.ContactIds[0];
+
+        LibraryAnswer ticked = await ResumeCalls.ShowAsync(client: client, resumeId: id, isShown: true, job);
+        LibraryAnswer leftOut = await ResumeCalls.ShowAsync(client: client, resumeId: id, isShown: false, contact);
+        LibraryAnswer ordered = await ResumeCalls.OrderItemsAsync(client: client, resumeId: id, secondJob, job);
+        LibraryAnswer renamed = await ResumeCalls.RenameAsync(
+                client: client,
+                resumeId: id,
+                version: 1,
+                name: "Night shift lead");
+
+        ShouldHoldRows(answer: ticked, revision: 2, items: [Shown(itemId: job)]);
+        ShouldHoldRows(
+                answer: leftOut,
+                revision: 3,
+                items: [Shown(itemId: job), $$"""{"itemId":"{{contact}}","isShown":false}"""]);
+        string[] rows =
+        [
+            $$"""{"itemId":"{{job}}","isShown":true,"position":2}""",
+            $$"""{"itemId":"{{contact}}","isShown":false}""",
+            $$"""{"itemId":"{{secondJob}}","position":1}""",
+        ];
+        ShouldHoldRows(answer: ordered, revision: 4, items: rows);
+        ordered.Body["version"].ShouldNotBeNull().GetValue<int>().ShouldBe(expected: 1);
+        ShouldHoldRows(answer: renamed, revision: 5, items: rows);
+        renamed.Body["version"].ShouldNotBeNull().GetValue<int>().ShouldBe(expected: 2);
+        (await ResumeCalls.GetAsync(client: client, resumeId: id)).Text.ShouldBe(expected: renamed.Text);
+    }
+
+    /// <summary>
+    /// An order of the sections is stored as it was sent: every place gets its number, those of the fixed sections and
+    /// those of the custom ones, and no place says anything about a tick.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task OrderSections_FixedAndOwnSections_KeepsTheOrderAsItWasSent()
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = factory.CreateClient();
+        LibraryFiller.Filled library = await LibraryFiller.SignInWithALibraryAsync(
+                factory: factory,
+                client: client,
+                email: Email);
+        Guid id = await CreatedAsync(client: client, libraryId: library.LibraryId, name: "Workshop lead");
+        (Guid own, Guid secondOwn) = (library.CustomSectionIds[0], library.CustomSectionIds[1]);
+
+        LibraryAnswer ordered = await ResumeCalls.OrderSectionsAsync(
+                client: client,
+                resumeId: id,
+                body: ResumeCalls.OrderSectionsBody(places:
+                [
+                    ResumeCalls.OwnPlace(itemId: secondOwn),
+                    .. ResumeCalls.FixedSections.Reverse().Select(selector: ResumeCalls.FixedPlace),
+                    ResumeCalls.OwnPlace(itemId: own),
+                ]));
+
+        ShouldHoldRows(
+                answer: ordered,
+                revision: 2,
+                items: [$$"""{"itemId":"{{secondOwn}}","position":1}""", $$"""{"itemId":"{{own}}","position":9}"""]);
+        ordered.Body["sections"].ShouldNotBeNull().AsArray()
+                .Select(selector: row => row.ShouldNotBeNull().ToJsonString())
+                .ShouldBe(
+                        expected: ResumeCalls.FixedSections.Reverse().Select(selector: (name, index) =>
+                                new JsonObject { ["section"] = name, ["position"] = index + 2 }.ToJsonString()),
+                        ignoreOrder: true);
+    }
+
+    /// <summary>
+    /// A place that is nothing, that names no section or that names two of them is refused with a field error on
+    /// <c>sections</c>, and so is an order without a place. It is not left out of the order, and nothing is stored.
+    /// </summary>
+    /// <param name="places">The places, with <c>{own}</c> for the id of a custom section.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData("")]
+    [InlineData("""{"section":"Skills"},null""")]
+    [InlineData("""{"section":"Skills"},{}""")]
+    [InlineData("""{"section":"Skills","itemId":"{own}"}""")]
+    [InlineData("""{"section":"Skills"},{"section":"Skills"}""")]
+    public async Task OrderSections_WrongPlace_Answers400WithTheField(string places)
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = factory.CreateClient();
+        ResumeFiller.Filled filled = await ResumeFiller.SignInWithAResumeAsync(
+                factory: factory,
+                client: client,
+                email: Email);
+        LibraryAnswer before = await ResumeCalls.GetAsync(client: client, resumeId: filled.ResumeId);
+        string body = $$"""{"sections":[{{places}}]}""".Replace(
+                oldValue: "{own}",
+                newValue: filled.OwnSectionId.ToString(),
+                comparisonType: StringComparison.Ordinal);
+
+        LibraryAnswer refused = await ResumeCalls.OrderSectionsAsync(
+                client: client,
+                resumeId: filled.ResumeId,
+                body: JsonNode.Parse(json: body).ShouldNotBeNull().AsObject());
+
+        refused.ShouldNameTheFields(expected: ["sections Invalid"]);
+        (await ResumeCalls.GetAsync(client: client, resumeId: filled.ResumeId)).Text.ShouldBe(expected: before.Text);
+    }
+
+    /// <summary>
+    /// A custom section of another user in the order of the sections, at its first or at its second place, answers the
+    /// same as an id that was never given, and nothing is stored.
+    /// </summary>
+    /// <param name="place">The place of the foreign section, from zero.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public async Task OrderSections_OwnSectionOfAnotherUser_AnswersAsForAnUnknownId(int place)
+    {
+        await using var factory = new ResumeApiFactory();
+        using HttpClient client = factory.CreateClient();
+        using HttpClient other = factory.CreateClient();
+        ResumeFiller.Filled filled = await ResumeFiller.SignInWithAResumeAsync(
+                factory: factory,
+                client: client,
+                email: Email);
+        ResumeFiller.Filled foreign = await ResumeFiller.SignInWithAResumeAsync(
+                factory: factory,
+                client: other,
+                email: OtherEmail);
+        LibraryAnswer before = await ResumeCalls.GetAsync(client: client, resumeId: filled.ResumeId);
+
+        LibraryAnswer ofTheOther = await OrderWithAsync(
+                client: client,
+                filled: filled,
+                place: place,
+                itemId: foreign.OwnSectionId);
+        LibraryAnswer ofNobody = await OrderWithAsync(
+                client: client,
+                filled: filled,
+                place: place,
+                itemId: Guid.NewGuid());
+
+        ofTheOther.ShouldRefuse(statusCode: HttpStatusCode.NotFound, code: "NotFound");
+        ofTheOther.WithoutTheTraceId().ShouldBe(expected: ofNobody.WithoutTheTraceId());
+        (await ResumeCalls.GetAsync(client: client, resumeId: filled.ResumeId)).Text.ShouldBe(expected: before.Text);
+    }
+
+    /// <summary>
+    /// No name of a resume reaches a log, whether it is stored or refused, on a host that writes every level. The line
+    /// of a request names the resume by its id.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task ResumeFlow_EveryLevel_LogsNoName()
+    {
+        using var logs = new EveryLogEntry();
+        await using var shared = new ResumeApiFactory(
+                testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: logs));
+        await using WebApplicationFactory<Program> factory = shared.WithWebHostBuilder(configuration: builder =>
+        {
+            foreach (string category in _categories)
+            {
+                builder.UseSetting(key: $"Logging:LogLevel:{category}", value: "Trace");
+            }
+        });
+        using HttpClient client = factory.CreateClient();
+        Guid libraryId = await LibraryCalls.SignInNewAsync(factory: factory, client: client, email: Email);
+
+        Guid id = await CreatedAsync(client: client, libraryId: libraryId, name: _names[0]);
+        HttpStatusCode[] answers =
+        [
+            (await ResumeCalls.RenameAsync(client: client, resumeId: id, version: 1, name: _names[1])).StatusCode,
+            (await ResumeCalls.RenameAsync(client: client, resumeId: id, version: 1, name: _names[2])).StatusCode,
+            (await ResumeCalls.RenameAsync(client: client, resumeId: id, version: 2, name: _names[3])).StatusCode,
+            (await ResumeCalls.ListAsync(client: client)).StatusCode,
+            (await ResumeCalls.GetAsync(client: client, resumeId: id)).StatusCode,
+            (await ResumeCalls.DeleteAsync(client: client, resumeId: id, version: 2)).StatusCode,
+        ];
+
+        answers.ShouldBe(expected:
+        [
+            HttpStatusCode.OK,
+            HttpStatusCode.Conflict,
+            HttpStatusCode.BadRequest,
+            HttpStatusCode.OK,
+            HttpStatusCode.OK,
+            HttpStatusCode.NoContent,
+        ]);
+        logs.Entries.Where(predicate: entry => entry.Text.Contains(
+                value: id.ToString(),
+                comparisonType: StringComparison.Ordinal)).ShouldNotBeEmpty();
+        EveryLogEntry.ShouldHoldNone(
+                entries: logs.Entries,
+                secrets:
+                [
+                    .. _names.Select(selector: (name, index) => new LoggedSecret(
+                            name: $"name {index}",
+                            value: name,
+                            ignoresCase: true)),
+                ]);
+    }
+
     private const string Email = "ada.lovelace@example.test";
     private const string OtherEmail = "grace.hopper@example.test";
     private const string Moment = "2027-01-02T09:30:00+00:00";
 
     private static readonly string _longestName = new(c: 'b', count: 200);
+
+    /// <summary>The categories whose level the settings of the host name, and the one for all others.</summary>
+    private static readonly string[] _categories =
+    [
+        "Default",
+        "Microsoft.AspNetCore.Hosting.Diagnostics",
+        "Microsoft.AspNetCore.Routing",
+    ];
+
+    /// <summary>A stored name, the name after it, one of an older version and one that is too long.</summary>
+    private static readonly string[] _names =
+    [
+        "Quartz foundry lead",
+        "Saffron harbour pilot",
+        "Juniper bridge painter",
+        new(c: 'q', count: 201),
+    ];
 
     private static readonly DateTimeOffset _now = new(
             year: 2027,
@@ -282,6 +602,38 @@ public sealed class ResumeTests
             minute: 30,
             second: 0,
             offset: TimeSpan.Zero);
+
+    private static string Shown(Guid itemId)
+    {
+        return $$"""{"itemId":"{{itemId}}","isShown":true}""";
+    }
+
+    private static void ShouldHoldRows(LibraryAnswer answer, int revision, string[] items)
+    {
+        answer.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: answer.Text);
+        answer.Body["revision"].ShouldNotBeNull().GetValue<int>().ShouldBe(expected: revision);
+        answer.Body["items"].ShouldNotBeNull().AsArray()
+                .Select(selector: row => row.ShouldNotBeNull().ToJsonString())
+                .ShouldBe(expected: items, ignoreOrder: true);
+    }
+
+    private static Task<LibraryAnswer> OrderWithAsync(
+            HttpClient client,
+            ResumeFiller.Filled filled,
+            int place,
+            Guid itemId)
+    {
+        Guid[] own = [.. filled.Library.CustomSectionIds];
+        own[place] = itemId;
+        return ResumeCalls.OrderSectionsAsync(
+                client: client,
+                resumeId: filled.ResumeId,
+                body: ResumeCalls.OrderSectionsBody(places:
+                [
+                    .. own.Select(selector: ResumeCalls.OwnPlace),
+                    .. ResumeCalls.FixedSections.Select(selector: ResumeCalls.FixedPlace),
+                ]));
+    }
 
     private static void AddClock(IServiceCollection services)
     {

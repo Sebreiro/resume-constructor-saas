@@ -375,6 +375,48 @@ public sealed class ContentChangeLimitTests
         (await StoredLibraryRows.ReadAsync(factory: factory, accountId: accountId)).ShouldBe(expected: before);
     }
 
+    /// <summary>
+    /// A change of the library and changes of a resume use up one number of an account. On a host whose limit is three
+    /// changes, the three allowed ones pass, and the next change of a resume and the next one of the library are both
+    /// refused and store nothing. Another account still has its changes.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task LimitedRoutes_ChangesOfTheLibraryAndOfAResume_ShareOneCount()
+    {
+        await using var shared = new ResumeApiFactory();
+        await using WebApplicationFactory<Program> factory = WithPermits(shared: shared, permits: "3");
+        using HttpClient client = factory.CreateClient();
+        using HttpClient other = factory.CreateClient();
+        Guid accountId = await LibraryCalls.SignInNewAsync(factory: factory, client: client, email: FirstEmail);
+        Guid otherId = await LibraryCalls.SignInNewAsync(factory: factory, client: other, email: OtherEmail);
+
+        LibraryAnswer created = await ResumeCalls.CreateAsync(client: client, libraryId: accountId, name: "First");
+        Guid resumeId = created.Body["id"].ShouldNotBeNull().GetValue<Guid>();
+        HttpStatusCode saved = await SaveAsync(client: client, accountId: accountId);
+        LibraryAnswer renamed = await ResumeCalls.RenameAsync(
+                client: client,
+                resumeId: resumeId,
+                version: 1,
+                name: "Second");
+        IReadOnlyList<string> before = await StoredLibraryRows.ReadAsync(factory: factory, accountId: accountId);
+        LibraryAnswer resumeOver = await ResumeCalls.RenameAsync(
+                client: client,
+                resumeId: resumeId,
+                version: 2,
+                name: "Third");
+        HttpStatusCode libraryOver = await SaveAsync(client: client, accountId: accountId, version: 1);
+
+        saved.ShouldBe(expected: HttpStatusCode.OK);
+        renamed.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: renamed.Text);
+        resumeOver.ShouldRefuse(statusCode: HttpStatusCode.TooManyRequests, code: "RateLimited");
+        libraryOver.ShouldBe(expected: HttpStatusCode.TooManyRequests);
+        (await StoredLibraryRows.ReadAsync(factory: factory, accountId: accountId)).ShouldBe(expected: before);
+        (await ResumeCalls.CreateAsync(client: other, libraryId: otherId, name: "First"))
+                .StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+        (await SaveAsync(client: other, accountId: otherId)).ShouldBe(expected: HttpStatusCode.OK);
+    }
+
     /// <summary>Two routes with the limit share the one count of an account.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
