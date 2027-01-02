@@ -11,7 +11,7 @@ one answer to "may this be stored".
 | `Text/` | The rules of a text: `EmailAddress`, the one rule for an e-mail address; `SingleLineText`, a text on one line; `FormattedText` with its `TextRun` and the enum `TextProblem`, a text with bold parts and links; `LinkAddress`, the one rule for a link address |
 | `Dates/` | `PartialDate`, a year with an optional month, such as the start of a role |
 | `Ownership/` | `IOwnedEntity`, the interface by which a stored row names the account that owns it |
-| `Library/` | `UserLibrary`, the library of one account with every change it allows, and its answer `LibraryChangeResult`; the items `Contact`, `Job`, `Role` and `Bullet` with their shared class `LibraryItem`; the `Profile`; the checks `ProfileValues`, `ContactValues`, `JobValues`, `RoleValues` and `BulletRules`; the bounds `LibraryLimits`; and `ChangeAction`, the names of the changes |
+| `Library/` | `UserLibrary`, the library of one account with every change it allows, and its answer `LibraryChangeResult`; the items `Contact`, `Job`, `Role` and `Bullet` with their shared class `LibraryItem`; the `Profile`; the checks `ProfileValues`, `ContactValues`, `JobValues`, `RoleValues` and `BulletRules`; `TextRules`, which tells the problem of a formatted text as a broken rule; the bounds `LibraryLimits`; and `ChangeAction`, the names of the changes |
 
 ### Texts
 
@@ -85,6 +85,18 @@ broken field, with the rule and, for a value that is too long, the limit. A text
 empty optional one is stored as none. Of an e-mail address and a link address only the blanks around it go away. The
 label of a contact belongs to the type `Other` only, which needs one. Values that were not checked cannot reach an
 item.
+
+Three values have one rule each in `ValueReader`, for every kind of item. A kind names its fields and writes no rule of
+its own for them.
+
+- **Two dates.** An end before its start is refused on the end, as `PartialDate.IsBefore` says. While one of the two is
+  missing nothing is compared, and the missing one is not made up: a start without an end is stored as it was given. A
+  kind that needs its start asks for it itself, as a role does.
+- **A web address.** The blanks around it go away, and the rest is at most 1000 characters long and is what
+  `LinkAddress.IsWebAddress` accepts. An optional address that is blank is none.
+- **A formatted text.** `TextRules` names the broken rule on the text or on the address of a link in it. An optional
+  text is none when its runs are left out, are an empty list or hold white space only, so it is never stored as an empty
+  list. A list with a missing run is refused, and a text that is refused is not shortened or cleaned.
 
 These numbers are stored. A number is only added, and never changed or used again.
 [User data](../../../docs/user-data.md#adding-a-kind-of-library-item) says what else a new kind of item needs.

@@ -38,7 +38,7 @@ internal sealed class RequestBodyLimitMiddleware
     }
 
     /// <summary>The greatest number of bytes a request body may have.</summary>
-    internal const int MaxBodyBytes = 16 * 1024;
+    internal const int MaxBodyBytes = 24 * 1024;
 
     private readonly RequestDelegate _next;
 

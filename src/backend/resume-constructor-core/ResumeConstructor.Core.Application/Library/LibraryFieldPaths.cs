@@ -13,7 +13,7 @@ namespace ResumeConstructor.Core.Application.Library;
 /// </summary>
 internal static class LibraryFieldPaths
 {
-    /// <summary>The runs of the text of a bullet.</summary>
+    /// <summary>The runs of a formatted text.</summary>
     internal const string Runs = "runs";
 
     /// <summary>The ids of an order.</summary>
@@ -47,15 +47,23 @@ internal static class LibraryFieldPaths
             LibraryField.Location => "location",
             LibraryField.ContactType => "type",
             LibraryField.ContactValue => "value",
-            LibraryField.ContactLabel => "label",
+            LibraryField.Label => "label",
             LibraryField.Company => "company",
             LibraryField.JobDescription => "description",
-            LibraryField.RoleTitle => "title",
-            LibraryField.RoleStart => "start",
-            LibraryField.RoleEnd => "end",
-            LibraryField.RoleLocation => "location",
-            LibraryField.BulletText => Runs,
-            LibraryField.BulletLink => "runs.link",
+            LibraryField.Title => "title",
+            LibraryField.Start => "start",
+            LibraryField.End => "end",
+            LibraryField.Text => Runs,
+            LibraryField.TextLink => "runs.link",
+            LibraryField.Name => "name",
+            LibraryField.Link => "link",
+            LibraryField.Level => "level",
+            LibraryField.Qualification => "qualification",
+            LibraryField.Institution => "institution",
+            LibraryField.Issuer => "issuer",
+            LibraryField.Issued => "issued",
+            LibraryField.Expires => "expires",
+            LibraryField.Subtitle => "subtitle",
             _ => throw new ArgumentOutOfRangeException(paramName: nameof(field)),
         };
     }

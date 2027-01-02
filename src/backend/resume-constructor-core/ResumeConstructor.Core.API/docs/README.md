@@ -694,7 +694,7 @@ states the rules in full and names what enforces each.
   Each policy passes its window, so the answer does not depend on the kind of limiter. `LibraryChangeLimit` writes
   its answer through it too, so a change over the limit is answered as a request over any other limit.
 - `RequestBodyLimitMiddleware` refuses a request whose body has more than
-  `RequestBodyLimitMiddleware.MaxBodyBytes` bytes, 16384, with `413`, which the status-code pages turn into a
+  `RequestBodyLimitMiddleware.MaxBodyBytes` bytes, 24576, with `413`, which the status-code pages turn into a
   problem body without a code. A request that says a greater length is refused before anything of its body is
   read; the body of a request that says no length is read up to one byte over the limit. No request of the
   product needs more; a route that does gets a bound of its own when it is added.
