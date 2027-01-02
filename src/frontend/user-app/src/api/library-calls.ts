@@ -1,4 +1,4 @@
-import { notifyManager } from "@tanstack/react-query";
+import { CancelledError, notifyManager } from "@tanstack/react-query";
 import type { QueryClient, QueryState } from "@tanstack/react-query";
 import {
   getAddBulletMutationOptions,
@@ -208,7 +208,8 @@ const endedReads = (state?: QueryState): number => (state?.dataUpdateCount ?? 0)
  * meanwhile, this one is read once more. A read that failed counts too: the page reads after each change that was
  * stored, so this library may be older than that change.
  *
- * Nothing is stored once the data of the user was dropped: the library belongs to somebody who is gone.
+ * Nothing is asked and nothing is stored once the data of the user was dropped: the library belongs to somebody who is
+ * gone.
  *
  * @typeParam Beside - What the caller reads at the same time.
  * @param queryClient - The query client of the app.
@@ -230,6 +231,9 @@ export const readStoredLibrary = async <Beside>(
 
   if (shown?.state.fetchStatus === "fetching") {
     await queryClient.query(options).catch(() => undefined);
+  }
+  if (isDropped()) {
+    throw new CancelledError();
   }
   const readsBefore = endedReads(shown?.state);
   const reading = readLibraryAside(queryClient).catch(async (error: unknown) => {

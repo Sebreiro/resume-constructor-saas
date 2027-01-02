@@ -49,6 +49,8 @@ export const useStoredAnswers = (resumeId: string): StoredAnswers => {
   return { library, resume: isFetchedAfterMount ? resume : undefined };
 };
 
+const isNotFound = (error: unknown): boolean => error instanceof ApiHttpError && error.status === 404;
+
 /**
  * Reads the library and the resume of an open page again, both at the same time, and lets the page take both answers
  * in one step. Both go aside first, so a read that fails takes nothing from the page. The resume has a key of its own
@@ -57,12 +59,18 @@ export const useStoredAnswers = (resumeId: string): StoredAnswers => {
  *
  * @param queryClient - The query client of the app.
  * @param resumeId - The id of the resume.
+ * @param onGone - Runs when the server says that there is no such resume.
  * @returns A promise that settles when the page has both, and rejects with the error of the read that failed.
  */
-const readStoredPage = async (queryClient: QueryClient, resumeId: string): Promise<void> => {
+const readStoredPage = async (queryClient: QueryClient, resumeId: string, onGone: () => void): Promise<void> => {
   const take = answerTaker(queryClient);
   const { queryKey } = resumeQueryOptions(`${resumeId} aside ${crypto.randomUUID()}`);
   const resume = queryClient.query({ ...resumeQueryOptions(resumeId), queryKey, gcTime: 0 });
+  resume.catch((error: unknown) => {
+    if (isNotFound(error)) {
+      onGone();
+    }
+  });
   await readStoredLibrary(
     queryClient,
     (answer) => {
@@ -74,7 +82,22 @@ const readStoredPage = async (queryClient: QueryClient, resumeId: string): Promi
   );
 };
 
-const isNotFound = (error: unknown): boolean => error instanceof ApiHttpError && error.status === 404;
+/**
+ * Asks the session again, as the first step of a read after a refusal: the refusal can come from a session that is
+ * over or belongs to somebody else by now.
+ *
+ * @param queryClient - The query client of the app.
+ * @returns Whether the page still belongs to the same user. A session request that fails rejects with its error.
+ */
+const isSameUser = async (queryClient: QueryClient): Promise<boolean> => {
+  const isDropped = watchUserData(queryClient);
+  await markSessionStale(queryClient);
+  const error = queryClient.getQueryState(sessionQueryOptions().queryKey)?.error;
+  if (error) {
+    throw error;
+  }
+  return !isDropped();
+};
 
 /**
  * Tells whether there is no such resume: the server said so in the load or in a later read, or the address holds no
@@ -199,16 +222,11 @@ export const useComposerLoad = ({ resumeId, stored, choices }: ComposerLoadOptio
   });
   const isShown = answers !== undefined && choices !== undefined && !isGone;
 
-  const read = useNewest(async (): Promise<void> => {
-    try {
-      await readStoredPage(queryClient, resumeId);
-    } catch (error) {
-      if (isNotFound(error)) {
-        setIsGone(true);
-      }
-      throw error;
-    }
-  });
+  const read = useNewest(() =>
+    readStoredPage(queryClient, resumeId, () => {
+      setIsGone(true);
+    }),
+  );
 
   useReadAtReturn(() => {
     if (isShown) {
@@ -219,9 +237,7 @@ export const useComposerLoad = ({ resumeId, stored, choices }: ComposerLoadOptio
   useEffect(
     () =>
       resumeChangesOf(queryClient).attach(resumeId, async () => {
-        const isDropped = watchUserData(queryClient);
-        await markSessionStale(queryClient);
-        if (!isDropped()) {
+        if (await isSameUser(queryClient)) {
           await read();
         }
       }),
