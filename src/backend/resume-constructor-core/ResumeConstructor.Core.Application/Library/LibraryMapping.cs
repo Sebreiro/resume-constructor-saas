@@ -47,6 +47,13 @@ internal static class LibraryMapping
                 [
                     .. library.ListOf<Certification>(parentId: null)
                             .Select(selector: FlatItemMapping.CertificationOf),
+                ],
+                customSections:
+                [
+                    .. library.ListOf<CustomSection>(parentId: null).Select(
+                            selector: section => GroupedItemMapping.CustomSectionOf(
+                                    library: library,
+                                    customSection: section)),
                 ]);
     }
 

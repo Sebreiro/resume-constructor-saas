@@ -20,6 +20,7 @@ public sealed class LibraryDto
     /// <param name="spokenLanguages">The spoken languages in their order.</param>
     /// <param name="projects">The projects in their order.</param>
     /// <param name="certifications">The certifications in their order.</param>
+    /// <param name="customSections">The custom sections in their order, each with its items.</param>
     public LibraryDto(
             Guid libraryId,
             ProfileDto? profile,
@@ -30,7 +31,8 @@ public sealed class LibraryDto
             IReadOnlyList<SkillGroupDto> skillGroups,
             IReadOnlyList<SpokenLanguageDto> spokenLanguages,
             IReadOnlyList<ProjectDto> projects,
-            IReadOnlyList<CertificationDto> certifications)
+            IReadOnlyList<CertificationDto> certifications,
+            IReadOnlyList<CustomSectionDto> customSections)
     {
         LibraryId = libraryId;
         Profile = profile;
@@ -42,6 +44,7 @@ public sealed class LibraryDto
         SpokenLanguages = spokenLanguages;
         Projects = projects;
         Certifications = certifications;
+        CustomSections = customSections;
     }
 
     /// <summary>
@@ -76,4 +79,7 @@ public sealed class LibraryDto
 
     /// <summary>Gets the certifications in their order.</summary>
     public IReadOnlyList<CertificationDto> Certifications { get; private set; }
+
+    /// <summary>Gets the custom sections in their order, each with its items.</summary>
+    public IReadOnlyList<CustomSectionDto> CustomSections { get; private set; }
 }

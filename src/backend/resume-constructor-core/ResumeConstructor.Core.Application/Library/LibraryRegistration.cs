@@ -28,6 +28,8 @@ internal static class LibraryRegistration
         services.AddScoped<ICertificationService, CertificationService>();
         services.AddScoped<ISkillGroupService, SkillGroupService>();
         services.AddScoped<ISkillService, SkillService>();
+        services.AddScoped<ICustomSectionService, CustomSectionService>();
+        services.AddScoped<ICustomItemService, CustomItemService>();
         return services;
     }
 }

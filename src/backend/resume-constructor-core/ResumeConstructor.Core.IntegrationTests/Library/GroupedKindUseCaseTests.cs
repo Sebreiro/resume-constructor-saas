@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -34,6 +35,7 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
     /// <returns>A task that completes when the proof is done.</returns>
     [Theory]
     [InlineData(LibraryItemKind.SkillGroup)]
+    [InlineData(LibraryItemKind.CustomSection)]
     public async Task AddChild_UnderOneOfTwoParents_LeavesTheOtherEmpty(LibraryItemKind parent)
     {
         LibraryItemKind child = ChildOf(parent: parent);
@@ -68,6 +70,7 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
     /// <returns>A task that completes when the proof is done.</returns>
     [Theory]
     [InlineData(LibraryItemKind.Skill)]
+    [InlineData(LibraryItemKind.CustomItem)]
     public async Task DeleteChild_TheLastOne_KeepsTheEmptyParent(LibraryItemKind child)
     {
         LibraryItemKind parent = ParentOf(child: child);
@@ -94,6 +97,7 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
     /// <returns>A task that completes when the proof is done.</returns>
     [Theory]
     [InlineData(LibraryItemKind.SkillGroup)]
+    [InlineData(LibraryItemKind.CustomSection)]
     public async Task DeleteParent_WithTwoChildren_TakesThemAlongInOneChange(LibraryItemKind parent)
     {
         LibraryItemKind child = ChildOf(parent: parent);
@@ -134,6 +138,7 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
     /// <returns>A task that completes when the proof is done.</returns>
     [Theory]
     [InlineData(LibraryItemKind.Skill)]
+    [InlineData(LibraryItemKind.CustomItem)]
     public async Task ChangeChildren_UnderWhatIsNoParentOfTheKind_AnswersNotFound(LibraryItemKind child)
     {
         Guid kept = await AddedAsync(kind: child, place: await NewPlaceAsync(kind: child));
@@ -158,6 +163,8 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
     [Theory]
     [InlineData(LibraryItemKind.SkillGroup)]
     [InlineData(LibraryItemKind.Skill)]
+    [InlineData(LibraryItemKind.CustomSection)]
+    [InlineData(LibraryItemKind.CustomItem)]
     public async Task ChangeItem_IdOfNoItemOfTheKind_AnswersNotFound(LibraryItemKind kind)
     {
         foreach (Guid id in await IdsOfNoItemAsync(kind: kind))
@@ -181,6 +188,8 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
     [Theory]
     [InlineData(LibraryItemKind.SkillGroup, "name")]
     [InlineData(LibraryItemKind.Skill, "name")]
+    [InlineData(LibraryItemKind.CustomSection, "title")]
+    [InlineData(LibraryItemKind.CustomItem, "title")]
     public async Task ChangeItem_WrongName_IsToldAtItsPathForEveryId(LibraryItemKind kind, string path)
     {
         (string? Name, string Error)[] cases =
@@ -214,6 +223,7 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
     /// <returns>A task that completes when the proof is done.</returns>
     [Theory]
     [InlineData(LibraryItemKind.SkillGroup)]
+    [InlineData(LibraryItemKind.CustomSection)]
     public async Task AddParent_LibraryOfAnotherAccount_AnswersNotFoundAndStoresNothing(LibraryItemKind parent)
     {
         JsonElement other = await AddAsync(kind: parent, place: _otherAccountId, name: Name);
@@ -235,6 +245,8 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
     [Theory]
     [InlineData(LibraryItemKind.SkillGroup)]
     [InlineData(LibraryItemKind.Skill)]
+    [InlineData(LibraryItemKind.CustomSection)]
+    [InlineData(LibraryItemKind.CustomItem)]
     public async Task EditItem_OtherName_KeepsTheIdAndRaisesTheVersionOnce(LibraryItemKind kind)
     {
         Guid place = await NewPlaceAsync(kind: kind);
@@ -265,6 +277,7 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
     /// <returns>A task that completes when the proof is done.</returns>
     [Theory]
     [InlineData(LibraryItemKind.SkillGroup)]
+    [InlineData(LibraryItemKind.CustomSection)]
     public async Task EditParent_OtherName_AnswersItWithItsChildren(LibraryItemKind parent)
     {
         LibraryItemKind child = ChildOf(parent: parent);
@@ -288,6 +301,8 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
     [Theory]
     [InlineData(LibraryItemKind.SkillGroup)]
     [InlineData(LibraryItemKind.Skill)]
+    [InlineData(LibraryItemKind.CustomSection)]
+    [InlineData(LibraryItemKind.CustomItem)]
     public async Task ReorderItems_ThenAddOne_KeepsTheOrderAndPutsItLast(LibraryItemKind kind)
     {
         Guid place = await NewPlaceAsync(kind: kind);
@@ -325,6 +340,7 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
     /// <returns>A task that completes when the proof is done.</returns>
     [Theory]
     [InlineData(LibraryItemKind.Skill)]
+    [InlineData(LibraryItemKind.CustomItem)]
     public async Task ReorderChildren_OfOneParent_LeavesThoseOfTheOther(LibraryItemKind child)
     {
         Guid first = await NewPlaceAsync(kind: child);
@@ -352,6 +368,8 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
     [Theory]
     [InlineData(LibraryItemKind.SkillGroup)]
     [InlineData(LibraryItemKind.Skill)]
+    [InlineData(LibraryItemKind.CustomSection)]
+    [InlineData(LibraryItemKind.CustomItem)]
     public async Task AddItem_FullList_AnswersListFull(LibraryItemKind kind)
     {
         Guid place = await NewPlaceAsync(kind: kind);
@@ -372,6 +390,8 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
     [Theory]
     [InlineData(LibraryItemKind.SkillGroup)]
     [InlineData(LibraryItemKind.Skill)]
+    [InlineData(LibraryItemKind.CustomSection)]
+    [InlineData(LibraryItemKind.CustomItem)]
     public async Task ChangeItem_AccountIsGone_AnswersAccountGone(LibraryItemKind kind)
     {
         JsonElement[] answers =
@@ -388,12 +408,103 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// An item of an own section with nothing but a title is answered so, and the list of the library shows the same:
+    /// no other value is put in place of a missing one. The same values again are no change.
+    /// </summary>
+    /// <returns>A task that completes when the proof is done.</returns>
+    [Fact]
+    public async Task AddCustomItem_OnlyATitle_AnswersTheOthersAsNothing()
+    {
+        Guid place = await NewPlaceAsync(kind: LibraryItemKind.CustomItem);
+
+        JsonElement added = InMemoryLibraryStore.DoneItemOf(
+                answer: await AddItemAsync(place: place, title: "Repair evening"));
+        JsonElement same = InMemoryLibraryStore.DoneItemOf(
+                answer: await EditItemAsync(id: IdOf(item: added), version: 1, title: "Repair evening"));
+
+        ValuesIn(item: added).ShouldBe(expected: "Repair evening||||");
+        same.GetRawText().ShouldBe(expected: added.GetRawText());
+        (await ListAsync(kind: LibraryItemKind.CustomItem, place: place))
+                .ShouldHaveSingleItem()
+                .GetRawText().ShouldBe(expected: added.GetRawText());
+    }
+
+    /// <summary>
+    /// Every value of an item of an own section comes back at its own place, with the marks of its text, and an edit
+    /// takes away each value it leaves out.
+    /// </summary>
+    /// <returns>A task that completes when the proof is done.</returns>
+    [Fact]
+    public async Task EditCustomItem_ValuesLeftOut_RemovesThem()
+    {
+        Guid place = await NewPlaceAsync(kind: LibraryItemKind.CustomItem);
+        object runs = InMemoryLibraryStore.Runs(runs:
+        [
+            Run(text: "Mended "),
+            Run(text: "forty", isBold: true),
+            Run(text: " radios", link: "https://radios.example.test"),
+        ]);
+
+        JsonElement added = InMemoryLibraryStore.DoneItemOf(answer: await AddItemAsync(
+                place: place,
+                title: "Repair evening",
+                subtitle: "Brindlewick",
+                start: "2018",
+                end: "2019-11",
+                runs: runs));
+        JsonElement edited = InMemoryLibraryStore.DoneItemOf(
+                answer: await EditItemAsync(id: IdOf(item: added), version: 1, title: "Repair evening"));
+
+        ValuesIn(item: added).ShouldBe(
+                expected: "Repair evening|Brindlewick|2018|2019-11|"
+                        + "Mended  False ,forty True , radios False https://radios.example.test");
+        ValuesIn(item: edited).ShouldBe(expected: "Repair evening||||");
+        VersionOf(item: edited).ShouldBe(expected: 2);
+    }
+
+    /// <summary>Each wrong value of an item of an own section is told by its path, all of them together.</summary>
+    /// <returns>A task that completes when the proof is done.</returns>
+    [Fact]
+    public async Task AddCustomItem_WrongValues_NamesEachByItsPath()
+    {
+        const string Wrong = "\u0000";
+
+        InMemoryLibraryStore.ShouldRefuse(
+                answer: await AddItemAsync(
+                        place: _unknownId,
+                        title: Wrong,
+                        subtitle: Wrong,
+                        start: Wrong,
+                        end: Wrong,
+                        runs: InMemoryLibraryStore.Runs(runs: Run(text: Wrong))),
+                errors: ["title Invalid", "subtitle Invalid", "start Invalid", "end Invalid", "runs Invalid"]);
+        InMemoryLibraryStore.ShouldRefuse(
+                answer: await AddItemAsync(
+                        place: _unknownId,
+                        title: Name,
+                        start: "2021-03",
+                        end: "2021-02",
+                        runs: InMemoryLibraryStore.Runs(runs: Run(text: "site", link: "ftp://example.test"))),
+                errors: ["end Invalid", "runs.link Invalid"]);
+        InMemoryLibraryStore.ShouldRefuse(
+                answer: await AddItemAsync(
+                        place: _unknownId,
+                        title: Name,
+                        runs: InMemoryLibraryStore.Runs(runs: [Run(text: "Mended"), null])),
+                errors: "runs Invalid");
+
+        _store.Calls.ShouldBe(expected: 0);
+    }
+
     /// <summary>No name reaches a log at any level, neither a stored one nor a refused one.</summary>
     /// <param name="kind">The kind.</param>
     /// <returns>A task that completes when the proof is done.</returns>
     [Theory]
     [InlineData(LibraryItemKind.SkillGroup)]
     [InlineData(LibraryItemKind.Skill)]
+    [InlineData(LibraryItemKind.CustomSection)]
+    [InlineData(LibraryItemKind.CustomItem)]
     public async Task ChangeItem_EveryLevelWritten_LogsNoName(LibraryItemKind kind)
     {
         const string Refused = "Keeper of\u0001 secrets";
@@ -470,8 +581,34 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
     private static object? ValuesOf(LibraryItemKind kind, string? name)
     {
         return kind is LibraryItemKind.CustomItem
-                ? InMemoryLibraryStore.Dto(name: "CustomItemValuesDto", values: [name, null, null, null, null])
+                ? ItemOf(title: name, subtitle: null, start: null, end: null, runs: null)
                 : name;
+    }
+
+    private static object ItemOf(string? title, string? subtitle, string? start, string? end, object? runs)
+    {
+        return InMemoryLibraryStore.Dto(name: "CustomItemValuesDto", values: [title, subtitle, start, end, runs]);
+    }
+
+    private static object Run(string text, bool isBold = false, string? link = null)
+    {
+        return InMemoryLibraryStore.Dto(name: "TextRunDto", values: [text, isBold, link]);
+    }
+
+    /// <summary>Gives the values of an answered custom item in one line; a missing one is an empty part.</summary>
+    private static string ValuesIn(JsonElement item)
+    {
+        string[] names = ["Title", "Subtitle", "Start", "End"];
+        JsonElement runs = item.GetProperty(propertyName: "Runs");
+        IEnumerable<string> texts = runs.ValueKind is JsonValueKind.Null
+                ? []
+                : runs.EnumerateArray().Select(selector: run => string.Join(
+                        separator: ' ',
+                        values: run.EnumerateObject().Select(selector: property => property.Value.ToString())));
+        return string.Join(
+                separator: '|',
+                values: names.Select(selector: name => item.GetProperty(propertyName: name).GetString())
+                        .Append(element: string.Join(separator: ',', values: texts)));
     }
 
     private static string? NameOf(LibraryItemKind kind, JsonElement item)
@@ -572,6 +709,23 @@ public sealed class GroupedKindUseCaseTests : IAsyncDisposable
         return AskAsync(
                 useCase: $"I{kind}Service.AddAsync",
                 arguments: [accountId ?? _accountId, place, ValuesOf(kind: kind, name: name)]);
+    }
+
+    private Task<JsonElement> AddItemAsync(
+            Guid place,
+            string title,
+            string? subtitle = null,
+            string? start = null,
+            string? end = null,
+            object? runs = null)
+    {
+        object values = ItemOf(title: title, subtitle: subtitle, start: start, end: end, runs: runs);
+        return AskAsync(useCase: "ICustomItemService.AddAsync", arguments: [_accountId, place, values]);
+    }
+
+    private Task<JsonElement> EditItemAsync(Guid id, int version, string title)
+    {
+        return EditAsync(kind: LibraryItemKind.CustomItem, id: id, version: version, name: title);
     }
 
     private Task<JsonElement> EditAsync(
