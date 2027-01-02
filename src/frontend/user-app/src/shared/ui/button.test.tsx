@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { server, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { Button } from "./button";
@@ -179,6 +179,35 @@ test("a button reached with the keyboard shows the global focus ring: 2 px --blu
     ]);
   }
 });
+
+test.for(["start", "end"] as const)(
+  "a button at the edge of the window shows its whole focus ring: %s",
+  async (edge) => {
+    const screen = await render(
+      <div role="group" tabIndex={-1} style={{ padding: "2000px 0" }}>
+        <Button>Edit</Button>
+      </div>,
+    );
+    const button = screen.getByRole("button", { name: "Edit" }).element();
+    const ring = 4;
+    const roomNow = (): number => {
+      const { top, bottom } = button.getBoundingClientRect();
+      return Math.round(edge === "start" ? top : window.innerHeight - bottom);
+    };
+    onTestFinished(() => {
+      window.scrollTo(0, 0);
+    });
+    screen.getByRole("group").element().focus({ preventScroll: true });
+    button.scrollIntoView({ block: edge, behavior: "instant" });
+    window.scrollBy({ top: edge === "start" ? roomNow() : -roomNow(), behavior: "instant" });
+    expect(roomNow()).toBe(0);
+
+    await userEvent.tab();
+
+    expect(document.activeElement).toBe(button);
+    await expect.poll(roomNow).toBeGreaterThanOrEqual(ring);
+  },
+);
 
 test("a button with aria-disabled has the disabled look: a pale button with a readable, muted label", async () => {
   const variants: ButtonVariant[] = ["filled", "tonal", "outlined", "danger"];
