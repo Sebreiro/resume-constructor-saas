@@ -149,4 +149,49 @@ public static class ApiRoutes
 
     /// <summary>The route of the endpoints that edit and delete one bullet.</summary>
     public const string LibraryBullet = "/api/library/bullets/{bulletId:guid}";
+
+    /// <summary>The route of the endpoint that adds a summary at the end of the summaries.</summary>
+    public const string LibrarySummaries = "/api/library/summaries";
+
+    /// <summary>The route of the endpoints that edit and delete one summary.</summary>
+    public const string LibrarySummary = "/api/library/summaries/{summaryId:guid}";
+
+    /// <summary>The route of the endpoint that puts the summaries into another order.</summary>
+    public const string LibrarySummariesOrder = "/api/library/summaries/order";
+
+    /// <summary>The route of the endpoint that adds an education entry at the end of the education entries.</summary>
+    public const string LibraryEducation = "/api/library/education";
+
+    /// <summary>The route of the endpoints that edit and delete one education entry.</summary>
+    public const string LibraryEducationEntry = "/api/library/education/{educationId:guid}";
+
+    /// <summary>The route of the endpoint that puts the education entries into another order.</summary>
+    public const string LibraryEducationOrder = "/api/library/education/order";
+
+    /// <summary>The route of the endpoint that adds a spoken language at the end of the spoken languages.</summary>
+    public const string LibrarySpokenLanguages = "/api/library/spoken-languages";
+
+    /// <summary>The route of the endpoints that edit and delete one spoken language.</summary>
+    public const string LibrarySpokenLanguage = "/api/library/spoken-languages/{spokenLanguageId:guid}";
+
+    /// <summary>The route of the endpoint that puts the spoken languages into another order.</summary>
+    public const string LibrarySpokenLanguagesOrder = "/api/library/spoken-languages/order";
+
+    /// <summary>The route of the endpoint that adds a project at the end of the projects.</summary>
+    public const string LibraryProjects = "/api/library/projects";
+
+    /// <summary>The route of the endpoints that edit and delete one project.</summary>
+    public const string LibraryProject = "/api/library/projects/{projectId:guid}";
+
+    /// <summary>The route of the endpoint that puts the projects into another order.</summary>
+    public const string LibraryProjectsOrder = "/api/library/projects/order";
+
+    /// <summary>The route of the endpoint that adds a certification at the end of the certifications.</summary>
+    public const string LibraryCertifications = "/api/library/certifications";
+
+    /// <summary>The route of the endpoints that edit and delete one certification.</summary>
+    public const string LibraryCertification = "/api/library/certifications/{certificationId:guid}";
+
+    /// <summary>The route of the endpoint that puts the certifications into another order.</summary>
+    public const string LibraryCertificationsOrder = "/api/library/certifications/order";
 }
