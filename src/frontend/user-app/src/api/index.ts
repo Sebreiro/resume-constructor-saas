@@ -152,6 +152,7 @@ export type { LibraryResponseDto } from "./library-query";
 export {
   applyAccountMock,
   applyLibraryMock,
+  applyResumesMock,
   endConnectionWithTheAnswer,
   applyMockScenario,
   resetMockScenarios,
@@ -164,6 +165,12 @@ export { requestDefaults } from "./request-defaults";
 export { toRequestDisplayState } from "./request-display-state";
 export type { AbortDisplay, RequestDisplayState } from "./request-display-state";
 export { serviceStatusQueryOptions } from "./service-status-query";
+export { mockResumes, releaseHeldResumeRequests, resumeReads, sentResumeRequests } from "./resume-mock-scenarios";
+export type { ResumeCallAnswer, ResumeOperationName, ResumesMock, SentResumeRequest } from "./resume-mock-scenarios";
+export { resumeQueryOptions, resumesQueryOptions } from "./resume-query";
+export type { ResumeListItemResponseDto, ResumeResponseDto, ResumesResponseDto } from "./resume-query";
+export { resumeChangesOf, useResumeChangeState } from "./resume-sending";
+export type { ResumeChange, ResumeChangePhase, ResumeChanges, ResumeChangeState } from "./resume-sending";
 export {
   askSessionAnew,
   isSessionLostError,

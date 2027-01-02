@@ -19,7 +19,12 @@ test("every query of the api module has the prefix of the user's data, but the t
     (options as () => { readonly queryKey: readonly unknown[] })().queryKey.includes(userDataKey[0]),
   );
 
-  expect(withPrefix.map(([name]) => name).sort()).toEqual(["libraryQueryOptions", "signInMethodsQueryOptions"]);
+  expect(withPrefix.map(([name]) => name).sort()).toEqual([
+    "libraryQueryOptions",
+    "resumeQueryOptions",
+    "resumesQueryOptions",
+    "signInMethodsQueryOptions",
+  ]);
   expect(
     queries
       .filter((query) => !withPrefix.includes(query))
