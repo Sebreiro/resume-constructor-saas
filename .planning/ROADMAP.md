@@ -458,7 +458,7 @@ languages, projects, certifications and a custom section.
   4. User adds a custom section with a title of their own and items in it.
   5. User reorders the items of every section, and every change is private to the user and recorded, as in the
      library core.
-**Plans**: 10/23 plans executed
+**Plans**: 11/23 plans executed
 
 Plans:
 **Wave 1**
@@ -473,7 +473,7 @@ Plans:
 
 **Wave 3** *(blocked on Wave 2 completion)*
 - [x] 05-06-PLAN.md — The nine new kinds in the domain (wave 3)
-- [ ] 05-07-PLAN.md — The general list and the card with a list inside, on the existing kinds (wave 3)
+- [x] 05-07-PLAN.md — The general list and the card with a list inside, on the existing kinds (wave 3)
 
 **Wave 4** *(blocked on Wave 3 completion)*
 - [x] 05-08-PLAN.md — Columns, one migration, the change log of every new kind, a filled test library (wave 4)
@@ -1098,7 +1098,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | 2. Accounts | 35/35 | Complete    | 2026-12-31 |
 | 3. Google sign-in | 25/25 | Complete    | 2027-01-01 |
 | 4. Library core | 24/24 | Complete    | 2027-01-02 |
-| 5. Library sections | 10/23 | In Progress | - |
+| 5. Library sections | 11/23 | In Progress | - |
 | 6. Resume selection | 0/TBD | Not started | - |
 | 7. PDF and live preview | 0/TBD | Not started | - |
 | 8. Rewording | 0/TBD | Not started | - |
