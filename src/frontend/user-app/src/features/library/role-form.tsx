@@ -3,13 +3,14 @@ import type { RefObject } from "react";
 import { useAddRole, useEditRole } from "@/api";
 import type { RoleResponseDto } from "@/api";
 import { useDateTexts } from "./date-texts";
+import { useFieldErrorText } from "./field-texts";
 import type { ItemKind } from "./item-kind";
 import { areSameRoleValues, roleFields, roleFormValues, toRoleRequest } from "./item-values";
 import type { RoleField, RoleFormValues } from "./item-values";
 import { KindForm } from "./kind-form";
 import { checkRole } from "./library-field-checks";
 import { libraryKinds } from "./library-kinds";
-import { useLibraryTexts } from "./library-texts";
+import { roleTexts } from "./library-texts";
 import { RoleFields } from "./role-fields";
 import type { OpenItemProps } from "./library-page";
 import styles from "./work-part.module.css";
@@ -69,7 +70,7 @@ const roleKind: ItemKind<RoleResponseDto, RoleFormValues, RoleField> = {
   requestOf: toRoleRequest,
   check: checkRole,
   savedText: (role) => <RoleText role={role} />,
-  useErrorText: () => useLibraryTexts().fieldErrorText,
+  useErrorText: () => useFieldErrorText(roleTexts),
   useFields: () => {
     const titleRef: RefObject<HTMLInputElement | null> = useRef(null);
     const locationRef: RefObject<HTMLInputElement | null> = useRef(null);

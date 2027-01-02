@@ -4,6 +4,7 @@ import type { BulletResponseDto } from "@/api";
 import { FormattedText, FormattedTextField, haveSameText } from "@/shared/formatted-text";
 import type { FormattedTextHandle } from "@/shared/formatted-text";
 import { useTranslation } from "@/shared/i18n";
+import { useFieldErrorText } from "./field-texts";
 import type { ItemFields, ItemKind } from "./item-kind";
 import { bulletFields, bulletFormValues, toBulletRequest } from "./item-values";
 import type { BulletField, BulletFormValues } from "./item-values";
@@ -12,7 +13,7 @@ import { checkBullet } from "./library-field-checks";
 import { libraryKinds } from "./library-kinds";
 import { libraryLimits } from "./library-limits";
 import { toTextRuns } from "./library-runs";
-import { useLibraryTexts } from "./library-texts";
+import { bulletTexts } from "./library-texts";
 import type { OpenItemProps } from "./library-page";
 
 /**
@@ -61,10 +62,7 @@ const bulletKind: ItemKind<BulletResponseDto, BulletFormValues, BulletField> = {
   requestOf: (values) => ({ ...toBulletRequest(values), isLinkTyped: values.isLinkTyped }),
   check: checkBullet,
   savedText: ({ runs }) => <FormattedText runs={toTextRuns(runs)} />,
-  useErrorText: () => {
-    const { fieldErrorText } = useLibraryTexts();
-    return (field, error) => fieldErrorText(field, error);
-  },
+  useErrorText: () => useFieldErrorText(bulletTexts),
   useFields: useBulletFields,
   useCalls: () => {
     const [addBullet, editBullet] = [useAddBullet(), useEditBullet()];

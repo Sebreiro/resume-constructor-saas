@@ -13,12 +13,12 @@ import {
 import type { ContactResponseDto } from "@/api";
 import { waitForArrival } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
+import { lineTexts, useFieldErrorText } from "./field-texts";
 import { changedSinceText } from "./item-form-cases";
 import type { ItemKind } from "./item-kind";
 import { KindForm } from "./kind-form";
 import { libraryKinds } from "./library-kinds";
 import type { LibraryPage } from "./library-page";
-import { useLibraryTexts } from "./library-texts";
 import { button, LibraryTestPage, renderWithLibrary } from "./library-test-page";
 
 interface TestValues {
@@ -41,10 +41,7 @@ const testKind: ItemKind<ContactResponseDto, TestValues, "value"> = {
   requestOf,
   check: () => ({}),
   savedText: ({ value }) => <p>{value}</p>,
-  useErrorText: () => {
-    const { fieldErrorText } = useLibraryTexts();
-    return (field, error) => fieldErrorText(field, error);
-  },
+  useErrorText: () => useFieldErrorText({ value: lineTexts() }),
   useFields: () => {
     const valueRef: RefObject<HTMLInputElement | null> = useRef(null);
     return {
