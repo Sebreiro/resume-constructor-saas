@@ -220,6 +220,31 @@ test("holds a link of the header and Back while the form is changed, and lets bo
   await expect.element(alert).not.toBeInTheDocument();
 });
 
+test("holds no move inside the page while the form is changed, and still holds the way out", async () => {
+  await renderForm("Ada Lovelace");
+  const linkTo = (name: string) => page.getByRole("link", { name, exact: true });
+  const hashNow = () => window.location.hash;
+
+  await linkTo("Work experience").click();
+  await expect.poll(hashNow).toBe("#experience");
+  await linkTo("Profile").click();
+  await expect.poll(hashNow).toBe("#profile");
+  window.history.back();
+  await expect.poll(hashNow).toBe("#experience");
+  window.history.back();
+  await expect.poll(hashNow).toBe("");
+  window.history.forward();
+  await expect.poll(hashNow).toBe("#experience");
+  await waitForArrival();
+
+  await expect.element(alert).not.toBeInTheDocument();
+  await expect.element(nameField).toHaveValue("Ada Lovelace");
+  await expect.element(page.getByRole("heading", { name: "Profile", exact: true })).toHaveFocus();
+  expect(asksBeforeUnload()).toBe(true);
+  await accountLink.click();
+  await expectHeld();
+});
+
 test("holds a link while the save of a changed form runs, and keeps the progress text", async () => {
   await renderForm("Ada Lovelace", "loading");
   await save.click();

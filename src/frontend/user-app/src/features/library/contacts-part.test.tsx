@@ -59,14 +59,17 @@ const withContacts = (list: readonly ContactResponseDto[]): LibraryResponseDto =
 const renderContacts = async (mock: LibraryMock = {}) => {
   const { screen, queryClient } = await renderWithLibrary(<LibraryScreen />, mock);
   await expect.element(page.getByRole("heading", { level: 3 }).first()).toBeVisible();
-  const items = (): HTMLElement[] => [...screen.container.querySelectorAll<HTMLElement>("li:not([role='group'] li)")];
+  const items = () => contacts.getByRole("listitem").elements();
 
   return {
     queryClient,
     items,
     listNow: () => items().map((item) => [...item.querySelectorAll("p[dir]")].map(({ textContent }) => textContent)),
     linksNow: () =>
-      [...screen.container.querySelectorAll("li:not([role='group'] li) a")].map((link) => link.getAttribute("href")),
+      contacts
+        .getByRole("link")
+        .elements()
+        .map((link) => link.getAttribute("href")),
     announced: () => screen.container.querySelector("[role='status']")?.textContent,
   };
 };
@@ -145,7 +148,7 @@ sectionCases({
     { item: testPhone, name: "Phone +351 900 000 000" },
     { item: marked, name: "<b>Talks</b> https://ada.example.test/talks" },
   ],
-  libraryWith: withContacts,
+  libraryWith: (items) => ({ ...mockEmptyLibrary, contacts: [...items] }),
   order: "orderContacts",
   remove: "deleteContact",
   addName: "Add a contact",
@@ -631,7 +634,11 @@ test("brings the text of a failed move into the window, with the pressed button"
   await expect.element(moveDown).toHaveFocus();
 });
 
-const topOfForm = (): number => Math.round(form.element().getBoundingClientRect().top);
+/**
+ * Measures where the open form stands in the window. The browser scrolls by whole pixels, so a form that keeps its
+ * place can differ by less than half of one.
+ */
+const topOfForm = (): number => form.element().getBoundingClientRect().top;
 
 test("keeps an open form in its place when the text of a move comes above it", async () => {
   await makeRoomToScroll();
@@ -643,7 +650,7 @@ test("keeps an open form in its place when the text of a move comes above it", a
   releaseHeldLibraryRequests();
 
   await expect.element(alert).toHaveTextContent(failedText);
-  expect(topOfForm()).toBe(top);
+  expect(topOfForm()).toBeCloseTo(top, 0);
   expect(alert.element().getBoundingClientRect().top).toBeLessThan(top);
   await expect.element(kindField).toHaveFocus();
 });
@@ -659,7 +666,7 @@ test("keeps an open form in its place when a refused move brings other items abo
   releaseHeldLibraryRequests();
 
   await expect.element(alert).toHaveTextContent(listChangedText);
-  expect(topOfForm()).toBe(top);
+  expect(topOfForm()).toBeCloseTo(top, 0);
 });
 
 test("puts the text of a move under the form when that form is on the moved item", async () => {
@@ -711,7 +718,7 @@ test.for(["ok", "OrderChanged"] as const)(
 
     await expect.element(form.getByRole("alert")).toHaveTextContent(goneText);
     expect(alert.elements()).toHaveLength(1);
-    expect(topOfForm()).toBe(top);
+    expect(topOfForm()).toBeCloseTo(top, 0);
     expect(kindsNow()).toEqual(answer === "ok" ? ["Talks", "E-mail", undefined] : ["E-mail", "Talks", undefined]);
     await expect.element(field("Phone number")).toHaveValue("+351 900 000 009");
     await expect.element(field("Phone number")).toHaveFocus();
@@ -741,13 +748,13 @@ test("keeps an open question in its place when the text of a move comes above it
   await button(`Delete ${names.phone}`).click();
   const question = page.getByRole("group", { name: /^Delete this contact/u });
   await expect.element(question).toHaveFocus();
-  const topNow = () => Math.round(question.element().getBoundingClientRect().top);
+  const topNow = () => question.element().getBoundingClientRect().top;
   const top = topNow();
 
   releaseHeldLibraryRequests();
 
   await expect.element(alert).toHaveTextContent(failedText);
-  expect(topNow()).toBe(top);
+  expect(topNow()).toBeCloseTo(top, 0);
   await expect.element(question).toHaveFocus();
 });
 
