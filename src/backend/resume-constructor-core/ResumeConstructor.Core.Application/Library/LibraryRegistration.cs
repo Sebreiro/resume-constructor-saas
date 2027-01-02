@@ -26,6 +26,8 @@ internal static class LibraryRegistration
         services.AddScoped<ISpokenLanguageService, SpokenLanguageService>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<ICertificationService, CertificationService>();
+        services.AddScoped<ISkillGroupService, SkillGroupService>();
+        services.AddScoped<ISkillService, SkillService>();
         return services;
     }
 }

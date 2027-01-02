@@ -13,9 +13,9 @@ namespace ResumeConstructor.Core.Application.Library;
 /// </summary>
 internal static class LibraryMapping
 {
-    /// <summary>Gives a whole library, each list in its order.</summary>
+    /// <summary>Gives a whole library, each list in its order. A list without items is an empty one.</summary>
     /// <param name="library">The library.</param>
-    /// <returns>The library with its profile, its contacts and its jobs.</returns>
+    /// <returns>The library with its profile and the items of every kind.</returns>
     internal static LibraryDto LibraryOf(UserLibrary library)
     {
         return new LibraryDto(
@@ -26,6 +26,27 @@ internal static class LibraryMapping
                 [
                     .. library.ListOf<Job>(parentId: null)
                             .Select(selector: job => JobOf(library: library, job: job)),
+                ],
+                summaries: [.. library.ListOf<Summary>(parentId: null).Select(selector: FlatItemMapping.SummaryOf)],
+                education:
+                [
+                    .. library.ListOf<Education>(parentId: null).Select(selector: FlatItemMapping.EducationOf),
+                ],
+                skillGroups:
+                [
+                    .. library.ListOf<SkillGroup>(parentId: null).Select(
+                            selector: group => GroupedItemMapping.SkillGroupOf(library: library, skillGroup: group)),
+                ],
+                spokenLanguages:
+                [
+                    .. library.ListOf<SpokenLanguage>(parentId: null)
+                            .Select(selector: FlatItemMapping.SpokenLanguageOf),
+                ],
+                projects: [.. library.ListOf<Project>(parentId: null).Select(selector: FlatItemMapping.ProjectOf)],
+                certifications:
+                [
+                    .. library.ListOf<Certification>(parentId: null)
+                            .Select(selector: FlatItemMapping.CertificationOf),
                 ]);
     }
 
