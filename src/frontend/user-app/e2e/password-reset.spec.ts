@@ -1,6 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import {
   askForReset,
+  goToAccount,
   mailSubjects,
   makeVerifiedAccount,
   newAddress,
@@ -171,8 +172,7 @@ test("a user who forgot the password sets a new one with the link of the e-mail"
 
   await signIn(page, address, newPassword);
 
-  await expect(page).toHaveURL(accountPath);
-  await expect(page.getByRole("main").getByText(address, { exact: true })).toBeVisible();
+  await goToAccount(page, address);
 });
 
 test("the old password no longer signs in", async ({ page }) => {
@@ -207,7 +207,7 @@ test("the reset link works once", async ({ page }) => {
 
   await signIn(page, address, newPassword);
 
-  await expect(page).toHaveURL(accountPath);
+  await goToAccount(page, address);
 });
 
 /**
@@ -285,5 +285,5 @@ test("a new password that is too short is refused on the page and the link still
 
   await signIn(page, address, newPassword);
 
-  await expect(page).toHaveURL(accountPath);
+  await goToAccount(page, address);
 });
