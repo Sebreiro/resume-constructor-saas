@@ -2,7 +2,7 @@ import { useRef } from "react";
 import { useAddCustomItem, useEditCustomItem } from "@/api";
 import type { CustomItemResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
-import { DatedTextFields, useDatedText } from "./dated-text";
+import { DatedTextFields, unsentDatedTextOf, useDatedText } from "./dated-text";
 import { dateRangeTexts, formattedTexts, lineTexts, useFieldErrorText } from "./field-texts";
 import type { ItemFields, ItemKind } from "./item-kind";
 import { KindForm } from "./kind-form";
@@ -61,7 +61,7 @@ const ownItemKind: ItemKind<CustomItemResponseDto, OwnItemValues, OwnItemField> 
   isWide: true,
   valuesOf: ownItemValuesOf,
   isSame: isSameOwnItem,
-  requestOf: (values) => ({ ...toOwnItemRequest(values), isLinkTyped: values.isLinkTyped }),
+  requestOf: (values) => ({ ...toOwnItemRequest(values), ...unsentDatedTextOf(values) }),
   check: checkOwnItem,
   savedText: (item) => (
     <div>

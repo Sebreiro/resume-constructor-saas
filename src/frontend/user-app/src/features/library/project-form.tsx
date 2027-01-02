@@ -2,7 +2,7 @@ import { useRef } from "react";
 import type { RefObject } from "react";
 import { useAddProject, useEditProject } from "@/api";
 import type { ProjectResponseDto } from "@/api";
-import { useDatedText } from "./dated-text";
+import { unsentDatedTextOf, useDatedText } from "./dated-text";
 import { useFieldErrorText } from "./field-texts";
 import type { ItemFields, ItemKind } from "./item-kind";
 import { KindForm } from "./kind-form";
@@ -34,7 +34,7 @@ const projectKind: ItemKind<ProjectResponseDto, ProjectFormValues, ProjectField>
   isWide: true,
   valuesOf: projectFormValues,
   isSame: isSameProject,
-  requestOf: (values) => ({ ...toProjectRequest(values), isLinkTyped: values.isLinkTyped }),
+  requestOf: (values) => ({ ...toProjectRequest(values), ...unsentDatedTextOf(values) }),
   check: checkProject,
   savedText: (project) => <ProjectText project={project} />,
   useErrorText: () => useFieldErrorText(projectTexts),

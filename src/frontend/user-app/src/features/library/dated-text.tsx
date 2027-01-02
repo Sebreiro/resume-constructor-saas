@@ -3,7 +3,14 @@ import type { ReactNode, RefObject } from "react";
 import type { TextRunRequestDto, TextRunResponseDto } from "@/api";
 import { FormattedText } from "@/shared/formatted-text";
 import type { FieldErrorsOf } from "@/shared/forms";
-import { DateRange, dateRangeFields, dateRangeValuesOf, isSameDateRange, toDateRangeRequest } from "./date-fields";
+import {
+  DateRange,
+  dateRangeFields,
+  dateRangeValuesOf,
+  isSameDateRange,
+  toDateRangeRequest,
+  unsentDatesOf,
+} from "./date-fields";
 import type { DateRangeField, DateRangeProps, DateRangeValues, StoredDates } from "./date-fields";
 import { useDateTexts } from "./date-texts";
 import { checkDateRange, checkOptionalText } from "./field-rules";
@@ -81,6 +88,18 @@ export const toDatedTextRequest = (values: DatedTextValues): DatedTextRequest =>
   const runs = toTextRequest(values);
   return { ...toDateRangeRequest(values), ...(runs === undefined ? {} : { runs }) };
 };
+
+/**
+ * Gives what the fields of the dates and the text hold and no request can carry yet: a typed address that is not set,
+ * and what {@link unsentDatesOf} names. A form adds it to the members it compares, and never to those it sends.
+ *
+ * @param values - What the fields hold, as the user typed it.
+ * @returns The members to compare.
+ */
+export const unsentDatedTextOf = (values: DatedTextValues) => ({
+  ...unsentDatesOf(values),
+  isLinkTyped: values.isLinkTyped,
+});
 
 /**
  * Checks the dates and the text by the server's rules. All of them may be missing.
