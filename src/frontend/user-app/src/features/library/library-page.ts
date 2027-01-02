@@ -47,11 +47,3 @@ export interface OpenItemProps extends PagePartProps {
   /** The form or the question, by the name of the button that opened it. */
   readonly part: OpenPart;
 }
-
-/**
- * What the form of an item that belongs to another one is given: a role of a job, a bullet of a role.
- */
-export interface OwnedItemProps extends OpenItemProps {
-  /** The form, with the id of the item, or for a new item with the one of what it belongs to. */
-  readonly part: OpenPart & { readonly id: string };
-}
