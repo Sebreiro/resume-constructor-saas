@@ -1,44 +1,41 @@
-import { useOrderContacts } from "@/api";
+import { useDeleteContact, useOrderContacts } from "@/api";
+import type { ContactResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
-import { AddItem } from "./add-item";
-import { ContactItem } from "./contact-item";
+import { ContactText } from "./contact-form";
 import { useContactName } from "./contact-kinds";
-import styles from "./item-card.module.css";
-import { useItemOrder } from "./use-item-order";
+import { ItemSection } from "./item-section";
 import type { PagePartProps } from "./library-page";
-import type { OpenPart } from "./use-open-part";
+import type { ListKind } from "./list-kind";
 
-const addContact: OpenPart = { spot: "add", kind: "contact" };
+const contactList: ListKind<ContactResponseDto> = {
+  kind: "contact",
+  look: "plain",
+  textOf: (contact) => <ContactText contact={contact} />,
+  useTexts: () => {
+    const { t } = useTranslation("library");
+    return {
+      addText: t("contacts.add"),
+      nameOf: useContactName(),
+      questionOf: () => t("delete.contact"),
+      confirmText: t("delete.confirmContact"),
+    };
+  },
+  useListCalls: () => {
+    const [deleteContact, orderContacts] = [useDeleteContact(), useOrderContacts()];
+    return {
+      remove: (contactId, params) => deleteContact({ contactId, params }),
+      order: (data) => orderContacts({ data }),
+    };
+  },
+};
 
 /**
  * What stands under the heading "Contacts": one card with every contact in the order of the user, and after it "Add a
- * contact", where the new one will be. The form of a new contact takes the place of that button, in a card of its own.
+ * contact", where the new one will be.
  *
  * @param props - The page.
  * @returns The list, and the button or the form.
  */
-export const ContactsPart = ({ page }: PagePartProps) => {
-  const { t } = useTranslation("library");
-  const nameOf = useContactName();
-  const orderContacts = useOrderContacts();
-  const { items: contacts, movesOf } = useItemOrder({
-    page,
-    list: addContact,
-    items: page.library.contacts,
-    send: (ids) => orderContacts({ data: { ids: [...ids] } }),
-    announcementOf: (contact, position, total) => t("announce.moved", { name: nameOf(contact), position, total }),
-  });
-
-  return (
-    <>
-      {contacts.length === 0 ? null : (
-        <ul className={styles["card"]} role="list">
-          {contacts.map((contact) => (
-            <ContactItem key={contact.id} page={page} contact={contact} moves={movesOf(contact)} />
-          ))}
-        </ul>
-      )}
-      <AddItem page={page} part={addContact} text={t("contacts.add")} />
-    </>
-  );
-};
+export const ContactsPart = ({ page }: PagePartProps) => (
+  <ItemSection page={page} kind={contactList} items={page.library.contacts} />
+);

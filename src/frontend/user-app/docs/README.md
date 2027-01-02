@@ -129,6 +129,10 @@ imports only that file.
       question is open.
     - `item-form-cases.tsx` is for the component tests only: the cases about a text typed during the save, another
       account, a gone item and a change in another tab, and about the place of each message in the window.
+    - `section-cases.tsx` is for the component tests only as well: the cases about the order of a list, a move and its
+      words, a move that is refused, a delete with its question, and a delete that fails. The test file of a kind calls
+      `sectionCases` once for its list, with three stored items, their names and what the list says. Items that are
+      named by their number, as bullets are, do not fit it.
     - `library-test-page.tsx` is for the component tests only too. `renderLibraryScreen` renders the real page for a
       signed-in user. The test file of a kind calls `formCases` once for each of its forms, which runs the shared cases
       on that page. `testJob`, `testRole` and `testBullet` make stored items, and `LibraryTestPage` is a page with the
@@ -136,11 +140,11 @@ imports only that file.
     - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings. It moves focus
       after the next drawing and scrolls that place into the window. `announcement-region.tsx` is the one hidden text
       after the title that says how a change ended; the next press of a button empties it.
-    - `profile-part.tsx` is the profile, its text and its form. `contacts-part.tsx` is the list of the contacts and
-      `contact-item.tsx` one contact; its text and its form are in `contact-form.tsx`. `contact-kinds.ts` says how
-      each kind of contact looks: a value is a link only for a kind whose value is one and when `isSafeWebLink`
-      allows the address, and everything else is plain text. A kind the app does not know shows as "Other".
-      `item-card.module.css` is the card of an item or of a list.
+    - `profile-part.tsx` is the profile, its text and its form. `contacts-part.tsx` is the list of the contacts; the
+      text and the form of one are in `contact-form.tsx`. `contact-kinds.ts` says how each kind of contact looks: a
+      value is a link only for a kind whose value is one and when `isSafeWebLink` allows the address, and everything
+      else is plain text. A kind the app does not know shows as "Other". `item-card.module.css` is the card of an item
+      or of a list.
     - `work-part.tsx` is the work experience: one card for each job, and "Add a job" after the last one. A card
       (`job-card.tsx`) is a group named by the company. It holds the company and the description, then each role with a
       line above it, and "Add a role" last. A role (`role-item.tsx`) is a group named by its title. It holds the title,
@@ -153,16 +157,28 @@ imports only that file.
       - A bullet has no name, so its buttons are named by its number in the list.
       - A bullet is stored as runs. `library-runs.ts` turns them into those of `src/shared/formatted-text/` and back,
         and a request always carries the canonical form. The feature imports no package of the editor.
-    - Every kind is built from the same parts, and its own files say only what is different:
-      - One item, such as `contact-item.tsx` or `bullet-item.tsx`: `ItemView` (`item-view.tsx`) with its text and its
-        question, which holds the place of its form too. An item with a list of its own under it, as a job and a role
-        have, uses `HeadedItem` (`headed-item.tsx`) in its place, which makes the name a heading that can take focus.
-      - Its form, such as `role-form.tsx`: its `ItemKind`, drawn by `KindForm`.
-      - Its list, such as `bullets-list.tsx`: `useItemOrder`, and `AddItem` (`add-item.tsx`) after the last item, which
-        is the add button or the place of the form of a new item. An add button inside a card also names the item it
-        adds to (`ownerName`), as in "Add a bullet Senior engineer", because a page has one for each role. `ItemHeading`
-        (`item-heading.tsx`) is the heading of a list.
-    - Three parts act on a stored item, and none of them names a kind. A list of another kind uses them like this:
+    - Every kind is built from the same parts, and its own files say only what is different. Its form is its `ItemKind`,
+      drawn by `KindForm`. Its list is its `ListKind`, drawn by `ItemSection`.
+    - `item-section.tsx` is the one list of every kind, on the page or in the card of an item (`owner`). It draws the
+      items with their actions and their question, and after the last one the add button or the place of the form of a
+      new item (`AddItem` of `add-item.tsx`). In a card it also shows the text of an empty list, and the add button
+      names the item it adds to, as in "Add a bullet Senior engineer", because a page has one for each role. What
+      differs comes from the kind, as a `ListKind` (`list-kind.ts`), and the list never asks which kind it is. A
+      `ListKind` holds:
+      - the kind, and how an item stands in the list (`look`): a list item that is named by its whole text, as a contact
+        (`plain`), by a text that is not shown, as a bullet (`hiddenName`), or by a heading (`headed`), or a group of
+        its own (`group`), as a job and a role;
+      - what an item shows (`textOf`), and for a group the list that stands in it (`listOf`);
+      - when they differ from the rest, the classes of the list (`listStyles`), and whether an item can be deleted by
+        the number of items (`canDelete`): the only role of a job cannot;
+      - two hooks: the finished texts (`useTexts`), among them the question, in which the kind itself counts what goes
+        with an item, and the two requests (`useListCalls`).
+    - `item-group-card.tsx` is an item that is a group: a card in a list of the page, and a part with a line above it in
+      the card of another item. The list in it stays while the form of the item is open.
+    - `item-view.tsx` is one stored item in any of these looks: its text with its actions, and the places of its
+      question, of its form and of the text of a move. `headed-item.tsx` adds the heading, which can take focus.
+      `item-heading.tsx` is that heading and the one of a list.
+    - Three parts act on a stored item. `ItemSection` gives each of them what it needs, and none of them names a kind:
       - The action row (`ItemActions`) gets the kind and the id of the item and the id of the element with its name,
         which each button adds to its own text. It has "Edit", and the other buttons only when the item has them:
         `moves` for the two move buttons and `canDelete` for "Delete".
@@ -173,7 +189,8 @@ imports only that file.
         its heading has one directly under it, for an item that is gone.
       - The question before a delete (`DeleteQuestion`) gets what is open, the version of the item, the finished
         question, the text of its red button and the call, which reads the library again (`libraryCall`). It stands
-        under the text and the action row. A role also says whether it is the only one of its job (`isOnlyRole`).
+        under the text and the action row. After the refusal of the server that an item is the only one, its red button
+        waits while that is so (`isOnlyRole`).
     - `use-list-moves.ts` keeps the moves of every list of the page, because a move can outlive its list. The pressed
       order is held over the one of the cache, which never gets a guessed order. A move ends in one of these ways:
       - Stored: the library is read again and the new place is announced. When that read fails the page keeps the order.
@@ -552,10 +569,10 @@ otherwise.
    `library-field-checks.ts`. A new bound in `library-limits.ts` is a copy of the one of the backend. Name the text of
    each field error in `library-texts.ts`, and add the texts to the namespace `library` in every language.
 4. **The parts.** Write the group of fields, and in `<kind>-form.tsx` the `ItemKind` and the component that hands it to
-   `KindForm`. Write the item with its question and the list from the shared parts that [the structure](#structure)
-   describes. Put the list into `library-screen.tsx`, or into the item it belongs to.
-5. **The tests.** Call `formCases` once for each form, and write a browser test that adds, edits, moves and deletes an
-   item and reads it after a reload.
+   `KindForm`. Write the `ListKind` and give it to an `ItemSection`, as [the structure](#structure) describes: in
+   `library-screen.tsx` for a list of the page, or in the `listOf` of the kind it stands under.
+5. **The tests.** Call `formCases` once for each form and `sectionCases` once for the list, and write a browser test
+   that adds, edits, moves and deletes an item and reads it after a reload.
 
 ## Commands
 
