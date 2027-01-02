@@ -127,6 +127,42 @@ what each route answers.
 | `ContactType` | `Email`, `Phone`, `LinkedIn`, `GitHub`, `Website`, `Other` |
 | `LanguageLevel` | `A1`, `A2`, `B1`, `B2`, `C1`, `C2`, `Native` |
 
+The folder `Resumes/` holds the types of the resume routes:
+
+| Route constant | Route | Operation | Contract types |
+|----------------|-------|-----------|----------------|
+| `ApiRoutes.Resumes` | `GET /api/resumes` | `listResumes` | `ResumesResponseDto` with `ResumeListItemResponseDto` |
+| `ApiRoutes.Resumes` | `POST /api/resumes` | `createResume` | `CreateResumeRequestDto` and `ResumeResponseDto` |
+| `ApiRoutes.Resume` | `GET /api/resumes/{resumeId}` | `getResume` | `ResumeResponseDto` with `ResumeItemResponseDto`, and `ResumeSectionResponseDto` with the enum `FixedSection` |
+| `ApiRoutes.Resume` | `PUT /api/resumes/{resumeId}` | `renameResume` | `RenameResumeRequestDto` and `ResumeResponseDto` |
+| `ApiRoutes.Resume` | `DELETE /api/resumes/{resumeId}` | `deleteResume` | The query value `version`; no body |
+| `ApiRoutes.ResumeItemsShown` | `PUT /api/resumes/{resumeId}/items/shown` | `showResumeItems` | `ShowItemsRequestDto` and `ResumeResponseDto` |
+| `ApiRoutes.ResumeItemsOrder` | `PUT /api/resumes/{resumeId}/items/order` | `orderResumeItems` | `OrderResumeItemsRequestDto` and `ResumeResponseDto` |
+| `ApiRoutes.ResumeSectionsOrder` | `PUT /api/resumes/{resumeId}/sections/order` | `orderResumeSections` | `OrderSectionsRequestDto` with `SectionPlaceRequestDto` and the enum `FixedSection`, and `ResumeResponseDto` |
+
+`getResume` and every change but the deletion answer the whole stored resume: its `id`, `name`, `version`,
+`createdAt` and `revision`, and two lists of rows. A row of `items` says what the resume holds about one item of the
+library: `isShown` is `true` for an item it shows and `false` for one the user left out, and `position` is the place of
+the item in its list, or of a custom section among all sections. A row of `sections` names a fixed section and its
+`position`. An empty value is left out: a row with a `position` and no `isShown` belongs to an item that only has a
+place, and an item or a fixed section without a row is one the resume says nothing about. Both lists may be empty and
+are never missing. The `version` rises with a rename only, and the `revision` with every change, so the newer of two
+answers is the one with the higher `revision`.
+
+An answer about a resume never holds a text of a library item, a title, the order that follows from the places or a
+word that is worked out, such as one for a new item. The web app works these out from the stored resume and the
+library. `listResumes` answers the `libraryId` and the values of each resume without its rows and its `revision`.
+
+`createResume` carries the `libraryId`, which is only compared with the library of the session. `name` is not in the
+required list of its two requests, so a body without it is answered with a field error. An order names its whole list
+and carries no version. A `SectionPlaceRequestDto` names a fixed section with `section` or a custom section with
+`itemId`; exactly one of the two is there. A name that is no section, `Unknown` included, is refused with a `400`
+without a code. No request holds an owner, a time, a position or a revision.
+
+| Enum | Values after `Unknown` |
+|------|------------------------|
+| `FixedSection` | `Summaries`, `WorkExperience`, `Education`, `Skills`, `Languages`, `Projects`, `Certifications` |
+
 The folder `Problems/` holds the types that the error answer of every route shares: the enum `ProblemCode`, the
 value of the member `code` of a problem body; and `FieldErrorResponseDto` with the enum `FieldErrorCode`, an item
 of its member `errors`. [Errors](../../../docs/code-architecture.md#errors) in the code architecture states the
