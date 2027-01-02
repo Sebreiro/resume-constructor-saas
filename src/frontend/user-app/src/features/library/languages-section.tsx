@@ -1,6 +1,6 @@
 import { useDeleteSpokenLanguage, useOrderSpokenLanguages } from "@/api";
 import type { SpokenLanguageResponseDto } from "@/api";
-import { useTranslation } from "@/shared/i18n";
+import { isolatedName, useTranslation } from "@/shared/i18n";
 import { LanguageLevelText } from "@/shared/library-view";
 import { ItemSection } from "./item-section";
 import type { PagePartProps } from "./library-page";
@@ -15,7 +15,7 @@ const languageList: ListKind<SpokenLanguageResponseDto> = {
     return {
       addText: t("languages.add"),
       nameOf: ({ name }) => name,
-      questionOf: ({ name }) => t("delete.item", { name }),
+      questionOf: ({ name }) => t("delete.item", { name: isolatedName(name) }),
       confirmText: t("delete.confirmLanguage"),
     };
   },

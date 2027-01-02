@@ -1,6 +1,6 @@
 import { memo, useId } from "react";
 import type { ReactNode } from "react";
-import { useTranslation } from "@/shared/i18n";
+import { isolatedName, useTranslation } from "@/shared/i18n";
 import { WaitingPart } from "@/shared/page-parts";
 import { AddItem } from "./add-item";
 import { DeleteQuestion } from "./delete-question";
@@ -226,7 +226,8 @@ export const ItemSection = <Item extends StoredItem>({ page, kind, items: stored
     items: stored,
     send: (ids) => order({ ids: [...ids] }, owner?.id ?? page.library.libraryId),
     announcementOf: (item, position, total) =>
-      movedText?.(item, position, total) ?? t("announce.moved", { name: nameOf(item, position), position, total }),
+      movedText?.(item, position, total) ??
+      t("announce.moved", { name: isolatedName(nameOf(item, position)), position, total }),
   });
   const isOfGroups = look === "group";
   const isEmpty = items.length === 0;

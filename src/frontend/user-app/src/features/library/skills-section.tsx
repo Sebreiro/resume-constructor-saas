@@ -1,6 +1,6 @@
 import { useDeleteSkill, useDeleteSkillGroup, useOrderSkillGroups, useOrderSkills } from "@/api";
 import type { SkillGroupResponseDto, SkillResponseDto } from "@/api";
-import { useTranslation } from "@/shared/i18n";
+import { isolatedName, useTranslation } from "@/shared/i18n";
 import pointStyles from "./bullets-list.module.css";
 import { ItemSection } from "./item-section";
 import type { PagePartProps } from "./library-page";
@@ -22,7 +22,7 @@ const skillList: ListKind<SkillResponseDto> = {
       addText: t("skill.add"),
       emptyText: t("skill.empty"),
       nameOf: (skill) => skill.name,
-      questionOf: (skill) => t("delete.item", { name: skill.name }),
+      questionOf: (skill) => t("delete.item", { name: isolatedName(skill.name) }),
       confirmText: t("delete.confirmSkill"),
     };
   },
@@ -51,10 +51,12 @@ const skillGroupList: ListKind<SkillGroupResponseDto> = {
     return {
       addText: t("skillGroups.add"),
       nameOf: (group) => group.name,
-      questionOf: ({ name, skills: { length: count } }) =>
-        count === 0
+      questionOf: ({ name: typed, skills: { length: count } }) => {
+        const name = isolatedName(typed);
+        return count === 0
           ? t("delete.item", { name })
-          : t("delete.itemWithParts", { name, parts: t("count.skills", { count }) }),
+          : t("delete.itemWithParts", { name, parts: t("count.skills", { count }) });
+      },
       confirmText: t("delete.confirmSkillGroup"),
     };
   },

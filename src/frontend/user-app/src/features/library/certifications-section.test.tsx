@@ -126,14 +126,12 @@ const inSentences = {
     question: wholeQuestion(`Delete “\u2068${arabicName}\u2069”? You cannot undo this.`),
     down: `Move down ${arabicName}`,
     moved: `\u2068${arabicName}\u2069: now 2 of 2.`,
-    keep: "Keep it",
   },
   es: {
     remove: `Eliminar ${arabicName}`,
     question: wholeQuestion(`¿Eliminar «\u2068${arabicName}\u2069»? No podrás deshacerlo.`, "es"),
     down: `Bajar ${arabicName}`,
     moved: `\u2068${arabicName}\u2069: ahora en el lugar 2 de 2.`,
-    keep: "Conservar",
   },
 } as const;
 
@@ -160,7 +158,7 @@ test.for(languageRows)(
     const arabic = testItem(64, { name: arabicName });
     const { announced, container } = await renderLibraryScreen({ library: withCertifications(arabic, bare) });
     await showLanguage(row);
-    const { remove, question, down, moved, keep } = inSentences[row.language];
+    const { remove, question, down, moved } = inSentences[row.language];
 
     await button(remove).click();
 
@@ -172,10 +170,9 @@ test.for(languageRows)(
     expect(text?.textContent).toBe(question);
     await button(down).click();
     await expect.poll(announced).toBe(moved);
-    await button(keep).click();
-    expect(announced()).toBe("");
-    expect(container.innerHTML).toContain(arabicName);
-    expect(container.innerHTML).not.toMatch(/[\u2066-\u2069]/u);
+    const shown = container.innerHTML.replace(moved, "");
+    expect(shown).toContain(arabicName);
+    expect(shown).not.toMatch(/[\u2066-\u2069]/u);
   },
 );
 

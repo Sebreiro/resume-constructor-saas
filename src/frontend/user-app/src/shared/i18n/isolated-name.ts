@@ -8,4 +8,4 @@
  * @param name - The name, as it was typed.
  * @returns The name between the signs.
  */
-export const isolatedName = (name: string): string => name;
+export const isolatedName = (name: string): string => `\u2068${name}\u2069`;
