@@ -657,13 +657,13 @@ end, `end` or `expires`. A date that is none has it on its own field.
 
 **A formatted text** is the member `runs` of a bullet, a summary, an education entry, a project and an item of a custom
 section: a list of runs. A bullet and a summary must have one, so an empty list has the field error `Required` on
-`runs`. For the other three an empty list is no text, and the answer has no `runs`. The answer holds the stored form, which can differ from what was
-sent: neighbours with the same marks are one run, an empty run is gone, and every stretch of white space, a line break
-too, is one blank. The signs themselves come back as they were typed, because no part of the text is read as markup. The
-limits count the stored form: a field error `TooLong` on `runs` names the limit that was passed, 2000 characters, 80
-runs or 4000 characters together with the addresses. The greatest item of every kind fits into the
-[limit of a body](#request-protection). A run that is `null` has the field error `Invalid` on `runs`, and a run without
-`text` or `bold` cannot be read.
+`runs`. For the other three an empty list is no text, and the answer has no `runs`. The answer holds the stored form,
+which can differ from what was sent: neighbours with the same marks are one run, an empty run is gone, and every stretch
+of white space, a line break too, is one blank. The signs themselves come back as they were typed, because no part of
+the text is read as markup. The limits count the stored form: a field error `TooLong` on `runs` names the limit that was
+passed, 2000 characters, 80 runs or 4000 characters together with the addresses. The greatest item of every kind fits
+into the [limit of a body](#request-protection). A run that is `null` has the field error `Invalid` on `runs`, and a run
+without `text` or `bold` cannot be read.
 
 **A link in a formatted text** is an address that starts with `https://`, `http://` or `mailto:`, and a mail address
 names one person. Everything else has the field error `Invalid` on `runs.link`.
@@ -717,8 +717,8 @@ body.
 
 `LibraryReadTests`, `ProfileTests`, `ContactTests`, `JobTests`, `RoleTests`, `BulletTests`, `SummaryTests`,
 `EducationTests`, `SpokenLanguageTests`, `ProjectTests`, `CertificationTests`, `SkillTests`, `CustomSectionTests`,
-`LibraryOrderTests` and `LibrarySecretLogTests` in `IntegrationTests/Library/`, and `LibraryChangeLimitTests` and `WrongUserTests` in
-`IntegrationTests/Protection/`, prove this part.
+`LibraryOrderTests` and `LibrarySecretLogTests` in `IntegrationTests/Library/`, and `LibraryChangeLimitTests` and
+`WrongUserTests` in `IntegrationTests/Protection/`, prove this part.
 
 ## Request protection
 
