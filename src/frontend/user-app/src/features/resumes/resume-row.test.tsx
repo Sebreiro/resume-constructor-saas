@@ -27,7 +27,8 @@ const [lead, architect] = mockResumes;
 const names = [lead.name, architect.name];
 
 const changedText =
-  "This was changed in another tab or on another device after you opened it. Your text is not saved yet. Choose which one to keep.";
+  "This was changed in another tab or on another device after you opened it. Your text is not saved yet. " +
+  "Choose which one to keep.";
 
 const goneText = "This resume no longer exists, so its new name cannot be saved. Press Cancel.";
 
@@ -208,7 +209,7 @@ test("a name changed elsewhere is shown, and the saved text can be kept", async 
   await typeName("Head of engineering");
 
   await expectBlocked(changedText, renamedTo("Principal engineer", 2));
-  await expect.element(savedNow).toHaveTextContent("Principal engineer");
+  await expect.element(savedNow.getByText("Principal engineer", { exact: true })).toBeVisible();
 
   await pressByKey(savedNow.getByRole("button", { name: "Use the saved text", exact: true }));
 
@@ -227,7 +228,7 @@ test("the typed name can be saved over the one of another tab, with the version 
 
   await pressByKey(mine);
 
-  await expect.element(savedNow).toHaveTextContent("Staff engineer");
+  await expect.element(savedNow.getByText("Staff engineer", { exact: true })).toBeVisible();
   await pressByKey(mine);
 
   await expect.element(button("Rename Head of engineering")).toHaveFocus();

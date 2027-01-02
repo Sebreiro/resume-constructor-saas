@@ -2,13 +2,15 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useCreateResume } from "@/api";
 import { useIsOnPage } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
-import { Button, textLinkClassName } from "@/shared/ui";
+import { textLinkClassName } from "@/shared/ui";
+import { OpenButton } from "./open-button";
 import { ResumeNameForm } from "./resume-name-form";
-import { problemCodeOf } from "./resume-problems";
+import { problemCodeOf, toStoredName } from "./resume-problems";
 import { ResumeRow } from "./resume-row";
 import { newResumeId } from "./resumes-page";
 import type { ResumesPage } from "./resumes-page";
 import styles from "./resumes-screen.module.css";
+import type { NameSaveOptions } from "./use-name-save";
 
 /**
  * The props of {@link ResumeList}.
@@ -29,21 +31,28 @@ export interface ResumeListProps {
  * the session is asked before anything is said. In another account nothing is said and the app stays: the page leaves
  * with everything of the last account. The same happens when the user signed out meanwhile.
  */
-const useCreation = ({ list, isSameAccount }: ResumesPage): ((name: string) => Promise<void>) => {
+const useCreation = ({ list, openPart, isSameAccount }: ResumesPage): NameSaveOptions["send"] => {
   const create = useCreateResume();
   const navigate = useNavigate();
   const isOnPage = useIsOnPage();
 
-  return async (name) => {
+  return async (name, _, latest) => {
     const end = await create({ data: { libraryId: list.libraryId, name } }).catch(async (error: unknown) => {
       if (problemCodeOf(error) === "NotFound" && !(await isSameAccount())) {
         return { kind: "dropped" } as const;
       }
       throw error;
     });
-    if (end.kind !== "dropped" && isOnPage()) {
-      await navigate({ to: "/resumes/$resumeId", params: { resumeId: end.item.id }, ignoreBlocker: true });
+    if (end.kind === "dropped" || !isOnPage()) {
+      return { kind: "closed" };
     }
+    const { id } = end.item;
+    if (toStoredName(latest()) === name) {
+      await navigate({ to: "/resumes/$resumeId", params: { resumeId: id }, ignoreBlocker: true });
+    } else {
+      openPart.become({ spot: "edit", id, typedOn: latest() });
+    }
+    return { kind: "closed" };
   };
 };
 
@@ -53,7 +62,7 @@ const useCreation = ({ list, isSameAccount }: ResumesPage): ((name: string) => P
 const NewResume = ({ page }: Pick<ResumeListProps, "page">) => {
   const { t } = useTranslation("resumes");
   const create = useCreation(page);
-  const { openPart, idOf, closeTo } = page;
+  const { openPart, closeTo } = page;
   const place = { spot: "add", id: newResumeId } as const;
 
   if (openPart.part?.spot === "add") {
@@ -63,9 +72,8 @@ const NewResume = ({ page }: Pick<ResumeListProps, "page">) => {
           page={page}
           title={t("list.new")}
           submitText={t("list.create")}
-          name=""
           send={create}
-          onCancel={() => {
+          onClose={() => {
             closeTo(place);
           }}
         />
@@ -74,18 +82,9 @@ const NewResume = ({ page }: Pick<ResumeListProps, "page">) => {
   }
   return (
     <p className={styles["line"]}>
-      <Button
-        id={idOf(place)}
-        variant="tonal"
-        aria-disabled={openPart.isWaiting}
-        onClick={() => {
-          openPart.press(() => {
-            openPart.open(place);
-          });
-        }}
-      >
+      <OpenButton page={page} place={place} variant="tonal">
         {t("list.new")}
-      </Button>
+      </OpenButton>
     </p>
   );
 };
@@ -127,7 +126,7 @@ export const ResumeList = ({ page, isLibraryEmpty }: ResumeListProps) => {
       {resumes.length === 0 ? null : (
         <ul className={styles["card"]}>
           {resumes.map((resume) => (
-            <ResumeRow key={resume.id} resume={resume} />
+            <ResumeRow key={resume.id} page={page} resume={resume} />
           ))}
         </ul>
       )}

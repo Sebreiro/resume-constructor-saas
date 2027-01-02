@@ -1,5 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query";
-import { libraryQueryOptions, resumesQueryOptions, userDataKey } from "@/api";
+import type { QueryClient } from "@tanstack/react-query";
+import { libraryQueryOptions, resumesQueryOptions, userDataKey, watchUserData } from "@/api";
 import type { LibraryResponseDto, ResumesResponseDto } from "@/api";
 import { usePageLoad } from "@/shared/page-parts";
 import type { LoadBlockProps } from "@/shared/page-parts";
@@ -76,4 +77,40 @@ export const useResumesLoad = (): ResumesLoad => {
     load,
     onSavedNotRead,
   };
+};
+
+/**
+ * Reads the list after the server refused a change because the resume is another one by now, and puts it on the page.
+ * It is read beside the query of the page, so a read that fails takes neither the page nor a typed name away. A list
+ * that came to the page meanwhile is the newer one and stays.
+ *
+ * @param queryClient - The query client of the app.
+ * @returns The list, which can be the one of another account; nothing when the data of the user was dropped meanwhile.
+ * It rejects when the list could not be read.
+ */
+export const readStoredResumes = async (queryClient: QueryClient): Promise<ResumesResponseDto | undefined> => {
+  const isDropped = watchUserData(queryClient);
+  const { queryKey, queryFn } = resumesQueryOptions();
+  const readsBefore = queryClient.getQueryState(queryKey)?.dataUpdateCount;
+  const list = await queryClient
+    .query({
+      queryKey: [...queryKey, "aside"] as const,
+      queryFn: (context) => queryFn?.({ ...context, queryKey }) ?? null,
+      retry: false,
+      staleTime: 0,
+      gcTime: 0,
+    })
+    .catch((error: unknown) => {
+      if (isDropped()) {
+        return null;
+      }
+      throw error;
+    });
+  if (list === null || isDropped()) {
+    return undefined;
+  }
+  if (queryClient.getQueryState(queryKey)?.dataUpdateCount === readsBefore) {
+    queryClient.setQueryData(queryKey, list);
+  }
+  return list;
 };

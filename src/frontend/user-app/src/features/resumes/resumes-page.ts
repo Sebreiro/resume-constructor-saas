@@ -12,6 +12,9 @@ import { focusPageTitle } from "@/shared/ui";
 export interface ResumePlace {
   /** The id of the resume, or {@link newResumeId}. */
   readonly id: string;
+
+  /** What was typed while a resume was made, for the form of that resume: it is not saved yet. */
+  readonly typedOn?: string;
 }
 
 /**
@@ -31,9 +34,6 @@ export interface ResumesPage {
   /** The list as the page shows it. */
   readonly list: ResumesResponseDto;
 
-  /** Whether the resume of the open form is not in the list any more. The page still shows it, so the form stays. */
-  readonly isPartGone: boolean;
-
   /** What is open on the page. */
   readonly openPart: OpenPartState<ResumePlace>;
 
@@ -49,9 +49,6 @@ export interface ResumesPage {
 
   /** Takes that a change was stored and the list could not be read after it. */
   readonly onSavedNotRead: () => void;
-
-  /** Tells whether the list in the cache is still the one of the account of this page. */
-  readonly isOwnList: () => boolean;
 
   /**
    * Asks the session again after something was not found, and tells whether the browser is still signed in to the same
@@ -128,7 +125,6 @@ export const useResumesPage = (
 
   return {
     list,
-    isPartGone,
     openPart,
     idOf,
     closeTo: (place, text = "") => {
@@ -141,7 +137,6 @@ export const useResumesPage = (
       }
     },
     onSavedNotRead,
-    isOwnList,
     isSameAccount: async () => {
       const account = accountNow();
       await markSessionStale(queryClient);
