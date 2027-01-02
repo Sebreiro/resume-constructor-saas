@@ -1,0 +1,51 @@
+.row {
+  min-width: 0;
+}
+
+/* A name of letters that are read from right to left stays beside its box: the line is no wider than its text. */
+.plain,
+.bold,
+.small {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+}
+
+.bold {
+  color: var(--bright);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry + .entry {
+  margin-top: 4px;
+}
+
+.block + .block {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.under {
+  margin-top: 4px;
+  padding-inline-start: 16px;
+}
+
+@media (width >= 600px) {
+  .under {
+    padding-inline-start: 24px;
+  }
+}

@@ -1,0 +1,59 @@
+.region {
+  min-width: 0;
+}
+
+/* The heading has the size the sections of the library page have, so the names in the cards stay smaller than it. */
+.heading {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  color: var(--bright);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.line {
+  max-width: 560px;
+  margin: 16px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.section {
+  margin-top: 32px;
+}
+
+.sectionHeading {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  color: var(--bright);
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.section > .line {
+  margin-top: 4px;
+}
+
+.card {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+.person {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.contacts {
+  margin-top: 16px;
+}
+
+.section + .line {
+  margin-top: 32px;
+}
