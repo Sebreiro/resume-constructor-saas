@@ -4,6 +4,7 @@ import { expect, test } from "./fixtures.ts";
 import { openFilledLibrary } from "./library-content.ts";
 import type { LibraryContent } from "./library-content.ts";
 import { inMain, itemNamed, libraryPath, libraryTexts, partOf, sectionNames } from "./library.ts";
+import { waitForTwoDrawings } from "./window.ts";
 
 const email = "olena@example.test";
 
@@ -53,17 +54,6 @@ const expectAtTop = async (page: Page, name: string): Promise<void> => {
   await expect.poll(readTop, `the room above the heading "${name}"`).toBeGreaterThan(roomAbove - 1);
   await expect.poll(readTop, `the room above the heading "${name}"`).toBeLessThan(roomAbove + 1);
 };
-
-/**
- * Waits until the page was drawn twice, so a move of focus or of the page that comes one drawing late is seen.
- */
-const waitForTwoDrawings = (page: Page): Promise<void> =>
-  page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)));
-      }),
-  );
 
 const expectFocusOnHeading = (page: Page, name: string): Promise<void> =>
   expectFocusOn(page, { landmark: "main", role: "heading", name });

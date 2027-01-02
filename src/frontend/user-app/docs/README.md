@@ -417,7 +417,8 @@ imports only that file.
     form. A request the server refuses for a value of a field carries the server's field errors in its outcome.
   - `use-error-lines.ts` is the hook of the error lines of the fields, for the checks of the browser and the field
     errors of the server alike. It moves focus to the first field with an error, which may be an input, a select or an
-    editing area, and holds the one rule of when a line is an alert.
+    editing area, brings that field into the window with its label when one of the two is not whole in it, because
+    Safari would cut them, and holds the one rule of when a line is an alert.
   - `use-asked-request.ts` builds the message of a status block, for a request a page sends on its own: the checking
     text or the text of the failure. It keeps the error of the last request while the request is sent again.
     `try-again-button.tsx` is the button "Try again" under it.
@@ -622,7 +623,9 @@ imports only that file.
     form holds), `library-section-links.spec.ts` (the links to the sections and their addresses: where the view and
     focus go after a press, "Back", "Forward", a typed address and "Library" in the header, with a changed form or a
     question that stays open, a save that ends after the user went to another section, and a form that closes below
-    its button), `library-isolation.spec.ts` (two accounts in one browser: the next user sees an empty library and no
+    its button), `library-wrong-field.spec.ts` (after a submit with an error the first wrong field stands in the
+    window with its label, for each kind of field and for the sign-up form, and the page does not move when it did
+    before), `library-isolation.spec.ts` (two accounts in one browser: the next user sees an empty library and no
     word of the one before, also in a page that stayed open) and `foreign-origin-guard.spec.ts` (the guard of
     `fixtures.ts` itself).
   - A keyboard test asks the browser whether its Tab key stops on links (`tabReachesLinks`), because that is a

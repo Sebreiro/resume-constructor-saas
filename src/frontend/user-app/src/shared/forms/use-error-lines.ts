@@ -37,8 +37,9 @@ export interface ErrorLineProps {
  */
 export interface ErrorLines<Field extends string> {
   /**
-   * Sets the line of every field anew from the errors of a submit, moves focus to the first field with an error, and
-   * tells whether a field has one. With no error it removes every line and moves no focus.
+   * Sets the line of every field anew from the errors of a submit, moves focus to the first field with an error, shows
+   * that field with its label, and tells whether a field has one. With no error it removes every line and moves no
+   * focus.
    */
   readonly show: (errors: FieldErrorsOf<Field>) => boolean;
 
@@ -70,11 +71,40 @@ interface ShownLines<Field extends string> {
 }
 
 /**
+ * Finds the label a field is named by: that of an input or a select, or the element an editing area names as its label.
+ */
+const labelOf = (input: HTMLElement): Element | null => {
+  const isControl = input instanceof HTMLInputElement || input instanceof HTMLSelectElement;
+  const [label = null] = isControl ? (input.labels ?? []) : [];
+  return label ?? document.getElementById(input.getAttribute("aria-labelledby") ?? "");
+};
+
+/**
+ * Scrolls a field that has focus to the middle of the window, together with its label, when one of the two is cut or
+ * outside. So there is room for the error line under it too. The browsers differ here: Chromium does so by itself for a
+ * field outside the window, and WebKit scrolls only until the text cursor is in it, which cuts the field and hides its
+ * label. It scrolls after the running step, and not at all when the field is in the window by then. A field that is in
+ * the window with its label moves nothing; less than a pixel is no cut, because a browser scrolls by whole pixels. One
+ * that is higher than the window with its label is left where the browser shows its cursor.
+ */
+const showWithLabel = (input: HTMLElement): void => {
+  const field = input.getBoundingClientRect();
+  const label = labelOf(input)?.getBoundingClientRect() ?? field;
+  const [top, bottom] = [Math.min(label.top, field.top), Math.max(label.bottom, field.bottom)];
+  const isWhole = top > -1 && bottom < window.innerHeight + 1;
+
+  if (!isWhole && bottom - top <= window.innerHeight) {
+    window.scrollBy({ top: (top + bottom - window.innerHeight) / 2, behavior: "instant" });
+  }
+};
+
+/**
  * Keeps the error lines of the fields of a form: the one place of the rule every form follows. Showing errors moves
  * keyboard focus to the first field that has one, in the order of the form, so a screen reader reads its line as the
- * field's description. When focus is already on that field no focus move would read the line, so the line is then an
- * alert, and a new element each time it is shown. A check of the browser and a field error of the server are shown
- * the same way. The hook keeps codes and asks the form for every text at render, so a line follows a language change.
+ * field's description, and brings that field into the window with its label. When focus is already on that field no
+ * focus move would read the line, so the line is then an alert, and a new element each time it is shown. A check of the
+ * browser and a field error of the server are shown the same way. The hook keeps codes and asks the form for every text
+ * at render, so a line follows a language change.
  *
  * @typeParam Field - The fields of the form.
  * @param order - The fields in the order of the form.
@@ -95,7 +125,10 @@ export const useErrorLines = <Field extends string>(
     const input = first === undefined ? null : inputs[first].current;
     const alertField = input !== null && document.activeElement === input ? first : undefined;
     setShown(({ count }) => ({ errors, alertField, count: count + 1 }));
-    input?.focus();
+    if (input !== null) {
+      input.focus();
+      showWithLabel(input);
+    }
     return first !== undefined;
   };
 
