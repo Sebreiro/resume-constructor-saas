@@ -13,8 +13,8 @@ public sealed class Bullet : LibraryItem
     /// <param name="seed">The id and the time of creation.</param>
     /// <param name="role">The role the bullet stands under; it gives the owner.</param>
     /// <param name="position">The place of the bullet among the bullets of the role.</param>
-    /// <param name="text">The checked text.</param>
-    internal Bullet(ItemSeed seed, Role role, int position, FormattedText text)
+    /// <param name="values">The checked values.</param>
+    internal Bullet(ItemSeed seed, Role role, int position, BulletValues values)
             : base(
                     kind: LibraryItemKind.Bullet,
                     seed: seed,
@@ -22,20 +22,20 @@ public sealed class Bullet : LibraryItem
                     parentId: role.Id,
                     position: position)
     {
-        Text = text;
+        Text = values.Text;
     }
 
     /// <summary>Gives the bullet another text and raises its version. The text it has changes nothing.</summary>
-    /// <param name="text">The checked text.</param>
+    /// <param name="values">The checked values.</param>
     /// <returns>True when the text changed.</returns>
-    internal bool Edit(FormattedText text)
+    internal bool Edit(BulletValues values)
     {
-        if (Text.Equals(other: text))
+        if (Text.Equals(other: values.Text))
         {
             return false;
         }
 
-        Text = text;
+        Text = values.Text;
         RaiseVersion();
         return true;
     }

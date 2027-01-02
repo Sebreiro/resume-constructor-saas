@@ -421,14 +421,14 @@ public sealed class BulletTests
         using HttpClient client = factory.CreateClient();
         LibraryFiller.Filled filled = await SignInAsync(factory: factory, client: client);
         ItemSeed[] seeds = LibraryFiller.NewSeeds(count: 198);
-        FormattedText text = BulletRules.Check(runs: [new TextRun(text: "Built it", isBold: false, link: null)])
+        BulletValues values = BulletValues.Check(runs: [new TextRun(text: "Built it", isBold: false, link: null)])
                 .Values.ShouldNotBeNull();
         await LibraryFiller.ChangeAsync(
                 factory: factory,
                 accountId: filled.LibraryId,
                 action: ChangeAction.BulletAdded,
                 change: library => seeds.Select(selector: seed =>
-                        library.AddBullet(roleId: filled.RoleIds[0], seed: seed, text: text)).ToArray()[^1]);
+                        library.Add(parentId: filled.RoleIds[0], seed: seed, values: values)).ToArray()[^1]);
         IReadOnlyList<string> before = await ReadRowsAsync(factory: factory, filled: filled);
 
         LibraryAnswer answer = await PostAsync(

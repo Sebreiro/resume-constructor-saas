@@ -144,25 +144,25 @@ internal static class LibraryFiller
         library.SaveProfile(
                 version: null,
                 values: ProfileValues.Check(fullName: "Ada Example", location: "Madrid").Values.ShouldNotBeNull());
-        library.AddContact(
+        library.Add(
                 seed: seeds[0],
                 values: ContactOf(type: ContactType.Email, value: "ada@example.test", label: null));
-        library.AddContact(
+        library.Add(
                 seed: seeds[1],
                 values: ContactOf(type: ContactType.Other, value: "https://blog.example.test", label: "Blog"));
         AddJob(library: library, job: seeds[2], role: seeds[4], company: "First Ltd");
         AddJob(library: library, job: seeds[3], role: seeds[6], company: "Second Ltd");
-        library.AddRole(jobId: seeds[2].Id, seed: seeds[5], values: RoleOf(title: "Lead"));
-        library.AddBullet(
-                roleId: seeds[4].Id,
+        library.Add(parentId: seeds[2].Id, seed: seeds[5], values: RoleOf(title: "Lead"));
+        library.Add(
+                parentId: seeds[4].Id,
                 seed: seeds[7],
-                text: TextOf(
+                values: BulletOf(
                         new TextRun(text: "Built \"it\" with ", isBold: false, link: null),
                         new TextRun(text: "José", isBold: true, link: "https://example.test/it")));
-        return library.AddBullet(
-                roleId: seeds[4].Id,
+        return library.Add(
+                parentId: seeds[4].Id,
                 seed: seeds[8],
-                text: TextOf(new TextRun(text: "Kept it", isBold: false, link: null)));
+                values: BulletOf(new TextRun(text: "Kept it", isBold: false, link: null)));
     }
 
     private static ContactValues ContactOf(ContactType type, string value, string? label)
@@ -176,9 +176,9 @@ internal static class LibraryFiller
                 .Values.ShouldNotBeNull();
     }
 
-    private static FormattedText TextOf(params TextRun[] runs)
+    private static BulletValues BulletOf(params TextRun[] runs)
     {
-        return BulletRules.Check(runs: runs).Values.ShouldNotBeNull();
+        return BulletValues.Check(runs: runs).Values.ShouldNotBeNull();
     }
 
     /// <summary>The ids of a full library and its items.</summary>

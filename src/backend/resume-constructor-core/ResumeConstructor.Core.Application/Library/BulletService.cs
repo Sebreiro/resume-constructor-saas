@@ -1,11 +1,9 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ResumeConstructor.Core.Application.Abstractions.Library;
 using ResumeConstructor.Core.Domain.Library;
-using ResumeConstructor.Core.Domain.Text;
 
 namespace ResumeConstructor.Core.Application.Library;
 
@@ -20,44 +18,36 @@ internal sealed class BulletService : IBulletService
     }
 
     /// <inheritdoc />
-    public async Task<LibraryResultDto<BulletDto>> AddAsync(
+    public Task<LibraryResultDto<BulletDto>> AddAsync(
             Guid accountId,
             Guid roleId,
             IReadOnlyList<TextRunDto?>? runs,
             CancellationToken cancellationToken)
     {
-        IReadOnlyList<RuleViolation> violations = Check(runs: runs, text: out FormattedText? text);
-        if (text is null)
-        {
-            return Invalid(violations: violations);
-        }
-
-        ItemSeed seed = _runner.NewSeed();
-        return await ChangeAsync(
+        return _runner.AddUnderAsync<Bullet, Role, BulletValues, BulletDto>(
                 accountId: accountId,
+                parentId: roleId,
                 action: ChangeAction.BulletAdded,
-                change: library => library.AddBullet(roleId: roleId, seed: seed, text: text),
+                values: Check(runs: runs),
+                answer: (_, bullet) => LibraryMapping.BulletOf(bullet: bullet),
                 cancellationToken: cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<LibraryResultDto<BulletDto>> EditAsync(
+    public Task<LibraryResultDto<BulletDto>> EditAsync(
             Guid accountId,
             Guid bulletId,
             int version,
             IReadOnlyList<TextRunDto?>? runs,
             CancellationToken cancellationToken)
     {
-        IReadOnlyList<RuleViolation> violations = Check(runs: runs, text: out FormattedText? text);
-        if (text is null)
-        {
-            return Invalid(violations: violations);
-        }
-
-        return await ChangeAsync(
+        return _runner.EditAsync<Bullet, BulletValues, BulletDto>(
                 accountId: accountId,
+                id: bulletId,
+                version: version,
                 action: ChangeAction.BulletEdited,
-                change: library => library.EditBullet(id: bulletId, version: version, text: text),
+                values: Check(runs: runs),
+                answer: (_, bullet) => LibraryMapping.BulletOf(bullet: bullet),
                 cancellationToken: cancellationToken);
     }
 
@@ -93,45 +83,8 @@ internal sealed class BulletService : IBulletService
 
     private readonly LibraryChangeRunner _runner;
 
-    /// <summary>
-    /// Checks the text of a bullet. A request can name no list, and it can hold a run that is nothing. The domain
-    /// knows neither, so the first is read as an empty text here and the second is refused.
-    /// </summary>
-    private static IReadOnlyList<RuleViolation> Check(IReadOnlyList<TextRunDto?>? runs, out FormattedText? text)
+    private static Checked<BulletValues> Check(IReadOnlyList<TextRunDto?>? runs)
     {
-        IReadOnlyList<TextRunDto?> typed = runs ?? [];
-        TextRun[] known =
-        [
-            .. typed.OfType<TextRunDto>()
-                    .Select(selector: run => new TextRun(text: run.Text, isBold: run.IsBold, link: run.Link)),
-        ];
-        if (known.Length < typed.Count)
-        {
-            text = null;
-            return [new RuleViolation(field: LibraryField.Text, kind: RuleKind.Invalid, limit: null)];
-        }
-
-        Checked<FormattedText> bullet = BulletRules.Check(runs: known);
-        text = bullet.Values;
-        return bullet.Violations;
-    }
-
-    private static LibraryResultDto<BulletDto> Invalid(IReadOnlyList<RuleViolation> violations)
-    {
-        return LibraryChangeRunner.Invalid<BulletDto>(errors: LibraryFieldPaths.ErrorsOf(violations: violations));
-    }
-
-    private Task<LibraryResultDto<BulletDto>> ChangeAsync(
-            Guid accountId,
-            ChangeAction action,
-            Func<UserLibrary, LibraryChangeResult> change,
-            CancellationToken cancellationToken)
-    {
-        return _runner.ChangeItemAsync<Bullet, BulletDto>(
-                accountId: accountId,
-                action: action,
-                change: change,
-                answer: (_, bullet) => LibraryMapping.BulletOf(bullet: bullet),
-                cancellationToken: cancellationToken);
+        return BulletValues.Check(runs: TextRunMapping.RunsOf(runs: runs));
     }
 }

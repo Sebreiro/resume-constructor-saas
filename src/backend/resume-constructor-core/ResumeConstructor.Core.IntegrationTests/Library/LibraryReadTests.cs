@@ -88,7 +88,7 @@ public sealed class LibraryReadTests
                 factory: factory,
                 accountId: accountId,
                 action: ChangeAction.ContactAdded,
-                change: library => library.AddContact(seed: seed, values: values));
+                change: library => library.Add(seed: seed, values: values));
 
         LibraryAnswer answer = await LibraryCalls.GetLibraryAsync(client: client);
 

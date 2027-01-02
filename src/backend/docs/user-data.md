@@ -29,8 +29,10 @@ the folder `Library/`, unless a step says otherwise.
 
 1. **Domain.** Add a number to `LibraryItemKind`, four to `ChangeAction` (added, edited, deleted, reordered), the
    fields to `LibraryField` and a new length to `LibraryLimits`. Write the item, a class that derives from
-   `LibraryItem`, and the check of its values, such as `ContactValues`. Give `UserLibrary` the methods that add and edit
-   it. The deletion, the order and the room of a list work for every kind.
+   `LibraryItem`, and its checked values, such as `ContactValues`. The values derive from `RootValues` when the item
+   stands directly in the library, and from `ChildValues`, which names the kind of the parent, when it stands under
+   another one. `UserLibrary` gets no method: the add, the edit, the deletion, the order and the room of a list work for
+   every kind.
 2. **DAL.** Name the kind in `LibraryItemMapping`. Give each field a column in `LibraryKindMapping`, named after the
    kind and allowed to be empty, because the other kinds share the table. Add what
    [records a change](#recording-a-change), then scaffold the migration.

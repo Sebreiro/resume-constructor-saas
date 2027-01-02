@@ -18,44 +18,36 @@ internal sealed class RoleService : IRoleService
     }
 
     /// <inheritdoc />
-    public async Task<LibraryResultDto<RoleDto>> AddAsync(
+    public Task<LibraryResultDto<RoleDto>> AddAsync(
             Guid accountId,
             Guid jobId,
             RoleValuesDto values,
             CancellationToken cancellationToken)
     {
-        Checked<RoleValues> role = Check(values: values);
-        if (role.Values is not RoleValues roleValues)
-        {
-            return Invalid(role: role);
-        }
-
-        ItemSeed seed = _runner.NewSeed();
-        return await ChangeAsync(
+        return _runner.AddUnderAsync<Role, Job, RoleValues, RoleDto>(
                 accountId: accountId,
+                parentId: jobId,
                 action: ChangeAction.RoleAdded,
-                change: library => library.AddRole(jobId: jobId, seed: seed, values: roleValues),
+                values: Check(values: values),
+                answer: LibraryMapping.RoleOf,
                 cancellationToken: cancellationToken);
     }
 
     /// <inheritdoc />
-    public async Task<LibraryResultDto<RoleDto>> EditAsync(
+    public Task<LibraryResultDto<RoleDto>> EditAsync(
             Guid accountId,
             Guid roleId,
             int version,
             RoleValuesDto values,
             CancellationToken cancellationToken)
     {
-        Checked<RoleValues> role = Check(values: values);
-        if (role.Values is not RoleValues roleValues)
-        {
-            return Invalid(role: role);
-        }
-
-        return await ChangeAsync(
+        return _runner.EditAsync<Role, RoleValues, RoleDto>(
                 accountId: accountId,
+                id: roleId,
+                version: version,
                 action: ChangeAction.RoleEdited,
-                change: library => library.EditRole(id: roleId, version: version, values: roleValues),
+                values: Check(values: values),
+                answer: LibraryMapping.RoleOf,
                 cancellationToken: cancellationToken);
     }
 
@@ -98,25 +90,5 @@ internal sealed class RoleService : IRoleService
                 start: values.Start,
                 end: values.End,
                 location: values.Location);
-    }
-
-    private static LibraryResultDto<RoleDto> Invalid(Checked<RoleValues> role)
-    {
-        return LibraryChangeRunner.Invalid<RoleDto>(
-                errors: LibraryFieldPaths.ErrorsOf(violations: role.Violations));
-    }
-
-    private Task<LibraryResultDto<RoleDto>> ChangeAsync(
-            Guid accountId,
-            ChangeAction action,
-            Func<UserLibrary, LibraryChangeResult> change,
-            CancellationToken cancellationToken)
-    {
-        return _runner.ChangeItemAsync<Role, RoleDto>(
-                accountId: accountId,
-                action: action,
-                change: change,
-                answer: LibraryMapping.RoleOf,
-                cancellationToken: cancellationToken);
     }
 }
