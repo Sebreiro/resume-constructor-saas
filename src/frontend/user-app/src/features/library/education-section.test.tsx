@@ -1,8 +1,9 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { mockFilledLibrary, sentLibraryRequests } from "@/api";
+import { mockFilledLibrary, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
 import type { EducationResponseDto, LibraryMock, LibraryResponseDto } from "@/api";
 import { waitForArrival } from "@/shared/testing";
+import { changedSinceText } from "./item-form-cases";
 import {
   button,
   formField,
@@ -277,10 +278,9 @@ test("a stored start alone opens with the box ticked, and unticked it asks for t
 });
 
 /**
- * Opens the form of the diploma with the field for the address of its last word.
+ * Opens the field for the address of the last word of the diploma in its open form.
  */
 const openLinkOfHonours = async (): Promise<void> => {
-  await button("Edit Diploma in Clocks").click();
   await details.click();
   await userEvent.keyboard(`{End}{Shift>}${"{ArrowLeft}".repeat("honours".length)}{/Shift}`);
   await button("Link").click();
@@ -288,6 +288,7 @@ const openLinkOfHonours = async (): Promise<void> => {
 
 test("a typed address in the details is set by Save, and a wrong one stops it and has focus", async () => {
   await renderEducation([diploma]);
+  await button("Edit Diploma in Clocks").click();
   await openLinkOfHonours();
   await linkField.fill("javascript:alert(1)");
 
@@ -304,6 +305,25 @@ test("a typed address in the details is set by Save, and a wrong one stops it an
   const address = "https://example.test/honours";
   await expect.element(page.getByRole("link", { name: "honours" })).toHaveAttribute("href", address);
   expect(sentBodies()).toMatchObject([{ runs: [{ text: "Graduated with " }, { text: "honours", link: address }] }]);
+});
+
+test("an address typed in the details while the save runs is kept, and the next save has it", async () => {
+  await renderEducation([diploma], { editEducation: "loading" });
+  await button("Edit Diploma in Clocks").click();
+  await location.fill("Braga");
+  await save.click();
+  await expect.poll(sentBodies).toHaveLength(1);
+  await openLinkOfHonours();
+  await linkField.fill("https://example.test/list");
+
+  releaseHeldLibraryRequests();
+
+  await expect.element(form.getByRole("status")).toHaveTextContent(changedSinceText);
+  await expect.element(linkField).toHaveValue("https://example.test/list");
+  await save.click();
+  await expect.poll(sentBodies).toHaveLength(2);
+  const runs = [{ text: "Graduated with " }, { text: "honours", link: "https://example.test/list" }];
+  expect(sentBodies()[1]).toMatchObject({ version: 2, location: "Braga", runs });
 });
 
 test("an edit that changes nothing sends nothing and closes", async () => {
