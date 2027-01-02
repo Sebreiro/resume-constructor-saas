@@ -214,3 +214,16 @@ and a stored level without a name stops the answer instead of being shown as ano
 
 One decision, from WR-02: should a build refuse to call a database ready when a newer build has already changed it? Yes
 makes a wrong step back visible at once. No keeps harmless steps back possible and needs a line in the docs.
+
+## Fixes
+
+The owner's question is decided: a build that finds a migration it does not know answers that it is not ready.
+
+- **WR-01:** fixed in `5898b95`. `Down` deletes the items of the nine kinds first, children before parents. The change
+  log stays whole: no key of it points at an item, and the older model reads it.
+- **WR-02:** fixed in `ec2120f`. Such a database is not ready, and event 2006 names the migration. A start applies no
+  migration to it, also none of its own that is missing, and the host still comes up and answers `NotReady`.
+- **IN-01:** fixed in `140965d`, one test for a skill and one for an item of a custom section. The code was right.
+- **IN-02:** fixed in `7da1af2`, the three checks and every other one of the test project that could hide a missing
+  value. Two in `GroupedItemRuleTests` stay, because the line after each compares whether the value is missing.
+- **IN-03:** fixed in `767cfd8`.
