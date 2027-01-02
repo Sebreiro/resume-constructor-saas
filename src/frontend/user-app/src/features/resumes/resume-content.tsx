@@ -2,6 +2,7 @@ import { useTranslation } from "@/shared/i18n";
 import { contactLookOf, StoredLink, useContactName } from "@/shared/library-view";
 import type { ResolvedContact, ResolvedHead, ResolvedResume, ResolvedSection } from "@/shared/resume";
 import { ContentItem } from "./content-item";
+import { headPlace, placeOfSection } from "./first-difference";
 import styles from "./resume-content.module.css";
 import { contactsName, sectionNames } from "./section-names";
 
@@ -18,7 +19,7 @@ const ContactLine = ({ contact }: { readonly contact: ResolvedContact }) => {
   const { href } = contactLookOf(contact);
 
   return (
-    <li className={styles["contact"]}>
+    <li className={styles["contact"]} data-place={contact.id}>
       <span className={styles["kind"]} dir="auto">
         {nameOf(contact)}
       </span>{" "}
@@ -32,7 +33,7 @@ const ContentHead = ({ head: { name, location, contacts } }: { readonly head: Re
   const { t: libraryText } = useTranslation("library");
 
   return (
-    <div>
+    <div data-place={headPlace}>
       {name === undefined ? (
         <p className={styles["line"]}>{t("head.noName")}</p>
       ) : (
@@ -61,7 +62,7 @@ const ContentSection = ({ section }: { readonly section: ResolvedSection }) => {
   const title = section.kind === "Own" ? section.title : t(sectionNames[section.kind].headingKey);
 
   return (
-    <div className={styles["section"]}>
+    <div className={styles["section"]} data-place={placeOfSection(section)}>
       <h4 className={styles["sectionHeading"]} dir="auto">
         {title}
       </h4>
@@ -77,6 +78,8 @@ const ContentSection = ({ section }: { readonly section: ResolvedSection }) => {
  * the value. It is a text view and no picture of the file. What is not in the value leaves no heading and no gap. When
  * no contact and no section is shown, one sentence under the head says so.
  *
+ * The head, each section and each item carry the name {@link firstDifference} has for them in `data-place`.
+ *
  * @param props - What the resume shows.
  * @returns The head and the sections.
  */
@@ -90,7 +93,7 @@ export const ResumeContent = ({ resume: { head, sections } }: ResumeContentProps
         <p className={styles["nothing"]}>{t("content.nothing")}</p>
       ) : null}
       {sections.map((section) => (
-        <ContentSection key={section.kind === "Own" ? section.id : section.kind} section={section} />
+        <ContentSection key={placeOfSection(section)} section={section} />
       ))}
     </>
   );
