@@ -15,3 +15,7 @@ export { LoadBlock } from "./load-block";
 export type { LoadBlockProps, PageLoading } from "./load-block";
 export { usePageLoad } from "./use-page-load";
 export type { PageAnswer, PageAnswers, PageLoad, PageLoadOptions, PageRequest, PageRequests } from "./use-page-load";
+export { SectionLinks } from "./section-links";
+export type { PageRoute, PageSection, SectionLinksProps } from "./section-links";
+export { showSection, useSectionAddress } from "./use-section-address";
+export type { SectionAddressOptions } from "./use-section-address";

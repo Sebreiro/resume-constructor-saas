@@ -1,23 +1,44 @@
 import { useRouter } from "@tanstack/react-router";
 import type { RegisteredRouter, RouterHistory } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
-import { isFocusWith } from "@/shared/page-parts";
-import { librarySections, showSection } from "./library-sections";
-import type { LibrarySection } from "./library-sections";
+import { isFocusWith } from "./focus-place";
+import { useNewest } from "./use-newest";
 
 /**
- * The path of the library page, for an event of the browser that may be about another page.
+ * What a page gives {@link useSectionAddress}.
  */
-const libraryPath = "/library";
+export interface SectionAddressOptions {
+  /** The path of the page, for an event of the browser that may be about another page. */
+  readonly path: string;
+
+  /** The sections of the page. The list may be empty until they are known, and may change while the page is open. */
+  readonly sections: readonly { readonly id: string }[];
+}
 
 /**
- * The histories whose library page has shown a library since it was opened. The mark is kept here and not in the page,
- * because the page is drawn anew when another account signs in, and that is no new visit.
+ * Brings a section to the top of the window, with the room above it that its style asks for, and puts keyboard focus on
+ * the heading that names it. It moves the view at once, and as far as the page can scroll. Nothing that is open on the
+ * page changes.
+ *
+ * @param id - The id of the element of the section. A section that is not on the page moves nothing.
+ */
+export const showSection = (id: string): void => {
+  const section = document.getElementById(id);
+  const heading = document.getElementById(section?.getAttribute("aria-labelledby") ?? "");
+
+  heading?.focus({ preventScroll: true });
+  section?.scrollIntoView({ block: "start", behavior: "instant" });
+};
+
+/**
+ * The histories whose page has been shown since it was opened. The mark is kept here and not in the page, because the
+ * page is drawn anew when another account signs in, and that is no new visit. One page is open at a time, so the mark
+ * needs no name of it.
  */
 const openedPages = new WeakSet<RouterHistory>();
 
 /**
- * Notes that the library page has shown a library, until the router moves to another path.
+ * Notes that the open page has been shown, until the router moves to another path.
  */
 const noteOpened = (router: RegisteredRouter): void => {
   openedPages.add(router.history);
@@ -28,11 +49,6 @@ const noteOpened = (router: RegisteredRouter): void => {
     }
   });
 };
-
-/**
- * Finds the section an address names. The name can be any text, so it is only compared with the fixed ids.
- */
-const sectionNamed = (name: string): LibrarySection | undefined => librarySections.find(({ id }) => id === name);
 
 /**
  * Listens for focus that leaves an element while the address stands already at a place. The browsers take focus from an
@@ -91,10 +107,12 @@ interface StandingSection {
 
 /**
  * Reads where that section stands now. A user who is in a form is not meant: an open form keeps its place on its own.
+ *
+ * @param ids - The ids of the sections of the page.
  */
-const readStanding = (): StandingSection => {
+const readStanding = (ids: readonly string[]): StandingSection => {
   const focused = document.activeElement;
-  const sections = focused?.closest("form") ? [] : librarySections.map(({ id }) => document.getElementById(id));
+  const sections = focused?.closest("form") ? [] : ids.map((id) => document.getElementById(id));
   const section = sections.find((part) => part?.contains(focused) === true) ?? undefined;
   const top = section?.getBoundingClientRect().top ?? 0;
 
@@ -111,20 +129,21 @@ const readStanding = (): StandingSection => {
  * is a scroll too: Safari can move the page by that much between the two numbers {@link readStanding} reads. Otherwise
  * the page would be scrolled back from a button that focus was just given to.
  *
+ * @param idsNow - Gives the ids of the sections the page has now.
  * @param signal - Ends it.
  */
-const keepSectionInPlace = (signal: AbortSignal): void => {
-  let standing = readStanding();
+const keepSectionInPlace = (idsNow: () => readonly string[], signal: AbortSignal): void => {
+  let standing = readStanding(idsNow());
   const note = (): void => {
-    standing = readStanding();
+    standing = readStanding(idsNow());
   };
   const noteScroll = (): void => {
-    if (Math.abs(readStanding().depth - standing.depth) <= 1) {
+    if (Math.abs(readStanding(idsNow()).depth - standing.depth) <= 1) {
       note();
     }
   };
   const observer = new ResizeObserver(() => {
-    const { section, top } = readStanding();
+    const { section, top } = readStanding(idsNow());
     const moved = Math.round(top - standing.top);
     if (section !== undefined && section === standing.section && moved !== 0) {
       window.scrollBy({ top: moved, behavior: "instant" });
@@ -140,34 +159,40 @@ const keepSectionInPlace = (signal: AbortSignal): void => {
 };
 
 /**
- * Follows a section in the address of the library page where the router and the browser do not.
+ * Follows a section in the address of a page where the router and the browser do not.
  *
- * - The page is opened at the section when its library is shown for the first time in a visit, also after "Try again".
- *   The router looks for the section when it draws the page, and then the library is still on its way. It happens once,
+ * - The page is opened at the section when it is shown for the first time in a visit, also after "Try again". The
+ *   router looks for the section when it draws the page, and then the sections are still on their way. It happens once,
  *   so no later read and no other account moves the view or the focus again. A user who put focus into something else
  *   meanwhile, such as the header, is left alone.
- * - A section that is typed into the address while the library is shown counts as a press on its link. The browser
+ * - A section that is typed into the address while the page is shown counts as a press on its link. The browser
  *   reports it as it reports "Back", but gives the new entry of the history no state, and every entry of the router has
  *   one.
  * - "Back" and "Forward" between places of the page move the view, which the router does, and no focus.
  * - A user who went to a section stays there when an answer changes the page above it: {@link keepSectionInPlace}.
  *
- * @returns The function to call when a library is shown. It answers whether the page was opened at a section, so no
- * other place takes focus.
+ * The name in the address can be any text, so it is only compared with the ids of the sections.
+ *
+ * @param options - The path of the page and its sections.
+ * @returns The function to call when the page is shown, the same one at each drawing. It answers whether the page was
+ * opened at a section, so no other place takes focus.
  */
-export const useSectionAddress = (): (() => boolean) => {
+export const useSectionAddress = ({ path, sections }: SectionAddressOptions): (() => boolean) => {
   const router = useRouter();
+  const idsNow = useNewest(() => sections.map(({ id }) => id));
+  const idNamed = useNewest((name: string) => sections.find(({ id }) => id === name)?.id);
+  const isHere = useNewest((pathname: string) => pathname === path);
 
   useEffect(() => {
     const listening = new AbortController();
     const letBrowserScroll = keepPlaceOfAddress();
     const giveFocusBack = listenForLostFocus(listening.signal);
-    keepSectionInPlace(listening.signal);
+    keepSectionInPlace(idsNow, listening.signal);
     const onPlaceChange = ({ newURL }: HashChangeEvent): void => {
       const { pathname, hash } = window.location;
-      const section = sectionNamed(hash.slice(1));
-      if (window.history.state === null && pathname === libraryPath && section !== undefined) {
-        showSection(section);
+      const id = idNamed(hash.slice(1));
+      if (window.history.state === null && isHere(pathname) && id !== undefined) {
+        showSection(id);
       } else {
         giveFocusBack(newURL);
       }
@@ -178,17 +203,17 @@ export const useSectionAddress = (): (() => boolean) => {
       listening.abort();
       letBrowserScroll();
     };
-  }, []);
+  }, [idsNow, idNamed, isHere]);
 
   return useCallback(() => {
     if (openedPages.has(router.history)) {
       return false;
     }
     noteOpened(router);
-    const section = sectionNamed(router.state.location.hash);
-    if (section !== undefined && isFocusWith(document.querySelector("h1"))) {
-      showSection(section);
+    const id = idNamed(router.state.location.hash);
+    if (id !== undefined && isFocusWith(document.querySelector("h1"))) {
+      showSection(id);
     }
-    return section !== undefined;
-  }, [router]);
+    return id !== undefined;
+  }, [router, idNamed]);
 };

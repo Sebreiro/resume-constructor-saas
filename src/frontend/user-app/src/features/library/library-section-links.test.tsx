@@ -204,8 +204,8 @@ interface RunningChange {
   /** Starts the change, and sees that it runs. */
   readonly start: () => Promise<void>;
 
-  /** What the page announces after a good end. */
-  readonly done: string;
+  /** What the page announces after a good end, whole. */
+  readonly done: RegExp;
 
   /** Sees what the page shows after a failure. */
   readonly expectKept: () => Promise<void>;
@@ -225,7 +225,7 @@ const runningChanges: readonly [RunningChange, ...RunningChange[]] = [
       await userEvent.keyboard("{Enter}");
       await expect.element(page.getByRole("form")).toHaveAttribute("aria-busy", "true");
     },
-    done: "Saved.",
+    done: /^Saved\.$/u,
     expectKept: async () => {
       await expect.element(email).toHaveValue("grace@example.test");
       await expect.element(page.getByRole("form").getByRole("alert")).toBeInTheDocument();
@@ -239,7 +239,7 @@ const runningChanges: readonly [RunningChange, ...RunningChange[]] = [
       await button("Delete the contact").click();
       await expect.element(question).toHaveAttribute("aria-busy", "true");
     },
-    done: "Deleted.",
+    done: /^Deleted\.$/u,
     expectKept: () => expect.element(question.getByRole("alert")).toBeInTheDocument(),
   },
   {
@@ -249,7 +249,7 @@ const runningChanges: readonly [RunningChange, ...RunningChange[]] = [
       await button("Move down E-mail ada@example.test").click();
       await expect.element(button("Move down E-mail ada@example.test")).toHaveAttribute("aria-disabled", "true");
     },
-    done: "E-mail: now 2 of 2.",
+    done: /^(?:E-mail|\u2068E-mail\u2069): now 2 of 2\.$/u,
     expectKept: () =>
       expect.element(page.getByRole("region", { name: "Contacts" }).getByRole("alert")).toBeInTheDocument(),
   },
@@ -298,7 +298,7 @@ test.for(runningChanges)("$name that ends well leaves the user at the section of
 
   releaseHeldLibraryRequests();
 
-  await expect.poll(announced).toBe(change.done);
+  await expect.poll(announced).toMatch(change.done);
   await expect.element(page.getByRole("form")).not.toBeInTheDocument();
   await expect.element(question).not.toBeInTheDocument();
   await expectStayed();

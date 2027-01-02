@@ -5,7 +5,14 @@ import { libraryQueryOptions } from "@/api";
 import type { LibraryResponseDto } from "@/api";
 import { loadFormattedTextEditor } from "@/shared/formatted-text";
 import { useTranslation } from "@/shared/i18n";
-import { AnnouncementRegion, LoadBlock, useAnnouncement, usePageLoad } from "@/shared/page-parts";
+import {
+  AnnouncementRegion,
+  LoadBlock,
+  SectionLinks,
+  useAnnouncement,
+  usePageLoad,
+  useSectionAddress,
+} from "@/shared/page-parts";
 import type { Announcement } from "@/shared/page-parts";
 import { PageTitle } from "@/shared/ui";
 import { CertificationsSection } from "./certifications-section";
@@ -21,13 +28,16 @@ import { ProfilePart } from "./profile-part";
 import { ProjectsSection } from "./projects-section";
 import { OpenForm } from "./open-form";
 import type { PagePartProps } from "./library-page";
-import { SectionLinks } from "./section-links";
 import { SkillsSection } from "./skills-section";
 import { SummariesSection } from "./summaries-section";
 import { useLeavingGuard } from "./use-leaving-guard";
 import { useLibraryPage } from "./use-library-page";
-import { useSectionAddress } from "./use-section-address";
 import { WorkPart } from "./work-part";
+
+/**
+ * The page itself, for the links to its sections and for their addresses.
+ */
+const libraryRoute = { to: "/library" } as const;
 
 /**
  * The props of {@link LibraryParts}.
@@ -102,7 +112,11 @@ const LibraryParts = ({ library, announce, onSavedNotRead }: LibraryPartsProps) 
 
   return (
     <>
-      <SectionLinks />
+      <SectionLinks
+        sections={librarySections.map(({ id, headingKey }) => ({ id, heading: t(headingKey) }))}
+        label={t("sections.label")}
+        route={libraryRoute}
+      />
       {librarySections.map(({ id, kind, headingKey, emptyKey, hasItems }) => {
         const Content = sectionContents[id];
         return (
@@ -165,7 +179,7 @@ export const isAnyButton = (target: Element): boolean => target.closest("button"
  */
 export const LibraryScreen = () => {
   const { t } = useTranslation("library");
-  const openAtSection = useSectionAddress();
+  const openAtSection = useSectionAddress({ path: libraryRoute.to, sections: librarySections });
   const { answers, load, onSavedNotRead } = usePageLoad({
     requests: [libraryQueryOptions(), editorQueryOptions],
     accountIdOf: libraryIdOf,
