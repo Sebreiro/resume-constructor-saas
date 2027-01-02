@@ -1,8 +1,8 @@
 /**
  * The bounds of a library, as the server has them. They are copies of the constants of `LibraryLimits` in `Library/`,
- * of `FormattedText` and `LinkAddress` in `Text/`, and of `PartialDate` in `Dates/` of the backend project
- * `ResumeConstructor.Core.Domain`; the two sides change together. A length is counted in UTF-16 characters, on the
- * value as the server stores it. The server checks every bound again.
+ * and of `FormattedText` and `LinkAddress` in `Text/` of the backend project `ResumeConstructor.Core.Domain`; the
+ * two sides change together. A length is counted in UTF-16 characters, on the value as the server stores it. The server
+ * checks every bound again.
  */
 export const libraryLimits = {
   /** The greatest length of a name, a company, a title, a location and a label. */
@@ -31,10 +31,4 @@ export const libraryLimits = {
 
   /** The greatest number of items in one library. */
   itemsInLibrary: 2000,
-
-  /** The earliest year of a date. */
-  firstYear: 1900,
-
-  /** The latest year of a date. */
-  lastYear: 2100,
 } as const;

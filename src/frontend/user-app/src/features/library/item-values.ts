@@ -4,8 +4,8 @@ import type { TextRunRequestDto, TextRunResponseDto } from "@/api";
 import { toCanonicalRuns, withScheme } from "@/shared/formatted-text";
 import type { TextRun } from "@/shared/formatted-text";
 import type { ErrorLines } from "@/shared/forms";
+import { joinPartialDate } from "@/shared/library-view";
 import { toRunRequests, toTextRuns } from "./library-runs";
-import { joinPartialDate } from "./partial-date";
 
 /**
  * The props of a group of fields of a library form. The group holds no state and runs no check, so the same group can

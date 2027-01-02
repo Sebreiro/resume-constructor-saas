@@ -1,5 +1,6 @@
 import { checkEmail } from "@/shared/forms";
 import type { FieldError, FieldErrorsOf } from "@/shared/forms";
+import { isBefore } from "@/shared/library-view";
 import {
   checkOptionalLine,
   checkRequiredDate,
@@ -27,7 +28,6 @@ import type {
   RoleFormValues,
 } from "./item-values";
 import { libraryLimits } from "./library-limits";
-import { isBefore } from "./partial-date";
 
 /**
  * Checks what the fields of a role hold by the server's rules. Both dates need a year, and the end is not asked for

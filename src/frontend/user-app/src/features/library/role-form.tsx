@@ -2,7 +2,7 @@ import { useRef } from "react";
 import type { RefObject } from "react";
 import { useAddRole, useEditRole } from "@/api";
 import type { RoleResponseDto } from "@/api";
-import { useDateTexts } from "./date-texts";
+import { useDateTexts } from "@/shared/library-view";
 import { useFieldErrorText } from "./field-texts";
 import type { ItemKind } from "./item-kind";
 import { areSameRoleValues, roleFields, roleFormValues, toRoleRequest } from "./item-values";

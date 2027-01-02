@@ -1,4 +1,13 @@
-import { libraryLimits } from "./library-limits";
+/**
+ * The earliest year of a date. It is a copy of the constant of `PartialDate` in `Dates/` of the backend project
+ * `ResumeConstructor.Core.Domain`, as {@link lastYear} is; the two sides change together.
+ */
+export const firstYear = 1900;
+
+/**
+ * The latest year of a date.
+ */
+export const lastYear = 2100;
 
 /**
  * The months of a year in order, by the last part of their keys in the `library` texts.
@@ -51,7 +60,7 @@ export const joinPartialDate = (year: string, month: string): string => (month =
 export const readPartialDate = (written: string): PartialDate | undefined => {
   const [, yearDigits, monthDigits] = writtenForm.exec(written) ?? [];
   const year = Number(yearDigits);
-  return year >= libraryLimits.firstYear && year <= libraryLimits.lastYear
+  return year >= firstYear && year <= lastYear
     ? { year, month: monthDigits === undefined ? undefined : Number(monthDigits) }
     : undefined;
 };

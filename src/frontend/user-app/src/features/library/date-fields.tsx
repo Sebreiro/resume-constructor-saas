@@ -2,11 +2,11 @@ import { useId } from "react";
 import type { ReactNode, RefObject } from "react";
 import type { ErrorLineProps } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
+import { monthNames } from "@/shared/library-view";
 import { CheckboxField, FieldErrorLine, NarrowTextField, SelectField } from "@/shared/ui";
 import { writtenDateOf } from "./field-rules";
 import type { FieldGroupProps } from "./item-values";
 import styles from "./library-fields.module.css";
-import { monthNames } from "./partial-date";
 
 /**
  * What the two fields of one date hold, as the user typed it.

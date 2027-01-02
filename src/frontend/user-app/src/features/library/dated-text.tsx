@@ -3,6 +3,7 @@ import type { ReactNode, RefObject } from "react";
 import type { TextRunRequestDto, TextRunResponseDto } from "@/api";
 import { FormattedText } from "@/shared/formatted-text";
 import type { FieldErrorsOf } from "@/shared/forms";
+import { useDateTexts } from "@/shared/library-view";
 import {
   DateRange,
   dateRangeFields,
@@ -12,7 +13,6 @@ import {
   unsentDatesOf,
 } from "./date-fields";
 import type { DateRangeField, DateRangeProps, DateRangeValues, StoredDates } from "./date-fields";
-import { useDateTexts } from "./date-texts";
 import { checkDateRange, checkOptionalText } from "./field-rules";
 import type { FieldGroupProps } from "./item-values";
 import styles from "./library-fields.module.css";
