@@ -1,7 +1,17 @@
 import type { LibraryResponseDto } from "@/api";
+import type { OpenPart, OpenPartState } from "@/shared/page-parts";
 import type { ItemPlace, LibraryFocus, LibraryPlace } from "./use-library-focus";
 import type { ListMoves } from "./use-list-moves";
-import type { OpenPart, OpenPartState } from "./use-open-part";
+
+/**
+ * What is open on the library page: a form or the question before a delete, by the place of the button that opened it.
+ */
+export type LibraryOpenPart = OpenPart<LibraryPlace>;
+
+/**
+ * The one open form or question of the library page, and what opens, holds and closes it.
+ */
+export type LibraryOpenPartState = OpenPartState<LibraryPlace>;
 
 /**
  * What every part of the library page works with: the library, the one open thing, the focus and the announcements. It
@@ -16,7 +26,7 @@ export interface LibraryPage {
   readonly isPartGone: boolean;
 
   /** The one form or question that is open. */
-  readonly openPart: OpenPartState;
+  readonly openPart: LibraryOpenPartState;
 
   /** The place on the page where the open form stands; nothing while no form is open. */
   readonly formAt: LibraryPlace | undefined;
@@ -60,5 +70,5 @@ export interface PagePartProps {
  */
 export interface OpenItemProps extends PagePartProps {
   /** The form or the question, by the name of the button that opened it. */
-  readonly part: OpenPart;
+  readonly part: LibraryOpenPart;
 }

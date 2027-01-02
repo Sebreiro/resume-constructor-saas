@@ -4,9 +4,9 @@ import { ApiHttpError, libraryQueryOptions, readStoredLibrary, toRequestDisplayS
 import type { LibraryResponseDto } from "@/api";
 import { useIsOnPage } from "@/shared/forms";
 import { keepInPlace } from "@/shared/page-parts";
+import type { LibraryOpenPartState } from "./library-page";
 import { headingNear, headingsAround, isIn } from "./library-rows";
 import type { ItemPlace, LibraryFocus, LibraryPlace } from "./use-library-focus";
-import type { OpenPartState } from "./use-open-part";
 
 /**
  * A list whose items can be moved, and the call that stores their order.
@@ -89,7 +89,7 @@ export interface ListMovesOptions {
   readonly isPartGone: boolean;
 
   /** What is open. */
-  readonly openPart: OpenPartState;
+  readonly openPart: LibraryOpenPartState;
 
   /** The places that take focus. */
   readonly focus: LibraryFocus;

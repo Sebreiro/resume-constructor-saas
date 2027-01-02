@@ -14,9 +14,8 @@ import { checkProfile } from "./library-field-checks";
 import { profileTexts } from "./library-texts";
 import { ProfileFields } from "./profile-fields";
 import { useItemSave } from "./use-item-save";
-import type { LibraryPage, OpenItemProps } from "./library-page";
+import type { LibraryOpenPart, LibraryPage, OpenItemProps } from "./library-page";
 import { pageAt } from "./page-at-rest";
-import type { OpenPart } from "./use-open-part";
 import { WaitingPart } from "./waiting-part";
 
 /**
@@ -40,9 +39,9 @@ interface ProfileValuesProps {
  */
 type ProfileTextProps = ProfilePartProps & ProfileValuesProps;
 
-const addProfile: OpenPart = { spot: "add", kind: "profile" };
+const addProfile: LibraryOpenPart = { spot: "add", kind: "profile" };
 
-const editProfile: OpenPart = { spot: "edit", kind: "profile" };
+const editProfile: LibraryOpenPart = { spot: "edit", kind: "profile" };
 
 const isSameProfile = (values: ProfileFormValues, profile: ProfileResponseDto | undefined): boolean => {
   const { fullName, location } = profileFormValues(profile);

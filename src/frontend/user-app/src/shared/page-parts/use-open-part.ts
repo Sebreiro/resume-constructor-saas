@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
 import type { RefObject } from "react";
-import type { LibraryPlace } from "./use-library-focus";
 
 /**
- * What is open on the library page: the form of a new item, the form of a stored one, or the question before a delete.
- * It has the name of the button that opened it, so focus finds its way back.
+ * What is open on a page: the form of a new item, the form of a stored one, or the question before a delete. It has the
+ * name of the button that opened it, so focus finds its way back.
+ *
+ * @typeParam Place - How the page names a place of it, as an object.
  */
-export type OpenPart = LibraryPlace & { readonly spot: "add" | "edit" | "delete" };
+export type OpenPart<Place extends object> = Place & { readonly spot: "add" | "edit" | "delete" };
 
 /**
  * What the open form or question tells the page, so a press elsewhere can be answered. A question is never changed.
@@ -27,13 +28,15 @@ export interface OpenForm {
 
 /**
  * What {@link useOpenPart} gives the page.
+ *
+ * @typeParam Place - How the page names a place of it.
  */
-export interface OpenPartState {
+export interface OpenPartState<Place extends object> {
   /** What is open; nothing when no form and no question is. */
-  readonly part: OpenPart | undefined;
+  readonly part: OpenPart<Place> | undefined;
 
   /** What was open at first: the form of a new item keeps it when it becomes the form of the item that was made. */
-  readonly opened: OpenPart | undefined;
+  readonly opened: OpenPart<Place> | undefined;
 
   /** A number that is another one each time something opens, so no form gets what the last one held. */
   readonly openings: number;
@@ -48,10 +51,10 @@ export interface OpenPartState {
   readonly setIsWaiting: (isWaiting: boolean) => void;
 
   /** Opens a form or a question. A button of the page calls it through `press`. */
-  readonly open: (part: OpenPart) => void;
+  readonly open: (part: OpenPart<Place>) => void;
 
   /** Says that the open form is the one of another item from now on. It stays the same form with what it holds. */
-  readonly become: (part: OpenPart) => void;
+  readonly become: (part: OpenPart<Place>) => void;
 
   /** Closes what is open. */
   readonly close: () => void;
@@ -78,16 +81,17 @@ export interface OpenPartState {
 /**
  * What is open and how it came.
  */
-type Opening = Pick<OpenPartState, "part" | "opened" | "openings">;
+type Opening<Place extends object> = Pick<OpenPartState<Place>, "part" | "opened" | "openings">;
 
 /**
- * Keeps the one thing that is open on the library page. The function that answers a press elsewhere is here only, and
+ * Keeps the one thing that is open on a page. The function that answers a press elsewhere is here only, and
  * every button of the page goes through it, so no press can cost a typed text.
  *
+ * @typeParam Place - How the page names a place of it.
  * @returns What is open, whether the page waits, and the functions that change both.
  */
-export const useOpenPart = (): OpenPartState => {
-  const [opening, setOpening] = useState<Opening>({ part: undefined, opened: undefined, openings: 0 });
+export const useOpenPart = <Place extends object>(): OpenPartState<Place> => {
+  const [opening, setOpening] = useState<Opening<Place>>({ part: undefined, opened: undefined, openings: 0 });
   const [isWaiting, setIsWaiting] = useState(false);
   const [formHost] = useState(() => document.createElement("div"));
   const formRef = useRef<OpenForm>(null);
@@ -103,11 +107,11 @@ export const useOpenPart = (): OpenPartState => {
     return true;
   };
 
-  const open = (part: OpenPart): void => {
+  const open = (part: OpenPart<Place>): void => {
     setOpening(({ openings }) => ({ part, opened: part, openings: openings + 1 }));
   };
 
-  const become = (part: OpenPart): void => {
+  const become = (part: OpenPart<Place>): void => {
     setOpening((last) => ({ ...last, part }));
   };
 

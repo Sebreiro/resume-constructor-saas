@@ -1,8 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { ApiHttpError, markSessionStale, readStoredLibrary, sessionQueryOptions } from "@/api";
 import type { LibraryChange } from "@/api";
+import type { LibraryOpenPart } from "./library-page";
 import type { ItemSaveOptions, TypedValues } from "./use-item-save";
-import type { OpenPart } from "./use-open-part";
 
 /**
  * How a save ended that got an answer about its item:
@@ -25,7 +25,7 @@ export type SaveEnding<Item> =
  * Names the text that says what is gone for a form. The profile, a new contact and a new job belong to nothing that can
  * be deleted, so there is none for them.
  */
-export const goneKeyOf = ({ spot, kind, id }: OpenPart): "gone.parent" | "gone.item" | undefined => {
+export const goneKeyOf = ({ spot, kind, id }: LibraryOpenPart): "gone.parent" | "gone.item" | undefined => {
   if (spot === "add") {
     return id === undefined ? undefined : "gone.parent";
   }

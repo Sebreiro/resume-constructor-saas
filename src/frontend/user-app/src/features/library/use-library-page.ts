@@ -2,13 +2,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { libraryQueryOptions } from "@/api";
 import type { LibraryResponseDto } from "@/api";
+import { useOpenPart } from "@/shared/page-parts";
 import { useKnownParts } from "./known-parts";
 import type { LibraryPage } from "./library-page";
 import { isIn, itemsAround } from "./library-rows";
 import { usePageAtRest } from "./page-at-rest";
 import { useLibraryFocus } from "./use-library-focus";
+import type { LibraryPlace } from "./use-library-focus";
 import { useListMoves } from "./use-list-moves";
-import { useOpenPart } from "./use-open-part";
 
 /**
  * Builds what every part of the library page works with, from the library that was read. What is open on the page is
@@ -39,7 +40,7 @@ export const useLibraryPage = (
   const read = queryClient.getQueryData(libraryQueryOptions().queryKey);
   const answer = read?.libraryId === drawn.libraryId ? read : drawn;
   const library = useKnownParts(answer);
-  const openPart = useOpenPart();
+  const openPart = useOpenPart<LibraryPlace>();
   const focus = useLibraryFocus();
   const [last, setLast] = useState(library);
   const { part } = openPart;

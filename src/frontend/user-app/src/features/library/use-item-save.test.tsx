@@ -34,10 +34,9 @@ import type { ItemFormKind } from "./item-form-cases";
 import { LibraryLoad } from "./library-load";
 import { renderWithLibrary } from "./library-test-page";
 import { useItemSave } from "./use-item-save";
-import type { LibraryPage } from "./library-page";
+import type { LibraryOpenPart, LibraryPage } from "./library-page";
 import type { LibraryPlace } from "./use-library-focus";
 import { useLibraryPage } from "./use-library-page";
-import type { OpenPart } from "./use-open-part";
 
 const itemGone =
   "This is no longer in your library, so your text cannot be saved. Copy what you still need, then press Cancel.";
@@ -115,16 +114,16 @@ const testItemOf = (item: ContactResponseDto | RoleResponseDto): TestItemValues 
   value: "title" in item ? item.title : item.value,
 });
 
-const editPart: OpenPart = { spot: "edit", kind: "contact", id: contactId };
+const editPart: LibraryOpenPart = { spot: "edit", kind: "contact", id: contactId };
 
 /**
  * The edit of a contact that no library of the test holds.
  */
-const missingPart: OpenPart = { ...editPart, id: "01980000-0000-7000-8000-000000000019" };
+const missingPart: LibraryOpenPart = { ...editPart, id: "01980000-0000-7000-8000-000000000019" };
 
-const addPart: OpenPart = { spot: "add", kind: "contact" };
+const addPart: LibraryOpenPart = { spot: "add", kind: "contact" };
 
-const addRolePart: OpenPart = { spot: "add", kind: "role", id: jobId };
+const addRolePart: LibraryOpenPart = { spot: "add", kind: "role", id: jobId };
 
 /**
  * Stands for a field that holds something apart from the values, as the field of a formatted text holds the address of
@@ -139,7 +138,7 @@ const failSave = vi.fn<() => Error | undefined>();
 
 interface TestFormProps {
   readonly page: LibraryPage;
-  readonly part: OpenPart;
+  readonly part: LibraryOpenPart;
 }
 
 /**

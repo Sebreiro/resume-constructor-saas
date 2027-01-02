@@ -8,9 +8,8 @@ import { pressByKey, renderScreen, waitForArrival } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
 import { ItemForm, PageButton } from "./item-form";
 import { useItemSave } from "./use-item-save";
-import type { LibraryPage } from "./library-page";
+import type { LibraryOpenPart, LibraryPage } from "./library-page";
 import { useLibraryPage } from "./use-library-page";
-import type { OpenPart } from "./use-open-part";
 
 /**
  * What the form of the test page sends and gets back.
@@ -19,7 +18,7 @@ type Save = (text: string) => Promise<LibraryChange<{ readonly version: number }
 
 interface TestFormProps {
   readonly page: LibraryPage;
-  readonly part: OpenPart;
+  readonly part: LibraryOpenPart;
   readonly save: Save;
 }
 
