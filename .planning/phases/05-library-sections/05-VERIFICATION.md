@@ -1034,6 +1034,18 @@ summary without a label is named outside its list, because "Summary 2" comes fro
 there: every item of every kind has an id that never changes and `createdAt`, the profile has neither, a deleted item
 leaves the answer while its row stays, and groups and sections may be empty.
 
+### After the verification
+
+The repairs below were made after this report. The full checks of the phase ran on the tree that holds them.
+
+| Finding | What was done |
+|---------|---------------|
+| 1 and 2, for Phase 6 | The plans of Phase 6 hold both already: the ticks go out in parts with a fixed greatest number of ids, and the views of the items move into `src/shared/library-view` before a screen uses them |
+| 3, moves of a whole group and own section | `library-groups.spec.ts` moves a whole group and a whole own section and renames a section, each read again after a reload. Both passed at once |
+| 4, checks of a person and accepted risks | Row 188 of `QUESTIONS.md` |
+| 5, a wrong number | Corrected to 28 in `05-SECURITY.md` |
+| The findings of the review of the screens | Five repaired, the others stay by decision: `05-UI-REVIEW.md`, "Fixes" |
+
 ---
 
 _Verified: 2027-01-02T09:35:00Z_

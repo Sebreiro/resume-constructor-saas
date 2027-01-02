@@ -135,6 +135,7 @@ apart by the cards and the hairlines, not by a fourth size.
 | Label | 13px | 400 | 1.55 | `--muted` | Field labels, hint lines, the labels of the profile values, the kind of a contact, the location of a role. In `--text`: the label of a compact outlined button. An error line: `--red` | P2, default |
 
 - Sizes: 13, 15, 32. Weights: 400, 700. Underline keeps its one meaning, a link.
+- Changed in Phase 5: the heading of a section (`h2`) has 20 px / 700. See "Typography" in `05-UI-SPEC.md`.
 - No text is cut with an ellipsis or clipped, whatever its length. See "Long texts and narrow windows".
 - A button label stays on one line (code: `Button` sets it).
 
@@ -233,7 +234,7 @@ Work experience                                                          h2
 |------|----------|--------|
 | Order of the page | Title, sentence, Profile, Contacts (inside the profile part), Work experience. Fixed; no tabs and nothing folded away | CONTEXT, default |
 | Card | One for the profile, one for all contacts, one per job. A role and a bullet have no card of their own | default |
-| Text and actions | From a window width of 960 px: two columns, the text (at most 560 px, less when the card is narrower) and an action column of 320 px at the right edge of the card, at least 24 px from the text, its top at the first line of the text. So the action columns of contacts, roles and bullets stand under one another (made clear after the review of the screens). Below 960 px the action row is 8 px under the text. The order in the document is the same: text, then actions | default |
+| Text and actions | From a window width of 960 px: two columns, the text (at most 560 px, less when the card is narrower) and an action column of 320 px at the right edge of the card, at least 24 px from the text, its top at the first line of the text (since Phase 5: the first line of the text and the labels of the buttons stand on one line). So the action columns of contacts, roles and bullets stand under one another (made clear after the review of the screens). Below 960 px the action row is 8 px under the text. The order in the document is the same: text, then actions | default |
 | Action row | In this order: "Edit", "Move up", "Move down", "Delete". Always visible, never only under the pointer, because a touch screen has none. Compact outlined buttons, 8 px apart, the row wraps | CONTEXT, default |
 | Move buttons | Not shown while the list has one item. In a longer list every item has both; "Move up" of the first and "Move down" of the last are unavailable (`aria-disabled="true"`, the unavailable look) and stay in the tab order, so focus is never lost when an item reaches an end | CONTEXT, default |
 | "Delete" of a role | Not shown while the job has one role, because a job always has one (CONTEXT). The job has its own "Delete". The profile has no "Delete" | CONTEXT, default |
