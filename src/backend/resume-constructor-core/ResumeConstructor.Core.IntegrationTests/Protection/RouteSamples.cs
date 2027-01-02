@@ -84,6 +84,30 @@ internal static class RouteSamples
     /// <summary>The name of the id of the second spoken language.</summary>
     internal const string SecondSpokenLanguageId = "secondSpokenLanguageId";
 
+    /// <summary>The name of the id of the first skill group, which has two skills.</summary>
+    internal const string SkillGroupId = "skillGroupId";
+
+    /// <summary>The name of the id of the second skill group, which has none.</summary>
+    internal const string SecondSkillGroupId = "secondSkillGroupId";
+
+    /// <summary>The name of the id of the first skill of the first skill group.</summary>
+    internal const string SkillId = "skillId";
+
+    /// <summary>The name of the id of the second skill of the first skill group.</summary>
+    internal const string SecondSkillId = "secondSkillId";
+
+    /// <summary>The name of the id of the first custom section, which has two items.</summary>
+    internal const string CustomSectionId = "customSectionId";
+
+    /// <summary>The name of the id of the second custom section, which has none.</summary>
+    internal const string SecondCustomSectionId = "secondCustomSectionId";
+
+    /// <summary>The name of the id of the first item of the first custom section.</summary>
+    internal const string CustomItemId = "customItemId";
+
+    /// <summary>The name of the id of the second item of the first custom section.</summary>
+    internal const string SecondCustomItemId = "secondCustomItemId";
+
     /// <summary>Gets the rows.</summary>
     internal static IReadOnlyList<RouteSample> All
     {
@@ -124,6 +148,14 @@ internal static class RouteSamples
             [SecondCertificationId] = filled.CertificationIds[1],
             [SpokenLanguageId] = filled.SpokenLanguageIds[0],
             [SecondSpokenLanguageId] = filled.SpokenLanguageIds[1],
+            [SkillGroupId] = filled.SkillGroupIds[0],
+            [SecondSkillGroupId] = filled.SkillGroupIds[1],
+            [SkillId] = filled.SkillIds[0],
+            [SecondSkillId] = filled.SkillIds[1],
+            [CustomSectionId] = filled.CustomSectionIds[0],
+            [SecondCustomSectionId] = filled.CustomSectionIds[1],
+            [CustomItemId] = filled.CustomItemIds[0],
+            [SecondCustomItemId] = filled.CustomItemIds[1],
         };
     }
 
@@ -350,6 +382,68 @@ internal static class RouteSamples
                 editBody: _ => LibraryBodies.Edit(
                         version: 1,
                         values: LibraryBodies.Certification(name: "Crane licence", issued: "2023"))),
+        .. RowsOfAList(
+                parentId: null,
+                firstId: SkillGroupId,
+                secondId: SecondSkillGroupId,
+                listPattern: ApiRoutes.LibrarySkillGroups,
+                itemPattern: ApiRoutes.LibrarySkillGroup,
+                orderPattern: ApiRoutes.LibrarySkillGroupsOrder,
+                added: ChangeAction.SkillGroupAdded,
+                edited: ChangeAction.SkillGroupEdited,
+                deleted: ChangeAction.SkillGroupDeleted,
+                reordered: ChangeAction.SkillGroupsReordered,
+                addBody: ids => LibraryBodies.Add(
+                        libraryId: ids[LibraryId],
+                        values: LibraryBodies.SkillGroup(name: "Power tools")),
+                editBody: _ => LibraryBodies.Edit(
+                        version: 1,
+                        values: LibraryBodies.SkillGroup(name: "Garden tools"))),
+        .. RowsOfAList(
+                parentId: SkillGroupId,
+                firstId: SkillId,
+                secondId: SecondSkillId,
+                listPattern: ApiRoutes.LibrarySkillGroupSkills,
+                itemPattern: ApiRoutes.LibrarySkill,
+                orderPattern: ApiRoutes.LibrarySkillGroupSkillsOrder,
+                added: ChangeAction.SkillAdded,
+                edited: ChangeAction.SkillEdited,
+                deleted: ChangeAction.SkillDeleted,
+                reordered: ChangeAction.SkillsReordered,
+                addBody: _ => LibraryBodies.Skill(name: "Spoke shave"),
+                editBody: _ => LibraryBodies.Edit(version: 1, values: LibraryBodies.Skill(name: "Draw knife"))),
+        .. RowsOfAList(
+                parentId: null,
+                firstId: CustomSectionId,
+                secondId: SecondCustomSectionId,
+                listPattern: ApiRoutes.LibraryCustomSections,
+                itemPattern: ApiRoutes.LibraryCustomSection,
+                orderPattern: ApiRoutes.LibraryCustomSectionsOrder,
+                added: ChangeAction.CustomSectionAdded,
+                edited: ChangeAction.CustomSectionEdited,
+                deleted: ChangeAction.CustomSectionDeleted,
+                reordered: ChangeAction.CustomSectionsReordered,
+                addBody: ids => LibraryBodies.Add(
+                        libraryId: ids[LibraryId],
+                        values: LibraryBodies.CustomSection(title: "Talks")),
+                editBody: _ => LibraryBodies.Edit(
+                        version: 1,
+                        values: LibraryBodies.CustomSection(title: "Lectures"))),
+        .. RowsOfAList(
+                parentId: CustomSectionId,
+                firstId: CustomItemId,
+                secondId: SecondCustomItemId,
+                listPattern: ApiRoutes.LibraryCustomSectionItems,
+                itemPattern: ApiRoutes.LibraryCustomItem,
+                orderPattern: ApiRoutes.LibraryCustomSectionItemsOrder,
+                added: ChangeAction.CustomItemAdded,
+                edited: ChangeAction.CustomItemEdited,
+                deleted: ChangeAction.CustomItemDeleted,
+                reordered: ChangeAction.CustomItemsReordered,
+                addBody: _ => LibraryBodies.CustomItem(title: "Award", start: "2023"),
+                editBody: _ => LibraryBodies.Edit(
+                        version: 1,
+                        values: LibraryBodies.CustomItem(title: "Prize", start: "2023"))),
     ];
 
     /// <summary>

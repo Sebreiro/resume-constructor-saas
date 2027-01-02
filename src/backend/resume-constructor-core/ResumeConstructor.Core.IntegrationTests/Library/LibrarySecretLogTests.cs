@@ -341,6 +341,10 @@ public sealed class LibrarySecretLogTests
             .. ProjectSteps(filled: filled),
             .. CertificationSteps(filled: filled),
             .. SpokenLanguageSteps(filled: filled),
+            .. SkillGroupSteps(filled: filled),
+            .. SkillSteps(filled: filled),
+            .. CustomSectionSteps(filled: filled),
+            .. CustomItemSteps(filled: filled),
             .. DeletionSteps(filled: filled),
         ];
     }
@@ -367,6 +371,16 @@ public sealed class LibrarySecretLogTests
                     ApiRoutes.LibrarySpokenLanguagesOrder,
                     ApiRoutes.LibrarySpokenLanguages,
                     [.. filled.SpokenLanguageIds]),
+            (ApiRoutes.LibrarySkillGroupsOrder, ApiRoutes.LibrarySkillGroups, [.. filled.SkillGroupIds]),
+            (
+                    ApiRoutes.LibrarySkillGroupSkillsOrder,
+                    LibraryCalls.SkillsOf(skillGroupId: filled.SkillGroupIds[0]),
+                    [.. filled.SkillIds]),
+            (ApiRoutes.LibraryCustomSectionsOrder, ApiRoutes.LibraryCustomSections, [.. filled.CustomSectionIds]),
+            (
+                    ApiRoutes.LibraryCustomSectionItemsOrder,
+                    LibraryCalls.CustomItemsOf(customSectionId: filled.CustomSectionIds[0]),
+                    [.. filled.CustomItemIds]),
         ];
         return lists.Select(selector: list => Step.At(
                 method: HttpMethod.Put,
@@ -758,6 +772,104 @@ public sealed class LibrarySecretLogTests
                 ]);
     }
 
+    private static Step[] SkillGroupSteps(LibraryFiller.Filled filled)
+    {
+        return StepsOfAList(
+                libraryId: filled.LibraryId,
+                listPattern: ApiRoutes.LibrarySkillGroups,
+                itemPattern: ApiRoutes.LibrarySkillGroup,
+                itemId: filled.SkillGroupIds[0],
+                added:
+                [
+                    LibraryBodies.SkillGroup(name: "Quokka grooming"),
+                    LibraryBodies.SkillGroup(name: "Numbat grooming"),
+                    LibraryBodies.SkillGroup(name: $"Dingo grooming{Bell}"),
+                ],
+                edited:
+                [
+                    LibraryBodies.SkillGroup(name: "Quokka counting"),
+                    LibraryBodies.SkillGroup(name: "Numbat counting"),
+                    LibraryBodies.SkillGroup(name: $"Dingo counting{Bell}"),
+                ]);
+    }
+
+    private static Step[] SkillSteps(LibraryFiller.Filled filled)
+    {
+        return StepsOfAnInnerList(
+                parentId: filled.SkillGroupIds[0],
+                addressIn: LibraryCalls.SkillsOf,
+                listPattern: ApiRoutes.LibrarySkillGroupSkills,
+                itemPattern: ApiRoutes.LibrarySkill,
+                itemAddress: LibraryCalls.AddressOf(list: LibraryCalls.Skills, id: filled.SkillIds[0]),
+                added:
+                [
+                    LibraryBodies.Skill(name: "Quokka whispering"),
+                    LibraryBodies.Skill(name: "Numbat whispering"),
+                    LibraryBodies.Skill(name: $"Dingo whispering{Bell}"),
+                ],
+                edited:
+                [
+                    LibraryBodies.Skill(name: "Quokka whistling"),
+                    LibraryBodies.Skill(name: "Numbat whistling"),
+                    LibraryBodies.Skill(name: $"Dingo whistling{Bell}"),
+                ]);
+    }
+
+    private static Step[] CustomSectionSteps(LibraryFiller.Filled filled)
+    {
+        return StepsOfAList(
+                libraryId: filled.LibraryId,
+                listPattern: ApiRoutes.LibraryCustomSections,
+                itemPattern: ApiRoutes.LibraryCustomSection,
+                itemId: filled.CustomSectionIds[0],
+                added:
+                [
+                    LibraryBodies.CustomSection(title: "Quokka talks"),
+                    LibraryBodies.CustomSection(title: "Numbat talks"),
+                    LibraryBodies.CustomSection(title: $"Dingo talks{Bell}"),
+                ],
+                edited:
+                [
+                    LibraryBodies.CustomSection(title: "Quokka prizes"),
+                    LibraryBodies.CustomSection(title: "Numbat prizes"),
+                    LibraryBodies.CustomSection(title: $"Dingo prizes{Bell}"),
+                ]);
+    }
+
+    private static Step[] CustomItemSteps(LibraryFiller.Filled filled)
+    {
+        return StepsOfAnInnerList(
+                parentId: filled.CustomSectionIds[0],
+                addressIn: LibraryCalls.CustomItemsOf,
+                listPattern: ApiRoutes.LibraryCustomSectionItems,
+                itemPattern: ApiRoutes.LibraryCustomItem,
+                itemAddress: LibraryCalls.AddressOf(list: LibraryCalls.CustomItems, id: filled.CustomItemIds[0]),
+                added:
+                [
+                    CustomItemOf(words: "Quokka summit", textLink: "https://summit.example.test/quokka"),
+                    CustomItemOf(words: "Numbat summit"),
+                    CustomItemOf(words: "Dingo summit", last: $"{Bell}"),
+                    CustomItemOf(words: "Potoroo summit", textLink: "javascript:potoroo(6)"),
+                ],
+                edited:
+                [
+                    CustomItemOf(words: "Quokka medal", textLink: "https://medal.example.test/quokka"),
+                    CustomItemOf(words: "Numbat medal"),
+                    CustomItemOf(words: "Dingo medal", last: $"{Bell}"),
+                ]);
+    }
+
+    /// <summary>Makes an item of a custom section with a text in every member, each with the given words.</summary>
+    private static JsonObject CustomItemOf(string words, string last = "", string? textLink = null)
+    {
+        return LibraryBodies.CustomItem(
+                title: $"{words} speaker",
+                subtitle: $"{words} committee{last}",
+                start: "2020",
+                end: "2021",
+                runs: [LibraryCalls.Run(text: $"Spoke at a {words}", link: textLink)]);
+    }
+
     /// <summary>
     /// Makes the steps that add an item to a list of the library itself and edit its first item. Of each values the
     /// first ones are stored. The second ones are refused for the library of somebody else or for the version, and the
@@ -785,24 +897,62 @@ public sealed class LibrarySecretLogTests
                                 .Select(selector: values => LibraryBodies.Add(libraryId: libraryId, values: values)),
                         Unbound(text: "Section Bandicoot"),
                     ]),
-            Step.At(
-                    method: HttpMethod.Put,
+            EditStep(
                     pattern: itemPattern,
                     address: LibraryCalls.AddressOf(list: listPattern, id: itemId),
-                    stored: LibraryBodies.Edit(version: 1, values: edited[0]),
-                    refused:
-                    [
-                        LibraryBodies.Edit(version: 9, values: edited[1]),
-                        .. edited.Skip(count: 2)
-                                .Select(selector: values => LibraryBodies.Edit(version: 1, values: values)),
-                        Unbound(text: "Section Bilby"),
-                    ]),
+                    edited: edited),
         ];
     }
 
     /// <summary>
-    /// Deletes the second item of every list, from the lowest level up. The role is the second one of the first job,
-    /// and the job is the second one, so none of them went with another.
+    /// Makes the same steps for a list that stands under an item. Its add sends the values alone, so the second ones
+    /// are refused for a parent that nobody has.
+    /// </summary>
+    private static Step[] StepsOfAnInnerList(
+            Guid parentId,
+            Func<Guid, string> addressIn,
+            string listPattern,
+            string itemPattern,
+            string itemAddress,
+            JsonObject[] added,
+            JsonObject[] edited)
+    {
+        string address = addressIn(parentId);
+        return
+        [
+            new Step(
+                    method: HttpMethod.Post,
+                    pattern: listPattern,
+                    stored: new Call(address: address, body: added[0]),
+                    refused:
+                    [
+                        new Call(address: addressIn(Guid.NewGuid()), body: added[1]),
+                        .. added.Skip(count: 2).Select(selector: values => new Call(address: address, body: values)),
+                        new Call(address: address, body: Unbound(text: "Inner Bandicoot")),
+                    ]),
+            EditStep(pattern: itemPattern, address: itemAddress, edited: edited),
+        ];
+    }
+
+    private static Step EditStep(string pattern, string address, JsonObject[] edited)
+    {
+        return Step.At(
+                method: HttpMethod.Put,
+                pattern: pattern,
+                address: address,
+                stored: LibraryBodies.Edit(version: 1, values: edited[0]),
+                refused:
+                [
+                    LibraryBodies.Edit(version: 9, values: edited[1]),
+                    .. edited.Skip(count: 2)
+                            .Select(selector: values => LibraryBodies.Edit(version: 1, values: values)),
+                    Unbound(text: "Section Bilby"),
+                ]);
+    }
+
+    /// <summary>
+    /// Deletes the second item of every list, from the lowest level up. An item under another one is the second of the
+    /// first parent, and the parent that is deleted is the second one, so none of them went with another.
     /// </summary>
     private static IEnumerable<Step> DeletionSteps(LibraryFiller.Filled filled)
     {
@@ -817,6 +967,10 @@ public sealed class LibrarySecretLogTests
             (ApiRoutes.LibraryProject, ApiRoutes.LibraryProjects, filled.ProjectIds[1]),
             (ApiRoutes.LibraryCertification, ApiRoutes.LibraryCertifications, filled.CertificationIds[1]),
             (ApiRoutes.LibrarySpokenLanguage, ApiRoutes.LibrarySpokenLanguages, filled.SpokenLanguageIds[1]),
+            (ApiRoutes.LibrarySkill, LibraryCalls.Skills, filled.SkillIds[1]),
+            (ApiRoutes.LibrarySkillGroup, ApiRoutes.LibrarySkillGroups, filled.SkillGroupIds[1]),
+            (ApiRoutes.LibraryCustomItem, LibraryCalls.CustomItems, filled.CustomItemIds[1]),
+            (ApiRoutes.LibraryCustomSection, ApiRoutes.LibraryCustomSections, filled.CustomSectionIds[1]),
         ];
         return items.Select(selector: item => new Step(
                 method: HttpMethod.Delete,
@@ -846,6 +1000,7 @@ public sealed class LibrarySecretLogTests
             ["version"] = text,
             ["ids"] = new JsonArray(items: [JsonValue.Create(value: text)]),
             ["title"] = new JsonArray(items: [JsonValue.Create(value: text)]),
+            ["name"] = new JsonArray(items: [JsonValue.Create(value: text)]),
             ["runs"] = text,
         };
     }

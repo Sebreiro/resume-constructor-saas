@@ -26,11 +26,19 @@ import type { AddCertificationRequestDto } from "../../model/add-certification-r
 
 import type { AddContactRequestDto } from "../../model/add-contact-request-dto.zod";
 
+import type { AddCustomItemRequestDto } from "../../model/add-custom-item-request-dto.zod";
+
+import type { AddCustomSectionRequestDto } from "../../model/add-custom-section-request-dto.zod";
+
 import type { AddEducationRequestDto } from "../../model/add-education-request-dto.zod";
 
 import type { AddJobRequestDto } from "../../model/add-job-request-dto.zod";
 
 import type { AddProjectRequestDto } from "../../model/add-project-request-dto.zod";
+
+import type { AddSkillGroupRequestDto } from "../../model/add-skill-group-request-dto.zod";
+
+import type { AddSkillRequestDto } from "../../model/add-skill-request-dto.zod";
 
 import type { AddSpokenLanguageRequestDto } from "../../model/add-spoken-language-request-dto.zod";
 
@@ -42,11 +50,19 @@ import { CertificationResponseDto } from "../../model/certification-response-dto
 
 import { ContactResponseDto } from "../../model/contact-response-dto.zod";
 
+import { CustomItemResponseDto } from "../../model/custom-item-response-dto.zod";
+
+import { CustomSectionResponseDto } from "../../model/custom-section-response-dto.zod";
+
 import type { DeleteBulletParams } from "../../model/delete-bullet-params.zod";
 
 import type { DeleteCertificationParams } from "../../model/delete-certification-params.zod";
 
 import type { DeleteContactParams } from "../../model/delete-contact-params.zod";
+
+import type { DeleteCustomItemParams } from "../../model/delete-custom-item-params.zod";
+
+import type { DeleteCustomSectionParams } from "../../model/delete-custom-section-params.zod";
 
 import type { DeleteEducationParams } from "../../model/delete-education-params.zod";
 
@@ -55,6 +71,10 @@ import type { DeleteJobParams } from "../../model/delete-job-params.zod";
 import type { DeleteProjectParams } from "../../model/delete-project-params.zod";
 
 import type { DeleteRoleParams } from "../../model/delete-role-params.zod";
+
+import type { DeleteSkillGroupParams } from "../../model/delete-skill-group-params.zod";
+
+import type { DeleteSkillParams } from "../../model/delete-skill-params.zod";
 
 import type { DeleteSpokenLanguageParams } from "../../model/delete-spoken-language-params.zod";
 
@@ -66,6 +86,10 @@ import type { EditCertificationRequestDto } from "../../model/edit-certification
 
 import type { EditContactRequestDto } from "../../model/edit-contact-request-dto.zod";
 
+import type { EditCustomItemRequestDto } from "../../model/edit-custom-item-request-dto.zod";
+
+import type { EditCustomSectionRequestDto } from "../../model/edit-custom-section-request-dto.zod";
+
 import type { EditEducationRequestDto } from "../../model/edit-education-request-dto.zod";
 
 import type { EditJobRequestDto } from "../../model/edit-job-request-dto.zod";
@@ -73,6 +97,10 @@ import type { EditJobRequestDto } from "../../model/edit-job-request-dto.zod";
 import type { EditProjectRequestDto } from "../../model/edit-project-request-dto.zod";
 
 import type { EditRoleRequestDto } from "../../model/edit-role-request-dto.zod";
+
+import type { EditSkillGroupRequestDto } from "../../model/edit-skill-group-request-dto.zod";
+
+import type { EditSkillRequestDto } from "../../model/edit-skill-request-dto.zod";
 
 import type { EditSpokenLanguageRequestDto } from "../../model/edit-spoken-language-request-dto.zod";
 
@@ -97,6 +125,10 @@ import type { RoleRequestDto } from "../../model/role-request-dto.zod";
 import { RoleResponseDto } from "../../model/role-response-dto.zod";
 
 import type { SaveProfileRequestDto } from "../../model/save-profile-request-dto.zod";
+
+import { SkillGroupResponseDto } from "../../model/skill-group-response-dto.zod";
+
+import { SkillResponseDto } from "../../model/skill-response-dto.zod";
 
 import { SpokenLanguageResponseDto } from "../../model/spoken-language-response-dto.zod";
 
@@ -3088,4 +3120,1330 @@ export const useOrderCertifications = <TError = ProblemDetails, TContext = unkno
   TContext
 > => {
   return useMutation(getOrderCertificationsMutationOptions(options), queryClient);
+};
+export const getAddSkillGroupUrl = () => {
+  return `/api/library/skill-groups`;
+};
+
+export const addSkillGroup = async (
+  addSkillGroupRequestDto: AddSkillGroupRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<SkillGroupResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<SkillGroupResponseDto>(getAddSkillGroupUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(addSkillGroupRequestDto),
+    schema: SkillGroupResponseDto,
+  });
+};
+
+export const getAddSkillGroupMutationKey = () => ["addSkillGroup"] as const;
+
+export const getAddSkillGroupMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addSkillGroup>>,
+    TError,
+    AddSkillGroupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof addSkillGroup>>, TError, AddSkillGroupMutationVariables, TContext> => {
+  const mutationKey = getAddSkillGroupMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSkillGroup>>, AddSkillGroupMutationVariables> = (
+    props,
+  ) => {
+    const { data } = props ?? {};
+
+    return addSkillGroup(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddSkillGroupMutationResult = NonNullable<Awaited<ReturnType<typeof addSkillGroup>>>;
+export type AddSkillGroupMutationBody = AddSkillGroupRequestDto;
+export type AddSkillGroupMutationError = ProblemDetails;
+export type AddSkillGroupMutationVariables = { data: AddSkillGroupRequestDto };
+
+export const useAddSkillGroup = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof addSkillGroup>>,
+      TError,
+      AddSkillGroupMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof addSkillGroup>>, TError, AddSkillGroupMutationVariables, TContext> => {
+  return useMutation(getAddSkillGroupMutationOptions(options), queryClient);
+};
+export const getEditSkillGroupUrl = (skillGroupId: string) => {
+  return `/api/library/skill-groups/${skillGroupId}`;
+};
+
+export const editSkillGroup = async (
+  skillGroupId: string,
+  editSkillGroupRequestDto: EditSkillGroupRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<SkillGroupResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<SkillGroupResponseDto>(getEditSkillGroupUrl(skillGroupId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editSkillGroupRequestDto),
+    schema: SkillGroupResponseDto,
+  });
+};
+
+export const getEditSkillGroupMutationKey = () => ["editSkillGroup"] as const;
+
+export const getEditSkillGroupMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof editSkillGroup>>,
+    TError,
+    EditSkillGroupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof editSkillGroup>>,
+  TError,
+  EditSkillGroupMutationVariables,
+  TContext
+> => {
+  const mutationKey = getEditSkillGroupMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof editSkillGroup>>, EditSkillGroupMutationVariables> = (
+    props,
+  ) => {
+    const { skillGroupId, data } = props ?? {};
+
+    return editSkillGroup(skillGroupId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EditSkillGroupMutationResult = NonNullable<Awaited<ReturnType<typeof editSkillGroup>>>;
+export type EditSkillGroupMutationBody = EditSkillGroupRequestDto;
+export type EditSkillGroupMutationError = ProblemDetails;
+export type EditSkillGroupMutationVariables = { skillGroupId: string; data: EditSkillGroupRequestDto };
+
+export const useEditSkillGroup = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof editSkillGroup>>,
+      TError,
+      EditSkillGroupMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof editSkillGroup>>, TError, EditSkillGroupMutationVariables, TContext> => {
+  return useMutation(getEditSkillGroupMutationOptions(options), queryClient);
+};
+export const getDeleteSkillGroupUrl = (skillGroupId: string, params: DeleteSkillGroupParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/skill-groups/${skillGroupId}?${stringifiedParams}`
+    : `/api/library/skill-groups/${skillGroupId}`;
+};
+
+export const deleteSkillGroup = async (
+  skillGroupId: string,
+  params: DeleteSkillGroupParams,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  return httpClient<void>(getDeleteSkillGroupUrl(skillGroupId, params), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteSkillGroupMutationKey = () => ["deleteSkillGroup"] as const;
+
+export const getDeleteSkillGroupMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSkillGroup>>,
+    TError,
+    DeleteSkillGroupMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteSkillGroup>>,
+  TError,
+  DeleteSkillGroupMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteSkillGroupMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteSkillGroup>>,
+    DeleteSkillGroupMutationVariables
+  > = (props) => {
+    const { skillGroupId, params } = props ?? {};
+
+    return deleteSkillGroup(skillGroupId, params, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteSkillGroupMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSkillGroup>>>;
+
+export type DeleteSkillGroupMutationError = ProblemDetails;
+export type DeleteSkillGroupMutationVariables = { skillGroupId: string; params: DeleteSkillGroupParams };
+
+export const useDeleteSkillGroup = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteSkillGroup>>,
+      TError,
+      DeleteSkillGroupMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteSkillGroup>>,
+  TError,
+  DeleteSkillGroupMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteSkillGroupMutationOptions(options), queryClient);
+};
+export const getOrderSkillGroupsUrl = () => {
+  return `/api/library/skill-groups/order`;
+};
+
+export const orderSkillGroups = async (
+  orderRequestDto: OrderRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<void>(getOrderSkillGroupsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+};
+
+export const getOrderSkillGroupsMutationKey = () => ["orderSkillGroups"] as const;
+
+export const getOrderSkillGroupsMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof orderSkillGroups>>,
+    TError,
+    OrderSkillGroupsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof orderSkillGroups>>,
+  TError,
+  OrderSkillGroupsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getOrderSkillGroupsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof orderSkillGroups>>,
+    OrderSkillGroupsMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return orderSkillGroups(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type OrderSkillGroupsMutationResult = NonNullable<Awaited<ReturnType<typeof orderSkillGroups>>>;
+export type OrderSkillGroupsMutationBody = OrderRequestDto;
+export type OrderSkillGroupsMutationError = ProblemDetails;
+export type OrderSkillGroupsMutationVariables = { data: OrderRequestDto };
+
+export const useOrderSkillGroups = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof orderSkillGroups>>,
+      TError,
+      OrderSkillGroupsMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof orderSkillGroups>>,
+  TError,
+  OrderSkillGroupsMutationVariables,
+  TContext
+> => {
+  return useMutation(getOrderSkillGroupsMutationOptions(options), queryClient);
+};
+export const getAddSkillUrl = (skillGroupId: string) => {
+  return `/api/library/skill-groups/${skillGroupId}/skills`;
+};
+
+export const addSkill = async (
+  skillGroupId: string,
+  addSkillRequestDto: AddSkillRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<SkillResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<SkillResponseDto>(getAddSkillUrl(skillGroupId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(addSkillRequestDto),
+    schema: SkillResponseDto,
+  });
+};
+
+export const getAddSkillMutationKey = () => ["addSkill"] as const;
+
+export const getAddSkillMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof addSkill>>, TError, AddSkillMutationVariables, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof addSkill>>, TError, AddSkillMutationVariables, TContext> => {
+  const mutationKey = getAddSkillMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof addSkill>>, AddSkillMutationVariables> = (props) => {
+    const { skillGroupId, data } = props ?? {};
+
+    return addSkill(skillGroupId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddSkillMutationResult = NonNullable<Awaited<ReturnType<typeof addSkill>>>;
+export type AddSkillMutationBody = AddSkillRequestDto;
+export type AddSkillMutationError = ProblemDetails;
+export type AddSkillMutationVariables = { skillGroupId: string; data: AddSkillRequestDto };
+
+export const useAddSkill = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof addSkill>>, TError, AddSkillMutationVariables, TContext>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof addSkill>>, TError, AddSkillMutationVariables, TContext> => {
+  return useMutation(getAddSkillMutationOptions(options), queryClient);
+};
+export const getEditSkillUrl = (skillId: string) => {
+  return `/api/library/skills/${skillId}`;
+};
+
+export const editSkill = async (
+  skillId: string,
+  editSkillRequestDto: EditSkillRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<SkillResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<SkillResponseDto>(getEditSkillUrl(skillId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editSkillRequestDto),
+    schema: SkillResponseDto,
+  });
+};
+
+export const getEditSkillMutationKey = () => ["editSkill"] as const;
+
+export const getEditSkillMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<Awaited<ReturnType<typeof editSkill>>, TError, EditSkillMutationVariables, TContext>;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof editSkill>>, TError, EditSkillMutationVariables, TContext> => {
+  const mutationKey = getEditSkillMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof editSkill>>, EditSkillMutationVariables> = (props) => {
+    const { skillId, data } = props ?? {};
+
+    return editSkill(skillId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EditSkillMutationResult = NonNullable<Awaited<ReturnType<typeof editSkill>>>;
+export type EditSkillMutationBody = EditSkillRequestDto;
+export type EditSkillMutationError = ProblemDetails;
+export type EditSkillMutationVariables = { skillId: string; data: EditSkillRequestDto };
+
+export const useEditSkill = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<Awaited<ReturnType<typeof editSkill>>, TError, EditSkillMutationVariables, TContext>;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof editSkill>>, TError, EditSkillMutationVariables, TContext> => {
+  return useMutation(getEditSkillMutationOptions(options), queryClient);
+};
+export const getDeleteSkillUrl = (skillId: string, params: DeleteSkillParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/skills/${skillId}?${stringifiedParams}`
+    : `/api/library/skills/${skillId}`;
+};
+
+export const deleteSkill = async (
+  skillId: string,
+  params: DeleteSkillParams,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  return httpClient<void>(getDeleteSkillUrl(skillId, params), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteSkillMutationKey = () => ["deleteSkill"] as const;
+
+export const getDeleteSkillMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSkill>>,
+    TError,
+    DeleteSkillMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof deleteSkill>>, TError, DeleteSkillMutationVariables, TContext> => {
+  const mutationKey = getDeleteSkillMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSkill>>, DeleteSkillMutationVariables> = (
+    props,
+  ) => {
+    const { skillId, params } = props ?? {};
+
+    return deleteSkill(skillId, params, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteSkillMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSkill>>>;
+
+export type DeleteSkillMutationError = ProblemDetails;
+export type DeleteSkillMutationVariables = { skillId: string; params: DeleteSkillParams };
+
+export const useDeleteSkill = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteSkill>>,
+      TError,
+      DeleteSkillMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof deleteSkill>>, TError, DeleteSkillMutationVariables, TContext> => {
+  return useMutation(getDeleteSkillMutationOptions(options), queryClient);
+};
+export const getOrderSkillsUrl = (skillGroupId: string) => {
+  return `/api/library/skill-groups/${skillGroupId}/skills/order`;
+};
+
+export const orderSkills = async (
+  skillGroupId: string,
+  orderRequestDto: OrderRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<void>(getOrderSkillsUrl(skillGroupId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+};
+
+export const getOrderSkillsMutationKey = () => ["orderSkills"] as const;
+
+export const getOrderSkillsMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof orderSkills>>,
+    TError,
+    OrderSkillsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof orderSkills>>, TError, OrderSkillsMutationVariables, TContext> => {
+  const mutationKey = getOrderSkillsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof orderSkills>>, OrderSkillsMutationVariables> = (
+    props,
+  ) => {
+    const { skillGroupId, data } = props ?? {};
+
+    return orderSkills(skillGroupId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type OrderSkillsMutationResult = NonNullable<Awaited<ReturnType<typeof orderSkills>>>;
+export type OrderSkillsMutationBody = OrderRequestDto;
+export type OrderSkillsMutationError = ProblemDetails;
+export type OrderSkillsMutationVariables = { skillGroupId: string; data: OrderRequestDto };
+
+export const useOrderSkills = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof orderSkills>>,
+      TError,
+      OrderSkillsMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof orderSkills>>, TError, OrderSkillsMutationVariables, TContext> => {
+  return useMutation(getOrderSkillsMutationOptions(options), queryClient);
+};
+export const getAddCustomSectionUrl = () => {
+  return `/api/library/custom-sections`;
+};
+
+export const addCustomSection = async (
+  addCustomSectionRequestDto: AddCustomSectionRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<CustomSectionResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<CustomSectionResponseDto>(getAddCustomSectionUrl(), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(addCustomSectionRequestDto),
+    schema: CustomSectionResponseDto,
+  });
+};
+
+export const getAddCustomSectionMutationKey = () => ["addCustomSection"] as const;
+
+export const getAddCustomSectionMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addCustomSection>>,
+    TError,
+    AddCustomSectionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addCustomSection>>,
+  TError,
+  AddCustomSectionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAddCustomSectionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addCustomSection>>,
+    AddCustomSectionMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return addCustomSection(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddCustomSectionMutationResult = NonNullable<Awaited<ReturnType<typeof addCustomSection>>>;
+export type AddCustomSectionMutationBody = AddCustomSectionRequestDto;
+export type AddCustomSectionMutationError = ProblemDetails;
+export type AddCustomSectionMutationVariables = { data: AddCustomSectionRequestDto };
+
+export const useAddCustomSection = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof addCustomSection>>,
+      TError,
+      AddCustomSectionMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof addCustomSection>>,
+  TError,
+  AddCustomSectionMutationVariables,
+  TContext
+> => {
+  return useMutation(getAddCustomSectionMutationOptions(options), queryClient);
+};
+export const getEditCustomSectionUrl = (customSectionId: string) => {
+  return `/api/library/custom-sections/${customSectionId}`;
+};
+
+export const editCustomSection = async (
+  customSectionId: string,
+  editCustomSectionRequestDto: EditCustomSectionRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<CustomSectionResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<CustomSectionResponseDto>(getEditCustomSectionUrl(customSectionId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editCustomSectionRequestDto),
+    schema: CustomSectionResponseDto,
+  });
+};
+
+export const getEditCustomSectionMutationKey = () => ["editCustomSection"] as const;
+
+export const getEditCustomSectionMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof editCustomSection>>,
+    TError,
+    EditCustomSectionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof editCustomSection>>,
+  TError,
+  EditCustomSectionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getEditCustomSectionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof editCustomSection>>,
+    EditCustomSectionMutationVariables
+  > = (props) => {
+    const { customSectionId, data } = props ?? {};
+
+    return editCustomSection(customSectionId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EditCustomSectionMutationResult = NonNullable<Awaited<ReturnType<typeof editCustomSection>>>;
+export type EditCustomSectionMutationBody = EditCustomSectionRequestDto;
+export type EditCustomSectionMutationError = ProblemDetails;
+export type EditCustomSectionMutationVariables = { customSectionId: string; data: EditCustomSectionRequestDto };
+
+export const useEditCustomSection = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof editCustomSection>>,
+      TError,
+      EditCustomSectionMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof editCustomSection>>,
+  TError,
+  EditCustomSectionMutationVariables,
+  TContext
+> => {
+  return useMutation(getEditCustomSectionMutationOptions(options), queryClient);
+};
+export const getDeleteCustomSectionUrl = (customSectionId: string, params: DeleteCustomSectionParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/custom-sections/${customSectionId}?${stringifiedParams}`
+    : `/api/library/custom-sections/${customSectionId}`;
+};
+
+export const deleteCustomSection = async (
+  customSectionId: string,
+  params: DeleteCustomSectionParams,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  return httpClient<void>(getDeleteCustomSectionUrl(customSectionId, params), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteCustomSectionMutationKey = () => ["deleteCustomSection"] as const;
+
+export const getDeleteCustomSectionMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteCustomSection>>,
+    TError,
+    DeleteCustomSectionMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteCustomSection>>,
+  TError,
+  DeleteCustomSectionMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteCustomSectionMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteCustomSection>>,
+    DeleteCustomSectionMutationVariables
+  > = (props) => {
+    const { customSectionId, params } = props ?? {};
+
+    return deleteCustomSection(customSectionId, params, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteCustomSectionMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCustomSection>>>;
+
+export type DeleteCustomSectionMutationError = ProblemDetails;
+export type DeleteCustomSectionMutationVariables = { customSectionId: string; params: DeleteCustomSectionParams };
+
+export const useDeleteCustomSection = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteCustomSection>>,
+      TError,
+      DeleteCustomSectionMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteCustomSection>>,
+  TError,
+  DeleteCustomSectionMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteCustomSectionMutationOptions(options), queryClient);
+};
+export const getOrderCustomSectionsUrl = () => {
+  return `/api/library/custom-sections/order`;
+};
+
+export const orderCustomSections = async (
+  orderRequestDto: OrderRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<void>(getOrderCustomSectionsUrl(), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+};
+
+export const getOrderCustomSectionsMutationKey = () => ["orderCustomSections"] as const;
+
+export const getOrderCustomSectionsMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof orderCustomSections>>,
+    TError,
+    OrderCustomSectionsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof orderCustomSections>>,
+  TError,
+  OrderCustomSectionsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getOrderCustomSectionsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof orderCustomSections>>,
+    OrderCustomSectionsMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return orderCustomSections(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type OrderCustomSectionsMutationResult = NonNullable<Awaited<ReturnType<typeof orderCustomSections>>>;
+export type OrderCustomSectionsMutationBody = OrderRequestDto;
+export type OrderCustomSectionsMutationError = ProblemDetails;
+export type OrderCustomSectionsMutationVariables = { data: OrderRequestDto };
+
+export const useOrderCustomSections = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof orderCustomSections>>,
+      TError,
+      OrderCustomSectionsMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof orderCustomSections>>,
+  TError,
+  OrderCustomSectionsMutationVariables,
+  TContext
+> => {
+  return useMutation(getOrderCustomSectionsMutationOptions(options), queryClient);
+};
+export const getAddCustomItemUrl = (customSectionId: string) => {
+  return `/api/library/custom-sections/${customSectionId}/items`;
+};
+
+export const addCustomItem = async (
+  customSectionId: string,
+  addCustomItemRequestDto: AddCustomItemRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<CustomItemResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<CustomItemResponseDto>(getAddCustomItemUrl(customSectionId), {
+    ...options,
+    method: "POST",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(addCustomItemRequestDto),
+    schema: CustomItemResponseDto,
+  });
+};
+
+export const getAddCustomItemMutationKey = () => ["addCustomItem"] as const;
+
+export const getAddCustomItemMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addCustomItem>>,
+    TError,
+    AddCustomItemMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<Awaited<ReturnType<typeof addCustomItem>>, TError, AddCustomItemMutationVariables, TContext> => {
+  const mutationKey = getAddCustomItemMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCustomItem>>, AddCustomItemMutationVariables> = (
+    props,
+  ) => {
+    const { customSectionId, data } = props ?? {};
+
+    return addCustomItem(customSectionId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddCustomItemMutationResult = NonNullable<Awaited<ReturnType<typeof addCustomItem>>>;
+export type AddCustomItemMutationBody = AddCustomItemRequestDto;
+export type AddCustomItemMutationError = ProblemDetails;
+export type AddCustomItemMutationVariables = { customSectionId: string; data: AddCustomItemRequestDto };
+
+export const useAddCustomItem = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof addCustomItem>>,
+      TError,
+      AddCustomItemMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof addCustomItem>>, TError, AddCustomItemMutationVariables, TContext> => {
+  return useMutation(getAddCustomItemMutationOptions(options), queryClient);
+};
+export const getEditCustomItemUrl = (customItemId: string) => {
+  return `/api/library/custom-items/${customItemId}`;
+};
+
+export const editCustomItem = async (
+  customItemId: string,
+  editCustomItemRequestDto: EditCustomItemRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<CustomItemResponseDto> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<CustomItemResponseDto>(getEditCustomItemUrl(customItemId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(editCustomItemRequestDto),
+    schema: CustomItemResponseDto,
+  });
+};
+
+export const getEditCustomItemMutationKey = () => ["editCustomItem"] as const;
+
+export const getEditCustomItemMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof editCustomItem>>,
+    TError,
+    EditCustomItemMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof editCustomItem>>,
+  TError,
+  EditCustomItemMutationVariables,
+  TContext
+> => {
+  const mutationKey = getEditCustomItemMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<Awaited<ReturnType<typeof editCustomItem>>, EditCustomItemMutationVariables> = (
+    props,
+  ) => {
+    const { customItemId, data } = props ?? {};
+
+    return editCustomItem(customItemId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type EditCustomItemMutationResult = NonNullable<Awaited<ReturnType<typeof editCustomItem>>>;
+export type EditCustomItemMutationBody = EditCustomItemRequestDto;
+export type EditCustomItemMutationError = ProblemDetails;
+export type EditCustomItemMutationVariables = { customItemId: string; data: EditCustomItemRequestDto };
+
+export const useEditCustomItem = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof editCustomItem>>,
+      TError,
+      EditCustomItemMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<Awaited<ReturnType<typeof editCustomItem>>, TError, EditCustomItemMutationVariables, TContext> => {
+  return useMutation(getEditCustomItemMutationOptions(options), queryClient);
+};
+export const getDeleteCustomItemUrl = (customItemId: string, params: DeleteCustomItemParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? "null" : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/library/custom-items/${customItemId}?${stringifiedParams}`
+    : `/api/library/custom-items/${customItemId}`;
+};
+
+export const deleteCustomItem = async (
+  customItemId: string,
+  params: DeleteCustomItemParams,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  return httpClient<void>(getDeleteCustomItemUrl(customItemId, params), {
+    ...options,
+    method: "DELETE",
+  });
+};
+
+export const getDeleteCustomItemMutationKey = () => ["deleteCustomItem"] as const;
+
+export const getDeleteCustomItemMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteCustomItem>>,
+    TError,
+    DeleteCustomItemMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteCustomItem>>,
+  TError,
+  DeleteCustomItemMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteCustomItemMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteCustomItem>>,
+    DeleteCustomItemMutationVariables
+  > = (props) => {
+    const { customItemId, params } = props ?? {};
+
+    return deleteCustomItem(customItemId, params, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteCustomItemMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCustomItem>>>;
+
+export type DeleteCustomItemMutationError = ProblemDetails;
+export type DeleteCustomItemMutationVariables = { customItemId: string; params: DeleteCustomItemParams };
+
+export const useDeleteCustomItem = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteCustomItem>>,
+      TError,
+      DeleteCustomItemMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteCustomItem>>,
+  TError,
+  DeleteCustomItemMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteCustomItemMutationOptions(options), queryClient);
+};
+export const getOrderCustomItemsUrl = (customSectionId: string) => {
+  return `/api/library/custom-sections/${customSectionId}/items/order`;
+};
+
+export const orderCustomItems = async (
+  customSectionId: string,
+  orderRequestDto: OrderRequestDto,
+  options?: Parameters<typeof httpClient>[1],
+): Promise<void> => {
+  const getHeaders = (h?: NonNullable<RequestInit["headers"]>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+  return httpClient<void>(getOrderCustomItemsUrl(customSectionId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...getHeaders(options?.headers) },
+    body: JSON.stringify(orderRequestDto),
+  });
+};
+
+export const getOrderCustomItemsMutationKey = () => ["orderCustomItems"] as const;
+
+export const getOrderCustomItemsMutationOptions = <TError = ProblemDetails, TContext = unknown>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof orderCustomItems>>,
+    TError,
+    OrderCustomItemsMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof httpClient>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof orderCustomItems>>,
+  TError,
+  OrderCustomItemsMutationVariables,
+  TContext
+> => {
+  const mutationKey = getOrderCustomItemsMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation && "mutationKey" in options.mutation && options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof orderCustomItems>>,
+    OrderCustomItemsMutationVariables
+  > = (props) => {
+    const { customSectionId, data } = props ?? {};
+
+    return orderCustomItems(customSectionId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type OrderCustomItemsMutationResult = NonNullable<Awaited<ReturnType<typeof orderCustomItems>>>;
+export type OrderCustomItemsMutationBody = OrderRequestDto;
+export type OrderCustomItemsMutationError = ProblemDetails;
+export type OrderCustomItemsMutationVariables = { customSectionId: string; data: OrderRequestDto };
+
+export const useOrderCustomItems = <TError = ProblemDetails, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof orderCustomItems>>,
+      TError,
+      OrderCustomItemsMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof httpClient>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof orderCustomItems>>,
+  TError,
+  OrderCustomItemsMutationVariables,
+  TContext
+> => {
+  return useMutation(getOrderCustomItemsMutationOptions(options), queryClient);
 };

@@ -88,20 +88,24 @@ The folder `Library/` holds the types of the library routes:
 | `ApiRoutes.LibraryCertification` | `PUT /api/library/certifications/{certificationId}` | `editCertification` | `EditCertificationRequestDto` and `CertificationResponseDto` |
 | `ApiRoutes.LibraryCertification` | `DELETE /api/library/certifications/{certificationId}` | `deleteCertification` | The query value `version`; no body |
 | `ApiRoutes.LibraryCertificationsOrder` | `PUT /api/library/certifications/order` | `orderCertifications` | `OrderRequestDto` |
+| `ApiRoutes.LibrarySkillGroups` | `POST /api/library/skill-groups` | `addSkillGroup` | `AddSkillGroupRequestDto`, and `SkillGroupResponseDto` with its `SkillResponseDto` |
+| `ApiRoutes.LibrarySkillGroup` | `PUT /api/library/skill-groups/{skillGroupId}` | `editSkillGroup` | `EditSkillGroupRequestDto` and `SkillGroupResponseDto` |
+| `ApiRoutes.LibrarySkillGroup` | `DELETE /api/library/skill-groups/{skillGroupId}` | `deleteSkillGroup` | The query value `version`; no body |
+| `ApiRoutes.LibrarySkillGroupsOrder` | `PUT /api/library/skill-groups/order` | `orderSkillGroups` | `OrderRequestDto` |
+| `ApiRoutes.LibrarySkillGroupSkills` | `POST /api/library/skill-groups/{skillGroupId}/skills` | `addSkill` | `AddSkillRequestDto` and `SkillResponseDto` |
+| `ApiRoutes.LibrarySkill` | `PUT /api/library/skills/{skillId}` | `editSkill` | `EditSkillRequestDto` and `SkillResponseDto` |
+| `ApiRoutes.LibrarySkill` | `DELETE /api/library/skills/{skillId}` | `deleteSkill` | The query value `version`; no body |
+| `ApiRoutes.LibrarySkillGroupSkillsOrder` | `PUT /api/library/skill-groups/{skillGroupId}/skills/order` | `orderSkills` | `OrderRequestDto` |
+| `ApiRoutes.LibraryCustomSections` | `POST /api/library/custom-sections` | `addCustomSection` | `AddCustomSectionRequestDto`, and `CustomSectionResponseDto` with its `CustomItemResponseDto` |
+| `ApiRoutes.LibraryCustomSection` | `PUT /api/library/custom-sections/{customSectionId}` | `editCustomSection` | `EditCustomSectionRequestDto` and `CustomSectionResponseDto` |
+| `ApiRoutes.LibraryCustomSection` | `DELETE /api/library/custom-sections/{customSectionId}` | `deleteCustomSection` | The query value `version`; no body |
+| `ApiRoutes.LibraryCustomSectionsOrder` | `PUT /api/library/custom-sections/order` | `orderCustomSections` | `OrderRequestDto` |
+| `ApiRoutes.LibraryCustomSectionItems` | `POST /api/library/custom-sections/{customSectionId}/items` | `addCustomItem` | `AddCustomItemRequestDto` with `TextRunRequestDto`, and `CustomItemResponseDto` |
+| `ApiRoutes.LibraryCustomItem` | `PUT /api/library/custom-items/{customItemId}` | `editCustomItem` | `EditCustomItemRequestDto` with `TextRunRequestDto`, and `CustomItemResponseDto` |
+| `ApiRoutes.LibraryCustomItem` | `DELETE /api/library/custom-items/{customItemId}` | `deleteCustomItem` | The query value `version`; no body |
+| `ApiRoutes.LibraryCustomSectionItemsOrder` | `PUT /api/library/custom-sections/{customSectionId}/items/order` | `orderCustomItems` | `OrderRequestDto` |
 
-The folder `Library/` also holds the types of the skills and of the custom sections, and `ApiRoutes` their addresses.
-The operations of these addresses are added with their routes:
-
-| Route constants | Addresses | Contract types |
-|-----------------|-----------|----------------|
-| `ApiRoutes.LibrarySkillGroups`, `LibrarySkillGroup`, `LibrarySkillGroupsOrder` | `/api/library/skill-groups`, with `/{skillGroupId}` and `/order` | `AddSkillGroupRequestDto`, `EditSkillGroupRequestDto`, `SkillGroupResponseDto` with its `SkillResponseDto` |
-| `ApiRoutes.LibrarySkillGroupSkills`, `LibrarySkillGroupSkillsOrder` | `/api/library/skill-groups/{skillGroupId}/skills`, with `/order` | `AddSkillRequestDto`, `SkillResponseDto` |
-| `ApiRoutes.LibrarySkill` | `/api/library/skills/{skillId}` | `EditSkillRequestDto`, `SkillResponseDto` |
-| `ApiRoutes.LibraryCustomSections`, `LibraryCustomSection`, `LibraryCustomSectionsOrder` | `/api/library/custom-sections`, with `/{customSectionId}` and `/order` | `AddCustomSectionRequestDto`, `EditCustomSectionRequestDto`, `CustomSectionResponseDto` with its `CustomItemResponseDto` |
-| `ApiRoutes.LibraryCustomSectionItems`, `LibraryCustomSectionItemsOrder` | `/api/library/custom-sections/{customSectionId}/items`, with `/order` | `AddCustomItemRequestDto`, `CustomItemResponseDto` |
-| `ApiRoutes.LibraryCustomItem` | `/api/library/custom-items/{customItemId}` | `EditCustomItemRequestDto`, `CustomItemResponseDto` |
-
-Each order takes an `OrderRequestDto`. A skill group and a custom section may be empty: `skills` and `items` are then
+A skill group and a custom section may be empty: `skills` and `items` are then
 empty lists and never missing. A text that may be missing is left out of an answer and is never an empty list. A
 skill has a name only, and nothing that rates it. A request holds the level of a spoken language as a value that may
 be `null`, so a body without one is answered with a field error. A name that is no level, `Unknown` included, is
