@@ -1,1 +1,103 @@
-{}
+{
+  "list": {
+    "title": "Tus currículums",
+    "sentence": "Tu experiencia queda completa en tu biblioteca. Un currículum es una selección de ella.",
+    "loading": "Cargando tus currículums…",
+    "savedNotShown": "Tu cambio está guardado, pero no se pudieron volver a cargar tus currículums. Vuelve a intentarlo.",
+    "empty": "Aún no hay currículums. Crea uno para cada tipo de empleo que buscas y marca lo que muestra.",
+    "emptyLibrary": "Tu biblioteca está vacía, así que un currículum aún no tiene nada que mostrar. Escribe primero tu experiencia allí.",
+    "toLibrary": "Ir a tu biblioteca",
+    "new": "Nuevo currículum",
+    "create": "Crear el currículum",
+    "rename": "Cambiar nombre",
+    "renameTitle": "Cambiar el nombre del currículum",
+    "made": "Creado el {{date}}",
+    "moment": "{{day}} de {{month}} de {{year}}, {{time}}",
+    "unsaved": "Puede que los últimos cambios de este currículum no estén guardados. Ábrelo y pulsa «Volver a intentar».",
+    "dropped": "Algunos de tus últimos cambios en este currículum no se guardaron, porque este o tu biblioteca cambió en otra pestaña o en otro dispositivo. Ábrelo para ver lo que está guardado."
+  },
+  "field": {
+    "name": "Nombre del currículum"
+  },
+  "hint": {
+    "name": "Solo para ti, para distinguir tus currículums. Ningún currículum lo imprime."
+  },
+  "fieldError": {
+    "nameRequired": "Escribe un nombre para el currículum."
+  },
+  "problem": {
+    "full": "No hay sitio para otro currículum. Una cuenta puede tener {{max}}. Elimina primero uno que ya no necesites.",
+    "goneName": "Este currículum ya no existe, así que su nuevo nombre no se puede guardar. Pulsa Cancelar."
+  },
+  "delete": {
+    "question": "¿Eliminar «{{name}}», creado el {{date}}? Tu biblioteca queda como está. No podrás deshacerlo.",
+    "confirm": "Eliminar el currículum"
+  },
+  "composer": {
+    "title": "Currículum",
+    "loading": "Cargando este currículum…",
+    "sentence": "Marca lo que muestra este currículum. Cada marca y cada movimiento se guardan al instante.",
+    "toList": "Volver a tus currículums",
+    "toLibrary": "Editar tu biblioteca"
+  },
+  "gone": {
+    "title": "Currículum no encontrado",
+    "text": "Este currículum ya no existe o la dirección no es correcta. Tu biblioteca sigue como estaba."
+  },
+  "save": {
+    "saved": "Todos los cambios están guardados.",
+    "failed": "Puede que tus últimos cambios no estén guardados. La página muestra lo que estaba guardado antes.",
+    "changedElsewhere": "Este currículum o tu biblioteca cambió en otra pestaña o en otro dispositivo. La página muestra ahora lo que está guardado. Tus últimos cambios no están incluidos: vuelve a hacerlos si aún los quieres.",
+    "close": "Entendido"
+  },
+  "bar": {
+    "toSections": "A las secciones",
+    "toContent": "Al contenido"
+  },
+  "choices": {
+    "heading": "Elige elementos",
+    "sections": "Secciones de este currículum",
+    "emptyLibrary": "Tu biblioteca aún no tiene nada para marcar. Escribe primero tu experiencia allí.",
+    "fromLibrary": "Todo lo que puedes marcar viene de tu biblioteca. Añade o cambia los elementos allí."
+  },
+  "head": {
+    "heading": "Nombre y contactos",
+    "text": "Tu nombre y tu ubicación siempre van al principio. Un contacto solo se muestra si lo marcas.",
+    "noName": "Aún no hay nombre. Escríbelo en tu biblioteca."
+  },
+  "new": {
+    "mark": "Nuevo",
+    "count_one": "{{count}} elemento es nuevo desde que creaste este currículum. Solo se muestra si lo marcas.",
+    "count_other": "{{count}} elementos son nuevos desde que creaste este currículum. Solo se muestran si los marcas.",
+    "none": "Ya no quedan elementos nuevos.",
+    "first": "Ir al primer elemento nuevo",
+    "leaveOut": "Dejar fuera",
+    "leaveOutAll": "Dejar fuera todos los nuevos"
+  },
+  "notShown": {
+    "job": "No se muestra: marca también su empleo.",
+    "role": "No se muestra: marca también su puesto.",
+    "group": "No se muestra: marca también su grupo.",
+    "section": "No se muestra: marca también su sección.",
+    "needsRole": "No se muestra: marca uno de sus puestos.",
+    "needsSkill": "No se muestra: marca una habilidad.",
+    "needsItem": "No se muestra: marca un elemento.",
+    "empty": "No se muestra: no contiene nada."
+  },
+  "content": {
+    "heading": "Contenido",
+    "nothing": "Aún no se muestra nada. Marca un elemento para verlo aquí."
+  },
+  "announce": {
+    "alsoTicked_one": "{{name}}: también se marcó {{count}} elemento que contiene.",
+    "alsoTicked_other": "{{name}}: también se marcaron {{count}} elementos que contiene.",
+    "parentsTicked": "También se marcó: {{names}}.",
+    "notShownNow_one": "{{name}}: {{count}} elemento marcado que contiene ya no se muestra.",
+    "notShownNow_other": "{{name}}: {{count}} elementos marcados que contiene ya no se muestran.",
+    "parentNotShown": "{{name}} ya no se muestra, porque no se muestra nada de lo que contiene.",
+    "leftOut_one": "Se dejó fuera {{count}} elemento nuevo.",
+    "leftOut_other": "Se dejaron fuera {{count}} elementos nuevos.",
+    "elsewhere": "La página muestra ahora cambios guardados más recientes.",
+    "sentAgain": "También se envían de nuevo tus cambios anteriores."
+  }
+}
