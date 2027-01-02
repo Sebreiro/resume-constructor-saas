@@ -218,3 +218,19 @@ ordinary Arabic or Hebrew names.
   proves that the typed text stays.
 - **Component tests of the kinds.** Each kind runs the shared cases for its form and its list, and has its own cases for
   each error of the server. Their weak point is W-01: none of them changes a date while a save runs.
+
+## Fixes
+
+- **W-01:** fixed in `cc780a4`. The forms compare the box and a month without its year, and never send them. Cases for
+  each date of the four kinds stand in `use-item-send.test.tsx`.
+- **I-01:** two cases in `26eddbb`. `rightmostIn` measures boxes and not a text that runs out of its box, so each case also
+  looks at the width of the page, as the cases of the other kinds do.
+- **I-02:** fixed in `26eddbb`: the check waits for two drawings.
+- **I-03:** fixed in `26eddbb`: the watcher also has to see a text of the second user.
+- **I-04:** left. The names change when Phase 8 moves these files; the style file has its new name in `d69ab76`.
+- **I-05:** fixed in `d69ab76`.
+- **I-06:** fixed in `bb3c1be`.
+- **I-07:** fixed in `9a4235c`. The whole suite had 181 failures in WebKit and not three. The library has none now. The 54
+  that are left, of the account pages, the sign-up and the header, are explained at `COMPONENT_BROWSER` in
+  `vitest.config.ts`.
+- **I-08:** left. It is decided once for all names in sentences, in Phase 6.
