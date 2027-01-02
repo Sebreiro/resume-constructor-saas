@@ -38,7 +38,7 @@ export interface ChangedItem {
  * For component tests only. What a form says when its item, or what a new item belongs to, is gone.
  */
 export interface GoneItem {
-  /** Whether the item of an edit is gone, or the job or the role of a new item. */
+  /** Whether the item of an edit is gone, or the item a new one belongs to. */
   readonly what: "item" | "parent";
 
   /** The library without it. */

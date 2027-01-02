@@ -370,6 +370,7 @@ export const DateRange = ({ boxLabel, ...group }: DateRangeProps) => {
     <DateGroup label={t("field.datesOptional")} hint={t("hint.dates")}>
       <EdgeDateField {...group} edge="start" isRequired={false} />
       <CheckboxField
+        autoComplete="off"
         checked={values.goesOn}
         onChange={({ target }) => {
           onChange({ goesOn: target.checked }, dateRangeFields);

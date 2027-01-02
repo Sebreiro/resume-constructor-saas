@@ -107,7 +107,7 @@ const ItemQuestion = <Item extends StoredItem>({
       version={version}
       question={questionOf(item)}
       confirm={confirmText}
-      isOnlyRole={!canDelete}
+      canDelete={canDelete}
       remove={(shownVersion) => remove(id, { version: shownVersion })}
     />
   );

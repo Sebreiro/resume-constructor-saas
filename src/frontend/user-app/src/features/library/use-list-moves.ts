@@ -310,7 +310,7 @@ const useMoveRun = (options: ListMovesOptions, change: ChangeMoves): ((move: Ite
 
 /**
  * Keeps the moves of every list of the library page. They are kept here and not in a list, because a move can outlive
- * its list: the job or the role it belongs to may be gone when the answer comes.
+ * its list: the item that holds the list may be gone when the answer comes.
  *
  * The pressed order is held over the one of the cache, which never gets a guessed order, until the library was read
  * again. The text of a move stands at its item, or at the nearest heading that is left. It leaves with the next move of

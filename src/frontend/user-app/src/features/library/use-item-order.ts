@@ -63,8 +63,8 @@ const noWay: ItemMoves = { up: undefined, down: undefined };
  * shows the new order at once and sends it, and the cache keeps the stored one until the library was read again. While
  * the move runs, the move buttons of this list wait. An item that came meanwhile stands at the end.
  *
- * The page keeps the moves and not the list, so a move ends well for the page also when the job or the role of the list
- * is gone by then: see `useListMoves` for the ends.
+ * The page keeps the moves and not the list, so a move ends well for the page also when the item that holds the
+ * list is gone by then: see `useListMoves` for the ends.
  *
  * @typeParam Item - A stored item.
  * @param options - The page, the list and what its kind gives.

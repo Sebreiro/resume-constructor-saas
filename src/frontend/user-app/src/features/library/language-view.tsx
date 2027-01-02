@@ -10,8 +10,8 @@ export interface LanguageLevelTextProps {
 }
 
 /**
- * The level of a language in the words of the select. A level the app does not know is left out, and its name is never
- * shown.
+ * The level of a language in the words of the select. A level the app does not know would be left out, and its name not
+ * shown, but the page never gets one: the schema of the answer refuses it first, and then the library does not load.
  *
  * @param props - The level.
  * @returns The line, or nothing.

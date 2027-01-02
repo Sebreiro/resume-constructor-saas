@@ -39,7 +39,7 @@ export const CertificationLines = ({ issuer, issued, expires, link }: Certificat
       {issued == null ? null : <p className={styles["line"]}>{issuedText(issued)}</p>}
       {expires == null ? null : <p className={styles["line"]}>{validUntilText(expires)}</p>}
       {link == null ? null : (
-        <p className={styles["line"]}>
+        <p className={styles["line"]} dir="auto">
           <StoredLink address={link} />
         </p>
       )}

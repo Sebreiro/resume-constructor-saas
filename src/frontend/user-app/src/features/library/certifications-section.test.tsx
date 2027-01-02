@@ -135,6 +135,7 @@ test("a certification shows what it has, in one order, each line 4 pixels under 
   expect(textsIn("certifications", "li:last-child :is(h3, p)")).toEqual(["First aid"]);
   const link = page.getByRole("link", { name: "https://board.example.test/check", exact: true });
   await expect.element(link).toHaveAttribute("target", "_blank");
+  expect(link.element().parentElement?.dir).toBe("auto");
   const lines = [...container.querySelectorAll("#certifications li:first-child :is(h3, p)")];
   const rects = lines.map((line) => line.getBoundingClientRect());
   expect(rects.slice(1).map(({ top }, index) => Math.round(top - (rects[index]?.bottom ?? 0)))).toEqual([4, 4, 4, 4]);

@@ -62,7 +62,7 @@ const TestRoles = ({ page: libraryPage }: Pick<OpenItemProps, "page">) => {
               version={version}
               question={t("delete.role", { name: title })}
               confirm={t("delete.confirmRole")}
-              isOnlyRole={roles.length === 1}
+              canDelete={roles.length > 1}
               remove={(shownVersion) => remove(id, shownVersion)}
             />
           ) : null}

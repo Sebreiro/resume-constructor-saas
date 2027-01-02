@@ -500,8 +500,8 @@ const actionsOf = <Item extends SavedItem, Values, Field extends string>(
  * again. The choices stay through every failure. When the stored item says what the form says, the form closes as after
  * a save.
  *
- * When the item is gone, or the job or the role a new item belongs to, the form says so and keeps its text, so the user
- * can copy it. It says so after a refusal, and as soon as a library was read that holds it no longer. "Save" waits for
+ * When the item is gone, or the item a new one belongs to, the form says so and keeps its text, so the user can copy
+ * it. It says so after a refusal, and as soon as a library was read that holds it no longer. "Save" waits for
  * good, and "Cancel" reads the library before the form leaves. See {@link useSend} for what a refusal means.
  *
  * A full list, a full library and too many changes have a text of their own. Every other refusal and every failure
