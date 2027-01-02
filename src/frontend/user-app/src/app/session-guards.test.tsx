@@ -14,7 +14,7 @@ const signInTitle = "Sign in";
 const signUpTitle = "Create your account";
 const startTitle = "One library, many resumes";
 const resumesTitle = "Your resumes";
-const composerTitle = "Resume";
+const composerTitle = "Resume not found";
 const libraryTitle = "Your library";
 const termsTitle = "Terms of Service";
 const checkingText = "Checking your session…";
@@ -28,7 +28,8 @@ const passwordLabel = "Password";
 const mockAddress = "ada@example.test";
 
 /**
- * The address of one resume. No answer about it is needed: the guard does not know which resumes there are.
+ * The address of one resume. The mock server holds none, and the guard does not know that: it leads to the page, which
+ * says at the end that there is no such resume.
  */
 const resumeAddress = "/resumes/0d5b8a71-3c2e-4f90-b6a4-7e1f2c9d8a03";
 

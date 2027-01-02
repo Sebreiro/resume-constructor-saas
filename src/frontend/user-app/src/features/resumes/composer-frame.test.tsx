@@ -4,6 +4,7 @@ import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { ApiNetworkError } from "@/api";
+import type { ResumeChangePhase } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { applyChange, changesOf, choicesOf, resolveResume } from "@/shared/resume";
 import type { LibraryInput, ResumeInput, ResumePress } from "@/shared/resume";
@@ -18,7 +19,6 @@ import {
   fullResume,
 } from "@/shared/testing";
 import { ComposerFrame } from "./composer-frame";
-import type { SavePhase } from "./save-bar";
 import type { SaveOutcome } from "./use-joined-announcements";
 
 /**
@@ -32,7 +32,7 @@ interface Given {
   readonly node: ReactNode;
 }
 
-const inPhase = (phase: SavePhase, error?: unknown): SaveOutcome => ({ phase, error, isDropped: false });
+const inPhase = (phase: ResumeChangePhase, error?: unknown): SaveOutcome => ({ phase, error, isDropped: false });
 
 const atRest = inPhase("rest");
 

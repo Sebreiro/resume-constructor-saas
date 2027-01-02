@@ -2,12 +2,13 @@ import { useState } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { ApiHttpError, ApiNetworkError, ApiTimeoutError, ApiValidationError } from "@/api";
+import type { ResumeChangePhase } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { pressByKey, renderScreen, waitForArrival } from "@/shared/testing";
 import { SaveBar } from "./save-bar";
-import type { SavePhase, SaveState } from "./save-bar";
+import type { SaveState } from "./save-bar";
 
-const inPhase = (phase: SavePhase, error?: unknown): SaveState => ({ phase, error });
+const inPhase = (phase: ResumeChangePhase, error?: unknown): SaveState => ({ phase, error });
 
 const onTryAgain = vi.fn<() => void>();
 
@@ -71,9 +72,9 @@ const phases = {
   readingAgain: { en: "Saving…", es: "Guardando…", dot: muted, buttons: [] },
   failed: { en: `${failedText} ${lostText}`, es: /^Puede que tus últimos cambios/u, dot: red, buttons: ["Try again"] },
   refused: { en: elsewhereText, es: /cambió en otra pestaña/u, dot: red, buttons: ["Got it"] },
-} as const satisfies Readonly<Record<SavePhase, unknown>>;
+} as const satisfies Readonly<Record<ResumeChangePhase, unknown>>;
 
-const phaseNames = Object.keys(phases) as readonly SavePhase[];
+const phaseNames = Object.keys(phases) as readonly ResumeChangePhase[];
 
 test.for(phaseNames)("in the phase %s the bar has its text, its dot and its button", async (phase) => {
   const { en, es, dot, buttons } = phases[phase];
