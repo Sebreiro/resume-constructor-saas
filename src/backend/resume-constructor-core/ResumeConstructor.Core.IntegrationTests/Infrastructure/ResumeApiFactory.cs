@@ -2,6 +2,8 @@ using System;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Net.Http;
+using System.Threading;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -37,7 +39,8 @@ namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 /// the host itself and never leaves the process: in Development it finds the stand-in, and elsewhere an unknown
 /// path. One method hands that handler over, and it is the one exemption of the ban on the test server. A host
 /// starts only when the factory listens for the outcome (<see cref="HeldHost"/>), so a test of a refused start
-/// gets the error of the host at every speed of the machine.
+/// gets the error of the host at every speed of the machine. A host builds its routes once, and a disposed host leaves
+/// the memory: a test run makes more than a thousand hosts, so each of the two decides how long it takes.
 /// </summary>
 internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
 {
@@ -85,6 +88,8 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
                 value: _databasePath ?? Path.Combine(path1: _databaseFolder, path2: $"{Guid.NewGuid():N}.db"));
         UseTestSettings(builder: builder);
         builder.ConfigureTestServices(servicesConfiguration: KeepTheIdentityAdapterInProcess);
+        builder.ConfigureTestServices(servicesConfiguration: BuildTheRoutesOnce);
+        LeaveNothingBehind(builder: builder);
         if (_testServices is not null)
         {
             builder.ConfigureTestServices(servicesConfiguration: _testServices);
@@ -176,10 +181,33 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
     private readonly string? _databasePath;
     private readonly string _databaseFolder;
 
+    /// <summary>
+    /// Gives the identity adapter the handler of the in-process server, for the whole life of the host. By default a
+    /// handler is changed every two minutes, so that a client sees a new network address of its server. An in-process
+    /// server has none, and the timer of that change keeps a disposed host in memory for the two minutes.
+    /// </summary>
     private static void KeepTheIdentityAdapterInProcess(IServiceCollection services)
     {
         services.AddHttpClient(name: GoogleRegistration.HttpClientName)
-                .ConfigurePrimaryHttpMessageHandler(configureHandler: InProcessHandler);
+                .ConfigurePrimaryHttpMessageHandler(configureHandler: InProcessHandler)
+                .SetHandlerLifetime(handlerLifetime: Timeout.InfiniteTimeSpan);
+    }
+
+    private static void BuildTheRoutesOnce(IServiceCollection services)
+    {
+        services.AddSingleton<IAuthorizationPolicyProvider, PoliciesWithoutCache>();
+    }
+
+    /// <summary>
+    /// Makes a disposed host leave the memory. A host that watches its settings files for a change does not close the
+    /// watch of the user secrets, so a test host does not watch them: no test changes a settings file under a running
+    /// host. <see cref="PipelineLimiters"/> stops the limiter that the framework leaves running.
+    /// </summary>
+    private static void LeaveNothingBehind(IWebHostBuilder builder)
+    {
+        builder.UseSetting(key: "hostBuilder:reloadConfigOnChange", value: bool.FalseString);
+        builder.ConfigureTestServices(
+                servicesConfiguration: services => services.AddSingleton<IStartupFilter, PipelineLimiters>());
     }
 
     /// <summary>

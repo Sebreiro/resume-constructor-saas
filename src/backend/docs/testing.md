@@ -98,6 +98,50 @@ does not depend on the shape of a port.
   `ClientAddress.CreateClient`: the middleware sets the address the client names as the remote address of the
   connection, where the product reads it.
 
+## What one host costs
+
+Almost every test starts a host of its own, so a run starts more than a thousand hosts in one process, and the cost of
+one host decides how long the run takes. Two things make up most of that cost, and the factory keeps both small.
+
+**The routes.** ASP.NET Core writes and compiles the code that reads the request of a route and calls its handler while
+the host runs. That is most of the processor time of a test host, and it grows with every route of the product. The
+framework also builds all routes twice in each host. The first time is only for a cache of the authorization policies.
+`PoliciesWithoutCache` turns that cache off in a test host, so the routes are built once; the policy of a route is then
+made at each request, by the same code. The product keeps the cache, because it starts once and answers many requests.
+
+**The hosts before it.** A host that stays in memory after its test keeps its compiled code too, and the more of that
+code there is, the longer the runtime takes to compile more. So when nothing frees the hosts, every test is slower than
+the one before it. Three things kept a disposed host in memory, and `ResumeApiFactory` ends each of them:
+
+| What kept the host | What the factory does |
+|--------------------|-----------------------|
+| The timer with which the HTTP client factory changes a handler after two minutes | The handler of the in-process server is never changed (`SetHandlerLifetime`) |
+| The limiter that the rate limiter middleware makes for itself and never disposes, with a timer that runs every 100 ms | `PipelineLimiters` disposes it with the host |
+| The watch of the user secrets file, which a host does not close; only on a machine that has user secrets | A test host does not watch its settings files (`hostBuilder:reloadConfigOnChange`) |
+
+Measured with 800 hosts on four cores, each with a signed-in account and a full library:
+
+| | Time per host, first 100 | Time per host, last 100 | Hosts in memory at the end |
+|---|---|---|---|
+| Routes built twice, hosts kept | 266 ms | 799 ms | 801 |
+| The factory as it is | 220 ms | 184 ms | 2 |
+
+`HostCostTests` in `Hosting/` guard both. They count how often a host builds a route, and how many disposed hosts are
+still in memory. They measure no time, because the time of a run depends on the machine.
+
+What to avoid:
+
+- a timer, a thread, a watch of files, a static event or a static list that outlives its host, in the product and in a
+  test. `HostCostTests` fail for one in the product;
+- a second reader of the routes at the start of the host, such as a service that takes `EndpointDataSource` and reads it
+  in its constructor: it builds every route once more;
+- a second host in a test that needs only one;
+- the [request delegate generator](https://learn.microsoft.com/aspnet/core/fundamentals/aot/request-delegate-generator/rdg)
+  as a way to save the compilation. In ASP.NET Core 10 it changes answers of the product: a body that is empty or
+  `null` is refused before the filters of a group run, so such a call takes no permit of the limit of library changes,
+  and an empty value of a number in the query, such as `?version=`, is read as `0` and not refused.
+  `LibraryChangeLimitTests` and `ContactTests` fail with it.
+
 ## Coverage gate
 
 The integration test run must cover at least 90% of the lines and 80% of the branches of the product assemblies,
