@@ -2,8 +2,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { libraryQueryOptions } from "@/api";
 import type { LibraryResponseDto } from "@/api";
+import { useKnownParts } from "./known-parts";
 import type { LibraryPage } from "./library-page";
-import { isIn } from "./library-rows";
+import { isIn, itemsAround } from "./library-rows";
+import { usePageAtRest } from "./page-at-rest";
 import { useLibraryFocus } from "./use-library-focus";
 import { useListMoves } from "./use-list-moves";
 import { useOpenPart } from "./use-open-part";
@@ -19,6 +21,9 @@ import { useOpenPart } from "./use-open-part";
  * The cache is asked for the library at each drawing, because a part of the page that draws itself again after a read
  * can come before the page is told of that read. So the end of a change and the library after it are one step.
  *
+ * What an answer says again is the same object as before, and the items nothing of the page is at get the page at rest.
+ * So a press or a change draws only the items it changes.
+ *
  * The form of an item stands in the place of its text. When the page cannot show the item that was just made, because
  * it was deleted elsewhere by then, the form stays where it was opened.
  *
@@ -32,7 +37,8 @@ export const useLibraryPage = (
 ): LibraryPage => {
   const queryClient = useQueryClient();
   const read = queryClient.getQueryData(libraryQueryOptions().queryKey);
-  const library = read?.libraryId === drawn.libraryId ? read : drawn;
+  const answer = read?.libraryId === drawn.libraryId ? read : drawn;
+  const library = useKnownParts(answer);
   const openPart = useOpenPart();
   const focus = useLibraryFocus();
   const [last, setLast] = useState(library);
@@ -48,7 +54,10 @@ export const useLibraryPage = (
   if (part?.spot === "delete" && !isIn(library, part)) {
     openPart.close();
   }
-  const moves = useListMoves({ library, shown, isPartGone, openPart, focus, announce });
+  const moves = useListMoves({ answer, shown, isPartGone, openPart, focus, announce });
+  const inUse = [formAt, part, moves.problem?.place, ...moves.lists].filter((place) => place !== undefined);
+  const itemsInUse = inUse.flatMap((place) => itemsAround(shown, place));
+  const page = { library: shown, isPartGone, openPart, formAt, focus, moves, itemsInUse, announce, onSavedNotRead };
 
-  return { library: shown, isPartGone, openPart, formAt, focus, moves, announce, onSavedNotRead };
+  return { ...page, atRest: usePageAtRest(page) };
 };

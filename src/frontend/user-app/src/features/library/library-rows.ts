@@ -66,6 +66,20 @@ export const headingsAround = (before: LibraryResponseDto, part: LibraryPlace): 
 };
 
 /**
+ * Lists the stored items a place stands in, the nearest one first: the item the place is about, or for a new item the
+ * one it belongs to, and then every item around that one. A place of a list of the page stands in none.
+ *
+ * @param library - The library.
+ * @param place - The place.
+ * @returns The items, or none when the library does not hold what the place is about.
+ */
+export const itemsAround = (library: LibraryResponseDto, place: LibraryPlace): readonly ItemPlace[] => {
+  const item = itemOf(place);
+  const over = item && headingsOver(library, item);
+  return item === undefined || over === undefined ? [] : [item, ...over.filter(({ id }) => id !== undefined)];
+};
+
+/**
  * Names the first of the {@link headingsAround} that is still there.
  *
  * @param before - The library that still holds the item and what is around it.

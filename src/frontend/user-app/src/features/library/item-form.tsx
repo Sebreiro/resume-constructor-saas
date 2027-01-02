@@ -9,6 +9,7 @@ import styles from "./item-form.module.css";
 import type { LibraryPage } from "./library-page";
 import type { ItemFormState } from "./use-item-save";
 import type { LibraryPlace } from "./use-library-focus";
+import { useIsWaiting } from "./waiting-part";
 
 /**
  * The props of {@link ItemForm}.
@@ -150,13 +151,14 @@ export const ItemForm = ({ title, form, children, isWide = false }: ItemFormProp
  */
 export const PageButton = ({ page, place, itemNameId, onPress, ...look }: PageButtonProps) => {
   const id = page.focus.idOf(place);
+  const isWaiting = useIsWaiting(page);
 
   return (
     <Button
       {...look}
       id={id}
       aria-labelledby={itemNameId === undefined ? undefined : `${id} ${itemNameId}`}
-      aria-disabled={page.openPart.isWaiting || onPress === undefined}
+      aria-disabled={isWaiting || onPress === undefined}
       onClick={() => {
         if (onPress !== undefined) {
           page.openPart.press(onPress);

@@ -1,17 +1,18 @@
 import type { ReactNode } from "react";
-import { HeadedItem } from "./headed-item";
-import type { HeadedItemProps } from "./headed-item";
 import cardStyles from "./item-card.module.css";
 import styles from "./item-section.module.css";
 
 /**
- * The props of {@link ItemGroupCard}: those of the item, whose level follows from where the group stands.
+ * The props of {@link ItemGroupCard}.
  */
-export interface ItemGroupCardProps extends Omit<HeadedItemProps, "level"> {
+export interface ItemGroupCardProps {
+  /** The name of the item, which names the group. */
+  readonly name: string;
+
   /** Whether the group stands in the card of another item. */
   readonly isInCard: boolean;
 
-  /** What stands under the item: its own list, or nothing. */
+  /** The item itself, and under it its own list when it has one. */
   readonly children: ReactNode;
 }
 
@@ -21,12 +22,11 @@ export interface ItemGroupCardProps extends Omit<HeadedItemProps, "level"> {
  * heading of level 3. In the card of another item it is a part of that card with a line above it, and its heading has
  * level 4.
  *
- * @param props - The page, the item, its name, its details, its actions, its question, its place and its list.
+ * @param props - The name of the item, the place of the group, and what stands in it.
  * @returns The group.
  */
-export const ItemGroupCard = ({ isInCard, children, ...item }: ItemGroupCardProps) => (
-  <div className={isInCard ? styles["section"] : cardStyles["card"]} role="group" aria-label={item.name}>
-    <HeadedItem {...item} level={isInCard ? 4 : 3} />
+export const ItemGroupCard = ({ name, isInCard, children }: ItemGroupCardProps) => (
+  <div className={isInCard ? styles["section"] : cardStyles["card"]} role="group" aria-label={name}>
     {children}
   </div>
 );

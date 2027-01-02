@@ -3,7 +3,7 @@ import { mockFilledLibrary } from "@/api";
 import type { LibraryResponseDto } from "@/api";
 import { libraryKinds } from "./library-kinds";
 import type { KindPlace, ListedKind } from "./library-kinds";
-import { headingNear, headingsAround, isIn } from "./library-rows";
+import { headingNear, headingsAround, isIn, itemsAround } from "./library-rows";
 import { sectionLists, testItemId } from "./library-test-page";
 import type { ItemPlace } from "./use-library-focus";
 
@@ -201,5 +201,18 @@ test.for(expectedPlaces)(
 
     expect(heldIds("edit")).toEqual([id]);
     expect(heldIds("add")).toEqual(under === undefined ? [] : [under.id]);
+  },
+);
+
+test.for(expectedPlaces)(
+  "what is open at an item, or at a new one beside it, is in every item around it: $kind",
+  ({ kind, id, under, headings }) => {
+    const around = headings.filter((heading) => heading.id !== undefined);
+    const itemsOf = (spot: "delete" | "add", placeId: string | undefined) =>
+      itemsAround(filled, { spot, kind, id: placeId }).map((item) => ({ kind: item.kind, id: item.id }));
+
+    expect(itemsOf("delete", id)).toEqual([{ kind, id }, ...around]);
+    expect(itemsOf("add", under?.id)).toEqual(around);
+    expect(itemsOf("delete", "gone")).toEqual([]);
   },
 );

@@ -54,6 +54,9 @@ export interface ListCalls {
  * moves, the action row, the question before a delete, the add button and the place of the forms. What the form of an
  * item has of its own is in the `ItemKind`. The two hooks run at each drawing of the list and of an open question.
  *
+ * An item is drawn again only when it changes, so the kind is one constant object, and what an item shows comes from
+ * the item alone. What can change by itself, such as a text in the active language, is read by a hook in a component.
+ *
  * @typeParam Item - A stored item.
  */
 export interface ListKind<Item extends StoredItem> {
@@ -80,7 +83,10 @@ export interface ListKind<Item extends StoredItem> {
   /** Draws what an item shows; for an item with a heading, what stands under it. */
   readonly textOf: (item: Item) => ReactNode;
 
-  /** Draws the list that stands in a group; left out for an item without one. It stays while its form is open. */
+  /**
+   * Draws the list that stands in a group; left out for an item without one. It stays while its form is open. It hands
+   * the page on and reads nothing of it itself, because a list in which nothing is open has the page at rest.
+   */
   readonly listOf?: (page: LibraryPage, item: Item) => ReactNode;
 
   /** Tells whether an item of a list with so many items has a "Delete"; left out when every item has one. */
