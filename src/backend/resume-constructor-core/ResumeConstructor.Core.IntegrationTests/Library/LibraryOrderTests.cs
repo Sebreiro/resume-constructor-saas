@@ -5,7 +5,9 @@ using System.Net;
 using System.Net.Http;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
+using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
+using ResumeConstructor.Core.IntegrationTests.Protection;
 using Shouldly;
 using Xunit;
 
@@ -21,6 +23,37 @@ public sealed class LibraryOrderTests
     public static TheoryData<string> Lists
     {
         get { return [.. LibraryLists.All.Select(selector: list => list.Name)]; }
+    }
+
+    /// <summary>
+    /// Every mapped route of an order has an entry in <see cref="LibraryLists"/>, and every entry has its route, so the
+    /// proofs of this class and of <see cref="CreationMomentTests"/> run for each list. The failure names the address.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task EveryOrderRoute_OfTheHost_HasAnEntryInTheTable()
+    {
+        await using var factory = new ResumeApiFactory();
+        var anyIds = new LibraryFiller.Filled(
+                libraryId: Guid.NewGuid(),
+                ids:
+                [
+                    .. Enumerable.Range(start: 0, count: LibraryFiller.ItemsOfAFullLibrary)
+                            .Select(selector: _ => Guid.NewGuid()),
+                ]);
+
+        IEnumerable<string> mapped = MappedRoutes.ReadAll(factory: factory)
+                .Where(predicate: route => route.ChangesSomething && route.IsUnder(address: ApiRoutes.Library))
+                .Select(selector: route => WithoutTheIds(address: route.Path))
+                .Where(predicate: address => address.EndsWith(
+                        value: OrderEnd,
+                        comparisonType: StringComparison.Ordinal));
+
+        LibraryLists.All.Select(selector: list => WithoutTheIds(address: list.AddressOf(anyIds) + OrderEnd))
+                .Order(comparer: StringComparer.Ordinal)
+                .ShouldBe(
+                        expected: mapped.Order(comparer: StringComparer.Ordinal),
+                        customMessage: "Every list whose order a user can change has one entry in LibraryLists.");
     }
 
     /// <summary>
@@ -198,8 +231,18 @@ public sealed class LibraryOrderTests
         }
     }
 
+    private const string OrderEnd = "/order";
     private const string Email = "ada.lovelace@example.test";
     private const string OtherEmail = "grace.hopper@example.test";
+
+    /// <summary>Puts one word in the place of each id of an address, so two addresses of a list are the same.</summary>
+    private static string WithoutTheIds(string address)
+    {
+        return string.Join(
+                separator: '/',
+                values: address.Split(separator: '/')
+                        .Select(selector: part => Guid.TryParse(input: part, result: out _) ? "id" : part));
+    }
 
     /// <summary>Signs a new user in and gives the library, and the ids of a list of three items.</summary>
     private static async Task<(LibraryFiller.Filled Filled, Guid[] Ids)> SignInAsync(

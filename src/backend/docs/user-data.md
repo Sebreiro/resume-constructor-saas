@@ -53,11 +53,11 @@ the folder `Library/`, unless a step says otherwise.
    with as few as the kind allows, and add the rows that [a new route](#a-new-route) needs. Each route gets a `Step`
    in `LibrarySecretLogTests`, as [testing](testing.md#database-tests) describes.
 
-Tests fail while the record, a row, a deletion or a `Step` is missing. No test notices when these are forgotten, so a
-reviewer looks for them: the rules of the values (`ItemRuleTests`, `UserLibraryTests`), the deletion and the order
-of the kind in `ChangeLogTests`, its rows in `OwnedContextTests` and `AccountStoreTests`, a parent of another account
-in `OwnedSaveTests`, the use cases on both stores (`LibraryUseCaseStoreTests`), what the routes do (a class like
-`ContactTests`) and the order of the list (`LibraryOrderTests`).
+Tests fail while the record, a row, a deletion, the entry of a list or a `Step` is missing. No test notices when these
+are forgotten, so a reviewer looks for them: the rules of the values (`ItemRuleTests`, `UserLibraryTests`), the
+deletion and the order of the kind in `ChangeLogTests`, its rows in `OwnedContextTests` and `AccountStoreTests`, a
+parent of another account in `OwnedSaveTests`, the use cases on both stores (`LibraryUseCaseStoreTests`) and what the
+routes do (a class like `ContactTests`).
 
 ## Adding a table
 
@@ -148,7 +148,8 @@ limit gets 429. What the route does has tests of its own. Without the row `Wrong
 fail and name the route.
 
 A new kind of item gets its names in `RouteSamples` first, and the address under which it is deleted in the list of
-deletions in `WrongUserTests`. A route that asks for no session joins the list of public routes in `WrongUserTests` with
+deletions in `WrongUserTests`. Its list gets one entry in `LibraryLists`, for which `LibraryOrderTests` prove the order
+and `CreationMomentTests` the moment an item was made. A route that asks for no session joins the list of public routes in `WrongUserTests` with
 its reason; a route of the library never does.
 
 ### Loading and saving
