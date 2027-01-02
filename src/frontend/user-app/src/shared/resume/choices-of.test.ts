@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { fullResume, libraryItems, libraryOf, resumeLibrary, resumeOf, ticked } from "@/shared/testing";
 import { choicesOf, everyChoice } from "./choices-of";
 import { indexOfLibrary } from "./library-index";
-import type { LibraryInput, NotShownReason, ResumeInput } from "./resume-types";
+import type { ItemChoice, LibraryInput, NotShownReason, ResumeInput, SectionMoves } from "./resume-types";
 
 const { contact, summary, job, role, bullet, skillGroup, skill, ownSection, ownItem, project } = libraryItems();
 
@@ -110,4 +110,86 @@ test("R-36 only an item that is ticked and not shown has a reason", () => {
 
   expect(withReason.map(({ id }) => id)).toEqual(["skill"]);
   expect(everyChoiceOf(resumeOf()).every(({ notShown }) => notShown === undefined)).toBe(true);
+});
+
+const later = libraryItems("2027-01-03T08:30:00+00:00");
+
+const grown = libraryOf({
+  contacts: [contact("contact"), later.contact("new contact")],
+  summaries: [later.summary("new summary"), summary("summary")],
+  jobs: [
+    job("job", role("role", bullet("bullet"), later.bullet("new bullet"))),
+    later.job("new job", later.role("new role")),
+  ],
+  customSections: [later.ownSection("new section", later.ownItem("new item"))],
+});
+
+const newIdsOf = (resume: ResumeInput): readonly string[] => choicesOf(grown, resume).newItemIds;
+
+test("R-45 an item is new when it was made after the resume and the resume has no word on its tick", () => {
+  const resume = resumeOf([...ticked("new job"), { itemId: "new bullet", isShown: false }]);
+  const newItems = everyChoiceOf(resume, grown).filter(({ isNew }) => isNew);
+
+  expect(newItems.map(({ id }) => id)).toEqual(["new contact", "new summary", "new role", "new section", "new item"]);
+  expect(choicesOf(library, resumeOf()).newItemIds).toEqual([]);
+});
+
+test.for([
+  { createdAt: "2027-01-02T08:30:00+00:00", isNew: false },
+  { createdAt: "2027-01-02T08:30:00.2+00:00", isNew: false },
+  { createdAt: "2027-01-02T08:30:00.2499999+00:00", isNew: false },
+  { createdAt: "2027-01-02T08:30:00.25+00:00", isNew: false },
+  { createdAt: "2027-01-02T08:30:00.2500001+00:00", isNew: true },
+  { createdAt: "2027-01-02T08:30:00.3+00:00", isNew: true },
+  { createdAt: "2027-01-02T08:30:01+00:00", isNew: true },
+])("R-46 an item made at $createdAt is new in a resume made at 08:30:00.25: $isNew", ({ createdAt, isNew }) => {
+  const resume = { ...resumeOf(), createdAt: "2027-01-02T08:30:00.25+00:00" };
+  const small = libraryOf({ projects: [libraryItems(createdAt).project("project")] });
+
+  expect(choiceOf("project", resume, small)?.isNew).toBe(isNew);
+});
+
+test("R-47 an item with a place only is still new", () => {
+  expect(newIdsOf(resumeOf([{ itemId: "new summary", position: 2 }]))).toContain("new summary");
+});
+
+test("R-48 the new items are listed in the order of the page", () => {
+  const resume = resumeOf([{ itemId: "new section", position: 1 }], [{ section: "WorkExperience", position: 2 }]);
+
+  expect(newIdsOf(resume)).toEqual([
+    "new contact",
+    "new section",
+    "new item",
+    "new bullet",
+    "new job",
+    "new role",
+    "new summary",
+  ]);
+});
+
+const movesIn = (choices: readonly (SectionMoves | ItemChoice)[]) =>
+  choices.map(({ hasMoves, canMoveUp, canMoveDown }) => ({ hasMoves, canMoveUp, canMoveDown }));
+
+const no = { hasMoves: false, canMoveUp: false, canMoveDown: false };
+
+const onlyUp = { hasMoves: true, canMoveUp: true, canMoveDown: false };
+
+const onlyDown = { hasMoves: true, canMoveUp: false, canMoveDown: true };
+
+const both = { hasMoves: true, canMoveUp: true, canMoveDown: true };
+
+test("R-52 an item has moves when it and another one of its list are shown, but none past the ends", () => {
+  const four = libraryOf({ projects: ["first", "second", "third", "fourth"].map(project) });
+  const movesFor = (...ids: readonly string[]) => movesIn(everyChoiceOf(resumeOf(ticked(...ids)), four));
+
+  expect(movesFor("first", "second", "fourth")).toEqual([onlyDown, both, no, onlyUp]);
+  expect(movesFor("second")).toEqual([no, no, no, no]);
+  expect(choiceOf("role", resumeOf(ticked("role", "other role")))).toMatchObject(no);
+});
+
+test("R-52 a section has moves when it and another one are shown", () => {
+  const movesFor = (...ids: readonly string[]) => movesIn(choicesOf(library, resumeOf(ticked(...ids))).sections);
+
+  expect(movesFor("first summary", "job", "role", "own section", "own item")).toEqual([onlyDown, both, no, onlyUp, no]);
+  expect(movesFor("first summary", "job", "own item")).toEqual([no, no, no, no, no]);
 });
