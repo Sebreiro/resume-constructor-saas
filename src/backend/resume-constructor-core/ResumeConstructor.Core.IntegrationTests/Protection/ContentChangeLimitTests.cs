@@ -339,40 +339,40 @@ public sealed class ContentChangeLimitTests
 
     /// <summary>
     /// On a host whose limit is one change, an account saves its profile once, and then every changing route of the
-    /// library, called with the ids of that account, answers 429 with the code <c>RateLimited</c> and changes nothing.
-    /// So every route has the limit, and all of them share the one count. The routes are those of
-    /// <see cref="RouteSamples"/>, where a changing route without a row fails.
+    /// library and of the resumes, called with the ids of that account, answers 429 with the code <c>RateLimited</c>,
+    /// which no cache may keep, and changes nothing. So every route has the limit, and all of them share the one count.
+    /// The routes are those of <see cref="RouteSamples"/>, where a changing route without a row fails.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task EveryChangingLibraryRoute_AccountIsOverItsLimit_Answers429AndChangesNothing()
+    public async Task EveryChangingRoute_AccountIsOverItsLimit_Answers429AndChangesNothing()
     {
         await using var shared = new ResumeApiFactory();
         await using WebApplicationFactory<Program> factory = WithPermits(shared: shared, permits: "1");
         using HttpClient client = factory.CreateClient();
-        LibraryFiller.Filled filled = await LibraryFiller.SignInWithALibraryAsync(
+        ResumeFiller.Filled filled = await ResumeFiller.SignInWithAResumeAsync(
                 factory: factory,
                 client: client,
                 email: FirstEmail);
+        Guid accountId = filled.Library.LibraryId;
         RouteSample[] samples = [.. RouteSamples.All.Where(predicate: sample => sample.Action is not null)];
-        HttpStatusCode last = await SaveAsync(client: client, accountId: filled.LibraryId, version: 1);
-        IReadOnlyList<string> before = await StoredLibraryRows.ReadAsync(
-                factory: factory,
-                accountId: filled.LibraryId);
+        HttpStatusCode last = await SaveAsync(client: client, accountId: accountId, version: 1);
+        IReadOnlyList<string> before = await StoredLibraryRows.ReadAsync(factory: factory, accountId: accountId);
 
         last.ShouldBe(expected: HttpStatusCode.OK);
         samples.ShouldNotBeEmpty();
         foreach (RouteSample sample in samples)
         {
-            LibraryAnswer answer = await sample.SendAsync(client: client, ids: RouteSamples.IdsOf(filled: filled));
+            LibraryAnswer answer = await sample.SendAsync(client: client, ids: RouteSamples.IdsOf(resume: filled));
 
             answer.StatusCode.ShouldBe(
                     expected: HttpStatusCode.TooManyRequests,
                     customMessage: sample.ToString());
             answer.ShouldRefuse(statusCode: HttpStatusCode.TooManyRequests, code: "RateLimited");
+            answer.IsNoStore.ShouldBeTrue(customMessage: sample.ToString());
         }
 
-        (await StoredLibraryRows.ReadAsync(factory: factory, accountId: filled.LibraryId)).ShouldBe(expected: before);
+        (await StoredLibraryRows.ReadAsync(factory: factory, accountId: accountId)).ShouldBe(expected: before);
     }
 
     /// <summary>Two routes with the limit share the one count of an account.</summary>

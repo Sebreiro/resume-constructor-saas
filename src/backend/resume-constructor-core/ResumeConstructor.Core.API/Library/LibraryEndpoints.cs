@@ -1,4 +1,3 @@
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
@@ -27,15 +26,13 @@ internal static class LibraryEndpoints
         RouteGroupBuilder library = app.MapGroup(prefix: string.Empty);
         library.WithTags(Tag)
                 .RequireAuthorization()
-                .AddEndpointFilter(routeHandlerFilter: ForbidStoring)
+                .AddEndpointFilter<NoStoreAnswers>()
                 .ProducesProblem(statusCode: StatusCodes.Status401Unauthorized)
                 .ProducesProblem(statusCode: StatusCodes.Status500InternalServerError);
         GetLibraryEndpoint.Map(app: library);
         MapChanges(library: library);
         return app;
     }
-
-    private const string NoStore = "no-store";
 
     /// <summary>
     /// Maps every route that changes the library. The group has the limit, so a route cannot be added here without it,
@@ -60,13 +57,5 @@ internal static class LibraryEndpoints
         SkillEndpoints.Map(app: changes);
         CustomSectionEndpoints.Map(app: changes);
         CustomItemEndpoints.Map(app: changes);
-    }
-
-    private static ValueTask<object?> ForbidStoring(
-            EndpointFilterInvocationContext context,
-            EndpointFilterDelegate next)
-    {
-        context.HttpContext.Response.Headers.CacheControl = NoStore;
-        return next(context);
     }
 }
