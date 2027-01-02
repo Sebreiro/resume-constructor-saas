@@ -10,6 +10,7 @@ import {
   LoadBlock,
   SectionLinks,
   useAnnouncement,
+  useLeavingGuard,
   usePageLoad,
   useSectionAddress,
 } from "@/shared/page-parts";
@@ -30,7 +31,6 @@ import { OpenForm } from "./open-form";
 import type { PagePartProps } from "./library-page";
 import { SkillsSection } from "./skills-section";
 import { SummariesSection } from "./summaries-section";
-import { useLeavingGuard } from "./use-leaving-guard";
 import { useLibraryPage } from "./use-library-page";
 import { WorkPart } from "./work-part";
 

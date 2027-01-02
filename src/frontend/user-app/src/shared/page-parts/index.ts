@@ -19,3 +19,4 @@ export { SectionLinks } from "./section-links";
 export type { PageRoute, PageSection, SectionLinksProps } from "./section-links";
 export { showSection, useSectionAddress } from "./use-section-address";
 export type { SectionAddressOptions } from "./use-section-address";
+export { useLeavingGuard } from "./use-leaving-guard";
