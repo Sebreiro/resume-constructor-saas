@@ -15,7 +15,7 @@ export interface FormVoiceOptions {
   /** The form element. */
   readonly formRef: ItemFormState["formRef"];
 
-  /** Whether a field holds something else than when the form opened. */
+  /** Whether a field holds something else than when the form opened, or a save of it ended without an answer. */
   readonly isChanged: boolean;
 
   /** The request of the form: whether it runs, and its message. */

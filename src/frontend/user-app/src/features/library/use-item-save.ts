@@ -159,6 +159,15 @@ export interface TypedValues<Item, Values, Field extends string> {
   /** Takes the stored item the form edits from now on. */
   readonly setOpened: (item: Item) => void;
 
+  /**
+   * Whether a save of `opened` ended without an answer. The server may hold what was sent then, so values that are
+   * those of `opened` are not stored for sure. It is so until the form has another stored item.
+   */
+  readonly isUnsure: boolean;
+
+  /** Says that a save ended without an answer. For a new item it changes nothing: there is no stored one. */
+  readonly onUnanswered: () => void;
+
   /** The values. */
   readonly values: Values;
 
@@ -183,12 +192,12 @@ const useTypedValues = <Item, Values, Field extends string>(
   options: ItemSaveOptions<Item, Values, Field>,
 ): TypedValues<Item, Values, Field> => {
   const { page, fields, inputs } = options;
-  const [opened, setOpened] = useState(() => {
+  const [start, setStart] = useState(() => {
     const item = options.find(page.library, undefined);
     senderOf(options, item);
-    return item;
+    return { opened: item, isUnsure: false };
   });
-  const [values, setValues] = useState(() => options.valuesOf(opened));
+  const [values, setValues] = useState(() => options.valuesOf(start.opened));
   const latestRef = useRef(values);
   const lines = useErrorLines(fields, inputs, (field, error) => options.errorText(field, error, values));
   const enterFirst = useEffectEvent(options.enter ?? (() => inputs[fields[0]].current?.focus()));
@@ -203,7 +212,19 @@ const useTypedValues = <Item, Values, Field extends string>(
     setValues(latestRef.current);
   };
 
-  return { opened, setOpened, values, latest: () => latestRef.current, onChange, lines };
+  return {
+    ...start,
+    setOpened: (item) => {
+      setStart({ opened: item, isUnsure: false });
+    },
+    onUnanswered: () => {
+      setStart((last) => ({ ...last, isUnsure: last.opened !== undefined }));
+    },
+    values,
+    latest: () => latestRef.current,
+    onChange,
+    lines,
+  };
 };
 
 /**
@@ -374,6 +395,7 @@ const useSaveRun = <Item extends SavedItem, Values, Field extends string>(
     page.openPart.setIsWaiting(false);
     lines.showRefused(outcome);
     if (outcome?.kind === "failed") {
+      typed.onUnanswered();
       void showStoredLibrary(queryClient);
     }
   };
@@ -401,7 +423,7 @@ const useSaveRun = <Item extends SavedItem, Values, Field extends string>(
  */
 const actionsOf = <Item extends SavedItem, Values, Field extends string>(
   options: ItemSaveOptions<Item, Values, Field>,
-  { opened, latest, lines }: TypedValues<Item, Values, Field>,
+  { opened, isUnsure, latest, lines }: TypedValues<Item, Values, Field>,
   { start, request, saved, isGone, finish, leaveFor, leaveGone }: ReturnType<typeof useSaveRun<Item, Values, Field>>,
   startAnswer: () => void,
 ): Pick<ItemFormState, "choice" | "onSubmit" | "onCancel"> => {
@@ -431,7 +453,7 @@ const actionsOf = <Item extends SavedItem, Values, Field extends string>(
     if (request.isSending || isGone || saved !== undefined || !settle()) {
       return;
     }
-    if (opened !== undefined && options.isSame(latest(), opened)) {
+    if (!isUnsure && opened !== undefined && options.isSame(latest(), opened)) {
       onCancel();
       return;
     }
@@ -485,7 +507,8 @@ const actionsOf = <Item extends SavedItem, Values, Field extends string>(
  * A full list, a full library and too many changes have a text of their own. Every other refusal and every failure
  * shows the text of a failed request with its trace id. After each of them "Save" is the retry. After a failure the
  * change may be stored all the same, so the library is read again behind the form. "Save" does not wait for that read:
- * a press before it ends sends an add again, and the library can then hold the item twice.
+ * a press before it ends sends an add again, and the library can then hold the item twice. An edit is not taken for
+ * unchanged any more, also when the first text is typed again: "Save" sends it, and a press elsewhere is held.
  *
  * When the session or the library that was read belongs to another account, nothing is said and no focus moves: the
  * page drops the form with everything else.
@@ -502,14 +525,14 @@ export const useItemSave = <Item extends SavedItem, Values, Field extends string
   const { t } = useTranslation("library");
   const formRef = useRef<HTMLFormElement>(null);
   const typed = useTypedValues(options);
-  const { opened, values, lines, onChange } = typed;
+  const { opened, isUnsure, values, lines, onChange } = typed;
   const run = useSaveRun(options, typed);
   const goneKey = goneKeyOf(options.part);
   const { message, startAnswer } = useFormVoice({
     typedOnText: run.isTypedOn ? t("form.changedSince") : undefined,
     openPart: options.page.openPart,
     formRef,
-    isChanged: !options.isSame(values, opened),
+    isChanged: isUnsure || !options.isSame(values, opened),
     request: run.request,
     changedText: run.saved === undefined ? undefined : t("conflict.changed"),
     goneText: run.isGone && goneKey !== undefined ? t(goneKey) : undefined,

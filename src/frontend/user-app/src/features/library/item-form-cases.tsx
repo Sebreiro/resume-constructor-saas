@@ -121,6 +121,12 @@ const form = page.getByRole("form");
 const message = form.getByRole("alert");
 
 /**
+ * Finds a text of the stored item in the choice after a conflict.
+ */
+const savedNow = (text: string): Locator =>
+  form.getByRole("group", { name: "Saved now", exact: true }).getByText(text, { exact: true });
+
+/**
  * Reads what a field holds: a text field has a value, and the area of a formatted text has its text.
  */
 const heldBy = (field: Locator): string | null => {
@@ -146,7 +152,7 @@ const PageOfAccount = ({ children }: { readonly children: ReactElement }) => {
  * part off the page once and puts it back.
  *
  * @param kind - The form.
- * @returns What the rendered screen gives.
+ * @returns What the rendered screen gives, and what the field held when the form opened.
  */
 export const renderTypedForm = async (kind: ItemFormKind) => {
   await applyAccountMock({ session: "signed-in" });
@@ -158,9 +164,11 @@ export const renderTypedForm = async (kind: ItemFormKind) => {
   );
   const rendered = await renderScreen(strictPage, { path: "/library" });
   await kind.open();
+  await expect.element(kind.field).toBeVisible();
+  const first = heldBy(kind.field) ?? "";
   await kind.field.fill(kind.typed);
 
-  return rendered;
+  return { ...rendered, first };
 };
 
 /**
@@ -250,8 +258,7 @@ const changedCases = (kind: ItemFormKind, { library, savedText, version, edit }:
     await renderTypedForm(kind);
     await applyLibraryMock({ library, calls: { [kind.operation]: "ItemChanged" } });
     await save.click();
-    const block = form.getByRole("group", { name: "Saved now", exact: true });
-    await expect.element(block.getByText(savedText, { exact: true })).toBeVisible();
+    await expect.element(savedNow(savedText)).toBeVisible();
     expect(heldBy(kind.field)).toBe(kind.typed);
   };
 
@@ -274,6 +281,28 @@ const changedCases = (kind: ItemFormKind, { library, savedText, version, edit }:
     await expect.element(edit).toHaveFocus();
     const [refused, sent] = sentLibraryRequests().map(({ body }) => body);
     expect(sent).toEqual({ ...Object(refused), version });
+  });
+};
+
+/**
+ * For the form of a stored item: the server stored the text, or another one came meanwhile, and the page got no answer.
+ */
+const unansweredCase = (kind: ItemFormKind, { library, savedText }: ChangedItem): void => {
+  test(`${kind.name}, stored without an answer, then typed back: Save asks the server`, async () => {
+    const { first } = await renderTypedForm(kind);
+    await applyLibraryMock({ calls: { [kind.operation]: "failed" }, library });
+    await save.click();
+    await expect.element(message).toHaveTextContent(failedText);
+    await expect.poll(libraryReads).toBe(2);
+    await applyLibraryMock({ calls: { [kind.operation]: "ok" } });
+    await kind.field.fill(first);
+
+    await save.click();
+
+    await expect.element(savedNow(savedText)).toBeVisible();
+    expect(heldBy(kind.field)).toBe(first);
+    const versions = sentLibraryRequests().map(({ body }) => (body as { readonly version: number }).version);
+    expect(versions).toEqual([kind.kept.version - 1, kind.kept.version - 1]);
   });
 };
 
@@ -585,6 +614,9 @@ export const itemFormCases = (kind: ItemFormKind): void => {
   }
   if (kind.changed !== undefined) {
     changedCases(kind, kind.changed);
+    if (kind.kept.version > 1) {
+      unansweredCase(kind, kind.changed);
+    }
     conflictInSightCases(kind, kind.changed);
   }
 };
