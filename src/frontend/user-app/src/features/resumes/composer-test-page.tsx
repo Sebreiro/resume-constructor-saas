@@ -6,8 +6,11 @@ import {
   applyAccountMock,
   applyLibraryMock,
   applyResumesMock,
+  libraryReads,
   releaseHeldResumeRequests,
   resumeChangesOf,
+  resumeReads,
+  sentResumeRequests,
   sessionQueryOptions,
 } from "@/api";
 import type { LibraryMockAnswer, ResumeResponseDto, ResumesMock } from "@/api";
@@ -184,3 +187,17 @@ export const answerAll = async (queue: ReturnType<typeof resumeChangesOf>): Prom
     })
     .toBe(false);
 };
+
+/**
+ * For component tests only. Counts the reads that the mock server took since the test began.
+ *
+ * @returns How often the library was asked, and how often a resume.
+ */
+export const readsNow = () => ({ library: libraryReads(), resume: resumeReads().resume });
+
+/**
+ * For component tests only. Lists the changes that the mock server took since the test began.
+ *
+ * @returns The names of the operations, in the order in which they came.
+ */
+export const sentOperations = (): readonly string[] => sentResumeRequests().map(({ operation }) => operation);

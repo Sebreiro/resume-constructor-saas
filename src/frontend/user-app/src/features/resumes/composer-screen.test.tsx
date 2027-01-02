@@ -4,13 +4,10 @@ import {
   applyAccountMock,
   applyLibraryMock,
   applyResumesMock,
-  libraryReads,
   mockEmptyLibrary,
   releaseHeldLibraryRequests,
   releaseHeldResumeRequests,
-  resumeReads,
   resumesQueryOptions,
-  sentResumeRequests,
 } from "@/api";
 import { fullResume, pressByKey, resumeLibrary, waitForArrival } from "@/shared/testing";
 import { focusPageTitle } from "@/shared/ui";
@@ -24,8 +21,10 @@ import {
   openComposer,
   openLoaded,
   otherResume,
+  readsNow,
   savedLine,
   savingLine,
+  sentOperations,
   shownText,
   title,
 } from "./composer-test-page";
@@ -50,8 +49,6 @@ const inOrder = (first: string, second: string) => (): boolean => {
 
 const not = (isSo: () => boolean) => (): boolean => !isSo();
 
-const readsNow = () => ({ library: libraryReads(), resume: resumeReads().resume });
-
 const berthPlan = "Moved the berth plan to a new service.";
 
 /**
@@ -75,7 +72,7 @@ test.for(presses)("%s is in the content before its answer, after it, and after a
   await expect.element(savingLine).toBeVisible();
   expect(queue.stateOf(fullResume.id).waiting).toHaveLength(1);
   const shown = shownText();
-  await expect.poll(sentResumeRequests).toHaveLength(1);
+  await expect.poll(sentOperations).toHaveLength(1);
   releaseHeldResumeRequests();
   await expect.element(savedLine).toBeVisible();
   expect(shownText()).toBe(shown);
@@ -253,7 +250,7 @@ test("the title keeps its element and its focus while the page loads", async () 
   await expect.element(title).toHaveTextContent("Resume");
   const element = title.element();
   focusPageTitle();
-  await expect.poll(() => resumeReads().resume).toBe(1);
+  await expect.poll(() => readsNow().resume).toBe(1);
 
   releaseHeldResumeRequests();
 
@@ -345,6 +342,6 @@ test.for([
       .map(({ textContent }) => textContent),
   ).toEqual(["Back to your resumes"]);
   expect([savedLine, choices, content, alert].map((part) => part.elements().length)).toEqual([0, 0, 0, 0]);
-  expect(resumeReads().resume).toBe(reads);
+  expect(readsNow().resume).toBe(reads);
   expect(document.documentElement.scrollWidth).toBe(document.documentElement.clientWidth);
 });
