@@ -330,7 +330,7 @@ records the decision.
   policy: one of the existing ones, or a new class that derives from `ClientAddressLimitPolicy`. A review item.
 - A new route that changes something in the library stands in the group with `LibraryChangeLimit`. `ChangeLogRouteTests`
   fail for such a route without a row in `RouteSamples`, and `LibraryChangeLimitTests` for a row without the limit.
-- A request body has at most 16384 bytes (`RequestBodyLimitMiddleware.MaxBodyBytes`). A larger one answers
+- A request body has at most 24576 bytes (`RequestBodyLimitMiddleware.MaxBodyBytes`). A larger one answers
   `413` as a problem body without a code and reaches no route, whether the request says its length or not. The
   check stands after the header check and the rate limiter, so no body of a request they refuse is read. A new
   route that needs a larger body gets a bound of its own, never a host without one. A review item.
