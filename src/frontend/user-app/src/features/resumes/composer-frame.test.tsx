@@ -18,7 +18,8 @@ import {
   fullResume,
 } from "@/shared/testing";
 import { ComposerFrame } from "./composer-frame";
-import type { SaveState } from "./save-bar";
+import type { SavePhase } from "./save-bar";
+import type { SaveOutcome } from "./use-joined-announcements";
 
 /**
  * What the page is drawn from. With a node the body is that node.
@@ -27,11 +28,13 @@ interface Given {
   readonly title: string;
   readonly library: LibraryInput;
   readonly resume: ResumeInput;
-  readonly save: SaveState;
+  readonly save: SaveOutcome;
   readonly node: ReactNode;
 }
 
-const atRest: SaveState = { phase: "rest", error: undefined };
+const inPhase = (phase: SavePhase, error?: unknown): SaveOutcome => ({ phase, error, isDropped: false });
+
+const atRest = inPhase("rest");
 
 const atFirst: Given = {
   title: "Lead engineer, ports",
@@ -168,7 +171,7 @@ test("a press goes out once and changes the choices, the content and the bar of 
   await expect.element(savedLine).toBeVisible();
 
   await box("Fortran").click();
-  given.give({ save: { phase: "sending", error: undefined } });
+  given.give({ save: inPhase("sending") });
 
   await expect.element(box("Fortran")).toBeChecked();
   await expect.element(content.getByText("Fortran", { exact: true })).toBeVisible();
@@ -347,7 +350,7 @@ test.for(["en", "es"] as const)("at 320 pixels the bar wraps and nothing scrolls
   expect(placeOf(toSections).top).toBeGreaterThanOrEqual(placeOf(savedLine).bottom);
 
   for (const phase of ["failed", "refused"] as const) {
-    given.give({ save: { phase, error: undefined } });
+    given.give({ save: inPhase(phase) });
     await expect.element(page.getByRole("alert")).toBeVisible();
     expect(sizes()).toEqual([0, 0]);
   }
@@ -380,9 +383,9 @@ const expectSpace = (locator: Locator, space: number): void => {
   expect(Math.abs(spaceUnderBar(found(locator)) - space)).toBeLessThanOrEqual(1);
 };
 
-const failed: SaveState = { phase: "failed", error: new ApiNetworkError() };
+const failed = inPhase("failed", new ApiNetworkError());
 
-const refused: SaveState = { phase: "refused", error: undefined };
+const refused = inPhase("refused");
 
 const alert = page.getByRole("alert");
 
@@ -556,7 +559,7 @@ test("a pressed button that the bar covers a little stays in its place too", asy
 });
 
 test.for([
-  ["Try again", failed, { save: { phase: "sending", error: undefined } }],
+  ["Try again", failed, { save: inPhase("sending") }],
   ["Try again", failed, { save: refused, resume: { ...fullResume } }],
   ["Got it", refused, { save: atRest }],
 ] as const)("when %s leaves with focus on it, focus is on the first link of the bar", async ([name, now, later]) => {
@@ -690,4 +693,220 @@ test("the settings of the root come with the bar and leave when a node takes its
 
   await expect.element(choices).not.toBeInTheDocument();
   expect(document.documentElement.getAttribute("style") ?? "").toBe("");
+});
+
+/**
+ * Moves the time by hand, and waits until the page has drawn what came of it.
+ */
+const passTime = async (milliseconds: number): Promise<void> => {
+  await vi.advanceTimersByTimeAsync(milliseconds);
+  await new Promise(requestAnimationFrame);
+};
+
+/**
+ * Opens the page with a time that only the test moves.
+ */
+const openWithHeldTime = async (part: Partial<Given> = {}) => {
+  const { screen } = await openPage(part);
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  return screen;
+};
+
+/**
+ * Gives the text of the region without the signs around the names.
+ */
+const said = (): string => found(page.getByRole("status")).textContent.replaceAll(/[\u2068\u2069]/gu, "");
+
+/**
+ * Expects that the region speaks when half a second is over, and not before.
+ */
+const expectSaidAfterPause = async (text: string): Promise<void> => {
+  await passTime(499);
+  expect(said()).toBe("");
+  await passTime(1);
+  expect(said()).toBe(text);
+};
+
+const expectNothingSaid = async (): Promise<void> => {
+  await passTime(1000);
+  expect(said()).toBe("");
+};
+
+const volunteeringMoved = "Volunteering: now 4 of 9.";
+
+const moveVolunteering = async (): Promise<void> => {
+  const before = given.now().resume;
+  await pressByKey(button("Move down Volunteering"));
+  await expect.poll(() => given.now().resume).not.toBe(before);
+};
+
+const pressTools = async (isTicked: boolean): Promise<void> => {
+  await box("Tools").click();
+  await expect.poll(() => found(box("Tools")).matches(":checked")).toBe(isTicked);
+};
+
+test("a move is said half a second after the press, and the next press empties the region", async () => {
+  await openWithHeldTime();
+
+  await moveVolunteering();
+  await expectSaidAfterPause(volunteeringMoved);
+
+  await pressByKey(button("Move up Volunteering"));
+
+  await expect.poll(said).toBe("");
+  await expectSaidAfterPause("Volunteering: now 3 of 9.");
+});
+
+test("what quick presses did is said together, and two moves of the sections only once", async () => {
+  await openWithHeldTime();
+
+  await pressTools(false);
+  await passTime(400);
+  await pressByKey(button("Move down Work experience"));
+  await passTime(400);
+  await moveVolunteering();
+
+  await expectSaidAfterPause("Tools: 2 ticked items under it are no longer shown. Volunteering: now 4 of 9.");
+});
+
+test("a press that undoes the one before takes its text away", async () => {
+  await openWithHeldTime();
+  await pressTools(false);
+  await passTime(400);
+
+  await pressTools(true);
+
+  await expectNothingSaid();
+});
+
+test("a tick of a single item says nothing and empties the region", async () => {
+  await openWithHeldTime();
+  await moveVolunteering();
+  await passTime(500);
+  expect(said()).toBe(volunteeringMoved);
+
+  await box("Fortran").click();
+
+  await expect.poll(said).toBe("");
+  await expectNothingSaid();
+});
+
+test("a press on a button that is not available leaves the region and what waits", async () => {
+  await openWithHeldTime();
+  const atEnd = button("Move up Work experience");
+  await moveVolunteering();
+  await passTime(400);
+
+  await pressByKey(atEnd);
+  await passTime(100);
+
+  expect(said()).toBe(volunteeringMoved);
+  await pressByKey(atEnd);
+  await passTime(1000);
+  expect(said()).toBe(volunteeringMoved);
+  expect(onPress).toHaveBeenCalledTimes(1);
+});
+
+test.for(["failed", "readingAgain", "refused"] as const)("the phase %s drops what waits", async (phase) => {
+  await openWithHeldTime();
+  await moveVolunteering();
+
+  given.give({ resume: fullResume, save: inPhase(phase) });
+
+  await expectNothingSaid();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+test.for([
+  ["went well", inPhase("rest"), "All changes are saved."],
+  ["ended because the changes were dropped", { ...inPhase("rest"), isDropped: true }, ""],
+  ["went on to another read", inPhase("readingAgain"), ""],
+] as const)("when Try again %s, the region says so or nothing", async ([, save, expected]) => {
+  await openWithHeldTime({ save: inPhase("retrying") });
+
+  given.give({ save });
+  await passTime(500);
+
+  expect(said()).toBe(expected);
+});
+
+test("the rest after a press is not said", async () => {
+  await openWithHeldTime({ save: inPhase("sending") });
+
+  given.give({ save: atRest });
+
+  await expectNothingSaid();
+});
+
+test("a press takes back the word that everything is saved", async () => {
+  await openWithHeldTime({ save: inPhase("retrying") });
+  given.give({ save: atRest });
+  await passTime(400);
+
+  await box("Fortran").click();
+  await expect.element(box("Fortran")).toBeChecked();
+
+  await expectNothingSaid();
+});
+
+test.for([
+  ["Try again", "failed"],
+  ["Got it", "refused"],
+] as const)("%s empties the region", async ([name, phase]) => {
+  await openWithHeldTime({ save: inPhase(phase) });
+  announceRef.current?.("The page now shows newer saved changes.");
+  await passTime(500);
+  expect(said()).not.toBe("");
+
+  await button(name).click();
+
+  await expect.poll(said).toBe("");
+});
+
+test("Try again that waits already leaves the region", async () => {
+  await openWithHeldTime({ save: inPhase("retrying") });
+  announceRef.current?.("The page now shows newer saved changes.");
+  await passTime(500);
+
+  await pressByKey(button("Try again"));
+  await passTime(1000);
+
+  expect(said()).toBe("The page now shows newer saved changes.");
+});
+
+test("a text of the page waits with the ones of the presses and is said once", async () => {
+  await openWithHeldTime();
+
+  await moveVolunteering();
+  announceRef.current?.("Your earlier changes are being sent again too.");
+  announceRef.current?.("Your earlier changes are being sent again too.");
+  await passTime(500);
+
+  expect(said()).toBe(`${volunteeringMoved} Your earlier changes are being sent again too.`);
+});
+
+test("a change elsewhere says nothing by itself", async () => {
+  await openWithHeldTime();
+
+  given.give({ library: changedLibrary });
+  await expect.element(box("The seam")).toBeInTheDocument();
+
+  await expectNothingSaid();
+});
+
+test("after a node took the place of the resume, or the page left, nothing is said and no timer is left", async () => {
+  const screen = await openWithHeldTime();
+  await moveVolunteering();
+
+  given.give({ node: loading });
+
+  await expectNothingSaid();
+  announceRef.current?.("The page now shows newer saved changes.");
+  expect(vi.getTimerCount()).toBe(1);
+  await screen.unmount();
+  expect(vi.getTimerCount()).toBe(0);
+  expect(announceRef.current).toBe(null);
 });
