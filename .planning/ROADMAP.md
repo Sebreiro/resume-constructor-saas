@@ -526,7 +526,7 @@ reads. It runs in the browser; the server stores the selection and resolves noth
   5. User sees in the composer the resolved content of the resume: exactly the ticked items, in the order of
      the resume. The browser builds it and shows it at once after a tick or a move; after a reload, or in
      another browser, the same content is built again from what the server stores.
-**Plans**: 3/28 plans executed
+**Plans**: 4/28 plans executed
 **UI hint**: yes
 
 Plans:
@@ -538,7 +538,7 @@ Plans:
 - [ ] 06-05-PLAN.md — How an item reads moves from the library page to `src/shared/library-view` (wave 1)
 - [ ] 06-06-PLAN.md — The queue that sends the changes of a resume one after another (wave 1)
 - [ ] 06-07-PLAN.md — One open part, the answer in sight, the conflict block and the waiting part move to `src/shared/page-parts` (wave 1)
-- [ ] 06-08-PLAN.md — The contract types for resumes and the addresses of the eight routes (wave 1)
+- [x] 06-08-PLAN.md — The contract types for resumes and the addresses of the eight routes (wave 1)
 
 **Wave 2** *(blocked on Wave 1 completion)*
 - [ ] 06-09-PLAN.md — Four tables in one migration, and their place in the change log (wave 2)
@@ -1146,7 +1146,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | 3. Google sign-in | 25/25 | Complete    | 2027-01-01 |
 | 4. Library core | 24/24 | Complete    | 2027-01-02 |
 | 5. Library sections | 23/23 | Complete    | 2027-01-02 |
-| 6. Resume selection | 3/28 | In Progress | - |
+| 6. Resume selection | 4/28 | In Progress | - |
 | 7. PDF and live preview | 0/TBD | Not started | - |
 | 8. Rewording | 0/TBD | Not started | - |
 | 9. Derived resumes | 0/TBD | Not started | - |
