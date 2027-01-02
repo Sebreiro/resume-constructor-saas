@@ -176,6 +176,30 @@ test("'Library' in the header goes to the top, its title and the address without
   await expectFormKept();
 });
 
+test("a form that closes gives focus to a button above the window, and the page stays with it", async ({ page }) => {
+  await openFilledLibrary(page, longLibrary);
+  await page.setViewportSize(lowWindow);
+  const edit = itemNamed(page, "Engineer at Example Works").button(libraryTexts.edit);
+  await edit.press("Enter");
+  const cancel = page.getByRole("button", { name: libraryTexts.cancel, exact: true });
+  await cancel.focus();
+  await cancel.evaluate((button) => {
+    button.scrollIntoView({ block: "start", behavior: "instant" });
+  });
+  await expect(cancel).toBeInViewport();
+
+  await cancel.press("Enter");
+
+  await expect(edit).toBeFocused();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)));
+      }),
+  );
+  await expect(edit).toBeInViewport();
+});
+
 /**
  * How the save of {@link openChangedForm} ends after the user went to another section, and what the page shows then.
  */
