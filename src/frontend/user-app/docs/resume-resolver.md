@@ -1,17 +1,26 @@
 # What a resume shows
 
-The module `src/shared/resume/` turns a library and a stored resume into what the resume shows, with one function,
-`resolveResume`. It is the only place that holds a rule about it: every page, every file and every comparison reads
-its result. The module [stands by itself](rules.md#the-resume-module-stands-by-itself): it reads its two inputs and
-nothing else, so it can run anywhere.
+The module `src/shared/resume/` turns a library and a stored resume into what the resume shows. It is the only place
+that holds a rule about it: every page, every file and every comparison reads its result. The module
+[stands by itself](rules.md#the-resume-module-stands-by-itself): it reads its inputs and nothing else, so it can run
+anywhere.
 
 Each rule has an id and a row here, and the name of its test in `src/shared/resume/` starts with the same id.
 `tooling/resume-cases.test.ts` compares the ids, so a rule cannot stand in one place only.
+
+| Function        | What it gives                                                                                   |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| `resolveResume` | What the resume shows, in its order                                                             |
+| `choicesOf`     | Every item of the library as a choice for the resume: ticked, shown, new, and the moves it has  |
+| `changesOf`     | The changes that one press in the choices makes, as they are sent                               |
+| `applyChange`   | The stored resume with a change on top of it, so a page shows a press before the server answers |
 
 ## Words
 
 - A resume holds **rows**. A row names an item of the library and says whether it is **ticked**, which **place** it has,
   or both. An item can have no row.
+- A resume has a **word** on an item when its row says that the item is ticked or left out. A place alone is no word.
+- A **heading** is a job, a group of skills or an own section: it is shown only over something.
 - A **list** is the items of one kind under the same item, such as the bullets of one role.
 - An **own section** is a section that the user made. It is an item of the library too, so it has a tick, and its place
   is the one among all sections.
@@ -79,6 +88,11 @@ Each rule has an id and a row here, and the name of its test in `src/shared/resu
 | R-57 | An own section is moved as a section only: it is in no order of items, and the choice of its tick has no moves                                      | Every press that the full library offers                                     | No order of items names an own section                                                           |
 | R-58 | An order that is applied gives each item its place from 1 on and touches no tick                                                                    | Three items, one without a row                                               | The places 1 to 3, the ticks as before                                                           |
 | R-59 | An order of the sections that is applied counts fixed and own sections in one sequence, and a section it does not name keeps its place              | Projects, an own section, skills                                             | The places 1, 2 and 3, in both kinds of rows                                                     |
+
+`src/shared/resume/generated-resumes.test.ts` holds these rules against 300 libraries and resumes that
+`generatedCase` of `src/shared/testing/resume-generator.ts` makes, one for each seed: the choices call shown what the
+result holds, and every press that a case offers does what it promises. A failed case names its seed. When one fails
+for a rule that nobody had written down, the rule gets a row here and a test of its own.
 
 `resumeLibrary`, `fullResume` and `fullResolvedResume` stand in `src/shared/testing/resume-fixture.ts`. The result there
 is written out by hand, and later parts of the app are tested with it, so a change of it is a change of their tests.
