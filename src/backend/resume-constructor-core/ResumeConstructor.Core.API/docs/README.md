@@ -823,7 +823,8 @@ check always shows the check's own status.
 `GET /api/service-status` (`ApiRoutes.ServiceStatus`) tells whether the service can read its database.
 `ServiceStatusEndpoint` asks `IServiceStatusService` of `Application.Abstractions` and maps the answer into
 `ServiceStatusResponseDto`. The answer is `200` with one readiness code, `Ready` or `NotReady`, so no engine name,
-file path, version or migration name reaches a client.
+file path, version or migration name reaches a client. `NotReady` means that the database does not open, lacks a
+migration or was changed by a later build. It closes no other route.
 
 ```json
 {"status":"Ready"}

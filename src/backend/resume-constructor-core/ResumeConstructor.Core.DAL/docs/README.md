@@ -20,7 +20,7 @@ account.
 
 | Folder | What it holds |
 |--------|---------------|
-| `Persistence/` | The context `ResumeDbContext`, the owner of user data with the opener `OwnedContexts`, the filter `OwnerFilter` and the check on save `OwnerCheck`, the time convention `UtcTicksConverter`, the converters of a formatted text and of a date, `FormattedTextConverter` and `PartialDateConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
+| `Persistence/` | The context `ResumeDbContext`, the owner of user data with the opener `OwnedContexts`, the filter `OwnerFilter` and the check on save `OwnerCheck`, the time convention `UtcTicksConverter`, the converters of a formatted text and of a date, `FormattedTextConverter` and `PartialDateConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the check `UnknownMigration`, which finds a migration of a later build, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
 | `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the mapping `AccountLoginMapping` of Identity's login row, which is a type of Identity and no entity of the product; the implementations of the five account ports, `AccountStore`, `AccountSignInStore`, `AccountLinkStore`, `AccountLoginStore` and `AccountRestartStore`; the step `AccountMailQueue`, which queues an e-mail of an account; the form of a token in a link `LinkToken`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
 | `Library/` | The store `LibraryStore`, and the mapping of the library: `ProfileMapping`, `LibraryItemMapping` for what every item has, `LibraryKindMapping`, `FlatKindMapping` and `GroupedKindMapping` for what each kind adds, and the row `LibraryCounter` with its mapping. The profile and the items are entities of the domain |
 | `ChangeLog/` | The change log of user data: the change `ChangeSet` and its entries `ChangeEntry`, each with its mapping, and the two enums `ChangeScope` and `ChangedItemKind`. `ChangeCapture` makes these rows inside a save, from the action in a `ChangeStamp`. `StateWriters` writes the states, with one `IStateWriter` for the profile and for each kind of item, and `StateText` writes a formatted text into a state |
@@ -33,7 +33,8 @@ The migration `Accounts` makes the table `account`. The migration `AccountMailAn
 `account_consent`, `account_mail_stamp`, `outbox_message` and `data_protection_key`. The migration
 `AccountLogins` makes the table `account_login`. The migration `Library` makes the tables `library`, `profile`,
 `library_item`, `change_set` and `change_entry`, and the migration `LibrarySections` adds the columns of nine more
-kinds to `library_item`. Each table is named by its mapping class.
+kinds to `library_item`. Its `Down` deletes the items of those kinds before it drops their columns, because no build
+could read them afterwards; the change log stays. Each table is named by its mapping class.
 
 | Table | Mapping class | What it stores |
 |-------|---------------|----------------|
@@ -222,16 +223,18 @@ hosted services and of health checks.
   [host's docs](../../ResumeConstructor.Core.CompositionRoot/docs/README.md) state. `DatabaseStartupTests` and
   `HostProcessTests` in the integration tests enforce this.
 - The migrations are applied at every start of the host, in every environment, before the first request. A start
-  that cannot migrate fails. When the file cannot be made or opened, one error line names its full path first.
+  that cannot migrate fails. When the file cannot be made or opened, one error line names its full path first. A
+  database that holds a migration this build does not know was changed by a later build. The start applies nothing to
+  it, writes the error line `2006` and lets the host come up, so it can answer that it is not ready.
 - The layer's log messages are source-generated in `DalLog`, each with a fixed event id. The error line of a database
   file that cannot be made or opened has the event id `2000`. The path goes to the log only; no HTTP answer holds it.
   The line of a beaten try to save a library has the event id `2001` and the level Information. It holds the number of
-  the try and no account, no item and no exception. When the database is asked whether it is ready and is not, one
-  error line says why: `2002` for a database that fails, with the error of the engine, `2003` for one that cannot be
-  opened, also when its file is missing, and `2004` for one that lacks a migration. One that holds a migration this
-  build does not know has a line too. The line of a try to change an account that was not stored has the event id
-  `2005` and the level Information. It holds the number of the try and the kind of the error, which is a code of
-  Identity, the result code of the engine or the type of the error, and no account, no address and no exception.
+  the try and no account, no item and no exception. When the database is asked whether it is ready and is not, one error
+  line says why: `2002` for a database that fails, with the error of the engine, `2003` for one that cannot be opened,
+  also when its file is missing, `2004` for one that lacks a migration, and `2006` for one that holds a migration this
+  build does not know, with the name of that migration. The line of a try to change an account that was not stored has
+  the event id `2005` and the level Information. It holds the number of the try and the kind of the error, which is a
+  code of Identity, the result code of the engine or the type of the error, and no account, no address and no exception.
 - A class that reads or writes data takes the factory of the context and makes a short-lived context for each
   call.
 - The database has a health check, `DatabaseHealthCheck`, which `AddDal` registers by hand under the name

@@ -142,7 +142,8 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
   itself and owns that place.
 - A test gets a database that is not ready, without touching the file, by migrating the chain down to the empty
   database: it takes the factory of the context from the services of its host and asks the migrator of EF Core
-  for the target `Migration.InitialDatabase`.
+  for the target `Migration.InitialDatabase`. `LaterMigration.AddAsync` makes a database look as if a later build had
+  changed it: it writes a migration that no build has into the history.
 - The tests in `Persistence/` prove the start-up step, the exit code of the real process, the migration chain
   down and up again, and the banned-API entries for raw SQL. They also prove that the database path has a default
   in the Development environment only: one test reads the settings of the host for Development without building
@@ -150,6 +151,8 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
   path and expects it to end. `KeyRingTests` prove that the keys of the session cookie and of the link tokens
   are stored in the database, so a second host on the same file reads what the first protected, and
   `TimeConventionTests` prove that every moment is stored as UTC ticks in a whole-number column.
+  `MigrationChainTests` also prove that the build before the sections of the library, for which `EarlierBuild` stands,
+  uses a library after the way down.
 - Three classes in `Persistence/` prove that user data stays with its account. `OwnedContextTests` prove what a
   context reads, and that the deletion of an account leaves no row. `OwnedSaveTests` prove what a context saves and
   what the keys of the database refuse. `OwnedModelTests` walk the model of the host with `OwnedModelCheck` and fail
@@ -158,10 +161,10 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
 - Two classes in `Library/` prove that a change of a library and its record are stored together. `ChangeLogTests` prove
   what the record holds: one entry for each item that was touched, every stored field before and after, and nothing for
   a change that changes nothing or is refused. `LibrarySaveTests` prove the saves that go wrong: a record that cannot be
-  written, another save in between, five saves at once, a failure that is tried only once, and a save that names no
-  action, brings a row of the log of its own or changes the counter by hand. `LibraryFiller` fills a library with every
-  kind of item through the port of the product, and `FailingLogInterceptor` lets the write of a record fail in the
-  middle of a save.
+  written, another save in between, a child added while its group is deleted, five saves at once, a failure that is
+  tried only once, and a save that names no action, brings a row of the log of its own or changes the counter by hand.
+  `LibraryFiller` fills a library with every kind of item through the port of the product, and `FailingLogInterceptor`
+  lets the write of a record fail in the middle of a save.
 - The tests of the use cases of the library run on `InMemoryLibraryStore`. `LibraryUseCaseStoreTests` make the same calls
   on that store and on the one of the product and expect the same answers, so what the others prove holds for the
   stored library too. A new use case joins that run.

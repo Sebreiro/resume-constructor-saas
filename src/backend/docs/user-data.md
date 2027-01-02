@@ -40,7 +40,9 @@ of a kind under another item. In each project the files stand in the folder `Lib
    `FlatKindMapping`, and a kind of a group with what stands under it into `GroupedKindMapping`. Add what
    [records a change](#recording-a-change), then scaffold the migration. It holds one `AddColumn` for each field and
    nothing else. Anything else in it means that the mapping of an older kind changed: correct the mapping, remove the
-   migration and scaffold it again.
+   migration and scaffold it again. Then write one `DeleteData` for each new kind into `Down` by hand, before the
+   dropped columns, children before parents, with the reason in a comment. Otherwise no build can read a library that
+   holds such an item after the way down. `MigrationChainTests` store every kind and prove it.
 3. **Application and its abstractions.** Write the DTOs, the port and its use case, and register it in
    `LibraryRegistration`. Map the item in `FlatItemMapping` or `GroupedItemMapping`, add the list to `LibraryDto` and
    `LibraryMapping`, and the path of each new field to `LibraryFieldPaths`. Only the use case that adds an item

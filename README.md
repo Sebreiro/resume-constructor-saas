@@ -205,10 +205,10 @@ the stand-in, which are no secrets.
   left in the file, and never begins to listen. Stop the backend and delete the file, with the `-shm` and `-wal`
   files beside it. The next start makes a new one. The file holds only the data of this machine's local run.
 - A file that a newer build of the backend has migrated does not fit an older one. A build that knows the skills, the
-  education and the projects of the library says that it is not ready (`GET /api/service-status`), and its log names
-  the reason. A build from before them starts all the same, and answers an error for each account that holds an item it
-  does not know. Nothing in the file is lost either way. Start the newer build again, or delete the file as above to
-  begin with an empty one.
+  education and the projects of the library leaves the file as it is and starts, but it is not ready: the start page
+  says so, and an error line of the log names the migration it does not know. A build from before them starts all the
+  same, and answers an error for each account that holds an item it does not know. Nothing in the file is lost either
+  way. Start the newer build again, or delete the file as above to begin with an empty one.
 - The backend writes every e-mail of the local run into the folder `.local/mail/` under the repository root, and
   makes the folder when it is missing. One e-mail is one UTF-8 text file with the extension `.txt` that a person
   can read: the lines `To`, `From`, `Subject` and `Language`, an empty line and the body, which holds the link of
