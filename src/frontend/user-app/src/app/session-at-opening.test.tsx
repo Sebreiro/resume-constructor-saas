@@ -4,6 +4,7 @@ import { applyAccountMock, applyLibraryMock, mockFilledLibrary, sentAccountReque
 import {
   libraryQueryOptions,
   markSessionStale,
+  mockEmptyLibrary,
   sessionQueryOptions,
   signInMethodsQueryOptions,
   userDataKey,
@@ -32,6 +33,7 @@ const linAddress = "lin@example.test";
 const nameOfLin = "Lin Example";
 
 const libraryOfLin: LibraryResponseDto = {
+  ...mockEmptyLibrary,
   libraryId: "01980000-0000-7000-8000-000000000002",
   profile: { version: 1, fullName: nameOfLin, location: null },
   contacts: [],

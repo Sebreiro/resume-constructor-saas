@@ -75,6 +75,7 @@ public sealed class RoleTests
                 {
                   "id": "{{id}}",
                   "version": 1,
+                  "createdAt": "{{added.Body["createdAt"]}}",
                   "title": "Architect",
                   "start": "2021-04",
                   "end": "2023",

@@ -13,6 +13,7 @@ import {
   applyAccountMock,
   applyLibraryMock,
   libraryReads,
+  mockCreatedAt,
   mockFilledLibrary,
   releaseHeldLibraryRequests,
 } from "@/api";
@@ -88,7 +89,10 @@ const withoutJob: LibraryResponseDto = { ...mockFilledLibrary, jobs: [] };
 
 const contactAs = (version: number, value: string): LibraryResponseDto => ({
   ...withoutContact,
-  contacts: [{ id: contactId, version, type: "Email", value, label: null }, ...withoutContact.contacts],
+  contacts: [
+    { id: contactId, version, createdAt: mockCreatedAt, type: "Email", value, label: null },
+    ...withoutContact.contacts,
+  ],
 });
 
 /**

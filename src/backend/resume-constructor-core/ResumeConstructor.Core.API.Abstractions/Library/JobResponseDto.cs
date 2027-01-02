@@ -9,6 +9,7 @@ public sealed class JobResponseDto
     /// <summary>Initializes a new instance of the <see cref="JobResponseDto"/> class.</summary>
     /// <param name="id">The id of the job.</param>
     /// <param name="version">The version of the job.</param>
+    /// <param name="createdAt">The moment the job was made.</param>
     /// <param name="company">The name of the company.</param>
     /// <param name="description">
     /// The description of the company in one line; <see langword="null"/> when there is none.
@@ -17,12 +18,14 @@ public sealed class JobResponseDto
     public JobResponseDto(
             Guid id,
             int version,
+            DateTimeOffset createdAt,
             string company,
             string? description,
             IReadOnlyList<RoleResponseDto> roles)
     {
         Id = id;
         Version = version;
+        CreatedAt = createdAt;
         Company = company;
         Description = description;
         Roles = roles;
@@ -36,6 +39,9 @@ public sealed class JobResponseDto
     /// raise it.
     /// </summary>
     public int Version { get; private set; }
+
+    /// <summary>Gets the moment the job was made. An edit never changes it.</summary>
+    public DateTimeOffset CreatedAt { get; private set; }
 
     /// <summary>Gets the name of the company.</summary>
     public string Company { get; private set; }

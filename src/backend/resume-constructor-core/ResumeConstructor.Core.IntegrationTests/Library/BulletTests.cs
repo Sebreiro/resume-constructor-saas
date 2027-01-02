@@ -73,6 +73,7 @@ public sealed class BulletTests
                 {
                   "id": "{{id}}",
                   "version": 1,
+                  "createdAt": "{{added.Body["createdAt"]}}",
                   "runs": [
                     { "text": "Cut the build from ", "bold": false },
                     { "text": "40 to 4 minutes", "bold": true },
@@ -510,6 +511,7 @@ public sealed class BulletTests
                 {
                   "id": "{{filled.BulletIds[0]}}",
                   "version": 2,
+                  "createdAt": "{{LibraryCalls.MomentOfTheFiller}}",
                   "runs": [{ "text": "Changed ", "bold": false }, { "text": "it", "bold": true }]
                 }
                 """);

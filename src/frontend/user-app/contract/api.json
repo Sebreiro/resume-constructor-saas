@@ -2478,7 +2478,7 @@
         }
       },
       "BulletResponseDto": {
-        "required": ["id", "version", "runs"],
+        "required": ["id", "version", "createdAt", "runs"],
         "type": "object",
         "properties": {
           "id": {
@@ -2488,6 +2488,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "runs": {
             "type": "array",
@@ -2497,8 +2501,8 @@
           }
         }
       },
-      "ContactResponseDto": {
-        "required": ["id", "version", "type", "value"],
+      "CertificationResponseDto": {
+        "required": ["id", "version", "createdAt", "name"],
         "type": "object",
         "properties": {
           "id": {
@@ -2508,6 +2512,43 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": ["null", "string"]
+          },
+          "issued": {
+            "type": ["null", "string"]
+          },
+          "expires": {
+            "type": ["null", "string"]
+          },
+          "link": {
+            "type": ["null", "string"]
+          }
+        }
+      },
+      "ContactResponseDto": {
+        "required": ["id", "version", "createdAt", "type", "value"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "type": {
             "$ref": "#/components/schemas/ContactType"
@@ -2523,6 +2564,69 @@
       "ContactType": {
         "enum": ["Email", "Phone", "LinkedIn", "GitHub", "Website", "Other"],
         "type": "string"
+      },
+      "CustomItemResponseDto": {
+        "required": ["id", "version", "createdAt", "title"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": ["null", "string"]
+          },
+          "start": {
+            "type": ["null", "string"]
+          },
+          "end": {
+            "type": ["null", "string"]
+          },
+          "runs": {
+            "type": ["null", "array"],
+            "items": {
+              "$ref": "#/components/schemas/TextRunResponseDto"
+            }
+          }
+        }
+      },
+      "CustomSectionResponseDto": {
+        "required": ["id", "version", "createdAt", "title", "items"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "title": {
+            "type": "string"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomItemResponseDto"
+            }
+          }
+        }
       },
       "EditBulletRequestDto": {
         "required": ["version"],
@@ -2594,6 +2698,45 @@
           },
           "location": {
             "type": ["null", "string"]
+          }
+        }
+      },
+      "EducationResponseDto": {
+        "required": ["id", "version", "createdAt", "qualification", "institution"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "qualification": {
+            "type": "string"
+          },
+          "institution": {
+            "type": "string"
+          },
+          "location": {
+            "type": ["null", "string"]
+          },
+          "start": {
+            "type": ["null", "string"]
+          },
+          "end": {
+            "type": ["null", "string"]
+          },
+          "runs": {
+            "type": ["null", "array"],
+            "items": {
+              "$ref": "#/components/schemas/TextRunResponseDto"
+            }
           }
         }
       },
@@ -2686,7 +2829,7 @@
         }
       },
       "JobResponseDto": {
-        "required": ["id", "version", "company", "roles"],
+        "required": ["id", "version", "createdAt", "company", "roles"],
         "type": "object",
         "properties": {
           "id": {
@@ -2696,6 +2839,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "company": {
             "type": "string"
@@ -2711,8 +2858,23 @@
           }
         }
       },
+      "LanguageLevel": {
+        "enum": ["A1", "A2", "B1", "B2", "C1", "C2", "Native"],
+        "type": "string"
+      },
       "LibraryResponseDto": {
-        "required": ["libraryId", "contacts", "jobs"],
+        "required": [
+          "libraryId",
+          "contacts",
+          "jobs",
+          "summaries",
+          "education",
+          "skillGroups",
+          "spokenLanguages",
+          "projects",
+          "certifications",
+          "customSections"
+        ],
         "type": "object",
         "properties": {
           "libraryId": {
@@ -2739,6 +2901,48 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/JobResponseDto"
+            }
+          },
+          "summaries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SummaryResponseDto"
+            }
+          },
+          "education": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/EducationResponseDto"
+            }
+          },
+          "skillGroups": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillGroupResponseDto"
+            }
+          },
+          "spokenLanguages": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SpokenLanguageResponseDto"
+            }
+          },
+          "projects": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ProjectResponseDto"
+            }
+          },
+          "certifications": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CertificationResponseDto"
+            }
+          },
+          "customSections": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CustomSectionResponseDto"
             }
           }
         }
@@ -2861,6 +3065,42 @@
           }
         }
       },
+      "ProjectResponseDto": {
+        "required": ["id", "version", "createdAt", "name"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "link": {
+            "type": ["null", "string"]
+          },
+          "start": {
+            "type": ["null", "string"]
+          },
+          "end": {
+            "type": ["null", "string"]
+          },
+          "runs": {
+            "type": ["null", "array"],
+            "items": {
+              "$ref": "#/components/schemas/TextRunResponseDto"
+            }
+          }
+        }
+      },
       "ResendVerificationRequestDto": {
         "required": ["email"],
         "type": "object",
@@ -2903,7 +3143,7 @@
         }
       },
       "RoleResponseDto": {
-        "required": ["id", "version", "title", "start", "bullets"],
+        "required": ["id", "version", "createdAt", "title", "start", "bullets"],
         "type": "object",
         "properties": {
           "id": {
@@ -2913,6 +3153,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "title": {
             "type": "string"
@@ -3049,6 +3293,105 @@
           },
           "language": {
             "type": "string"
+          }
+        }
+      },
+      "SkillGroupResponseDto": {
+        "required": ["id", "version", "createdAt", "name", "skills"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "skills": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SkillResponseDto"
+            }
+          }
+        }
+      },
+      "SkillResponseDto": {
+        "required": ["id", "version", "createdAt", "name"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "SpokenLanguageResponseDto": {
+        "required": ["id", "version", "createdAt", "name", "level"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "name": {
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/LanguageLevel"
+          }
+        }
+      },
+      "SummaryResponseDto": {
+        "required": ["id", "version", "createdAt", "runs"],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "label": {
+            "type": ["null", "string"]
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TextRunResponseDto"
+            }
           }
         }
       },

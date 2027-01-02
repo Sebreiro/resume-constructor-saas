@@ -50,7 +50,7 @@ The folder `Library/` holds the types of the library routes:
 
 | Route constant | Route | Operation | Contract types |
 |----------------|-------|-----------|----------------|
-| `ApiRoutes.Library` | `GET /api/library` | `getLibrary` | `LibraryResponseDto` with `ProfileResponseDto`, `ContactResponseDto` and the enum `ContactType`, `JobResponseDto`, `RoleResponseDto`, `BulletResponseDto` and `TextRunResponseDto` |
+| `ApiRoutes.Library` | `GET /api/library` | `getLibrary` | `LibraryResponseDto` with `ProfileResponseDto`, `ContactResponseDto` and the enum `ContactType`, `JobResponseDto`, `RoleResponseDto`, `BulletResponseDto` and `TextRunResponseDto`, and the response DTO of each further section |
 | `ApiRoutes.LibraryProfile` | `PUT /api/library/profile` | `saveProfile` | `SaveProfileRequestDto` and `ProfileResponseDto` |
 | `ApiRoutes.LibraryContacts` | `POST /api/library/contacts` | `addContact` | `AddContactRequestDto` and `ContactResponseDto` |
 | `ApiRoutes.LibraryContact` | `PUT /api/library/contacts/{contactId}` | `editContact` | `EditContactRequestDto` and `ContactResponseDto` |
@@ -92,14 +92,14 @@ skill has a name only, and nothing that rates it. A request holds the level of a
 be `null`, so a body without one is answered with a field error. A name that is no level, `Unknown` included, is
 refused with a `400` without a code.
 
-Every stored item has an `id`, which never changes, and a `version`, which the next change of the item names; the
-profile has a version only, because an account has one. A list is in the order its user gave it. The text of a bullet
-is a list of runs, each with its marks: `text` is plain and holds no markup. A request that names no stored item
-carries the `libraryId` of the answer it was made from. A value that a rule requires, such as `fullName`, `value`,
-`company`, `title`, `start` or `runs`, is not in the required list of its request, so a body without it is answered
-with a field error and not with a `400` without a code. A `TextRunRequestDto` is made by the editor and not typed, so
-its `text` and `bold` are required. `OrderRequestDto` is the one request of every order: the ids of the
-whole list.
+Every stored item has an `id`, which never changes, a `version`, which the next change of the item names, and
+`createdAt`, the moment it was made, which no edit changes and no request holds; the profile has a version only,
+because an account has one. A list is in the order its user gave it. The text of a bullet is a list of runs, each with
+its marks: `text` is plain and holds no markup. A request that names no stored item carries the `libraryId` of the
+answer it was made from. A value that a rule requires, such as `fullName`, `value`, `company`, `title`, `start` or
+`runs`, is not in the required list of its request, so a body without it is answered with a field error and not with a
+`400` without a code. A `TextRunRequestDto` is made by the editor and not typed, so its `text` and `bold` are
+required. `OrderRequestDto` is the one request of every order: the ids of the whole list.
 [Library routes](../../ResumeConstructor.Core.API/docs/README.md#library-routes) in the API project's document states
 what each route answers.
 

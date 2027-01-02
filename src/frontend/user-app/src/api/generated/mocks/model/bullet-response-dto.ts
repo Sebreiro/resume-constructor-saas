@@ -9,5 +9,6 @@ import type { TextRunResponseDto } from "./text-run-response-dto";
 export interface BulletResponseDto {
   id: string;
   version: number;
+  createdAt: string;
   runs: TextRunResponseDto[];
 }

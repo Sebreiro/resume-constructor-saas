@@ -10,7 +10,7 @@ namespace ResumeConstructor.Core.IntegrationTests.Library;
 
 /// <summary>
 /// The table with one entry for each list of the library whose order a user can change. <see cref="LibraryOrderTests"/>
-/// run every proof for each entry, so a new list joins them by its entry here.
+/// and <see cref="CreationMomentTests"/> run every proof for each entry, so a new list joins them by its entry here.
 /// </summary>
 internal static class LibraryLists
 {
@@ -45,6 +45,7 @@ internal static class LibraryLists
                     libraryId: libraryId,
                     type: "Phone",
                     value: "+34 600 000 000"),
+            EditOfTheNewItem = () => LibraryCalls.EditContactBody(version: 1, type: "Phone", value: "+34 600 000 001"),
         },
         new Entry
         {
@@ -58,6 +59,7 @@ internal static class LibraryLists
                     libraryId: libraryId,
                     company: "Third Ltd",
                     role: LibraryCalls.RoleBody(title: "Engineer", start: "2022")),
+            EditOfTheNewItem = () => LibraryCalls.EditJobBody(version: 1, company: "Changed Ltd"),
         },
         new Entry
         {
@@ -68,6 +70,9 @@ internal static class LibraryLists
             IdsOf = filled => [.. filled.RoleIds.Take(count: 2)],
             IdsOfOtherListsOf = filled => [filled.RoleIds[2], filled.BulletIds[0]],
             NewItemOf = _ => LibraryCalls.RoleBody(title: "Architect", start: "2022"),
+            EditOfTheNewItem = () => LibraryCalls.EditRoleBody(
+                    version: 1,
+                    role: LibraryCalls.RoleBody(title: "Changed", start: "2022")),
         },
         new Entry
         {
@@ -79,6 +84,9 @@ internal static class LibraryLists
             IdsOfOtherListsOf = filled => [filled.RoleIds[0]],
             EmptyListOfTheSameKindOf = filled => LibraryCalls.BulletsOf(roleId: filled.RoleIds[1]),
             NewItemOf = _ => LibraryCalls.AddBulletBody(runs: LibraryCalls.Run(text: "Added it")),
+            EditOfTheNewItem = () => LibraryCalls.EditBulletBody(
+                    version: 1,
+                    runs: LibraryCalls.Run(text: "Changed it")),
         },
     ];
 
@@ -122,6 +130,12 @@ internal static class LibraryLists
 
         /// <summary>Gets what makes the body that adds an item, from the id of the library.</summary>
         internal required Func<Guid, JsonObject> NewItemOf { get; init; }
+
+        /// <summary>
+        /// Gets what makes the body that edits the item of <see cref="NewItemOf"/>, whose version is 1, to other
+        /// values.
+        /// </summary>
+        internal required Func<JsonObject> EditOfTheNewItem { get; init; }
 
         /// <summary>Finds the items of the list in the answer of the library.</summary>
         /// <param name="library">The body of the answer.</param>

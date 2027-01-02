@@ -9,6 +9,7 @@ using System.Text.Json.Serialization.Metadata;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.API.Abstractions.Library;
 using ResumeConstructor.Core.API.Json;
+using ResumeConstructor.Core.API.Library;
 using Shouldly;
 using Xunit;
 
@@ -16,8 +17,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Library;
 
 /// <summary>
 /// Proofs of the contract of the library that need no route: the numbers and the names of the levels of a spoken
-/// language, how a request with a level is read, that nothing rates a skill, and the names of the ids in the addresses.
-/// The levels, the types of a skill and the addresses are read by reflection, so one that no test names is seen too.
+/// language, how a level passes to and from the use cases, how a request with a level is read, that nothing rates a
+/// skill, which types name the moment an item was made, and the names of the ids in the addresses. The levels, the
+/// types of a skill and the addresses are read by reflection, so one that no test names is seen too.
 /// </summary>
 public sealed class LibraryContractTests
 {
@@ -49,6 +51,39 @@ public sealed class LibraryContractTests
             (6, "C2", "C2"),
             (7, "Native", "Native"),
         ]);
+    }
+
+    /// <summary>A level has the same name in an answer, in a request and in the use cases.</summary>
+    /// <param name="number">The number of the level.</param>
+    /// <param name="name">Its name.</param>
+    [Theory]
+    [InlineData(1, "A1")]
+    [InlineData(2, "A2")]
+    [InlineData(3, "B1")]
+    [InlineData(4, "B2")]
+    [InlineData(5, "C1")]
+    [InlineData(6, "C2")]
+    [InlineData(7, "Native")]
+    public void LevelNames_EachLevel_KeepsItsNameBothWays(int number, string name)
+    {
+        MapLevel(method: ToAnAnswer, number: number).ShouldBeOfType<LanguageLevel>().ToString()
+                .ShouldBe(expected: name);
+        MapLevel(method: FromARequest, number: number).ShouldNotBeNull().ToString().ShouldBe(expected: name);
+    }
+
+    /// <summary>
+    /// A number that is no level stops an answer. In a request it stays nothing, as a missing level does, so the rule
+    /// of a spoken language refuses it. No other level is put in its place.
+    /// </summary>
+    /// <param name="number">The number.</param>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(8)]
+    public void LevelNames_NumberThatIsNoLevel_BecomesNoOtherOne(int number)
+    {
+        Should.Throw<ArgumentOutOfRangeException>(actual: () => MapLevel(method: ToAnAnswer, number: number));
+        MapLevel(method: FromARequest, number: number).ShouldBeNull();
+        MapLevel(method: FromARequest, number: null).ShouldBeNull();
     }
 
     /// <summary>
@@ -103,14 +138,37 @@ public sealed class LibraryContractTests
         types.ShouldBe(
                 expected:
                 [
-                    "SkillResponseDto: Id, Version, Name",
+                    "SkillResponseDto: Id, Version, CreatedAt, Name",
                     "AddSkillRequestDto: Name",
                     "EditSkillRequestDto: Version, Name",
-                    "SkillGroupResponseDto: Id, Version, Name, Skills",
+                    "SkillGroupResponseDto: Id, Version, CreatedAt, Name, Skills",
                     "AddSkillGroupRequestDto: LibraryId, Name",
                     "EditSkillGroupRequestDto: Version, Name",
                 ],
                 ignoreOrder: true);
+    }
+
+    /// <summary>
+    /// The answer of each of the 13 kinds of items names the moment the item was made, after its id and its version,
+    /// and it is never missing. No request names it, so nobody but the service sets it.
+    /// </summary>
+    [Fact]
+    public void LibraryTypes_MomentOfCreation_IsInEveryItemAndInNoRequest()
+    {
+        Type[] items =
+        [
+            .. LibraryTypes().Where(predicate: type => type.Name.EndsWith(
+                    value: "ResponseDto",
+                    comparisonType: StringComparison.Ordinal) && type.GetProperty(name: "Id") is not null),
+        ];
+        IEnumerable<Type> others = LibraryTypes().Except(second: items);
+
+        items.Length.ShouldBe(expected: 13);
+        items.Select(selector: type => MembersOf(type: type)).ShouldAllBe(elementPredicate: members =>
+                members.StartsWith(value: "Id, Version, CreatedAt, ", comparisonType: StringComparison.Ordinal));
+        items.Select(selector: type => type.GetProperty(name: "CreatedAt")?.PropertyType)
+                .ShouldAllBe(elementPredicate: type => type == typeof(DateTimeOffset));
+        others.Where(predicate: type => type.GetProperty(name: "CreatedAt") is not null).ShouldBeEmpty();
     }
 
     /// <summary>
@@ -151,6 +209,9 @@ public sealed class LibraryContractTests
         ids.ShouldBe(expected: _ids, ignoreOrder: true);
     }
 
+    private const string ToAnAnswer = "LevelOf";
+    private const string FromARequest = "UseCaseLevelOf";
+
     private static readonly JsonSerializerOptions _options = CreateOptions();
 
     /// <summary>Each id of the addresses, after the list it stands behind.</summary>
@@ -179,6 +240,26 @@ public sealed class LibraryContractTests
         };
         JsonContract.Configure(options: options);
         return options;
+    }
+
+    /// <summary>
+    /// Passes a level through the mapping of the service. It is called by its name, because the tests do not reference
+    /// the project with the levels of the use cases.
+    /// </summary>
+    private static object? MapLevel(string method, int? number)
+    {
+        MethodInfo mapping = typeof(LanguageLevelNames)
+                .GetMethod(name: method, bindingAttr: BindingFlags.Static | BindingFlags.NonPublic)
+                .ShouldNotBeNull();
+        Type parameter = mapping.GetParameters().ShouldHaveSingleItem().ParameterType;
+        Type level = Nullable.GetUnderlyingType(nullableType: parameter) ?? parameter;
+        object? argument = number is int value ? Enum.ToObject(enumType: level, value: value) : null;
+        return mapping.Invoke(
+                obj: null,
+                invokeAttr: BindingFlags.DoNotWrapExceptions,
+                binder: null,
+                parameters: [argument],
+                culture: null);
     }
 
     private static T Read<T>(string json)

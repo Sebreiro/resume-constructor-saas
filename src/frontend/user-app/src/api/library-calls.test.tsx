@@ -111,10 +111,10 @@ test("adds a contact at the end and edits it with the version the user saw", asy
   const values = { type: "Phone", value: "+351 900 000 000" } as const;
 
   const add = await added.call({ data: { libraryId, ...values } });
-  const { id } = add.item;
+  const { id, createdAt } = add.item;
   const edit = await edited.call({ contactId: id, data: { version: 1, ...values, value: "+351 900 000 001" } });
 
-  const stored = { id, version: 2, type: "Phone", value: "+351 900 000 001", label: null };
+  const stored = { id, version: 2, createdAt, type: "Phone", value: "+351 900 000 001", label: null };
   expect(add).toMatchObject({ kind: "saved", library: { contacts: [...contacts, { ...values, id, version: 1 }] } });
   expect(edit).toEqual({
     kind: "saved",
@@ -254,7 +254,10 @@ test("adds a role to its job, edits it, orders the roles and deletes one", async
   await call.remove({ roleId: ids.role, params: { version: 1 } });
 
   expect(added).toMatchObject({ ...values, version: 1, bullets: [] });
-  expect(edited).toMatchObject({ kind: "saved", item: { id: added.id, version: 2, end: null } });
+  expect(edited).toMatchObject({
+    kind: "saved",
+    item: { id: added.id, version: 2, createdAt: added.createdAt, end: null },
+  });
   expect(jobsOf(client).map(({ roles }) => roles)).toEqual([[edited.item]]);
   expect(sentLibraryRequests()).toEqual([
     { operation: "addRole", id: ids.job, body: values },
@@ -280,7 +283,12 @@ test("adds a bullet to its role, edits it, orders the bullets and deletes one", 
   await call.remove({ bulletId: ids.bullet, params: { version: 1 } });
 
   expect(added).toMatchObject({ runs, version: 1 });
-  expect(edited.item).toEqual({ id: added.id, version: 2, runs: [{ text: "Led", bold: false }] });
+  expect(edited.item).toEqual({
+    id: added.id,
+    version: 2,
+    createdAt: added.createdAt,
+    runs: [{ text: "Led", bold: false }],
+  });
   expect(jobsOf(client).flatMap(({ roles }) => roles.map(({ bullets }) => bullets))).toEqual([[edited.item]]);
   expect(sentLibraryRequests()).toEqual([
     { operation: "addBullet", id: ids.role, body: { runs } },

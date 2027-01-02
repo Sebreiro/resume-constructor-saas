@@ -21,11 +21,11 @@ namespace ResumeConstructor.Core.IntegrationTests.Library;
 
 /// <summary>
 /// Proofs that nothing a user wrote into a library reaches a log, on a host that writes every level of every category.
-/// A flow calls every route that changes the library, with refused requests and a stored one. Every text of every
-/// body, and every text of the library as it is read, is then looked for in every entry. Two things are not looked
-/// for: a type of a contact that the contract names, which is a word of the contract, and the dates of a role, whose
-/// few digits stand in ids and times by chance. A new kind of item gets its steps in the flow; without them a test
-/// fails.
+/// A flow calls every route that changes the library, with refused requests and a stored one. Every text of every body,
+/// and every text of the library as it is read, is then looked for in every entry. Two things are not looked for: a
+/// type of a contact and a level of a language that the contract names, which are words of the contract, and the dates
+/// of an item, whose few digits stand in ids and times by chance, as the two signs of a level do. A new kind of item
+/// gets its steps in the flow; without them a test fails.
 /// </summary>
 public sealed class LibrarySecretLogTests
 {
@@ -185,10 +185,13 @@ public sealed class LibrarySecretLogTests
     ];
 
     /// <summary>The members of a body whose text is not looked for, for the reason the class names.</summary>
-    private static readonly string[] _openMembers = ["start", "end"];
+    private static readonly string[] _openMembers = ["start", "end", "issued", "expires"];
 
     /// <summary>The types of a contact that the contract names.</summary>
     private static readonly string[] _contactTypes = Enum.GetNames<ContactType>();
+
+    /// <summary>The levels of a spoken language that the contract names.</summary>
+    private static readonly string[] _languageLevels = Enum.GetNames<LanguageLevel>();
 
     private static Task<LibraryFiller.Filled> SignInAsync(WebApplicationFactory<Program> factory, HttpClient client)
     {
@@ -284,9 +287,14 @@ public sealed class LibrarySecretLogTests
 
     private static bool IsOpen(string member, JsonNode? value)
     {
+        string[] words = member switch
+        {
+            "type" => _contactTypes,
+            "level" => _languageLevels,
+            _ => [],
+        };
         return _openMembers.Contains(value: member, comparer: StringComparer.Ordinal)
-                || (string.Equals(a: member, b: "type", comparisonType: StringComparison.Ordinal)
-                        && _contactTypes.Contains(value: value?.ToString(), comparer: StringComparer.Ordinal));
+                || words.Contains(value: value?.ToString(), comparer: StringComparer.Ordinal);
     }
 
     private static IEnumerable<LoggedSecret> TextsOf(JsonNode? node, string member)

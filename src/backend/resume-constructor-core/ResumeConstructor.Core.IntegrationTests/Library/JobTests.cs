@@ -72,12 +72,14 @@ public sealed class JobTests
                 {
                   "id": "{{jobId}}",
                   "version": 1,
+                  "createdAt": "{{added.Body["createdAt"]}}",
                   "company": "Third Ltd",
                   "description": "Makes more examples",
                   "roles": [
                     {
                       "id": "{{roleId}}",
                       "version": 1,
+                      "createdAt": "{{FirstRoleOf(job: added.Body)["createdAt"]}}",
                       "title": "Engineer",
                       "start": "2020-05",
                       "end": "2021",

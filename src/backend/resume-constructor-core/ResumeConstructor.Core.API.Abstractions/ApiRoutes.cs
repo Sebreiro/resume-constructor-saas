@@ -104,8 +104,8 @@ public static class ApiRoutes
     public const string AccountGoogleUnlink = "/api/account/google/unlink";
 
     /// <summary>
-    /// The route of the endpoint that answers the whole library of the signed-in account: the profile, the contacts
-    /// and the jobs with their roles and bullets.
+    /// The route of the endpoint that answers the whole library of the signed-in account: the profile and every kind of
+    /// item, each in its list.
     /// </summary>
     public const string Library = "/api/library";
 

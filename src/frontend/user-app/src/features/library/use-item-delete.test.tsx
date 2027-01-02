@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { applyLibraryMock, mockFilledLibrary } from "@/api";
+import { applyLibraryMock, mockCreatedAt, mockFilledLibrary } from "@/api";
 import type { LibraryChange, LibraryResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { DeleteQuestion } from "./delete-question";
@@ -13,6 +13,7 @@ type Role = LibraryResponseDto["jobs"][number]["roles"][number];
 const role: Role = {
   id: "01980000-0000-7000-8000-000000000031",
   version: 1,
+  createdAt: mockCreatedAt,
   title: "Senior engineer",
   start: "2021-03",
   bullets: [],

@@ -14,6 +14,8 @@ import { ContactType } from "../model/contact-type";
 
 import type { JobResponseDto } from "../model/job-response-dto";
 
+import { LanguageLevel } from "../model/language-level";
+
 import type { LibraryResponseDto } from "../model/library-response-dto";
 
 import type { ProfileResponseDto } from "../model/profile-response-dto";
@@ -39,6 +41,7 @@ export const getGetLibraryResponseMock = (
   contacts: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
     id: faker.string.uuid(),
     version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
     type: faker.helpers.arrayElement(Object.values(ContactType)),
     value: faker.string.alpha({ length: { min: 10, max: 20 } }),
     label: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
@@ -46,11 +49,13 @@ export const getGetLibraryResponseMock = (
   jobs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
     id: faker.string.uuid(),
     version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
     company: faker.string.alpha({ length: { min: 10, max: 20 } }),
     description: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
     roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
       id: faker.string.uuid(),
       version: faker.number.int(),
+      createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
       title: faker.string.alpha({ length: { min: 10, max: 20 } }),
       start: faker.string.alpha({ length: { min: 10, max: 20 } }),
       end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
@@ -58,12 +63,111 @@ export const getGetLibraryResponseMock = (
       bullets: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
         id: faker.string.uuid(),
         version: faker.number.int(),
+        createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
         runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
           text: faker.string.alpha({ length: { min: 10, max: 20 } }),
           bold: faker.datatype.boolean(),
           link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
         })),
       })),
+    })),
+  })),
+  summaries: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+    label: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+      text: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      bold: faker.datatype.boolean(),
+      link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    })),
+  })),
+  education: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+    qualification: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    institution: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    location: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    start: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    runs: faker.helpers.arrayElement([
+      Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+        text: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        bold: faker.datatype.boolean(),
+        link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+      })),
+      null,
+    ]),
+  })),
+  skillGroups: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    skills: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+      id: faker.string.uuid(),
+      version: faker.number.int(),
+      createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+      name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    })),
+  })),
+  spokenLanguages: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    level: faker.helpers.arrayElement(Object.values(LanguageLevel)),
+  })),
+  projects: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    start: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    runs: faker.helpers.arrayElement([
+      Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+        text: faker.string.alpha({ length: { min: 10, max: 20 } }),
+        bold: faker.datatype.boolean(),
+        link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+      })),
+      null,
+    ]),
+  })),
+  certifications: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+    name: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    issuer: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    issued: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    expires: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+    link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+  })),
+  customSections: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+    id: faker.string.uuid(),
+    version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+    title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    items: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+      id: faker.string.uuid(),
+      version: faker.number.int(),
+      createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
+      title: faker.string.alpha({ length: { min: 10, max: 20 } }),
+      subtitle: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+      start: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+      end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+      runs: faker.helpers.arrayElement([
+        Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
+          text: faker.string.alpha({ length: { min: 10, max: 20 } }),
+          bold: faker.datatype.boolean(),
+          link: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
+        })),
+        null,
+      ]),
     })),
   })),
   ...overrideResponse,
@@ -83,6 +187,7 @@ export const getAddContactResponseMock = (
 ): ContactResponseDto => ({
   id: faker.string.uuid(),
   version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
   type: faker.helpers.arrayElement(Object.values(ContactType)),
   value: faker.string.alpha({ length: { min: 10, max: 20 } }),
   label: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
@@ -94,6 +199,7 @@ export const getEditContactResponseMock = (
 ): ContactResponseDto => ({
   id: faker.string.uuid(),
   version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
   type: faker.helpers.arrayElement(Object.values(ContactType)),
   value: faker.string.alpha({ length: { min: 10, max: 20 } }),
   label: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
@@ -105,11 +211,13 @@ export const getAddJobResponseMock = (
 ): JobResponseDto => ({
   id: faker.string.uuid(),
   version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
   company: faker.string.alpha({ length: { min: 10, max: 20 } }),
   description: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
   roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
     id: faker.string.uuid(),
     version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
     title: faker.string.alpha({ length: { min: 10, max: 20 } }),
     start: faker.string.alpha({ length: { min: 10, max: 20 } }),
     end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
@@ -117,6 +225,7 @@ export const getAddJobResponseMock = (
     bullets: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
       id: faker.string.uuid(),
       version: faker.number.int(),
+      createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
       runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
         text: faker.string.alpha({ length: { min: 10, max: 20 } }),
         bold: faker.datatype.boolean(),
@@ -132,11 +241,13 @@ export const getEditJobResponseMock = (
 ): JobResponseDto => ({
   id: faker.string.uuid(),
   version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
   company: faker.string.alpha({ length: { min: 10, max: 20 } }),
   description: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
   roles: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
     id: faker.string.uuid(),
     version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
     title: faker.string.alpha({ length: { min: 10, max: 20 } }),
     start: faker.string.alpha({ length: { min: 10, max: 20 } }),
     end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
@@ -144,6 +255,7 @@ export const getEditJobResponseMock = (
     bullets: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
       id: faker.string.uuid(),
       version: faker.number.int(),
+      createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
       runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
         text: faker.string.alpha({ length: { min: 10, max: 20 } }),
         bold: faker.datatype.boolean(),
@@ -159,6 +271,7 @@ export const getAddRoleResponseMock = (
 ): RoleResponseDto => ({
   id: faker.string.uuid(),
   version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
   title: faker.string.alpha({ length: { min: 10, max: 20 } }),
   start: faker.string.alpha({ length: { min: 10, max: 20 } }),
   end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
@@ -166,6 +279,7 @@ export const getAddRoleResponseMock = (
   bullets: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
     id: faker.string.uuid(),
     version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
     runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
       text: faker.string.alpha({ length: { min: 10, max: 20 } }),
       bold: faker.datatype.boolean(),
@@ -180,6 +294,7 @@ export const getEditRoleResponseMock = (
 ): RoleResponseDto => ({
   id: faker.string.uuid(),
   version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
   title: faker.string.alpha({ length: { min: 10, max: 20 } }),
   start: faker.string.alpha({ length: { min: 10, max: 20 } }),
   end: faker.helpers.arrayElement([faker.string.alpha({ length: { min: 10, max: 20 } }), null]),
@@ -187,6 +302,7 @@ export const getEditRoleResponseMock = (
   bullets: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
     id: faker.string.uuid(),
     version: faker.number.int(),
+    createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
     runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
       text: faker.string.alpha({ length: { min: 10, max: 20 } }),
       bold: faker.datatype.boolean(),
@@ -201,6 +317,7 @@ export const getAddBulletResponseMock = (
 ): BulletResponseDto => ({
   id: faker.string.uuid(),
   version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
   runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
     text: faker.string.alpha({ length: { min: 10, max: 20 } }),
     bold: faker.datatype.boolean(),
@@ -214,6 +331,7 @@ export const getEditBulletResponseMock = (
 ): BulletResponseDto => ({
   id: faker.string.uuid(),
   version: faker.number.int(),
+  createdAt: faker.date.past().toISOString().slice(0, 19) + "Z",
   runs: Array.from({ length: faker.number.int({ min: 1, max: 10 }) }, (_, i) => i + 1).map(() => ({
     text: faker.string.alpha({ length: { min: 10, max: 20 } }),
     bold: faker.datatype.boolean(),

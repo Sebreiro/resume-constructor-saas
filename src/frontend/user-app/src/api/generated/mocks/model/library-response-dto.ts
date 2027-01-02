@@ -4,13 +4,27 @@
  * Resume Constructor API
  * OpenAPI spec version: 1.0.0
  */
+import type { CertificationResponseDto } from "./certification-response-dto";
 import type { ContactResponseDto } from "./contact-response-dto";
+import type { CustomSectionResponseDto } from "./custom-section-response-dto";
+import type { EducationResponseDto } from "./education-response-dto";
 import type { JobResponseDto } from "./job-response-dto";
 import type { ProfileResponseDto } from "./profile-response-dto";
+import type { ProjectResponseDto } from "./project-response-dto";
+import type { SkillGroupResponseDto } from "./skill-group-response-dto";
+import type { SpokenLanguageResponseDto } from "./spoken-language-response-dto";
+import type { SummaryResponseDto } from "./summary-response-dto";
 
 export interface LibraryResponseDto {
   libraryId: string;
   profile?: null | ProfileResponseDto;
   contacts: ContactResponseDto[];
   jobs: JobResponseDto[];
+  summaries: SummaryResponseDto[];
+  education: EducationResponseDto[];
+  skillGroups: SkillGroupResponseDto[];
+  spokenLanguages: SpokenLanguageResponseDto[];
+  projects: ProjectResponseDto[];
+  certifications: CertificationResponseDto[];
+  customSections: CustomSectionResponseDto[];
 }

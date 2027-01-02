@@ -3,7 +3,15 @@ import type { ReactElement, ReactNode } from "react";
 import { expect, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import type { Locator } from "vitest/browser";
-import { ApiHttpError, applyAccountMock, applyLibraryMock, libraryQueryOptions, mockFilledLibrary } from "@/api";
+import {
+  ApiHttpError,
+  applyAccountMock,
+  applyLibraryMock,
+  libraryQueryOptions,
+  mockCreatedAt,
+  mockEmptyLibrary,
+  mockFilledLibrary,
+} from "@/api";
 import type {
   BulletResponseDto,
   ContactResponseDto,
@@ -28,6 +36,7 @@ import { useLibraryPage } from "./use-library-page";
 export const testEmail: ContactResponseDto = {
   id: "01980000-0000-7000-8000-000000000011",
   version: 1,
+  createdAt: mockCreatedAt,
   type: "Email",
   value: "ada@example.test",
 };
@@ -38,6 +47,7 @@ export const testEmail: ContactResponseDto = {
 export const testPhone: ContactResponseDto = {
   id: "01980000-0000-7000-8000-000000000013",
   version: 1,
+  createdAt: mockCreatedAt,
   type: "Phone",
   value: "+351 900 000 000",
 };
@@ -52,6 +62,7 @@ export const testPhone: ContactResponseDto = {
 export const testBullet = (number: number, text: string): BulletResponseDto => ({
   id: `01980000-0000-7000-8000-000000004${String(number).padStart(3, "0")}`,
   version: 1,
+  createdAt: mockCreatedAt,
   runs: [{ text, bold: false, link: null }],
 });
 
@@ -66,6 +77,7 @@ export const testBullet = (number: number, text: string): BulletResponseDto => (
 export const testRole = (number: number, title: string, values: Partial<RoleResponseDto> = {}): RoleResponseDto => ({
   id: `01980000-0000-7000-8000-000000003${String(number).padStart(3, "0")}`,
   version: 1,
+  createdAt: mockCreatedAt,
   title,
   start: "2021-03",
   end: null,
@@ -95,6 +107,7 @@ export const juniorRole = testRole(2, "Engineer", { start: "2019", end: "2021-02
 export const testJob = (number: number, company: string, ...roles: readonly RoleResponseDto[]): JobResponseDto => ({
   id: `01980000-0000-7000-8000-000000002${String(number).padStart(3, "0")}`,
   version: 1,
+  createdAt: mockCreatedAt,
   company,
   description: null,
   roles: [...roles],
@@ -107,6 +120,7 @@ export const testJob = (number: number, company: string, ...roles: readonly Role
  * @returns The library.
  */
 export const withJobs = (...jobs: readonly JobResponseDto[]): LibraryResponseDto => ({
+  ...mockEmptyLibrary,
   libraryId: mockFilledLibrary.libraryId,
   profile: null,
   contacts: [],

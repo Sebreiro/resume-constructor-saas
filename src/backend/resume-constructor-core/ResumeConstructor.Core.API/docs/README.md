@@ -24,7 +24,7 @@ contacts, the jobs, the roles and the bullets) and, in the Development environme
 | `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each of the seventeen routes is one class (`SignUpEndpoint`, `VerifyEmailEndpoint`, `ResendVerificationEndpoint`, `SignInEndpoint`, `SignOutEndpoint`, `SessionEndpoint`, `ForgotPasswordEndpoint`, `ResetPasswordEndpoint`, `LanguageEndpoint`, `GoogleStartEndpoint`, `GoogleCallbackEndpoint`, `GooglePendingSignUpEndpoint`, `GoogleSignUpEndpoint`, `SignInMethodsEndpoint`, `SetPasswordEndpoint`, `RemovePasswordEndpoint`, `GoogleUnlinkEndpoint`), `FieldErrorMapping` maps the field errors of a use case to the contract, `WayInAnswers` maps the outcome of a change of the ways to sign in to its answer, `GoogleCallbackLog` holds the error line of a callback that failed, and the cookies of a sign-in with Google have their helper (`GoogleCookies`), the payloads of the flow cookie and of the cookie of a pending sign-up (`GoogleFlowState`, `GooglePendingSignUp`), the builder of the addresses a sign-in sends the browser to (`GoogleRedirects`) and their settings with their check (`GoogleFlowOptions`, `GoogleFlowOptionsValidator`) |
 | `Health/` | The writer of the health answer |
 | `Json/` | The shared JSON settings and the enum converter |
-| `Library/` | The library routes under `/api/library`: `LibraryEndpoints` maps them in one group, with the routes that change something in a group of their own inside it, `GetLibraryEndpoint` and `SaveProfileEndpoint` hold one route each, `ContactEndpoints`, `JobEndpoints`, `RoleEndpoints` and `BulletEndpoints` the four routes of their kind, which `KindRoutes` maps for each of them, `LibraryAnswers` maps the outcome of a use case to its answer, and `LibraryResponses` maps between the types of the contract and those of the use cases |
+| `Library/` | The library routes under `/api/library`: `LibraryEndpoints` maps them in one group, with the routes that change something in a group of their own inside it, `GetLibraryEndpoint` and `SaveProfileEndpoint` hold one route each, `ContactEndpoints`, `JobEndpoints`, `RoleEndpoints` and `BulletEndpoints` the four routes of their kind, which `KindRoutes` maps for each of them, `LibraryAnswers` maps the outcome of a use case to its answer, and `LibraryResponses` maps between the types of the contract and those of the use cases, with `FlatItemResponses` and `GroupedItemResponses` for the sections beside the contacts and the jobs and `LanguageLevelNames` for the level of a spoken language |
 | `OpenApi/` | The shape of the published OpenAPI document |
 | `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer: with a code, with field errors, or the one answer `503` without a code |
 | `Protection/` | The request header check, the limit policies per client address and the limit of library changes per account with their settings, the answer of a request over a limit, and the greatest size of a request body |
@@ -559,7 +559,7 @@ is made from.
 
 | Route | Operation | Answers |
 |-------|-----------|---------|
-| `GET /api/library` | `getLibrary` | `200` with the id of the library, the profile, the contacts and the jobs with their roles and bullets, each list in its order; a user who saved nothing gets two empty lists and no profile; `401` `NotSignedIn` |
+| `GET /api/library` | `getLibrary` | `200` with the id of the library, the profile and every kind of item: the contacts, the jobs with their roles and bullets, the summaries, the education entries, the skill groups with their skills, the spoken languages, the projects, the certifications and the custom sections with their items, each list in its order; a user who saved nothing gets empty lists and no profile; `401` `NotSignedIn` |
 | `PUT /api/library/profile` | `saveProfile` | `200` with the stored profile and its version; `400` `ValidationFailed` with field errors on `fullName` and `location`; `401` `NotSignedIn`; `404` `NotFound` for a library that is not the one of the session; `409` `ItemChanged` for a version that is not the stored one; `429` `RateLimited` |
 | `POST /api/library/contacts` | `addContact` | `200` with the stored contact, which stands last; `400` `ValidationFailed` with field errors on `value` and `label`; `401` `NotSignedIn`; `404` `NotFound` for a library that is not the one of the session; `409` `ListFull` or `LibraryFull`; `429` `RateLimited` |
 | `PUT /api/library/contacts/{contactId}` | `editContact` | `200` with the stored contact; `400` `ValidationFailed` with the same field errors; `401` `NotSignedIn`; `404` `NotFound`; `409` `ItemChanged`; `429` `RateLimited` |
@@ -582,6 +582,11 @@ is made from.
 item already has answer `200` with the same version, and nothing is stored. A deletion carries the version in the query
 of its address. An order carries none: it names every item of the list once, and the order the list already has is a
 success that stores nothing. An id in the address that is no id is an unknown path, so it answers `404` without a code.
+
+**The moment an item was made.** Every item in an answer has `createdAt`, the time of its add in UTC by the clock of
+the service. An edit answers the same moment beside the next version, and no request sends one. A reader of the library
+tells by it whether an item is newer than something else. The profile is no item and has none. `CreationMomentTests`
+in `IntegrationTests/Library/` prove it for every list a user can add to.
 
 **A role** is added under its job and is edited and deleted under its own id. An edit that leaves out `end` makes the
 role the one the person still holds. A start and an end are `YYYY-MM` or `YYYY`, from 1900 to 2100, and are answered as
