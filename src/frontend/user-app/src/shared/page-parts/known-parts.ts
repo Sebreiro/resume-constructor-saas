@@ -7,13 +7,19 @@ const isObject = (value: unknown): value is object => typeof value === "object" 
 const isPlain = (value: unknown): value is Members => isObject(value) && !Array.isArray(value);
 
 /**
- * Names a part of a list, so it is found again in another place: by its id, or by its place when it has none.
+ * Names a part of a list, so it is found again in another place: by its id, else by its kind, as a section that every
+ * library has carries one, and by its place when it has neither.
  */
-const keyOf = (part: unknown, index: number): unknown => (isPlain(part) ? part["id"] : undefined) ?? index;
+const keyOf = (part: unknown, index: number): unknown =>
+  (isPlain(part) ? (part["id"] ?? part["kind"]) : undefined) ?? index;
 
 const knownList = (before: readonly unknown[], now: readonly unknown[]): readonly unknown[] => {
   const known = new Map(before.map((part, index) => [keyOf(part, index), part]));
-  const parts = now.map((part, index) => knownValue(known.get(keyOf(part, index)), part));
+  const parts = now.map((part, index) => {
+    const key = keyOf(part, index);
+    const inPlace = before[index];
+    return knownValue(keyOf(inPlace, index) === key ? inPlace : known.get(key), part);
+  });
   return parts.length === before.length && parts.every((part, index) => part === before[index]) ? before : parts;
 };
 
@@ -32,8 +38,9 @@ const knownValue = (before: unknown, now: unknown): unknown => {
 
 /**
  * Puts the objects of an older answer in the place of those of a newer one that say the same, in every depth. So what
- * was drawn from a part that did not change can tell it by the object. An item of a list is known by its id, also in
- * another place of the list.
+ * was drawn from a part that did not change can tell it by the object. An item of a list is known by its id, or by its
+ * kind when it has no id, also in another place of the list. When several have one key, the one in the same place is
+ * taken first.
  *
  * @typeParam Answer - An answer of the server, as JSON holds it.
  * @param before - The older answer.

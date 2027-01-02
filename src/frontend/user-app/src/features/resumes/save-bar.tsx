@@ -2,6 +2,7 @@ import { useLinkProps } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { KeyboardEvent, ReactNode } from "react";
 import { toRequestDisplayState } from "@/api";
+import type { ResumeChangePhase, ResumeChangeState } from "@/api";
 import { toFormProblem, TryAgainButton, useProblemProps } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
 import { showSection } from "@/shared/page-parts";
@@ -10,21 +11,10 @@ import styles from "./save-bar.module.css";
 import { useBarInPlace } from "./use-bar-in-place";
 
 /**
- * What the changes of the resume are doing: the phases of their queue, `ResumeChangePhase`.
+ * What the bar reads of the state of the queue: what it does now, and why the last changes were not stored. The reason
+ * can be there in other phases than `failed` too.
  */
-export type SavePhase = "rest" | "sending" | "retrying" | "readingAgain" | "failed" | "refused";
-
-/**
- * What the bar reads of the state of the queue. A `ResumeChangeState` fits it, and no longer does when the queue gets a
- * phase that the bar has no text for.
- */
-export interface SaveState {
-  /** What the queue does now. */
-  readonly phase: SavePhase;
-
-  /** Why the last changes were not stored. It can be there in other phases than `failed` too. */
-  readonly error: unknown;
-}
+export type SaveState = Pick<ResumeChangeState, "phase" | "error">;
 
 /**
  * The props of {@link SaveBar}.
@@ -54,7 +44,7 @@ const looks = {
   readingAgain: { tone: "progress", key: "form.saving", button: "none" },
   failed: { tone: "problem", key: "save.failed", button: "tryAgain" },
   refused: { tone: "problem", key: "save.changedElsewhere", button: "close" },
-} as const satisfies Readonly<Record<SavePhase, object>>;
+} as const satisfies Readonly<Record<ResumeChangePhase, object>>;
 
 /**
  * Gives a number for each state, so the alert of a failure is a new element also when the failure before it had the

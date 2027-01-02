@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { ResumeChangeState } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import type { ResumeChoices, ResumePress } from "@/shared/resume";
 import { useChoiceTexts } from "./choice-texts";
@@ -84,12 +85,10 @@ export const useJoinedAnnouncements = (announce: (text: string) => void): Joined
 };
 
 /**
- * The state of the queue with the way its rest is to be read.
+ * The state of the queue with the way its rest is to be read: after a drop the rest is no sign that the changes were
+ * stored.
  */
-export interface SaveOutcome extends SaveState {
-  /** Whether changes were dropped, so the rest is no sign that they were stored. */
-  readonly isDropped: boolean;
-}
+export type SaveOutcome = SaveState & Pick<ResumeChangeState, "isDropped">;
 
 /**
  * The options of {@link usePressAnnouncements}.

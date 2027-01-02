@@ -35,3 +35,17 @@ test("a changed part is a new object among the known ones, also when it stands i
   expect(known.ingredients[0]).not.toBe(salt);
   expect(known.ingredients[1]).toBe(flour);
 });
+
+test("a part without an id is known by its kind in another place, and a kind that comes twice by its place", () => {
+  const [dough, step, otherStep] = [
+    { kind: "dough", rests: [flour] },
+    { kind: "step", text: "Knead" },
+    { kind: "step", text: "Bake" },
+  ];
+  const before = { parts: [dough, step, otherStep] };
+
+  const moved = withKnownParts(before, structuredClone({ parts: [step, dough, otherStep] }));
+
+  expect(moved.parts.map((part) => [step, dough, otherStep].findIndex((known) => known === part))).toEqual([-1, 1, 2]);
+  expect(withKnownParts(before, structuredClone(before))).toBe(before);
+});
