@@ -1,7 +1,7 @@
 import type { Locator, Page } from "@playwright/test";
 import {
-  expectAccountPage,
   expectFocusOn,
+  expectResumesPage,
   makeVerifiedAccount,
   submitSignInForm,
   tabThrough,
@@ -176,7 +176,7 @@ export const openLibrary = async (page: Page): Promise<void> => {
 /**
  * Makes an account of its own and signs it in, from the page that says its address is verified. The sign-in page opens
  * with the link of the header, because a new load of the app takes seconds while many browsers run on one machine. It
- * ends on the account page.
+ * ends on the list of the resumes.
  *
  * @param page - The page of the test.
  * @returns The address of the account.
@@ -185,7 +185,7 @@ export const signInNewAccount = async (page: Page): Promise<string> => {
   const address = await makeVerifiedAccount(page);
   await page.getByRole("banner").getByRole("link", { name: "Sign in", exact: true }).press("Enter");
   await submitSignInForm(page, address, testPassword);
-  await expectAccountPage(page, address);
+  await expectResumesPage(page);
 
   return address;
 };

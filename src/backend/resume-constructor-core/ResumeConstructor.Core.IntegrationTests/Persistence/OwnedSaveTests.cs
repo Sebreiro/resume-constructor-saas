@@ -401,6 +401,7 @@ public sealed class OwnedSaveTests
         ResumeDbContext context = await contexts.OpenAsync(accountId: accountId, cancellationToken: Token);
         context.BeginChange(stamp: new ChangeStamp(
                 scope: ChangeScope.Library,
+                scopeId: accountId,
                 action: ChangeAction.JobAdded,
                 changedAt: _createdAt));
         return context;

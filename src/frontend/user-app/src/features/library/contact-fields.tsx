@@ -1,10 +1,10 @@
 import type { ChangeEvent, RefObject } from "react";
 import { useTranslation } from "@/shared/i18n";
+import { contactKindNames, contactKinds, contactValueKinds } from "@/shared/library-view";
+import type { ContactValueKind } from "@/shared/library-view";
 import { SelectField, TextField } from "@/shared/ui";
 import type { TextFieldProps } from "@/shared/ui";
-import { contactKindNames } from "./contact-kinds";
-import { contactKinds, contactValueKinds } from "./item-values";
-import type { ContactField, ContactFormValues, ContactValueKind, FieldGroupProps } from "./item-values";
+import type { ContactField, ContactFormValues, FieldGroupProps } from "./item-values";
 import styles from "./library-fields.module.css";
 import { LineField } from "./line-field";
 import { WebLinkField } from "./web-link";

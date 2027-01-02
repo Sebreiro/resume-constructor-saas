@@ -114,7 +114,7 @@ const failureOf = (running: Promise<void>): Promise<unknown> =>
 
 const signUpData = {
   language: "es",
-  privacyVersion: "2027-01-draft-2",
+  privacyVersion: "2027-01-draft-3",
   termsVersion: "2026-12-draft",
   acceptsDocuments: true,
   password: secret,
@@ -166,7 +166,7 @@ const googleSignUpRoute = "/api/account/google/sign-up";
 const acceptance = {
   acceptsDocuments: true,
   termsVersion: "2026-12-draft",
-  privacyVersion: "2027-01-draft-2",
+  privacyVersion: "2027-01-draft-3",
   language: "es",
 } as const;
 
@@ -517,6 +517,9 @@ const pressTwice = async <TVariables>(
   const { result } = await rendered(useCall, clientWith(grace));
 
   const presses = [result.current.mutateAsync(variables), result.current.mutateAsync(variables)];
+  await vi.waitFor(() => {
+    expect(waiting).toHaveLength(1);
+  });
   await new Promise((resolve) => {
     setTimeout(resolve, 50);
   });

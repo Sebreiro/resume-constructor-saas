@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, onTestFinished, test } from "vitest";
 import { page } from "vitest/browser";
 import {
   applyAccountMock,
@@ -19,10 +19,8 @@ import {
   mockedRequestKindCases,
   pressByKey,
   renderScreen,
-  requestKindCases,
   waitForArrival,
 } from "@/shared/testing";
-import { LibraryLoad } from "./library-load";
 import { LibraryScreen } from "./library-screen";
 import { headingsIn, sectionHeadings } from "./library-test-page";
 
@@ -104,6 +102,23 @@ const failEditor = (queryClient: QueryClient): void => {
     });
 };
 
+test("the announcement region is there and empty from the first render", async () => {
+  await applyAccountMock({ session: "signed-in" });
+  await applyLibraryMock({ library: "loading" });
+  const { screen } = await renderScreen(<LibraryScreen />, { path: "/library" });
+  const title = screen.getByRole("heading", { level: 1 });
+  await expect.element(page.getByText("Loading your library…", { exact: true })).toBeVisible();
+  const region = title.element().nextElementSibling;
+
+  expect([region?.getAttribute("role"), region?.textContent]).toEqual(["status", ""]);
+  await expect.poll(libraryReads).toBe(1);
+  releaseHeldLibraryRequests();
+  await expect.element(screen.getByRole("heading", { name: "Contacts", exact: true })).toBeVisible();
+
+  expect(title.element().nextElementSibling).toBe(region);
+  expect(region?.textContent).toBe("");
+});
+
 test("shows one loading text while the session and then the library is asked, and no heading", async () => {
   const { screen, queryClient, title, tryAgain, busyBlock, alertElement, headingsNow, statusTexts } = await renderLoad(
     "loading",
@@ -135,20 +150,6 @@ test("leaves focus alone on a first load, and the block leaves", async () => {
   expect(document.activeElement).toBe(document.body);
   expect(statusTexts()).toEqual([""]);
   expect(busyBlock().element()).toBe(screen.container);
-});
-
-test.for(requestKindCases)("a load that failed with the kind $kind shows its text and 'Try again'", async (row) => {
-  const onTryAgain = vi.fn<() => void>();
-  const { screen } = await renderScreen(
-    <LibraryLoad failure={row.error} failedTimes={1} isAsking={false} onTryAgain={onTryAgain} />,
-    { path: "/library" },
-  );
-
-  await expectRequestProblem(screen, row);
-  await screen.getByRole("button", { name: "Try again", exact: true }).click();
-
-  expect(screen.getByRole("status").element().textContent).toBe("");
-  expect(onTryAgain).toHaveBeenCalledOnce();
 });
 
 test.for(mockedRequestKindCases)(
@@ -214,6 +215,7 @@ test("two presses on 'Try again' in one tick send one request, and so does a pre
   ["first", "second"].forEach(() => tryAgain.element().dispatchEvent(new MouseEvent("click", { bubbles: true })));
   await expect.element(tryAgain).toHaveAttribute("aria-disabled", "true");
   await expectRunningRequest({ block: busyBlock(), button: tryAgain, text: loadingText });
+  await expect.poll(readsAgain).toBe(1);
   await tryAgain.click({ force: true });
   await waitForArrival();
 
@@ -260,10 +262,12 @@ test("a library that could not be read again is not shown any more", async () =>
 test("a signed-out answer shows the title and the sentence only, and no library is asked", async () => {
   const { screen, queryClient, statusTexts } = await renderLoad("signed-out");
 
+  const textNow = () => screen.container.querySelector("section")?.textContent;
   await expect.poll(() => queryClient.getQueryData(sessionKey)).toEqual({ state: "SignedOut" });
+  await expect.poll(textNow).toBe(`Your library${sentence}`);
   await waitForArrival();
 
-  expect(screen.container.querySelector("section")?.textContent).toBe(`Your library${sentence}`);
+  expect(textNow()).toBe(`Your library${sentence}`);
   expect(statusTexts()).toEqual([""]);
   expect(libraryReads()).toBe(0);
 });

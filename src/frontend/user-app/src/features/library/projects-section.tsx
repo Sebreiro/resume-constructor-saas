@@ -1,10 +1,10 @@
 import { useDeleteProject, useOrderProjects } from "@/api";
 import type { ProjectResponseDto } from "@/api";
-import { useTranslation } from "@/shared/i18n";
+import { isolatedName, useTranslation } from "@/shared/i18n";
+import { ProjectDetails } from "@/shared/library-view";
 import { ItemSection } from "./item-section";
 import type { PagePartProps } from "./library-page";
 import type { ListKind } from "./list-kind";
-import { ProjectDetails } from "./project-view";
 
 const projectList: ListKind<ProjectResponseDto> = {
   kind: "project",
@@ -15,7 +15,7 @@ const projectList: ListKind<ProjectResponseDto> = {
     return {
       addText: t("projects.add"),
       nameOf: ({ name }) => name,
-      questionOf: ({ name }) => t("delete.item", { name }),
+      questionOf: ({ name }) => t("delete.item", { name: isolatedName(name) }),
       confirmText: t("delete.confirmProject"),
     };
   },

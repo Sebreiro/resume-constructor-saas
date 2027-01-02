@@ -1,7 +1,7 @@
 import { useDeleteEducation, useOrderEducation } from "@/api";
 import type { EducationResponseDto } from "@/api";
-import { useTranslation } from "@/shared/i18n";
-import { EducationDetails } from "./education-view";
+import { isolatedName, useTranslation } from "@/shared/i18n";
+import { EducationDetails } from "@/shared/library-view";
 import { ItemSection } from "./item-section";
 import type { PagePartProps } from "./library-page";
 import type { ListKind } from "./list-kind";
@@ -15,7 +15,7 @@ const educationList: ListKind<EducationResponseDto> = {
     return {
       addText: t("education.add"),
       nameOf: ({ qualification }) => qualification,
-      questionOf: ({ qualification }) => t("delete.item", { name: qualification }),
+      questionOf: ({ qualification }) => t("delete.item", { name: isolatedName(qualification) }),
       confirmText: t("delete.confirmEducation"),
     };
   },

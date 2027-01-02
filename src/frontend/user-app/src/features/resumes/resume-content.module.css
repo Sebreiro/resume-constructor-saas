@@ -1,0 +1,84 @@
+.heading {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  color: var(--bright);
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.line {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.line:first-child {
+  margin-top: 0;
+}
+
+.contacts {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contact {
+  overflow-wrap: anywhere;
+}
+
+.contact + .contact {
+  margin-top: 4px;
+}
+
+.kind {
+  margin-inline-end: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.nothing {
+  margin: 16px 0 0;
+}
+
+.section {
+  margin-top: 24px;
+}
+
+.sectionHeading {
+  margin: 0;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--line);
+  color: var(--bright);
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.item {
+  margin-top: 8px;
+}
+
+.item + .item {
+  margin-top: 16px;
+}
+
+.role {
+  margin-top: 8px;
+  padding-inline-start: 16px;
+}
+
+.points {
+  margin: 8px 0 0;
+  padding: 0;
+  padding-inline-start: 16px;
+  list-style: disc;
+}
+
+.points > li {
+  overflow-wrap: anywhere;
+}
+
+.points > li + li {
+  margin-top: 4px;
+}

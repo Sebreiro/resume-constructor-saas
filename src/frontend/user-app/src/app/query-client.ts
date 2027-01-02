@@ -1,5 +1,6 @@
 import { MutationCache, QueryCache, QueryClient, hashKey } from "@tanstack/react-query";
 import { isSessionLostError, markSessionStale, requestDefaults, sessionQueryOptions } from "@/api";
+import { unsavedChanges } from "./unsaved-changes";
 import { userDataRule } from "./user-data-rule";
 
 /**
@@ -31,7 +32,8 @@ const markLostSession = (error: unknown): void => {
  * session query itself is left out, so the rule can never ask the session in a loop.
  *
  * The rule of `user-data-rule.ts` follows the session answer of this client for as long as the app runs: it drops every
- * answer with data of a user when the account of the session changes.
+ * answer with data of a user when the account of the session changes. The rule of `unsaved-changes.ts` follows the
+ * queue of this client as long: the browser asks before the page is unloaded while a change of a resume is not stored.
  */
 export const queryClient: QueryClient = new QueryClient({
   queryCache: new QueryCache({
@@ -46,3 +48,5 @@ export const queryClient: QueryClient = new QueryClient({
 });
 
 userDataRule(queryClient);
+
+unsavedChanges(queryClient);

@@ -9,16 +9,11 @@ const consentPath = "/sign-up/google";
 
 const consentTitle = "Sign up with Google";
 
-const accountTitle = "Your account";
+const resumesTitle = "Your resumes";
 
 const termsTitle = "Terms of Service";
 
 const consentLabel = "I accept the Terms of Service and the Privacy Policy. Both open in a new tab.";
-
-/**
- * The address of the `signed-in` session mock: the address the account page shows after a sign-up.
- */
-const sessionAddress = "ada@example.test";
 
 const main = page.getByRole("main");
 
@@ -76,25 +71,24 @@ test("the header of the consent page shows the visitor's links", async () => {
   expect(links.map((link) => link.getAttribute("href"))).toEqual(["/sign-in", "/sign-up"]);
 });
 
-test("a signed-in user who opens the consent page is sent to /account, and Back does not return to it", async () => {
+test("a signed-in user who opens the consent page is sent to /resumes, and Back does not return to it", async () => {
   await openConsentPage({ session: "signed-in" }, "/terms");
 
-  await expect.element(main.getByText(sessionAddress, { exact: true })).toBeVisible();
-  expect(router.state.location.pathname).toBe("/account");
+  await expect.element(titleNamed(resumesTitle)).toBeVisible();
+  expect(router.state.location.pathname).toBe("/resumes");
   expect(sentAccountRequests()).toEqual([]);
 
   await expectBackToLeaveThePage();
 });
 
-test("after the sign-up the app is on /account with focus on its title, and Back does not return", async () => {
+test("after the sign-up the app is on /resumes with focus on its title, and Back does not return", async () => {
   await openConsentPage({ session: "signed-out", pendingSignUp: "pending" }, "/terms");
 
   await main.getByRole("checkbox", { name: consentLabel, exact: true }).click();
   await userEvent.keyboard("{Enter}");
 
-  await expect.element(titleNamed(accountTitle)).toHaveFocus();
-  await expect.element(main.getByText(sessionAddress, { exact: true })).toBeVisible();
-  expect(router.state.location.pathname).toBe("/account");
+  await expect.element(titleNamed(resumesTitle)).toHaveFocus();
+  expect(router.state.location.pathname).toBe("/resumes");
   expect(sentAccountRequests().map(({ operation }) => operation)).toEqual(["googleSignUp"]);
   expect(main.element().textContent).not.toContain(consentTitle);
 

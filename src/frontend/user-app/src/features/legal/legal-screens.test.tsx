@@ -44,7 +44,7 @@ const googleFacts = [
 ] as const;
 
 /**
- * What the privacy policy says about the library of a person, in the same form as {@link googleFacts}.
+ * What the privacy policy says about the library and the resumes of a person, in the same form as {@link googleFacts}.
  */
 const libraryFacts = [
   {
@@ -72,6 +72,11 @@ const libraryFacts = [
     es: "las secciones que creas.",
   },
   {
+    fact: "the product stores the resumes of a person: their names, their items and the order",
+    en: "We also store your resumes: their names, which items of your library each one shows or leaves out, and their",
+    es: "También guardamos tus currículums: sus nombres, qué elementos de tu biblioteca muestra o deja fuera cada uno,",
+  },
+  {
     fact: "earlier wordings and deleted items stay stored",
     en: "Earlier wordings and deleted items stay stored",
     es: "Los textos anteriores y los elementos eliminados se conservan",
@@ -82,16 +87,16 @@ const libraryFacts = [
     es: "como historial de tus cambios hasta que se elimine tu cuenta",
   },
   {
-    fact: "the product keeps the library to build resumes from it",
-    en: "to keep your library so that you can build resumes from it",
-    es: "para conservar tu biblioteca y que puedas crear currículums a partir de ella",
+    fact: "the product keeps the library and the resumes built from it",
+    en: "to keep your library and the resumes you build from it, and",
+    es: "para conservar tu biblioteca y los currículums que creas a partir de ella, y",
   },
 ] as const;
 
 /**
  * The version name of the privacy policy that states the facts of {@link googleFacts} and {@link libraryFacts}.
  */
-const privacyVersion = "2027-01-draft-2";
+const privacyVersion = "2027-01-draft-3";
 
 /**
  * The words for encryption in both languages. The product does not encrypt what it stores, so the policy uses none.
@@ -214,7 +219,7 @@ test("the privacy page says what the product does with a Google account, in both
   await expectPrivacyFacts(googleFacts);
 });
 
-test("the privacy policy states each fact about the library in both languages", async () => {
+test("the privacy policy states each fact about the library and the resumes in both languages", async () => {
   await expectPrivacyFacts(libraryFacts);
 });
 

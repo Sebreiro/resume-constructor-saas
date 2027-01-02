@@ -1,6 +1,7 @@
 export { I18nProvider, useTranslation } from "./i18n-provider";
 export type { I18nProviderProps } from "./i18n-provider";
 export { adoptLanguage, hasSavedLanguage, initI18n, setLanguage } from "./instance";
+export { isolatedName } from "./isolated-name";
 export { LanguageSwitcher } from "./language-switcher";
 export type { LanguageSwitcherProps } from "./language-switcher";
 export { languages } from "./resources";

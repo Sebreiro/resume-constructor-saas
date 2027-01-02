@@ -2,12 +2,13 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { applyLibraryMock, mockCreatedAt, mockFilledLibrary } from "@/api";
 import type { LibraryChange, LibraryResponseDto } from "@/api";
-import { useTranslation } from "@/shared/i18n";
+import { isolatedName, useTranslation } from "@/shared/i18n";
 import { pressByKey } from "@/shared/testing";
 import { DeleteQuestion } from "./delete-question";
 import { ItemActions } from "./item-actions";
 import { button, lastRoleText, LibraryTestPage, refusalOf, renderWithLibrary } from "./library-test-page";
 import type { OpenItemProps } from "./library-page";
+import { wholeQuestion } from "./section-cases";
 
 type Role = LibraryResponseDto["jobs"][number]["roles"][number];
 
@@ -61,7 +62,7 @@ const TestRoles = ({ page: libraryPage }: Pick<OpenItemProps, "page">) => {
               page={libraryPage}
               part={openPart.part}
               version={version}
-              question={t("delete.role", { name: title })}
+              question={t("delete.role", { name: isolatedName(title) })}
               confirm={t("delete.confirmRole")}
               canDelete={roles.length > 1}
               remove={(shownVersion) => remove(id, shownVersion)}
@@ -163,7 +164,12 @@ test.for(["<b>Ada</b>", "{{name}} {{x}}", "$t(page.title)", "&amp; “quoted”"
     await openQuestion(withRoles({ ...role, title }, secondRole), title);
 
     await expect
-      .element(page.getByRole("group", { name: `Delete “${title}”? You cannot undo this.`, exact: true }))
+      .element(
+        page.getByRole("group", {
+          name: wholeQuestion(`Delete “${isolatedName(title)}”? You cannot undo this.`),
+          exact: true,
+        }),
+      )
       .toBeVisible();
 
     expect(question.element().querySelector("b")).toBeNull();

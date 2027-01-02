@@ -154,18 +154,18 @@ public sealed class HostSettingsTests
     }
 
     /// <summary>
-    /// Every environment gets the same number of the limit of library changes: six hundred changes of one account
+    /// Every environment gets the same number of the limit of content changes: six hundred changes of one account
     /// in ten minutes.
     /// </summary>
     /// <param name="environment">The environment whose settings are read.</param>
     [Theory]
     [InlineData("Development")]
     [InlineData("Production")]
-    public void CreateBuilder_AnyEnvironment_HoldsTheLimitOfLibraryChanges(string environment)
+    public void CreateBuilder_AnyEnvironment_HoldsTheLimitOfContentChanges(string environment)
     {
         using ConfigurationManager settings = HostSettingsFiles.Read(environment: environment);
 
-        ShouldHoldTheLimit(settings: settings, limit: "LibraryChange", permitLimit: 600);
+        ShouldHoldTheLimit(settings: settings, limit: "ContentChange", permitLimit: 600);
     }
 
     /// <summary>
@@ -335,7 +335,7 @@ public sealed class HostSettingsTests
     private const string MailFolderKey = "MailCatcher:Folder";
     private const string LocalMailFolder = ".local/mail";
     private const string TermsVersion = "2026-12-draft";
-    private const string PrivacyVersion = "2027-01-draft-2";
+    private const string PrivacyVersion = "2027-01-draft-3";
     private const string GoogleAuthority = "https://accounts.google.com";
     private const string StandInProvider = "StandIn";
     private const string StandInClientId = "resume-constructor-local";
@@ -361,7 +361,7 @@ public sealed class HostSettingsTests
         "GoogleStart",
         "GoogleCallback",
         "GoogleSignUp",
-        "LibraryChange",
+        "ContentChange",
     ];
 
     private static readonly string[] _googleKeys =

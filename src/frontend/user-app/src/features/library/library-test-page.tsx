@@ -21,11 +21,11 @@ import type {
   RoleResponseDto,
 } from "@/api";
 import { setLanguage } from "@/shared/i18n";
+import { AnnouncementRegion, useAnnouncement } from "@/shared/page-parts";
 import { renderScreen } from "@/shared/testing";
-import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
 import { itemFormCases } from "./item-form-cases";
 import type { ItemFormKind } from "./item-form-cases";
-import { LibraryScreen } from "./library-screen";
+import { LibraryScreen, isAnyButton } from "./library-screen";
 import type { LibraryPage } from "./library-page";
 import type { LibrarySection } from "./library-sections";
 import { sectionCases } from "./section-cases";
@@ -364,7 +364,7 @@ const TestParts = ({ library, children }: LibraryTestPageProps & { readonly libr
 
   return (
     <>
-      <AnnouncementRegion announceRef={announceRef} />
+      <AnnouncementRegion announceRef={announceRef} emptiesOn={isAnyButton} />
       {children(useLibraryPage(library, { announce, onSavedNotRead: vi.fn() }))}
     </>
   );

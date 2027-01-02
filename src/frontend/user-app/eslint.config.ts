@@ -81,6 +81,8 @@ const testOnlyFiles = [
   "src/features/library/item-form-cases.tsx",
   "src/features/library/library-test-page.tsx",
   "src/features/library/section-cases.tsx",
+  "src/features/resumes/composer-test-page.tsx",
+  "src/features/resumes/resumes-test-page.tsx",
   "src/shared/testing/**/*.{ts,tsx}",
 ];
 
@@ -92,11 +94,54 @@ const testHelpersMessage = "Only the files for the component tests import @/shar
 const testHelpersImportCall = "ImportExpression[source.value=/(^\\.\\.|(^|\\u002F)shared)\\u002Ftesting(\\u002F|$)/]";
 
 /**
+ * The files of the module that knows what a resume shows. It depends on nothing, so it can run anywhere.
+ */
+const resumeModuleFiles = "src/shared/resume/**/*.{ts,tsx}";
+
+const resumeModuleMessage =
+  "Hand it to the function as a value: src/shared/resume imports only its own files and sees no clock and no browser.";
+
+/**
+ * The paths that do not stay in the folder of the module: every one that does not start with a dot and a slash, and
+ * every one that climbs out later.
+ */
+const outsideTheFolder = String.raw`^(?!\./)|/\.\.(/|$)`;
+
+/**
+ * The objects by which a function can learn what was not given to it: the time, chance, the browser and its stores.
+ */
+const outsideWorldGlobals = [
+  "Date",
+  "crypto",
+  "performance",
+  "window",
+  "document",
+  "navigator",
+  "location",
+  "localStorage",
+  "sessionStorage",
+  "fetch",
+  "console",
+  "globalThis",
+  "self",
+  "setTimeout",
+  "setInterval",
+  "queueMicrotask",
+  "requestAnimationFrame",
+];
+
+/**
+ * A ban on the paths of imports: a list of globs, or one regular expression.
+ */
+type PathPattern =
+  { readonly group: string[]; readonly message: string } | { readonly regex: string; readonly message: string };
+
+/**
  * What one ban adds to the lists of `no-restricted-imports` and `no-restricted-syntax`.
  */
 interface SourceBan {
   readonly paths: readonly { readonly name: string; readonly message: string }[];
-  readonly patterns: readonly { readonly group: string[]; readonly message: string }[];
+  readonly patterns: readonly PathPattern[];
   readonly syntax: readonly { readonly selector: string; readonly message: string }[];
 }
 
@@ -124,6 +169,12 @@ const testHelpersBan: SourceBan = {
   syntax: [{ selector: testHelpersImportCall, message: testHelpersMessage }],
 };
 
+const resumeModuleBan: SourceBan = {
+  paths: [],
+  patterns: [{ regex: outsideTheFolder, message: resumeModuleMessage }],
+  syntax: ["ImportExpression", "TSImportType"].map((selector) => ({ selector, message: resumeModuleMessage })),
+};
+
 /**
  * Builds the two rules of a block from its bans. A later block replaces the options of an earlier one, so each file
  * of `src/` is in one block only, and the block of a module that may do one thing repeats every other ban.
@@ -140,22 +191,29 @@ const banRules = (bans: readonly SourceBan[]): Linter.RulesRecord => ({
 });
 
 /**
- * Builds the blocks of a part of `src/`: one for its production files, which also holds the ban on the test helpers,
- * and one for its files of {@link testOnlyFiles}, which holds every other ban.
+ * Builds the blocks of a part of `src/`: one for its production files, which holds every ban, and one for its files of
+ * {@link testOnlyFiles}, which holds the bans for every file only.
  *
  * @param name - The name of the block of the production files; the other block adds `-in-tests`.
  * @param part - The glob of the files, and the globs of the parts that have blocks of their own.
- * @param bans - The bans that hold in the part.
+ * @param bans - The bans that hold in every file of the part.
+ * @param productionBans - The bans that hold in its production files only, the one on the test helpers among them.
  * @returns Both blocks.
  */
 const sourceBlocks = (
   name: string,
   part: { readonly files: string; readonly ignores?: readonly string[] },
   bans: readonly SourceBan[],
+  productionBans: readonly SourceBan[] = [testHelpersBan],
 ): Linter.Config[] => {
   const ignores = [...(part.ignores ?? [])];
   return [
-    { name, files: [part.files], ignores: [...ignores, ...testOnlyFiles], rules: banRules([...bans, testHelpersBan]) },
+    {
+      name,
+      files: [part.files],
+      ignores: [...ignores, ...testOnlyFiles],
+      rules: banRules([...bans, ...productionBans]),
+    },
     {
       name: `${name}-in-tests`,
       files: testOnlyFiles.map((testFiles) => [part.files, testFiles]),
@@ -435,7 +493,10 @@ export default defineConfig(
   },
   sourceBlocks(
     "user-app/i18n-imports",
-    { files: "src/**/*.{ts,tsx}", ignores: ["src/shared/i18n/**", "src/shared/formatted-text/**"] },
+    {
+      files: "src/**/*.{ts,tsx}",
+      ignores: ["src/shared/i18n/**", "src/shared/formatted-text/**", "src/shared/resume/**"],
+    },
     [translationLibraryBan, editorPackagesBan, rawHtmlBan],
   ),
   sourceBlocks("user-app/i18n-module", { files: "src/shared/i18n/**/*.{ts,tsx}" }, [editorPackagesBan, rawHtmlBan]),
@@ -443,6 +504,24 @@ export default defineConfig(
     translationLibraryBan,
     rawHtmlBan,
   ]),
+  sourceBlocks(
+    "user-app/resume-module",
+    { files: resumeModuleFiles },
+    [translationLibraryBan, editorPackagesBan, rawHtmlBan],
+    [testHelpersBan, resumeModuleBan],
+  ),
+  {
+    name: "user-app/resume-module-world",
+    files: [resumeModuleFiles],
+    ignores: testOnlyFiles,
+    rules: {
+      "no-restricted-globals": [
+        "error",
+        ...outsideWorldGlobals.map((name) => ({ name, message: resumeModuleMessage })),
+      ],
+      "no-restricted-properties": ["error", { object: "Math", property: "random", message: resumeModuleMessage }],
+    },
+  },
   {
     name: "user-app/function-bodies",
     files: ["*.config.ts", "src/**/*.{ts,tsx}", "e2e/**/*.{ts,tsx}", "tooling/**/*.{ts,tsx}"],

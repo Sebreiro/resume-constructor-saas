@@ -138,9 +138,9 @@ What to avoid:
 - a second host in a test that needs only one;
 - the [request delegate generator](https://learn.microsoft.com/aspnet/core/fundamentals/aot/request-delegate-generator/rdg)
   as a way to save the compilation. In ASP.NET Core 10 it changes answers of the product: a body that is empty or
-  `null` is refused before the filters of a group run, so such a call takes no permit of the limit of library changes,
+  `null` is refused before the filters of a group run, so such a call takes no permit of the limit of content changes,
   and an empty value of a number in the query, such as `?version=`, is read as `0` and not refused.
-  `LibraryChangeLimitTests` and `ContactTests` fail with it.
+  `ContentChangeLimitTests` and `ContactTests` fail with it.
 
 ## Coverage gate
 
@@ -214,7 +214,7 @@ what these tests cannot show, and says that they move to PostgreSQL in Phase 33.
   stored library too. A new use case joins that run.
 - `LibraryAnswer` and `LibraryCalls` call the library routes as the app does. `LibraryAnswer.WithoutTheTraceId` gives
   the status, the headers and the body of a problem answer, so a test can prove that two answers do not differ.
-- `LibraryChangeLimitTests` prove the limit per account on the route that saves the profile, on a host of their own with
+- `ContentChangeLimitTests` prove the limit per account on the route that saves the profile, on a host of their own with
   a limit of one or two changes: what takes a permit and what does not, that two accounts count apart and two clients
   of one account together, and that a refused change stores nothing. Two cases run on a route that exists only in the
   tests: the one count over two routes, and an id in the path that is no id. One more calls every changing route of the

@@ -9,7 +9,7 @@ namespace ResumeConstructor.Core.API.Protection;
 
 /// <summary>
 /// The answer of a request that a limit refused. The policies of the rate limiter and the endpoint filter
-/// <see cref="LibraryChangeLimit"/> write it. The answer sets the status 429 itself, so it does not matter
+/// <see cref="ContentChangeLimit"/> write it. The answer sets the status 429 itself, so it does not matter
 /// whether the caller has set it before.
 /// </summary>
 internal static class RateLimitRejection

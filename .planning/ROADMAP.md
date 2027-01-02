@@ -526,8 +526,55 @@ reads. It runs in the browser; the server stores the selection and resolves noth
   5. User sees in the composer the resolved content of the resume: exactly the ticked items, in the order of
      the resume. The browser builds it and shows it at once after a tick or a move; after a reload, or in
      another browser, the same content is built again from what the server stores.
-**Plans**: TBD
+**Plans**: 25/28 plans executed
 **UI hint**: yes
+
+Plans:
+**Wave 1**
+- [x] 06-01-PLAN.md — The resume in the domain: its rows, its changes, its bounds and its store port (wave 1)
+- [x] 06-02-PLAN.md — The change log records a scope with a counter of its own; the library moves onto it (wave 1)
+- [x] 06-03-PLAN.md — The one place that knows what a resume shows: types, rules with examples, and `resolveResume` (wave 1)
+- [x] 06-04-PLAN.md — Every text of the phase in both languages, and the draft privacy policy with its new version (wave 1)
+- [x] 06-05-PLAN.md — How an item reads moves from the library page to `src/shared/library-view` (wave 1)
+- [x] 06-06-PLAN.md — The queue that sends the changes of a resume one after another (wave 1)
+- [x] 06-07-PLAN.md — One open part, the answer in sight, the conflict block and the waiting part move to `src/shared/page-parts` (wave 1)
+- [x] 06-08-PLAN.md — The contract types for resumes and the addresses of the eight routes (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 06-09-PLAN.md — Four tables in one migration, and their place in the change log (wave 2)
+- [x] 06-10-PLAN.md — The use cases of a resume, tested on a store in memory (wave 2)
+- [x] 06-11-PLAN.md — What the composer offers, and what a press changes before the server answers (wave 2)
+- [x] 06-12-PLAN.md — The region "Content" that shows a resolved resume (wave 2)
+- [x] 06-13-PLAN.md — The load, the announcements, the guard of an open form and the section links move to `src/shared/page-parts` (wave 2)
+- [x] 06-14-PLAN.md — Delete questions of the library name the resumes, and names stand safely in sentences (wave 2)
+- [x] 06-15-PLAN.md — A name for the change limit that covers the resumes (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 06-16-PLAN.md — The store of the resumes, with isolation and the repeat of a beaten save on the real database (wave 3)
+- [x] 06-17-PLAN.md — The choices: every item of the library as a checkbox with its mark and its move buttons (wave 3)
+- [x] 06-18-PLAN.md — The two new addresses, the link in the header and the way back after a sign-in (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 06-19-PLAN.md — The eight routes, in every walk over the routes, and the published contract (wave 4)
+- [x] 06-20-PLAN.md — One composer page from choices and content, with its saving line, focus and announcements (wave 4)
+- [x] 06-26-PLAN.md — Every sign-in leads to the resumes (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 06-21-PLAN.md — The app joins the routes: queries, calls, the queue with the cache and the session (wave 5)
+- [x] 06-27-PLAN.md — The rules of ticks and orders over HTTP, with their bounds and the log (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 06-22-PLAN.md — The page `/resumes`: list, new, rename, delete (wave 6)
+- [x] 06-23-PLAN.md — The composer joins the stored library and the stored resume (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [ ] 06-24-PLAN.md — The five success criteria in a real browser on the real backend (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [ ] 06-28-PLAN.md — Keyboard, narrow window, two tabs and two users in a real browser (wave 8)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [ ] 06-25-PLAN.md — Two decision records, and every document read against the code (wave 9)
 
 ### Phase 7: PDF and live preview
 **Goal**: A user sees the rendered resume beside the composer and downloads it as a PDF, built on the one
@@ -1099,7 +1146,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | 3. Google sign-in | 25/25 | Complete    | 2027-01-01 |
 | 4. Library core | 24/24 | Complete    | 2027-01-02 |
 | 5. Library sections | 23/23 | Complete    | 2027-01-02 |
-| 6. Resume selection | 0/TBD | Not started | - |
+| 6. Resume selection | 25/28 | In Progress | - |
 | 7. PDF and live preview | 0/TBD | Not started | - |
 | 8. Rewording | 0/TBD | Not started | - |
 | 9. Derived resumes | 0/TBD | Not started | - |

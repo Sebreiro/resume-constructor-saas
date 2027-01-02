@@ -8,6 +8,8 @@ import {
   continueWithGoogleAs,
   expectAccountPage,
   expectFocusOn,
+  expectResumesPage,
+  goToAccount,
   googleResultTexts,
   googleSignUpPage,
   makeVerifiedAccount,
@@ -55,6 +57,7 @@ const visitorHeader: readonly FocusStop[] = [
 
 const memberHeader: readonly FocusStop[] = [
   productName,
+  { landmark: "banner", role: "link", name: "Resumes" },
   { landmark: "banner", role: "link", name: "Library" },
   { landmark: "banner", role: "link", name: "Account" },
   { landmark: "banner", role: "button", name: "Sign out" },
@@ -111,7 +114,7 @@ const consentStops: readonly FocusStop[] = [
   ...footer,
 ];
 
-const accountTitle: FocusStop = { landmark: "main", role: "heading", name: "Your account" };
+const resumesTitle: FocusStop = { landmark: "main", role: "heading", name: "Your resumes" };
 const waysInTitle: FocusStop = { landmark: "main", role: "heading", name: waysInSection.title };
 const newPasswordField: FocusStop = { landmark: "main", role: "textbox", name: waysInSection.newPassword };
 const addPasswordButton: FocusStop = { landmark: "main", role: "button", name: waysInSection.addPassword };
@@ -360,9 +363,11 @@ test("a Google sign-up with the keyboard alone", async ({ page }) => {
   await tabThrough(page, stopsThrough(stops, createAccount, consentBox));
   await page.keyboard.press("Enter");
 
-  await expectAccountPage(page, address);
-  await expectFocusOn(page, accountTitle);
+  await expectResumesPage(page);
+  await expectFocusOn(page, resumesTitle);
   expect(signUps).toEqual(["POST"]);
+
+  await goToAccount(page, address);
 });
 
 test("Enter on the consent box without the tick sends nothing and shows a new alert each time", async ({ page }) => {
@@ -463,7 +468,9 @@ test("the tab order of the account page follows the rows", async ({ page }) => {
 test("focus goes to the heading after Google is disconnected", async ({ page }) => {
   const unlinks = requestsTo(page, unlinkRoute);
   const group = wayInGroup(page, "google");
-  await signUpWithGoogle(page, newAddress());
+  const address = newAddress();
+  await signUpWithGoogle(page, address);
+  await goToAccount(page, address);
   await addPassword(page, testPassword);
   const stops = await openAccountForKeyboard(page, accountStops.both);
   const starts = requestsTo(page, googleStartRoute);

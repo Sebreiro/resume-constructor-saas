@@ -2,7 +2,7 @@ import { createMemoryHistory } from "@tanstack/react-router";
 import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { render, renderHook } from "vitest-browser-react";
-import { applyAccountMock, applyMockScenario } from "@/api";
+import { applyAccountMock, applyMockScenario, applyResumesMock, mockResumes } from "@/api";
 import { I18nProvider, setLanguage, useTranslation } from "@/shared/i18n";
 import { App } from "./app";
 import { queryClient } from "./query-client";
@@ -252,6 +252,77 @@ test.for([
   await expect.element(main.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
   expect(page.getByRole("heading", { level: 1 }).elements()).toHaveLength(1);
   expect(router.state.location.pathname).toBe(path);
+});
+
+const firstResume = "0d5b8a71-3c2e-4f90-b6a4-7e1f2c9d8a03";
+
+const secondResume = "5f2c6e19-8a47-4d3b-9c50-1b7d0e6a4f28";
+
+test.for([
+  {
+    address: "/resumes",
+    title: "Your resumes",
+    content: [
+      "Your experience stays whole in your library. A resume is a selection from it.",
+      "Your library is empty, so a resume has nothing to show yet. Enter your experience there first.",
+      "Go to your library",
+      "New resume",
+    ],
+    links: [["/library", null]],
+  },
+])("the address $address shows its page of the resumes", async ({ address, title, content, links }) => {
+  await applyAccountMock({ session: "signed-in" });
+  const { main } = await renderShellAt(address);
+
+  await expect.element(main.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
+  await expect.poll(() => main.element().textContent).toBe([title, ...content].join(""));
+  expect(
+    [...main.element().querySelectorAll("a")].map((link) => [
+      link.getAttribute("href"),
+      link.getAttribute("aria-current"),
+    ]),
+  ).toEqual(links);
+  expect(router.state.location.pathname).toBe(address);
+});
+
+/**
+ * Signs a user in who has both resumes.
+ */
+const signInWithResumes = async (): Promise<void> => {
+  await applyAccountMock({ session: "signed-in" });
+  await applyResumesMock({ resumes: [firstResume, secondResume].map((id) => ({ ...mockResumes[1], id })) });
+};
+
+test("the address of a resume shows its page, and neither link counts as the page that is open", async () => {
+  await signInWithResumes();
+  const { main } = await renderShellAt(`/resumes/${firstResume}`);
+
+  await expect.element(main.getByRole("heading", { level: 1, name: mockResumes[1].name, exact: true })).toBeVisible();
+  await expect.element(main.getByRole("region", { name: "Choose items", exact: true })).toBeVisible();
+  for (const name of ["Back to your resumes", "Edit your library"]) {
+    await expect.element(main.getByRole("link", { name, exact: true }).first()).not.toHaveAttribute("aria-current");
+  }
+  expect(router.state.location.pathname).toBe(`/resumes/${firstResume}`);
+});
+
+test("a move from one resume to another makes the screen anew, and a move on the page of one does not", async () => {
+  await signInWithResumes();
+  const { main } = await renderShellAt(`/resumes/${firstResume}`);
+  const screenNow = () => main.element().querySelector("[data-resume-id]");
+  const namedResume = () => screenNow()?.getAttribute("data-resume-id");
+  await expect.poll(namedResume).toBe(firstResume);
+  const screens = new Set([screenNow()]);
+
+  for (const resumeId of [secondResume, firstResume]) {
+    await router.navigate({ to: "/resumes/$resumeId", params: { resumeId } });
+    await expect.poll(namedResume).toBe(resumeId);
+    screens.add(screenNow());
+  }
+  await router.navigate({ to: "/resumes/$resumeId", params: { resumeId: firstResume }, hash: "experience" });
+  await expect.poll(() => router.state.location.hash).toBe("experience");
+  screens.add(screenNow());
+
+  expect(screens.size).toBe(3);
 });
 
 test("an address with no page still shows the not-found screen", async () => {

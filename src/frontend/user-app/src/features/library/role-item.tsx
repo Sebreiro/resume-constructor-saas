@@ -1,10 +1,10 @@
 import { useDeleteRole, useOrderRoles } from "@/api";
 import type { RoleResponseDto } from "@/api";
-import { useTranslation } from "@/shared/i18n";
+import { isolatedName, useTranslation } from "@/shared/i18n";
+import { RoleDetails } from "@/shared/library-view";
 import { bulletList } from "./bullets-list";
 import { ItemSection } from "./item-section";
 import type { ListKind } from "./list-kind";
-import { RoleDetails } from "./role-form";
 
 /**
  * The roles of a job. Each one is a group named by its title: the title, the dates and the location, and under them its
@@ -24,10 +24,12 @@ export const roleList: ListKind<RoleResponseDto> = {
     return {
       addText: t("role.add"),
       nameOf: ({ title }) => title,
-      questionOf: ({ title: name, bullets: { length: count } }) =>
-        count === 0
+      questionOf: ({ title, bullets: { length: count } }) => {
+        const name = isolatedName(title);
+        return count === 0
           ? t("delete.role", { name })
-          : t("delete.roleWithBullets", { name, bullets: t("count.bullets", { count }) }),
+          : t("delete.roleWithBullets", { name, bullets: t("count.bullets", { count }) });
+      },
       confirmText: t("delete.confirmRole"),
     };
   },

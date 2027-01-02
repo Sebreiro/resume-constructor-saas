@@ -2,7 +2,7 @@ import { useRef } from "react";
 import type { RefObject } from "react";
 import { useAddRole, useEditRole } from "@/api";
 import type { RoleResponseDto } from "@/api";
-import { useDateTexts } from "./date-texts";
+import { RoleDetails } from "@/shared/library-view";
 import { useFieldErrorText } from "./field-texts";
 import type { ItemKind } from "./item-kind";
 import { areSameRoleValues, roleFields, roleFormValues, toRoleRequest } from "./item-values";
@@ -22,27 +22,6 @@ interface StoredRoleProps {
   /** The stored role. */
   readonly role: RoleResponseDto;
 }
-
-/**
- * What stands under the title of a role: its dates, and its location when it has one.
- *
- * @param props - The role.
- * @returns The lines.
- */
-export const RoleDetails = ({ role: { start, end, location } }: StoredRoleProps) => {
-  const { rangeText } = useDateTexts();
-
-  return (
-    <>
-      <p className={styles["line"]}>{rangeText(start, end)}</p>
-      {location ? (
-        <p className={styles["location"]} dir="auto">
-          {location}
-        </p>
-      ) : null}
-    </>
-  );
-};
 
 /**
  * A stored role as its text without its bullets, for the choice after a conflict.

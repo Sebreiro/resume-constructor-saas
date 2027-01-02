@@ -516,6 +516,16 @@ export const isInSight = (part: Locator): boolean => {
 };
 
 /**
+ * For component tests only. Tells whether the whole height of the cursor is in the window.
+ *
+ * @returns Whether it is; `false` when there is no cursor.
+ */
+export const isCursorInSight = (): boolean => {
+  const { top, bottom } = document.getSelection()?.getRangeAt(0).getClientRects()[0] ?? new DOMRect(0, -1);
+  return top >= 0 && bottom <= window.innerHeight;
+};
+
+/**
  * Presses Enter in the field of the form while "Save" stands at the lower edge of the window, so the message that comes
  * is out of sight unless the page is scrolled.
  *

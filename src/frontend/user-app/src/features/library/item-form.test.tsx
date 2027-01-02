@@ -97,8 +97,10 @@ test("a press far below a changed form shows its sentence and Save", async () =>
 
   await expect.element(form.getByRole("alert")).toBeInTheDocument();
   await expect.element(button("Save")).toHaveFocus();
+  const isShown = () => [form.getByRole("alert"), button("Save")].map(isInSight);
+  await expect.poll(isShown).toEqual([true, true]);
   await waitForArrival();
-  expect([form.getByRole("alert"), button("Save")].map(isInSight)).toEqual([true, true]);
+  expect(isShown()).toEqual([true, true]);
 });
 
 test("the page stays where it is when an answer changes its language", async () => {
@@ -108,6 +110,7 @@ test("the page stays where it is when an answer changes its language", async () 
   await form.getByLabelText("Full name", { exact: true }).fill("Ada Lovelace");
   await userEvent.keyboard("{Enter}");
   await expect.element(form.getByText("The server failed to answer. Try again.", { exact: true })).toBeVisible();
+  await expect.poll(() => isInSight(form.getByRole("alert"))).toBe(true);
   await waitForArrival();
   window.scrollBy({ top: -400, behavior: "instant" });
   const before = window.scrollY;

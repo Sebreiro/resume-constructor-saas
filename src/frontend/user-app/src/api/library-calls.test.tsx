@@ -9,7 +9,7 @@ import {
 import type { PropsWithChildren } from "react";
 import { expect, onTestFinished, test, vi } from "vitest";
 import { renderHook } from "vitest-browser-react";
-import { ApiHttpError } from "./errors";
+import { ApiHttpError, ApiNetworkError } from "./errors";
 import {
   readStoredLibrary,
   showStoredLibrary,
@@ -429,4 +429,35 @@ test("never puts a library on the page that is older than a read of the page tha
   await expect(running).resolves.toEqual(mockFilledLibrary);
   expect(client.getQueryData(libraryKey)).toEqual(mockFilledLibrary);
   expect(readsAgain()).toBe(3);
+});
+
+test("what is read beside the stored library comes with it, and a failure of it keeps both from the page", async () => {
+  const { client } = await renderCall();
+  await applyLibraryMock({ library: mockFilledLibrary });
+  const onRead = vi.fn();
+
+  const failure = await errorOf(readStoredLibrary(client, onRead, Promise.reject(new ApiNetworkError())));
+
+  expect(failure).toBeInstanceOf(ApiNetworkError);
+  expect([onRead.mock.calls.length, client.getQueryData(libraryKey)]).toEqual([0, mockEmptyLibrary]);
+
+  await readStoredLibrary(client, onRead, Promise.resolve("beside"));
+
+  expect(onRead.mock.calls).toEqual([["beside"]]);
+  expect(client.getQueryData(libraryKey)).toEqual(mockFilledLibrary);
+});
+
+test("a user who leaves while a read of the page is waited for causes no further read", async () => {
+  const { client, readsAgain } = await renderCall();
+  await applyLibraryMock({ library: { late: mockFilledLibrary } });
+  void client.refetchQueries({ queryKey: libraryKey, exact: true });
+  await expect.poll(readsAgain).toBe(1);
+
+  const running = errorOf(readStoredLibrary(client));
+  dropUserData(client);
+  releaseHeldLibraryRequests();
+
+  expect(await running).toBeInstanceOf(CancelledError);
+  await new Promise((resolve) => void setTimeout(resolve, 100));
+  expect(readsAgain()).toBe(1);
 });

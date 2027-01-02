@@ -1,6 +1,8 @@
 import type { Browser, BrowserContext, Locator, Page, Response } from "@playwright/test";
 import {
+  expectResumesPage,
   focusedStop,
+  goToAccount,
   makeVerifiedAccount,
   requestsTo,
   signIn,
@@ -15,6 +17,14 @@ const accountPath = "/account";
 const signInPath = "/sign-in";
 const signInFromAccountPath = "/sign-in?returnTo=%2Faccount";
 const termsPath = "/terms";
+
+/**
+ * The address of a resume that no account has. The way back after the sign-in looks at the address alone, so it leads
+ * there all the same, and the page then says that there is no such resume.
+ */
+const resumePath = "/resumes/0d5b8a71-3c2e-4f90-b6a4-7e1f2c9d8a03";
+
+const signInFromResumePath = `/sign-in?returnTo=${encodeURIComponent(resumePath)}`;
 const signInRoute = "/api/account/sign-in";
 
 const sessionCookieName = "rc_session";
@@ -26,6 +36,7 @@ const probeCookieName = "resume-constructor.e2e.same-site-probe";
 const english = {
   code: "en",
   accountTitle: "Your account",
+  noResumeTitle: "Resume not found",
   signInTitle: "Sign in",
   termsTitle: "Terms of Service",
   account: "Account",
@@ -93,7 +104,7 @@ const expectVisitorHeader = async (page: Page): Promise<void> => {
 };
 
 /**
- * Makes a verified account of its own and signs in through the page.
+ * Makes a verified account of its own and signs in through the page. It ends on the list of the resumes.
  *
  * @param page - The page of the test.
  * @returns The e-mail address of the account.
@@ -238,8 +249,31 @@ test("a visitor who opens /account is sent to sign-in and brought back after sig
   await expectSignedInHeader(page);
 });
 
+test("a visitor who opens the address of a resume is brought back to it after signing in", async ({ page }) => {
+  const address = await makeVerifiedAccount(page);
+
+  await page.goto(resumePath);
+
+  await expect(page).toHaveURL(signInFromResumePath);
+  await expect(titleOf(page)).toHaveText(english.signInTitle);
+  await expectVisitorHeader(page);
+
+  await submitSignInForm(page, address, testPassword);
+
+  await expect(titleOf(page)).toHaveText(english.noResumeTitle);
+  await expect(page).toHaveURL(resumePath);
+  await expectSignedInHeader(page);
+
+  await page.reload();
+
+  await expectSignedInHeader(page);
+  await expect(titleOf(page)).toHaveText(english.noResumeTitle);
+  await expect(page).toHaveURL(resumePath);
+});
+
 test("a user signs out on the account page and can no longer open it", async ({ page }) => {
   const address = await signInAsNewUser(page);
+  await goToAccount(page, address);
 
   await signOut(page);
 
@@ -260,6 +294,7 @@ test("a user signs out on the account page and can no longer open it", async ({ 
 
 test("a user signs out from a public page and stays there", async ({ page }) => {
   const address = await signInAsNewUser(page);
+  await goToAccount(page, address);
   await page.getByRole("contentinfo").getByRole("link", { name: english.termsTitle, exact: true }).click();
   await expect(page).toHaveURL(termsPath);
   await expectSignedInHeader(page);
@@ -279,11 +314,11 @@ test("a user signs out from a public page and stays there", async ({ page }) => 
   await expect(addressOn(page, address)).toHaveCount(0);
 });
 
-test("a signed-in user who opens the sign-in page is sent to the account page", async ({ page }) => {
-  const address = await signInAsNewUser(page);
+test("a signed-in user who opens the sign-in page is sent to the list of the resumes", async ({ page }) => {
+  await signInAsNewUser(page);
 
   await page.goto(signInPath);
 
-  await expectAccountPage(page, address);
+  await expectResumesPage(page);
   await expectSignedInHeader(page);
 });

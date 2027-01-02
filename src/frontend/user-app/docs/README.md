@@ -28,25 +28,35 @@ imports only that file.
   shell, so it has no `index.ts`.
   - `query-client.ts` holds the TanStack Query client with the 401 rule: a query or a call that fails with a lost
     session marks the session stale, and nothing is repeated. Its defaults are `requestDefaults` of the api module. It
-    also starts the rule of `user-data-rule.ts`.
+    also starts the rules of `user-data-rule.ts` and of `unsaved-changes.ts`.
   - `user-data-rule.ts` keeps the data of one user from the next one on the same browser, in two halves. The cache
     outlives a session, so `userDataRule` follows the session answer in the cache: when an answer names another
-    account than the last one, or none, every cached answer with data of a user is dropped (`dropUserData`), and a
-    request that still runs is cancelled, so its late answer is stored nowhere. It does not matter what brought the
-    answer: a sign-out, a lost session, a session that ended in another tab, or a sign-in of another person. An
-    answer that names the same account, and a session request that failed, drop nothing. The cache is not all there
+    account than the last one, or none, every cached answer with data of a user is dropped (`dropUserData`), the
+    changes of the resumes that wait are dropped with them, and a request that still runs leaves its late answer
+    nowhere. It does not matter what brought the answer: a sign-out, a lost session, a session that ended in another
+    tab, or a sign-in of another person. An answer that names the same account, and a session request that failed, drop nothing. The cache is not all there
     is: a part that is on the page keeps what it holds. So the guard of a signed-in page gives every screen behind it
     the number of `usePageOfAccount` as its React `key`, and another account gets a new page with focus on its title. A
     new page for a signed-in user has that by its place behind the guard. The e-mail address stands for the account,
     because the session answer holds no id and no route changes an address.
+  - `unsaved-changes.ts` makes the browser ask before a reload, before the tab closes and before another site opens, for
+    as long as a change of a resume is sent, waits or has failed. It follows the queue of the changes and not a page,
+    because the sending goes on after the user left the page of the resume. A refused change and a dropped one ask for
+    nothing, a link of the app and "Back" are never held, and at rest the window has no listener of this rule.
   - `session-guards.tsx` holds the two guards of the routes. `behindSession` is the one way to show a page only to a
     signed-in user: it sends a visitor to the sign-in page, and it asks the session anew each time the page opens,
     because another tab may have signed in to another account. `VisitorOnly` shows a page only to a visitor and sends a
-    signed-in user to the return address.
-  - `return-path.ts` holds the return address rule: the list of the app's own paths a return address may be, and
-    every other value gives `/account`.
+    signed-in user to the return address, or to the list of the resumes when there is none.
+  - `return-path.ts` holds the return address rule (`safeReturnTarget`): the list of the app's own paths a return
+    address may be, and one pattern for the page of one resume, `/resumes/` and an id of lower-case hexadecimal digits
+    and hyphens. Both are compared with the whole value. The result is a route of the router, with the id as its
+    parameter, and never a free address. Every other value, and no value, gives `/resumes`: the list of the resumes is
+    the page a user is on after a sign-in with a password or with Google, and after a sign-up with Google, unless a
+    return address names another page. A trip that connects Google to an account ends on `/account`, where it started,
+    because the server sends the browser back there. A sign-up with a password signs nobody in: its user opens the link
+    of the e-mail and signs in.
   - `account-nav.tsx` is the account navigation of the header: the links to sign-in and sign-up for a visitor, the
-    links to the library and to the account page and "Sign out" for a signed-in user, and nothing while the first
+    links to the resumes, to the library and to the account page and "Sign out" for a signed-in user, and nothing while the first
     session answer is awaited. While a page asks the session anew, it keeps the items of the last answer
     (`shown-session.ts`). `sign-out-button.tsx` is its sign-out button: a press signs out at once, and a failure shows
     one line under the header's row and leaves the button to be pressed again.
@@ -69,63 +79,48 @@ imports only that file.
     order for every user, whatever they hold, and none is hidden or folded. Each one has a text that says what belongs
     there while the library has nothing for it. A user adds and edits every kind of item in place, and moves and deletes
     all of them but the profile.
-    - `library-screen.tsx` loads what the page needs: the session, and for a signed-in user the library
-      (`libraryQueryOptions`) together with the code of the editor, so a form opens without a wait. The parts are on
-      the page only when all of it is there, so an empty text always means an empty library, and a library whose last
-      read failed is not shown. The parts are keyed by the id of the library. When an answer carries the id of another
-      library, another account signed in elsewhere in the browser: the page drops everything of the first one, asks the
-      session again and then loads the library of that account.
+    - What a page of any feature with forms in place needs stands in `src/shared/page-parts/`: the load, the
+      announcements, the links to the sections and their addresses, the one open part with the guard against leaving,
+      the answer in sight, the block of a conflict and what keeps a press cheap. The library gives these parts its
+      requests, its texts, its list of sections and its places.
+    - `library-screen.tsx` gives the load (`usePageLoad`) what the page needs: the library (`libraryQueryOptions`)
+      together with the code of the editor, so a form opens without a wait. The parts are on the page only when all of
+      it is there, so an empty text always means an empty library. The parts are keyed by the id of the library. The
+      press of any button empties the announcement region (`isAnyButton`).
     - `library-sections.ts` is the one list of the sections. Each entry has the id, the kind, the key of the heading,
-      the key of the text of an empty section (`emptyKey`) and the test for it (`hasItems`). The links, the addresses
-      and the order of the page come from this list alone. `library-screen.tsx` says beside it what stands in each
-      section, and `library-part.tsx` draws a section with its id.
+      the key of the text of an empty section (`emptyKey`) and the test for it (`hasItems`). The links
+      (`SectionLinks`), the addresses, such as `/library#experience` (`useSectionAddress`), and the order of the page
+      come from this list alone. `library-screen.tsx` says beside it what stands in each section, and
+      `library-part.tsx` draws a section with its id.
       - A section after the profile has two kinds of files. `<name>-section.tsx` is what stands under its heading, such
         as `languages-section.tsx`, and `<kind>-form.tsx` is the form of an item, such as `language-form.tsx`. Skills
         and the own sections have two forms, one for the group or the section and one for what stands in it. The work
         experience has older names: `work-part.tsx`, with the forms of a job, a role and a bullet.
-      - `<kind>-view.tsx` is what an item shows under its name, such as `certification-view.tsx`. A form with many
-        fields also keeps its group of fields in `<kind>-fields.tsx` and its values, its request and its check in
-        `<kind>-values.ts`. `one-line-form.tsx` is the form of a kind that is one line of text: a group of skills, a
-        skill and an own section. `language-levels.ts` has the levels of a language in their order, each with its
-        words, and a level of the contract without words does not compile.
-      - `section-links.tsx` has the links. A press brings the heading to the top of the window with 16 px above it and
-        puts focus on it, also the second time. A link is no button of the page: it closes, saves and asks nothing, so
-        an open form stays as it is.
-      - `use-section-address.ts` follows an address such as `/library#experience`. The page opens there once in a visit,
-        when the library is shown for the first time. A section that is typed later counts as a press, and "Back" and
-        "Forward" move the view and no focus. A name that is no section does nothing. It also keeps the section with
-        focus in its place while something above it changes its height, because Safari does not. A scroll is no such
-        change: the place it ends at is kept from then on. A difference of one pixel counts as a scroll, because Safari
-        can move the page by that much on its own, so after a form closes the page may stand one pixel off. Known limit:
-        an address with a section that the user types by hand counts as the first entry in the router's history. A jump
-        of two or more entries from it to another page, with a changed form open, can go back by the wrong number of
-        entries or load the page anew. The browser asks before it loads anew, so no typed text is lost unseen.
+      - `<kind>-view.tsx` is an item as its whole text, such as `certification-view.tsx`: its name, and under it the
+        lines of `src/shared/library-view/`, which a list shows under its heading. A form with many fields also keeps
+        its group of fields in `<kind>-fields.tsx` and its values, its request and its check in `<kind>-values.ts`.
+        `one-line-form.tsx` is the form of a kind that is one line of text: a group of skills, a skill and an own
+        section.
       - Focus tells where the user is. An answer moves focus or the view only while focus is still in the form, in the
         question or on the button of the move, or was lost. A user who went on to another section, to the header or to a
         button, also one that waits for the answer, stays there and hears the result.
-    - `library-load.tsx` is the one block that stands in their place until then: one loading text for every wait, and
-      after a failure the text of its kind, the trace id line and "Try again", which asks only what failed. After a
-      change that was stored and could not be read again, the text says that the change is saved.
     - `use-library-page.ts` builds what every part of the page works with (`library-page.ts`). It holds a library back
       that no longer has the item of the open form, or the job or the role a new item belongs to, until that form is
       closed. A question before a delete holds nothing back: it closes when its item is gone.
-    - An item is drawn again only when something it shows has changed. An item that nothing of the page is at gets
-      the page at rest (`page-at-rest.ts`): the same object at each drawing, which acts on the page of now.
-      `known-parts.ts` keeps the parts of a library that say the same as before, and `waiting-part.tsx` tells the
-      buttons alone that the page waits. `drawn-items.test.tsx` counts the drawings.
+    - An item is drawn again only when something it shows has changed. An item that nothing of the page is at gets the
+      page at rest (`page-at-rest.ts`): the same object at each drawing, which acts on the page of now.
+      `useKnownParts` keeps the parts of a library that say the same as before, and `WaitingPart` tells the buttons
+      alone that the page waits. `drawn-items.test.tsx` counts the drawings.
     - `library-kinds.ts` is the table of the thirteen kinds of item: what each kind stands under, and where its items
       are in a library. A skill stands under a group (`skillGroup`) and an item of the user's own (`ownItem`) under an
       own section (`ownSection`), as a role stands under a job. Every other new kind has one list on the page.
       `library-rows.ts` reads it to find an item in a library, and to name the headings that can take focus after
       something has left the page. A kind without an entry does not compile.
-    - One thing is open on the page at a time, a form or a question (`use-open-part.ts`). Every button of the page is a
+    - One thing is open on the page at a time, a form or a question (`useOpenPart`). Every button of the page is a
       `PageButton`, so every press goes through its `press`: it closes an unchanged form and does what was pressed, and
       a changed form stays, says that its text is not saved, and gets focus on its "Save". While a request runs every
       button waits.
-    - `use-leaving-guard.ts` does the same for a link and for "Back", and lets the browser ask before a reload, each
-      only while the form is changed. It holds nothing once the session is not signed in, so "Sign out" and the move of
-      a guard always work, and the typed text is gone then. It compares the paths, so a move between places of the
-      page is never held.
+    - `useLeavingGuard` does the same for a link and for "Back".
     - `open-form.tsx` draws the one open form, from a table with the form of each kind. `open-form.test.tsx` opens
       both forms of each kind, so a kind whose form draws nothing fails. A new job has one of its own in it, because
       it is made with its first role. An item and an add button hold only the place of the form (`FormPlace` of
@@ -139,7 +134,7 @@ imports only that file.
         the later text is not saved yet. It then edits the stored item, also when it was the form of a new one: the next
         "Save" sends an edit, and "Cancel" drops only the later text.
       - The item was changed in another tab: the form shows the stored item beside the typed text and two choices
-        (`conflict-block.tsx`). "Save mine over it" sends the version of the item that is shown and no newer one, so
+        (`ConflictBlock`). "Save mine over it" sends the version of the item that is shown and no newer one, so
         nothing is written over unseen. A stored item that says the same closes the form.
       - Something was not found: the session is asked first. Another account drops the page with the form. For the same
         account the form says that the item, or its job or role, is gone; only "Cancel" is left, which reads the library
@@ -175,12 +170,10 @@ imports only that file.
         group of fields as it is and the name of its own field, so a form hands on its props. `LocationField` of
         `role-fields.tsx` is the one for a place. `optionalMember` of `item-values.ts` leaves an empty line out of a
         request.
-      - `web-link.tsx` has the field of a web address (`WebLinkField`), the one of the link an item may have
-        (`LinkField`), and a stored address as it is read (`StoredLink`): a link only when `isSafeWebLink` allows it,
-        else plain text.
-      - `dated-text.tsx` joins two dates and a text that may all be missing: their values, their check, their request,
-        their fields and their lines under the name of an item. A form with them hands over the words of the box and the
-        label of the text.
+      - `web-link.tsx` has the field of a web address (`WebLinkField`) and the one of the link an item may have
+        (`LinkField`).
+      - `dated-text.tsx` joins two dates and a text that may all be missing: their values, their check, their request
+        and their fields. A form with them hands over the words of the box and the label of the text.
       - In a form with a text (`isWide`) only the text is as wide as the form. The class `fields` of
         `library-fields.module.css` keeps every other field at 400 px.
     - `field-rules.ts` has the checks that every kind uses, for a line, a date, a web address and a text, each as one
@@ -192,11 +185,8 @@ imports only that file.
       An entry is a function of the values when the text depends on them, as the value of a contact does on its kind and
       a wrong date on its year. `useFieldErrorText` turns the table into the function a form needs. The tables of the
       profile, the contacts, the jobs, the roles and the bullets stand in `library-texts.ts`.
-    - `date-texts.ts` has the words of dates: one date, a start and an end of which each may be missing, and the two
-      dates of a certification.
-    - `answer-in-sight.ts` brings the answer to a request into the window, in a form, in a question and under a moved
-      item, and what has focus with it when both fit, but only for a user who is still there. The answer to a move
-      does not scroll the page while a form or a question is open.
+    - The answer to a request comes into the window (`useAnswerInSight`) in a form, in a question and under a moved
+      item. The answer to a move does not scroll the page while a form or a question is open.
     - `item-form-cases.tsx` is for the component tests only: the cases about a text typed during the save, another
       account, a gone item and a change in another tab, and about the place of each message in the window.
     - `section-cases.tsx` is for the component tests only as well: the cases about the order of a list, a move and its
@@ -218,13 +208,8 @@ imports only that file.
       skills, a form has focus within two seconds of the press.
     - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings. It moves
       focus after the next drawing and scrolls that place into the window, a heading with its focus ring.
-      `announcement-region.tsx` is the one hidden text after the title that says how a change ended; the next press of
-      a button empties it.
     - `profile-part.tsx` is the profile, its text and its form. `contacts-part.tsx` is the list of the contacts; the
-      text and the form of one are in `contact-form.tsx`. `contact-kinds.ts` says how each kind of contact looks: a
-      value is a link only for a kind whose value is one and when `isSafeWebLink` allows the address, and everything
-      else is plain text. A kind the app does not know shows as "Other". `item-card.module.css` is the card of an item
-      or of a list.
+      text and the form of one are in `contact-form.tsx`. `item-card.module.css` is the card of an item or of a list.
     - `work-part.tsx` is the work experience: one card for each job, and "Add a job" after the last one. A card
       (`job-card.tsx`) is a group named by the company. It holds the company and the description, then each role with a
       line above it, and "Add a role" last. A role (`role-item.tsx`) is a group named by its title. It holds the title,
@@ -235,8 +220,9 @@ imports only that file.
         new contact it goes back to the add button.
       - The form of a job leaves the roles on the page, and the form of a role its bullets.
       - A bullet has no name, so its buttons are named by its number in the list.
-      - A bullet is stored as runs. `library-runs.ts` turns them into those of `src/shared/formatted-text/` and back,
-        and a request always carries the canonical form. The feature imports no package of the editor.
+      - A bullet is stored as runs. `toTextRuns` of `src/shared/library-view/` turns them into those of
+        `src/shared/formatted-text/` and `library-runs.ts` turns them back for a request, which always carries the
+        canonical form. The feature imports no package of the editor.
     - Every kind is built from the same parts, and its own files say only what is different. Its form is its `ItemKind`,
       drawn by `KindForm`. Its list is its `ListKind`, drawn by `ItemSection`.
     - `item-section.tsx` is the one list of every kind, on the page or in the card of an item (`owner`). It draws the
@@ -278,12 +264,53 @@ imports only that file.
       - The list was changed elsewhere: the page shows the stored order and says so, in one step.
       - Every failure: the old order comes back in the same step as its text. After a request that got no answer the
         library is read again behind the page.
-      - Focus stays on the pressed button, or where the user put it since. `keep-form-in-place.ts` scrolls the page by
-        the height that came or went above an open form or question, so that one does not move on the screen.
+      - Focus stays on the pressed button, or where the user put it since. `keepInPlace` scrolls the page by the
+        height that came or went above an open form or question, so that one does not move on the screen.
     - `use-item-delete.ts` is the delete of every kind of item. A changed item is shown as it is now and the question
       asks once more; the red button always sends the version the page shows. An item that is gone already counts as
       deleted once the library that was read is known to be the same one. Every failure keeps the question, and the red
       button is the retry.
+  - `src/features/resumes/` holds the pages of the resumes. The router shows both only to a signed-in user: a visitor
+    signs in first and is then on the same page again.
+    - `resumes-screen.tsx` is the page at `/resumes` (`ResumesScreen`): the title and a sentence that says what a
+      resume is.
+    - `composer-screen.tsx` is the page of one resume at `/resumes/$resumeId` (`ComposerScreen`): every item of the
+      library as a choice, and beside it what the resume shows. A tick and a move are on the page at once and are saved
+      without a button. The router gives the screen the id also as its React `key`, so a move from one resume to
+      another starts the page anew and carries nothing over.
+    - `use-resume-changes.ts` is the one way in and the one way out of the composer (`useResumeChanges`). A press goes
+      in, is turned into changes and given to the queue of the api module. Out come the resume, the choices and the
+      content: the last answer of the server with every change that waits on top of it, in the order of the presses. It
+      is the only place of the app that calls `resolveResume`, so a part that needs the content takes it from here.
+      `contract-fit.test.ts` proves that the answers of the server are what the resolver reads, and that its changes
+      are what the queue sends.
+    - `use-composer-load.ts` reads the session, the library and the resume as one wait with one failure
+      (`useComposerLoad`). When the browser shows the tab again, the page waits for the answer of the session, reads the
+      library and the resume together and takes both in one step; a failure of this read is silent. The queue uses the
+      same read after a change that was refused, and asks the session before it.
+    - `gone-page.tsx` is the page of an address that names no resume of the user (`GonePage`). It says the same for an
+      unknown, a deleted and a foreign one, so it tells nothing about other accounts.
+    - `composer-frame.tsx` draws the page from given values (`ComposerFrame`), always at the same place of the tree: the
+      title, the announcement region, the sentence and the two links stay while the page waits, after a failure and
+      when the resume is there. `composer-sections.ts` lists the sections for the links and for an address with one.
+    - `save-bar.tsx` is the bar that says whether the last changes are saved (`SaveBar`), with "Try again" after a
+      failure and "Got it" after a change from elsewhere. It stays at the top of the window, and `use-bar-in-place.ts`
+      holds the page in place when it gets higher or lower.
+    - `choices-part.tsx` is the region of the choices (`ChoicesPart`): the line on new items (`new-items-line.tsx`) and
+      the sections (`choice-section.tsx`, `choice-list.tsx`, `choice-row.tsx`, `choice-actions.tsx`).
+      `choice-texts.ts` says what an item is called and why a ticked one is not shown. `use-press-in-place.ts` keeps the
+      pressed control where it was in the window.
+    - `content-area.tsx` is the region with what the resume shows (`ContentArea`). `resume-content.tsx` and
+      `content-item.tsx` draw it, and `first-difference.ts` finds the place that a press changed, which the area
+      brings into view.
+    - `press-texts.ts` says what a press did beside what its control says itself, and `use-joined-announcements.ts` says
+      the texts of quick presses together, half a second after the last one. Only the announcement region and the alert
+      of the bar speak in the composer.
+    - A press draws only the rows that change. `large-resume.test.tsx` holds that with 2,000 items of which 1,000 are
+      ticked: it counts the rows and texts that a tick and a move of a section draw again, and it measures each press
+      until the content is drawn. The limit is 2 seconds. A machine of CI can be four times slower than the one of a
+      developer, so a press that takes more than 500 milliseconds there is too slow: look for what is drawn or
+      computed without need, and leave the limit as it is.
   - `src/features/account/` holds the seven account pages, one screen per file: sign-up at `/sign-up`, the
     consent page of a Google sign-up at `/sign-up/google`, sign-in at `/sign-in`, forgot-password at
     `/forgot-password`, reset-password at `/reset-password`, e-mail verification at `/verify-email` and the
@@ -312,7 +339,7 @@ imports only that file.
     and the link "Back to sign up". A submit without the tick sends nothing and shows the consent error on the
     box. With the tick the page sends the acceptance, the two version names of the documents and the interface
     language, and nothing of the address. After a sign-up that went well the session is asked again and the guard
-    of the route moves the user to the account page. With no pending sign-up, and when the server answers that
+    of the route moves the user to the list of the resumes. With no pending sign-up, and when the server answers that
     it is gone, the page shows its ended text as an alert with the link back. When the request for the pending
     sign-up fails, the page shows the text of the failure, the trace id line and "Try again". A sign-up the
     server accepted is never sent a second time: when the session request after it fails, the form shows that
@@ -388,6 +415,70 @@ imports only that file.
   fields and the checkbox field follow the same alert rule: the line is an alert only when the screen passes an alert
   key. `NarrowTextField` is for an input that is too narrow for a sentence under it, as a year: it renders no error
   line, and its screen renders that line at a wider place.
+- `src/shared/page-parts/`: what a page of a signed-in user does, for every feature that has one. It names no feature:
+  a page gives its requests, its texts, its sections and its places. Only the block of a conflict has texts of its
+  own, from the namespace `library`. The parts with a style have it beside them: `conflict-block.module.css`,
+  `load-block.module.css` and `section-links.module.css`.
+  - `use-page-load.ts` is the load of a page (`usePageLoad`): the session, and for a signed-in user the requests of
+    the page as one load with one failure. A page gives it the options of its queries and the function that reads the
+    id of the library from an answer, and gets the answers only when all of them are there. A request whose `enabled`
+    is `false` is not sent and not waited for. An answer whose last read failed is not given out, and neither is one
+    from before a change that was stored and could not be read again (`onSavedNotRead`). An answer with the id of
+    another library means that another account signed in elsewhere in the browser: everything of the first one is
+    dropped and the session is asked again before the page loads for that account. After "Try again" and after a loss
+    focus goes to the title, or to the section of the address.
+  - `load-block.tsx` is the block that stands in the place of the page until then (`LoadBlock`): the loading text of the
+    page for every wait, and after a failure the text of its kind, the trace id line and "Try again", which asks only
+    what failed. A page whose changes can be stored without being read again also gives `savedText`, which says so.
+  - `announcement-region.tsx` is the one hidden text that says how a change ended (`AnnouncementRegion`). It stands
+    directly after the title in every state of the page. `useAnnouncement` gives a page the function for a text, and the
+    page says with `emptiesOn` which presses empty the region, so a text that comes twice is read twice.
+  - `section-links.tsx` has the links to the sections (`SectionLinks`). A page gives the sections, each with its id and
+    its finished heading, the name of the navigation and its route. The list may change while the page is open, and a
+    heading may be a title of the user. A press brings the heading to the top of the window, with the room above it that
+    the style of the section asks for, and puts focus on it, also the second time. A link is no button of the page: it
+    closes, saves and asks nothing, so an open form stays as it is.
+  - `use-section-address.ts` follows an address with a section (`useSectionAddress`), for the path and the sections the
+    page gives it. `showSection` is what a link and an address have in common.
+    - The page opens at the section once in a visit, when it is shown for the first time: `usePageLoad` takes the
+      function for it as `openAtSection`. A section that is typed later counts as a press, and "Back" and "Forward" move
+      the view and no focus. A name that is no section does nothing.
+    - It also keeps the section with focus in its place while something above it changes its height, because Safari does
+      not. A scroll is no such change: the place it ends at is kept from then on. A difference of one pixel counts as a
+      scroll, because Safari can move the page by that much on its own, so after a form closes the page may stand one
+      pixel off.
+    - Known limit: an address with a section that the user types by hand counts as the first entry in the router's
+      history. A jump of two or more entries from it to another page, with a changed form open, can go back by the wrong
+      number of entries or load the page anew. The browser asks before it loads anew, so no typed text is lost unseen.
+  - `use-open-part.ts` keeps the one form or question that is open on a page (`useOpenPart`). A page names the type of
+    its places, which is an object, and every button of the page goes through `press`: it closes an unchanged form and
+    does what was pressed, and a changed form is held. The form puts into `formRef` how it tells that it is changed,
+    how it says so and what takes focus then.
+  - `use-leaving-guard.ts` holds a changed form against a link and against "Back", and lets the browser ask before a
+    reload (`useLeavingGuard`). A page gives it its open part. It holds nothing once the session is not signed in, so
+    "Sign out" and the move of a guard always work, and the typed text is gone then. It compares the paths, so a move
+    between places of the page is never held.
+  - `conflict-block.tsx` is the choice of a form whose item was changed elsewhere (`ConflictBlock`): the stored item,
+    which the page gives as its normal text, and the two answers.
+  - `answer-in-sight.ts` brings the answer to a request into the window, and what has focus with it when both fit
+    (`useAnswerInSight`, and `bringIntoSight` for one element). A page gives the message and the parts a user who waits
+    has focus in, and nothing is scrolled for a user who went on to another place.
+  - `focus-place.ts` is the question whether code may move focus (`isFocusWith`): focus is in one of the given parts, or
+    nowhere.
+  - `keep-in-place.ts` keeps an element where it is on the screen through a step that changes what stands above it
+    (`keepInPlace`).
+  - `known-parts.ts` keeps the objects of an older answer that say the same as those of a newer one (`useKnownParts`),
+    also when an item or a section stands in another place of its list, and `use-newest.ts` keeps a function the same
+    one at each drawing (`useNewest`). So a part in `memo` is not drawn again.
+  - `waiting-part.tsx` tells the buttons of a part that the page waits (`WaitingPart`, `useIsWaiting`), and the items
+    around them are not drawn again.
+- `src/shared/resume/`: what a resume shows, as one pure function from the library and the stored resume
+  (`resolveResume`). [What a resume shows](resume-resolver.md) has its rules, each with an example, and
+  [it stands by itself](rules.md#the-resume-module-stands-by-itself): it imports nothing outside its folder.
+  - `resolve-resume.ts` makes the result, and `library-index.ts` finds the items, with the table of what stands under
+    each kind, the one test whether an item is shown and the one order of a list.
+  - `resume-types.ts` has the types of the two inputs and of the result. A page hands over the answers of the backend as
+    they are. A release stores the result, so its form stays readable.
 - `src/shared/formatted-text/`: a text with bold words and links, as a list of runs. It is the only module that
   imports the packages of the editor. Record
   [0004](decisions/0004-formatted-text.md) says why.
@@ -405,6 +496,24 @@ imports only that file.
     such an Escape does not close the link part.
   - `canonical-runs.ts` gives the one form of a text, in which two texts are compared and a text is sent, and
     `run-document.ts` turns runs into a document of the editor and back.
+- `src/shared/library-view/`: how an item of the library reads, for every feature that shows one. It has no form, no
+  button and no heading: a feature puts the name over the lines. Its texts are those of the namespace `library`.
+  - `item-lines.tsx` is what stands under the name of a job, a role, an education entry, a language, a project, a
+    certification and an item of an own section. Each part asks only for the members it shows, so the item can come
+    from the library or from a resume.
+  - `stored-lines.tsx` is the line of two dates and the text of an item (`DatedTextLines`), each only when it is there.
+  - `stored-link.tsx` is a stored address (`StoredLink`): a link in a new tab only when `isSafeWebLink` allows it, else
+    plain text.
+  - `contact-kinds.ts` has the kinds of a contact, what the value of each one is, and how a contact looks: a value is a
+    link only for a kind whose value is one and when `isSafeWebLink` allows the address, and everything else is plain
+    text. A kind the app does not know shows as "Other".
+  - `date-texts.ts` has the words of dates: one date, a start and an end of which each may be missing, and the two dates
+    of a certification.
+  - `partial-date.ts` reads, writes and compares a year with an optional month, and has the first and the last year the
+    server takes.
+  - `language-levels.ts` has the levels of a language in their order, each with its words. A level of the contract
+    without words does not compile.
+  - `text-runs.ts` turns the stored runs of a text into those of `src/shared/formatted-text/`.
 - `src/shared/forms/`: the parts every form and every block that loads its data share. They name no feature and hold
   no text of one: a feature passes its fields and its texts as arguments, as a finished text or as a function from a
   code to one. The parts keep codes only and read a text at every render, so a shown message follows a language
@@ -428,11 +537,15 @@ imports only that file.
   check leaves the folder out. `screen-harness.tsx` renders a screen inside a router and a query client and checks
   that "Try again" keeps its place while its request runs. `screen-cases.tsx` holds the cases every screen test
   shares: the kinds of a failed request and the check of a running request. `contrast-theme.ts` shows a page with the
-  colors of a contrast theme of the system, which only Chromium can do.
+  colors of a contrast theme of the system, which only Chromium can do. `resume-fixture.ts` holds a full library with a
+  resume over it and what that resume shows, `resume-generator.ts` makes a library with a resume from a number, and
+  `large-library.ts` holds a library of 2,000 items with a resume that shows 1,000 of them.
 - `src/shared/i18n/`: the interface texts. It holds the translation files
   (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
   module that imports the translation library. The namespace `common` holds the texts of every screen and of the
-  header. The namespace `library` holds the texts of the library and of the formatted text field.
+  header. The namespace `library` holds the texts of the library and of the formatted text field, and the namespace
+  `resumes` those of the list of the resumes and of the page that composes one. `isolatedName` puts a name of the user
+  into a sentence so that the direction of its letters does not change the order of the words around it.
 - `src/shared/legal/`: the version names of the two documents, the terms and the privacy policy. The document pages
   show them and the sign-up request carries them. They equal the version names in the settings file of the backend
   host, which `tooling/document-versions.test.ts` checks.
@@ -455,6 +568,12 @@ imports only that file.
     a signed-in user starts with that prefix, as the library and the ways in do, because the rule of the shell finds
     those answers by it. A test of the module lists the queries with the prefix and the three without such data, so it
     fails for a new query until that one is listed.
+  - A drop cancels the reads that run, but the answer of a call that changes something still comes, perhaps when another
+    user is signed in. Two functions keep such an answer out of the cache. `watchUserData` is called before the request
+    is sent, and the function it gives tells whether the data of the user was dropped since. `answerTaker` is the same
+    for a call that gets a whole resume back: the function it gives stores the answer, unless the cached one is newer,
+    and stores nothing after a drop. Each new call that stores an answer with data of a user goes through one of them.
+    What is no query joins the drop with `dropWithUserData`, as the queue of the changes does.
   - The library query (`libraryQueryOptions`) asks for the whole library. It is asked each time its page opens, never on
     window focus or on reconnect, and its answer is dropped when the page is left, so no visit shows the answer of an
     earlier one.
@@ -466,9 +585,28 @@ imports only that file.
     change the library is read again. It answers `saved` with that library, or `savedNotRead`, and rejects only when
     the change was not stored. The call of a move, such as `useOrderContacts`, sends only, because the move reads the
     library itself. `readStoredLibrary` reads the library after a refusal or a move, puts it on the page and gives it
-    back, and rejects when that read fails. `showStoredLibrary` does the same behind the page after a change that got
+    back, and rejects when that read fails. A page can hand it another read, such as the one of a resume, and takes both
+    answers in one step. `showStoredLibrary` does the same behind the page after a change that got
     no answer, and `readPageLibrary` is the read after a stored change, in which only an answer counts. `sent-once.ts`
     holds the options every call of the module shares.
+  - `resume-query.ts` holds the two queries of the resumes. The list (`resumesQueryOptions`) is kept for one minute
+    after its page was left, and one resume (`resumeQueryOptions`) until the session of its user ends, because changes
+    may still be sent for it after its page was left. Both are asked again each time their page opens, never on window
+    focus or on reconnect. A resume has a revision that grows with each change of it, and `newerResume` is the one rule
+    about it: an answer with a lower revision than the cached one is not stored, whether a read or a change brought it.
+  - `resume-calls.ts` holds the three calls about a whole resume: `useCreateResume`, `useRenameResume` and
+    `useDeleteResume`. Each is sent once and ends as `saved`, as `savedNotRead` when the list could not be read after
+    the change or no page shows it, or as `dropped` when the data of its user was dropped meanwhile: then nothing was
+    stored in the app, also after a failure, and the page does nothing. A change that was not stored rejects. A new
+    resume is put first into the cached list, which is not read for it. A resume that was already gone counts as
+    deleted, and a deletion drops the changes that wait for it. `readPageResumes` reads the list of the open page again,
+    such as after a refusal.
+  - The ticks and the orders of a resume go through a queue. `resume-changes.ts` and `resume-change-steps.ts` hold the
+    queue itself, which knows no route and no cache, and `resume-sending.ts` joins it with the routes, the cache and the
+    session: `resumeChangesOf` gives the one queue of a query client, and `useResumeChangeState` the state of one resume
+    for a page. The changes of one resume are sent one after another, in the order of the presses. The `phase` of a
+    resume is `rest`, `sending`, `retrying` after "Try again", `readingAgain` while the open page is read after a
+    refusal, `failed` when the changes can be sent again, or `refused` after a `404` or a `409`, when they never can.
   - The account calls are thirteen hooks, one per changing account route (`useSignUp`, `useVerifyEmail`,
     `useResendVerification`, `useSignIn`, `useSignOut`, `useForgotPassword`, `useResetPassword`,
     `useSetLanguage`, `useGoogleStart`, `useGoogleSignUp`, `useSetPassword`, `useRemovePassword` and
@@ -514,6 +652,15 @@ imports only that file.
     answer stand in `library-mock-store.ts`, the empty and the filled library in `library-mock-fixtures.ts`, the bounds
     and the reader of the values in `library-mock-values.ts`, and the four calls of a kind in `library-mock-kind.ts`.
     `library-mock-item-answers.ts` is the table with one description for each of the thirteen kinds.
+  - The mock of the resumes works as the one of the library does: `applyResumesMock` sets the resumes of the server
+    (`resumes`) and what each of the eight operations answers (`calls`), `resumeReads` counts the two reads,
+    `sentResumeRequests` lists the calls with their bodies, and `releaseHeldResumeRequests` answers the held ones. With
+    no mock applied the list is empty. A change is stored when its request arrives, also when its answer is held. The
+    ids of a tick are looked up in the library of the library mock, so a test that ticks names a library with these
+    items. The server stands in `resume-mock-store.ts`, two resumes in `resume-mock-fixtures.ts`, and the scenarios in
+    `resume-mock-scenarios.ts`. A test does not end while a change waits: it waits until `hasUnsaved` of the queue is
+    false, or it drops the queue. Otherwise the next change is sent in the time of the next test. `openAppAt` empties
+    the cache and not the queue.
   - `leave-for-provider.ts` holds the one function of the app that assigns the window's location:
     `leaveForProvider` moves the browser to the address of the sign-in provider, which the server answered. It
     follows only an absolute `https` address or an address of the app's own origin, which the local stand-in has, and
@@ -540,7 +687,9 @@ imports only that file.
   caught: `waitForMail` waits for the newest e-mail for an address and `linkOf` gives the link in it.
   - `account.ts` holds the steps the account tests share: a new address under `example.test` (`newAddress`), the
     sign-up form (`fillSignUpForm`, `signUp`), the link of a caught e-mail opened in the page (`openMailLink`), the
-    sign-in form (`submitSignInForm`, `sendSignInForm`, `signIn`), sign-out from the header (`signOut`), the
+    sign-in form (`submitSignInForm`, `sendSignInForm`, `signIn`), the page after a sign-in, which is the list of the
+    resumes (`expectResumesPage`, where `signIn` ends), the way from there to the account page with the link of the
+    header (`goToAccount`), sign-out from the header (`signOut`), the
     forgot-password form (`askForReset`), what the session route answers for the page (`sessionStateOf`), a
     verified account with nobody signed in (`makeVerifiedAccount`), the requests of a page to one path
     (`requestsTo`) and the helpers of the keyboard tests: what has focus (`focusedStop`, `expectFocusOn`), whether
@@ -553,9 +702,9 @@ imports only that file.
     (`continueWithGoogleAs`) presses that button in the main part of the page and answers the stand-in, and the
     texts the sign-in page shows after a trip that signed nobody in are constants too (`googleResultTexts`). The
     step of a whole Google sign-up (`signUpWithGoogle`) makes the trip from the sign-up page, ticks the consent
-    box of the consent page and presses "Create account"; it ends on the account page, which a shared check sees
-    (`expectAccountPage`). The path and the texts of the consent page are constants of the file
-    (`googleSignUpPage`). For the section "Ways to sign in" the file holds its texts (`waysInSection`), the
+    box of the consent page and presses "Create account"; it ends on the list of the resumes too. A shared check
+    sees the account page of an account (`expectAccountPage`). The path and the texts of the consent page are
+    constants of the file (`googleSignUpPage`). For the section "Ways to sign in" the file holds its texts (`waysInSection`), the
     finders of its heading and of the group of a row (`waysInHeading`, `wayInGroup`), the step that adds a
     password (`addPassword`), the step of a whole connect, which presses "Connect Google" in the Google row and
     answers the stand-in (`connectGoogle`), and the texts the Google row shows after that trip
@@ -578,7 +727,9 @@ imports only that file.
   - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
     `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link, and
     what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the browser was
-    closed and opened again, the session cookie, and sign-out from the account page and from a public page),
+    closed and opened again, the session cookie, the way back to the account page and to the page of one resume after a
+    sign-in, a signed-in user who opens the sign-in page and is sent to the list of the resumes, and sign-out from the
+    account page and from a public page),
     `password-reset.spec.ts` (the reset link of the caught e-mail, the new password, a link that works once, and the
     reset that ends the sessions of the account), `google-start.spec.ts` (a press on "Continue with Google" on the
     sign-in page and on the sign-up page opens the page of the stand-in under the app's own origin, with no request to
@@ -590,7 +741,8 @@ imports only that file.
     documents on the consent page before the account exists; a later Google sign-in with the same address opens the
     same account every time, and lands on the return address when the sign-in page has one; a Google sign-up replaces
     an account of the address that was never verified, so its password opens nothing afterwards; the consent page with
-    no pending sign-up shows the way back; and a signed-in user is sent from the consent page to the account page),
+    no pending sign-up shows the way back; and a signed-in user is sent from the consent page to the list of the
+    resumes),
     `google-ways-in.spec.ts` (the ways into an account on the account page, which proves two things. A user with a
     password connects Google and signs in with it, and a user who came through Google adds a password and signs in
     with it. And with both ways a user removes either one while the other stays, and cannot remove the last one: its
@@ -687,7 +839,7 @@ skills of a kind that other items stand under, and a skill of a kind under anoth
    then asks for a third line, what stands in the section, in the table of `library-screen.tsx`. Add its row to
    `library-rows.test.ts`: its parent, its list and the headings around it. Add the heading to `sectionHeadings` and
    an item to `sectionLists` in `library-test-page.tsx`, the empty text to `library-screen.test.tsx`, the address to
-   `section-links.test.tsx`, and the heading and the empty text to `sectionNames` and `emptyParts` in
+   `library-section-links.test.tsx`, and the heading and the empty text to `sectionNames` and `emptyParts` in
    `e2e/library.ts`.
 3. **The values.** Write the fields, the values of the form, the request and the check, with the rules of
    `field-rules.ts`. The values, the check and the request of dates, a text or both come from `date-fields.tsx`,
@@ -696,8 +848,9 @@ skills of a kind that other items stand under, and a skill of a kind under anoth
    every language, its key to `locales.test.ts`, and the key of an error text to `field-texts.ts` too.
 4. **The parts.** Write the group of fields from the ready ones that [the structure](#structure) names, and in
    `<kind>-form.tsx` the `ItemKind` and the component that hands it to `KindForm`. A kind that is one line of text
-   gives its words and its requests to `one-line-form.tsx` instead. Write what an item shows under its name in a file
-   of its own, `<kind>-view.tsx`. Then write the `ListKind` and give it to an `ItemSection`, as
+   gives its words and its requests to `one-line-form.tsx` instead. What stands under the name of an item is a part of
+   `item-lines.tsx` in `src/shared/library-view/`, because a resume shows the same lines. `<kind>-view.tsx` puts the
+   name over them for the choice after a conflict. Then write the `ListKind` and give it to an `ItemSection`, as
    [the structure](#structure) describes: in `<name>-section.tsx` for a list of the page, or in the `listOf` of the
    kind it stands under.
 5. **The tests.** Call `kindCases` once with both forms and the list. Give the kind its line in `open-form.test.tsx`,

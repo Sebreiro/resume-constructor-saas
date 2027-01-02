@@ -2,7 +2,7 @@ import { expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
 import { applyLibraryMock, mockFilledLibrary, useDeleteContact } from "@/api";
 import type { ContactResponseDto } from "@/api";
-import { useTranslation } from "@/shared/i18n";
+import { isolatedName, useTranslation } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import { ItemSection } from "./item-section";
 import type { ListOwner } from "./item-section";
@@ -16,6 +16,7 @@ import {
   testContact,
 } from "./library-test-page";
 import type { ListCalls, ListKind } from "./list-kind";
+import { wholeQuestion } from "./section-cases";
 
 const order = vi.fn<ListCalls["order"]>(() => Promise.resolve());
 
@@ -98,7 +99,7 @@ test("two items have both move buttons, and a move sends the ids and says the pl
 
   await button("Move down Number 1").click();
 
-  await expect.poll(announced).toBe("Number 2: now 2 of 2.");
+  await expect.poll(announced).toBe(`${isolatedName("Number 2")}: now 2 of 2.`);
   expect(order.mock.lastCall).toEqual([{ ids: [second.id, first.id] }, mockFilledLibrary.libraryId]);
 });
 
@@ -137,7 +138,7 @@ test("the question is asked in the words of the kind, and the page waits while i
   const { announced } = await renderList(testKind, first, second);
   await applyLibraryMock({ calls: { deleteContact: "failed" } });
   await button("Delete Number 2").click();
-  const question = page.getByRole("group", { name: "Delete two?", exact: true });
+  const question = page.getByRole("group", { name: wholeQuestion("Delete two?"), exact: true });
   await expect.element(question).toHaveFocus();
 
   await button("Delete the contact").click();
@@ -146,6 +147,7 @@ test("the question is asked in the words of the kind, and the page waits while i
   await applyLibraryMock({ calls: { deleteContact: "ok" } });
   await button("Delete the contact").click();
   await expect.poll(announced).toBe("Deleted.");
+  await expect.poll(buttonsNow).toEqual(["Edit", "Delete", "Add one"]);
   await waitForArrival();
   expect(buttonsNow()).toEqual(["Edit", "Delete", "Add one"]);
 });
@@ -155,7 +157,7 @@ test("a name of 200 characters without a space stays inside the question at 320 
   const long = "W".repeat(200);
   await renderList({ ...testKind, textOf: () => null }, testContact(1, long));
   await button("Delete Number 1").click();
-  const question = page.getByRole("group", { name: `Delete ${long}?`, exact: true });
+  const question = page.getByRole("group", { name: wholeQuestion(`Delete ${long}?`), exact: true });
   await expect.element(question).toBeVisible();
 
   const card = page.getByRole("list").element().getBoundingClientRect();

@@ -2,9 +2,9 @@
 
 ## Responsibility
 
-The domain of the product: what a library holds, what may change in it, and the rules of the values it stores, each
-written once. Every layer that checks, stores or reads such a value uses the type of this project, so the server has
-one answer to "may this be stored".
+The domain of the product: what a library and a resume hold, what may change in them, and the rules of the values they
+store, each written once. Every layer that checks, stores or reads such a value uses the type of this project, so the
+server has one answer to "may this be stored".
 
 | Folder | What it holds |
 |--------|---------------|
@@ -12,6 +12,7 @@ one answer to "may this be stored".
 | `Dates/` | `PartialDate`, a year with an optional month, such as the start of a role |
 | `Ownership/` | `IOwnedEntity`, the interface by which a stored row names the account that owns it |
 | `Library/` | `UserLibrary`, the library of one account with every change it allows, and its answer `LibraryChangeResult`; the items `Contact`, `Job`, `Role`, `Bullet`, `Summary`, `SkillGroup`, `Skill`, `Education`, `SpokenLanguage`, `Project`, `Certification`, `CustomSection` and `CustomItem` with their shared class `LibraryItem`; the `Profile`; the check of each, named after it, such as `ProfileValues` and `ContactValues`, where those of an item derive from `RootValues`, `ChildValues` or `ItemValues`; the enums `ContactType` and `LanguageLevel`; `TextRules`, which tells the problem of a formatted text as a broken rule; the bounds `LibraryLimits`; and `ChangeAction`, the names of the changes |
+| `Resumes/` | `UserResume`, one resume with every change it allows, and its answer `ResumeChangeResult` with the enum `ResumeChangeOutcome`; what is stored of it, which is the `Resume` itself, a `ResumeItem` for each item it says something about and a `ResumeSection` for the place of each fixed section; the enum `FixedSection`; `OutlineItem`, all that a resume knows about an item of the library; `SectionPlace`, one entry of an order of the sections; `ResumeNameValues`, the check of a name; and the bounds `ResumeLimits` |
 
 ### Texts
 
@@ -129,6 +130,40 @@ its own for them.
   text is none when its runs are left out, are an empty list or hold white space only, so it is never stored as an empty
   list. A list with a missing run is refused, and a text that is refused is not shortened or cleaned.
 
+### The resumes
+
+A resume is a selection from the library. It stores statements about library items by their ids, and never a text, a
+date or a name of an item. What a resume shows, in which order, and what is new in it is computed from both in the
+browser, by one module of the web app. Nothing here asks whether a parent is put in, which item is new or which section
+is empty, so a bullet that is put in under a role that is not is stored as it was sent.
+
+- **Changes.** `UserResume` is the one place that decides what may change. It is made from the resume, its rows and the
+  outline of the library, which is the id, the kind and the parent of every item that is not deleted. A change does what
+  it was asked for or answers why not, and a refusal leaves everything as it was. `HasChanged` is false when the resume
+  already said what the change asked for. The work of both orders stands in the internal class `ResumePlaces`.
+- **Three states of an item.** `IsShown` is true when the user put the item in, false when the user left it out, and
+  empty when the resume has no word on it. An item without a row is one the resume says nothing about, and so is a new
+  resume about every item. No change takes a word back. A resume has at most one row for an item.
+- **Ids.** Every id a change names is looked up in the outline before the first row changes. An id that is unknown,
+  deleted or of another account is one answer, `NotFound`. The row of an item that is deleted later stays as it is. A
+  change can run several times, so the caller makes the ids of new rows and gives one for each entry of the request; an
+  entry that has a row already leaves its id unused.
+- **An order of items** names exactly the items of one list, the ones of one kind under one parent, put in or not. Each
+  gets its place from 1 on, and no word on its tick. Own sections are no such list: their ids are not found here.
+- **An order of the sections** names the seven fixed sections and every own section of the library, each once. Two kinds
+  of rows share one sequence of places: a fixed section has a `ResumeSection`, and an own section, which is an item of
+  the library, has its place in its `ResumeItem`. A place may be empty in both, and a `ResumeSection` without one
+  means the same as no row.
+- **The answer to a wrong order.** An id that is not what it has to be is looked for first and answers `NotFound`. Only
+  then a list that is not whole, or names something twice, answers `OrderChanged`.
+- **Versions.** A rename and a deletion name the version the user saw. A rename raises it by one, and the stored name
+  changes nothing. A tick and an order name no version and raise none. A deletion marks the resume and keeps its rows.
+- **Bounds.** `ResumeLimits` has them: 200 resumes of an account that are not deleted, 200 characters in a name, which
+  is required and need not be unique, 500 items in one tick, 200 items in one order and 207 sections in one order. The
+  number of resumes is checked here. The sizes of a request are checked by the use case that reads it.
+
+### The stored numbers
+
 These numbers are stored. A number is only added, and never changed or used again.
 [User data](../../../docs/user-data.md#adding-a-kind-of-library-item) says what else a new kind of item needs.
 
@@ -137,7 +172,8 @@ These numbers are stored. A number is only added, and never changed or used agai
 | `LibraryItemKind` | Contact 1, Job 2, Role 3, Bullet 4, Summary 5, SkillGroup 6, Skill 7, Education 8, SpokenLanguage 9, Project 10, Certification 11, CustomSection 12, CustomItem 13 |
 | `ContactType` | Unknown 0, which is never stored; Email 1, Phone 2, LinkedIn 3, GitHub 4, Website 5, Other 6 |
 | `LanguageLevel` | A1 1, A2 2, B1 3, B2 4, C1 5, C2 6, Native 7; no number stands for a missing level |
-| `ChangeAction` | ProfileSaved 1; for each kind of item ten times its number, plus 0 for added, 1 for edited, 2 for deleted and 3 for reordered: 10 to 13 for a contact, and so on to 130 to 133 for a custom item |
+| `ChangeAction` | ProfileSaved 1; for each kind of item ten times its number, plus 0 for added, 1 for edited, 2 for deleted and 3 for reordered: 10 to 13 for a contact, and so on to 130 to 133 for a custom item. For a resume: ResumeCreated 1010, ResumeRenamed 1011, ResumeDeleted 1012, ResumeItemsTicked 1020, ResumeItemsLeftOut 1021, ResumeItemsOrdered 1022, ResumeSectionsOrdered 1030. They follow the same rule with the kinds 101 to 103, which are no `LibraryItemKind` |
+| `FixedSection` | Unknown 0, which is never stored; Summaries 1, WorkExperience 2, Education 3, Skills 4, Languages 5, Projects 6, Certifications 7 |
 
 ## Allowed dependencies
 
@@ -147,8 +183,8 @@ None. The project references no other project and no package: it uses the base c
 
 - It uses only the base class library: no type of EF Core, of ASP.NET Core or of another package.
 - It reads no clock, no setting and no file, and it writes no log line. What a rule needs, its caller gives.
-- A method that changes an item or a profile is internal. Every other project changes them through
-  `UserLibrary`, also DAL, which could reach the internal ones.
+- A method that changes an item, a profile, a resume or one of its rows is internal. Every other project changes them
+  through `UserLibrary` and `UserResume`, also DAL, which could reach the internal ones.
 - Its types are public, because the layers that use them are other projects. The HTTP layer and the two contract
   projects, `API.Abstractions` and `Application.Abstractions`, never name them: a domain type does not leave the
   backend.

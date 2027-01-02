@@ -26,8 +26,8 @@ public sealed class TimeConventionTests
 {
     /// <summary>
     /// Every property of the model that holds a moment, nullable or not, has the UTC ticks conversion and a
-    /// whole-number column. The model has such properties, and the time columns of every table of the accounts
-    /// and of the library are among them.
+    /// whole-number column. The model has such properties, and the time columns of every table of the accounts,
+    /// of the library and of the resumes are among them.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -170,6 +170,8 @@ public sealed class TimeConventionTests
         "outbox_message.created_at",
         "outbox_message.due_at",
         "outbox_message.taken_at",
+        "resume.created_at",
+        "resume.deleted_at",
     ];
 
     private static readonly string[] _outboxColumns =

@@ -1,6 +1,6 @@
 import { useDeleteSummary, useOrderSummaries } from "@/api";
 import type { SummaryResponseDto } from "@/api";
-import { useTranslation } from "@/shared/i18n";
+import { isolatedName, useTranslation } from "@/shared/i18n";
 import { ItemSection } from "./item-section";
 import type { PagePartProps } from "./library-page";
 import type { ListKind } from "./list-kind";
@@ -22,8 +22,9 @@ const summaryList: ListKind<SummaryResponseDto> = {
       movedText: ({ label }, position, total) =>
         label == null
           ? t("announce.movedSummary", { position, total })
-          : t("announce.moved", { name: label, position, total }),
-      questionOf: ({ label }) => (label == null ? t("delete.summary") : t("delete.item", { name: label })),
+          : t("announce.moved", { name: isolatedName(label), position, total }),
+      questionOf: ({ label }) =>
+        label == null ? t("delete.summary") : t("delete.item", { name: isolatedName(label) }),
       confirmText: t("delete.confirmSummary"),
     };
   },

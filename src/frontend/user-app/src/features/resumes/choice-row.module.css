@@ -1,0 +1,110 @@
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/*
+ * The place for actions keeps the room of a button, and of a sentence of two lines, also when it holds nothing. So no
+ * tick moves the next box.
+ */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: flex-start;
+  align-content: flex-start;
+  min-height: max(40px, 2lh);
+  font-size: 13px;
+}
+
+/* Under the text of a choice, and not under its box. */
+.boxed > .actions {
+  margin-inline-start: 24px;
+}
+
+.sentence {
+  margin: 0;
+  color: var(--muted);
+}
+
+.mark {
+  align-self: center;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--chip);
+  color: var(--on-chip);
+  white-space: nowrap;
+}
+
+/* A name of letters that are read from right to left stays beside its box: the line is no wider than its text. */
+.plain,
+.bold,
+.small {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+}
+
+.bold {
+  color: var(--bright);
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.small {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.entry + .entry {
+  margin-top: 4px;
+}
+
+.block + .block {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.under {
+  margin-top: 4px;
+  padding-inline-start: 16px;
+}
+
+@media (width >= 600px) {
+  .row {
+    flex-direction: row;
+    gap: 16px;
+    justify-content: space-between;
+  }
+
+  .row > :first-child {
+    min-width: 0;
+  }
+
+  .actions {
+    flex: none;
+    justify-content: flex-end;
+    width: 176px;
+  }
+
+  .boxed > .actions {
+    margin-inline-start: 0;
+  }
+
+  .sentence {
+    width: 100%;
+  }
+
+  .under {
+    padding-inline-start: 24px;
+  }
+}

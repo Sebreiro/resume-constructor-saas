@@ -16,7 +16,9 @@ using ResumeConstructor.Core.DAL.ChangeLog;
 using ResumeConstructor.Core.DAL.Library;
 using ResumeConstructor.Core.DAL.Outbox;
 using ResumeConstructor.Core.DAL.Persistence;
+using ResumeConstructor.Core.DAL.Resumes;
 using ResumeConstructor.Core.Domain.Library;
+using ResumeConstructor.Core.Domain.Resumes;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
 using Xunit;
@@ -639,6 +641,32 @@ public sealed class AccountStoreTests
     }
 
     /// <summary>
+    /// An account with a full library and a resume with every form of a row is deleted by one statement, and the
+    /// database leaves no row of it in any table. The keys between the tables of a resume and of a library, which
+    /// delete nothing by themselves, do not stand in the way. Another account keeps its library and its resume.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task DeleteAccount_WithALibraryAndAResume_LeavesNoRowOfIt()
+    {
+        await using ResumeApiFactory factory = CreateFactory();
+        Guid kept = await AddWithAResumeAsync(factory: factory, email: Email);
+        int[] withoutTheOther = await CountRowsAsync(factory: factory);
+        IReadOnlyList<string> rowsOfTheKept = await StoredLibraryRows.ReadAsync(factory: factory, accountId: kept);
+        Guid deleted = await AddWithAResumeAsync(factory: factory, email: OtherEmail);
+        int[] before = await CountRowsAsync(factory: factory);
+
+        await LibraryCalls.RemoveAccountAsync(factory: factory, accountId: deleted);
+
+        before[^_noLibrary.Length..].ShouldBe(
+                expected: withoutTheOther[^_noLibrary.Length..].Select(selector: rows => rows * 2));
+        withoutTheOther[^_noLibrary.Length..].ShouldAllBe(elementPredicate: rows => rows > 0);
+        (await CountRowsAsync(factory: factory)).ShouldBe(expected: withoutTheOther);
+        (await StoredLibraryRows.ReadAsync(factory: factory, accountId: deleted)).ShouldBeEmpty();
+        (await StoredLibraryRows.ReadAsync(factory: factory, accountId: kept)).ShouldBe(expected: rowsOfTheKept);
+    }
+
+    /// <summary>
     /// A text that is not the URL-safe form of a token does not decode: an empty text, a text with a character
     /// outside the alphabet, a text of a length no encoding has, and a text whose bytes are no UTF-8 text.
     /// </summary>
@@ -666,7 +694,7 @@ public sealed class AccountStoreTests
     private const string UrlSafePattern = "^[A-Za-z0-9_-]+$";
     private const string TermsVersion = "terms-of-the-test";
     private const string PrivacyVersion = "privacy-of-the-test";
-    private const int CountedEntities = 24;
+    private const int CountedEntities = 28;
 
     private static readonly DateTimeOffset _createdAt = new(
             year: 2027,
@@ -678,8 +706,13 @@ public sealed class AccountStoreTests
             millisecond: 100,
             offset: TimeSpan.Zero);
 
-    /// <summary>The counts of the 18 entities of a library, which a sign-up leaves without a row.</summary>
-    private static readonly int[] _noLibrary = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    /// <summary>
+    /// The counts of the 22 entities of a library and its resumes, which a sign-up leaves without a row.
+    /// </summary>
+    private static readonly int[] _noLibrary =
+    [
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ];
 
     private static readonly TimeSpan _clockLead = TimeSpan.FromMilliseconds(milliseconds: 900);
 
@@ -758,6 +791,14 @@ public sealed class AccountStoreTests
         return account;
     }
 
+    private static async Task<Guid> AddWithAResumeAsync(ResumeApiFactory factory, string email)
+    {
+        Guid accountId = await TestAccounts.AddStoredAsync(factory: factory, email: email);
+        LibraryFiller.Filled library = await LibraryFiller.FillAsync(factory: factory, accountId: accountId);
+        _ = await ResumeFiller.FillAsync(factory: factory, library: library);
+        return accountId;
+    }
+
     private static async Task<TAnswer> AskAsync<TAnswer>(
             ResumeApiFactory factory,
             Func<IAccountStore, Task<TAnswer>> question)
@@ -824,8 +865,8 @@ public sealed class AccountStoreTests
     }
 
     /// <summary>
-    /// Counts the rows of every entity of the model. The rows of a library are counted with the query filters
-    /// lifted: the context has no owner, so it would count none of them, whatever is stored.
+    /// Counts the rows of every entity of the model. The rows of a library and of a resume are counted with the
+    /// query filters lifted: the context has no owner, so it would count none of them, whatever is stored.
     /// </summary>
     private static async Task<int[]> CountRowsAsync(ResumeApiFactory factory)
     {
@@ -857,6 +898,10 @@ public sealed class AccountStoreTests
             await CountOfEveryOwnerAsync(rows: context.Set<Certification>()),
             await CountOfEveryOwnerAsync(rows: context.Set<CustomSection>()),
             await CountOfEveryOwnerAsync(rows: context.Set<CustomItem>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<Resume>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<ResumeItem>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<ResumeSection>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<ResumeRevision>()),
             await CountOfEveryOwnerAsync(rows: context.Set<ChangeSet>()),
             await CountOfEveryOwnerAsync(rows: context.Set<ChangeEntry>()),
         ];

@@ -151,7 +151,9 @@ const texts = {
   signUp: "Sign up",
   signOut: "Sign out",
   sendLink: "Send the link",
+  account: "Account",
   accountTitle: "Your account",
+  resumesTitle: "Your resumes",
   verified: [
     "Your e-mail address is verified. You can sign in now.",
     "If a second e-mail from us has arrived, open its link first to set your password.",
@@ -161,6 +163,7 @@ const texts = {
 const signUpPath = "/sign-up";
 const signInPath = "/sign-in";
 const accountPath = "/account";
+const resumesPath = "/resumes";
 const forgotPasswordPath = "/forgot-password";
 const sessionRoute = "/api/account/session";
 const mailTimeoutMs = 15_000;
@@ -342,7 +345,34 @@ export const expectAccountPage = async (page: Page, address: string): Promise<vo
 };
 
 /**
- * Signs in through the sign-in page. It ends when the account page shows the address.
+ * Sees that the page is the one a user is on after a sign-in, and after a sign-up that signs in, when no return
+ * address names another page: the address of the list of the resumes, its title, and the button "Sign out", which the
+ * header shows to a signed-in user only.
+ *
+ * @param page - The page of the test.
+ */
+export const expectResumesPage = async (page: Page): Promise<void> => {
+  await expect(page).toHaveURL(`${appOrigin()}${resumesPath}`);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(texts.resumesTitle);
+  await expect(page.getByRole("banner").getByRole("button", { name: texts.signOut, exact: true })).toBeVisible();
+};
+
+/**
+ * Goes to the account page with the link of the header, as a user does after a sign-in. It ends when the account page
+ * shows the address of the account.
+ *
+ * @param page - A page of a signed-in user.
+ * @param address - The e-mail address of the account.
+ */
+export const goToAccount = async (page: Page, address: string): Promise<void> => {
+  await page.getByRole("banner").getByRole("link", { name: texts.account, exact: true }).press("Enter");
+
+  await expectAccountPage(page, address);
+};
+
+/**
+ * Signs in through the sign-in page. It ends on the list of the resumes, as {@link expectResumesPage} sees it; a test
+ * that needs the account page goes there with {@link goToAccount}.
  *
  * @param page - The page of the test.
  * @param address - The e-mail address of the account.
@@ -351,7 +381,7 @@ export const expectAccountPage = async (page: Page, address: string): Promise<vo
 export const signIn = async (page: Page, address: string, password: string): Promise<void> => {
   await sendSignInForm(page, address, password);
 
-  await expectAccountPage(page, address);
+  await expectResumesPage(page);
 };
 
 /**
@@ -410,8 +440,8 @@ export const continueWithGoogleAs = async (page: Page, answer: StandInAnswer): P
 /**
  * Signs up with Google as a visitor does: on the sign-up page it makes the trip to Google with the address, which
  * the provider calls verified, and on the consent page it ticks the consent box and presses "Create account". The
- * address must have no account with a verified address and no Google account of another subject. It ends when the
- * account page shows the address, so the browser is signed in after it.
+ * address must have no account with a verified address and no Google account of another subject. It ends on the list
+ * of the resumes, as {@link expectResumesPage} sees it, so the browser is signed in after it.
  *
  * @param page - The page of the test.
  * @param address - The e-mail address the provider reports, which becomes the address of the account.
@@ -425,7 +455,7 @@ export const signUpWithGoogle = async (page: Page, address: string): Promise<voi
   await main.getByRole("checkbox", { name: googleSignUpPage.consent, exact: true }).check();
   await main.getByRole("button", { name: googleSignUpPage.createAccount, exact: true }).click();
 
-  await expectAccountPage(page, address);
+  await expectResumesPage(page);
 };
 
 /**

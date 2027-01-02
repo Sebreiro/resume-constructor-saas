@@ -2,6 +2,9 @@ import type { Page } from "@playwright/test";
 import {
   appOrigin,
   continueWithGoogleAs,
+  expectAccountPage,
+  expectResumesPage,
+  goToAccount,
   googleResultTexts,
   makeVerifiedAccount,
   newAddress,
@@ -16,7 +19,6 @@ const accountPath = "/account";
 const signInWithReturn = "/sign-in?returnTo=%2Faccount";
 
 const signInTitle = "Sign in";
-const accountTitle = "Your account";
 const wrongCredentials = "The e-mail address or the password is wrong. Check both and try again.";
 
 /**
@@ -97,10 +99,10 @@ test("after that refusal the password still opens the account", async ({ page })
 
   await submitSignInForm(page, address, testPassword);
 
-  await expect(page).toHaveURL(`${appOrigin()}${accountPath}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(accountTitle);
-  await expect(page.getByRole("main").getByText(address, { exact: true })).toBeVisible();
+  await expectResumesPage(page);
   expect(await sessionStateOf(page)).toBe("SignedIn");
+
+  await goToAccount(page, address);
 });
 
 test("a Google account whose address Google does not verify makes no account", async ({ page }) => {
@@ -157,7 +159,5 @@ test("the return address survives a refused trip", async ({ page }) => {
 
   await submitSignInForm(page, address, testPassword);
 
-  await expect(page).toHaveURL(`${appOrigin()}${accountPath}`);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(accountTitle);
-  await expect(page.getByRole("main").getByText(address, { exact: true })).toBeVisible();
+  await expectAccountPage(page, address);
 });

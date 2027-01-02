@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { applyLibraryMock, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
-import { setLanguage } from "@/shared/i18n";
+import { isolatedName, setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import {
   button,
@@ -20,6 +20,7 @@ import {
   testRole,
   withJobs,
 } from "./library-test-page";
+import { wholeQuestion } from "./section-cases";
 
 const [firstBullet, secondBullet] = [testBullet(1, "Led a team"), testBullet(2, "Cut the cost")];
 
@@ -154,7 +155,14 @@ test.for([
 
   await button(row.language === "en" ? "Delete Example Works" : "Eliminar Example Works").click();
 
-  await expect.element(page.getByRole("group", { name: row.text, exact: true })).toHaveFocus();
+  await expect
+    .element(
+      page.getByRole("group", {
+        name: wholeQuestion(row.text.replace("Example Works", isolatedName), row.language),
+        exact: true,
+      }),
+    )
+    .toHaveFocus();
   expect(container.textContent).not.toContain("{{");
 });
 
@@ -169,7 +177,12 @@ test.for(["<b>Ada</b>", "{{roles}} {{name}}", "$t(page.title)", "&amp; “quoted
     await button(`Delete ${name}`).click();
 
     await expect
-      .element(page.getByRole("group", { name: `Delete “${name}” with 1 role? You cannot undo this.`, exact: true }))
+      .element(
+        page.getByRole("group", {
+          name: wholeQuestion(`Delete “${isolatedName(name)}” with 1 role? You cannot undo this.`),
+          exact: true,
+        }),
+      )
       .toBeVisible();
     expect(rolesNow()).toEqual([name]);
     expect(container.querySelector("b")).toBeNull();
@@ -183,7 +196,7 @@ test("a role of a job can be moved, and keeps focus on its button", async () => 
   await moveDown.click();
 
   await expect.poll(rolesNow).toEqual(["Engineer", "Senior engineer"]);
-  await expect.poll(announced).toBe("Senior engineer: now 2 of 2.");
+  await expect.poll(announced).toBe(`${isolatedName("Senior engineer")}: now 2 of 2.`);
   await expect.element(moveDown).toHaveFocus();
   expect(sentLibraryRequests()).toEqual([
     { operation: "orderRoles", id: works.id, body: { ids: [junior.id, senior.id] } },

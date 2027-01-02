@@ -1,0 +1,103 @@
+{
+  "list": {
+    "title": "Your resumes",
+    "sentence": "Your experience stays whole in your library. A resume is a selection from it.",
+    "loading": "Loading your resumes…",
+    "savedNotShown": "Your change is saved, but your resumes could not be loaded again. Try again.",
+    "empty": "No resumes yet. Make one for each kind of job you look for, and tick what it shows.",
+    "emptyLibrary": "Your library is empty, so a resume has nothing to show yet. Enter your experience there first.",
+    "toLibrary": "Go to your library",
+    "new": "New resume",
+    "create": "Create the resume",
+    "rename": "Rename",
+    "renameTitle": "Rename resume",
+    "made": "Made on {{date}}",
+    "moment": "{{month}} {{day}}, {{year}}, {{time}}",
+    "unsaved": "The last changes to this resume may not be saved. Open it and press “Try again”.",
+    "dropped": "Some of your last changes to this resume were not saved, because it or your library was changed in another tab or on another device. Open it to see what is saved."
+  },
+  "field": {
+    "name": "Name of the resume"
+  },
+  "hint": {
+    "name": "Only for you, to tell your resumes apart. No resume prints it."
+  },
+  "fieldError": {
+    "nameRequired": "Enter a name for the resume."
+  },
+  "problem": {
+    "full": "There is no room for another resume. An account can hold {{max}}. Delete one you no longer need first.",
+    "goneName": "This resume no longer exists, so its new name cannot be saved. Press Cancel."
+  },
+  "delete": {
+    "question": "Delete “{{name}}”, made on {{date}}? Your library stays as it is. You cannot undo this.",
+    "confirm": "Delete the resume"
+  },
+  "composer": {
+    "title": "Resume",
+    "loading": "Loading this resume…",
+    "sentence": "Tick what this resume shows. Each tick and each move is saved at once.",
+    "toList": "Back to your resumes",
+    "toLibrary": "Edit your library"
+  },
+  "gone": {
+    "title": "Resume not found",
+    "text": "This resume no longer exists, or the address is wrong. Your library is as it was."
+  },
+  "save": {
+    "saved": "All changes are saved.",
+    "failed": "Your last changes may not be saved. The page shows what was saved before them.",
+    "changedElsewhere": "This resume or your library was changed in another tab or on another device. The page now shows what is saved. Your last changes are not part of it: make them again if you still want them.",
+    "close": "Got it"
+  },
+  "bar": {
+    "toSections": "To the sections",
+    "toContent": "To the content"
+  },
+  "choices": {
+    "heading": "Choose items",
+    "sections": "Sections of this resume",
+    "emptyLibrary": "Your library has nothing to tick yet. Enter your experience there first.",
+    "fromLibrary": "Everything you can tick comes from your library. Add or change an item there."
+  },
+  "head": {
+    "heading": "Name and contacts",
+    "text": "Your name and your location always stand at the top. A contact is shown only when you tick it.",
+    "noName": "No name yet. Enter it in your library."
+  },
+  "new": {
+    "mark": "New",
+    "count_one": "{{count}} item is new since this resume was made. It is shown only when you tick it.",
+    "count_other": "{{count}} items are new since this resume was made. They are shown only when you tick them.",
+    "none": "No new items are left.",
+    "first": "Go to the first new item",
+    "leaveOut": "Leave out",
+    "leaveOutAll": "Leave out all new items"
+  },
+  "notShown": {
+    "job": "Not shown: tick its job too.",
+    "role": "Not shown: tick its role too.",
+    "group": "Not shown: tick its group too.",
+    "section": "Not shown: tick its section too.",
+    "needsRole": "Not shown: tick a role under it.",
+    "needsSkill": "Not shown: tick a skill under it.",
+    "needsItem": "Not shown: tick an item under it.",
+    "empty": "Not shown: there is nothing in it."
+  },
+  "content": {
+    "heading": "Content",
+    "nothing": "Nothing is shown yet. Tick an item to see it here."
+  },
+  "announce": {
+    "alsoTicked_one": "{{name}}: {{count}} item under it is ticked too.",
+    "alsoTicked_other": "{{name}}: {{count}} items under it are ticked too.",
+    "parentsTicked": "Also ticked: {{names}}.",
+    "notShownNow_one": "{{name}}: {{count}} ticked item under it is no longer shown.",
+    "notShownNow_other": "{{name}}: {{count}} ticked items under it are no longer shown.",
+    "parentNotShown": "{{name}} is no longer shown, because nothing under it is shown.",
+    "leftOut_one": "{{count}} new item is left out.",
+    "leftOut_other": "{{count}} new items are left out.",
+    "elsewhere": "The page now shows newer saved changes.",
+    "sentAgain": "Your earlier changes are being sent again too."
+  }
+}

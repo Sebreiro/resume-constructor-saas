@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { isolatedName } from "../src/shared/i18n/isolated-name.ts";
 import { expectFocusOn, tabThrough } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
 import {
@@ -15,6 +16,8 @@ import {
   saveForm,
   selectBack,
 } from "./library.ts";
+
+const leavesResumes = "It also disappears from every resume that shows it.";
 
 const first = { company: "Olena & Sons Café", title: "Інженерка", startYear: "2015", endYear: "2019" };
 
@@ -53,7 +56,9 @@ test("a user adds two jobs with the keyboard, moves one, and reads them after a 
 
   const moveUp = itemNamed(page, second.company).button(libraryTexts.moveUp);
   await moveUp.press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: `${second.company}: now 1 of 2.` })).toHaveCount(1);
+  await expect(
+    page.getByRole("status").filter({ hasText: `${isolatedName(second.company)}: now 1 of 2.` }),
+  ).toHaveCount(1);
   await expectFocusOn(page, { landmark: "main", role: "button", name: `${libraryTexts.moveUp} ${second.company}` });
 
   const moved = [
@@ -98,7 +103,7 @@ test("a user deletes a job with its role with the keyboard, and it stays away af
   await expectFocusOn(page, {
     landmark: "main",
     role: "group",
-    name: `Delete “${first.company}” with 1 role? You cannot undo this.`,
+    name: `Delete “${isolatedName(first.company)}” with 1 role? You cannot undo this. ${leavesResumes}`,
   });
   await tabThrough(page, [{ landmark: "main", role: "button", name: "Delete the job" }]);
   await page.keyboard.press("Enter");
@@ -136,7 +141,9 @@ test("a user keeps the roles of a job with the keyboard, and reads them after a 
   await expect(work.getByText("March 2015 – present", { exact: true })).toBeVisible();
 
   await itemNamed(page, first.title).button(libraryTexts.moveUp).press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: `${first.title}: now 1 of 2.` })).toHaveCount(1);
+  await expect(page.getByRole("status").filter({ hasText: `${isolatedName(first.title)}: now 1 of 2.` })).toHaveCount(
+    1,
+  );
   await expectFocusOn(page, { landmark: "main", role: "button", name: `${libraryTexts.moveUp} ${first.title}` });
   await page.reload();
   await expect(roles).toHaveText([first.title, second.title]);
@@ -146,7 +153,7 @@ test("a user keeps the roles of a job with the keyboard, and reads them after a 
   await expectFocusOn(page, {
     landmark: "main",
     role: "group",
-    name: `Delete “${second.title}”? You cannot undo this.`,
+    name: `Delete “${isolatedName(second.title)}”? You cannot undo this. ${leavesResumes}`,
   });
   await tabThrough(page, [{ landmark: "main", role: "button", name: "Delete the role" }]);
   await page.keyboard.press("Enter");
@@ -223,7 +230,7 @@ test("a user moves a bullet twice with the keyboard and deletes one, and reads t
   await expectFocusOn(page, {
     landmark: "main",
     role: "group",
-    name: "Delete this bullet? You cannot undo this.",
+    name: `Delete this bullet? You cannot undo this. ${leavesResumes}`,
   });
   await tabThrough(page, [{ landmark: "main", role: "button", name: "Delete the bullet" }]);
   await page.keyboard.press("Enter");

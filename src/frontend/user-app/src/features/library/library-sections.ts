@@ -99,17 +99,3 @@ export const librarySections = [
  * A section of the library page.
  */
 export type LibrarySection = (typeof librarySections)[number];
-
-/**
- * Brings a section to the top of the window, with the room above it that its style asks for, and puts keyboard focus on
- * its heading. It moves the view at once, and as far as the page can scroll. Nothing that is open on the page changes.
- *
- * @param section - The section. A section that is not on the page moves nothing.
- */
-export const showSection = ({ id }: LibrarySection): void => {
-  const section = document.getElementById(id);
-  const heading = document.getElementById(section?.getAttribute("aria-labelledby") ?? "");
-
-  heading?.focus({ preventScroll: true });
-  section?.scrollIntoView({ block: "start", behavior: "instant" });
-};

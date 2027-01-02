@@ -17,6 +17,13 @@ import {
 import type { LibraryMock } from "./library-mock-scenarios";
 import { createMockScenarioHandler, releaseHeldRequests } from "./mock-scenarios";
 import type { MockScenarioName } from "./mock-scenarios";
+import {
+  createResumesMockHandlers,
+  defaultResumesMock,
+  releaseHeldResumeRequests,
+  resetResumesMockState,
+} from "./resume-mock-scenarios";
+import type { ResumesMock } from "./resume-mock-scenarios";
 
 let runningWorker: SetupWorker | undefined;
 
@@ -58,12 +65,13 @@ const workerOrThrow = (): SetupWorker => {
 };
 
 /**
- * For component tests only. Starts the MSW service worker with three defaults: the `ready` scenario of the status
+ * For component tests only. Starts the MSW service worker with four defaults: the `ready` scenario of the status
  * route; the default account mock, in which the session is signed out, no Google sign-up is pending, the account has a
- * password and no Google account, and every account call answers success; and the default library mock, which answers
- * a signed-in session an empty library. It reads nothing from the page's address; a test picks another scenario with
- * {@link applyMockScenario}, another state of the account API with {@link applyAccountMock} and another library with
- * {@link applyLibraryMock}. An API request or a request to another origin that no handler answers fails, so no
+ * password and no Google account, and every account call answers success; the default library mock, which answers a
+ * signed-in session an empty library; and the default mock of the resumes, which answers such a session an empty list.
+ * It reads nothing from the page's address; a test picks another scenario with {@link applyMockScenario}, another state
+ * of the account API with {@link applyAccountMock}, another library with {@link applyLibraryMock} and other resumes
+ * with {@link applyResumesMock}. An API request or a request to another origin that no handler answers fails, so no
  * component test reaches a real backend. The app's entry never calls this: the dev server and the production build
  * load no mock code, and MSW and the generated mocks are loaded with dynamic imports only. The worker script is
  * `/mockServiceWorker.js`, which only the component test project serves.
@@ -71,13 +79,14 @@ const workerOrThrow = (): SetupWorker => {
  * @returns A promise that settles when the worker is active.
  */
 export const startMockWorker = async (): Promise<void> => {
-  const [{ setupWorker }, readyHandler, accountHandlers, libraryHandlers] = await Promise.all([
+  const [{ setupWorker }, readyHandler, accountHandlers, libraryHandlers, resumeHandlers] = await Promise.all([
     import("msw/browser"),
     createMockScenarioHandler("ready"),
     createAccountMockHandlers(defaultAccountMock),
     createLibraryMockHandlers(defaultLibraryMock),
+    createResumesMockHandlers(defaultResumesMock),
   ]);
-  const worker = setupWorker(readyHandler, ...accountHandlers, ...libraryHandlers);
+  const worker = setupWorker(readyHandler, ...accountHandlers, ...libraryHandlers, ...resumeHandlers);
   await worker.start({
     quiet: true,
     onUnhandledFrame: ({ frame, defaults }) => {
@@ -136,6 +145,19 @@ export const applyLibraryMock = async (mock: LibraryMock): Promise<void> => {
 };
 
 /**
+ * For component tests only. Makes the running mock worker answer the API of the resumes as the mock says, until
+ * {@link resetMockScenarios} runs. The mock names the resumes the server holds and what each route answers. An accepted
+ * change is in the next answer. A signed-out session gets the 401 of the server whatever the mock names.
+ *
+ * @param mock - The state of the API of the resumes.
+ * @returns A promise that settles when the mock is in place.
+ */
+export const applyResumesMock = async (mock: ResumesMock): Promise<void> => {
+  const worker = workerOrThrow();
+  worker.use(...(await createResumesMockHandlers(mock)));
+};
+
+/**
  * For component tests only. Lets the held requests go on and ends the connection in the same moment: the server stored
  * the change, and the read after it finds no connection. A test that calls it says at its end that the browser has a
  * connection again.
@@ -159,14 +181,15 @@ export const endConnectionWithTheAnswer = async (): Promise<void> => {
 export const sentAccountRequests = (): readonly SentAccountRequest[] => recordedAccountRequests();
 
 /**
- * For component tests only. Drops every applied scenario, account mock and library mock, so the running mock worker
- * answers with its three defaults again, as {@link startMockWorker} says. It answers every request that a mock still
- * holds, empties the list of the sent account calls and counts the requests for the library from zero.
+ * For component tests only. Drops every applied scenario and every applied mock, so the running mock worker answers
+ * with its four defaults again, as {@link startMockWorker} says. It answers every request that a mock still holds,
+ * empties the lists of the sent calls and counts the requests for the library and for the resumes from zero.
  */
 export const resetMockScenarios = (): void => {
   workerOrThrow().resetHandlers();
   releaseHeldRequests();
   resetLibraryMockState();
+  resetResumesMockState();
   resetAccountMockState();
 };
 
@@ -183,5 +206,6 @@ export const stopMockWorker = async (): Promise<void> => {
   releaseHeldRequests();
   releaseHeldAccountRequests();
   releaseHeldLibraryRequests();
+  releaseHeldResumeRequests();
   await worker.stop();
 };

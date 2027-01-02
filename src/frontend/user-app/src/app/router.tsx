@@ -12,6 +12,7 @@ import {
 } from "@/features/account";
 import { PrivacyScreen, TermsScreen } from "@/features/legal";
 import { LibraryScreen } from "@/features/library";
+import { ComposerScreen, ResumesScreen } from "@/features/resumes";
 import { StartScreen } from "@/features/start";
 import { ErrorScreen, NotFoundScreen } from "./fallback-screens";
 import { RootLayout } from "./root-layout";
@@ -64,8 +65,10 @@ const signInRouteApi = getRouteApi("/sign-in");
 
 const accountRouteApi = getRouteApi("/account");
 
+const composerRouteApi = getRouteApi("/resumes/$resumeId");
+
 /**
- * The sign-up page inside the guard for visitors: a signed-in user is sent to `/account`.
+ * The sign-up page inside the guard for visitors: a signed-in user is sent to `/resumes`.
  *
  * @returns The guard around the sign-up screen.
  */
@@ -77,7 +80,7 @@ const SignUpPage = () => (
 
 /**
  * The consent page of a Google sign-up inside the guard for visitors. A visitor sees it at once, before the session
- * answer is there. A signed-in user is sent to `/account` with a move that replaces the entry in the history: so the
+ * answer is there. A signed-in user is sent to `/resumes` with a move that replaces the entry in the history: so the
  * page is left as soon as the sign-up it sends went well and the session answer says so.
  *
  * @returns The guard around the consent screen.
@@ -90,7 +93,7 @@ const GoogleSignUpPage = () => (
 
 /**
  * The sign-in page inside the guard for visitors, which gets the return address of the page: a signed-in user is
- * sent there when it is a page of the app, else to `/account`. The screen gets the same value as it is, and only
+ * sent there when it is a page of the app, else to `/resumes`. The screen gets the same value as it is, and only
  * passes it on to the start of a trip to Google; the guard alone decides whether it is followed.
  *
  * The screen also gets the `google` value of the address, the result of a trip to Google, and shows its text.
@@ -141,6 +144,18 @@ const AccountPage = () => {
   };
 
   return <AccountScreen google={google} onGoogleRead={removeGoogle} />;
+};
+
+/**
+ * The page of one resume. The screen gets the id of the address and has it as its key too: a move from one resume to
+ * another keeps the route, and without the key the screen would keep what it holds of the resume before.
+ *
+ * @returns The composer screen of the resume the address names.
+ */
+const ComposerPage = () => {
+  const { resumeId } = composerRouteApi.useParams();
+
+  return <ComposerScreen key={resumeId} resumeId={resumeId} />;
 };
 
 const rootRoute = createRootRoute({
@@ -215,6 +230,18 @@ const libraryRoute = createRoute({
   ...behindSession(LibraryScreen),
 });
 
+const resumesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/resumes",
+  ...behindSession(ResumesScreen),
+});
+
+const composerRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/resumes/$resumeId",
+  ...behindSession(ComposerPage),
+});
+
 const routeTree = rootRoute.addChildren([
   indexRoute,
   termsRoute,
@@ -227,6 +254,8 @@ const routeTree = rootRoute.addChildren([
   verifyEmailRoute,
   accountRoute,
   libraryRoute,
+  resumesRoute,
+  composerRoute,
 ]);
 
 /**
@@ -236,21 +265,23 @@ const routeTree = rootRoute.addChildren([
  * `legal` feature. Seven routes render the pages of the `account` feature: `/sign-up` (`SignUpScreen`),
  * `/sign-up/google` (`GoogleSignUpScreen`), `/sign-in` (`SignInScreen`), `/forgot-password`
  * (`ForgotPasswordScreen`), `/reset-password` (`ResetPasswordScreen`), `/verify-email` (`VerifyEmailScreen`) and
- * `/account` (`AccountScreen`). The `/library` route renders `LibraryScreen` of the `library` feature.
+ * `/account` (`AccountScreen`). The `/library` route renders `LibraryScreen` of the `library` feature. Two routes
+ * render the pages of the `resumes` feature: `/resumes` (`ResumesScreen`) and `/resumes/$resumeId`
+ * (`ComposerScreen`), the one route with a parameter, which is the id of a resume.
  *
- * Five routes render their screen inside a guard of `session-guards.tsx`, and both guards read the app's one
- * session query. `behindSession` puts `/account` and `/library` behind `RequireSession`: a visitor is sent to
- * `/sign-in`, and each opening of the page asks the session anew. `/sign-up`, `/sign-up/google` and `/sign-in` are
- * inside `VisitorOnly`: they show at once, and a signed-in user is sent on, from `/sign-up` and from
- * `/sign-up/google` to `/account` and from `/sign-in` to its return address. Every other page is shown to a visitor
- * and to a signed-in user alike. `/sign-up/google` is the consent page of a Google sign-up: the server opens it after
- * a trip to Google, and it has no search values.
+ * Seven routes render their screen inside a guard of `session-guards.tsx`, and both guards read the app's one
+ * session query. `behindSession` puts `/account`, `/library`, `/resumes` and `/resumes/$resumeId` behind
+ * `RequireSession`: a visitor is sent to `/sign-in`, and each opening of the page asks the session anew. `/sign-up`,
+ * `/sign-up/google` and `/sign-in` are inside `VisitorOnly`: they show at once, and a signed-in user is sent on, from
+ * `/sign-up` and from `/sign-up/google` to `/resumes` and from `/sign-in` to its return address. Every other page is
+ * shown to a visitor and to a signed-in user alike. `/sign-up/google` is the consent page of a Google sign-up: the
+ * server opens it after a trip to Google, and it has no search values.
  * Two routes have search values, `/sign-in` and `/account`. The optional text `returnTo` of `/sign-in` is the
- * return address, which the guard uses only when it is a page of `returnPaths`. The optional text `google` of both
- * routes is the result of a trip to Google: `/sign-in` shows the text of a result code of a sign-in, `/account`
- * shows the text of a result code of a connect in the Google row of its section, and each removes the value from
- * its address with a replacing move, whatever it holds. A new route is added to `returnPaths` too, unless it is a
- * page for visitors only.
+ * return address, which the guard uses only when `safeReturnTarget` knows it as a page of the app. The optional text
+ * `google` of both routes is the result of a trip to Google: `/sign-in` shows the text of a result code of a sign-in,
+ * `/account` shows the text of a result code of a connect in the Google row of its section, and each removes the value
+ * from its address with a replacing move, whatever it holds. A new route is added to `returnPaths` too, unless it is a
+ * page for visitors only; one with a parameter gets a pattern in `return-path.ts` instead.
  *
  * An address with no route renders `NotFoundScreen` and a screen that fails to render is replaced by `ErrorScreen`,
  * both with texts of the translation files, so the router's built-in English texts never reach the page.

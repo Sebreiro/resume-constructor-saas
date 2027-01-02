@@ -396,6 +396,7 @@ test("'Try again' asks the ways in again: the button waits, and a second press s
 
   await tryAgain.click();
   await expectRunningRequest({ block: section, button: tryAgain, text: texts.checking });
+  await expect.poll(waysInRequests).toBe(1);
   await tryAgain.click({ force: true });
   await userEvent.keyboard("{Enter}");
   await afterArrival();
@@ -520,6 +521,7 @@ test("two presses on 'Try again' in one tick, after a change left old ways in, a
   }
 
   await expectRunningRequest({ block: section, button: tryAgain, text: texts.checking });
+  await expect.poll(waysInRequests).toBe(askedBefore + 1);
   await afterArrival();
   expect(waysInRequests() - askedBefore).toBe(1);
 });

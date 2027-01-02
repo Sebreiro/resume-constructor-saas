@@ -1,9 +1,10 @@
 import { expect, test } from "vitest";
 import { boldRun, plainRun } from "@/shared/formatted-text";
 import type { TextRun } from "@/shared/formatted-text";
+import { contactKinds } from "@/shared/library-view";
+import type { ContactKind } from "@/shared/library-view";
 import {
   contactFormValues,
-  contactKinds,
   jobFormValues,
   newJobFormValues,
   profileFormValues,
@@ -14,7 +15,7 @@ import {
   toProfileRequest,
   toRoleRequest,
 } from "./item-values";
-import type { ContactKind, RoleFormValues } from "./item-values";
+import type { RoleFormValues } from "./item-values";
 import { checkBullet, checkContact, checkJob, checkNewJob, checkProfile, checkRole } from "./library-field-checks";
 
 /**

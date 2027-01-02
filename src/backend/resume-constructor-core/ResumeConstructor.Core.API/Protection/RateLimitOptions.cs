@@ -4,7 +4,7 @@ namespace ResumeConstructor.Core.API.Protection;
 
 /// <summary>
 /// The numbers of the limits, bound from the section <c>RateLimits</c> of the settings: eight entries, seven of
-/// limits per client address and one, <see cref="LibraryChange"/>, of a limit per account. It also holds the time
+/// limits per client address and one, <see cref="ContentChange"/>, of a limit per account. It also holds the time
 /// an account stays locked, bound from the setting <c>Account:LockoutDuration</c>: the sign-in window is checked
 /// against it when the host starts. The setters are private; the binder writes them.
 /// <see cref="RateLimitOptionsValidator"/> refuses a host whose numbers are not positive, or whose sign-in window
@@ -43,10 +43,10 @@ internal sealed class RateLimitOptions
     public RateLimitEntryOptions GoogleSignUp { get; private set; } = new();
 
     /// <summary>
-    /// Gets the limit of library changes, which counts the changes of one account over every route that changes
-    /// something in the library.
+    /// Gets the limit of content changes, which counts the changes of one account over every route that changes
+    /// what the user wrote or chose: the library or a resume.
     /// </summary>
-    public RateLimitEntryOptions LibraryChange { get; private set; } = new();
+    public RateLimitEntryOptions ContentChange { get; private set; } = new();
 
     /// <summary>
     /// Gets how long an account stays locked after too many wrong passwords, from the setting

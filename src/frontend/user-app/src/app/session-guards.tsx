@@ -4,7 +4,7 @@ import { Fragment } from "react";
 import type { ComponentType, ReactNode } from "react";
 import { askSessionAnew, sessionQueryOptions } from "@/api";
 import { queryClient } from "./query-client";
-import { safeReturnPath } from "./return-path";
+import { safeReturnTarget } from "./return-path";
 import { usePageOfAccount } from "./user-data-rule";
 
 /**
@@ -21,7 +21,7 @@ interface RequireSessionProps {
 export interface VisitorOnlyProps {
   /**
    * The return address of the page, as the address bar holds it, of any type. A signed-in user is sent there when
-   * it is a page of the app, and to `/account` when it is missing or is anything else.
+   * it is a page of the app, and to `/resumes` when it is missing or is anything else.
    */
   readonly returnTo?: unknown;
 
@@ -89,8 +89,8 @@ export const behindSession = (Page: ComponentType) => ({
  * The guard of a page for visitors, the sign-in page and the sign-up page. It reads the app's one session query and
  * shows the screen at once, without waiting for the answer, and keeps it for a signed-out answer and for a session
  * request that failed. As soon as the answer says signed in, on a first load and after a sign-in on the page alike,
- * the guard shows nothing and moves on: to the return address when it is a page of the app, else to `/account`. The
- * return address goes through `safeReturnPath`, so no value of the address bar can move the app to another site.
+ * the guard shows nothing and moves on: to the return address when it is a page of the app, else to `/resumes`. The
+ * return address goes through `safeReturnTarget`, so no value of the address bar can move the app to another site.
  * The move replaces the entry in the browser's history.
  *
  * @param props - The return address and the screen.
@@ -99,5 +99,5 @@ export const behindSession = (Page: ComponentType) => ({
 export const VisitorOnly = ({ returnTo, children }: VisitorOnlyProps) => {
   const { data: session } = useQuery(sessionQueryOptions());
 
-  return session?.state === "SignedIn" ? <Navigate to={safeReturnPath(returnTo)} replace /> : children;
+  return session?.state === "SignedIn" ? <Navigate {...safeReturnTarget(returnTo)} replace /> : children;
 };

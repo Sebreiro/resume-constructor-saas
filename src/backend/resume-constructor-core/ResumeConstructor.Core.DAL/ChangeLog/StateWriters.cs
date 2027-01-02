@@ -5,15 +5,16 @@ using System.Text;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Unicode;
+using ResumeConstructor.Core.DAL.Resumes;
 using ResumeConstructor.Core.Domain.Library;
 
 namespace ResumeConstructor.Core.DAL.ChangeLog;
 
 /// <summary>
-/// The list of what the change log records: every kind with a writer, and nothing else. It makes the state of a row,
-/// one JSON object with the number of its format and every stored field of the row. The owner, the kind and the id are
-/// not in it, because the entry holds them, and neither is the mark of a deletion, because a deleted row has no
-/// state.
+/// The list of what the change log records, in every scope: each kind with a writer, and nothing else. It makes the
+/// state of a row, one JSON object with the number of its format and every stored field of the row. The owner, the kind
+/// and the id are not in it, because the entry holds them, and neither is the mark of a deletion, because a deleted row
+/// has no state.
 /// </summary>
 internal static class StateWriters
 {
@@ -70,6 +71,9 @@ internal static class StateWriters
         new CustomSectionStateWriter(),
         new CustomItemStateWriter(),
         new ProfileStateWriter(),
+        new ResumeStateWriter(),
+        new ResumeItemStateWriter(),
+        new ResumeSectionStateWriter(),
     ];
 
     /// <summary>Letters of every alphabet are stored as they are, so a state takes no more room than needed.</summary>

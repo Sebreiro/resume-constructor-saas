@@ -75,13 +75,13 @@ under the repository root (see [Local data](#local-data)), and a developer reads
 3. Read the newest file in `.local/mail/`. A file name starts with the UTC time of the e-mail, so the newest file
    is the last one by name. Its subject line reads "Verify your e-mail address", and its body holds one link.
 4. Open that link in the browser. The page says that the address is verified.
-5. Open `http://localhost:5173/sign-in` and sign in with the address and the password. The account page shows
-   the address.
+5. Open `http://localhost:5173/sign-in` and sign in with the address and the password. The page "Your resumes"
+   opens. Press "Account" in the header: the account page shows the address.
 6. Sign up with Google, with no Google account. Press "Sign out", open `http://localhost:5173/sign-up` and press
    "Continue with Google". The browser opens the developer page "Google stand-in (development only)", which the
    backend serves in place of Google. Enter another address, such as `grace@example.test`, and press "Continue".
    The page "Sign up with Google" shows that address: accept the two documents and create the account. The
-   account page opens. From now on "Continue with Google" on the sign-in page, with the same address on the
+   page "Your resumes" opens. From now on "Continue with Google" on the sign-in page, with the same address on the
    developer page, opens this account. [Google sign-in](#google-sign-in) says what the stand-in is.
 7. Press "Library" in the header. The page holds the profile, the contacts, the summaries, the work experience,
    the education, the skills, the languages, the projects, the certifications and the sections of the user's own. Add a
@@ -100,6 +100,8 @@ The pages of the local run, each under `http://localhost:5173`:
 | `/sign-in` | Signs in; an address that is not verified yet can ask for the e-mail again here |
 | `/forgot-password` | Asks for the e-mail with the link that sets a new password |
 | `/reset-password` | Opened by the link of that e-mail; sets the new password |
+| `/resumes` | The resumes of the signed-in user, and the first page after a sign-in; a visitor is sent to `/sign-in` |
+| `/resumes/{id}` | One resume of the signed-in user; a visitor is sent to `/sign-in` |
 | `/account` | The page of the signed-in user, who adds and removes the ways to sign in here, a password and Google; a visitor is sent to `/sign-in` |
 | `/library` | The library of the signed-in user: the profile with the contacts, the summaries, the work experience, the education, the skills, the languages, the projects, the certifications and the sections of the user's own; a visitor is sent to `/sign-in` |
 | `/terms`, `/privacy` | The two documents a sign-up accepts |

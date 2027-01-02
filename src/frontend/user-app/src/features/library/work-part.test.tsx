@@ -9,6 +9,7 @@ import {
   releaseHeldLibraryRequests,
   sentLibraryRequests,
 } from "@/api";
+import { isolatedName } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import { changedSinceText } from "./item-form-cases";
 import {
@@ -209,7 +210,7 @@ test("moves a job with its roles", async () => {
   await expect.poll(sentLibraryRequests).toHaveLength(1);
 
   releaseHeldLibraryRequests();
-  await expect.poll(announced).toBe("Example Works: now 2 of 2.");
+  await expect.poll(announced).toBe(`${isolatedName("Example Works")}: now 2 of 2.`);
   await expect.element(moveDown).toHaveFocus();
   expect(sentLibraryRequests()).toEqual([{ operation: "orderJobs", body: { ids: [labs.id, works.id] } }]);
 });
@@ -255,7 +256,9 @@ test("deletes the last job with what it holds, and shows the empty text again", 
 test("closes the question of a job that another read removed, with focus on the heading Work experience", async () => {
   const { queryClient, jobsNow, announced } = await renderLibraryScreen({ library: withJobs(works, labs) });
   await button("Delete Example Works").click();
-  await expect.element(page.getByRole("group", { name: /^Delete “Example Works”/u })).toHaveFocus();
+  await expect
+    .element(page.getByRole("group", { name: `Delete “${isolatedName("Example Works")}”`, exact: false }))
+    .toHaveFocus();
   await applyLibraryMock({ library: withJobs(labs) });
 
   await queryClient.refetchQueries();

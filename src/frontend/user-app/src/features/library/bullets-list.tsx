@@ -2,8 +2,8 @@ import { useDeleteBullet, useOrderBullets } from "@/api";
 import type { BulletResponseDto } from "@/api";
 import { FormattedText } from "@/shared/formatted-text";
 import { useTranslation } from "@/shared/i18n";
+import { toTextRuns } from "@/shared/library-view";
 import styles from "./bullets-list.module.css";
-import { toTextRuns } from "./library-runs";
 import type { ListKind } from "./list-kind";
 
 /**

@@ -3,10 +3,11 @@ import type { RefObject } from "react";
 import type { TextRunRequestDto, TextRunResponseDto } from "@/api";
 import { FormattedTextField, haveSameText, toCanonicalRuns } from "@/shared/formatted-text";
 import type { FormattedTextHandle, TextRun } from "@/shared/formatted-text";
+import { toTextRuns } from "@/shared/library-view";
 import type { FieldGroupProps } from "./item-values";
 import styles from "./library-fields.module.css";
 import { libraryLimits } from "./library-limits";
-import { toRunRequests, toTextRuns } from "./library-runs";
+import { toRunRequests } from "./library-runs";
 
 /**
  * The fields of a formatted text. Both stand for the one field of the form: `runs.link` names an address in the text.

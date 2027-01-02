@@ -22,10 +22,10 @@ using StoredAccount = ResumeConstructor.Core.DAL.Accounts.Account;
 namespace ResumeConstructor.Core.IntegrationTests.Protection;
 
 /// <summary>
-/// Proofs that a signed-in user gets nothing from another user, on a host where both have a full library. They walk
-/// over the <see cref="MappedRoutes"/> of the host: a route without a session has to be on the list of public routes
-/// of this class, and a route with one has to have a row in <see cref="RouteSamples"/>, so a later route cannot be
-/// forgotten. Each id of each row is then taken from the other user.
+/// Proofs that a signed-in user gets nothing from another user, on a host where both have a full library and a filled
+/// resume. They walk over the <see cref="MappedRoutes"/> of the host: a route without a session has to be on the list
+/// of public routes of this class, and a route with one has to have a row in <see cref="RouteSamples"/>, so a later
+/// route cannot be forgotten. Each id of each row is then taken from the other user.
 /// </summary>
 public sealed class WrongUserTests
 {
@@ -103,23 +103,20 @@ public sealed class WrongUserTests
     }
 
     /// <summary>
-    /// Every route of the library asks for a session. The list of public routes cannot make an exception for one.
+    /// Every route of user data, such as the library and the resumes, asks for a session. The list of public routes
+    /// cannot make an exception for one.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task EveryLibraryRoute_OfTheHost_NeedsASession()
+    public async Task EveryRouteOfUserData_OfTheHost_NeedsASession()
     {
         await using var factory = new ResumeApiFactory();
 
-        MappedRoutes.MappedRoute[] routes =
-        [
-            .. MappedRoutes.ReadAll(factory: factory)
-                    .Where(predicate: route => route.IsUnder(address: ApiRoutes.Library)),
-        ];
+        IReadOnlyList<MappedRoutes.MappedRoute> routes = MappedRoutes.ReadAll(factory: factory);
 
-        routes.ShouldNotBeEmpty();
-        routes.Where(predicate: route => !route.NeedsSession).Select(selector: route => route.ToString())
-                .ShouldBeEmpty();
+        routes.Where(predicate: route => route.IsUnder(address: ApiRoutes.Library)).ShouldNotBeEmpty();
+        routes.Where(predicate: route => route.IsUnder(address: ApiRoutes.Resumes)).ShouldNotBeEmpty();
+        PublicRoutesOfUserData(routes: routes).ShouldBeEmpty();
     }
 
     /// <summary>
@@ -157,19 +154,22 @@ public sealed class WrongUserTests
     /// Every row names exactly the ids that its call carries, in the address and in the body, or the reason why there
     /// is none. An id that a call carries and its row does not name would never be taken from the other user, and
     /// neither would one that the contract takes in the body and the call leaves out. So every id of the request schema
-    /// in the published document, also an optional one, has to be in the body of the row, as one of the named ids.
+    /// in the published document, also an optional one, has to be in the body of the row, as one of the named ids. In a
+    /// list whose elements may leave the id out, one element has to carry it.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task EveryRowOfTheTable_ItsCall_CarriesExactlyTheNamedIds()
     {
-        IReadOnlyDictionary<string, Guid> ids = RouteSamples.IdsOf(filled: new LibraryFiller.Filled(
-                libraryId: Guid.NewGuid(),
-                ids:
-                [
-                    .. Enumerable.Range(start: 0, count: LibraryFiller.ItemsOfAFullLibrary)
-                            .Select(selector: _ => Guid.NewGuid()),
-                ]));
+        IReadOnlyDictionary<string, Guid> ids = RouteSamples.IdsOf(resume: new ResumeFiller.Filled(
+                resumeId: Guid.NewGuid(),
+                library: new LibraryFiller.Filled(
+                        libraryId: Guid.NewGuid(),
+                        ids:
+                        [
+                            .. Enumerable.Range(start: 0, count: LibraryFiller.ItemsOfAFullLibrary)
+                                    .Select(selector: _ => Guid.NewGuid()),
+                        ])));
         await using var factory = new ResumeApiFactory();
         JsonObject document = await ContractIds.ReadDocumentAsync(factory: factory);
 
@@ -190,12 +190,11 @@ public sealed class WrongUserTests
             string.IsNullOrWhiteSpace(value: sample.ReasonWithoutIds).ShouldBe(
                     expected: sample.Ids.Count > 0,
                     customMessage: sample.ToString());
-            ContractIds.Find(
+            ContractIds.FindUnnamed(
                     document: document,
                     operation: sample.FindIn(document: document),
-                    body: body.Length == 0 ? null : JsonNode.Parse(json: body))
-                    .Where(predicate: id => !ids.Values.Any(predicate: named => Holds(text: id.Text, id: named)))
-                    .Select(selector: id => id.Place)
+                    body: body.Length == 0 ? null : JsonNode.Parse(json: body),
+                    named: ids.Values)
                     .ShouldBeEmpty(customMessage: $"The body of {sample} lacks an id that the contract takes.");
         }
     }
@@ -241,8 +240,65 @@ public sealed class WrongUserTests
     }
 
     /// <summary>
+    /// An id that the elements of a list may leave out is there when one element of the same list carries it. A list
+    /// without one, an id that every element must carry and an id that is none of the named ones are still found, here
+    /// on a document of the test.
+    /// </summary>
+    /// <param name="schema">The name of the schema of the body, which says what its list holds.</param>
+    /// <param name="body">The body, in which <c>{known}</c> stands for the one named id.</param>
+    /// <param name="expected">The places that are found.</param>
+    [Theory]
+    [InlineData("Optional", """{"list":[{"itemId":"{known}"},{}]}""", new string[0])]
+    [InlineData("Optional", """{"list":[{},{}]}""", new[] { ItemPlace, ItemPlace })]
+    [InlineData("Optional", """{"list":[]}""", new[] { ItemPlace })]
+    [InlineData("Optional", "{}", new[] { ItemPlace })]
+    [InlineData("Optional", """{"list":[{"itemId":"nobody"},{}]}""", new[] { ItemPlace })]
+    [InlineData("Required", """{"list":[{"itemId":"{known}"},{}]}""", new[] { ItemPlace })]
+    [InlineData("Nested", """{"list":[{"list":[{"itemId":"{known}"},{}]},{"list":[{}]}]}""", new[] { InnerPlace })]
+    [InlineData("Alone", "{}", new[] { "body.itemId" })]
+    public void ContractIds_IdInAList_IsThereWhenTheListCarriesIt(string schema, string body, string[] expected)
+    {
+        var known = Guid.NewGuid();
+        JsonObject document = JsonNode.Parse(json: """
+                {
+                  "components": {"schemas": {
+                    "Alone": {"properties": {"itemId": {"format": "uuid"}}},
+                    "AlwaysThere": {"required": ["itemId"], "properties": {"itemId": {"format": "uuid"}}},
+                    "Optional": {"required": ["list"], "properties": {
+                      "list": {"type": "array", "items": {"$ref": "#/components/schemas/Alone"}}
+                    }},
+                    "Required": {"required": ["list"], "properties": {
+                      "list": {"type": "array", "items": {"$ref": "#/components/schemas/AlwaysThere"}}
+                    }},
+                    "Nested": {"required": ["list"], "properties": {
+                      "list": {"type": "array", "items": {"$ref": "#/components/schemas/Optional"}}
+                    }}
+                  }},
+                  "operation": {"requestBody": {"content": {"application/json": {
+                    "schema": {"$ref": "#/components/schemas/{schema}"}
+                  }}}}
+                }
+                """.Replace(
+                        oldValue: "{schema}",
+                        newValue: schema,
+                        comparisonType: StringComparison.Ordinal)).ShouldNotBeNull().AsObject();
+
+        IReadOnlyList<string> found = ContractIds.FindUnnamed(
+                document: document,
+                operation: document["operation"].ShouldNotBeNull().AsObject(),
+                body: JsonNode.Parse(json: body.Replace(
+                        oldValue: "{known}",
+                        newValue: known.ToString(),
+                        comparisonType: StringComparison.Ordinal)),
+                named: [known]);
+
+        found.ShouldBe(expected: expected);
+    }
+
+    /// <summary>
     /// The checks that find a forgotten route are proved on a host of the test, which maps one more route with a
-    /// session and one more without: each check names its route.
+    /// session, one more without, and one without under the address of each kind of user data: each check names its
+    /// route. An address that nobody named counts as user data.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -260,14 +316,18 @@ public sealed class WrongUserTests
         UnlistedPublicRoutes(routes: routes).ShouldContain(
                 expected: $"GET {ForgottenPublicRoute}",
                 comparer: StringComparer.Ordinal);
+        PublicRoutesOfUserData(routes: routes).ShouldBe(
+                expected: [$"GET {ForgottenPublicRoute}", $"GET {PublicLibraryRoute}", $"GET {PublicResumeRoute}"],
+                ignoreOrder: true);
     }
 
     /// <summary>
     /// A call that carries the named ids of another user, and everything else of the caller, answers 404 with the code
     /// <c>NotFound</c>. A caller can see no difference to the answer for ids that nobody has, in the status, the
-    /// headers or the body, apart from the trace id of the request. No row of either user changes, their revisions and
-    /// changes included. Both libraries hold the same versions, so no version can be what the call is refused for. An
-    /// item of the caller that was deleted is answered in the same way.
+    /// headers or the body, apart from the trace id of the request. No cache may keep the answer. No row of either user
+    /// changes, their revisions and changes included. Both libraries and both resumes hold the same versions, so no
+    /// version can be what the call is refused for. An item or a resume of the caller that was deleted is answered in
+    /// the same way.
     /// </summary>
     /// <param name="route">The name of the route.</param>
     /// <param name="names">The names of the ids that are taken from the other user.</param>
@@ -298,9 +358,11 @@ public sealed class WrongUserTests
                 ids: Replace(ids: own, names: names, valueOf: _ => Guid.NewGuid()));
 
         ofAnotherUser.ShouldRefuse(statusCode: HttpStatusCode.NotFound, code: "NotFound");
+        ofAnotherUser.IsNoStore.ShouldBeTrue();
         ofAnotherUser.WithoutTheTraceId().ShouldBe(expected: ofNobody.WithoutTheTraceId());
         StoredLibraryRows.CountOf(rows: before, table: "library_item").ShouldBe(
                 expected: 2 * LibraryFiller.ItemsOfAFullLibrary);
+        StoredLibraryRows.CountOf(rows: before, table: "resume").ShouldBe(expected: 2);
         (await ReadRowsOfBothAsync(factory: factory, first: foreign, second: own)).ShouldBe(expected: before);
         await ShouldAnswerDeletedItemsAsync(
                 factory: factory,
@@ -384,7 +446,11 @@ public sealed class WrongUserTests
     private const string ApiAddress = "/api";
     private const string ForgottenRoute = "/api/test/forgotten/{itemId:guid}";
     private const string ForgottenPublicRoute = "/api/test/forgotten-public";
+    private const string PublicLibraryRoute = ApiRoutes.Library + "/forgotten-public";
+    private const string PublicResumeRoute = ApiRoutes.Resumes + "/forgotten-public";
     private const char NameSeparator = '+';
+    private const string ItemPlace = "body.list[].itemId";
+    private const string InnerPlace = "body.list[].list[].itemId";
 
     /// <summary>The lists of a library without an item, as members of its JSON.</summary>
     private const string NoItems =
@@ -398,8 +464,8 @@ public sealed class WrongUserTests
                     + "the list of public routes in WrongUserTests.";
 
     private const string HowToDeleteAnItem =
-            "Each name here is an item that a row of RouteSamples names. Add the address under which a user deletes it "
-                    + "to the list of deletions in WrongUserTests.";
+            "Each name here is an item or a resume that a row of RouteSamples names. Add the address under which a "
+                    + "user deletes it to the list of deletions in WrongUserTests.";
 
     /// <summary>The routes under <c>/api/</c> that ask for no session, each with the reason.</summary>
     private static readonly Dictionary<string, string> _publicRoutes = new(comparer: StringComparer.Ordinal)
@@ -433,8 +499,8 @@ public sealed class WrongUserTests
     };
 
     /// <summary>
-    /// The address under which a user deletes each item that a row can name. A parent stands before the items under it,
-    /// so no deletion is refused for the last role of a job.
+    /// The address under which a user deletes each item and the resume that a row can name. A parent stands before the
+    /// items under it, so no deletion is refused for the last role of a job.
     /// </summary>
     private static readonly (string Name, string List)[] _deletions =
     [
@@ -464,6 +530,7 @@ public sealed class WrongUserTests
         (RouteSamples.SecondCustomSectionId, ApiRoutes.LibraryCustomSections),
         (RouteSamples.CustomItemId, LibraryCalls.CustomItems),
         (RouteSamples.SecondCustomItemId, LibraryCalls.CustomItems),
+        (RouteSamples.ResumeId, ApiRoutes.Resumes),
     ];
 
     /// <summary>
@@ -507,8 +574,8 @@ public sealed class WrongUserTests
     }
 
     /// <summary>
-    /// Deletes items through their routes. An item can be gone already, with the one it stands under. At the end the
-    /// library of the user shows none of them.
+    /// Deletes items and resumes through their routes. An item can be gone already, with the one it stands under. At
+    /// the end neither the library of the user nor the list of its resumes shows any of them.
     /// </summary>
     private static async Task DeleteAsync(
             HttpClient client,
@@ -535,6 +602,9 @@ public sealed class WrongUserTests
         LibraryAnswer library = await LibraryCalls.GetLibraryAsync(client: client);
         library.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
         items.Where(predicate: name => Holds(text: library.Text, id: own[name])).ShouldBeEmpty();
+        LibraryAnswer resumes = await ResumeCalls.ListAsync(client: client);
+        resumes.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
+        items.Where(predicate: name => Holds(text: resumes.Text, id: own[name])).ShouldBeEmpty();
     }
 
     private static IEnumerable<string> NamesToTakeFromAnother(RouteSample sample)
@@ -554,11 +624,22 @@ public sealed class WrongUserTests
         ];
     }
 
+    private static string[] PublicRoutesOfUserData(IReadOnlyList<MappedRoutes.MappedRoute> routes)
+    {
+        return
+        [
+            .. routes.Where(predicate: route => !route.NeedsSession && RouteSamples.IsOfUserData(route: route))
+                    .Select(selector: route => route.ToString()),
+        ];
+    }
+
     private static void MapForgottenRoutes(IEndpointRouteBuilder endpoints)
     {
         endpoints.MapDelete(pattern: ForgottenRoute, handler: (Guid itemId) => TypedResults.Ok(value: itemId))
                 .RequireAuthorization();
         endpoints.MapGet(pattern: ForgottenPublicRoute, handler: () => TypedResults.NoContent());
+        endpoints.MapGet(pattern: PublicLibraryRoute, handler: () => TypedResults.NoContent());
+        endpoints.MapGet(pattern: PublicResumeRoute, handler: () => TypedResults.NoContent());
     }
 
     private static async Task<HttpStatusCode> CallWithoutASessionAsync(
@@ -577,7 +658,7 @@ public sealed class WrongUserTests
             HttpClient client,
             string email)
     {
-        return RouteSamples.IdsOf(filled: await LibraryFiller.SignInWithALibraryAsync(
+        return RouteSamples.IdsOf(resume: await ResumeFiller.SignInWithAResumeAsync(
                 factory: factory,
                 client: client,
                 email: email));

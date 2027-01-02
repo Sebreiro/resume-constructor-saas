@@ -3,6 +3,7 @@ import type { RefObject } from "react";
 import { ApiHttpError, useAddJob, useEditJob, useEditRole } from "@/api";
 import type { JobResponseDto, LibraryChange, RoleResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import { JobDetails } from "@/shared/library-view";
 import { useFieldErrorText } from "./field-texts";
 import { ItemForm } from "./item-form";
 import type { ItemKind } from "./item-kind";
@@ -36,19 +37,6 @@ interface StoredJobProps {
   /** The stored job. */
   readonly job: JobResponseDto;
 }
-
-/**
- * What stands under the company of a job: its description in one line, when it has one.
- *
- * @param props - The job.
- * @returns The line, or nothing.
- */
-export const JobDetails = ({ job: { description } }: StoredJobProps) =>
-  description ? (
-    <p className={styles["line"]} dir="auto">
-      {description}
-    </p>
-  ) : null;
 
 /**
  * A stored job as its text without its roles, for the choice after a conflict.

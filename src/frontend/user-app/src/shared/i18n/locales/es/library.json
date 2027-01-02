@@ -257,7 +257,8 @@
     "confirmProject": "Eliminar el proyecto",
     "confirmCertification": "Eliminar la certificación",
     "confirmOwnSection": "Eliminar la sección",
-    "confirmOwnItem": "Eliminar el elemento"
+    "confirmOwnItem": "Eliminar el elemento",
+    "leavesResumes": "También desaparece de los currículums que incluyen este elemento."
   },
   "conflict": {
     "changed": "Esto se cambió en otra pestaña o en otro dispositivo después de que lo abrieras. Tu texto aún no está guardado. Elige cuál conservar.",

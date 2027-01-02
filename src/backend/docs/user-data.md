@@ -128,11 +128,12 @@ away, because it still holds the record of the lost change.
 The owner is always an argument. No service answers who the current user is.
 
 - **An endpoint** reads the account id from the session and gives it to the use case.
-- **A route that changes user data** stands in the group with the limit of changes, `LibraryChangeLimit`, which counts
-  by the account of the session. It bounds how many changes an account makes in a time, and so it slows the growth of
-  the database. It does not bound how much is stored: each change leaves a record that is kept, and an order records
-  every item that moved. The history of an account gets its bound with the history screen in Phase 16. In
-  `LibraryEndpoints` the group is made in one place, and a new route of the library is added there.
+- **A route that changes user data** stands in a group with the limit of content changes, `ContentChangeLimit`, which
+  counts the changes of everything the user wrote or chose by the account of the session. It bounds how many changes an
+  account makes in a time, and so it slows the growth of the database. It does not bound how much is stored: each
+  change leaves a record that is kept, and an order records every item that moved. The history of an account gets its
+  bound with the history screen in Phase 16. In `LibraryEndpoints` the group is made in one place, and a new route of
+  the library is added there.
 - **An answer with user data** carries `Cache-Control: no-store`. The group of the library routes sets it.
 - **A use case** takes the account id as an argument and gives it to the port.
 - **A port** of `DAL.Abstractions` that touches user data takes the account id as an argument. That the three carry it
@@ -152,7 +153,8 @@ Every route that needs a session gets one row in `RouteSamples` of the integrati
   address has the name of its id, such as `{contactId:guid}`. A route without an id says why in `ReasonWithoutIds`;
 - **its body and its query,** so that the call succeeds for the owner of the library that `LibraryFiller` makes, and
   changes something;
-- **its action,** when it changes the library.
+- **its action,** when it changes what a user wrote or chose. Every address of the API counts as user data until it is
+  on the list of the others in `RouteSamples`, with its reason.
 
 The row proves the isolation, the record and the limit of the route: another user gets the common 404 for each id, and
 so does the owner for an item that was deleted; the owner gets one change set with the action, and an account over its
@@ -163,7 +165,7 @@ A new kind of item gets its names in `RouteSamples` first, and the address under
 deletions in `WrongUserTests`. Its list gets one entry in `LibraryLists`, for which `LibraryOrderTests` prove the
 order and `CreationMomentTests` the moment an item was made. The entry gives the body of a new item (`NewItemOf`) and,
 in `EditOfTheNewItem`, an edit of that item, which has version 1, to other values. A route that asks for no session
-joins the list of public routes in `WrongUserTests` with its reason; a route of the library never does.
+joins the list of public routes in `WrongUserTests` with its reason; a route of user data never does.
 
 ### Loading and saving
 

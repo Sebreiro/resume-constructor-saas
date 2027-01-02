@@ -1,8 +1,8 @@
 import { useRef } from "react";
-import type { ReactNode, RefObject } from "react";
-import type { TextRunRequestDto, TextRunResponseDto } from "@/api";
-import { FormattedText } from "@/shared/formatted-text";
+import type { RefObject } from "react";
+import type { TextRunRequestDto } from "@/api";
 import type { FieldErrorsOf } from "@/shared/forms";
+import type { StoredDatedText } from "@/shared/library-view";
 import {
   DateRange,
   dateRangeFields,
@@ -11,12 +11,9 @@ import {
   toDateRangeRequest,
   unsentDatesOf,
 } from "./date-fields";
-import type { DateRangeField, DateRangeProps, DateRangeValues, StoredDates } from "./date-fields";
-import { useDateTexts } from "./date-texts";
+import type { DateRangeField, DateRangeProps, DateRangeValues } from "./date-fields";
 import { checkDateRange, checkOptionalText } from "./field-rules";
 import type { FieldGroupProps } from "./item-values";
-import styles from "./library-fields.module.css";
-import { toTextRuns } from "./library-runs";
 import { isSameText, textFields, TextPart, textValuesOf, toTextRequest, useTextPart } from "./text-part";
 import type { TextInputs, TextPartProps, TextValues } from "./text-part";
 
@@ -34,14 +31,6 @@ export type DatedTextField = (typeof datedTextFields)[number];
  * What the fields of the dates and the text hold, as the user typed it.
  */
 export interface DatedTextValues extends DateRangeValues, TextValues {}
-
-/**
- * The dates and the text of a stored item. Each may be missing: then it is left out or null.
- */
-export interface StoredDatedText extends StoredDates {
-  /** The runs of the text. */
-  readonly runs?: readonly TextRunResponseDto[] | null | undefined;
-}
 
 /**
  * The members of a request that carry the dates and the text, each only when it is given.
@@ -158,38 +147,3 @@ export const DatedTextFields = ({ boxLabel, textLabel, handleRef, onEnter, ...gr
     <TextPart {...group} label={textLabel} handleRef={handleRef} onEnter={onEnter} isOptional />
   </>
 );
-
-/**
- * The props of {@link DatedTextLines}.
- */
-export interface DatedTextLinesProps {
-  /** The stored item. */
-  readonly item: StoredDatedText;
-
-  /** The lines of the item between its dates and its text; none when absent. */
-  readonly children?: ReactNode;
-}
-
-/**
- * The dates and the text of a stored item as they are read, each only when it is given: the line of the dates, the
- * lines the kind puts between them, and the text.
- *
- * @param props - The item and its other lines.
- * @returns The lines.
- */
-export const DatedTextLines = ({ item: { start, end, runs }, children }: DatedTextLinesProps) => {
-  const { rangeText } = useDateTexts();
-  const range = rangeText(start, end);
-
-  return (
-    <>
-      {range === undefined ? null : <p className={styles["storedLine"]}>{range}</p>}
-      {children}
-      {runs == null || runs.length === 0 ? null : (
-        <div className={styles["storedText"]}>
-          <FormattedText runs={toTextRuns(runs)} />
-        </div>
-      )}
-    </>
-  );
-};

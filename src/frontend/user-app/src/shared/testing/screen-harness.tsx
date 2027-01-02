@@ -31,6 +31,8 @@ const appPaths = [
   "/verify-email",
   "/account",
   "/library",
+  "/resumes",
+  "/resumes/$resumeId",
 ] as const;
 
 /**

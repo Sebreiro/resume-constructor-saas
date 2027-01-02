@@ -1,8 +1,8 @@
 import type { TextRunResponseDto } from "@/api";
 import { FormattedText } from "@/shared/formatted-text";
+import { toTextRuns } from "@/shared/library-view";
 import cardStyles from "./item-card.module.css";
 import styles from "./library-fields.module.css";
-import { toTextRuns } from "./library-runs";
 
 /**
  * The props of {@link SummaryText}.

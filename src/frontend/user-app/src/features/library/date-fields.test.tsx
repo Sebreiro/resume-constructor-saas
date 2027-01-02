@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { useErrorLines } from "@/shared/forms";
 import { I18nProvider, setLanguage } from "@/shared/i18n";
+import type { StoredDates } from "@/shared/library-view";
 import {
   DateField,
   DateGroup,
@@ -16,7 +17,7 @@ import {
   isSameDateRange,
   toDateRangeRequest,
 } from "./date-fields";
-import type { DateRangeValues, StoredDates } from "./date-fields";
+import type { DateRangeValues } from "./date-fields";
 import { checkDateRange } from "./field-rules";
 import { dateRangeTexts, dateTexts, useFieldErrorText } from "./field-texts";
 

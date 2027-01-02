@@ -346,6 +346,7 @@ test("while the request runs the fields stay editable", async () => {
   const other = { email: "grace@example.test", password: "another long password" } as const;
 
   await expectRunningRequest({ block, button });
+  await expect.poll(sentAccountRequests).toHaveLength(1);
   await email.fill(other.email);
   await password.fill(other.password);
   await consent.click();

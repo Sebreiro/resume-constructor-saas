@@ -12,7 +12,19 @@ import type { ContactResponseDto, LibraryCallAnswer, LibraryResponseDto } from "
 import { mockedRequestKindCases, pressByKey, waitForArrival } from "@/shared/testing";
 import { isInSight, makeTallPage, putAtLowerEdge } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
-import { button, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
+import {
+  button,
+  languageRows,
+  phoneWidth,
+  renderWithLibrary,
+  resizePage,
+  rightmostIn,
+  showLanguage,
+  testContact,
+  testEmail,
+  testPhone,
+} from "./library-test-page";
+import { wholeQuestion } from "./section-cases";
 
 const email: ContactResponseDto = { ...testEmail, version: 4 };
 
@@ -21,7 +33,7 @@ const withContacts = (...contacts: readonly ContactResponseDto[]): LibraryRespon
   contacts: [...contacts],
 });
 
-const questionText = "Delete this contact? You cannot undo this.";
+const questionText = wholeQuestion("Delete this contact? You cannot undo this.");
 
 const changedText = "This was changed in another tab or on another device. Read it again above before you delete it.";
 
@@ -79,6 +91,34 @@ test("opens under the item, takes focus and is a group named by the question", a
   await userEvent.tab();
   await expect.element(keep).toHaveFocus();
 });
+
+const contactQuestions = {
+  en: { open: /^Delete Phone/u, text: questionText },
+  es: {
+    open: /^Eliminar Teléfono/u,
+    text: wholeQuestion("¿Eliminar este contacto? No podrás deshacerlo.", "es"),
+  },
+} as const;
+
+test.for(languageRows)(
+  "says in one paragraph that the contact also leaves the resumes, and nothing runs out of 320 pixels: $language",
+  async (row) => {
+    await resizePage(phoneWidth);
+    await renderWithLibrary(<LibraryScreen />, { library: withContacts(testContact(1, "W".repeat(200))) });
+    await expect.element(page.getByRole("button", { name: contactQuestions.en.open })).toBeVisible();
+    await showLanguage(row);
+    const { open, text } = contactQuestions[row.language];
+
+    await page.getByRole("button", { name: open }).click();
+
+    const asked = page.getByRole("group", { name: text, exact: true });
+    await expect.element(asked).toHaveFocus();
+    expect(asked.element().querySelector("p")?.textContent).toBe(text);
+    const card = asked.element().closest("ul")?.getBoundingClientRect();
+    expect(rightmostIn(asked.element())).toBeLessThanOrEqual((card?.right ?? 0) - 16);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
+  },
+);
 
 test("does nothing on a second Enter or a double press", async () => {
   await openQuestion();

@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { mockFilledLibrary, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
 import type { EducationResponseDto, LibraryMock, LibraryResponseDto } from "@/api";
+import { isolatedName } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import { changedSinceText } from "./item-form-cases";
 import {
@@ -107,8 +108,9 @@ kindCases({
     order: "orderEducation",
     remove: "deleteEducation",
     addName: "Add an education entry",
-    movedText: (position, total) => `Diploma in Clocks: now ${String(position)} of ${String(total)}.`,
-    questionOf: (name) => `Delete “${name}”? You cannot undo this.`,
+    movedText: (position, total) =>
+      `${isolatedName("Diploma in Clocks")}: now ${String(position)} of ${String(total)}.`,
+    questionOf: (name) => `Delete “${isolatedName(name)}”? You cannot undo this.`,
     confirmText: "Delete the education entry",
     heading: educationHeading,
   },

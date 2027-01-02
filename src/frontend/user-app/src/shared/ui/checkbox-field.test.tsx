@@ -68,6 +68,25 @@ test("a checkbox error marks the box invalid and describes it", async () => {
   await expect.element(screen.getByText(errorText)).not.toHaveAttribute("role");
 });
 
+test("a description from outside stays, and the error line is read before it", async () => {
+  const withError = (error: string | undefined) => (
+    <>
+      <CheckboxField error={error} aria-describedby="hint">
+        {consentLabel}
+      </CheckboxField>
+      <p id="hint">New</p>
+    </>
+  );
+  const screen = await render(withError(undefined));
+  const box = screen.getByRole("checkbox", { name: accessibleName });
+  await expect.element(box).toHaveAccessibleDescription("New");
+
+  await screen.rerender(withError(errorText));
+
+  await expect.element(box).toHaveAccessibleDescription(`${errorText} New`);
+  await expect.element(box).toHaveAttribute("aria-describedby", `${screen.getByText(errorText).element().id} hint`);
+});
+
 test("with an errorAlertKey the error line is an alert, and a new key makes a new alert element", async () => {
   const withKey = (errorAlertKey: number) => (
     <CheckboxField error={errorText} errorAlertKey={errorAlertKey}>

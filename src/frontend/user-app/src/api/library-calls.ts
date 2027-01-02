@@ -1,4 +1,4 @@
-import { notifyManager } from "@tanstack/react-query";
+import { CancelledError, notifyManager } from "@tanstack/react-query";
 import type { QueryClient, QueryState } from "@tanstack/react-query";
 import {
   getAddBulletMutationOptions,
@@ -23,7 +23,7 @@ import {
 import { libraryCall, sentCall, sessionAnsweredAfter } from "./library-call";
 import { libraryQueryOptions } from "./library-query";
 import type { LibraryResponseDto } from "./library-query";
-import { userDataKey } from "./user-data";
+import { userDataKey, watchUserData } from "./user-data";
 
 export type { BulletResponseDto } from "./generated/model/bullet-response-dto.zod";
 export type { ContactResponseDto } from "./generated/model/contact-response-dto.zod";
@@ -208,34 +208,46 @@ const endedReads = (state?: QueryState): number => (state?.dataUpdateCount ?? 0)
  * meanwhile, this one is read once more. A read that failed counts too: the page reads after each change that was
  * stored, so this library may be older than that change.
  *
+ * Nothing is asked and nothing is stored once the data of the user was dropped: the library belongs to somebody who is
+ * gone.
+ *
+ * @typeParam Beside - What the caller reads at the same time.
  * @param queryClient - The query client of the app.
  * @param onRead - Runs when the library was read and the page does not show it yet, so the caller can make its own
- * change of the page part of the same step.
+ * change of the page part of the same step. It gets what was read beside the library.
+ * @param beside - A read that runs at the same time and whose answer belongs to the library. The page takes neither
+ * before both are there, and a failure of it is a failure of the whole.
  * @returns The library as the server holds it now, once the page has taken it. A failed read rejects with one of the
  * api module's errors, after a lost session once the session is known again.
  */
-export const readStoredLibrary = async (
+export const readStoredLibrary = async <Beside>(
   queryClient: QueryClient,
-  onRead: () => void = () => undefined,
+  onRead: (beside: Beside | undefined) => void = () => undefined,
+  beside?: Promise<Beside>,
 ): Promise<LibraryResponseDto> => {
+  const isDropped = watchUserData(queryClient);
   const options = libraryQueryOptions();
   const shown = queryClient.getQueryCache().find({ queryKey: options.queryKey, exact: true, type: "active" });
 
   if (shown?.state.fetchStatus === "fetching") {
     await queryClient.query(options).catch(() => undefined);
   }
+  if (isDropped()) {
+    throw new CancelledError();
+  }
   const readsBefore = endedReads(shown?.state);
-  const library = await readLibraryAside(queryClient).catch(async (error: unknown) => {
+  const reading = readLibraryAside(queryClient).catch(async (error: unknown) => {
     await sessionAnsweredAfter(queryClient, error);
     throw error;
   });
-  if (shown?.isActive() !== true) {
+  const [library, readBeside] = await Promise.all([reading, beside]);
+  if (isDropped() || shown?.isActive() !== true) {
     return library;
   }
   if (shown.state.fetchStatus === "fetching" || endedReads(shown.state) !== readsBefore) {
-    return readStoredLibrary(queryClient, onRead);
+    return readStoredLibrary(queryClient, onRead, beside);
   }
-  onRead();
+  onRead(readBeside);
   queryClient.setQueryData(options.queryKey, library);
   await new Promise<void>((resolve) => {
     notifyManager.schedule(resolve);

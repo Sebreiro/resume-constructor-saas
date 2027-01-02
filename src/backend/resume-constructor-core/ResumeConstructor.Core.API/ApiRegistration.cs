@@ -20,6 +20,7 @@ using ResumeConstructor.Core.API.Library;
 using ResumeConstructor.Core.API.OpenApi;
 using ResumeConstructor.Core.API.Problems;
 using ResumeConstructor.Core.API.Protection;
+using ResumeConstructor.Core.API.Resumes;
 using ResumeConstructor.Core.API.ServiceStatus;
 using ResumeConstructor.Core.API.Session;
 using SessionOptions = ResumeConstructor.Core.API.Session.SessionOptions;
@@ -45,9 +46,9 @@ public static class ApiRegistration
     /// link and counts on its own. A route takes one by its name, and a request over a limit answers 429 with a
     /// <c>Retry-After</c> header,
     /// which its policy writes through <see cref="RateLimitRejection"/>. The eighth entry of the section,
-    /// <c>LibraryChange</c>, is a limit per account and no policy: the routes that change something in the library
-    /// take it as the endpoint filter <see cref="LibraryChangeLimit"/>, whose count,
-    /// <see cref="LibraryChangeCount"/>, is one instance for the host, so all those routes share it. The numbers
+    /// <c>ContentChange</c>, is a limit per account and no policy: the routes that change what the user wrote or chose
+    /// take it as the endpoint filter <see cref="ContentChangeLimit"/>, whose count,
+    /// <see cref="ContentChangeCount"/>, is one instance for the host, so all those routes share it. The numbers
     /// are checked when the host starts: a host with a number that is not positive, or with a sign-in window that
     /// does not outlast the lockout of an account, does not start.
     /// The session is plain cookie authentication with one scheme, <see cref="SessionAuthentication.Scheme"/>,
@@ -109,8 +110,9 @@ public static class ApiRegistration
     /// tags of each check: 200 for Healthy and Degraded and 503 for Unhealthy. The options here set no status
     /// code of their own. The service status endpoint at
     /// <see cref="ApiRoutes.ServiceStatus"/> answers 200 with the readiness of the service. The account routes
-    /// under <c>/api/account/</c> are mapped by <see cref="AccountEndpoints.MapAccount"/>, and the library
-    /// routes under <c>/api/library</c> by <see cref="LibraryEndpoints.MapLibrary"/>. The OpenAPI document
+    /// under <c>/api/account/</c> are mapped by <see cref="AccountEndpoints.MapAccount"/>, the library
+    /// routes under <c>/api/library</c> by <see cref="LibraryEndpoints.MapLibrary"/>, and the routes of the resumes
+    /// under <c>/api/resumes</c> by <see cref="ResumesEndpoints.MapResumes"/>. The OpenAPI document
     /// of the product routes is served at <c>/openapi/v1.json</c> in the Development environment only; in any
     /// other environment that address is an unknown path.
     /// </summary>
@@ -136,6 +138,7 @@ public static class ApiRegistration
                 .ProducesProblem(statusCode: StatusCodes.Status500InternalServerError);
         app.MapAccount();
         app.MapLibrary();
+        app.MapResumes();
         if (app.Environment.IsDevelopment())
         {
             app.MapOpenApi();
@@ -204,7 +207,7 @@ public static class ApiRegistration
                         configureBinder: BindPrivateSetters)
                 .ValidateOnStart();
         services.AddSingleton<IValidateOptions<RateLimitOptions>, RateLimitOptionsValidator>();
-        services.AddSingleton<LibraryChangeCount>();
+        services.AddSingleton<ContentChangeCount>();
         services.AddRateLimiter(configureOptions: ConfigureRateLimiter);
     }
 
