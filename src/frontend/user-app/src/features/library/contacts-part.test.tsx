@@ -407,10 +407,10 @@ test.for(languageRows)(
       value,
       label: "L".repeat(200),
     };
-    const { items } = await renderContacts({ library: withContacts([long]) });
+    await renderContacts({ library: withContacts([long]) });
     await expect.element(page.getByText(row.edit, { exact: true }).first()).toBeVisible();
 
-    const [item] = items();
+    const item = page.getByText(value, { exact: true }).element().closest("li");
     const card = item?.parentElement?.getBoundingClientRect();
 
     expect(rightmostIn(item)).toBeLessThanOrEqual((card?.right ?? 0) - 16);

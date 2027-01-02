@@ -15,6 +15,7 @@ import {
   heading,
   phoneWidth,
   resizePage,
+  rightmostIn,
 } from "./library-test-page";
 
 const care: CertificationResponseDto = testItem(61, {
@@ -322,13 +323,11 @@ test("long values break inside the card of the narrowest page, as lines and in t
     link: `https://example.test/${"a".repeat(979)}`,
   };
   const { container } = await renderLibraryScreen({ library: withCertifications(long) });
-  const rightOf = (selector: string) =>
-    Math.max(...[...container.querySelectorAll(selector)].map((part) => part.getBoundingClientRect().right));
 
-  expect(rightOf("#certifications li *")).toBeLessThanOrEqual(phoneWidth - 16);
+  expect(rightmostIn(container.querySelector("#certifications li"))).toBeLessThanOrEqual(phoneWidth - 16);
   await button(`Edit ${long.name}`).click();
   await expect.element(nameField).toHaveFocus();
 
-  expect(rightOf("#certifications form *")).toBeLessThanOrEqual(phoneWidth - 16);
+  expect(rightmostIn(container.querySelector("#certifications form"))).toBeLessThanOrEqual(phoneWidth - 16);
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
 });
