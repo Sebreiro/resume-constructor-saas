@@ -120,5 +120,6 @@ internal static class ResumesEndpoints
                 .ProducesProblem(statusCode: StatusCodes.Status429TooManyRequests);
         changes.MapPost(pattern: ApiRoutes.Resumes, handler: CreateAsync).WithName(endpointName: CreateOperationName);
         ResumeEndpoints.MapChanges(app: changes);
+        ResumeOrderEndpoints.Map(app: changes);
     }
 }
