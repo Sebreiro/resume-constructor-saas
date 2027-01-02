@@ -49,8 +49,27 @@ const googleFacts = [
 const libraryFacts = [
   {
     fact: "the product stores the name, the location, the contacts and the work history of a person",
-    en: "your name, your location, your contacts and your work history",
-    es: "tu nombre, tu ubicación, tus contactos y tu historial laboral",
+    en: "your name, your location, your contacts, your work history,",
+    es: "tu nombre, tu ubicación, tus contactos, tu historial laboral,",
+  },
+  { fact: "the product stores the summaries of a person", en: "your summaries,", es: "tus resúmenes," },
+  { fact: "the product stores the education of a person", en: "your education,", es: "tu formación," },
+  { fact: "the product stores the skills of a person", en: "your skills,", es: "tus habilidades," },
+  {
+    fact: "the product stores the languages a person speaks",
+    en: "the languages you speak,",
+    es: "los idiomas que hablas,",
+  },
+  { fact: "the product stores the projects of a person", en: "your projects,", es: "tus proyectos," },
+  {
+    fact: "the product stores the certifications of a person",
+    en: "your certifications and",
+    es: "tus certificaciones y",
+  },
+  {
+    fact: "the product stores the sections a person makes",
+    en: "the sections you make yourself.",
+    es: "las secciones que creas.",
   },
   {
     fact: "earlier wordings and deleted items stay stored",
@@ -72,7 +91,7 @@ const libraryFacts = [
 /**
  * The version name of the privacy policy that states the facts of {@link googleFacts} and {@link libraryFacts}.
  */
-const privacyVersion = "2027-01-draft";
+const privacyVersion = "2027-01-draft-2";
 
 /**
  * The words for encryption in both languages. The product does not encrypt what it stores, so the policy uses none.

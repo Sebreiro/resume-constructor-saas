@@ -17,7 +17,7 @@ const onChange = vi.fn<(runs: TextRun[]) => void>();
 const onEnter = vi.fn<() => void>();
 
 const label = "Text of the bullet";
-const hint = "Select words, then press Bold or Link. A bullet is one paragraph of at most 2,000 characters.";
+const hint = "Select words, then press Bold or Link. The text is one paragraph of at most 2,000 characters.";
 const errorText = "Enter the text of the bullet.";
 const focusArea = "Focus the area";
 const focusField = "Focus the field";

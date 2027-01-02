@@ -7,6 +7,9 @@
     "loading": "Cargando tu biblioteca…",
     "savedNotShown": "Tu cambio está guardado, pero no se pudo volver a cargar tu biblioteca. Vuelve a intentarlo."
   },
+  "sections": {
+    "label": "Secciones de tu biblioteca"
+  },
   "profile": {
     "heading": "Perfil",
     "empty": "Aún no hay nombre. Tu nombre y tu ubicación van al principio de cada currículum.",
@@ -50,6 +53,78 @@
     "edit": "Editar viñeta",
     "name": "Viñeta {{number}}"
   },
+  "summaries": {
+    "heading": "Resúmenes",
+    "empty": "Aún no hay resúmenes. Un resumen cuenta en pocas líneas quién eres; guarda uno para cada tipo de empleo que buscas.",
+    "add": "Añadir un resumen",
+    "new": "Nuevo resumen",
+    "edit": "Editar resumen",
+    "name": "Resumen {{number}}"
+  },
+  "education": {
+    "heading": "Formación",
+    "empty": "Aún no hay formación. Añade una carrera, un diploma o un programa de estudios.",
+    "add": "Añadir una formación",
+    "new": "Nueva formación",
+    "edit": "Editar formación"
+  },
+  "skillGroups": {
+    "heading": "Habilidades",
+    "empty": "Aún no hay habilidades. Crea un grupo, como Herramientas de diseño, y después añade sus habilidades.",
+    "add": "Añadir un grupo",
+    "new": "Nuevo grupo de habilidades",
+    "edit": "Editar grupo de habilidades"
+  },
+  "languages": {
+    "heading": "Idiomas",
+    "empty": "Aún no hay idiomas. Añade cada idioma que hablas, con tu nivel.",
+    "add": "Añadir un idioma",
+    "new": "Nuevo idioma",
+    "edit": "Editar idioma"
+  },
+  "projects": {
+    "heading": "Proyectos",
+    "empty": "Aún no hay proyectos. Añade trabajos que quieras mostrar y que no sean parte de un empleo.",
+    "add": "Añadir un proyecto",
+    "new": "Nuevo proyecto",
+    "edit": "Editar proyecto"
+  },
+  "certifications": {
+    "heading": "Certificaciones",
+    "empty": "Aún no hay certificaciones. Añade un certificado o una licencia, con sus fechas y su enlace si los tiene.",
+    "add": "Añadir una certificación",
+    "new": "Nueva certificación",
+    "edit": "Editar certificación"
+  },
+  "ownSections": {
+    "heading": "Secciones propias",
+    "empty": "Aún no hay secciones propias. Añade una para todo lo demás, como voluntariado, premios o publicaciones.",
+    "add": "Añadir una sección",
+    "new": "Nueva sección",
+    "edit": "Editar sección"
+  },
+  "skill": {
+    "empty": "Aún no hay habilidades en este grupo. Añádelas de una en una.",
+    "add": "Añadir una habilidad",
+    "new": "Nueva habilidad",
+    "edit": "Editar habilidad"
+  },
+  "ownItem": {
+    "empty": "Aún no hay nada en esta sección. Añade su primer elemento.",
+    "add": "Añadir un elemento",
+    "new": "Nuevo elemento",
+    "edit": "Editar elemento"
+  },
+  "level": {
+    "none": "Elige un nivel",
+    "a1": "Principiante (A1)",
+    "a2": "Elemental (A2)",
+    "b1": "Intermedio (B1)",
+    "b2": "Intermedio alto (B2)",
+    "c1": "Avanzado (C1)",
+    "c2": "Muy avanzado (C2)",
+    "native": "Nativo"
+  },
   "field": {
     "fullName": "Nombre completo",
     "location": "Ubicación",
@@ -66,7 +141,40 @@
     "worksHere": "Trabajo aquí actualmente",
     "endMonth": "Mes de fin",
     "endYear": "Año de fin",
-    "bulletText": "Texto de la viñeta"
+    "bulletText": "Texto de la viñeta",
+    "summaryText": "Texto del resumen",
+    "summaryLabel": "Etiqueta (opcional)",
+    "qualification": "Título o estudios",
+    "institution": "Institución",
+    "detailsOptional": "Detalles, como una nota o una tesis (opcional)",
+    "groupName": "Nombre del grupo",
+    "skill": "Habilidad",
+    "languageName": "Nombre del idioma",
+    "level": "Nivel",
+    "projectName": "Nombre del proyecto",
+    "linkOptional": "Dirección del enlace (opcional)",
+    "descriptionOptional": "Descripción (opcional)",
+    "certificationName": "Nombre de la certificación",
+    "issuerOptional": "Emitida por (opcional)",
+    "issuedOptional": "Fecha de emisión (opcional)",
+    "expiresOptional": "Fecha de caducidad (opcional)",
+    "month": "Mes",
+    "year": "Año",
+    "sectionTitle": "Título de la sección",
+    "itemTitle": "Título",
+    "subtitleOptional": "Organización o lugar (opcional)",
+    "datesOptional": "Fechas (opcional)",
+    "studiesHere": "Estudio aquí actualmente",
+    "worksOnIt": "Sigo trabajando en él",
+    "goesOn": "Sigue en curso"
+  },
+  "hint": {
+    "summaryLabel": "Solo para ti, para distinguir tus resúmenes. Ningún currículum la imprime.",
+    "qualification": "Una carrera, un diploma o un programa de estudios, como Licenciatura en Física.",
+    "groupName": "Por ejemplo, Lenguajes de programación o Herramientas de diseño.",
+    "sectionTitle": "Por ejemplo, Voluntariado, Premios o Publicaciones. Tú eliges las palabras.",
+    "level": "A1 es el primer nivel y C2 el más alto. Elige Nativo para un idioma con el que creciste.",
+    "dates": "Indica un año, con el mes si lo sabes. Basta con el fin cuando solo importa esa fecha."
   },
   "month": {
     "none": "Sin mes",
@@ -86,13 +194,15 @@
   "date": {
     "monthYear": "{{month}} de {{year}}",
     "range": "{{start}} – {{end}}",
-    "present": "actualidad"
+    "present": "actualidad",
+    "issued": "Emitida en {{date}}",
+    "validUntil": "Válida hasta {{date}}"
   },
   "format": {
     "group": "Formato del texto",
     "bold": "Negrita",
     "link": "Enlace",
-    "hint": "Selecciona palabras y pulsa Negrita o Enlace. Una viñeta es un solo párrafo de {{max}} caracteres como máximo."
+    "hint": "Selecciona palabras y pulsa Negrita o Enlace. El texto es un solo párrafo de {{max}} caracteres como máximo."
   },
   "link": {
     "hint": "Si falta https:// al principio, la aplicación lo añade.",
@@ -119,7 +229,11 @@
     "roles_one": "{{count}} puesto",
     "roles_other": "{{count}} puestos",
     "bullets_one": "{{count}} viñeta",
-    "bullets_other": "{{count}} viñetas"
+    "bullets_other": "{{count}} viñetas",
+    "skills_one": "{{count}} habilidad",
+    "skills_other": "{{count}} habilidades",
+    "items_one": "{{count}} elemento",
+    "items_other": "{{count}} elementos"
   },
   "delete": {
     "jobWithBullets": "¿Eliminar «{{name}}» con {{roles}} y {{bullets}}? No podrás deshacerlo.",
@@ -131,7 +245,19 @@
     "confirmJob": "Eliminar el empleo",
     "confirmRole": "Eliminar el puesto",
     "confirmContact": "Eliminar el contacto",
-    "confirmBullet": "Eliminar la viñeta"
+    "confirmBullet": "Eliminar la viñeta",
+    "itemWithParts": "¿Eliminar «{{name}}» con {{parts}}? No podrás deshacerlo.",
+    "item": "¿Eliminar «{{name}}»? No podrás deshacerlo.",
+    "summary": "¿Eliminar este resumen? No podrás deshacerlo.",
+    "confirmSummary": "Eliminar el resumen",
+    "confirmEducation": "Eliminar la formación",
+    "confirmSkillGroup": "Eliminar el grupo",
+    "confirmSkill": "Eliminar la habilidad",
+    "confirmLanguage": "Eliminar el idioma",
+    "confirmProject": "Eliminar el proyecto",
+    "confirmCertification": "Eliminar la certificación",
+    "confirmOwnSection": "Eliminar la sección",
+    "confirmOwnItem": "Eliminar el elemento"
   },
   "conflict": {
     "changed": "Esto se cambió en otra pestaña o en otro dispositivo después de que lo abrieras. Tu texto aún no está guardado. Elige cuál conservar.",
@@ -143,7 +269,7 @@
   },
   "gone": {
     "item": "Esto ya no está en tu biblioteca, así que tu texto no se puede guardar. Copia lo que aún necesites y después pulsa Cancelar.",
-    "parent": "El empleo o el puesto al que pertenece ya no está en tu biblioteca, así que tu texto no se puede guardar. Copia lo que aún necesites y después pulsa Cancelar."
+    "parent": "Esto pertenece a algo que ya no está en tu biblioteca, así que tu texto no se puede guardar. Copia lo que aún necesites y después pulsa Cancelar."
   },
   "problem": {
     "lastRole": "Este es el único puesto del empleo, así que no se puede eliminar. Elimina el empleo entero o añade otro puesto primero.",
@@ -160,13 +286,28 @@
     "contactLinkInvalid": "Escribe una dirección web, como https://example.com.",
     "bulletLinkInvalid": "Escribe una dirección web o un enlace de correo, como https://example.com o mailto:nombre@example.com.",
     "bulletRequired": "Escribe el texto de la viñeta.",
-    "bulletTooMixed": "Esta viñeta tiene demasiadas partes en negrita y demasiados enlaces. Usa menos.",
+    "bulletTooMixed": "Este texto tiene demasiadas partes en negrita y demasiados enlaces. Usa menos.",
     "tooLong": "Esto puede tener {{max}} caracteres como máximo.",
     "character": "Este texto contiene un carácter que no se puede guardar. Borra el texto y vuelve a escribirlo.",
     "startRequired": "Escribe el año en que empezaste.",
     "endRequired": "Escribe el año en que terminaste o marca «Trabajo aquí actualmente».",
     "yearInvalid": "Escribe un año entre {{min}} y {{max}}.",
-    "endBeforeStart": "El fin es anterior al inicio. Revisa las dos fechas."
+    "endBeforeStart": "El fin es anterior al inicio. Revisa las dos fechas.",
+    "summaryRequired": "Escribe el texto del resumen.",
+    "qualificationRequired": "Escribe el título o los estudios.",
+    "institutionRequired": "Escribe la institución.",
+    "groupNameRequired": "Escribe el nombre del grupo.",
+    "skillRequired": "Escribe la habilidad.",
+    "languageRequired": "Escribe el nombre del idioma.",
+    "levelRequired": "Elige un nivel.",
+    "projectRequired": "Escribe el nombre del proyecto.",
+    "certificationRequired": "Escribe el nombre de la certificación.",
+    "sectionTitleRequired": "Escribe el título de la sección.",
+    "itemTitleRequired": "Escribe el título.",
+    "yearMissing": "Escribe también el año o elige «Sin mes».",
+    "endForBox": "Escribe el año en que terminó o marca «{{box}}». Si no sabes el fin, quita el inicio.",
+    "startForBox": "Escribe el año en que empezó o desmarca «{{box}}».",
+    "expiresBeforeIssued": "La fecha de caducidad es anterior a la de emisión. Revisa las dos fechas."
   },
   "announce": {
     "added": "Se añadió.",
@@ -174,6 +315,7 @@
     "deleted": "Se eliminó.",
     "moved": "{{name}}: ahora en el lugar {{position}} de {{total}}.",
     "movedBullet": "Viñeta: ahora en el lugar {{position}} de {{total}}.",
-    "savedTextKept": "Se conservó el texto guardado."
+    "savedTextKept": "Se conservó el texto guardado.",
+    "movedSummary": "Resumen: ahora en el lugar {{position}} de {{total}}."
   }
 }

@@ -114,7 +114,7 @@ const failureOf = (running: Promise<void>): Promise<unknown> =>
 
 const signUpData = {
   language: "es",
-  privacyVersion: "2027-01-draft",
+  privacyVersion: "2027-01-draft-2",
   termsVersion: "2026-12-draft",
   acceptsDocuments: true,
   password: secret,
@@ -166,7 +166,7 @@ const googleSignUpRoute = "/api/account/google/sign-up";
 const acceptance = {
   acceptsDocuments: true,
   termsVersion: "2026-12-draft",
-  privacyVersion: "2027-01-draft",
+  privacyVersion: "2027-01-draft-2",
   language: "es",
 } as const;
 

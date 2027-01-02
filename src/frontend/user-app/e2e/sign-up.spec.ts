@@ -54,7 +54,7 @@ const spanish = {
 
 const legalDocuments = [
   { name: "Terms of Service", path: "/terms", versionLine: "Version 2026-12-draft" },
-  { name: "Privacy Policy", path: "/privacy", versionLine: "Version 2027-01-draft" },
+  { name: "Privacy Policy", path: "/privacy", versionLine: "Version 2027-01-draft-2" },
 ] as const;
 
 const inboxText = (address: string): string => `We sent an e-mail to ${address}. Open the link in it to continue.`;

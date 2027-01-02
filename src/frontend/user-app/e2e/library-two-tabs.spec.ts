@@ -23,7 +23,7 @@ const messages = {
   itemGone:
     "This is no longer in your library, so your text cannot be saved. Copy what you still need, then press Cancel.",
   parentGone:
-    "The job or the role this belongs to is no longer in your library, so your text cannot be saved. " +
+    "This belongs to something that is no longer in your library, so your text cannot be saved. " +
     "Copy what you still need, then press Cancel.",
   deleteChanged: "This was changed in another tab or on another device. Read it again above before you delete it.",
   lastRole:

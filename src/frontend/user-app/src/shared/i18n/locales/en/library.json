@@ -7,6 +7,9 @@
     "loading": "Loading your library…",
     "savedNotShown": "Your change is saved, but your library could not be loaded again. Try again."
   },
+  "sections": {
+    "label": "Sections of your library"
+  },
   "profile": {
     "heading": "Profile",
     "empty": "No name yet. Your name and your location stand at the top of every resume.",
@@ -50,6 +53,78 @@
     "edit": "Edit bullet",
     "name": "Bullet {{number}}"
   },
+  "summaries": {
+    "heading": "Summaries",
+    "empty": "No summaries yet. A summary says in a few lines who you are; keep one for each kind of job you look for.",
+    "add": "Add a summary",
+    "new": "New summary",
+    "edit": "Edit summary",
+    "name": "Summary {{number}}"
+  },
+  "education": {
+    "heading": "Education",
+    "empty": "No education yet. Add a degree, a diploma or a course of study.",
+    "add": "Add an education entry",
+    "new": "New education entry",
+    "edit": "Edit education entry"
+  },
+  "skillGroups": {
+    "heading": "Skills",
+    "empty": "No skills yet. Make a group, such as Design tools, and then add the skills in it.",
+    "add": "Add a skill group",
+    "new": "New skill group",
+    "edit": "Edit skill group"
+  },
+  "languages": {
+    "heading": "Languages",
+    "empty": "No languages yet. Add each language you speak, with your level.",
+    "add": "Add a language",
+    "new": "New language",
+    "edit": "Edit language"
+  },
+  "projects": {
+    "heading": "Projects",
+    "empty": "No projects yet. Add work you want to show that is not part of a job.",
+    "add": "Add a project",
+    "new": "New project",
+    "edit": "Edit project"
+  },
+  "certifications": {
+    "heading": "Certifications",
+    "empty": "No certifications yet. Add a certificate or a license, with its dates and its link if it has them.",
+    "add": "Add a certification",
+    "new": "New certification",
+    "edit": "Edit certification"
+  },
+  "ownSections": {
+    "heading": "Your own sections",
+    "empty": "No sections of your own yet. Add one for anything else, such as volunteering, awards or publications.",
+    "add": "Add a section",
+    "new": "New section",
+    "edit": "Edit section"
+  },
+  "skill": {
+    "empty": "No skills in this group yet. Add them one at a time.",
+    "add": "Add a skill",
+    "new": "New skill",
+    "edit": "Edit skill"
+  },
+  "ownItem": {
+    "empty": "Nothing in this section yet. Add its first item.",
+    "add": "Add an item",
+    "new": "New item",
+    "edit": "Edit item"
+  },
+  "level": {
+    "none": "Choose a level",
+    "a1": "Beginner (A1)",
+    "a2": "Elementary (A2)",
+    "b1": "Intermediate (B1)",
+    "b2": "Upper intermediate (B2)",
+    "c1": "Advanced (C1)",
+    "c2": "Very advanced (C2)",
+    "native": "Native"
+  },
   "field": {
     "fullName": "Full name",
     "location": "Location",
@@ -66,7 +141,40 @@
     "worksHere": "I work here now",
     "endMonth": "End month",
     "endYear": "End year",
-    "bulletText": "Text of the bullet"
+    "bulletText": "Text of the bullet",
+    "summaryText": "Text of the summary",
+    "summaryLabel": "Label (optional)",
+    "qualification": "Qualification",
+    "institution": "Institution",
+    "detailsOptional": "Details, such as a grade or a thesis (optional)",
+    "groupName": "Name of the group",
+    "skill": "Skill",
+    "languageName": "Name of the language",
+    "level": "Level",
+    "projectName": "Name of the project",
+    "linkOptional": "Link address (optional)",
+    "descriptionOptional": "Description (optional)",
+    "certificationName": "Name of the certification",
+    "issuerOptional": "Issued by (optional)",
+    "issuedOptional": "Issue date (optional)",
+    "expiresOptional": "Expiry date (optional)",
+    "month": "Month",
+    "year": "Year",
+    "sectionTitle": "Title of the section",
+    "itemTitle": "Title",
+    "subtitleOptional": "Organization or place (optional)",
+    "datesOptional": "Dates (optional)",
+    "studiesHere": "I study here now",
+    "worksOnIt": "I still work on it",
+    "goesOn": "It is still going on"
+  },
+  "hint": {
+    "summaryLabel": "Only for you, to tell your summaries apart. No resume prints it.",
+    "qualification": "A degree, a diploma or a course of study, such as BSc in Physics.",
+    "groupName": "Such as Programming languages or Design tools.",
+    "sectionTitle": "Such as Volunteering, Awards or Publications. You choose the words.",
+    "level": "A1 is the first step and C2 the highest. Choose Native for a language you grew up with.",
+    "dates": "Give a year, with a month if you know it. An end alone is enough when only that date matters."
   },
   "month": {
     "none": "No month",
@@ -86,13 +194,15 @@
   "date": {
     "monthYear": "{{month}} {{year}}",
     "range": "{{start}} – {{end}}",
-    "present": "present"
+    "present": "present",
+    "issued": "Issued {{date}}",
+    "validUntil": "Valid until {{date}}"
   },
   "format": {
     "group": "Text format",
     "bold": "Bold",
     "link": "Link",
-    "hint": "Select words, then press Bold or Link. A bullet is one paragraph of at most {{max}} characters."
+    "hint": "Select words, then press Bold or Link. The text is one paragraph of at most {{max}} characters."
   },
   "link": {
     "hint": "Without https:// at the start, the app adds it.",
@@ -119,7 +229,11 @@
     "roles_one": "{{count}} role",
     "roles_other": "{{count}} roles",
     "bullets_one": "{{count}} bullet",
-    "bullets_other": "{{count}} bullets"
+    "bullets_other": "{{count}} bullets",
+    "skills_one": "{{count}} skill",
+    "skills_other": "{{count}} skills",
+    "items_one": "{{count}} item",
+    "items_other": "{{count}} items"
   },
   "delete": {
     "jobWithBullets": "Delete “{{name}}” with {{roles}} and {{bullets}}? You cannot undo this.",
@@ -131,7 +245,19 @@
     "confirmJob": "Delete the job",
     "confirmRole": "Delete the role",
     "confirmContact": "Delete the contact",
-    "confirmBullet": "Delete the bullet"
+    "confirmBullet": "Delete the bullet",
+    "itemWithParts": "Delete “{{name}}” with {{parts}}? You cannot undo this.",
+    "item": "Delete “{{name}}”? You cannot undo this.",
+    "summary": "Delete this summary? You cannot undo this.",
+    "confirmSummary": "Delete the summary",
+    "confirmEducation": "Delete education entry",
+    "confirmSkillGroup": "Delete the group",
+    "confirmSkill": "Delete the skill",
+    "confirmLanguage": "Delete the language",
+    "confirmProject": "Delete the project",
+    "confirmCertification": "Delete the certification",
+    "confirmOwnSection": "Delete the section",
+    "confirmOwnItem": "Delete the item"
   },
   "conflict": {
     "changed": "This was changed in another tab or on another device after you opened it. Your text is not saved yet. Choose which one to keep.",
@@ -143,7 +269,7 @@
   },
   "gone": {
     "item": "This is no longer in your library, so your text cannot be saved. Copy what you still need, then press Cancel.",
-    "parent": "The job or the role this belongs to is no longer in your library, so your text cannot be saved. Copy what you still need, then press Cancel."
+    "parent": "This belongs to something that is no longer in your library, so your text cannot be saved. Copy what you still need, then press Cancel."
   },
   "problem": {
     "lastRole": "This is the only role of the job, so it cannot be deleted. Delete the whole job, or add another role first.",
@@ -160,13 +286,28 @@
     "contactLinkInvalid": "Enter a web address, such as https://example.com.",
     "bulletLinkInvalid": "Enter a web address or an e-mail link, such as https://example.com or mailto:name@example.com.",
     "bulletRequired": "Enter the text of the bullet.",
-    "bulletTooMixed": "This bullet has too many bold parts and links. Use fewer of them.",
+    "bulletTooMixed": "This text has too many bold parts and links. Use fewer of them.",
     "tooLong": "This can have {{max}} characters at most.",
     "character": "This text holds a character that cannot be saved. Delete the text and type it again.",
     "startRequired": "Enter the year you started.",
     "endRequired": "Enter the year you finished, or tick “I work here now”.",
     "yearInvalid": "Enter a year from {{min}} to {{max}}.",
-    "endBeforeStart": "The end is before the start. Check both dates."
+    "endBeforeStart": "The end is before the start. Check both dates.",
+    "summaryRequired": "Enter the text of the summary.",
+    "qualificationRequired": "Enter the qualification.",
+    "institutionRequired": "Enter the institution.",
+    "groupNameRequired": "Enter the name of the group.",
+    "skillRequired": "Enter the skill.",
+    "languageRequired": "Enter the name of the language.",
+    "levelRequired": "Choose a level.",
+    "projectRequired": "Enter the name of the project.",
+    "certificationRequired": "Enter the name of the certification.",
+    "sectionTitleRequired": "Enter the title of the section.",
+    "itemTitleRequired": "Enter the title.",
+    "yearMissing": "Enter the year too, or choose “No month”.",
+    "endForBox": "Enter the year it ended, or tick “{{box}}”. If you do not know the end, remove the start.",
+    "startForBox": "Enter the year it started, or untick “{{box}}”.",
+    "expiresBeforeIssued": "The expiry date is before the issue date. Check both dates."
   },
   "announce": {
     "added": "Added.",
@@ -174,6 +315,7 @@
     "deleted": "Deleted.",
     "moved": "{{name}}: now {{position}} of {{total}}.",
     "movedBullet": "Bullet: now {{position}} of {{total}}.",
-    "savedTextKept": "The saved text is kept."
+    "savedTextKept": "The saved text is kept.",
+    "movedSummary": "Summary: now {{position}} of {{total}}."
   }
 }

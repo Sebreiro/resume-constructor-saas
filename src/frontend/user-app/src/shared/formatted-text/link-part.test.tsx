@@ -9,7 +9,7 @@ import type { FormattedTextHandle } from "./index";
 import { boldRun, plainRun } from "./text-run";
 import type { TextRun } from "./text-run";
 
-const hint = "Select words, then press Bold or Link. A bullet is one paragraph of at most 2,000 characters.";
+const hint = "Select words, then press Bold or Link. The text is one paragraph of at most 2,000 characters.";
 const requiredError = "Enter a link address.";
 const invalidError = "Enter a web address or an e-mail link, such as https://example.com or mailto:name@example.com.";
 const tooLongError = "This can have 1,000 characters at most.";
