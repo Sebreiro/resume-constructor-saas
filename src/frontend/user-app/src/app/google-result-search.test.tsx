@@ -9,6 +9,7 @@ import { router } from "./router";
 
 const signInTitle = "Sign in";
 const accountTitle = "Your account";
+const resumesTitle = "Your resumes";
 const termsTitle = "Terms of Service";
 const emailLabel = "E-mail address";
 const passwordLabel = "Password";
@@ -224,7 +225,7 @@ test("an unknown value beside a return address leaves the return address alone",
 });
 
 test.for([
-  { name: "to the account page", address: "/sign-in?google=failed", lands: "/account" },
+  { name: "to the list of the resumes", address: "/sign-in?google=failed", lands: "/resumes" },
   { name: "to the page to return to", address: "/sign-in?returnTo=%2Fterms&google=failed", lands: "/terms" },
 ])("a signed-in user with a result in the address is moved on $name, and no text is shown", async (row) => {
   const main = await openApp(row.address, "signed-in");
@@ -246,9 +247,9 @@ test("while the session is not known no result is shown, and a user who is signe
   await queryClient.cancelQueries();
   await markSessionStale(queryClient);
 
-  await expectPage(accountTitle);
+  await expectPage(resumesTitle);
   await expectNoResult(main);
-  expect(addressNow()).toBe("/account");
+  expect(addressNow()).toBe("/resumes");
 });
 
 test("the result is shown once the session answer says signed out", async () => {

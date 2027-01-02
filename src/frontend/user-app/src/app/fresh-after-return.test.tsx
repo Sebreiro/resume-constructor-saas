@@ -68,7 +68,7 @@ test("the kept sign-in page moves on a user who signed in in the meantime", asyn
 
   showPage(true);
 
-  await expect.element(titleOf(accountPage.title)).toBeVisible();
+  await expect.element(titleOf("Your resumes")).toBeVisible();
   await expect.element(page.getByRole("button", { name: "Sign out" })).toBeVisible();
 });
 

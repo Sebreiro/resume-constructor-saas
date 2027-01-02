@@ -29,9 +29,10 @@ export type ReturnTarget =
   { readonly to: ReturnPath } | { readonly to: "/resumes/$resumeId"; readonly params: { readonly resumeId: string } };
 
 /**
- * Where the app goes when a return address is missing or is no page of the app.
+ * Where the app goes when a return address is missing or is no page of the app: the list of the resumes. It is the
+ * page after every sign-in, and after every sign-up that signs in. No other place of the code sets it.
  */
-const accountTarget: ReturnTarget = { to: "/account" };
+const defaultTarget: ReturnTarget = { to: "/resumes" };
 
 /**
  * The path of the page of one resume, from its first to its last character: the id is made of lower-case hexadecimal
@@ -44,10 +45,10 @@ const resumePath = /^\/resumes\/([0-9a-f-]+)$/u;
  * address comes from the address bar, so anybody who makes a link can write it. It is used only when it is exactly
  * one path of {@link returnPaths}, or the whole of it is the path of one resume. It is never parsed as an address, so
  * a value a browser reads as another site, such as `//host` or `/\host`, a full address, a path that climbs, a path
- * with a search value or a fragment, and a value that is no text all give `/account`.
+ * with a search value or a fragment, and a value that is no text all give `/resumes`.
  *
  * @param value - The return address, of any type.
- * @returns The target for a page of the app, else the one of `/account`.
+ * @returns The target for a page of the app, else the one of `/resumes`.
  */
 export const safeReturnTarget = (value: unknown): ReturnTarget => {
   const path = returnPaths.find((known) => known === value);
@@ -55,5 +56,5 @@ export const safeReturnTarget = (value: unknown): ReturnTarget => {
     return { to: path };
   }
   const resumeId = typeof value === "string" ? resumePath.exec(value)?.[1] : undefined;
-  return resumeId === undefined ? accountTarget : { to: "/resumes/$resumeId", params: { resumeId } };
+  return resumeId === undefined ? defaultTarget : { to: "/resumes/$resumeId", params: { resumeId } };
 };
