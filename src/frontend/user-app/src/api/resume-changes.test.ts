@@ -1,4 +1,5 @@
 import { expect, test, vi } from "vitest";
+import { atRest } from "./resume-change-steps";
 import type { ResumeChange } from "./resume-change-steps";
 import stepsSource from "./resume-change-steps.ts?raw";
 import { createResumeChanges } from "./resume-changes";
@@ -144,7 +145,7 @@ const restOf = ({ queue, state }: ReturnType<typeof setUp>): Promise<boolean> =>
     });
   });
 
-const droppedState = { waiting: [], failed: [], phase: "rest", error: undefined, needsRead: false, isDropped: true };
+const droppedState = { ...atRest, isDropped: true };
 
 test("three presses are sent one after another in their order, and the rest comes with the last answer", async () => {
   const page = setUp();
@@ -175,7 +176,6 @@ test("a change is in the state when the press returns, and its request starts af
   expect(page.queue.press(resume, [tick("a")])).toBe(false);
   expect(page.state().waiting).toEqual([tick("a")]);
   expect(page.calls()).toEqual([]);
-
   await turn();
   expect(page.calls()).toEqual(["send a"]);
 });
@@ -484,7 +484,7 @@ test("hasUnsaved: true while a change waits, is sent or has failed, and false on
   await page.fail("send a", refusal);
   expect([page.state().phase, hasUnsaved()]).toEqual(["refused", false]);
   page.queue.close(resume);
-  expect(page.state()).toEqual({ ...droppedState, isDropped: false });
+  expect(page.state()).toEqual(atRest);
   await press(page, tick("b"));
   await page.answer("send b");
   expect([page.state().phase, hasUnsaved()]).toEqual(["rest", false]);
