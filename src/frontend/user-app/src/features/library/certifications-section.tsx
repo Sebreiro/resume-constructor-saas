@@ -1,7 +1,7 @@
 import { useDeleteCertification, useOrderCertifications } from "@/api";
 import type { CertificationResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
-import { CertificationLines } from "./certification-view";
+import { CertificationLines } from "@/shared/library-view";
 import { ItemSection } from "./item-section";
 import type { PagePartProps } from "./library-page";
 import type { ListKind } from "./list-kind";

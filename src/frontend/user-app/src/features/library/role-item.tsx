@@ -1,10 +1,10 @@
 import { useDeleteRole, useOrderRoles } from "@/api";
 import type { RoleResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import { RoleDetails } from "@/shared/library-view";
 import { bulletList } from "./bullets-list";
 import { ItemSection } from "./item-section";
 import type { ListKind } from "./list-kind";
-import { RoleDetails } from "./role-form";
 
 /**
  * The roles of a job. Each one is a group named by its title: the title, the dates and the location, and under them its

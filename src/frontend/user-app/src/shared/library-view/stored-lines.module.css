@@ -5,3 +5,15 @@
 .storedText {
   margin-top: 8px;
 }
+
+.line {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.location {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

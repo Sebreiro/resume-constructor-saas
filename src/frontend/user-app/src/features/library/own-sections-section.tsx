@@ -1,10 +1,10 @@
 import { useDeleteCustomItem, useDeleteCustomSection, useOrderCustomItems, useOrderCustomSections } from "@/api";
 import type { CustomItemResponseDto, CustomSectionResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import { OwnItemView } from "@/shared/library-view";
 import { ItemSection } from "./item-section";
 import type { PagePartProps } from "./library-page";
 import type { ListKind } from "./list-kind";
-import { OwnItemView } from "./own-item-view";
 
 /**
  * The items of an own section. Each one is a group named by its title, with a line above it: the title, and what the

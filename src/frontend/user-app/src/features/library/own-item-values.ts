@@ -1,10 +1,10 @@
 import type { FieldErrorsOf } from "@/shared/forms";
+import type { OwnItemLines } from "@/shared/library-view";
 import { checkDatedText, datedTextFields, datedTextValuesOf, isSameDatedText, toDatedTextRequest } from "./dated-text";
 import type { DatedTextRequest, DatedTextValues } from "./dated-text";
-import { checkOptionalLine, checkRequiredLine, errorsOf } from "./field-rules";
-import type { OwnItemLines } from "./own-item-view";
 import { optionalMember, toSingleLine } from "./item-values";
 import { libraryLimits } from "./library-limits";
+import { checkOptionalLine, checkRequiredLine, errorsOf } from "./field-rules";
 
 /**
  * The fields of an item of an own section in the order of the form.

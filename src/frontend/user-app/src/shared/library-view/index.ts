@@ -10,3 +10,22 @@ export { DatedTextLines } from "./stored-lines";
 export type { DatedTextLinesProps, StoredDatedText, StoredDates } from "./stored-lines";
 export { StoredLink } from "./stored-link";
 export type { StoredLinkProps } from "./stored-link";
+export {
+  CertificationLines,
+  EducationDetails,
+  JobDetails,
+  LanguageLevelText,
+  OwnItemView,
+  ProjectDetails,
+  RoleDetails,
+} from "./item-lines";
+export type {
+  CertificationLinesProps,
+  EducationDetailsProps,
+  JobDetailsProps,
+  LanguageLevelTextProps,
+  OwnItemLines,
+  OwnItemViewProps,
+  ProjectDetailsProps,
+  RoleDetailsProps,
+} from "./item-lines";

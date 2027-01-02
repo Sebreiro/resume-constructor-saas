@@ -1,8 +1,8 @@
 import { useDeleteJob, useOrderJobs } from "@/api";
 import type { JobResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import { JobDetails } from "@/shared/library-view";
 import { ItemSection } from "./item-section";
-import { JobDetails } from "./job-form";
 import type { ListKind } from "./list-kind";
 import { roleList } from "./role-item";
 

@@ -1,5 +1,5 @@
 import type { EducationResponseDto } from "@/api";
-import { DatedTextLines } from "@/shared/library-view";
+import { EducationDetails } from "@/shared/library-view";
 import styles from "./item-text.module.css";
 
 /**
@@ -9,28 +9,6 @@ interface StoredEducationProps {
   /** The stored entry. */
   readonly education: EducationResponseDto;
 }
-
-/**
- * What stands under the qualification of an education entry: the institution, then the dates, the location and the
- * details, each only when it is given.
- *
- * @param props - The entry.
- * @returns The lines.
- */
-export const EducationDetails = ({ education }: StoredEducationProps) => (
-  <>
-    <p className={styles["line"]} dir="auto">
-      {education.institution}
-    </p>
-    <DatedTextLines item={education}>
-      {education.location ? (
-        <p className={styles["location"]} dir="auto">
-          {education.location}
-        </p>
-      ) : null}
-    </DatedTextLines>
-  </>
-);
 
 /**
  * A stored education entry as its whole text, for a place where its qualification is no heading.

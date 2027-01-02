@@ -83,11 +83,11 @@ imports only that file.
         as `languages-section.tsx`, and `<kind>-form.tsx` is the form of an item, such as `language-form.tsx`. Skills
         and the own sections have two forms, one for the group or the section and one for what stands in it. The work
         experience has older names: `work-part.tsx`, with the forms of a job, a role and a bullet.
-      - `<kind>-view.tsx` is what an item shows under its name, such as `certification-view.tsx`. A form with many
-        fields also keeps its group of fields in `<kind>-fields.tsx` and its values, its request and its check in
-        `<kind>-values.ts`. `one-line-form.tsx` is the form of a kind that is one line of text: a group of skills, a
-        skill and an own section. `language-levels.ts` has the levels of a language in their order, each with its
-        words, and a level of the contract without words does not compile.
+      - `<kind>-view.tsx` is an item as its whole text, such as `certification-view.tsx`: its name, and under it the
+        lines of `src/shared/library-view/`, which a list shows under its heading. A form with many fields also keeps
+        its group of fields in `<kind>-fields.tsx` and its values, its request and its check in `<kind>-values.ts`.
+        `one-line-form.tsx` is the form of a kind that is one line of text: a group of skills, a skill and an own
+        section.
       - `section-links.tsx` has the links. A press brings the heading to the top of the window with 16 px above it and
         puts focus on it, also the second time. A link is no button of the page: it closes, saves and asks nothing, so
         an open form stays as it is.
@@ -175,12 +175,10 @@ imports only that file.
         group of fields as it is and the name of its own field, so a form hands on its props. `LocationField` of
         `role-fields.tsx` is the one for a place. `optionalMember` of `item-values.ts` leaves an empty line out of a
         request.
-      - `web-link.tsx` has the field of a web address (`WebLinkField`), the one of the link an item may have
-        (`LinkField`), and a stored address as it is read (`StoredLink`): a link only when `isSafeWebLink` allows it,
-        else plain text.
-      - `dated-text.tsx` joins two dates and a text that may all be missing: their values, their check, their request,
-        their fields and their lines under the name of an item. A form with them hands over the words of the box and the
-        label of the text.
+      - `web-link.tsx` has the field of a web address (`WebLinkField`) and the one of the link an item may have
+        (`LinkField`).
+      - `dated-text.tsx` joins two dates and a text that may all be missing: their values, their check, their request
+        and their fields. A form with them hands over the words of the box and the label of the text.
       - In a form with a text (`isWide`) only the text is as wide as the form. The class `fields` of
         `library-fields.module.css` keeps every other field at 400 px.
     - `field-rules.ts` has the checks that every kind uses, for a line, a date, a web address and a text, each as one
@@ -192,8 +190,6 @@ imports only that file.
       An entry is a function of the values when the text depends on them, as the value of a contact does on its kind and
       a wrong date on its year. `useFieldErrorText` turns the table into the function a form needs. The tables of the
       profile, the contacts, the jobs, the roles and the bullets stand in `library-texts.ts`.
-    - `date-texts.ts` has the words of dates: one date, a start and an end of which each may be missing, and the two
-      dates of a certification.
     - `answer-in-sight.ts` brings the answer to a request into the window, in a form, in a question and under a moved
       item, and what has focus with it when both fit, but only for a user who is still there. The answer to a move
       does not scroll the page while a form or a question is open.
@@ -221,10 +217,7 @@ imports only that file.
       `announcement-region.tsx` is the one hidden text after the title that says how a change ended; the next press of
       a button empties it.
     - `profile-part.tsx` is the profile, its text and its form. `contacts-part.tsx` is the list of the contacts; the
-      text and the form of one are in `contact-form.tsx`. `contact-kinds.ts` says how each kind of contact looks: a
-      value is a link only for a kind whose value is one and when `isSafeWebLink` allows the address, and everything
-      else is plain text. A kind the app does not know shows as "Other". `item-card.module.css` is the card of an item
-      or of a list.
+      text and the form of one are in `contact-form.tsx`. `item-card.module.css` is the card of an item or of a list.
     - `work-part.tsx` is the work experience: one card for each job, and "Add a job" after the last one. A card
       (`job-card.tsx`) is a group named by the company. It holds the company and the description, then each role with a
       line above it, and "Add a role" last. A role (`role-item.tsx`) is a group named by its title. It holds the title,
@@ -235,8 +228,9 @@ imports only that file.
         new contact it goes back to the add button.
       - The form of a job leaves the roles on the page, and the form of a role its bullets.
       - A bullet has no name, so its buttons are named by its number in the list.
-      - A bullet is stored as runs. `library-runs.ts` turns them into those of `src/shared/formatted-text/` and back,
-        and a request always carries the canonical form. The feature imports no package of the editor.
+      - A bullet is stored as runs. `toTextRuns` of `src/shared/library-view/` turns them into those of
+        `src/shared/formatted-text/` and `library-runs.ts` turns them back for a request, which always carries the
+        canonical form. The feature imports no package of the editor.
     - Every kind is built from the same parts, and its own files say only what is different. Its form is its `ItemKind`,
       drawn by `KindForm`. Its list is its `ListKind`, drawn by `ItemSection`.
     - `item-section.tsx` is the one list of every kind, on the page or in the card of an item (`owner`). It draws the
@@ -405,6 +399,24 @@ imports only that file.
     such an Escape does not close the link part.
   - `canonical-runs.ts` gives the one form of a text, in which two texts are compared and a text is sent, and
     `run-document.ts` turns runs into a document of the editor and back.
+- `src/shared/library-view/`: how an item of the library reads, for every feature that shows one. It has no form, no
+  button and no heading: a feature puts the name over the lines. Its texts are those of the namespace `library`.
+  - `item-lines.tsx` is what stands under the name of a job, a role, an education entry, a language, a project, a
+    certification and an item of an own section. Each part asks only for the members it shows, so the item can come
+    from the library or from a resume.
+  - `stored-lines.tsx` is the line of two dates and the text of an item (`DatedTextLines`), each only when it is there.
+  - `stored-link.tsx` is a stored address (`StoredLink`): a link in a new tab only when `isSafeWebLink` allows it, else
+    plain text.
+  - `contact-kinds.ts` has the kinds of a contact, what the value of each one is, and how a contact looks: a value is a
+    link only for a kind whose value is one and when `isSafeWebLink` allows the address, and everything else is plain
+    text. A kind the app does not know shows as "Other".
+  - `date-texts.ts` has the words of dates: one date, a start and an end of which each may be missing, and the two dates
+    of a certification.
+  - `partial-date.ts` reads, writes and compares a year with an optional month, and has the first and the last year the
+    server takes.
+  - `language-levels.ts` has the levels of a language in their order, each with its words. A level of the contract
+    without words does not compile.
+  - `text-runs.ts` turns the stored runs of a text into those of `src/shared/formatted-text/`.
 - `src/shared/forms/`: the parts every form and every block that loads its data share. They name no feature and hold
   no text of one: a feature passes its fields and its texts as arguments, as a finished text or as a function from a
   code to one. The parts keep codes only and read a text at every render, so a shown message follows a language
@@ -696,8 +708,9 @@ skills of a kind that other items stand under, and a skill of a kind under anoth
    every language, its key to `locales.test.ts`, and the key of an error text to `field-texts.ts` too.
 4. **The parts.** Write the group of fields from the ready ones that [the structure](#structure) names, and in
    `<kind>-form.tsx` the `ItemKind` and the component that hands it to `KindForm`. A kind that is one line of text
-   gives its words and its requests to `one-line-form.tsx` instead. Write what an item shows under its name in a file
-   of its own, `<kind>-view.tsx`. Then write the `ListKind` and give it to an `ItemSection`, as
+   gives its words and its requests to `one-line-form.tsx` instead. What stands under the name of an item is a part of
+   `item-lines.tsx` in `src/shared/library-view/`, because a resume shows the same lines. `<kind>-view.tsx` puts the
+   name over them for the choice after a conflict. Then write the `ListKind` and give it to an `ItemSection`, as
    [the structure](#structure) describes: in `<name>-section.tsx` for a list of the page, or in the `listOf` of the
    kind it stands under.
 5. **The tests.** Call `kindCases` once with both forms and the list. Give the kind its line in `open-form.test.tsx`,
