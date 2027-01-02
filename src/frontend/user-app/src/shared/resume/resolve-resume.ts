@@ -1,5 +1,5 @@
 import type { ItemRows } from "./library-index";
-import { indexOfLibrary, inOrder, isShown } from "./library-index";
+import { indexOfLibrary, inOrder, isShown, placeOfSection, wordsOf } from "./library-index";
 import type {
   LibraryCertification,
   LibraryContact,
@@ -153,15 +153,14 @@ const shownBy = (library: LibraryInput, rows: ItemRows): ShownOf => {
  * @returns The content of the resume, as plain JSON.
  */
 export const resolveResume = (library: LibraryInput, resume: ResumeInput): ResolvedResume => {
-  const rows: ItemRows = new Map(resume.items.map((row) => [row.itemId, row]));
-  const places = new Map(resume.sections.map(({ section, position }) => [section, position]));
-  const shownOf = shownBy(library, rows);
+  const words = wordsOf(resume);
+  const shownOf = shownBy(library, words.rows);
   const sections = everySection(library, shownOf).filter(({ items }) => items.length > 0);
   return {
     format: 1,
     head: headOf(library, shownOf),
     sections: inOrder(sections, (section) =>
-      section.kind === "Own" ? rows.get(section.id)?.position : places.get(section.kind),
+      placeOfSection(words, section.kind === "Own" ? { itemId: section.id } : { section: section.kind }),
     ),
   };
 };
