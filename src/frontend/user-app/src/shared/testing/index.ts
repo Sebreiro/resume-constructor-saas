@@ -1,4 +1,6 @@
 export { showContrastTheme } from "./contrast-theme";
+export { fullResolvedResume, fullResume, resumeLibrary } from "./resume-fixture";
+export type { StoredResume } from "./resume-fixture";
 export {
   expectRetryStaysInPlace,
   pressByKey,
