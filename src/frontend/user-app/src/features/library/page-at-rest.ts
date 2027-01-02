@@ -1,7 +1,7 @@
 import { useMemo } from "react";
+import { useNewest } from "@/shared/page-parts";
 import type { LibraryPage } from "./library-page";
 import type { ItemPlace } from "./use-library-focus";
-import { useNewest } from "./use-newest";
 
 /**
  * The page without the one at rest, which is made from it.

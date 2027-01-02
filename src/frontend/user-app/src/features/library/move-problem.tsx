@@ -1,8 +1,8 @@
 import { toRequestDisplayState } from "@/api";
 import { toFormProblem, useProblemProps } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
+import { useAnswerInSight } from "@/shared/page-parts";
 import { FormMessage } from "@/shared/ui";
-import { useAnswerInSight } from "./answer-in-sight";
 import { useLibraryTexts } from "./library-texts";
 import type { LibraryPage } from "./library-page";
 import { isSamePlace } from "./use-library-focus";

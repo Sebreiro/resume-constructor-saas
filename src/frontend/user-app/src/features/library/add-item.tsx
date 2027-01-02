@@ -1,9 +1,8 @@
 import { FormPlace } from "./form-place";
 import styles from "./item-card.module.css";
 import { PageButton } from "./item-form";
-import type { LibraryPage } from "./library-page";
+import type { LibraryOpenPart, LibraryPage } from "./library-page";
 import { isSamePlace } from "./use-library-focus";
-import type { OpenPart } from "./use-open-part";
 
 /**
  * The props of {@link AddItem}.
@@ -13,7 +12,7 @@ export interface AddItemProps {
   readonly page: LibraryPage;
 
   /** The place of the button: the kind of the new item, and the id of what it belongs to when it belongs to an item. */
-  readonly part: OpenPart;
+  readonly part: LibraryOpenPart;
 
   /** The text of the button. */
   readonly text: string;

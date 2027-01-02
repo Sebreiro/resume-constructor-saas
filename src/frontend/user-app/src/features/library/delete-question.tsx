@@ -1,8 +1,8 @@
 import { useEffectEvent, useId, useImperativeHandle, useLayoutEffect, useRef } from "react";
 import type { RefObject } from "react";
 import { useTranslation } from "@/shared/i18n";
+import { useAnswerInSight } from "@/shared/page-parts";
 import { Button, FormMessage } from "@/shared/ui";
-import { useAnswerInSight } from "./answer-in-sight";
 import styles from "./delete-question.module.css";
 import { headingsAround } from "./library-rows";
 import { useItemDelete } from "./use-item-delete";

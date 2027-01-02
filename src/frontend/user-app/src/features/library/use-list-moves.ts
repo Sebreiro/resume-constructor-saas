@@ -3,10 +3,10 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { ApiHttpError, libraryQueryOptions, readStoredLibrary, toRequestDisplayState } from "@/api";
 import type { LibraryResponseDto } from "@/api";
 import { useIsOnPage } from "@/shared/forms";
-import { keepFormInPlace } from "./keep-form-in-place";
+import { keepInPlace } from "@/shared/page-parts";
+import type { LibraryOpenPartState } from "./library-page";
 import { headingNear, headingsAround, isIn } from "./library-rows";
 import type { ItemPlace, LibraryFocus, LibraryPlace } from "./use-library-focus";
-import type { OpenPartState } from "./use-open-part";
 
 /**
  * A list whose items can be moved, and the call that stores their order.
@@ -89,7 +89,7 @@ export interface ListMovesOptions {
   readonly isPartGone: boolean;
 
   /** What is open. */
-  readonly openPart: OpenPartState;
+  readonly openPart: LibraryOpenPartState;
 
   /** The places that take focus. */
   readonly focus: LibraryFocus;
@@ -235,7 +235,7 @@ const useMoveEnds = ({ shown, openPart, focus }: ListMovesOptions, change: Chang
 
   const endWith = (move: ItemMove, { after, isStored = false, reason }: MoveResult): void => {
     const { item, button, ids: release } = move;
-    const keepForm = keepFormInPlace(openPart.formRef.current?.element());
+    const keepForm = keepInPlace(openPart.formRef.current?.element());
     const keepFocus = focus.keep(button, headingsAround(shown, { ...item, spot: "edit" }));
     textsRef.current += 1;
     const kept = { alertKey: textsRef.current, list: focus.idOf(move.list), item, before: shown };

@@ -1,16 +1,16 @@
 import { useEffect, useImperativeHandle, useState } from "react";
 import { useTranslation } from "@/shared/i18n";
+import { bringIntoSight } from "@/shared/page-parts";
 import type { FormMessageProps } from "@/shared/ui";
-import { bringIntoSight } from "./answer-in-sight";
+import type { LibraryOpenPartState } from "./library-page";
 import type { ItemFormState } from "./use-item-save";
-import type { OpenPartState } from "./use-open-part";
 
 /**
  * What {@link useFormVoice} needs of the form.
  */
 export interface FormVoiceOptions {
   /** What is open on the page. */
-  readonly openPart: OpenPartState;
+  readonly openPart: LibraryOpenPartState;
 
   /** The form element. */
   readonly formRef: ItemFormState["formRef"];

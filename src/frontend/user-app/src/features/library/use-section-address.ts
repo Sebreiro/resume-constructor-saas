@@ -1,9 +1,9 @@
 import { useRouter } from "@tanstack/react-router";
 import type { RegisteredRouter, RouterHistory } from "@tanstack/react-router";
 import { useCallback, useEffect } from "react";
+import { isFocusWith } from "@/shared/page-parts";
 import { librarySections, showSection } from "./library-sections";
 import type { LibrarySection } from "./library-sections";
-import { isFocusWith } from "./use-library-focus";
 
 /**
  * The path of the library page, for an event of the browser that may be about another page.

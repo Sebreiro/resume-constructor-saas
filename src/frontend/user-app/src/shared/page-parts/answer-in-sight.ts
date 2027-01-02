@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from "react";
 import type { RefObject } from "react";
 import type { FormMessageProps } from "@/shared/ui";
-import { isFocusWith } from "./use-library-focus";
+import { isFocusWith } from "./focus-place";
 
 /**
  * Scrolls the page at once: see {@link bringIntoSight}.

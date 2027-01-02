@@ -1,7 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useBlocker } from "@tanstack/react-router";
 import { sessionQueryOptions } from "@/api";
-import type { OpenPartState } from "./use-open-part";
+import type { LibraryOpenPartState } from "./library-page";
 
 /**
  * Keeps the library page open while its form is changed, also while the request of the form runs: a link of the app
@@ -15,7 +15,7 @@ import type { OpenPartState } from "./use-open-part";
  *
  * @param openPart - What is open on the page.
  */
-export const useLeavingGuard = (openPart: OpenPartState): void => {
+export const useLeavingGuard = (openPart: LibraryOpenPartState): void => {
   const queryClient = useQueryClient();
   const isSignedIn = (): boolean => queryClient.getQueryData(sessionQueryOptions().queryKey)?.state === "SignedIn";
 

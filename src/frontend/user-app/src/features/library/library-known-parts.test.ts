@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { mockFilledLibrary } from "@/api";
 import type { LibraryResponseDto } from "@/api";
-import { withKnownParts } from "./known-parts";
+import { withKnownParts } from "@/shared/page-parts";
 import { libraryWith, testBullet, testContact, testJob, testRole } from "./library-test-page";
 
 const [one, two, three] = [testContact(1, "one"), testContact(2, "two"), testContact(3, "three")];
