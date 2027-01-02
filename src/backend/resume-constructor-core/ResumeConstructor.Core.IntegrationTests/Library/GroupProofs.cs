@@ -122,7 +122,8 @@ internal static class GroupProofs
 
         deleted.StatusCode.ShouldBe(expected: HttpStatusCode.NoContent, customMessage: deleted.Text);
         deleted.Text.ShouldBeEmpty();
-        (await ReadGroupsAsync(client: client, section: section)).ShouldHaveSingleItem()["id"]?.GetValue<Guid>()
+        (await ReadGroupsAsync(client: client, section: section)).ShouldHaveSingleItem()["id"]
+                .ShouldNotBeNull().GetValue<Guid>()
                 .ShouldBe(expected: section.IdsOfGroups(filled: filled)[1]);
         IReadOnlyList<string> after = await ReadRowsAsync(factory: factory, filled: filled);
         foreach ((string table, int more) in ((string, int)[])[("change_set", 1), ("change_entry", 3)])

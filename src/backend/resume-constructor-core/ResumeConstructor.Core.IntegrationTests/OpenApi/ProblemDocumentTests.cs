@@ -55,9 +55,9 @@ public sealed class ProblemDocumentTests
         JsonObject problemCode = Descend(root: schemas, names: ["ProblemCode"]);
         JsonObject fieldErrorCode = Descend(root: schemas, names: ["FieldErrorCode"]);
 
-        problemCode["type"]?.GetValue<string>().ShouldBe(expected: "string");
+        problemCode["type"].ShouldNotBeNull().GetValue<string>().ShouldBe(expected: "string");
         Strings(node: problemCode["enum"]).ShouldBe(expected: _problemCodes);
-        fieldErrorCode["type"]?.GetValue<string>().ShouldBe(expected: "string");
+        fieldErrorCode["type"].ShouldNotBeNull().GetValue<string>().ShouldBe(expected: "string");
         Strings(node: fieldErrorCode["enum"]).ShouldBe(expected: _fieldErrorCodes);
     }
 

@@ -547,7 +547,7 @@ public sealed class BulletTests
                 ]);
 
         answer.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: answer.Text);
-        answer.Body["version"]?.GetValue<int>().ShouldBe(expected: 1);
+        answer.Body["version"].ShouldNotBeNull().GetValue<int>().ShouldBe(expected: 1);
         (await ReadRowsAsync(factory: factory, filled: filled)).ShouldBe(expected: before);
     }
 
@@ -739,10 +739,12 @@ public sealed class BulletTests
     private static async Task<JsonObject[]> ReadBulletsAsync(HttpClient client)
     {
         LibraryAnswer library = await LibraryCalls.GetLibraryAsync(client: client);
+        JsonNode job = library.Body["jobs"].ShouldNotBeNull()[0].ShouldNotBeNull();
+        JsonNode role = job["roles"].ShouldNotBeNull()[0].ShouldNotBeNull();
         return
         [
-            .. library.Body["jobs"]?[0]?["roles"]?[0]?["bullets"].ShouldNotBeNull().AsArray()
-                    .Select(selector: bullet => bullet.ShouldNotBeNull().AsObject()) ?? [],
+            .. role["bullets"].ShouldNotBeNull().AsArray()
+                    .Select(selector: bullet => bullet.ShouldNotBeNull().AsObject()),
         ];
     }
 

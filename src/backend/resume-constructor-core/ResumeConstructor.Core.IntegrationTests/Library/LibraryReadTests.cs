@@ -103,7 +103,8 @@ public sealed class LibraryReadTests
 
         LibraryAnswer answer = await LibraryCalls.GetLibraryAsync(client: client);
 
-        answer.Body["contacts"]?[0]?["type"]?.GetValue<string>().ShouldBe(expected: expected);
+        answer.Body["contacts"].ShouldNotBeNull()[0].ShouldNotBeNull()["type"].ShouldNotBeNull().GetValue<string>()
+                .ShouldBe(expected: expected);
     }
 
     /// <summary>

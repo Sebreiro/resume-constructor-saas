@@ -322,7 +322,7 @@ public sealed class UserLibraryTests
         role.Version.ShouldBe(expected: version);
         role.Title.ShouldBe(expected: title);
         role.Start.ToString().ShouldBe(expected: start);
-        role.End?.ToString().ShouldBe(expected: end);
+        (role.End?.ToString()).ShouldBe(expected: end);
         role.Location.ShouldBe(expected: location);
     }
 

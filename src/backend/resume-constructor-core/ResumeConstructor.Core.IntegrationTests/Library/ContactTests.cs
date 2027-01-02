@@ -412,7 +412,7 @@ public sealed class ContactTests
                 body: LibraryCalls.EditContactBody(version: 1, type: "Email", value: " ada@example.test "));
 
         answer.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: answer.Text);
-        answer.Body["version"]?.GetValue<int>().ShouldBe(expected: 1);
+        answer.Body["version"].ShouldNotBeNull().GetValue<int>().ShouldBe(expected: 1);
         (await ReadRowsAsync(factory: factory, filled: filled)).ShouldBe(expected: before);
     }
 

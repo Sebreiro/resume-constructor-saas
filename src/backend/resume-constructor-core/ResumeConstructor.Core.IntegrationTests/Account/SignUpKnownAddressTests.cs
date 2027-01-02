@@ -251,8 +251,8 @@ public sealed class SignUpKnownAddressTests
         second.MediaType.ShouldBe(expected: ProblemMediaType);
         var problem = JsonNode.Parse(json: second.Text);
         problem.ShouldNotBeNull();
-        problem["code"]?.GetValue<string>().ShouldBe(expected: "RateLimited");
-        problem["traceId"]?.GetValue<string>().ShouldNotBeNullOrWhiteSpace();
+        problem["code"].ShouldNotBeNull().GetValue<string>().ShouldBe(expected: "RateLimited");
+        problem["traceId"].ShouldNotBeNull().GetValue<string>().ShouldNotBeNullOrWhiteSpace();
         int.TryParse(
                 s: second.RetryAfter.ShouldHaveSingleItem(),
                 style: NumberStyles.None,

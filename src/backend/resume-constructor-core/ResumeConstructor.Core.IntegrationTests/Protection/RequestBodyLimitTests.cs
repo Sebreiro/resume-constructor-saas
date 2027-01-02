@@ -43,10 +43,10 @@ public sealed class RequestBodyLimitTests
                 cancellationToken: Token);
 
         response.StatusCode.ShouldBe(expected: HttpStatusCode.RequestEntityTooLarge);
-        response.Content.Headers.ContentType?.MediaType.ShouldBe(expected: ProblemMediaType);
+        response.Content.Headers.ContentType.ShouldNotBeNull().MediaType.ShouldBe(expected: ProblemMediaType);
         JsonObject body = await ReadBodyAsync(response: response);
-        body["status"]?.GetValue<int>().ShouldBe(expected: (int)HttpStatusCode.RequestEntityTooLarge);
-        body["traceId"]?.GetValue<string>().ShouldNotBeNullOrWhiteSpace();
+        body["status"].ShouldNotBeNull().GetValue<int>().ShouldBe(expected: (int)HttpStatusCode.RequestEntityTooLarge);
+        body["traceId"].ShouldNotBeNull().GetValue<string>().ShouldNotBeNullOrWhiteSpace();
         body.ContainsKey(propertyName: "code").ShouldBeFalse();
         body.ContainsKey(propertyName: "detail").ShouldBeFalse();
     }
@@ -74,7 +74,7 @@ public sealed class RequestBodyLimitTests
 
         response.StatusCode.ShouldBe(expected: HttpStatusCode.Unauthorized);
         JsonObject body = await ReadBodyAsync(response: response);
-        body["code"]?.GetValue<string>().ShouldBe(expected: "InvalidCredentials");
+        body["code"].ShouldNotBeNull().GetValue<string>().ShouldBe(expected: "InvalidCredentials");
     }
 
     private const int MaxBodyBytes = 24576;

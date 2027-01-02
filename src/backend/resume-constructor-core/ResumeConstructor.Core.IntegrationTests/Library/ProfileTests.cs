@@ -77,7 +77,7 @@ public sealed class ProfileTests
         saved.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
         saved.Text.ShouldBe(expected: expected);
         saved.IsNoStore.ShouldBeTrue();
-        library.Body["profile"]?.ToJsonString().ShouldBe(expected: expected);
+        library.Body["profile"].ShouldNotBeNull().ToJsonString().ShouldBe(expected: expected);
     }
 
     /// <summary>
@@ -204,10 +204,12 @@ public sealed class ProfileTests
         LibraryAnswer library = await LibraryCalls.GetLibraryAsync(client: client);
 
         saved.StatusCode.ShouldBe(expected: HttpStatusCode.OK);
-        saved.Body["fullName"]?.GetValue<string>().ShouldBe(expected: fullName);
-        saved.Body["location"]?.GetValue<string>().ShouldBe(expected: location);
-        library.Body["profile"]?["fullName"]?.GetValue<string>().ShouldBe(expected: fullName);
-        library.Body["profile"]?["location"]?.GetValue<string>().ShouldBe(expected: location);
+        saved.Body["fullName"].ShouldNotBeNull().GetValue<string>().ShouldBe(expected: fullName);
+        saved.Body["location"].ShouldNotBeNull().GetValue<string>().ShouldBe(expected: location);
+        library.Body["profile"].ShouldNotBeNull()["fullName"].ShouldNotBeNull().GetValue<string>()
+                .ShouldBe(expected: fullName);
+        library.Body["profile"].ShouldNotBeNull()["location"].ShouldNotBeNull().GetValue<string>()
+                .ShouldBe(expected: location);
     }
 
     /// <summary>
