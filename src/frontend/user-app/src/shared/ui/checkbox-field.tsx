@@ -27,17 +27,27 @@ export type CheckboxFieldProps = Omit<ComponentProps<"input">, "type" | "childre
  * ticks the box, and a link inside the label is followed without ticking it, as the browser does for a native label.
  * With an error the box is marked invalid and is described by the error line under the row. The error line is the
  * one of the shared text field, with the same alert rule: it is an alert only with an alert key, which a screen
- * sets when keyboard focus is already on the box, where no focus move would read the line. The part adds a passed
- * `className` to the checkbox after its own.
+ * sets when keyboard focus is already on the box, where no focus move would read the line. A passed
+ * `aria-describedby` stays: the error line is read first, and then what it names. The part adds a passed `className`
+ * to the checkbox after its own.
  *
  * @param props - The label, the error, the alert key and the native checkbox attributes.
  * @returns The field: the row of the box and its label, and the error line under it.
  */
-export const CheckboxField = ({ children, error, errorAlertKey, id, className, ...native }: CheckboxFieldProps) => {
+export const CheckboxField = ({
+  children,
+  error,
+  errorAlertKey,
+  id,
+  className,
+  "aria-describedby": hintIds,
+  ...native
+}: CheckboxFieldProps) => {
   const generatedId = useId();
   const boxId = id ?? generatedId;
   const errorId = error === undefined ? undefined : `${boxId}-error`;
   const classNames = [styles["box"], className].filter((name) => name !== undefined);
+  const describedBy = [errorId, hintIds].filter((ids) => ids !== undefined);
 
   return (
     <div className={styles["field"]}>
@@ -48,7 +58,7 @@ export const CheckboxField = ({ children, error, errorAlertKey, id, className, .
           type="checkbox"
           className={classNames.join(" ")}
           aria-invalid={error === undefined ? undefined : true}
-          aria-describedby={errorId}
+          aria-describedby={describedBy.length === 0 ? undefined : describedBy.join(" ")}
         />
         <label className={styles["label"]} htmlFor={boxId}>
           {children}
