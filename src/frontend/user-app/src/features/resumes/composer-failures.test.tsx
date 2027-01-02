@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { userEvent } from "vitest/browser";
 import { applyAccountMock, applyResumesMock, releaseHeldResumeRequests, sessionQueryOptions } from "@/api";
 import type { LibraryResponseDto, ResumeResponseDto } from "@/api";
 import { fullResume, generatedCase, pressByKey, resumeLibrary, waitForArrival } from "@/shared/testing";
@@ -213,16 +214,17 @@ test.for(["Fortran", "Move down TypeScript"])(
   async (name) => {
     await openLoaded(
       { calls: { showResumeItems: { late: "failed" }, orderResumeItems: { late: "failed" } } },
-      { hash: "#skills", size: [414, 500] },
+      { hash: "#skills", size: [414, 800] },
     );
     const control = name === "Fortran" ? box(name) : button(name);
     await expect.poll(() => document.getElementById("skills")?.contains(document.activeElement)).toBe(true);
-    control.element().focus();
-    await expect.poll(() => topOf(control.element())).toBeLessThan(420);
+    control.element().focus({ preventScroll: true });
+    window.scrollBy(0, topOf(control.element()) - 400);
+    await expect.poll(() => Math.abs(topOf(control.element()) - 400)).toBeLessThan(1);
     const [element, top] = [control.element(), topOf(control.element())];
     const stays = name === "Fortran" ? element : box("Tools").element();
 
-    await (name === "Fortran" ? box(name).click() : pressByKey(control));
+    await userEvent.keyboard(name === "Fortran" ? " " : "{Enter}");
     await expect.element(savingLine).toBeVisible();
     expect(Math.abs(topOf(element) - top)).toBeLessThanOrEqual(1);
     await expect.poll(sentOperations).toHaveLength(1);

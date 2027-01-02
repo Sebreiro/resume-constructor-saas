@@ -274,10 +274,43 @@ imports only that file.
     signs in first and is then on the same page again.
     - `resumes-screen.tsx` is the page at `/resumes` (`ResumesScreen`): the title and a sentence that says what a
       resume is.
-    - `composer-screen.tsx` is the page of one resume at `/resumes/$resumeId` (`ComposerScreen`): the title, a link to
-      the list and a link to the library. The address proves nothing about the resume: any id of the address opens the
-      page. The router gives the screen the id also as its React `key`, so a move from one resume to another starts the
-      page anew and carries nothing over.
+    - `composer-screen.tsx` is the page of one resume at `/resumes/$resumeId` (`ComposerScreen`): every item of the
+      library as a choice, and beside it what the resume shows. A tick and a move are on the page at once and are saved
+      without a button. The router gives the screen the id also as its React `key`, so a move from one resume to
+      another starts the page anew and carries nothing over.
+    - `use-resume-changes.ts` is the one way in and the one way out of the composer (`useResumeChanges`). A press goes
+      in, is turned into changes and given to the queue of the api module. Out come the resume, the choices and the
+      content: the last answer of the server with every change that waits on top of it, in the order of the presses. It
+      is the only place of the app that calls `resolveResume`, so a part that needs the content takes it from here.
+      `contract-fit.test.ts` proves that the answers of the server are what the resolver reads, and that its changes
+      are what the queue sends.
+    - `use-composer-load.ts` reads the session, the library and the resume as one wait with one failure
+      (`useComposerLoad`). When the browser shows the tab again, the page waits for the answer of the session, reads the
+      library and the resume together and takes both in one step; a failure of this read is silent. The queue uses the
+      same read after a change that was refused, and asks the session before it.
+    - `gone-page.tsx` is the page of an address that names no resume of the user (`GonePage`). It says the same for an
+      unknown, a deleted and a foreign one, so it tells nothing about other accounts.
+    - `composer-frame.tsx` draws the page from given values (`ComposerFrame`), always at the same place of the tree: the
+      title, the announcement region, the sentence and the two links stay while the page waits, after a failure and
+      when the resume is there. `composer-sections.ts` lists the sections for the links and for an address with one.
+    - `save-bar.tsx` is the bar that says whether the last changes are saved (`SaveBar`), with "Try again" after a
+      failure and "Got it" after a change from elsewhere. It stays at the top of the window, and `use-bar-in-place.ts`
+      holds the page in place when it gets higher or lower.
+    - `choices-part.tsx` is the region of the choices (`ChoicesPart`): the line on new items (`new-items-line.tsx`) and
+      the sections (`choice-section.tsx`, `choice-list.tsx`, `choice-row.tsx`, `choice-actions.tsx`).
+      `choice-texts.ts` says what an item is called and why a ticked one is not shown. `use-press-in-place.ts` keeps the
+      pressed control where it was in the window.
+    - `content-area.tsx` is the region with what the resume shows (`ContentArea`). `resume-content.tsx` and
+      `content-item.tsx` draw it, and `first-difference.ts` finds the place that a press changed, which the area
+      brings into view.
+    - `press-texts.ts` says what a press did beside what its control says itself, and `use-joined-announcements.ts` says
+      the texts of quick presses together, half a second after the last one. Only the announcement region and the alert
+      of the bar speak in the composer.
+    - A press draws only the rows that change. `large-resume.test.tsx` holds that with 2,000 items of which 1,000 are
+      ticked: it counts the rows and texts that a tick and a move of a section draw again, and it measures each press
+      until the content is drawn. The limit is 2 seconds. A machine of CI can be four times slower than the one of a
+      developer, so a press that takes more than 500 milliseconds there is too slow: look for what is drawn or
+      computed without need, and leave the limit as it is.
   - `src/features/account/` holds the seven account pages, one screen per file: sign-up at `/sign-up`, the
     consent page of a Google sign-up at `/sign-up/google`, sign-in at `/sign-in`, forgot-password at
     `/forgot-password`, reset-password at `/reset-password`, e-mail verification at `/verify-email` and the
@@ -435,8 +468,8 @@ imports only that file.
   - `keep-in-place.ts` keeps an element where it is on the screen through a step that changes what stands above it
     (`keepInPlace`).
   - `known-parts.ts` keeps the objects of an older answer that say the same as those of a newer one (`useKnownParts`),
-    and `use-newest.ts` keeps a function the same one at each drawing (`useNewest`), so a part in `memo` is not drawn
-    again.
+    also when an item or a section stands in another place of its list, and `use-newest.ts` keeps a function the same
+    one at each drawing (`useNewest`). So a part in `memo` is not drawn again.
   - `waiting-part.tsx` tells the buttons of a part that the page waits (`WaitingPart`, `useIsWaiting`), and the items
     around them are not drawn again.
 - `src/shared/resume/`: what a resume shows, as one pure function from the library and the stored resume
@@ -504,7 +537,9 @@ imports only that file.
   check leaves the folder out. `screen-harness.tsx` renders a screen inside a router and a query client and checks
   that "Try again" keeps its place while its request runs. `screen-cases.tsx` holds the cases every screen test
   shares: the kinds of a failed request and the check of a running request. `contrast-theme.ts` shows a page with the
-  colors of a contrast theme of the system, which only Chromium can do.
+  colors of a contrast theme of the system, which only Chromium can do. `resume-fixture.ts` holds a full library with a
+  resume over it and what that resume shows, `resume-generator.ts` makes a library with a resume from a number, and
+  `large-library.ts` holds a library of 2,000 items with a resume that shows 1,000 of them.
 - `src/shared/i18n/`: the interface texts. It holds the translation files
   (`locales/<language>/<namespace>.json`), the one translation instance and the language select, and it is the only
   module that imports the translation library. The namespace `common` holds the texts of every screen and of the
@@ -550,7 +585,8 @@ imports only that file.
     change the library is read again. It answers `saved` with that library, or `savedNotRead`, and rejects only when
     the change was not stored. The call of a move, such as `useOrderContacts`, sends only, because the move reads the
     library itself. `readStoredLibrary` reads the library after a refusal or a move, puts it on the page and gives it
-    back, and rejects when that read fails. `showStoredLibrary` does the same behind the page after a change that got
+    back, and rejects when that read fails. A page can hand it another read, such as the one of a resume, and takes both
+    answers in one step. `showStoredLibrary` does the same behind the page after a change that got
     no answer, and `readPageLibrary` is the read after a stored change, in which only an answer counts. `sent-once.ts`
     holds the options every call of the module shares.
   - `resume-query.ts` holds the two queries of the resumes. The list (`resumesQueryOptions`) is kept for one minute

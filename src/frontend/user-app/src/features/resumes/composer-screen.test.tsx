@@ -282,12 +282,21 @@ const topOfSection = (id: string): number =>
 
 const isAtSection = (id: string) => (): boolean => topOfSection(id) >= 0 && topOfSection(id) < 200;
 
+/**
+ * Tells whether the title is in the window. WebKit brings what gets focus there only after the call.
+ */
+const isTitleInSight = (): boolean => {
+  const { top, bottom } = title.element().getBoundingClientRect();
+  return top >= 0 && bottom <= window.innerHeight;
+};
+
 test.for(["skills", volunteering])("an address with #%s opens the page at that section, once", async (id) => {
   const { queryClient } = await openLoaded({}, { hash: `#${id}`, size: [1000, 400] });
 
   await expect.poll(isAtSection(id)).toBe(true);
   expect(document.getElementById(id)?.contains(document.activeElement)).toBe(true);
   focusPageTitle();
+  await expect.poll(isTitleInSight).toBe(true);
   const scrolled = window.scrollY;
   await queryClient.refetchQueries();
   await waitForArrival();

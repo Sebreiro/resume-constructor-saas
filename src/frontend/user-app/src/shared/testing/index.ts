@@ -1,4 +1,5 @@
 export { showContrastTheme } from "./contrast-theme";
+export { largeLibrary, largeResume } from "./large-library";
 export { fullResolvedResume, fullResume, resumeLibrary } from "./resume-fixture";
 export type { StoredResume } from "./resume-fixture";
 export { generatedCase, libraryItems, libraryOf, resumeOf, ticked } from "./resume-generator";
