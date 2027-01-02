@@ -56,6 +56,15 @@ export interface LibraryItem {
 }
 
 /**
+ * The stops of the Tab key on the links to the sections, in the order of the page. They stand above the first section.
+ */
+export const sectionLinkStops: readonly FocusStop[] = [libraryTexts.profile, libraryTexts.work].map((name) => ({
+  landmark: "main",
+  role: "link",
+  name,
+}));
+
+/**
  * Finds a part of the library page by its heading.
  *
  * @param page - The page of the test.

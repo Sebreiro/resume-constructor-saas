@@ -44,6 +44,9 @@ export type ItemPlace = Pick<LibraryPlace, "kind" | "id">;
  * What {@link useLibraryFocus} gives the page.
  */
 export interface LibraryFocus {
+  /** Tells whether focus is on a button of the page that is unavailable, because it waits for a request. */
+  readonly isOnWaitingButton: () => boolean;
+
   /** Gives the element id of a place. The element that stands there carries it, and a name can be joined from it. */
   readonly idOf: (place: LibraryPlace) => string;
 
@@ -124,6 +127,10 @@ export const useLibraryFocus = (): LibraryFocus => {
 
   return {
     idOf,
+    isOnWaitingButton: () => {
+      const focused = document.activeElement;
+      return focused?.getAttribute("aria-disabled") === "true" && focused.id.startsWith(`${pageId}-`);
+    },
     moveTo: (...places) => {
       setTarget({ ids: places.map(idOf), isRescue: false });
     },

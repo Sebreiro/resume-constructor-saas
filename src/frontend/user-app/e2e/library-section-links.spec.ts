@@ -1,4 +1,4 @@
-import type { Locator, Page } from "@playwright/test";
+import type { Locator, Page, Route } from "@playwright/test";
 import { expectFocusOn } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
 import { itemNamed, libraryPath, libraryTexts, openFilledLibrary, partOf } from "./library.ts";
@@ -40,15 +40,17 @@ const linkTo = (page: Page, name: string): Locator =>
     .getByRole("link", { name, exact: true });
 
 /**
- * Sees that the heading of a section stands at the top of the window, with the room of the design above it.
+ * Sees that the heading of a section stands at the top of the window, with the room of the design above it. A browser
+ * scrolls by whole pixels, so the room can differ by less than one.
  *
  * @param page - The page of the test.
  * @param name - The text of the heading.
  */
 const expectAtTop = async (page: Page, name: string): Promise<void> => {
-  const readTop = () => headingOf(page, name).evaluate((heading) => Math.round(heading.getBoundingClientRect().top));
+  const readTop = () => headingOf(page, name).evaluate((heading) => heading.getBoundingClientRect().top);
 
-  await expect.poll(readTop, `the room above the heading "${name}"`).toBe(roomAbove);
+  await expect.poll(readTop, `the room above the heading "${name}"`).toBeGreaterThan(roomAbove - 1);
+  await expect.poll(readTop, `the room above the heading "${name}"`).toBeLessThan(roomAbove + 1);
 };
 
 const expectFocusOnHeading = (page: Page, name: string): Promise<void> =>
@@ -117,6 +119,7 @@ test("'Back' and 'Forward' bring the place up again, move no focus and ask nothi
   await linkTo(page, libraryTexts.work).click();
   await expectAtTop(page, libraryTexts.work);
   await field.focus();
+  await expect(field).toBeInViewport();
 
   await page.goBack();
   await expect(page).toHaveURL(`${libraryPath}#profile`);
@@ -171,3 +174,40 @@ test("'Library' in the header goes to the top, its title and the address without
   }
   await expectFormKept();
 });
+
+/**
+ * How the save of {@link openChangedForm} ends after the user went to another section, and what the page shows then.
+ */
+const endings = [
+  {
+    name: "ends well",
+    end: (route: Route) => route.continue(),
+    expectTold: (page: Page) => expect(page.getByText("Saved.", { exact: true })).toBeAttached(),
+  },
+  {
+    name: "fails",
+    end: (route: Route) => route.abort(),
+    expectTold: (page: Page) =>
+      expect(partOf(page, libraryTexts.contacts).getByRole("form").getByRole("alert")).toBeAttached(),
+  },
+] as const;
+
+for (const { name, end, expectTold } of endings) {
+  test(`a save that ${name} leaves focus and the view at the section the user went to`, async ({ page }) => {
+    const { field } = await openChangedForm(page);
+    const sent = new Promise<Route>((resolve) => {
+      void page.route(/\/api\/library\/contacts\//u, resolve);
+    });
+    await field.press("Enter");
+    const held = await sent;
+    await linkTo(page, libraryTexts.work).click();
+    await expectFocusOnHeading(page, libraryTexts.work);
+    await expectAtTop(page, libraryTexts.work);
+
+    await end(held);
+
+    await expectTold(page);
+    await expectFocusOnHeading(page, libraryTexts.work);
+    await expectAtTop(page, libraryTexts.work);
+  });
+}

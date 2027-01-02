@@ -1,11 +1,20 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { applyLibraryMock, mockFilledLibrary } from "@/api";
+import { applyLibraryMock, mockFilledLibrary, releaseHeldLibraryRequests } from "@/api";
+import type { LibraryCallAnswer, LibraryOperationName } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import { makeTallPage } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
-import { button, heading, renderLibraryScreen, renderWithLibrary, resizePage } from "./library-test-page";
+import {
+  button,
+  heading,
+  renderLibraryScreen,
+  renderWithLibrary,
+  resizePage,
+  testEmail,
+  testPhone,
+} from "./library-test-page";
 
 const links = page.getByRole("navigation", { name: "Sections of your library", exact: true });
 
@@ -157,4 +166,136 @@ test.for([
   expect(lower?.top).toBe(upper?.bottom);
   expect(lower?.left).toBe(upper?.left);
   expect(boxes().map(({ height }) => Math.round(height))).toEqual([31, 31]);
+});
+
+/**
+ * A change of the contact of the filled library, by what a user presses and what the page shows of its end.
+ */
+interface RunningChange {
+  readonly name: string;
+
+  readonly operation: LibraryOperationName;
+
+  /** Starts the change, and sees that it runs. */
+  readonly start: () => Promise<void>;
+
+  /** What the page announces after a good end. */
+  readonly done: string;
+
+  /** Sees what the page shows after a failure. */
+  readonly expectKept: () => Promise<void>;
+}
+
+const email = page.getByLabelText("E-mail address", { exact: true });
+
+const question = page.getByRole("group", { name: /^Delete this contact\?/u });
+
+const runningChanges: readonly [RunningChange, ...RunningChange[]] = [
+  {
+    name: "a save",
+    operation: "editContact",
+    start: async () => {
+      await button("Edit E-mail ada@example.test").click();
+      await email.fill("grace@example.test");
+      await userEvent.keyboard("{Enter}");
+      await expect.element(page.getByRole("form")).toHaveAttribute("aria-busy", "true");
+    },
+    done: "Saved.",
+    expectKept: async () => {
+      await expect.element(email).toHaveValue("grace@example.test");
+      await expect.element(page.getByRole("form").getByRole("alert")).toBeInTheDocument();
+    },
+  },
+  {
+    name: "a delete",
+    operation: "deleteContact",
+    start: async () => {
+      await button("Delete E-mail ada@example.test").click();
+      await button("Delete the contact").click();
+      await expect.element(question).toHaveAttribute("aria-busy", "true");
+    },
+    done: "Deleted.",
+    expectKept: () => expect.element(question.getByRole("alert")).toBeInTheDocument(),
+  },
+  {
+    name: "a move",
+    operation: "orderContacts",
+    start: async () => {
+      await button("Move down E-mail ada@example.test").click();
+      await expect.element(button("Move down E-mail ada@example.test")).toHaveAttribute("aria-disabled", "true");
+    },
+    done: "E-mail: now 2 of 2.",
+    expectKept: () =>
+      expect.element(page.getByRole("region", { name: "Contacts" }).getByRole("alert")).toBeInTheDocument(),
+  },
+];
+
+/**
+ * Starts a change whose answer is held, and goes to the work experience meanwhile.
+ *
+ * @param change - The change.
+ * @param answer - The answer of the server.
+ * @returns The reader of the announcement region, and the check that focus and the view stayed at that section.
+ */
+const goOnDuring = async ({ operation, start }: RunningChange, answer: LibraryCallAnswer) => {
+  await makeTallPage(300);
+  const { announced } = await renderLibraryScreen({
+    library: { ...mockFilledLibrary, contacts: [testEmail, testPhone] },
+    calls: { [operation]: answer },
+  });
+  await start();
+  await linkTo("Work experience").click();
+  await expect.element(heading("Work experience")).toHaveFocus();
+  await expect.poll(() => topOf("Work experience")).toBe(16);
+
+  return {
+    announced,
+    expectStayed: async (): Promise<void> => {
+      await waitForArrival();
+      await expect.element(heading("Work experience")).toHaveFocus();
+      expect(Math.abs(topOf("Work experience") - 16)).toBeLessThanOrEqual(1);
+    },
+  };
+};
+
+test.for(runningChanges)("$name that ends well leaves the user at the section of the link", async (change) => {
+  const { announced, expectStayed } = await goOnDuring(change, "loading");
+
+  releaseHeldLibraryRequests();
+
+  await expect.poll(announced).toBe(change.done);
+  await expect.element(page.getByRole("form")).not.toBeInTheDocument();
+  await expect.element(question).not.toBeInTheDocument();
+  await expectStayed();
+});
+
+test.for(runningChanges)(
+  "$name that fails leaves the user at the section, and says so in its place",
+  async (change) => {
+    const { expectStayed } = await goOnDuring(change, { late: "failed" });
+
+    releaseHeldLibraryRequests();
+
+    await change.expectKept();
+    await expectStayed();
+  },
+);
+
+test("a save that ends well leaves the user in the header", async () => {
+  await renderWithLibrary(
+    <>
+      <button type="button">Elsewhere</button>
+      <LibraryScreen />
+    </>,
+    { library: mockFilledLibrary, calls: { editContact: "loading" } },
+  );
+  await expect.element(heading("Contacts")).toBeVisible();
+  await runningChanges[0].start();
+  button("Elsewhere").element().focus();
+
+  releaseHeldLibraryRequests();
+
+  await expect.element(page.getByText("Saved.", { exact: true })).toBeInTheDocument();
+  await waitForArrival();
+  await expect.element(button("Elsewhere")).toHaveFocus();
 });

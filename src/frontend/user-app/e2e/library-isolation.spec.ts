@@ -60,8 +60,8 @@ const expectEmptyLibrary = async (page: Page): Promise<void> => {
     [libraryTexts.work, libraryTexts.noJobs],
   ] as const) {
     await expect(partOf(page, part).getByText(text, { exact: true })).toBeVisible();
+    await expect(partOf(page, part).getByRole("listitem")).toHaveCount(0);
   }
-  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(0);
 };
 
 test("the next user of a browser sees an empty library and no word of the one before", async ({ page }) => {

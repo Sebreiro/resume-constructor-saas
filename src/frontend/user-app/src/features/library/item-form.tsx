@@ -100,7 +100,7 @@ export const ItemForm = ({ title, form, children, isWide = false }: ItemFormProp
   const [titleId, messageId] = [`${id}-title`, `${id}-message`];
   const { formRef, isWaiting, isBlocked, message, choice, onSubmit, onCancel } = form;
 
-  const answerRef = useAnswerInSight<HTMLDivElement>(message, isWaiting);
+  const answerRef = useAnswerInSight<HTMLDivElement>(message, isWaiting, () => [formRef.current]);
 
   const submit = (event: SubmitEvent<HTMLFormElement>): void => {
     event.preventDefault();

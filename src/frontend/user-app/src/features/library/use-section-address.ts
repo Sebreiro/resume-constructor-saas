@@ -77,6 +77,65 @@ const keepPlaceOfAddress = (): (() => void) => {
 };
 
 /**
+ * Where the section with keyboard focus stands; no section when focus is in none.
+ */
+interface StandingSection {
+  readonly section: Element | undefined;
+
+  /** The distance from the top of the window. */
+  readonly top: number;
+
+  /** The distance from the top of the page, which only a change of what stands above can change. */
+  readonly depth: number;
+}
+
+/**
+ * Reads where that section stands now. A user who is in a form is not meant: an open form keeps its place on its own.
+ */
+const readStanding = (): StandingSection => {
+  const focused = document.activeElement;
+  const sections = focused?.closest("form") ? [] : librarySections.map(({ id }) => document.getElementById(id));
+  const section = sections.find((part) => part?.contains(focused) === true) ?? undefined;
+  const top = section?.getBoundingClientRect().top ?? 0;
+
+  return { section, top, depth: Math.round(top + window.scrollY) };
+};
+
+/**
+ * Keeps the section with keyboard focus where it is in the window while something above it gets higher or lower, such
+ * as a form that closes because its save ended. Where the browser has done it already, nothing is left to do. Safari
+ * does not do it, also where it knows `overflow-anchor`, so the page would jump for a user who went on to another
+ * section.
+ *
+ * @param signal - Ends it.
+ */
+const keepSectionInPlace = (signal: AbortSignal): void => {
+  let standing = readStanding();
+  const note = (): void => {
+    standing = readStanding();
+  };
+  const noteScroll = (): void => {
+    if (readStanding().depth === standing.depth) {
+      note();
+    }
+  };
+  const observer = new ResizeObserver(() => {
+    const { section, top } = readStanding();
+    const moved = Math.round(top - standing.top);
+    if (section !== undefined && section === standing.section && moved !== 0) {
+      window.scrollBy({ top: moved, behavior: "instant" });
+    }
+    note();
+  });
+  observer.observe(document.body);
+  document.addEventListener("focusin", note, { signal });
+  window.addEventListener("scroll", noteScroll, { signal });
+  signal.addEventListener("abort", () => {
+    observer.disconnect();
+  });
+};
+
+/**
  * Follows a section in the address of the library page where the router and the browser do not.
  *
  * - The page is opened at the section when its library is shown for the first time in a visit, also after "Try again".
@@ -87,6 +146,7 @@ const keepPlaceOfAddress = (): (() => void) => {
  *   reports it as it reports "Back", but gives the new entry of the history no state, and every entry of the router has
  *   one.
  * - "Back" and "Forward" between places of the page move the view, which the router does, and no focus.
+ * - A user who went to a section stays there when an answer changes the page above it: {@link keepSectionInPlace}.
  *
  * @returns The function to call when a library is shown. It answers whether the page was opened at a section, so no
  * other place takes focus.
@@ -98,6 +158,7 @@ export const useSectionAddress = (): (() => boolean) => {
     const listening = new AbortController();
     const letBrowserScroll = keepPlaceOfAddress();
     const giveFocusBack = listenForLostFocus(listening.signal);
+    keepSectionInPlace(listening.signal);
     const onPlaceChange = ({ newURL }: HashChangeEvent): void => {
       const { pathname, hash } = window.location;
       const section = sectionNamed(hash.slice(1));
