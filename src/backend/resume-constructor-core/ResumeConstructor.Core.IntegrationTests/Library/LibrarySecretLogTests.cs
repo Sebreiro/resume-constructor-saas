@@ -336,6 +336,7 @@ public sealed class LibrarySecretLogTests
             .. JobSteps(filled: filled),
             .. RoleSteps(filled: filled),
             .. BulletSteps(filled: filled),
+            .. SpokenLanguageSteps(filled: filled),
             .. DeletionSteps(filled: filled),
         ];
     }
@@ -354,6 +355,10 @@ public sealed class LibrarySecretLogTests
                     ApiRoutes.LibraryRoleBulletsOrder,
                     LibraryCalls.BulletsOf(roleId: filled.RoleIds[0]),
                     [.. filled.BulletIds]),
+            (
+                    ApiRoutes.LibrarySpokenLanguagesOrder,
+                    ApiRoutes.LibrarySpokenLanguages,
+                    [.. filled.SpokenLanguageIds]),
         ];
         return lists.Select(selector: list => Step.At(
                 method: HttpMethod.Put,
@@ -576,6 +581,71 @@ public sealed class LibrarySecretLogTests
         ];
     }
 
+    private static Step[] SpokenLanguageSteps(LibraryFiller.Filled filled)
+    {
+        return StepsOfAList(
+                libraryId: filled.LibraryId,
+                listPattern: ApiRoutes.LibrarySpokenLanguages,
+                itemPattern: ApiRoutes.LibrarySpokenLanguage,
+                itemId: filled.SpokenLanguageIds[0],
+                added:
+                [
+                    LibraryBodies.SpokenLanguage(name: "Quokkish", level: "C1"),
+                    LibraryBodies.SpokenLanguage(name: "Numbatish", level: "B1"),
+                    LibraryBodies.SpokenLanguage(name: $"Dingoish{Bell}", level: "A2"),
+                    LibraryBodies.SpokenLanguage(name: "Potorooish", level: "Level Potoroo"),
+                ],
+                edited:
+                [
+                    LibraryBodies.SpokenLanguage(name: "Old Quokkish", level: "C2"),
+                    LibraryBodies.SpokenLanguage(name: "Old Numbatish", level: "B2"),
+                    LibraryBodies.SpokenLanguage(name: $"Old Dingoish{Bell}", level: "A1"),
+                    LibraryBodies.SpokenLanguage(name: "Old Potorooish", level: "Level Pademelon"),
+                ]);
+    }
+
+    /// <summary>
+    /// Makes the steps that add an item to a list of the library itself and edit its first item. Of each values the
+    /// first ones are stored. The second ones are refused for the library of somebody else or for the version, and the
+    /// rest for themselves. A body that cannot be read is refused too.
+    /// </summary>
+    private static Step[] StepsOfAList(
+            Guid libraryId,
+            string listPattern,
+            string itemPattern,
+            Guid itemId,
+            JsonObject[] added,
+            JsonObject[] edited)
+    {
+        return
+        [
+            Step.At(
+                    method: HttpMethod.Post,
+                    pattern: listPattern,
+                    address: listPattern,
+                    stored: LibraryBodies.Add(libraryId: libraryId, values: added[0]),
+                    refused:
+                    [
+                        LibraryBodies.Add(libraryId: Guid.NewGuid(), values: added[1]),
+                        .. added.Skip(count: 2)
+                                .Select(selector: values => LibraryBodies.Add(libraryId: libraryId, values: values)),
+                        Unbound(text: "Section Bandicoot"),
+                    ]),
+            Step.At(
+                    method: HttpMethod.Put,
+                    pattern: itemPattern,
+                    address: LibraryCalls.AddressOf(list: listPattern, id: itemId),
+                    stored: LibraryBodies.Edit(version: 1, values: edited[0]),
+                    refused:
+                    [
+                        LibraryBodies.Edit(version: 9, values: edited[1]),
+                        .. edited.Skip(count: 2)
+                                .Select(selector: values => LibraryBodies.Edit(version: 1, values: values)),
+                        Unbound(text: "Section Bilby"),
+                    ]),
+        ];
+    }
+
     /// <summary>
     /// Deletes the second item of every list, from the lowest level up. The role is the second one of the first job,
     /// and the job is the second one, so none of them went with another.
@@ -588,6 +658,7 @@ public sealed class LibrarySecretLogTests
             (ApiRoutes.LibraryRole, LibraryCalls.Roles, filled.RoleIds[1]),
             (ApiRoutes.LibraryJob, ApiRoutes.LibraryJobs, filled.JobIds[1]),
             (ApiRoutes.LibraryContact, ApiRoutes.LibraryContacts, filled.ContactIds[1]),
+            (ApiRoutes.LibrarySpokenLanguage, ApiRoutes.LibrarySpokenLanguages, filled.SpokenLanguageIds[1]),
         ];
         return items.Select(selector: item => new Step(
                 method: HttpMethod.Delete,

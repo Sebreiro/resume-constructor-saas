@@ -149,8 +149,8 @@ fail and name the route.
 
 A new kind of item gets its names in `RouteSamples` first, and the address under which it is deleted in the list of
 deletions in `WrongUserTests`. Its list gets one entry in `LibraryLists`, for which `LibraryOrderTests` prove the order
-and `CreationMomentTests` the moment an item was made. A route that asks for no session joins the list of public routes in `WrongUserTests` with
-its reason; a route of the library never does.
+and `CreationMomentTests` the moment an item was made. A route that asks for no session joins the list of public
+routes in `WrongUserTests` with its reason; a route of the library never does.
 
 ### Loading and saving
 

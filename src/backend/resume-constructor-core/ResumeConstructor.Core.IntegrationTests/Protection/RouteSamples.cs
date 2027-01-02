@@ -54,6 +54,12 @@ internal static class RouteSamples
     /// <summary>The name of the id of the second bullet of the first role.</summary>
     internal const string SecondBulletId = "secondBulletId";
 
+    /// <summary>The name of the id of the first spoken language.</summary>
+    internal const string SpokenLanguageId = "spokenLanguageId";
+
+    /// <summary>The name of the id of the second spoken language.</summary>
+    internal const string SecondSpokenLanguageId = "secondSpokenLanguageId";
+
     /// <summary>Gets the rows.</summary>
     internal static IReadOnlyList<RouteSample> All
     {
@@ -84,6 +90,8 @@ internal static class RouteSamples
             [SecondRoleId] = filled.RoleIds[1],
             [BulletId] = filled.BulletIds[0],
             [SecondBulletId] = filled.BulletIds[1],
+            [SpokenLanguageId] = filled.SpokenLanguageIds[0],
+            [SecondSpokenLanguageId] = filled.SpokenLanguageIds[1],
         };
     }
 
@@ -219,6 +227,23 @@ internal static class RouteSamples
                 editBody: _ => LibraryCalls.EditBulletBody(
                         version: 1,
                         runs: LibraryCalls.Run(text: "Changed it"))),
+        .. RowsOfAList(
+                parentId: null,
+                firstId: SpokenLanguageId,
+                secondId: SecondSpokenLanguageId,
+                listPattern: ApiRoutes.LibrarySpokenLanguages,
+                itemPattern: ApiRoutes.LibrarySpokenLanguage,
+                orderPattern: ApiRoutes.LibrarySpokenLanguagesOrder,
+                added: ChangeAction.SpokenLanguageAdded,
+                edited: ChangeAction.SpokenLanguageEdited,
+                deleted: ChangeAction.SpokenLanguageDeleted,
+                reordered: ChangeAction.SpokenLanguagesReordered,
+                addBody: ids => LibraryBodies.Add(
+                        libraryId: ids[LibraryId],
+                        values: LibraryBodies.SpokenLanguage(name: "Basque", level: "B1")),
+                editBody: _ => LibraryBodies.Edit(
+                        version: 1,
+                        values: LibraryBodies.SpokenLanguage(name: "Basque", level: "B2"))),
     ];
 
     /// <summary>

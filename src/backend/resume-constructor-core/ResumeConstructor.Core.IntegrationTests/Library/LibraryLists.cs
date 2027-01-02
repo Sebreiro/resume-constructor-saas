@@ -88,6 +88,21 @@ internal static class LibraryLists
                     version: 1,
                     runs: LibraryCalls.Run(text: "Changed it")),
         },
+        new Entry
+        {
+            Name = "spokenLanguages",
+            AddressOf = _ => ApiRoutes.LibrarySpokenLanguages,
+            AddressOfItems = ApiRoutes.LibrarySpokenLanguages,
+            PathInAnswer = ["spokenLanguages"],
+            IdsOf = filled => filled.SpokenLanguageIds,
+            IdsOfOtherListsOf = filled => [filled.EducationIds[0]],
+            NewItemOf = libraryId => LibraryBodies.Add(
+                    libraryId: libraryId,
+                    values: LibraryBodies.SpokenLanguage(name: "Basque", level: "B1")),
+            EditOfTheNewItem = () => LibraryBodies.Edit(
+                    version: 1,
+                    values: LibraryBodies.SpokenLanguage(name: "Basque", level: "B2")),
+        },
     ];
 
     /// <summary>
