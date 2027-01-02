@@ -2,10 +2,10 @@ import { isSafeLink, isSafeWebLink, toCanonicalRuns, withScheme } from "@/shared
 import type { TextRun } from "@/shared/formatted-text";
 import { requiredError } from "@/shared/forms";
 import type { FieldError, FieldErrorsOf } from "@/shared/forms";
+import { isBefore, joinPartialDate, readPartialDate } from "@/shared/library-view";
 import type { DateRangeValues, DateValue } from "./date-fields";
 import { toSingleLine } from "./item-values";
 import { libraryLimits } from "./library-limits";
-import { isBefore, joinPartialDate, readPartialDate } from "./partial-date";
 
 /**
  * The error of a value that is wrong in another way than by its length.

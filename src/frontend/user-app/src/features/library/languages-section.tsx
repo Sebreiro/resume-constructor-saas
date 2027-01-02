@@ -1,8 +1,8 @@
 import { useDeleteSpokenLanguage, useOrderSpokenLanguages } from "@/api";
 import type { SpokenLanguageResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import { LanguageLevelText } from "@/shared/library-view";
 import { ItemSection } from "./item-section";
-import { LanguageLevelText } from "./language-view";
 import type { PagePartProps } from "./library-page";
 import type { ListKind } from "./list-kind";
 

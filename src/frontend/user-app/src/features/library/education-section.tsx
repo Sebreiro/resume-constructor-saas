@@ -1,7 +1,7 @@
 import { useDeleteEducation, useOrderEducation } from "@/api";
 import type { EducationResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
-import { EducationDetails } from "./education-view";
+import { EducationDetails } from "@/shared/library-view";
 import { ItemSection } from "./item-section";
 import type { PagePartProps } from "./library-page";
 import type { ListKind } from "./list-kind";

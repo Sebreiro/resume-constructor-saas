@@ -1,5 +1,7 @@
 import { checkEmail } from "@/shared/forms";
 import type { FieldError, FieldErrorsOf } from "@/shared/forms";
+import { contactValueKinds, isBefore } from "@/shared/library-view";
+import type { ContactValueKind } from "@/shared/library-view";
 import {
   checkOptionalLine,
   checkRequiredDate,
@@ -10,13 +12,12 @@ import {
   hasRefusedCharacter,
   invalidError,
 } from "./field-rules";
-import { contactValueKinds, toContactRequest, toRoleRequest } from "./item-values";
+import { toContactRequest, toRoleRequest } from "./item-values";
 import type {
   BulletField,
   BulletFormValues,
   ContactField,
   ContactFormValues,
-  ContactValueKind,
   JobField,
   JobFormValues,
   NewJobField,
@@ -27,7 +28,6 @@ import type {
   RoleFormValues,
 } from "./item-values";
 import { libraryLimits } from "./library-limits";
-import { isBefore } from "./partial-date";
 
 /**
  * Checks what the fields of a role hold by the server's rules. Both dates need a year, and the end is not asked for

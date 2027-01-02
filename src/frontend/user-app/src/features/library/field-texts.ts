@@ -1,6 +1,7 @@
 import type { FieldErrorCode } from "@/api";
 import type { FieldError } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
+import { firstYear, lastYear } from "@/shared/library-view";
 import type { StartAndEndValues } from "./date-fields";
 import { isYear } from "./field-rules";
 import type { LibraryTextKey } from "./item-kind";
@@ -210,7 +211,7 @@ export const useFieldErrorText = <Field extends string, Values>(table: FieldText
       return accountText(`fieldError.${key}`);
     }
     return key === "yearInvalid"
-      ? t("fieldError.yearInvalid", { min: libraryLimits.firstYear, max: libraryLimits.lastYear })
+      ? t("fieldError.yearInvalid", { min: firstYear, max: lastYear })
       : t(`fieldError.${key}`, { max: new Intl.NumberFormat(language).format(limit ?? maxLength) });
   };
 };

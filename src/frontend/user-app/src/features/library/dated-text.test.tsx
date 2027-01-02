@@ -1,25 +1,24 @@
 import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { render } from "vitest-browser-react";
 import { applyLibraryMock, releaseHeldLibraryRequests, sentLibraryRequests, useAddContact } from "@/api";
 import type { ContactResponseDto } from "@/api";
-import { I18nProvider } from "@/shared/i18n";
+import { DatedTextLines } from "@/shared/library-view";
+import type { StoredDatedText } from "@/shared/library-view";
 import {
   checkDatedText,
   datedTextFields,
   DatedTextFields,
-  DatedTextLines,
   datedTextValuesOf,
   isSameDatedText,
   toDatedTextRequest,
   useDatedText,
 } from "./dated-text";
-import type { DatedTextField, DatedTextRequest, DatedTextValues, StoredDatedText } from "./dated-text";
+import type { DatedTextField, DatedTextRequest, DatedTextValues } from "./dated-text";
 import { dateRangeTexts, formattedTexts, useFieldErrorText } from "./field-texts";
 import type { ItemKind } from "./item-kind";
 import { KindForm } from "./kind-form";
 import { libraryKinds } from "./library-kinds";
-import { button, gapBetween, LibraryTestPage, renderWithLibrary } from "./library-test-page";
+import { button, LibraryTestPage, renderWithLibrary } from "./library-test-page";
 
 const box = "It is still going on";
 
@@ -168,29 +167,4 @@ test("any of the values makes the form another one", () => {
   expect(isSameDatedText({ ...stored, endYear: "2017" }, stored)).toBe(false);
   expect(isSameDatedText({ ...stored, runs: [] }, stored)).toBe(false);
   expect(isSameDatedText({ ...stored, isLinkTyped: true }, stored)).toBe(false);
-});
-
-const linesOf = async (item: StoredDatedText, between?: string) => {
-  const line = between === undefined ? undefined : <p style={{ margin: 0 }}>{between}</p>;
-  const { container } = await render(<DatedTextLines item={item}>{line}</DatedTextLines>, { wrapper: I18nProvider });
-  return Array.from(container.querySelectorAll("p"), ({ textContent }) => textContent);
-};
-
-test.for([
-  ["nothing", {}, []],
-  ["null for everything", { start: null, end: null, runs: null }, []],
-  ["an empty text", { end: "2016-06", runs: [] }, ["June 2016"]],
-  ["a start alone", { start: "2021" }, ["2021 – present"]],
-  ["a text alone", { runs }, ["Graduated with honours"]],
-] as const)("the lines of a stored item with %s", async ([, item, expected]) => {
-  expect(await linesOf(item)).toEqual(expected);
-});
-
-test("the lines of a kind stand between the dates and the text", async () => {
-  const lines = await linesOf({ start: "2012", end: "2016-06", runs }, "Lisbon");
-
-  expect(lines).toEqual(["2012 – June 2016", "Lisbon", "Graduated with honours"]);
-  await expect.element(page.getByText("honours", { exact: true })).toHaveStyle({ fontWeight: "700" });
-  const paragraphs = page.getByRole("paragraph");
-  expect(gapBetween(paragraphs.nth(1), paragraphs.nth(2))).toBe(8);
 });

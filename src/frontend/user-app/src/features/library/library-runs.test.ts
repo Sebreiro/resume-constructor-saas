@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { toRunRequests, toTextRuns } from "./library-runs";
+import { toTextRuns } from "@/shared/library-view";
+import { toRunRequests } from "./library-runs";
 
 const link = "https://example.test/work";
 

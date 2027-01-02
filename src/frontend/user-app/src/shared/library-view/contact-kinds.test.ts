@@ -1,7 +1,6 @@
 import { expect, test } from "vitest";
 import { ContactType } from "@/api";
-import { contactKindNames, contactLookOf } from "./contact-kinds";
-import { contactKinds, contactValueKinds } from "./item-values";
+import { contactKindNames, contactKinds, contactLookOf, contactValueKinds } from "./contact-kinds";
 
 const startOfLongAddress = "https://ada.example.test/";
 

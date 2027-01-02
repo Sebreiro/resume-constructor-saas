@@ -1,11 +1,11 @@
 import type { RefObject } from "react";
-import { ContactType } from "@/api";
 import type { TextRunRequestDto, TextRunResponseDto } from "@/api";
 import { toCanonicalRuns, withScheme } from "@/shared/formatted-text";
 import type { TextRun } from "@/shared/formatted-text";
 import type { ErrorLines } from "@/shared/forms";
-import { toRunRequests, toTextRuns } from "./library-runs";
-import { joinPartialDate } from "./partial-date";
+import { contactValueKinds, joinPartialDate, toTextRuns } from "@/shared/library-view";
+import type { ContactKind } from "@/shared/library-view";
+import { toRunRequests } from "./library-runs";
 
 /**
  * The props of a group of fields of a library form. The group holds no state and runs no check, so the same group can
@@ -220,34 +220,6 @@ export const toProfileRequest = ({ fullName, location }: ProfileFormValues): Pro
   fullName: toSingleLine(fullName),
   ...optionalMember("location", location),
 });
-
-/**
- * The kind of a contact, by its name in the contract.
- */
-export type ContactKind = ContactType;
-
-/**
- * The kinds of a contact in the order of the select. They are the values of the contract in its order, so a new one is
- * in the select and fails the type check where it has no text and no rule.
- */
-export const contactKinds: readonly ContactKind[] = ContactType.options;
-
-/**
- * What the value of a contact has to be.
- */
-export type ContactValueKind = "email" | "phone" | "link";
-
-/**
- * What the value of each kind of contact has to be: an e-mail address, a phone number or a link address.
- */
-export const contactValueKinds: Readonly<Record<ContactKind, ContactValueKind>> = {
-  Email: "email",
-  Phone: "phone",
-  LinkedIn: "link",
-  GitHub: "link",
-  Website: "link",
-  Other: "link",
-};
 
 /**
  * The fields of a contact in the order of the form.

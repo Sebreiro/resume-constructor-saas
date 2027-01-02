@@ -2,6 +2,7 @@ import { useRef } from "react";
 import { useAddCustomItem, useEditCustomItem } from "@/api";
 import type { CustomItemResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import { OwnItemView } from "@/shared/library-view";
 import { DatedTextFields, unsentDatedTextOf, useDatedText } from "./dated-text";
 import { dateRangeTexts, formattedTexts, lineTexts, useFieldErrorText } from "./field-texts";
 import type { ItemFields, ItemKind } from "./item-kind";
@@ -12,7 +13,6 @@ import type { OpenItemProps } from "./library-page";
 import { LineField } from "./line-field";
 import { checkOwnItem, isSameOwnItem, ownItemFields, ownItemValuesOf, toOwnItemRequest } from "./own-item-values";
 import type { OwnItemField, OwnItemValues } from "./own-item-values";
-import { OwnItemView } from "./own-item-view";
 import itemStyles from "./item-text.module.css";
 
 const ownItemTexts = {
