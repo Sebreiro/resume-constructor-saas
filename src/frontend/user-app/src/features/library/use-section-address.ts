@@ -107,6 +107,10 @@ const readStanding = (): StandingSection => {
  * does not do it, also where it knows `overflow-anchor`, so the page would jump for a user who went on to another
  * section.
  *
+ * A scroll leaves the distance from the top of the page as it is, so it is a new place to keep. One pixel of difference
+ * is a scroll too: Safari can move the page by that much between the two numbers {@link readStanding} reads. Otherwise
+ * the page would be scrolled back from a button that focus was just given to.
+ *
  * @param signal - Ends it.
  */
 const keepSectionInPlace = (signal: AbortSignal): void => {
@@ -115,7 +119,7 @@ const keepSectionInPlace = (signal: AbortSignal): void => {
     standing = readStanding();
   };
   const noteScroll = (): void => {
-    if (readStanding().depth === standing.depth) {
+    if (Math.abs(readStanding().depth - standing.depth) <= 1) {
       note();
     }
   };

@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import { expectFocusOn, tabThrough } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
+import { openFilledLibrary } from "./library-content.ts";
 import {
   addBullet,
   bulletArea,
@@ -9,7 +10,6 @@ import {
   expectText,
   itemNamed,
   libraryTexts,
-  openFilledLibrary,
   openNewBullet,
   pressCommand,
   saveForm,

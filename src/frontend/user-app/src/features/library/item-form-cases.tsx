@@ -166,9 +166,18 @@ export const renderTypedForm = async (kind: ItemFormKind) => {
 /**
  * The save of a form whose library is not the one of the account any more, or whose item is gone.
  */
-const refuse = async ({ operation }: ItemFormKind): Promise<void> => {
+const refuse = async ({ operation }: ItemFormKind, press: () => Promise<void> = () => save.click()): Promise<void> => {
   await applyLibraryMock({ calls: { [operation]: "NotFound" } });
-  await save.click();
+  await press();
+};
+
+/**
+ * Presses "Save" with the keyboard, for a case whose point is the focus after it. Safari gives a button that is pressed
+ * with the pointer no focus. Nothing is lost by that: the next Tab goes on from the pressed button.
+ */
+const pressSaveByKey = async (): Promise<void> => {
+  save.element().focus();
+  await userEvent.keyboard("{Enter}");
 };
 
 const accountCases = (kind: ItemFormKind): void => {
@@ -193,7 +202,7 @@ const accountCases = (kind: ItemFormKind): void => {
       await applyAccountMock({ session });
       const isGone = kind.gone !== undefined;
 
-      await refuse(kind);
+      await refuse(kind, pressSaveByKey);
 
       await expect.element(message).toHaveTextContent(isGone ? goneTexts[kind.gone.what] : failedText);
       expect(form.getByText("Trace ID: 00-mock-trace-02", { exact: true }).elements()).toHaveLength(isGone ? 0 : 1);

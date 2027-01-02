@@ -40,6 +40,21 @@ const manyBullets = libraryWith({
 });
 
 /**
+ * A library of 2,000 skills in ten groups, beside one contact.
+ */
+const manySkills = libraryWith({
+  contacts: [testEmail],
+  skillGroups: Array.from({ length: 10 }, (_group, group) =>
+    testItem(3000 + group, {
+      name: `Group ${String(group + 1)}`,
+      skills: Array.from({ length: 200 }, (_skill, skill) =>
+        testItem(group * 200 + skill + 1, { name: `Skill ${String(skill + 1)} of group ${String(group + 1)}` }),
+      ),
+    }),
+  ),
+});
+
+/**
  * Presses "Edit" of the contact and measures until its form has focus. The browser writes both times down itself, so
  * the time in which the test looks for the button and the field does not count.
  *
@@ -71,10 +86,13 @@ const timeToOpenForm = async (library: LibraryResponseDto): Promise<number> => {
   return times.focused - times.pressed;
 };
 
-test("a form opens in time on a page with 2,000 bullets", async () => {
-  const wait = await timeToOpenForm(manyBullets);
+test.for([
+  { what: "2,000 bullets", library: manyBullets, section: "experience" },
+  { what: "2,000 skills", library: manySkills, section: "skills" },
+])("a form opens in time on a page with $what", async ({ library, section }) => {
+  const wait = await timeToOpenForm(library);
 
-  expect(document.querySelectorAll("#experience [role='group'] li")).toHaveLength(2000);
+  expect(document.querySelectorAll(`#${section} [role='group'] li`)).toHaveLength(2000);
   expect(wait).toBeGreaterThan(0);
   expect(wait).toBeLessThan(longestWait);
 });

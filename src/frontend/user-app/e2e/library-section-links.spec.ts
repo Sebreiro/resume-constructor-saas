@@ -1,8 +1,9 @@
 import type { Locator, Page, Route } from "@playwright/test";
 import { expectFocusOn } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
-import { itemNamed, libraryPath, libraryTexts, openFilledLibrary, partOf } from "./library.ts";
-import type { LibraryContent } from "./library.ts";
+import { openFilledLibrary } from "./library-content.ts";
+import type { LibraryContent } from "./library-content.ts";
+import { inMain, itemNamed, libraryPath, libraryTexts, partOf, sectionNames } from "./library.ts";
 
 const email = "olena@example.test";
 
@@ -95,6 +96,36 @@ test("a link to a section brings its heading up, a changed form stays open, and 
   await expect(page).toHaveURL(`${libraryPath}#experience`);
 });
 
+test("on a page with every section each of the nine links brings its heading as near to the top as it gets", async ({
+  page,
+}) => {
+  await openFilledLibrary(page, {
+    ...longLibrary,
+    summaries: [{ runs: [{ text: "Builds quiet systems", bold: false }] }],
+    education: [{ qualification: "BSc in Physics", institution: "Example University" }],
+    skillGroups: [{ name: "Design tools", skills: ["Drawing", "Sketching"] }],
+    languages: [{ name: "Ukrainian", level: "Native" }],
+    projects: [{ name: "Route planner" }],
+    certifications: [{ name: "First aid" }],
+    ownSections: [{ title: "Volunteering", items: [{ title: "Festival" }] }],
+  });
+  await page.setViewportSize(lowWindow);
+  const readGap = (name: string) => (): Promise<number> =>
+    headingOf(page, name).evaluate((heading, room) => {
+      const { scrollHeight, clientHeight } = document.documentElement;
+      const rest = Math.max(0, scrollHeight - clientHeight - window.scrollY);
+      return Math.min(Math.abs(heading.getBoundingClientRect().top - room), rest);
+    }, roomAbove);
+
+  for (const name of sectionNames) {
+    await linkTo(page, name).press("Enter");
+
+    await expectFocusOnHeading(page, name);
+    await expect(headingOf(page, name)).toBeInViewport({ ratio: 1 });
+    await expect.poll(readGap(name), `the way the page could still bring "${name}" up`).toBeLessThan(1);
+  }
+});
+
 test("a second press on the same link does the same again", async ({ page }) => {
   await openFilledLibrary(page, longLibrary);
   await page.setViewportSize(lowWindow);
@@ -173,6 +204,52 @@ test("'Library' in the header goes to the top, its title and the address without
     });
   }
   await expectFormKept();
+});
+
+test("'Library' in the header leaves the question before a delete open and asks nothing", async ({ page }) => {
+  const question = inMain("group", "Delete this contact? You cannot undo this.");
+  const main = page.getByRole("main");
+  await openFilledLibrary(page, longLibrary);
+  await page.setViewportSize(lowWindow);
+  await linkTo(page, libraryTexts.profile).press("Enter");
+  await expect(page).toHaveURL(`${libraryPath}#profile`);
+  await itemNamed(page, `E-mail ${email}`).button(libraryTexts.delete).press("Enter");
+  await expectFocusOn(page, question);
+
+  await page.getByRole("banner").getByRole("link", { name: "Library", exact: true }).press("Enter");
+
+  await expectFocusOn(page, inMain("heading", libraryTexts.title));
+  await expect(page).toHaveURL(libraryPath);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(main.getByRole("group", { name: question.name, exact: true })).toBeVisible();
+  await expect(main.getByRole("alert")).toHaveCount(0);
+
+  await page.getByRole("button", { name: "Delete the contact", exact: true }).press("Enter");
+  await expect(partOf(page, libraryTexts.contacts).getByRole("listitem")).toHaveCount(1);
+});
+
+test("a form that closes gives focus to a button above the window, and the page stays with it", async ({ page }) => {
+  await openFilledLibrary(page, longLibrary);
+  await page.setViewportSize(lowWindow);
+  const edit = itemNamed(page, "Engineer at Example Works").button(libraryTexts.edit);
+  await edit.press("Enter");
+  const cancel = page.getByRole("button", { name: libraryTexts.cancel, exact: true });
+  await cancel.focus();
+  await cancel.evaluate((button) => {
+    button.scrollIntoView({ block: "start", behavior: "instant" });
+  });
+  await expect(cancel).toBeInViewport();
+
+  await cancel.press("Enter");
+
+  await expect(edit).toBeFocused();
+  await page.evaluate(
+    () =>
+      new Promise<void>((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(resolve)));
+      }),
+  );
+  await expect(edit).toBeInViewport();
 });
 
 /**
