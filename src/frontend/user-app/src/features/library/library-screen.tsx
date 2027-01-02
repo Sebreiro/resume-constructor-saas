@@ -9,17 +9,23 @@ import { useTranslation } from "@/shared/i18n";
 import { PageTitle, focusPageTitle } from "@/shared/ui";
 import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
 import type { Announcement } from "./announcement-region";
+import { CertificationsSection } from "./certifications-section";
 import { ContactsPart } from "./contacts-part";
+import { EducationSection } from "./education-section";
+import { LanguagesSection } from "./languages-section";
 import { LibraryLoad } from "./library-load";
 import type { LibraryLoadProps } from "./library-load";
 import { LibraryPart } from "./library-part";
 import styles from "./library-screen.module.css";
 import { librarySections } from "./library-sections";
 import type { LibrarySection } from "./library-sections";
+import { OwnSectionsSection } from "./own-sections-section";
 import { ProfilePart } from "./profile-part";
+import { ProjectsSection } from "./projects-section";
 import { OpenForm } from "./open-form";
 import type { PagePartProps } from "./library-page";
 import { SectionLinks } from "./section-links";
+import { SkillsSection } from "./skills-section";
 import { SummariesSection } from "./summaries-section";
 import { useLeavingGuard } from "./use-leaving-guard";
 import { isFocusWith } from "./use-library-focus";
@@ -70,6 +76,12 @@ const sectionContents: Readonly<Record<LibrarySection["id"], ComponentType<PageP
   profile: ProfileSection,
   summaries: SummariesSection,
   experience: WorkPart,
+  education: EducationSection,
+  skills: SkillsSection,
+  languages: LanguagesSection,
+  projects: ProjectsSection,
+  certifications: CertificationsSection,
+  "own-sections": OwnSectionsSection,
 };
 
 /**

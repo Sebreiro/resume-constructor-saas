@@ -14,10 +14,21 @@ import {
 import type { ContactResponseDto, LibraryCallAnswer, LibraryMock, LibraryResponseDto } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
-import { changedSinceText, isInSight, itemFormCases, makeTallPage, putAtLowerEdge } from "./item-form-cases";
+import { changedSinceText, isInSight, makeTallPage, putAtLowerEdge } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
-import { button, languageRows, listChangedText, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
-import { sectionCases, watchSteps } from "./section-cases";
+import {
+  button,
+  formField,
+  heading,
+  kindCases,
+  languageRows,
+  libraryWith,
+  listChangedText,
+  renderWithLibrary,
+  testEmail,
+  testPhone,
+} from "./library-test-page";
+import { watchSteps } from "./section-cases";
 
 const emptyText = "No contacts yet. Add an e-mail address, a phone number or a link.";
 
@@ -32,17 +43,15 @@ const editEmail = button("Edit E-mail ada@example.test");
 
 const editTyped = page.getByRole("button", { name: /^Edit E-mail grace/u });
 
-const contactsHeading = page.getByRole("heading", { name: "Contacts", exact: true });
+const contactsHeading = heading("Contacts");
 
 const form = page.getByRole("form");
 
-const field = (label: string) => page.getByLabelText(label, { exact: true });
-
 const [kindField, emailField, linkField, labelField] = [
-  field("Kind"),
-  field("E-mail address"),
-  field("Link address"),
-  field("Label"),
+  formField("Kind"),
+  formField("E-mail address"),
+  formField("Link address"),
+  formField("Label"),
 ];
 
 const withContacts = (list: readonly ContactResponseDto[]): LibraryResponseDto => ({
@@ -76,61 +85,6 @@ const renderContacts = async (mock: LibraryMock = {}) => {
 
 const sentBodies = () => sentLibraryRequests().map(({ body }) => body);
 
-itemFormCases({
-  name: "an edit of a contact",
-  page: <LibraryScreen />,
-  operation: "editContact",
-  library: mockFilledLibrary,
-  open: () => editEmail.click(),
-  field: emailField,
-  typed: "grace@example.test",
-  kept: {
-    operation: "editContact",
-    version: 2,
-    title: "Edit contact",
-    edit: editTyped,
-    gone: { library: withContacts(mockFilledLibrary.contacts.slice(1)), focus: contactsHeading },
-  },
-  changed: {
-    library: withContacts([
-      {
-        id: testEmail.id,
-        version: 6,
-        createdAt: mockCreatedAt,
-        type: "Email",
-        value: "byron@example.test",
-        label: null,
-      },
-      ...mockFilledLibrary.contacts.slice(1),
-    ]),
-    savedText: "byron@example.test",
-    version: 6,
-    edit: page.getByRole("button", { name: /^Edit E-mail /u }),
-  },
-  gone: {
-    what: "item",
-    library: withContacts(mockFilledLibrary.contacts.slice(1)),
-    focus: contactsHeading,
-  },
-});
-
-itemFormCases({
-  name: "a new contact",
-  page: <LibraryScreen />,
-  operation: "addContact",
-  library: mockFilledLibrary,
-  open: () => addButton.click(),
-  field: emailField,
-  typed: "grace@example.test",
-  kept: {
-    operation: "editContact",
-    version: 1,
-    title: "Edit contact",
-    edit: editTyped,
-    gone: { library: mockFilledLibrary, focus: contactsHeading },
-  },
-});
-
 const marked: ContactResponseDto = {
   id: "01980000-0000-7000-8000-000000000014",
   version: 1,
@@ -140,22 +94,59 @@ const marked: ContactResponseDto = {
   label: "<b>Talks</b>",
 };
 
-sectionCases({
-  name: "the contacts",
-  page: <LibraryScreen />,
-  items: [
-    { item: testEmail, name: "E-mail ada@example.test" },
-    { item: testPhone, name: "Phone +351 900 000 000" },
-    { item: marked, name: "<b>Talks</b> https://ada.example.test/talks" },
-  ],
-  libraryWith: (items) => ({ ...mockEmptyLibrary, contacts: [...items] }),
-  order: "orderContacts",
-  remove: "deleteContact",
-  addName: "Add a contact",
-  movedText: (position, total) => `E-mail: now ${String(position)} of ${String(total)}.`,
-  questionOf: () => "Delete this contact? You cannot undo this.",
-  confirmText: "Delete the contact",
-  heading: contactsHeading,
+const withoutEmail = { library: withContacts(mockFilledLibrary.contacts.slice(1)), focus: contactsHeading };
+
+kindCases({
+  edit: {
+    name: "an edit of a contact",
+    operation: "editContact",
+    library: mockFilledLibrary,
+    open: () => editEmail.click(),
+    field: emailField,
+    typed: "grace@example.test",
+    kept: { operation: "editContact", version: 2, title: "Edit contact", edit: editTyped, gone: withoutEmail },
+    changed: {
+      library: withContacts([
+        { ...testEmail, version: 6, value: "byron@example.test" },
+        ...mockFilledLibrary.contacts.slice(1),
+      ]),
+      savedText: "byron@example.test",
+      version: 6,
+      edit: page.getByRole("button", { name: /^Edit E-mail /u }),
+    },
+    gone: { what: "item", ...withoutEmail },
+  },
+  add: {
+    name: "a new contact",
+    operation: "addContact",
+    library: mockFilledLibrary,
+    open: () => addButton.click(),
+    field: emailField,
+    typed: "grace@example.test",
+    kept: {
+      operation: "editContact",
+      version: 1,
+      title: "Edit contact",
+      edit: editTyped,
+      gone: { library: mockFilledLibrary, focus: contactsHeading },
+    },
+  },
+  list: {
+    name: "the contacts",
+    items: [
+      { item: testEmail, name: "E-mail ada@example.test" },
+      { item: testPhone, name: "Phone +351 900 000 000" },
+      { item: marked, name: "<b>Talks</b> https://ada.example.test/talks" },
+    ],
+    libraryWith: (items) => libraryWith({ contacts: [...items] }),
+    order: "orderContacts",
+    remove: "deleteContact",
+    addName: "Add a contact",
+    movedText: (position, total) => `E-mail: now ${String(position)} of ${String(total)}.`,
+    questionOf: () => "Delete this contact? You cannot undo this.",
+    confirmText: "Delete the contact",
+    heading: contactsHeading,
+  },
 });
 
 test("shows the empty text and the add button", async () => {
@@ -218,7 +209,7 @@ test("adds each kind at the end and gives focus back to the add button", async (
     await addButton.click();
     await expect.element(kindField).toHaveFocus();
     await kindField.selectOptions(kind);
-    await field(name).fill(value);
+    await formField(name).fill(value);
     await userEvent.keyboard("{Enter}");
     await expect.element(addButton).toHaveFocus();
     expect(announced()).toBe("Added.");
@@ -231,13 +222,15 @@ test("adds each kind at the end and gives focus back to the add button", async (
 
 test("opens the form of a new contact in place of the button, in a card of its own", async () => {
   await renderContacts({ library: mockFilledLibrary });
-  const top = addButton.element().getBoundingClientRect().top;
+  const placeOf = (part: Element | null): number =>
+    Math.round((part?.getBoundingClientRect().top ?? 0) + window.scrollY);
+  const place = placeOf(addButton.element());
 
   await addButton.click();
 
   await expect.element(page.getByRole("form", { name: "New contact", exact: true })).toBeVisible();
   await expect.element(addButton).not.toBeInTheDocument();
-  expect(Math.round(form.element().closest("[class*='card']")?.getBoundingClientRect().top ?? 0)).toBe(Math.round(top));
+  expect(placeOf(form.element().closest("[class*='card']"))).toBe(place);
   await cancel.click();
   await expect.element(addButton).toHaveFocus();
 });
@@ -269,7 +262,7 @@ test("keeps what was typed when the kind changes", async () => {
   await expect.element(linkField).toHaveValue("ada.example.test");
   await kindField.selectOptions("Phone");
 
-  await expect.element(field("Phone number")).toHaveValue("ada.example.test");
+  await expect.element(formField("Phone number")).toHaveValue("ada.example.test");
 });
 
 test("asks for a label for Other only, keeps it through a change of the kind and sends it for Other only", async () => {
@@ -512,12 +505,12 @@ test("a move leaves focus where the user put it meanwhile", async () => {
   const { announced, kindsNow } = await startMove();
 
   await button(`Edit ${names.phone}`).click();
-  await field("Phone number").fill("+351 900 000 009");
+  await formField("Phone number").fill("+351 900 000 009");
   releaseHeldLibraryRequests();
 
   await expect.poll(announced).toBe("E-mail: now 2 of 3.");
-  await expect.element(field("Phone number")).toHaveFocus();
-  await expect.element(field("Phone number")).toHaveValue("+351 900 000 009");
+  await expect.element(formField("Phone number")).toHaveFocus();
+  await expect.element(formField("Phone number")).toHaveValue("+351 900 000 009");
   expect(kindsNow()).toEqual(["Talks", "E-mail", undefined]);
 });
 
@@ -710,7 +703,7 @@ test.for(["ok", "OrderChanged"] as const)(
     await page.viewport(414, 700);
     const { kindsNow } = await startMove(answer === "ok" ? "loading" : { late: answer });
     await button(`Edit ${names.phone}`).click();
-    await field("Phone number").fill("+351 900 000 009");
+    await formField("Phone number").fill("+351 900 000 009");
     await applyLibraryMock({ library: withContacts([talks, testEmail]) });
     const top = topOfForm();
 
@@ -720,8 +713,8 @@ test.for(["ok", "OrderChanged"] as const)(
     expect(alert.elements()).toHaveLength(1);
     expect(topOfForm()).toBeCloseTo(top, 0);
     expect(kindsNow()).toEqual(answer === "ok" ? ["Talks", "E-mail", undefined] : ["E-mail", "Talks", undefined]);
-    await expect.element(field("Phone number")).toHaveValue("+351 900 000 009");
-    await expect.element(field("Phone number")).toHaveFocus();
+    await expect.element(formField("Phone number")).toHaveValue("+351 900 000 009");
+    await expect.element(formField("Phone number")).toHaveFocus();
   },
 );
 

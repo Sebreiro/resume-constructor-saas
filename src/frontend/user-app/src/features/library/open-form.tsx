@@ -1,10 +1,18 @@
 import type { ComponentType } from "react";
 import { BulletForm } from "./bullet-form";
+import { CertificationForm } from "./certification-form";
 import { ContactForm } from "./contact-form";
+import { EducationForm } from "./education-form";
 import { PlacedForm } from "./form-place";
 import { JobForm, NewJobForm } from "./job-form";
+import { LanguageForm } from "./language-form";
+import { OwnItemForm } from "./own-item-form";
+import { OwnSectionForm } from "./own-section-form";
 import { ProfileForm } from "./profile-part";
+import { ProjectForm } from "./project-form";
 import { RoleForm } from "./role-form";
+import { SkillForm } from "./skill-form";
+import { SkillGroupForm } from "./skill-group-form";
 import { SummaryForm } from "./summary-form";
 import type { OpenItemProps, PagePartProps } from "./library-page";
 import type { LibraryItemKind } from "./use-library-focus";
@@ -19,6 +27,14 @@ const forms: Readonly<Record<LibraryItemKind, ComponentType<OpenItemProps>>> = {
   role: RoleForm,
   bullet: BulletForm,
   summary: SummaryForm,
+  education: EducationForm,
+  skillGroup: SkillGroupForm,
+  skill: SkillForm,
+  language: LanguageForm,
+  project: ProjectForm,
+  certification: CertificationForm,
+  ownSection: OwnSectionForm,
+  ownItem: OwnItemForm,
 };
 
 /**

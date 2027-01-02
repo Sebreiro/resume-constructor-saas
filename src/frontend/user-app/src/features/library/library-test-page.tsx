@@ -28,6 +28,8 @@ import type { ItemFormKind } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 import type { LibraryPage } from "./library-page";
 import type { LibrarySection } from "./library-sections";
+import { sectionCases } from "./section-cases";
+import type { ListSection } from "./section-cases";
 import { useLibraryPage } from "./use-library-page";
 
 /**
@@ -38,6 +40,12 @@ const headingTexts = [
   ["H3", "Contacts", "Contactos"],
   ["H2", "Summaries", "Resúmenes"],
   ["H2", "Work experience", "Experiencia laboral"],
+  ["H2", "Education", "Formación"],
+  ["H2", "Skills", "Habilidades"],
+  ["H2", "Languages", "Idiomas"],
+  ["H2", "Projects", "Proyectos"],
+  ["H2", "Certifications", "Certificaciones"],
+  ["H2", "Your own sections", "Secciones propias"],
 ] as const;
 
 /**
@@ -86,10 +94,17 @@ export const testItem = <Values extends object>(number: number, values: Values) 
 });
 
 /**
- * One stored item for each list of the sections that have a list of their own beside the contacts and the jobs.
+ * One stored item for the list of each section beside the contacts and the jobs, in the order of the page. The group of
+ * skills holds one skill and the own section one item. Their ids are those of the numbers 1 to 9.
  */
 export const sectionLists = {
   summaries: [testItem(1, { label: "Backend roles", runs: [{ text: "Builds quiet systems", bold: false }] })],
+  education: [testItem(2, { qualification: "Diploma in Testing", institution: "Example University" })],
+  skillGroups: [testItem(3, { name: "Example tools", skills: [testItem(4, { name: "Sample editor" })] })],
+  spokenLanguages: [testItem(5, { name: "Esperanto", level: "C1" })],
+  projects: [testItem(6, { name: "Example planner" })],
+  certifications: [testItem(7, { name: "Example certificate" })],
+  customSections: [testItem(8, { title: "Volunteering", items: [testItem(9, { title: "Example festival" })] })],
 } satisfies Partial<LibraryResponseDto>;
 
 /**
@@ -291,6 +306,14 @@ export const heading = (name: string): Locator => page.getByRole("heading", { na
 export const button = (name: string): Locator => page.getByRole("button", { name, exact: true });
 
 /**
+ * Finds a field of the open form by its label. Only one form is open at a time.
+ *
+ * @param label - The whole text of the label.
+ * @returns The field.
+ */
+export const formField = (label: string): Locator => page.getByRole("form").getByLabelText(label, { exact: true });
+
+/**
  * Makes the error of a refused change, for a test that stands in for the call.
  *
  * @param code - The problem code of the answer.
@@ -385,4 +408,37 @@ export const renderBullets = async (...bullets: readonly BulletResponseDto[]) =>
  */
 export const formCases = (kind: Omit<ItemFormKind, "page">): void => {
   itemFormCases({ ...kind, page: <LibraryScreen /> });
+};
+
+/**
+ * What a kind of item gives {@link kindCases}: its two forms and its list, each without the page it stands on.
+ *
+ * @typeParam Item - A stored item of the kind.
+ */
+export interface KindCases<Item> {
+  /** The form of a stored item. */
+  readonly edit: Omit<ItemFormKind, "page">;
+
+  /** The form of a new item. */
+  readonly add: Omit<ItemFormKind, "page">;
+
+  /** The list. */
+  readonly list: Omit<ListSection<Item>, "page">;
+}
+
+/**
+ * The cases every kind of item passes, on the library page itself: those of a form for a stored item and for a new one,
+ * and those of a list. The test file of a kind calls it once, at its top level.
+ *
+ * @typeParam Item - A stored item of the kind.
+ * @param kind - The two forms and the list.
+ */
+export const kindCases = <Item extends { readonly id: string; readonly version: number }>({
+  edit,
+  add,
+  list,
+}: KindCases<Item>): void => {
+  formCases(edit);
+  formCases(add);
+  sectionCases({ ...list, page: <LibraryScreen /> });
 };

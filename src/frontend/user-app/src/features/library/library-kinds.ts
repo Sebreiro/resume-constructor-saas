@@ -58,4 +58,36 @@ export const libraryKinds = {
     parent: undefined,
     listsOf: ({ summaries }) => [{ parentId: undefined, items: summaries }],
   },
+  education: {
+    parent: undefined,
+    listsOf: ({ education }) => [{ parentId: undefined, items: education }],
+  },
+  skillGroup: {
+    parent: undefined,
+    listsOf: ({ skillGroups }) => [{ parentId: undefined, items: skillGroups }],
+  },
+  skill: {
+    parent: "skillGroup",
+    listsOf: ({ skillGroups }) => skillGroups.map(({ id, skills }) => ({ parentId: id, items: skills })),
+  },
+  language: {
+    parent: undefined,
+    listsOf: ({ spokenLanguages }) => [{ parentId: undefined, items: spokenLanguages }],
+  },
+  project: {
+    parent: undefined,
+    listsOf: ({ projects }) => [{ parentId: undefined, items: projects }],
+  },
+  certification: {
+    parent: undefined,
+    listsOf: ({ certifications }) => [{ parentId: undefined, items: certifications }],
+  },
+  ownSection: {
+    parent: undefined,
+    listsOf: ({ customSections }) => [{ parentId: undefined, items: customSections }],
+  },
+  ownItem: {
+    parent: "ownSection",
+    listsOf: ({ customSections }) => customSections.map(({ id, items }) => ({ parentId: id, items })),
+  },
 } as const satisfies Readonly<Record<ListedKind, KindPlace>>;

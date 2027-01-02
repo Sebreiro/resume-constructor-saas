@@ -16,6 +16,7 @@ import {
   gapBetween,
   heading,
   formCases,
+  formField,
   listChangedText,
   renderLibraryScreen,
   testJob,
@@ -33,13 +34,11 @@ const addButton = button("Add a job");
 
 const form = page.getByRole("form");
 
-const field = (label: string) => form.getByLabelText(label, { exact: true });
-
 const [company, title, startYear, endYear] = [
-  field("Company"),
-  field("Role title"),
-  field("Start year"),
-  field("End year"),
+  formField("Company"),
+  formField("Role title"),
+  formField("Start year"),
+  formField("End year"),
 ];
 
 const engineer = testRole(1, "Engineer");
@@ -55,7 +54,7 @@ const openNewJob = async (): Promise<void> => {
   await addButton.click();
   await title.fill("Engineer");
   await startYear.fill("2021");
-  await field("I work here now").click();
+  await formField("I work here now").click();
 };
 
 const editTyped = page.getByRole("button", { name: /^Edit Typed Compan/u });
@@ -114,13 +113,13 @@ test("adds a job with its first role and gives focus to its name", async () => {
   await expect.element(page.getByRole("form", { name: "New job", exact: true })).toBeVisible();
   await expect.element(company).toHaveFocus();
   await company.fill(" Example   Works ");
-  await field("One-line description (optional)").fill("A maker of everything");
+  await formField("One-line description (optional)").fill("A maker of everything");
   await expect.element(form.getByText("First role", { exact: true })).toBeVisible();
   await title.fill("Engineer");
-  await field("Location (optional)").fill("Lisbon");
-  await field("Start month").selectOptions("March");
+  await formField("Location (optional)").fill("Lisbon");
+  await formField("Start month").selectOptions("March");
   await startYear.fill("2019");
-  await field("End month").selectOptions("June");
+  await formField("End month").selectOptions("June");
   await endYear.fill("2020");
   await userEvent.keyboard("{Enter}");
 
@@ -169,17 +168,17 @@ test.for([
 ] as const)("puts a server error of the first role on its field: $member", async ({ member, code, label, text }) => {
   await renderLibraryScreen({ calls: { addJob: [{ field: member, code }] } });
   await openNewJob();
-  await field("I work here now").click();
+  await formField("I work here now").click();
   await endYear.fill("2022");
   await company.fill("Example Works");
 
   await button("Save").click();
 
   await expect.element(form.getByText(text)).toBeVisible();
-  await expect.element(field(label)).toHaveFocus();
-  await expect.element(field(label)).toHaveAttribute("aria-invalid", "true");
+  await expect.element(formField(label)).toHaveFocus();
+  await expect.element(formField(label)).toHaveAttribute("aria-invalid", "true");
   await expect.element(company).toHaveValue("Example Works");
-  await field(label).fill(label === "End year" || label === "Start year" ? "2020" : "Porto");
+  await formField(label).fill(label === "End year" || label === "Start year" ? "2020" : "Porto");
   await expect.element(form.getByText(text)).not.toBeInTheDocument();
 });
 

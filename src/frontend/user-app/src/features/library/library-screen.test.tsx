@@ -27,7 +27,27 @@ const emptyTexts = {
   contacts: "No contacts yet. Add an e-mail address, a phone number or a link.",
   summaries: "No summaries yet. A summary says in a few lines who you are; keep one for each kind of job you look for.",
   work: "No jobs yet. Add a job with its first role, and then the bullets that say what you did.",
+  education: "No education yet. Add a degree, a diploma or a course of study.",
+  skillGroups: "No skills yet. Make a group, such as Design tools, and then add the skills in it.",
+  spokenLanguages: "No languages yet. Add each language you speak, with your level.",
+  projects: "No projects yet. Add work you want to show that is not part of a job.",
+  certifications: "No certifications yet. Add a certificate or a license, with its dates and its link if it has them.",
+  customSections:
+    "No sections of your own yet. Add one for anything else, such as volunteering, awards or publications.",
 } as const;
+
+/**
+ * The lists whose items the page tells apart only by their empty texts.
+ */
+const newLists = [
+  "summaries",
+  "education",
+  "skillGroups",
+  "spokenLanguages",
+  "projects",
+  "certifications",
+  "customSections",
+] as const;
 
 const savedText = "Your change is saved, but your library could not be loaded again. Try again.";
 
@@ -71,19 +91,16 @@ test("an empty text leaves when its own list has an item", async () => {
 
   await expect.poll(headingsNow).toEqual(sectionHeadings.en);
 
-  expect(paragraphs()).toEqual([sentence, emptyTexts.contacts, emptyTexts.summaries]);
+  expect(paragraphs()).toEqual([sentence, emptyTexts.contacts, ...newLists.map((list) => emptyTexts[list])]);
 });
 
-test.for([{ list: "summaries", text: emptyTexts.summaries }] as const)(
-  "an item in the list $list takes the empty text of its section away and no other one",
-  async ({ list, text }) => {
-    const { headingsNow, paragraphs } = await renderLibrary(libraryWith({ [list]: sectionLists[list] }));
+test.for(newLists)("an item in the list %s takes the empty text of its section away and no other one", async (list) => {
+  const { headingsNow, paragraphs } = await renderLibrary(libraryWith({ [list]: sectionLists[list] }));
 
-    await expect.poll(headingsNow).toEqual(sectionHeadings.en);
+  await expect.poll(headingsNow).toEqual(sectionHeadings.en);
 
-    expect(paragraphs()).toEqual([sentence, ...Object.values(emptyTexts).filter((other) => other !== text)]);
-  },
-);
+  expect(paragraphs()).toEqual([sentence, ...Object.values(emptyTexts).filter((text) => text !== emptyTexts[list])]);
+});
 
 test("another library gets parts of its own, and the same one keeps its parts", async () => {
   const { queryClient, headingsNow } = await renderLibrary();

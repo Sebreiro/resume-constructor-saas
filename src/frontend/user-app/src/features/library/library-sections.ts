@@ -51,6 +51,48 @@ export const librarySections = [
     emptyKey: "work.empty",
     hasItems: ({ jobs }) => jobs.length > 0,
   },
+  {
+    id: "education",
+    kind: "education",
+    headingKey: "education.heading",
+    emptyKey: "education.empty",
+    hasItems: ({ education }) => education.length > 0,
+  },
+  {
+    id: "skills",
+    kind: "skillGroup",
+    headingKey: "skillGroups.heading",
+    emptyKey: "skillGroups.empty",
+    hasItems: ({ skillGroups }) => skillGroups.length > 0,
+  },
+  {
+    id: "languages",
+    kind: "language",
+    headingKey: "languages.heading",
+    emptyKey: "languages.empty",
+    hasItems: ({ spokenLanguages }) => spokenLanguages.length > 0,
+  },
+  {
+    id: "projects",
+    kind: "project",
+    headingKey: "projects.heading",
+    emptyKey: "projects.empty",
+    hasItems: ({ projects }) => projects.length > 0,
+  },
+  {
+    id: "certifications",
+    kind: "certification",
+    headingKey: "certifications.heading",
+    emptyKey: "certifications.empty",
+    hasItems: ({ certifications }) => certifications.length > 0,
+  },
+  {
+    id: "own-sections",
+    kind: "ownSection",
+    headingKey: "ownSections.heading",
+    emptyKey: "ownSections.empty",
+    hasItems: ({ customSections }) => customSections.length > 0,
+  },
 ] as const satisfies readonly SectionEntry[];
 
 /**

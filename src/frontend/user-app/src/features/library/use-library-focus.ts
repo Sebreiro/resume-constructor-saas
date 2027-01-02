@@ -2,9 +2,23 @@ import { useEffect, useId, useState } from "react";
 import { focusPageTitle } from "@/shared/ui";
 
 /**
- * The kinds of an item of the library.
+ * The kinds of an item of the library. An own item stands in an own section, whose title the user made up.
  */
-export type LibraryItemKind = "profile" | "contact" | "job" | "role" | "bullet" | "summary";
+export type LibraryItemKind =
+  | "profile"
+  | "contact"
+  | "job"
+  | "role"
+  | "bullet"
+  | "summary"
+  | "education"
+  | "skillGroup"
+  | "skill"
+  | "language"
+  | "project"
+  | "certification"
+  | "ownSection"
+  | "ownItem";
 
 /**
  * A place of the library page that can take keyboard focus: an add button, a button of the action row of an item, the
@@ -19,8 +33,8 @@ export interface LibraryPlace {
   readonly kind: LibraryItemKind;
 
   /**
-   * The id of the item; for an add button the id of the job or the role the new item belongs to. Left out for a place
-   * the page has once.
+   * The id of the item; for an add button the id of the item the new one belongs to, such as a job or a group of
+   * skills. Left out for a place the page has once.
    */
   readonly id?: string | undefined;
 }

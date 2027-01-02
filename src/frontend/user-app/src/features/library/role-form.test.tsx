@@ -7,6 +7,7 @@ import {
   heading,
   juniorRole,
   formCases,
+  formField,
   renderLibraryScreen,
   seniorRole,
   testJob,
@@ -26,15 +27,13 @@ const addButton = button("Add a role Example Works");
 
 const form = page.getByRole("form");
 
-const field = (label: string) => form.getByLabelText(label, { exact: true });
-
 const [title, startMonth, startYear, worksHere, endMonth, endYear] = [
-  field("Role title"),
-  field("Start month"),
-  field("Start year"),
-  field("I work here now"),
-  field("End month"),
-  field("End year"),
+  formField("Role title"),
+  formField("Start month"),
+  formField("Start year"),
+  formField("I work here now"),
+  formField("End month"),
+  formField("End year"),
 ];
 
 const openNewRole = async (): Promise<void> => {
@@ -181,7 +180,7 @@ test.for([
     await button("Save").click();
 
     await expect.element(form.getByText(text, { exact: true })).toBeVisible();
-    await expect.element(field(at)).toHaveFocus();
+    await expect.element(formField(at)).toHaveFocus();
     await waitForArrival();
     expect(sentLibraryRequests()).toEqual([]);
   },

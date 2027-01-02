@@ -24,26 +24,49 @@ const filled: LibraryResponseDto = {
   ...sectionLists,
 };
 
-const withoutContacts: LibraryResponseDto = { ...mockFilledLibrary, contacts: [] };
+const withoutContacts: LibraryResponseDto = { ...filled, contacts: [] };
 
-const withoutJobs: LibraryResponseDto = { ...mockFilledLibrary, jobs: [] };
+const withoutJobs: LibraryResponseDto = { ...filled, jobs: [] };
 
 const withoutRoles: LibraryResponseDto = {
-  ...mockFilledLibrary,
+  ...filled,
   jobs: mockFilledLibrary.jobs.map((job) => ({ ...job, roles: [] })),
 };
 
 const withoutBullets: LibraryResponseDto = {
-  ...mockFilledLibrary,
+  ...filled,
   jobs: mockFilledLibrary.jobs.map((job) => ({ ...job, roles: job.roles.map((role) => ({ ...role, bullets: [] })) })),
 };
 
-const [contacts, work] = [{ kind: "contact" }, { kind: "job" }] as const;
+const withoutGroups: LibraryResponseDto = { ...filled, skillGroups: [] };
 
-const [job, role] = [
+const withoutSkills: LibraryResponseDto = {
+  ...filled,
+  skillGroups: filled.skillGroups.map((skillGroup) => ({ ...skillGroup, skills: [] })),
+};
+
+const withoutOwnSections: LibraryResponseDto = { ...filled, customSections: [] };
+
+const withoutOwnItems: LibraryResponseDto = {
+  ...filled,
+  customSections: filled.customSections.map((ownSection) => ({ ...ownSection, items: [] })),
+};
+
+const [contacts, work, skills, ownSections] = [
+  { kind: "contact" },
+  { kind: "job" },
+  { kind: "skillGroup" },
+  { kind: "ownSection" },
+] as const;
+
+const [job, role, group, section] = [
   { kind: "job", id: jobId },
   { kind: "role", id: roleId },
+  { kind: "skillGroup", id: testItemId(3) },
+  { kind: "ownSection", id: testItemId(8) },
 ] as const;
+
+const [skillId, ownItemId] = [testItemId(4), testItemId(9)];
 
 test.for([
   {
@@ -82,8 +105,39 @@ test.for([
     heading: contacts,
   },
   { gone: "a deleted role", part: { spot: "delete", kind: "role", id: roleId }, now: withoutRoles, heading: job },
+  { gone: "a skill", part: { spot: "edit", kind: "skill", id: skillId }, now: withoutSkills, heading: group },
+  {
+    gone: "a skill with its group",
+    part: { spot: "edit", kind: "skill", id: skillId },
+    now: withoutGroups,
+    heading: skills,
+  },
+  {
+    gone: "the group of a new skill",
+    part: { spot: "add", kind: "skill", id: group.id },
+    now: withoutGroups,
+    heading: skills,
+  },
+  {
+    gone: "an own item",
+    part: { spot: "edit", kind: "ownItem", id: ownItemId },
+    now: withoutOwnItems,
+    heading: section,
+  },
+  {
+    gone: "an own item with its section",
+    part: { spot: "edit", kind: "ownItem", id: ownItemId },
+    now: withoutOwnSections,
+    heading: ownSections,
+  },
+  {
+    gone: "the section of a new own item",
+    part: { spot: "add", kind: "ownItem", id: section.id },
+    now: withoutOwnSections,
+    heading: ownSections,
+  },
 ] as const)("focus goes to the nearest heading that is left: $gone", ({ part, now, heading }) => {
-  expect(headingNear(mockFilledLibrary, now, part)).toEqual({ spot: "heading", id: undefined, ...heading });
+  expect(headingNear(filled, now, part)).toEqual({ spot: "heading", id: undefined, ...heading });
 });
 
 /**
@@ -108,6 +162,14 @@ const expectedPlaces: readonly ExpectedPlace[] = [
   { kind: "role", id: roleId, under: job, headings: [job, work] },
   { kind: "bullet", id: bulletId, under: role, headings: [role, job, work] },
   { kind: "summary", id: testItemId(1), headings: [{ kind: "summary" }] },
+  { kind: "education", id: testItemId(2), headings: [{ kind: "education" }] },
+  { kind: "skillGroup", id: group.id, headings: [skills] },
+  { kind: "skill", id: skillId, under: group, headings: [group, skills] },
+  { kind: "language", id: testItemId(5), headings: [{ kind: "language" }] },
+  { kind: "project", id: testItemId(6), headings: [{ kind: "project" }] },
+  { kind: "certification", id: testItemId(7), headings: [{ kind: "certification" }] },
+  { kind: "ownSection", id: section.id, headings: [ownSections] },
+  { kind: "ownItem", id: ownItemId, under: section, headings: [section, ownSections] },
 ];
 
 const places: Readonly<Record<ListedKind, KindPlace>> = libraryKinds;
