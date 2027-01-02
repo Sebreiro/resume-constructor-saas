@@ -95,7 +95,8 @@ imports only that file.
         visit, when the library is shown for the first time. A section that is typed later counts as a press, and "Back"
         and "Forward" move the view and no focus. A name that is no section does nothing. It also keeps the section
         with focus in its place while something above it changes its height, because Safari does not. A scroll is no
-        such change: the place it ends at is kept from then on.
+        such change: the place it ends at is kept from then on. A difference of one pixel counts as a scroll, because
+        Safari can move the page by that much on its own, so after a form closes the page may stand one pixel off.
       - Focus tells where the user is. An answer moves focus or the view only while focus is still in the form, in the
         question or on the button of the move, or was lost. A user who went on to another section, or to the header,
         stays there and hears the result.
@@ -191,8 +192,8 @@ imports only that file.
     - `date-texts.ts` has the words of dates: one date, a start and an end of which each may be missing, and the two
       dates of a certification.
     - `answer-in-sight.ts` brings the answer to a request into the window, in a form, in a question and under a moved
-      item, and what has focus with it when both fit, but only for a user who is still there. The answer to a move does not scroll the page while a form or a
-      question is open.
+      item, and what has focus with it when both fit, but only for a user who is still there. The answer to a move
+      does not scroll the page while a form or a question is open.
     - `item-form-cases.tsx` is for the component tests only: the cases about a text typed during the save, another
       account, a gone item and a change in another tab, and about the place of each message in the window.
     - `section-cases.tsx` is for the component tests only as well: the cases about the order of a list, a move and its
@@ -212,9 +213,10 @@ imports only that file.
       files as copied code.
     - `large-library.test.tsx` is the guard for a full library: with 2,000 items on the page, once bullets and once
       skills, a form has focus within two seconds of the press.
-    - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings. It moves focus
-      after the next drawing and scrolls that place into the window, a heading with its focus ring. `announcement-region.tsx` is the one hidden text
-      after the title that says how a change ended; the next press of a button empties it.
+    - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings. It moves
+      focus after the next drawing and scrolls that place into the window, a heading with its focus ring.
+      `announcement-region.tsx` is the one hidden text after the title that says how a change ended; the next press of
+      a button empties it.
     - `profile-part.tsx` is the profile, its text and its form. `contacts-part.tsx` is the list of the contacts; the
       text and the form of one are in `contact-form.tsx`. `contact-kinds.ts` says how each kind of contact looks: a
       value is a link only for a kind whose value is one and when `isSafeWebLink` allows the address, and everything
@@ -439,10 +441,11 @@ imports only that file.
     and `FieldErrorCode`.
   - `request-defaults.ts` holds the defaults of every query and every call. A request is sent also while the browser
     says that it has no connection, so it fails with a text and never waits without an end.
-  - The session query (`sessionQueryOptions`) is the app's one query for who is signed in: its answer never goes
-    stale by time. It is asked again each time the browser shows the tab again, because the user may have signed out in
+  - The session query (`sessionQueryOptions`) is the app's one query for who is signed in: its answer never goes stale
+    by time. It is asked again each time the browser shows the tab again, because the user may have signed out in
     another tab, when a page that needs a session opens (`askSessionAnew`), after `markSessionStale`, after an account
-    call that changes the session, and when the browser shows a page it kept. The query client of the shell runs `markSessionStale` for an error that `isSessionLostError` accepts.
+    call that changes the session, and when the browser shows a page it kept. The query client of the shell runs
+    `markSessionStale` for an error that `isSessionLostError` accepts.
   - `user-data.ts` holds the prefix `userDataKey` and `dropUserData`. The key of every query whose answer holds data of
     a signed-in user starts with that prefix, as the library and the ways in do, because the rule of the shell finds
     those answers by it. A test of the module lists the queries with the prefix and the three without such data, so it
@@ -623,6 +626,9 @@ imports only that file.
     setting of the browser: Safari, and a WebKit build that follows it, skips links. Where the answer is no, the
     test leaves the link stops out of the tab order it expects, and its report carries the annotation "Tab stops
     on links" with the answer.
+  - A test that selects text with the keyboard does so with `selectBack`. The browser tells the page what is selected
+    a moment after the key, before it draws its next picture, so a test that presses a button sooner acts on the
+    selection without its last key. `selectBack` ends after that picture.
   - The cookie test of `session.spec.ts` reads the attributes of the session cookie from the `Set-Cookie` header
     of the sign-in answer in every browser. It also reads `SameSite` from the browser's cookie list where a probe
     cookie shows that the list keeps the value, and its report carries the annotation "The cookie list keeps
@@ -653,30 +659,34 @@ focus and the keys, is run on another one by hand with `COMPONENT_BROWSER`, as t
 ## Adding a kind of library item
 
 The [steps of the backend](../../../backend/docs/user-data.md#adding-a-kind-of-library-item) come first. They end with
-the new contract and the generated client. A contact is the model of a kind with a list of its own, and a role and a
-bullet are the models of a kind under another item. The files stand in `src/features/library/`, unless a step says
-otherwise.
+the new contract and the generated client. A certification is the model of a kind with a list of its own, a group of
+skills of a kind that other items stand under, and a skill of a kind under another item. The files stand in
+`src/features/library/`, unless a step says otherwise.
 
 1. **The api module.** Write the four hooks in `library-flat-calls.ts` or `library-grouped-calls.ts` and export them
    from `index.ts`: `libraryCall` for the add, the edit and the delete, and `sentCall` for the order. Add the two names
    of the kind and its description to `library-mock-item-answers.ts` and an item to `library-mock-fixtures.ts`. Add a
-   row to the table of `library-item-calls.test.tsx`, and list the new mocks in `generated-mocks.test.ts`.
+   row to the table of `library-item-calls.test.tsx`, list the new mocks in `generated-mocks.test.ts`, and add a refused
+   request to `library-mock-scenarios.test.ts`.
 2. **The place on the page.** Add the kind to `LibraryItemKind` in `use-library-focus.ts`. The type check then asks
    for its line in the table of the kinds (`library-kinds.ts`) and for its line in the table of forms
    (`open-form.tsx`). A kind with a list of the page also gets its section in `library-sections.ts`; the type check
    then asks for a third line, what stands in the section, in the table of `library-screen.tsx`. Add its row to
-   `library-rows.test.ts`: its parent, its list and the headings around it. Add the heading to `sectionHeadings` in
-   `library-test-page.tsx`, and the heading and the empty text to `sectionNames` and `emptyParts` in `e2e/library.ts`.
+   `library-rows.test.ts`: its parent, its list and the headings around it. Add the heading to `sectionHeadings` and
+   an item to `sectionLists` in `library-test-page.tsx`, the empty text to `library-screen.test.tsx`, the address to
+   `section-links.test.tsx`, and the heading and the empty text to `sectionNames` and `emptyParts` in
+   `e2e/library.ts`.
 3. **The values.** Write the fields, the values of the form, the request and the check, with the rules of
    `field-rules.ts`. The values, the check and the request of dates, a text or both come from `date-fields.tsx`,
    `text-part.tsx` and `dated-text.tsx`. A new bound in `library-limits.ts` is a copy of the one of the backend. Write
    the table of the error texts with the helpers of `field-texts.ts`, and add a new text to the namespace `library` in
-   every language and its key to `field-texts.ts`.
+   every language, its key to `locales.test.ts`, and the key of an error text to `field-texts.ts` too.
 4. **The parts.** Write the group of fields from the ready ones that [the structure](#structure) names, and in
-   `<kind>-form.tsx` the `ItemKind` and the component that hands it to `KindForm`. A kind that is one line of text gives
-   its words and its requests to `one-line-form.tsx` instead. Write what an item shows under its name in
-   `<kind>-view.tsx`, and the `ListKind`. Give it to an `ItemSection`, as [the structure](#structure) describes: in
-   `<name>-section.tsx` for a list of the page, or in the `listOf` of the kind it stands under.
+   `<kind>-form.tsx` the `ItemKind` and the component that hands it to `KindForm`. A kind that is one line of text
+   gives its words and its requests to `one-line-form.tsx` instead. Write what an item shows under its name in a file
+   of its own, `<kind>-view.tsx`. Then write the `ListKind` and give it to an `ItemSection`, as
+   [the structure](#structure) describes: in `<name>-section.tsx` for a list of the page, or in the `listOf` of the
+   kind it stands under.
 5. **The tests.** Call `kindCases` once with both forms and the list. Give the kind its line in `open-form.test.tsx`,
    which the type check asks for, and its rows in `drawn-items.test.tsx`.
 6. **The browser tests.** Add the text of the add button to `libraryTexts` in `e2e/library.ts`, the button to
@@ -685,6 +695,9 @@ otherwise.
    like those of `library-groups.spec.ts`. The forms are an entry in `library-keyboard-sections.spec.ts`. Then give
    the kind to the full library of `library-keyboard.spec.ts`, the longest one of `library-narrow.spec.ts` and the
    first user of `library-isolation.spec.ts`.
+7. **The privacy policy.** It names what the product stores. When the kind holds something the policy does not name yet,
+   add it to the namespace `legal` in every language and to `libraryFacts` in `legal-screens.test.tsx`, and give the
+   policy a new version name in `document-versions.ts` and in the settings file of the backend host.
 
 ## Commands
 
