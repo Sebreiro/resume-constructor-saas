@@ -92,7 +92,7 @@
     "group": "Formato del texto",
     "bold": "Negrita",
     "link": "Enlace",
-    "hint": "Selecciona palabras y pulsa Negrita o Enlace. Una viñeta es un solo párrafo de {{max}} caracteres como máximo."
+    "hint": "Selecciona palabras y pulsa Negrita o Enlace. El texto es un solo párrafo de {{max}} caracteres como máximo."
   },
   "link": {
     "hint": "Si falta https:// al principio, la aplicación lo añade.",
@@ -143,7 +143,7 @@
   },
   "gone": {
     "item": "Esto ya no está en tu biblioteca, así que tu texto no se puede guardar. Copia lo que aún necesites y después pulsa Cancelar.",
-    "parent": "El empleo o el puesto al que pertenece ya no está en tu biblioteca, así que tu texto no se puede guardar. Copia lo que aún necesites y después pulsa Cancelar."
+    "parent": "Esto pertenece a algo que ya no está en tu biblioteca, así que tu texto no se puede guardar. Copia lo que aún necesites y después pulsa Cancelar."
   },
   "problem": {
     "lastRole": "Este es el único puesto del empleo, así que no se puede eliminar. Elimina el empleo entero o añade otro puesto primero.",
@@ -160,7 +160,7 @@
     "contactLinkInvalid": "Escribe una dirección web, como https://example.com.",
     "bulletLinkInvalid": "Escribe una dirección web o un enlace de correo, como https://example.com o mailto:nombre@example.com.",
     "bulletRequired": "Escribe el texto de la viñeta.",
-    "bulletTooMixed": "Esta viñeta tiene demasiadas partes en negrita y demasiados enlaces. Usa menos.",
+    "bulletTooMixed": "Este texto tiene demasiadas partes en negrita y demasiados enlaces. Usa menos.",
     "tooLong": "Esto puede tener {{max}} caracteres como máximo.",
     "character": "Este texto contiene un carácter que no se puede guardar. Borra el texto y vuelve a escribirlo.",
     "startRequired": "Escribe el año en que empezaste.",

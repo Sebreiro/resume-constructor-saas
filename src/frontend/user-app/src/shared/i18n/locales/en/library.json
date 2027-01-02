@@ -92,7 +92,7 @@
     "group": "Text format",
     "bold": "Bold",
     "link": "Link",
-    "hint": "Select words, then press Bold or Link. A bullet is one paragraph of at most {{max}} characters."
+    "hint": "Select words, then press Bold or Link. The text is one paragraph of at most {{max}} characters."
   },
   "link": {
     "hint": "Without https:// at the start, the app adds it.",
@@ -143,7 +143,7 @@
   },
   "gone": {
     "item": "This is no longer in your library, so your text cannot be saved. Copy what you still need, then press Cancel.",
-    "parent": "The job or the role this belongs to is no longer in your library, so your text cannot be saved. Copy what you still need, then press Cancel."
+    "parent": "This belongs to something that is no longer in your library, so your text cannot be saved. Copy what you still need, then press Cancel."
   },
   "problem": {
     "lastRole": "This is the only role of the job, so it cannot be deleted. Delete the whole job, or add another role first.",
@@ -160,7 +160,7 @@
     "contactLinkInvalid": "Enter a web address, such as https://example.com.",
     "bulletLinkInvalid": "Enter a web address or an e-mail link, such as https://example.com or mailto:name@example.com.",
     "bulletRequired": "Enter the text of the bullet.",
-    "bulletTooMixed": "This bullet has too many bold parts and links. Use fewer of them.",
+    "bulletTooMixed": "This text has too many bold parts and links. Use fewer of them.",
     "tooLong": "This can have {{max}} characters at most.",
     "character": "This text holds a character that cannot be saved. Delete the text and type it again.",
     "startRequired": "Enter the year you started.",
