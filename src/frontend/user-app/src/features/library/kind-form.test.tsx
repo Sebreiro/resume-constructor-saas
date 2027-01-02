@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import type { RefObject } from "react";
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
   applyLibraryMock,
@@ -72,9 +72,18 @@ const testKind: ItemKind<ContactResponseDto, TestValues, "value"> = {
 };
 
 /**
- * The form of the test kind while it is open, as the page draws it, or the button that opens it for a new item.
+ * The props of {@link TestForm}.
  */
-const TestForm = ({ page: libraryPage }: { readonly page: LibraryPage }) => {
+interface TestFormProps {
+  readonly page: LibraryPage;
+
+  readonly kind: typeof testKind;
+}
+
+/**
+ * The form of a test kind while it is open, as the page draws it, or the button that opens it for a new item.
+ */
+const TestForm = ({ page: libraryPage, kind }: TestFormProps) => {
   const { part, openings, open } = libraryPage.openPart;
 
   return part === undefined || part.spot === "delete" ? (
@@ -86,8 +95,17 @@ const TestForm = ({ page: libraryPage }: { readonly page: LibraryPage }) => {
       Open
     </button>
   ) : (
-    <KindForm key={openings} page={libraryPage} part={part} kind={testKind} />
+    <KindForm key={openings} page={libraryPage} part={part} kind={kind} />
   );
+};
+
+/**
+ * Renders the page with the form of a test kind, and opens the form of a new item.
+ */
+const openNewItem = async (kind: typeof testKind): Promise<void> => {
+  await renderWithLibrary(<LibraryTestPage>{(shown) => <TestForm page={shown} kind={kind} />}</LibraryTestPage>, {});
+  await button("Open").click();
+  await expect.element(field).toBeVisible();
 };
 
 const form = (name: string) => page.getByRole("form", { name, exact: true });
@@ -100,8 +118,7 @@ const field = page.getByLabelText("Address", { exact: true });
  * @returns The input.
  */
 const holdNewItem = async (): Promise<Element> => {
-  await renderWithLibrary(<LibraryTestPage>{(shown) => <TestForm page={shown} />}</LibraryTestPage>, {});
-  await button("Open").click();
+  await openNewItem(testKind);
   await expect.element(field).toHaveFocus();
   await applyLibraryMock({ calls: { addContact: "loading" } });
   await field.fill("ada@example.test");
@@ -144,6 +161,24 @@ test("while a save runs the fields can be changed, Save waits and Enter sends no
   expect([sentLibraryRequests().length, libraryReads()]).toEqual([1, 1]);
   releaseHeldLibraryRequests();
   await expect.element(form("Edit contact")).toBeVisible();
+});
+
+test("a kind enters its first field itself, and finishes a field before the values are checked", async () => {
+  const [enter, settle] = [vi.fn<() => void>(), vi.fn(() => false)];
+  const { useFields } = testKind;
+  await openNewItem({ ...testKind, useFields: () => ({ ...useFields(), enter, settle }) });
+
+  expect(enter).toHaveBeenCalledOnce();
+  await expect.element(field).not.toHaveFocus();
+
+  await button("Save").click();
+  settle.mockReturnValue(true);
+  expect(sentLibraryRequests()).toEqual([]);
+  await button("Save").click();
+
+  await expect.element(button("Open")).toBeVisible();
+  expect(settle).toHaveBeenCalledTimes(2);
+  expect(sentLibraryRequests()).toHaveLength(1);
 });
 
 test.for(["add", "edit"] as const)("draws nothing at %s without an id, for a kind under another one", async (spot) => {

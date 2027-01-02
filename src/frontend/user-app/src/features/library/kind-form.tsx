@@ -34,7 +34,7 @@ const OpenKindForm = <Item extends StoredItem, Values, Field extends string>({
   const itemsIn = (library: LibraryResponseDto): readonly Item[] =>
     place.listsOf(library).flatMap(({ items }) => items);
   const ownerId = part.id ?? page.library.libraryId;
-  const { form, ...state } = useItemSave<Item, Values, Field>({
+  const { form, ...state } = useItemSave({
     page,
     part,
     ...rules,
