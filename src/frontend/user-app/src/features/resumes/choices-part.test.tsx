@@ -1,11 +1,21 @@
 import { useState } from "react";
-import { beforeEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
 import { setLanguage } from "@/shared/i18n";
+import type { Language } from "@/shared/i18n";
 import { applyChange, changesOf, choicesOf, resolveResume } from "@/shared/resume";
 import type { LibraryInput, ResumeInput, ResumePress } from "@/shared/resume";
-import { fullResume, libraryItems, libraryOf, renderScreen, resumeLibrary, resumeOf } from "@/shared/testing";
+import {
+  fullResume,
+  libraryItems,
+  libraryOf,
+  pressByKey,
+  renderScreen,
+  resumeLibrary,
+  resumeOf,
+  ticked,
+} from "@/shared/testing";
 import { CheckboxField } from "@/shared/ui";
 import { ChoicesPart } from "./choices-part";
 import { ContentArea } from "./content-area";
@@ -271,4 +281,205 @@ test("a tick draws the row of its item again and no other one", async () => {
 
   await expect.element(content.getByText("Fortran")).toBeVisible();
   expect(vi.mocked(CheckboxField).mock.calls.map(([{ id }]) => id)).toEqual([fortran.element().id]);
+});
+
+/**
+ * A library with a resume in which every reason keeps a ticked item out. Each item is called by the reason of it.
+ */
+const withReasons = (): readonly [LibraryInput, ResumeInput] => {
+  const { job, role, bullet, skillGroup, skill, ownSection, ownItem } = libraryItems();
+  const library = libraryOf({
+    jobs: [job("open job", role("job")), job("needsRole", role("open role", bullet("role")))],
+    skillGroups: [skillGroup("open group", skill("group")), skillGroup("needsSkill", skill("s")), skillGroup("empty")],
+    customSections: [ownSection("open section", ownItem("section")), ownSection("needsItem", ownItem("i"))],
+  });
+  return [library, resumeOf(ticked(...Object.keys(reasonSentences)))];
+};
+
+const reasonSentences = {
+  job: "Not shown: tick its job too.",
+  role: "Not shown: tick its role too.",
+  group: "Not shown: tick its group too.",
+  section: "Not shown: tick its section too.",
+  needsRole: "Not shown: tick a role under it.",
+  needsSkill: "Not shown: tick a skill under it.",
+  needsItem: "Not shown: tick an item under it.",
+  empty: "Not shown: there is nothing in it.",
+};
+
+const button = (name: string): Locator => region.getByRole("button", { name, exact: true });
+
+const buttonNames = (): readonly string[] =>
+  region
+    .getByRole("button")
+    .elements()
+    .map((element) => element.getAttribute("aria-label") ?? "");
+
+/**
+ * Gives the values of the contacts in the order of the choices.
+ */
+const contactOrder = (): readonly string[] =>
+  readChoices().flatMap((line) => /^\[.\] (?:Phone|E-mail|Talks|LinkedIn|GitHub|Website)/u.exec(line)?.[0] ?? []);
+
+test("a ticked item that is not shown says why beside its box, and its box is described by it", async () => {
+  await openChoices(...withReasons());
+
+  const described = Array.from(region.element().querySelectorAll("input"), (input) => [
+    spaced(input.labels?.[0]?.querySelector("[dir]")?.textContent),
+    spaced(document.getElementById(input.getAttribute("aria-describedby") ?? "")?.textContent),
+  ]).filter(([, sentence]) => sentence !== "");
+  expect(Object.fromEntries(described)).toEqual(
+    Object.fromEntries(Object.entries(reasonSentences).map(([reason, sentence]) => [`The ${reason}`, sentence])),
+  );
+  await expect.element(box("The empty")).toHaveAccessibleDescription(reasonSentences.empty);
+  expect(buttonNames()).toEqual([]);
+  expect(page.getByRole("alert").elements()).toHaveLength(0);
+  const color = getComputedStyle(region.getByText(reasonSentences.empty).element()).color;
+  expect(color).toBe("rgb(85, 93, 104)");
+});
+
+test("only a shown item beside another shown one has move buttons, and at an end one is unavailable", async () => {
+  await openChoices();
+
+  expect(buttonNames().filter((name) => /(?:Phone|LinkedIn|GitHub|Junior|Lantern prize|waiting)/u.test(name))).toEqual([
+    "Move up Phone +44 1632 960123",
+    "Move down Phone +44 1632 960123",
+    "Move up LinkedIn https://people.example.test/ines",
+    "Move down LinkedIn https://people.example.test/ines",
+    "Move up Cut the waiting time of ships by a third, as the tide report…",
+    "Move down Cut the waiting time of ships by a third, as the tide report…",
+  ]);
+  await expect.element(button("Move up Phone +44 1632 960123")).toHaveAttribute("aria-disabled", "true");
+  await expect.element(button("Move down Phone +44 1632 960123")).not.toHaveAttribute("aria-disabled", "true");
+  await expect
+    .element(button("Move down LinkedIn https://people.example.test/ines"))
+    .toHaveAttribute("aria-disabled", "true");
+});
+
+test("a move goes past the next shown item, and the button that reaches the end keeps focus and does no more", async () => {
+  await openChoices();
+  const moveDown = button("Move down TypeScript");
+
+  await pressByKey(moveDown);
+
+  await expect.element(moveDown).toHaveAttribute("aria-disabled", "true");
+  await expect.element(moveDown).toHaveFocus();
+  const moved = ["[ ] Fortran", "[x] PostgreSQL", "[x] TypeScript"];
+  expect(readChoices().slice(34, 37)).toEqual(moved);
+  await userEvent.keyboard("{Enter}");
+  await expect.element(moveDown).toHaveFocus();
+  expect(readChoices().slice(34, 37)).toEqual(moved);
+});
+
+test("a key that is held down moves once", async () => {
+  await openChoices();
+  const moveDown = button("Move down Phone +44 1632 960123");
+  moveDown.element().focus();
+
+  await userEvent.keyboard("{Enter>3/}");
+
+  await expect.element(moveDown).toHaveFocus();
+  expect(contactOrder().slice(0, 4)).toEqual(["[x] E-mail", "[x] Phone", "[x] Talks", "[x] LinkedIn"]);
+});
+
+test("a section is moved from its heading row, a fixed one past an own one and an own one past a fixed one", async () => {
+  await openChoices();
+  const sectionOrder = (): readonly (string | null)[] =>
+    region
+      .getByRole("heading", { level: 3 })
+      .elements()
+      .slice(1, 4)
+      .map(({ textContent }) => textContent);
+  const moveDown = button("Move down Summaries");
+  const heading = region.getByRole("heading", { name: "Summaries", exact: true });
+  const topOf = (locator: Locator): number => locator.element().getBoundingClientRect().top;
+  await page.viewport(1000, 800);
+  onTestFinished(() => page.viewport(414, 896));
+  expect(Math.abs(topOf(moveDown) - topOf(heading))).toBeLessThan(1);
+
+  await pressByKey(moveDown);
+
+  await expect.poll(sectionOrder).toEqual(["Work experience", "Volunteering", "Summaries"]);
+  await expect.element(moveDown).toHaveFocus();
+  await pressByKey(button("Move up Volunteering"));
+  await expect.poll(sectionOrder).toEqual(["Volunteering", "Work experience", "Summaries"]);
+  await expect.element(button("Move up Volunteering")).toHaveAttribute("aria-disabled", "true");
+  expect(buttonNames().filter((name) => name.endsWith(" Reading"))).toEqual([]);
+});
+
+test("a new item has the mark as the description of its box, and is left out with focus on the box", async () => {
+  await openChoices();
+  const text = "Moved the berth plan to a new service.";
+  await expect.element(box(text)).toHaveAccessibleDescription("New");
+
+  await pressByKey(button(`Leave out ${text}`));
+
+  await expect.element(box(text)).toHaveFocus();
+  await expect.element(box(text)).not.toHaveAccessibleDescription();
+  await expect.element(box(text)).not.toBeChecked();
+  expect(region.getByText("New", { exact: true }).elements()).toHaveLength(0);
+  expect(buttonNames().filter((name) => name.startsWith("Leave out"))).toEqual([]);
+});
+
+test("a new own section has the mark and its button in its heading row", async () => {
+  const { ownSection } = libraryItems("2027-02-01T00:00:00+00:00");
+  await openChoices(libraryOf({ customSections: [ownSection("s")] }), resumeOf());
+  await expect.element(box("The s")).toHaveAccessibleDescription("New");
+
+  await button("Leave out The s").click();
+
+  await expect.element(box("The s")).not.toHaveAccessibleDescription();
+  await box("The s").click();
+  await expect.element(box("The s")).toHaveAccessibleDescription(reasonSentences.empty);
+});
+
+/**
+ * Shows the choices in a window of a width, with the room that every page of the app has at both sides.
+ */
+const openInWindow = async (width: number, language: Language, ...given: Parameters<typeof openChoices>) => {
+  onTestFinished(async () => {
+    document.body.style.padding = "";
+    await page.viewport(414, 896);
+  });
+  await page.viewport(width, 800);
+  await setLanguage(language);
+  document.body.style.padding = "16px 24px";
+  await openChoices(...given);
+};
+
+const windows = [320, 599, 600, 1000].flatMap((width) =>
+  (["en", "es"] as const).map((language) => ({ width, language })),
+);
+
+test.for(windows)("no tick moves another row, at $width px in $language", async ({ width, language }) => {
+  await openInWindow(width, language, ...withReasons());
+  const boxes = Array.from(region.element().querySelectorAll("input"));
+  const places = (): readonly number[] => boxes.map((input) => input.getBoundingClientRect().top + window.scrollY);
+  const before = places();
+  expect(boxes).toHaveLength(14);
+
+  for (const input of [...boxes, ...boxes]) {
+    const wasTicked = input.checked;
+    input.click();
+    await expect.poll(() => input.checked).toBe(!wasTicked);
+    expect(places()).toEqual(before);
+  }
+});
+
+test.for(windows)("nothing scrolls sideways, at $width px in $language", async ({ width, language }) => {
+  await openInWindow(width, language);
+
+  expect(document.documentElement.scrollWidth).toBe(width);
+  const bullet = region.getByRole("listitem").filter({ hasText: /^Led a team/u });
+  const rows = new Set(
+    bullet
+      .getByRole("button")
+      .elements()
+      .map((element) => element.getBoundingClientRect().top),
+  );
+  expect(bullet.getByRole("button").elements()).toHaveLength(2);
+  expect(rows.size).toBe(1);
+  for (const row of region.element().querySelectorAll<HTMLElement>("li, h3, button")) {
+    expect(row.getBoundingClientRect().right).toBeLessThanOrEqual(width - 24);
+  }
 });
