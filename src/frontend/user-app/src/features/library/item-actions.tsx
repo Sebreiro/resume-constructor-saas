@@ -40,6 +40,11 @@ export const ItemActions = ({ page, item, nameId, moves, canDelete = false }: It
   const edit = { ...item, spot: "edit" } as const;
   const remove = { ...item, spot: "delete" } as const;
   const shared = { page, itemNameId: nameId, variant: "outlined", size: "compact" } as const;
+  const pressOf = (move: ItemMoves["up"]) =>
+    move &&
+    (() => {
+      move(item);
+    });
 
   return (
     <div className={styles["actions"]}>
@@ -54,10 +59,10 @@ export const ItemActions = ({ page, item, nameId, moves, canDelete = false }: It
       </PageButton>
       {moves === undefined ? null : (
         <>
-          <PageButton {...shared} place={{ ...item, spot: "moveUp" }} onPress={moves.up}>
+          <PageButton {...shared} place={{ ...item, spot: "moveUp" }} onPress={pressOf(moves.up)}>
             {t("action.moveUp")}
           </PageButton>
-          <PageButton {...shared} place={{ ...item, spot: "moveDown" }} onPress={moves.down}>
+          <PageButton {...shared} place={{ ...item, spot: "moveDown" }} onPress={pressOf(moves.down)}>
             {t("action.moveDown")}
           </PageButton>
         </>

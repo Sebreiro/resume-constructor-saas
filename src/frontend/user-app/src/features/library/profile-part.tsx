@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { memo, useRef } from "react";
 import type { RefObject } from "react";
 import { useSaveProfile } from "@/api";
 import type { ProfileResponseDto } from "@/api";
@@ -15,7 +15,9 @@ import { profileTexts } from "./library-texts";
 import { ProfileFields } from "./profile-fields";
 import { useItemSave } from "./use-item-save";
 import type { LibraryPage, OpenItemProps } from "./library-page";
+import { pageAt } from "./page-at-rest";
 import type { OpenPart } from "./use-open-part";
+import { WaitingPart } from "./waiting-part";
 
 /**
  * The props of {@link ProfilePart}.
@@ -115,12 +117,12 @@ export const ProfileForm = ({ page, part }: OpenItemProps) => {
 };
 
 /**
- * The stored profile with "Edit".
+ * The stored profile with "Edit". It is drawn again only when it gets something else, as an item of a list is.
  *
- * @param props - The page and the profile.
+ * @param props - The page as `pageAt` gives it for the profile, and the profile.
  * @returns The list and the button.
  */
-const ProfileText = ({ page, profile }: ProfileTextProps) => (
+const ProfileText = memo(({ page, profile }: ProfileTextProps) => (
   <div className={styles["row"]}>
     <ProfileValues profile={profile} />
     <ItemActions
@@ -129,7 +131,7 @@ const ProfileText = ({ page, profile }: ProfileTextProps) => (
       nameId={page.focus.idOf({ spot: "heading", kind: "profile" })}
     />
   </div>
-);
+));
 
 /**
  * What stands under the heading "Profile": the button "Add your profile" while there is none, else a card with the
@@ -165,7 +167,11 @@ export const ProfilePart = ({ page }: ProfilePartProps) => {
   return (
     <div className={styles["card"]}>
       {isFormOpen ? <FormPlace page={page} /> : null}
-      {isFormOpen || profile === undefined ? null : <ProfileText page={page} profile={profile} />}
+      {isFormOpen || profile === undefined ? null : (
+        <WaitingPart page={page}>
+          <ProfileText page={pageAt(page, editProfile)} profile={profile} />
+        </WaitingPart>
+      )}
     </div>
   );
 };

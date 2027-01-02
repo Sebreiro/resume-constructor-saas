@@ -1,10 +1,12 @@
 import type { LibraryResponseDto } from "@/api";
-import type { LibraryFocus, LibraryPlace } from "./use-library-focus";
+import type { ItemPlace, LibraryFocus, LibraryPlace } from "./use-library-focus";
 import type { ListMoves } from "./use-list-moves";
 import type { OpenPart, OpenPartState } from "./use-open-part";
 
 /**
- * What every part of the library page works with: the library, the one open thing, the focus and the announcements.
+ * What every part of the library page works with: the library, the one open thing, the focus and the announcements. It
+ * is another object at each drawing of the page. A list hands it on to its items through `pageAt` and `pageAround`, so
+ * that an item is drawn again only when something of the page is at it.
  */
 export interface LibraryPage {
   /** The library on the page. While a form is open it holds the item of the form, or what a new item belongs to. */
@@ -24,6 +26,19 @@ export interface LibraryPage {
 
   /** The moves of every list. */
   readonly moves: ListMoves;
+
+  /**
+   * The stored items that something of the page is at or in: the open form or question, the text of a move, and a list
+   * that moves. It names the item itself and every item around it.
+   */
+  readonly itemsInUse: readonly ItemPlace[];
+
+  /**
+   * The page for every other item: nothing is open on it and nothing moves. It is the same object at each drawing, and
+   * what it does is done by the page of now. Its `library` is for a press only, because what is drawn with this page
+   * is not drawn again when the library changes.
+   */
+  readonly atRest: LibraryPage;
 
   /** Puts a finished text into the announcement region. */
   readonly announce: (text: string) => void;

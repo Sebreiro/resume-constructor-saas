@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { focusPageTitle } from "@/shared/ui";
 
 /**
@@ -121,23 +121,15 @@ const focusFirst = (ids: readonly string[]): void => {
 };
 
 /**
- * Names the places of the library page and moves keyboard focus between them, so a part of the page never holds an
- * element of another part. When no place is on the page, focus goes to the title of the page and is not lost.
+ * Builds what the page is given to work with focus.
  *
- * @returns The id of a place, the two moves, and the way to keep focus through a step.
+ * @param pageId - The id the ids of all places start with.
+ * @param setTarget - Takes where focus goes after the next drawing.
+ * @returns What the page is given.
  */
-export const useLibraryFocus = (): LibraryFocus => {
-  const pageId = useId();
-  const [target, setTarget] = useState<FocusTarget>();
-
+const focusOf = (pageId: string, setTarget: (target: FocusTarget) => void): LibraryFocus => {
   const idOf = ({ spot, kind, id }: LibraryPlace): string =>
     [pageId, spot, kind, id].filter((part) => part !== undefined).join("-");
-
-  useEffect(() => {
-    if (target !== undefined && !(target.isRescue && document.activeElement !== document.body)) {
-      focusFirst(target.ids);
-    }
-  }, [target]);
 
   return {
     idOf,
@@ -165,4 +157,24 @@ export const useLibraryFocus = (): LibraryFocus => {
       };
     },
   };
+};
+
+/**
+ * Names the places of the library page and moves keyboard focus between them, so a part of the page never holds an
+ * element of another part. When no place is on the page, focus goes to the title of the page and is not lost.
+ *
+ * @returns The id of a place, the two moves, and the way to keep focus through a step. It is the same object at each
+ * drawing.
+ */
+export const useLibraryFocus = (): LibraryFocus => {
+  const pageId = useId();
+  const [target, setTarget] = useState<FocusTarget>();
+
+  useEffect(() => {
+    if (target !== undefined && !(target.isRescue && document.activeElement !== document.body)) {
+      focusFirst(target.ids);
+    }
+  }, [target]);
+
+  return useMemo(() => focusOf(pageId, setTarget), [pageId]);
 };

@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { memo, useId } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "@/shared/i18n";
 import { AddItem } from "./add-item";
@@ -11,8 +11,10 @@ import styles from "./item-section.module.css";
 import { ItemView } from "./item-view";
 import type { PagePartProps } from "./library-page";
 import type { ListKind } from "./list-kind";
+import { pageAround, pageAt } from "./page-at-rest";
 import { useItemOrder } from "./use-item-order";
-import type { ListedItemProps } from "./use-item-order";
+import type { ItemMoves } from "./use-item-order";
+import { WaitingPart } from "./waiting-part";
 
 /**
  * The stored item a list stands in.
@@ -51,11 +53,15 @@ interface ItemQuestionProps<Item extends StoredItem> extends PagePartProps {
 }
 
 /**
- * The props of {@link ListedItem}.
+ * The props of an item of the list: everything it draws. Each one is the same value or the same object as long as it
+ * says the same, and what it does at a press is asked of the page of now.
  */
-interface ListedItemOptions<Item extends StoredItem> extends ItemQuestionProps<Item>, ListedItemProps {
+interface ListedItemProps<Item extends StoredItem> extends ItemQuestionProps<Item> {
   /** The name of the item. */
   readonly name: string;
+
+  /** What its move buttons do; nothing for the only item of a list, which has none. */
+  readonly moves: ItemMoves | undefined;
 
   /** Whether the list stands in the card of another item. */
   readonly isInCard: boolean;
@@ -108,47 +114,65 @@ const ItemQuestion = <Item extends StoredItem>({
 };
 
 /**
- * One item of the list in the look of its kind: its text with its actions, or its form in their place.
+ * The item itself in the look of its kind, without the list in it: its text with its actions, or its form in their
+ * place.
  */
-const ListedItem = <Item extends StoredItem>({ name, isInCard, moves, ...asked }: ListedItemOptions<Item>) => {
+const ItemItself = <Item extends StoredItem>({ name, isInCard, moves, ...asked }: ListedItemProps<Item>) => {
   const nameId = useId();
   const { page, kind, item, canDelete } = asked;
-  const { look, textOf, listOf, listStyles = cardRows } = kind;
   const place = { kind: kind.kind, id: item.id };
   const view = { page, item: place, moves, canDelete, question: <ItemQuestion {...asked} /> };
-  const headed = { ...view, name, details: textOf(item) };
-  const isPlain = look === "plain";
+  const isPlain = kind.look === "plain";
 
-  if (look === "group") {
-    return (
-      <ItemGroupCard {...headed} isInCard={isInCard}>
-        {listOf?.(page, item)}
-      </ItemGroupCard>
-    );
+  if (kind.look === "headed" || kind.look === "group") {
+    return <HeadedItem {...view} name={name} details={kind.textOf(item)} level={isInCard ? 4 : 3} />;
   }
   return (
-    <li className={listStyles.item}>
-      {look === "headed" ? (
-        <HeadedItem {...headed} level={isInCard ? 4 : 3} />
-      ) : (
-        <ItemView
-          {...view}
-          nameId={nameId}
-          text={
-            <div id={isPlain ? nameId : undefined} className={styles["text"]}>
-              {textOf(item)}
-              {isPlain ? null : (
-                <span id={nameId} hidden>
-                  {name}
-                </span>
-              )}
-            </div>
-          }
-        />
-      )}
-    </li>
+    <ItemView
+      {...view}
+      nameId={nameId}
+      text={
+        <div id={isPlain ? nameId : undefined} className={styles["text"]}>
+          {kind.textOf(item)}
+          {isPlain ? null : (
+            <span id={nameId} hidden>
+              {name}
+            </span>
+          )}
+        </div>
+      }
+    />
   );
 };
+
+/**
+ * The {@link ItemItself}, which is drawn again only when something it gets is another one.
+ */
+const KeptItemItself = memo(ItemItself) as typeof ItemItself;
+
+/**
+ * One item of the list with everything in it: a list item, or a group with its own list. The item itself is asked for
+ * apart, so a group whose list changes is not drawn with it.
+ */
+const ListedItem = <Item extends StoredItem>(props: ListedItemProps<Item>) => {
+  const { page, kind, item, name, isInCard } = props;
+  const { look, listOf, listStyles = cardRows } = kind;
+  const itself = <KeptItemItself {...props} page={pageAt(page, { kind: kind.kind, id: item.id })} />;
+
+  return look === "group" ? (
+    <ItemGroupCard name={name} isInCard={isInCard}>
+      {itself}
+      {listOf?.(page, item)}
+    </ItemGroupCard>
+  ) : (
+    <li className={listStyles.item}>{itself}</li>
+  );
+};
+
+/**
+ * The {@link ListedItem}, which is drawn again only when something it gets is another one.
+ */
+const KeptListedItem = memo(ListedItem) as typeof ListedItem;
 
 /**
  * What a list in the card of an item stands in: its parts 16 px under each other, or for groups a line above each of
@@ -183,6 +207,10 @@ const ListFrame = ({ isOfGroups, emptyText, list, add }: ListFrameProps) => {
  *
  * What differs comes from `kind`, and the list never asks which kind it is.
  *
+ * When the page is drawn again, an item is drawn again only when something it shows has changed: its stored values, its
+ * name, the ways it can move, whether it can be deleted, or what is open or said at it. So a press in one list draws no
+ * other one. The buttons hear by themselves that the page waits.
+ *
  * @param props - The page, what the list has of its own, its items, and the item it stands in.
  * @returns The list, and the button or the form.
  */
@@ -204,9 +232,9 @@ export const ItemSection = <Item extends StoredItem>({ page, kind, items: stored
   const isEmpty = items.length === 0;
 
   const rows = items.map((item, index) => (
-    <ListedItem
+    <KeptListedItem
       key={item.id}
-      page={page}
+      page={pageAround(page, { kind: kind.kind, id: item.id })}
       kind={kind}
       item={item}
       name={nameOf(item, index + 1)}
@@ -225,12 +253,16 @@ export const ItemSection = <Item extends StoredItem>({ page, kind, items: stored
     );
   const add = <AddItem page={page} part={place} text={addText} {...(owner && { ownerName: owner.name })} />;
 
-  return owner === undefined ? (
-    <>
-      {list}
-      {add}
-    </>
-  ) : (
-    <ListFrame isOfGroups={isOfGroups} emptyText={isEmpty ? emptyText : undefined} list={list} add={add} />
+  return (
+    <WaitingPart page={page}>
+      {owner === undefined ? (
+        <>
+          {list}
+          {add}
+        </>
+      ) : (
+        <ListFrame isOfGroups={isOfGroups} emptyText={isEmpty ? emptyText : undefined} list={list} add={add} />
+      )}
+    </WaitingPart>
   );
 };
