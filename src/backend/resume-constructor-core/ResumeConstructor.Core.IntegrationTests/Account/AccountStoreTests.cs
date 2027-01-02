@@ -666,7 +666,7 @@ public sealed class AccountStoreTests
     private const string UrlSafePattern = "^[A-Za-z0-9_-]+$";
     private const string TermsVersion = "terms-of-the-test";
     private const string PrivacyVersion = "privacy-of-the-test";
-    private const int CountedEntities = 15;
+    private const int CountedEntities = 24;
 
     private static readonly DateTimeOffset _createdAt = new(
             year: 2027,
@@ -678,8 +678,8 @@ public sealed class AccountStoreTests
             millisecond: 100,
             offset: TimeSpan.Zero);
 
-    /// <summary>The counts of the nine entities of a library, which a sign-up leaves without a row.</summary>
-    private static readonly int[] _noLibrary = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    /// <summary>The counts of the 18 entities of a library, which a sign-up leaves without a row.</summary>
+    private static readonly int[] _noLibrary = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 
     private static readonly TimeSpan _clockLead = TimeSpan.FromMilliseconds(milliseconds: 900);
 
@@ -848,6 +848,15 @@ public sealed class AccountStoreTests
             await CountOfEveryOwnerAsync(rows: context.Set<Job>()),
             await CountOfEveryOwnerAsync(rows: context.Set<Role>()),
             await CountOfEveryOwnerAsync(rows: context.Set<Bullet>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<Summary>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<SkillGroup>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<Skill>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<Education>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<SpokenLanguage>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<Project>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<Certification>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<CustomSection>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<CustomItem>()),
             await CountOfEveryOwnerAsync(rows: context.Set<ChangeSet>()),
             await CountOfEveryOwnerAsync(rows: context.Set<ChangeEntry>()),
         ];

@@ -21,8 +21,8 @@ of one account. The model is the eleven tables that [Tables](#tables) lists. Fiv
 |--------|---------------|
 | `Persistence/` | The context `ResumeDbContext`, the owner of user data with the opener `OwnedContexts`, the filter `OwnerFilter` and the check on save `OwnerCheck`, the time convention `UtcTicksConverter`, the converters of a formatted text and of a date, `FormattedTextConverter` and `PartialDateConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
 | `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the mapping `AccountLoginMapping` of Identity's login row, which is a type of Identity and no entity of the product; the implementations of the five account ports, `AccountStore`, `AccountSignInStore`, `AccountLinkStore`, `AccountLoginStore` and `AccountRestartStore`; the step `AccountMailQueue`, which queues an e-mail of an account; the form of a token in a link `LinkToken`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
-| `Library/` | The store `LibraryStore`, and the mapping of the library: `ProfileMapping`, `LibraryItemMapping` for what every item has, `LibraryKindMapping` for what each kind adds, and the row `LibraryCounter` with its mapping. The profile and the items are entities of the domain |
-| `ChangeLog/` | The change log of user data: the change `ChangeSet` and its entries `ChangeEntry`, each with its mapping, and the two enums `ChangeScope` and `ChangedItemKind`. `ChangeCapture` makes these rows inside a save, from the action in a `ChangeStamp`. `StateWriters` writes the states, with one `IStateWriter` for the profile and for each kind of item |
+| `Library/` | The store `LibraryStore`, and the mapping of the library: `ProfileMapping`, `LibraryItemMapping` for what every item has, `LibraryKindMapping`, `FlatKindMapping` and `GroupedKindMapping` for what each kind adds, and the row `LibraryCounter` with its mapping. The profile and the items are entities of the domain |
+| `ChangeLog/` | The change log of user data: the change `ChangeSet` and its entries `ChangeEntry`, each with its mapping, and the two enums `ChangeScope` and `ChangedItemKind`. `ChangeCapture` makes these rows inside a save, from the action in a `ChangeStamp`. `StateWriters` writes the states, with one `IStateWriter` for the profile and for each kind of item, and `StateText` writes a formatted text into a state |
 | `Outbox/` | The store of the e-mail queue `OutboxStore`, its row `OutboxMessage`, the mapping `OutboxMessageMapping` and the state `OutboxState` |
 | `Migrations/` | The migration files that EF Core scaffolds, and nothing else |
 
@@ -31,7 +31,8 @@ of one account. The model is the eleven tables that [Tables](#tables) lists. Fiv
 The migration `Accounts` makes the table `account`. The migration `AccountMailAndKeys` makes the tables
 `account_consent`, `account_mail_stamp`, `outbox_message` and `data_protection_key`. The migration
 `AccountLogins` makes the table `account_login`. The migration `Library` makes the tables `library`, `profile`,
-`library_item`, `change_set` and `change_entry`. Each table is named by its mapping class.
+`library_item`, `change_set` and `change_entry`, and the migration `LibrarySections` adds the columns of nine more
+kinds to `library_item`. Each table is named by its mapping class.
 
 | Table | Mapping class | What it stores |
 |-------|---------------|----------------|
@@ -43,7 +44,7 @@ The migration `Accounts` makes the table `account`. The migration `AccountMailAn
 | `data_protection_key` | `DataProtectionKeyMapping` | The key ring of ASP.NET Core Data Protection: one row per key, as the XML text that Data Protection writes |
 | `library` | `LibraryCounterMapping` | One row per account with the revision of its library. A save that raises the revision is refused when another one raised it since it was read |
 | `profile` | `ProfileMapping` | One row per account with the name and the texts a person gives about themselves |
-| `library_item` | `LibraryItemMapping`, `LibraryKindMapping` | The contacts, jobs, roles and bullets of an account, one row each, with the kind in a column. A deleted item keeps its row with the moment it was deleted |
+| `library_item` | `LibraryItemMapping`, `LibraryKindMapping`, `FlatKindMapping`, `GroupedKindMapping` | The items of an account, one row each, with the kind in a column: contacts, jobs, roles and bullets; summaries, education entries, spoken languages, projects and certifications; skill groups with their skills, and custom sections with their items. Each field of a kind has a column of its own, which is empty in the rows of the other kinds and for a field without a value. A deleted item keeps its row with the moment it was deleted |
 | `change_set` | `ChangeSetMapping` | One row per change that a user made, numbered within what it changed |
 | `change_entry` | `ChangeEntryMapping` | One row per item that a change touched, with the item before and after |
 

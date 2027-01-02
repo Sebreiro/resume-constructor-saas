@@ -165,7 +165,11 @@ public sealed class WrongUserTests
     {
         IReadOnlyDictionary<string, Guid> ids = RouteSamples.IdsOf(filled: new LibraryFiller.Filled(
                 libraryId: Guid.NewGuid(),
-                ids: [.. Enumerable.Range(start: 0, count: 9).Select(selector: _ => Guid.NewGuid())]));
+                ids:
+                [
+                    .. Enumerable.Range(start: 0, count: LibraryFiller.ItemsOfAFullLibrary)
+                            .Select(selector: _ => Guid.NewGuid()),
+                ]));
         await using var factory = new ResumeApiFactory();
         JsonObject document = await ContractIds.ReadDocumentAsync(factory: factory);
 
@@ -295,7 +299,8 @@ public sealed class WrongUserTests
 
         ofAnotherUser.ShouldRefuse(statusCode: HttpStatusCode.NotFound, code: "NotFound");
         ofAnotherUser.WithoutTheTraceId().ShouldBe(expected: ofNobody.WithoutTheTraceId());
-        StoredLibraryRows.CountOf(rows: before, table: "library_item").ShouldBe(expected: 18);
+        StoredLibraryRows.CountOf(rows: before, table: "library_item").ShouldBe(
+                expected: 2 * LibraryFiller.ItemsOfAFullLibrary);
         (await ReadRowsOfBothAsync(factory: factory, first: foreign, second: own)).ShouldBe(expected: before);
         await ShouldAnswerDeletedItemsAsync(
                 factory: factory,

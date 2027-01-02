@@ -60,6 +60,15 @@ internal static class StateWriters
         new JobStateWriter(),
         new RoleStateWriter(),
         new BulletStateWriter(),
+        new SummaryStateWriter(),
+        new SkillGroupStateWriter(),
+        new SkillStateWriter(),
+        new EducationStateWriter(),
+        new SpokenLanguageStateWriter(),
+        new ProjectStateWriter(),
+        new CertificationStateWriter(),
+        new CustomSectionStateWriter(),
+        new CustomItemStateWriter(),
         new ProfileStateWriter(),
     ];
 

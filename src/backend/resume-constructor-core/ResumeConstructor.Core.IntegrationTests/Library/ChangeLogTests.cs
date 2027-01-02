@@ -66,6 +66,48 @@ public sealed class ChangeLogTests : IAsyncDisposable
         (await ReadRevisionAsync(accountId: accountId)).ShouldBe(expected: 1);
     }
 
+    /// <summary>
+    /// A spoken language is stored with its name and its level, and a second host on the same database reads both. Its
+    /// entry has the number of its kind, no state before, and a state with the level as its number.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_AddASpokenLanguage_IsRecordedAndReadAgain()
+    {
+        Guid accountId = await AddAccountAsync();
+        ItemSeed seed = LibraryFiller.NewSeeds(count: 1)[0];
+
+        await LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: ChangeAction.SpokenLanguageAdded,
+                change: library => library.Add(
+                        seed: seed,
+                        values: SpokenLanguageValues.Check(name: "Español", level: LanguageLevel.C1)
+                                .Values.ShouldNotBeNull()));
+
+        ChangeSet change = (await ReadChangesAsync(accountId: accountId)).ShouldHaveSingleItem();
+        change.Action.ShouldBe(expected: ChangeAction.SpokenLanguageAdded);
+        ChangeEntry entry = change.Entries.ShouldHaveSingleItem();
+        entry.ItemId.ShouldBe(expected: seed.Id);
+        ((int)entry.Kind).ShouldBe(expected: 9);
+        entry.Before.ShouldBeNull();
+        entry.After.ShouldBe(
+                expected: """{"format":1,"parent_id":null,"position":1,"version":1,"""
+                        + "\"created_at\":\"2027-01-02T03:04:05+00:00\",\"language\":null,"
+                        + "\"spoken_language_name\":\"Español\",\"spoken_language_level\":5}");
+        await using var second = new ResumeApiFactory(
+                databasePath: _host.Services.GetRequiredService<DatabaseFile>().FullPath);
+        UserLibrary? read = await second.Services.GetRequiredService<ILibraryStore>().ReadAsync(
+                accountId: accountId,
+                cancellationToken: Token);
+        SpokenLanguage language = read.ShouldNotBeNull().ListOf<SpokenLanguage>(parentId: null)
+                .ShouldHaveSingleItem();
+        language.Id.ShouldBe(expected: seed.Id);
+        language.Name.ShouldBe(expected: "Español");
+        language.Level.ShouldBe(expected: LanguageLevel.C1);
+    }
+
     /// <summary>An edit has one entry, with the values and the version before and after.</summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -256,14 +298,16 @@ public sealed class ChangeLogTests : IAsyncDisposable
 
             state.Remove(key: "format", value: out string? format).ShouldBeTrue();
             format.ShouldBe(expected: "1");
+            ((int)EntryOf(change: change, itemId: itemId).Kind).ShouldBe(
+                    expected: row is LibraryItem { Kind: LibraryItemKind kind } ? (int)kind : 100);
             state.ShouldBe(expected: ColumnsOf(context: context, row: row), ignoreOrder: true);
         }
     }
 
     /// <summary>
-    /// The state before an edit is the row as it was stored before, in every column, for every kind: a profile, a
-    /// contact, a job, a role and a bullet. Every value that a user can edit gets another one here, so a state that
-    /// holds a new value in the place of the old one is found.
+    /// The state before an edit is the row as it was stored before, in every column, for the profile and for an item of
+    /// every kind. Every value that a user can edit gets another one here, so a state that holds a new value in the
+    /// place of the old one is found.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -295,33 +339,168 @@ public sealed class ChangeLogTests : IAsyncDisposable
     }
 
     /// <summary>
-    /// The state before a deletion is the row as it was stored before, in every column, for every kind that can be
-    /// deleted and for everything that is deleted with it: a contact, a bullet, a role with a bullet, and a job with
-    /// a role.
+    /// The state before a deletion is the row as it was stored before, in every column, for every kind of the work
+    /// history and for everything that is deleted with it: a contact, a bullet, a role with a bullet, and a job with a
+    /// role.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
-    public async Task State_BeforeADeletionOfEveryKind_IsTheRowAsItWasStored()
+    public async Task State_BeforeADeletionInTheWorkHistory_IsTheRowAsItWasStored()
     {
         Guid accountId = await AddAccountAsync();
         LibraryFiller.Filled filled = await LibraryFiller.FillAsync(factory: _host, accountId: accountId);
 
         await ShouldRecordTheDeletionAsync<Contact>(
                 accountId: accountId,
+                action: ChangeAction.ContactDeleted,
                 id: filled.ContactIds[1],
                 deleted: [filled.ContactIds[1]]);
         await ShouldRecordTheDeletionAsync<Bullet>(
                 accountId: accountId,
+                action: ChangeAction.BulletDeleted,
                 id: filled.BulletIds[0],
                 deleted: [filled.BulletIds[0]]);
         await ShouldRecordTheDeletionAsync<Role>(
                 accountId: accountId,
+                action: ChangeAction.RoleDeleted,
                 id: filled.RoleIds[0],
                 deleted: [filled.RoleIds[0], filled.BulletIds[1]]);
         await ShouldRecordTheDeletionAsync<Job>(
                 accountId: accountId,
+                action: ChangeAction.JobDeleted,
                 id: filled.JobIds[0],
                 deleted: [filled.JobIds[0], filled.RoleIds[1]]);
+    }
+
+    /// <summary>
+    /// The state before a deletion is the row as it was stored before, in every column, for one item of each kind of
+    /// the sections that has nothing under it: a summary, an education entry, a spoken language, a project, a
+    /// certification, a skill and a custom item. The first item of each list is deleted, which has a value in every
+    /// field.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task State_BeforeADeletionInTheSections_IsTheRowAsItWasStored()
+    {
+        Guid accountId = await AddAccountAsync();
+        LibraryFiller.Filled filled = await LibraryFiller.FillAsync(factory: _host, accountId: accountId);
+
+        await ShouldRecordTheDeletionAsync<Summary>(
+                accountId: accountId,
+                action: ChangeAction.SummaryDeleted,
+                id: filled.SummaryIds[0],
+                deleted: [filled.SummaryIds[0]]);
+        await ShouldRecordTheDeletionAsync<Education>(
+                accountId: accountId,
+                action: ChangeAction.EducationDeleted,
+                id: filled.EducationIds[0],
+                deleted: [filled.EducationIds[0]]);
+        await ShouldRecordTheDeletionAsync<SpokenLanguage>(
+                accountId: accountId,
+                action: ChangeAction.SpokenLanguageDeleted,
+                id: filled.SpokenLanguageIds[0],
+                deleted: [filled.SpokenLanguageIds[0]]);
+        await ShouldRecordTheDeletionAsync<Project>(
+                accountId: accountId,
+                action: ChangeAction.ProjectDeleted,
+                id: filled.ProjectIds[0],
+                deleted: [filled.ProjectIds[0]]);
+        await ShouldRecordTheDeletionAsync<Certification>(
+                accountId: accountId,
+                action: ChangeAction.CertificationDeleted,
+                id: filled.CertificationIds[0],
+                deleted: [filled.CertificationIds[0]]);
+        await ShouldRecordTheDeletionAsync<Skill>(
+                accountId: accountId,
+                action: ChangeAction.SkillDeleted,
+                id: filled.SkillIds[0],
+                deleted: [filled.SkillIds[0]]);
+        await ShouldRecordTheDeletionAsync<CustomItem>(
+                accountId: accountId,
+                action: ChangeAction.CustomItemDeleted,
+                id: filled.CustomItemIds[0],
+                deleted: [filled.CustomItemIds[0]]);
+    }
+
+    /// <summary>
+    /// The deletion of a skill group records the group and its two skills in one change, and the deletion of a custom
+    /// section the section and its two items. Each entry holds the row as it was stored before.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task State_BeforeADeletionOfAGroupAndASection_HoldsWhatStandsUnderThem()
+    {
+        Guid accountId = await AddAccountAsync();
+        LibraryFiller.Filled filled = await LibraryFiller.FillAsync(factory: _host, accountId: accountId);
+
+        await ShouldRecordTheDeletionAsync<SkillGroup>(
+                accountId: accountId,
+                action: ChangeAction.SkillGroupDeleted,
+                id: filled.SkillGroupIds[0],
+                deleted: [filled.SkillGroupIds[0], .. filled.SkillIds]);
+        await ShouldRecordTheDeletionAsync<CustomSection>(
+                accountId: accountId,
+                action: ChangeAction.CustomSectionDeleted,
+                id: filled.CustomSectionIds[0],
+                deleted: [filled.CustomSectionIds[0], .. filled.CustomItemIds]);
+    }
+
+    /// <summary>
+    /// Another order of each list of the sections is one change with an entry for both items, whose states are the rows
+    /// before and after and differ in the position only. The library is then read in the new order.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_TurnEachListOfTheSections_IsRecordedAndReadAgain()
+    {
+        Guid accountId = await AddAccountAsync();
+        LibraryFiller.Filled filled = await LibraryFiller.FillAsync(factory: _host, accountId: accountId);
+
+        await ShouldRecordTheTurnAsync<Summary>(
+                accountId: accountId,
+                action: ChangeAction.SummariesReordered,
+                parentId: null,
+                ids: filled.SummaryIds);
+        await ShouldRecordTheTurnAsync<SkillGroup>(
+                accountId: accountId,
+                action: ChangeAction.SkillGroupsReordered,
+                parentId: null,
+                ids: filled.SkillGroupIds);
+        await ShouldRecordTheTurnAsync<Skill>(
+                accountId: accountId,
+                action: ChangeAction.SkillsReordered,
+                parentId: filled.SkillGroupIds[0],
+                ids: filled.SkillIds);
+        await ShouldRecordTheTurnAsync<Education>(
+                accountId: accountId,
+                action: ChangeAction.EducationReordered,
+                parentId: null,
+                ids: filled.EducationIds);
+        await ShouldRecordTheTurnAsync<SpokenLanguage>(
+                accountId: accountId,
+                action: ChangeAction.SpokenLanguagesReordered,
+                parentId: null,
+                ids: filled.SpokenLanguageIds);
+        await ShouldRecordTheTurnAsync<Project>(
+                accountId: accountId,
+                action: ChangeAction.ProjectsReordered,
+                parentId: null,
+                ids: filled.ProjectIds);
+        await ShouldRecordTheTurnAsync<Certification>(
+                accountId: accountId,
+                action: ChangeAction.CertificationsReordered,
+                parentId: null,
+                ids: filled.CertificationIds);
+        await ShouldRecordTheTurnAsync<CustomSection>(
+                accountId: accountId,
+                action: ChangeAction.CustomSectionsReordered,
+                parentId: null,
+                ids: filled.CustomSectionIds);
+        await ShouldRecordTheTurnAsync<CustomItem>(
+                accountId: accountId,
+                action: ChangeAction.CustomItemsReordered,
+                parentId: filled.CustomSectionIds[0],
+                ids: filled.CustomItemIds);
     }
 
     /// <summary>An item keeps its id after an edit and a move, and the library is read in its new order.</summary>
@@ -447,9 +626,93 @@ public sealed class ChangeLogTests : IAsyncDisposable
                     version: 1,
                     values: BulletValues.Check(runs: [new TextRun(text: "Rewrote it", isBold: true, link: null)])
                             .Values.ShouldNotBeNull()),
+            .. EditOneOfEveryFlatKind(library: library, filled: filled),
+            .. EditOneOfEveryGroupedKind(library: library, filled: filled),
         ];
         results.ShouldAllBe(elementPredicate: result => result.HasChanged);
         return results[^1];
+    }
+
+    /// <summary>
+    /// Edits the first summary, education entry, spoken language, project and certification. Each had a value in every
+    /// field, and every field gets another one or none.
+    /// </summary>
+    private static LibraryChangeResult[] EditOneOfEveryFlatKind(UserLibrary library, LibraryFiller.Filled filled)
+    {
+        return
+        [
+            library.Edit(
+                    id: filled.SummaryIds[0],
+                    version: 1,
+                    values: SummaryValues.Check(runs: NewRuns(), label: null).Values.ShouldNotBeNull()),
+            library.Edit(
+                    id: filled.EducationIds[0],
+                    version: 1,
+                    values: EducationValues.Check(
+                            qualification: "Degree in Joinery",
+                            institution: "Other Polytechnic",
+                            location: "Granada",
+                            start: "2010",
+                            end: null,
+                            runs: null).Values.ShouldNotBeNull()),
+            library.Edit(
+                    id: filled.SpokenLanguageIds[0],
+                    version: 1,
+                    values: SpokenLanguageValues.Check(name: "Galician", level: LanguageLevel.B1)
+                            .Values.ShouldNotBeNull()),
+            library.Edit(
+                    id: filled.ProjectIds[0],
+                    version: 1,
+                    values: ProjectValues.Check(
+                            name: "Boat shed",
+                            link: null,
+                            start: null,
+                            end: "2023",
+                            runs: NewRuns()).Values.ShouldNotBeNull()),
+            library.Edit(
+                    id: filled.CertificationIds[0],
+                    version: 1,
+                    values: CertificationValues.Check(
+                            name: "Safe climbing",
+                            issuer: "Other Guild",
+                            issued: null,
+                            expires: "2026-05",
+                            link: "https://example.test/climbing").Values.ShouldNotBeNull()),
+        ];
+    }
+
+    /// <summary>Does the same for the first skill group, skill, custom section and custom item.</summary>
+    private static LibraryChangeResult[] EditOneOfEveryGroupedKind(UserLibrary library, LibraryFiller.Filled filled)
+    {
+        return
+        [
+            library.Edit(
+                    id: filled.SkillGroupIds[0],
+                    version: 1,
+                    values: SkillGroupValues.Check(name: "Machines").Values.ShouldNotBeNull()),
+            library.Edit(
+                    id: filled.SkillIds[0],
+                    version: 1,
+                    values: SkillValues.Check(name: "Band saw").Values.ShouldNotBeNull()),
+            library.Edit(
+                    id: filled.CustomSectionIds[0],
+                    version: 1,
+                    values: CustomSectionValues.Check(title: "Clubs").Values.ShouldNotBeNull()),
+            library.Edit(
+                    id: filled.CustomItemIds[0],
+                    version: 1,
+                    values: CustomItemValues.Check(
+                            title: "Chess evening host",
+                            subtitle: null,
+                            start: "2017-03",
+                            end: null,
+                            runs: NewRuns()).Values.ShouldNotBeNull()),
+        ];
+    }
+
+    private static TextRun[] NewRuns()
+    {
+        return [new TextRun(text: "Written again", isBold: false, link: null)];
     }
 
     /// <summary>Reads the columns of a row with their stored values, without the ones a state leaves out.</summary>
@@ -518,7 +781,11 @@ public sealed class ChangeLogTests : IAsyncDisposable
     /// Deletes an item and expects one entry for each row that goes with it, with the row as it was stored before and
     /// with no state after.
     /// </summary>
-    private async Task ShouldRecordTheDeletionAsync<TItem>(Guid accountId, Guid id, Guid[] deleted)
+    private async Task ShouldRecordTheDeletionAsync<TItem>(
+            Guid accountId,
+            ChangeAction action,
+            Guid id,
+            Guid[] deleted)
             where TItem : LibraryItem
     {
         Dictionary<Guid, Dictionary<string, string>> before = await ReadStoredAsync(accountId: accountId);
@@ -526,17 +793,55 @@ public sealed class ChangeLogTests : IAsyncDisposable
         LibraryChangeResult result = await LibraryFiller.ChangeAsync(
                 factory: _host,
                 accountId: accountId,
-                action: ChangeAction.JobDeleted,
+                action: action,
                 change: library => library.Delete<TItem>(id: id, version: 1, deletedAt: _now));
 
         result.Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
         ChangeSet change = (await ReadChangesAsync(accountId: accountId))[^1];
+        change.Action.ShouldBe(expected: action);
         change.Entries.Select(selector: entry => entry.ItemId).ShouldBe(expected: deleted, ignoreOrder: true);
         foreach (ChangeEntry entry in change.Entries)
         {
             StoredFieldsOf(state: entry.Before).ShouldBe(expected: before[entry.ItemId], ignoreOrder: true);
             entry.After.ShouldBeNull();
         }
+    }
+
+    /// <summary>Turns a list of two items round, and expects an entry for each and the new order.</summary>
+    private async Task ShouldRecordTheTurnAsync<TItem>(
+            Guid accountId,
+            ChangeAction action,
+            Guid? parentId,
+            IReadOnlyList<Guid> ids)
+            where TItem : LibraryItem
+    {
+        Dictionary<Guid, Dictionary<string, string>> before = await ReadStoredAsync(accountId: accountId);
+        Guid[] turned = [ids[1], ids[0]];
+
+        LibraryChangeResult result = await LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: action,
+                change: library => library.Order<TItem>(parentId: parentId, ids: turned));
+
+        result.Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
+        Dictionary<Guid, Dictionary<string, string>> after = await ReadStoredAsync(accountId: accountId);
+        ChangeSet change = (await ReadChangesAsync(accountId: accountId))[^1];
+        change.Action.ShouldBe(expected: action);
+        change.Entries.Select(selector: entry => entry.ItemId).ShouldBe(expected: ids, ignoreOrder: true);
+        PositionsOf(entry: EntryOf(change: change, itemId: ids[0])).ShouldBe(expected: (1, 2));
+        PositionsOf(entry: EntryOf(change: change, itemId: ids[1])).ShouldBe(expected: (2, 1));
+        foreach (ChangeEntry entry in change.Entries)
+        {
+            StoredFieldsOf(state: entry.Before).ShouldBe(expected: before[entry.ItemId], ignoreOrder: true);
+            StoredFieldsOf(state: entry.After).ShouldBe(expected: after[entry.ItemId], ignoreOrder: true);
+            before[entry.ItemId].Except(second: after[entry.ItemId]).Select(selector: column => column.Key)
+                    .ShouldBe(expected: ["position"]);
+        }
+
+        UserLibrary? read = await Store.ReadAsync(accountId: accountId, cancellationToken: Token);
+        read.ShouldNotBeNull().ListOf<TItem>(parentId: parentId).Select(selector: item => item.Id)
+                .ShouldBe(expected: turned);
     }
 
     private async Task<int?> ReadRevisionAsync(Guid accountId)
