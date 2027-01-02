@@ -60,6 +60,8 @@ export default defineConfig({
         "src/features/library/item-form-cases.tsx",
         "src/features/library/library-test-page.tsx",
         "src/features/library/section-cases.tsx",
+        "src/features/resumes/composer-test-page.tsx",
+        "src/features/resumes/resumes-test-page.tsx",
         "src/shared/testing/**",
         "src/app/main.tsx",
       ],

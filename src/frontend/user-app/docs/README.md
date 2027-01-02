@@ -43,10 +43,12 @@ imports only that file.
     signed-in user: it sends a visitor to the sign-in page, and it asks the session anew each time the page opens,
     because another tab may have signed in to another account. `VisitorOnly` shows a page only to a visitor and sends a
     signed-in user to the return address.
-  - `return-path.ts` holds the return address rule: the list of the app's own paths a return address may be, and
-    every other value gives `/account`.
+  - `return-path.ts` holds the return address rule (`safeReturnTarget`): the list of the app's own paths a return
+    address may be, and one pattern for the page of one resume, `/resumes/` and an id of lower-case hexadecimal digits
+    and hyphens. Both are compared with the whole value. The result is a route of the router, with the id as its
+    parameter, and never a free address. Every other value gives `/account`.
   - `account-nav.tsx` is the account navigation of the header: the links to sign-in and sign-up for a visitor, the
-    links to the library and to the account page and "Sign out" for a signed-in user, and nothing while the first
+    links to the resumes, to the library and to the account page and "Sign out" for a signed-in user, and nothing while the first
     session answer is awaited. While a page asks the session anew, it keeps the items of the last answer
     (`shown-session.ts`). `sign-out-button.tsx` is its sign-out button: a press signs out at once, and a failure shows
     one line under the header's row and leaves the button to be pressed again.
@@ -260,6 +262,14 @@ imports only that file.
       asks once more; the red button always sends the version the page shows. An item that is gone already counts as
       deleted once the library that was read is known to be the same one. Every failure keeps the question, and the red
       button is the retry.
+  - `src/features/resumes/` holds the pages of the resumes. The router shows both only to a signed-in user: a visitor
+    signs in first and is then on the same page again.
+    - `resumes-screen.tsx` is the page at `/resumes` (`ResumesScreen`): the title and a sentence that says what a
+      resume is.
+    - `composer-screen.tsx` is the page of one resume at `/resumes/$resumeId` (`ComposerScreen`): the title, a link to
+      the list and a link to the library. The address proves nothing about the resume: any id of the address opens the
+      page. The router gives the screen the id also as its React `key`, so a move from one resume to another starts the
+      page anew and carries nothing over.
   - `src/features/account/` holds the seven account pages, one screen per file: sign-up at `/sign-up`, the
     consent page of a Google sign-up at `/sign-up/google`, sign-in at `/sign-in`, forgot-password at
     `/forgot-password`, reset-password at `/reset-password`, e-mail verification at `/verify-email` and the
@@ -638,7 +648,8 @@ imports only that file.
   - The spec files, one per subject: `app.spec.ts` (the shell and the start screen on the real backend),
     `language.spec.ts` (the language select), `sign-up.spec.ts` (sign-up, the verification e-mail and its link, and
     what sign-in says before the verification), `session.spec.ts` (a user who is still signed in after the browser was
-    closed and opened again, the session cookie, and sign-out from the account page and from a public page),
+    closed and opened again, the session cookie, the way back to the account page and to the page of one resume after a
+    sign-in, and sign-out from the account page and from a public page),
     `password-reset.spec.ts` (the reset link of the caught e-mail, the new password, a link that works once, and the
     reset that ends the sessions of the account), `google-start.spec.ts` (a press on "Continue with Google" on the
     sign-in page and on the sign-up page opens the page of the stand-in under the app's own origin, with no request to

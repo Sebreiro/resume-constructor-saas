@@ -47,6 +47,7 @@ const headerStops: readonly FocusStop[] = [
 
 const signedInHeaderStops: readonly FocusStop[] = [
   productName,
+  { landmark: "banner", role: "link", name: "Resumes" },
   libraryLink,
   { landmark: "banner", role: "link", name: "Account" },
   { landmark: "banner", role: "button", name: "Sign out" },

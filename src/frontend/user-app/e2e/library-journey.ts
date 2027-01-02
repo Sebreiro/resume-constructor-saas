@@ -8,6 +8,7 @@ import { inMain, libraryTexts, openLibrary, sectionLinkStops } from "./library.t
 
 const headerStops: readonly FocusStop[] = [
   { landmark: "banner", role: "link", name: "Resume Constructor" },
+  { landmark: "banner", role: "link", name: "Resumes" },
   { landmark: "banner", role: "link", name: "Library" },
   { landmark: "banner", role: "link", name: "Account" },
   { landmark: "banner", role: "button", name: "Sign out" },
