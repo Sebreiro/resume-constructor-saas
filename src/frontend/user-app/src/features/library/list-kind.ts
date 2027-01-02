@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import type { LibraryChange } from "@/api";
 import type { StoredItem } from "./item-kind";
 import type { ListedKind } from "./library-kinds";
+import type { LibraryPage } from "./library-page";
 
 /**
  * The finished texts of a list, in the active language.
@@ -11,6 +12,12 @@ import type { ListedKind } from "./library-kinds";
 export interface ListTexts<Item> {
   /** The text of the add button. */
   readonly addText: string;
+
+  /**
+   * The text of an empty list in the card of an item, above its add button; left out for a list that is never empty and
+   * for a list of the page, whose text stands in the part of the page around it.
+   */
+  readonly emptyText?: string;
 
   /**
    * Gives the name of an item, for a heading, a hidden name and the announcement of a move. `number` is the place of
@@ -32,11 +39,14 @@ export interface ListTexts<Item> {
  * The two requests of a list.
  */
 export interface ListCalls {
-  /** Deletes an item with the version the user was shown, and reads the library again. */
-  readonly remove: (id: string, version: number) => Promise<LibraryChange>;
+  /** Deletes an item, and reads the library again. `params` holds the version the user was shown. */
+  readonly remove: (id: string, params: { readonly version: number }) => Promise<LibraryChange>;
 
-  /** Sends the ids of the whole list in the new order. It reads nothing. */
-  readonly order: (ids: readonly string[]) => Promise<unknown>;
+  /**
+   * Sends the new order, and reads nothing. `data` holds the ids of the whole list; `ownerId` is the id of the item
+   * the list stands in, or of the library for a list of the page.
+   */
+  readonly order: (data: { readonly ids: string[] }, ownerId: string) => Promise<unknown>;
 }
 
 /**
@@ -56,11 +66,25 @@ export interface ListKind<Item extends StoredItem> {
    * - `plain`: a list item whose whole text is its name.
    * - `hiddenName`: a list item that does not show its name.
    * - `headed`: a list item with its name as a heading.
+   * - `group`: a group of its own, with its name as a heading. In a list of the page it is a card, in a card a part
+   *   with a line above it.
    */
-  readonly look: "plain" | "hiddenName" | "headed";
+  readonly look: "plain" | "hiddenName" | "headed" | "group";
+
+  /**
+   * The classes of the list and of its items, when they are not those of a card with a line between two items; left
+   * out for groups.
+   */
+  readonly listStyles?: Readonly<Record<"list" | "item", string | undefined>>;
 
   /** Draws what an item shows; for an item with a heading, what stands under it. */
   readonly textOf: (item: Item) => ReactNode;
+
+  /** Draws the list that stands in a group; left out for an item without one. It stays while its form is open. */
+  readonly listOf?: (page: LibraryPage, item: Item) => ReactNode;
+
+  /** Tells whether an item of a list with so many items has a "Delete"; left out when every item has one. */
+  readonly canDelete?: (count: number) => boolean;
 
   /** Gives the texts. */
   readonly useTexts: () => ListTexts<Item>;

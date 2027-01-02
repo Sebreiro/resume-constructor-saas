@@ -23,8 +23,8 @@ const contactList: ListKind<ContactResponseDto> = {
   useListCalls: () => {
     const [deleteContact, orderContacts] = [useDeleteContact(), useOrderContacts()];
     return {
-      remove: (contactId, version) => deleteContact({ contactId, params: { version } }),
-      order: (ids) => orderContacts({ data: { ids: [...ids] } }),
+      remove: (contactId, params) => deleteContact({ contactId, params }),
+      order: (data) => orderContacts({ data }),
     };
   },
 };

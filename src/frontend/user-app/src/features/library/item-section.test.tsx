@@ -5,10 +5,11 @@ import type { ContactResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import { ItemSection } from "./item-section";
-import { button, LibraryTestPage, renderWithLibrary, resizePage } from "./library-test-page";
-import type { ListKind } from "./list-kind";
+import type { ListOwner } from "./item-section";
+import { button, gapBetween, LibraryTestPage, renderWithLibrary, resizePage } from "./library-test-page";
+import type { ListCalls, ListKind } from "./list-kind";
 
-const order = vi.fn<(ids: readonly string[]) => Promise<void>>(() => Promise.resolve());
+const order = vi.fn<ListCalls["order"]>(() => Promise.resolve());
 
 /**
  * The smallest list: contacts that are called by their number, which is not shown.
@@ -28,7 +29,7 @@ const testKind: ListKind<ContactResponseDto> = {
   },
   useListCalls: () => {
     const deleteContact = useDeleteContact();
-    return { remove: (contactId, version) => deleteContact({ contactId, params: { version } }), order };
+    return { remove: (contactId, params) => deleteContact({ contactId, params }), order };
   },
 };
 
@@ -42,26 +43,29 @@ const contactOf = (number: number, value: string): ContactResponseDto => ({
 const [first, second] = [contactOf(1, "one"), contactOf(2, "two")];
 
 /**
- * Renders a page with one list and waits for its add button.
+ * Renders a page with one list and waits for its first button.
  *
  * @param kind - What the list has of its own.
  * @param contacts - The stored items.
+ * @param owner - The item the list stands in.
  * @returns The element of the page, and the reader of the announcement region.
  */
-const renderList = async (kind: typeof testKind, ...contacts: readonly ContactResponseDto[]) => {
+const renderListOf = async (kind: typeof testKind, contacts: readonly ContactResponseDto[], owner?: ListOwner) => {
   const { screen } = await renderWithLibrary(
     <LibraryTestPage>
-      {(shown) => <ItemSection page={shown} kind={kind} items={shown.library.contacts} />}
+      {(shown) => <ItemSection page={shown} kind={kind} items={shown.library.contacts} owner={owner} />}
     </LibraryTestPage>,
     { library: { ...mockFilledLibrary, contacts: [...contacts] } },
   );
-  await expect.element(button("Add one")).toBeVisible();
+  await expect.element(page.getByRole("button").first()).toBeVisible();
 
   return {
     container: screen.container,
     announced: () => screen.container.querySelector("[role='status']")?.textContent,
   };
 };
+
+const renderList = (kind: typeof testKind, ...contacts: readonly ContactResponseDto[]) => renderListOf(kind, contacts);
 
 const buttonsNow = (): string[] =>
   page
@@ -94,7 +98,7 @@ test("two items have both move buttons, and a move sends the ids and says the pl
   await button("Move down Number 1").click();
 
   await expect.poll(announced).toBe("Number 2: now 2 of 2.");
-  expect(order.mock.lastCall?.[0]).toEqual([second.id, first.id]);
+  expect(order.mock.lastCall).toEqual([{ ids: [second.id, first.id] }, mockFilledLibrary.libraryId]);
 });
 
 test("a kind that says a move in its own words is announced so", async () => {
@@ -164,4 +168,87 @@ test("a name of 200 characters without a space stays inside the question at 320 
 
   expect(right).toBeLessThanOrEqual(card.right - 16);
   expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(320);
+});
+
+const owner: ListOwner = { id: "01980000-0000-7000-8000-000000000099", name: "Example Works" };
+
+const inCard: typeof testKind = {
+  ...testKind,
+  useTexts: () => ({ ...testKind.useTexts(), emptyText: "None yet" }),
+};
+
+test("an empty list in a card says so 16 pixels above its add button, which names the card", async () => {
+  await renderListOf(inCard, [], owner);
+
+  await expect.element(page.getByText("None yet", { exact: true })).toBeVisible();
+
+  expect(gapBetween(page.getByText("None yet", { exact: true }), button("Add one Example Works"))).toBe(16);
+  expect(page.getByRole("list").elements()).toEqual([]);
+});
+
+test("a move of a list in a card is sent with the id of what it stands in", async () => {
+  await renderListOf(inCard, [first, second], owner);
+
+  await button("Move down Number 1").click();
+
+  await expect.poll(() => order.mock.lastCall).toEqual([{ ids: [second.id, first.id] }, owner.id]);
+  await expect.element(page.getByText("None yet", { exact: true })).not.toBeInTheDocument();
+});
+
+test("a heading in a card has level 4", async () => {
+  await renderListOf({ ...inCard, look: "headed" }, [first], owner);
+
+  await expect.element(page.getByRole("heading", { level: 4, name: "Number 1", exact: true })).toBeVisible();
+});
+
+const groups: typeof testKind = {
+  ...inCard,
+  look: "group",
+  listOf: (_page, { value }) => <p>Under {value}</p>,
+};
+
+test("each group of the page is a card of its own, which keeps what stands in it under the open form", async () => {
+  await renderListOf(groups, [first, second]);
+  const card = page.getByRole("group", { name: "Number 1", exact: true });
+  await expect.element(card.getByRole("heading", { level: 3, name: "Number 1", exact: true })).toBeVisible();
+  await expect.element(card.getByText("Under one", { exact: true })).toBeVisible();
+  expect(gapBetween(card, page.getByRole("group", { name: "Number 2", exact: true }))).toBe(16);
+  expect(page.getByRole("list").elements()).toEqual([]);
+
+  await button("Edit Number 1").click();
+
+  await expect.element(button("Edit Number 1")).not.toBeInTheDocument();
+  await expect.element(card.getByText("Under one", { exact: true })).toBeVisible();
+  await expect.element(button("Edit Number 2")).toBeVisible();
+});
+
+const hasLineAbove = (part: Element): boolean => getComputedStyle(part).borderTopWidth === "1px";
+
+test("groups in a card have level 4 and a line above each and above the add button", async () => {
+  const { container } = await renderListOf(groups, [first, second], owner);
+
+  await expect.element(page.getByRole("heading", { level: 4, name: "Number 2", exact: true })).toBeVisible();
+
+  const lines = [...container.querySelectorAll("div")].filter(hasLineAbove);
+  expect(lines.map((part) => part.getAttribute("aria-label") ?? part.textContent)).toEqual([
+    "Number 1",
+    "Number 2",
+    "Add one",
+  ]);
+});
+
+test("an empty list of groups in a card says so above the line of its add button", async () => {
+  await renderListOf(groups, [], owner);
+
+  await expect.element(page.getByText("None yet", { exact: true })).toBeVisible();
+
+  expect(gapBetween(page.getByText("None yet", { exact: true }), button("Add one Example Works"))).toBe(49);
+});
+
+test("a kind can keep an item from being deleted by the number of items", async () => {
+  await renderList({ ...testKind, canDelete: (count) => count > 1 }, first);
+
+  await expect.element(button("Edit Number 1")).toBeVisible();
+
+  expect(buttonsNow()).toEqual(["Edit", "Add one"]);
 });

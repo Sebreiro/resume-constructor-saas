@@ -1,51 +1,36 @@
-import { useOrderBullets } from "@/api";
-import type { RoleResponseDto } from "@/api";
+import { useDeleteBullet, useOrderBullets } from "@/api";
+import type { BulletResponseDto } from "@/api";
+import { FormattedText } from "@/shared/formatted-text";
 import { useTranslation } from "@/shared/i18n";
-import { AddItem } from "./add-item";
-import { BulletItem } from "./bullet-item";
 import styles from "./bullets-list.module.css";
-import { useItemOrder } from "./use-item-order";
-import type { PagePartProps } from "./library-page";
+import { toTextRuns } from "./library-runs";
+import type { ListKind } from "./list-kind";
 
 /**
- * The props of {@link BulletsList}.
+ * The bullets of a role, each one its text with bold words and links beside a disc. A bullet has no name, so its
+ * buttons are named by its number, which is not shown, and its move is announced by its place alone.
  */
-export interface BulletsListProps extends PagePartProps {
-  /** The stored role. */
-  readonly role: RoleResponseDto;
-}
-
-/**
- * The bullets of a role in the order of the user, or the text that says there is none, and after them "Add a bullet" or
- * the form of a new one. The move of a bullet is announced by its place alone, because a bullet has no name.
- *
- * @param props - The page and the role.
- * @returns The list, and the button or the form.
- */
-export const BulletsList = ({ page, role }: BulletsListProps) => {
-  const { t } = useTranslation("library");
-  const orderBullets = useOrderBullets();
-  const addBullet = { spot: "add", kind: "bullet", id: role.id } as const;
-  const { items: bullets, movesOf } = useItemOrder({
-    page,
-    list: addBullet,
-    items: role.bullets,
-    send: (ids) => orderBullets({ roleId: role.id, data: { ids: [...ids] } }),
-    announcementOf: (_bullet, position, total) => t("announce.movedBullet", { position, total }),
-  });
-
-  return (
-    <div className={styles["part"]}>
-      {bullets.length === 0 ? (
-        <p className={styles["empty"]}>{t("bullet.empty")}</p>
-      ) : (
-        <ul className={styles["list"]} role="list">
-          {bullets.map((bullet, index) => (
-            <BulletItem key={bullet.id} page={page} bullet={bullet} number={index + 1} moves={movesOf(bullet)} />
-          ))}
-        </ul>
-      )}
-      <AddItem text={t("bullet.add")} page={page} part={addBullet} ownerName={role.title} />
-    </div>
-  );
+export const bulletList: ListKind<BulletResponseDto> = {
+  kind: "bullet",
+  look: "hiddenName",
+  listStyles: { list: styles["list"], item: styles["item"] },
+  textOf: ({ runs }) => <FormattedText runs={toTextRuns(runs)} />,
+  useTexts: () => {
+    const { t } = useTranslation("library");
+    return {
+      addText: t("bullet.add"),
+      emptyText: t("bullet.empty"),
+      nameOf: (_bullet, number) => t("bullet.name", { number }),
+      movedText: (_bullet, position, total) => t("announce.movedBullet", { position, total }),
+      questionOf: () => t("delete.bullet"),
+      confirmText: t("delete.confirmBullet"),
+    };
+  },
+  useListCalls: () => {
+    const [deleteBullet, orderBullets] = [useDeleteBullet(), useOrderBullets()];
+    return {
+      remove: (bulletId, params) => deleteBullet({ bulletId, params }),
+      order: (data, roleId) => orderBullets({ roleId, data }),
+    };
+  },
 };

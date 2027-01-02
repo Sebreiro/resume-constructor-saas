@@ -21,9 +21,3 @@
   font-size: 13px;
   overflow-wrap: anywhere;
 }
-
-.section {
-  margin-top: 24px;
-  padding-top: 24px;
-  border-top: 1px solid var(--line);
-}
