@@ -69,6 +69,29 @@ The folder `Library/` holds the types of the library routes:
 | `ApiRoutes.LibraryBullet` | `DELETE /api/library/bullets/{bulletId}` | `deleteBullet` | The query value `version`; no body |
 | `ApiRoutes.LibraryRoleBulletsOrder` | `PUT /api/library/roles/{roleId}/bullets/order` | `orderBullets` | `OrderRequestDto` |
 
+The folder `Library/` also holds the types of the further sections of the library, and `ApiRoutes` their addresses.
+The operations of these addresses are added with their routes:
+
+| Route constants | Addresses | Contract types |
+|-----------------|-----------|----------------|
+| `ApiRoutes.LibrarySummaries`, `LibrarySummary`, `LibrarySummariesOrder` | `/api/library/summaries`, with `/{summaryId}` and `/order` | `AddSummaryRequestDto`, `EditSummaryRequestDto`, `SummaryResponseDto` |
+| `ApiRoutes.LibraryEducation`, `LibraryEducationEntry`, `LibraryEducationOrder` | `/api/library/education`, with `/{educationId}` and `/order` | `AddEducationRequestDto`, `EditEducationRequestDto`, `EducationResponseDto` |
+| `ApiRoutes.LibrarySpokenLanguages`, `LibrarySpokenLanguage`, `LibrarySpokenLanguagesOrder` | `/api/library/spoken-languages`, with `/{spokenLanguageId}` and `/order` | `AddSpokenLanguageRequestDto`, `EditSpokenLanguageRequestDto`, `SpokenLanguageResponseDto`, with the enum `LanguageLevel` |
+| `ApiRoutes.LibraryProjects`, `LibraryProject`, `LibraryProjectsOrder` | `/api/library/projects`, with `/{projectId}` and `/order` | `AddProjectRequestDto`, `EditProjectRequestDto`, `ProjectResponseDto` |
+| `ApiRoutes.LibraryCertifications`, `LibraryCertification`, `LibraryCertificationsOrder` | `/api/library/certifications`, with `/{certificationId}` and `/order` | `AddCertificationRequestDto`, `EditCertificationRequestDto`, `CertificationResponseDto` |
+| `ApiRoutes.LibrarySkillGroups`, `LibrarySkillGroup`, `LibrarySkillGroupsOrder` | `/api/library/skill-groups`, with `/{skillGroupId}` and `/order` | `AddSkillGroupRequestDto`, `EditSkillGroupRequestDto`, `SkillGroupResponseDto` with its `SkillResponseDto` |
+| `ApiRoutes.LibrarySkillGroupSkills`, `LibrarySkillGroupSkillsOrder` | `/api/library/skill-groups/{skillGroupId}/skills`, with `/order` | `AddSkillRequestDto`, `SkillResponseDto` |
+| `ApiRoutes.LibrarySkill` | `/api/library/skills/{skillId}` | `EditSkillRequestDto`, `SkillResponseDto` |
+| `ApiRoutes.LibraryCustomSections`, `LibraryCustomSection`, `LibraryCustomSectionsOrder` | `/api/library/custom-sections`, with `/{customSectionId}` and `/order` | `AddCustomSectionRequestDto`, `EditCustomSectionRequestDto`, `CustomSectionResponseDto` with its `CustomItemResponseDto` |
+| `ApiRoutes.LibraryCustomSectionItems`, `LibraryCustomSectionItemsOrder` | `/api/library/custom-sections/{customSectionId}/items`, with `/order` | `AddCustomItemRequestDto`, `CustomItemResponseDto` |
+| `ApiRoutes.LibraryCustomItem` | `/api/library/custom-items/{customItemId}` | `EditCustomItemRequestDto`, `CustomItemResponseDto` |
+
+Each order takes an `OrderRequestDto`. A skill group and a custom section may be empty: `skills` and `items` are then
+empty lists and never missing. A text that may be missing is left out of an answer and is never an empty list. A
+skill has a name only, and nothing that rates it. A request holds the level of a spoken language as a value that may
+be `null`, so a body without one is answered with a field error. A name that is no level, `Unknown` included, is
+refused with a `400` without a code.
+
 Every stored item has an `id`, which never changes, and a `version`, which the next change of the item names; the
 profile has a version only, because an account has one. A list is in the order its user gave it. The text of a bullet
 is a list of runs, each with its marks: `text` is plain and holds no markup. A request that names no stored item
@@ -83,6 +106,7 @@ what each route answers.
 | Enum | Values after `Unknown` |
 |------|------------------------|
 | `ContactType` | `Email`, `Phone`, `LinkedIn`, `GitHub`, `Website`, `Other` |
+| `LanguageLevel` | `A1`, `A2`, `B1`, `B2`, `C1`, `C2`, `Native` |
 
 The folder `Problems/` holds the types that the error answer of every route shares: the enum `ProblemCode`, the
 value of the member `code` of a problem body; and `FieldErrorResponseDto` with the enum `FieldErrorCode`, an item
