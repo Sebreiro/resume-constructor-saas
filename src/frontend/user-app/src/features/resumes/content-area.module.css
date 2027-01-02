@@ -1,0 +1,44 @@
+.region {
+  min-width: 0;
+}
+
+/* The heading has the size the sections of the library page have, so the names in the card stay smaller than it. */
+.heading {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  color: var(--bright);
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.area {
+  margin-top: 16px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+}
+
+/*
+ * From here on the region stands still beside what scrolls with the page, 16 px under the bar of the page and at most as
+ * high as the window leaves, and its card scrolls in itself. The page says how high its bar is; without a word of it
+ * there is none. The card brings a change into sight by itself, so the browser does not hold on to what was in sight.
+ */
+@media (width >= 960px) {
+  .region {
+    position: sticky;
+    top: calc(var(--bar-height, 0px) + 16px);
+    display: flex;
+    flex-direction: column;
+    align-self: start;
+    max-height: calc(100dvh - var(--bar-height, 0px) - 32px);
+  }
+
+  .area {
+    min-height: 0;
+    overflow-y: auto;
+    overflow-anchor: none;
+  }
+}
