@@ -1,5 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Text.Json;
+using ResumeConstructor.Core.Domain.Dates;
 using ResumeConstructor.Core.Domain.Library;
 using ResumeConstructor.Core.Domain.Text;
 using Shouldly;
@@ -185,16 +189,16 @@ public sealed class ItemRuleTests
         Accepted(check: ContactValues.Check(type: ContactType.Other, value: Link, label: Signs(count: 200)));
         ShouldBreak(
                 check: ContactValues.Check(type: ContactType.Other, value: Link, label: Signs(count: 201)),
-                violations: Broken(field: LibraryField.ContactLabel, kind: RuleKind.TooLong, limit: 200));
+                violations: Broken(field: LibraryField.Label, kind: RuleKind.TooLong, limit: 200));
         ShouldBreak(
                 check: ContactValues.Check(type: ContactType.Other, value: Link, label: " "),
-                violations: Broken(field: LibraryField.ContactLabel, kind: RuleKind.Required));
+                violations: Broken(field: LibraryField.Label, kind: RuleKind.Required));
         ShouldBreak(
                 check: ContactValues.Check(type: ContactType.Other, value: null, label: null),
                 violations:
                 [
                     Broken(field: LibraryField.ContactValue, kind: RuleKind.Required),
-                    Broken(field: LibraryField.ContactLabel, kind: RuleKind.Required),
+                    Broken(field: LibraryField.Label, kind: RuleKind.Required),
                 ]);
     }
 
@@ -211,7 +215,7 @@ public sealed class ItemRuleTests
     {
         ShouldBreak(
                 check: ContactValues.Check(type: type, value: value, label: "Work"),
-                violations: Broken(field: LibraryField.ContactLabel, kind: RuleKind.Invalid));
+                violations: Broken(field: LibraryField.Label, kind: RuleKind.Invalid));
     }
 
     /// <summary>
@@ -283,8 +287,8 @@ public sealed class ItemRuleTests
                 check: RoleValues.Check(title: missing, start: missing, end: missing, location: missing),
                 violations:
                 [
-                    Broken(field: LibraryField.RoleTitle, kind: RuleKind.Required),
-                    Broken(field: LibraryField.RoleStart, kind: RuleKind.Required),
+                    Broken(field: LibraryField.Title, kind: RuleKind.Required),
+                    Broken(field: LibraryField.Start, kind: RuleKind.Required),
                 ]);
     }
 
@@ -299,10 +303,10 @@ public sealed class ItemRuleTests
     {
         ShouldBreak(
                 check: RoleValues.Check(title: "Lead", start: date, end: null, location: null),
-                violations: Broken(field: LibraryField.RoleStart, kind: RuleKind.Invalid));
+                violations: Broken(field: LibraryField.Start, kind: RuleKind.Invalid));
         ShouldBreak(
                 check: RoleValues.Check(title: "Lead", start: "2021", end: date, location: null),
-                violations: Broken(field: LibraryField.RoleEnd, kind: RuleKind.Invalid));
+                violations: Broken(field: LibraryField.End, kind: RuleKind.Invalid));
     }
 
     /// <summary>An end before its start is refused, and the error names the end.</summary>
@@ -316,7 +320,7 @@ public sealed class ItemRuleTests
     {
         ShouldBreak(
                 check: RoleValues.Check(title: "Lead", start: start, end: end, location: null),
-                violations: Broken(field: LibraryField.RoleEnd, kind: RuleKind.Invalid));
+                violations: Broken(field: LibraryField.End, kind: RuleKind.Invalid));
     }
 
     /// <summary>An end in the year of the start is accepted when one has no month, and so is the same month.</summary>
@@ -331,6 +335,83 @@ public sealed class ItemRuleTests
     {
         Accepted(check: RoleValues.Check(title: "Lead", start: start, end: end, location: null))
                 .End.ShouldNotBeNull().ToString().ShouldBe(expected: end);
+    }
+
+    /// <summary>
+    /// The rule of two dates names the fields it was told: an end before its start is refused on the end, whatever the
+    /// two fields are.
+    /// </summary>
+    /// <param name="start">The start.</param>
+    /// <param name="end">The end.</param>
+    [Theory]
+    [InlineData("2021-03", "2020")]
+    [InlineData("2021-03", "2021-02")]
+    [InlineData("2021", "2020-12")]
+    public void ReadDates_EndBeforeItsStart_IsInvalidOnTheEnd(string start, string end)
+    {
+        foreach ((LibraryField startField, LibraryField endField) in _datePairs)
+        {
+            ShouldBreak(
+                    check: DatesOf(startField: startField, start: start, endField: endField, end: end),
+                    violations: Broken(field: endField, kind: RuleKind.Invalid));
+        }
+    }
+
+    /// <summary>
+    /// Two dates in order are accepted as they were given, and so is every pair of which one date or both are missing:
+    /// nothing is refused, and no date is made up for the missing one.
+    /// </summary>
+    /// <param name="start">The start.</param>
+    /// <param name="end">The end.</param>
+    [Theory]
+    [InlineData("2020", "2020-01")]
+    [InlineData("2020-12", "2020")]
+    [InlineData("2020-05", "2020-05")]
+    [InlineData("2020-05", "2021-01")]
+    [InlineData("2020-05", null)]
+    [InlineData("2020-05", " ")]
+    [InlineData(null, "1900")]
+    [InlineData("", "2020-01")]
+    [InlineData(null, null)]
+    [InlineData("", " ")]
+    public void ReadDates_InOrderOrMissing_AreKeptAsGiven(string? start, string? end)
+    {
+        foreach ((LibraryField startField, LibraryField endField) in _datePairs)
+        {
+            PartialDate?[] dates = Accepted(
+                    check: DatesOf(startField: startField, start: start, endField: endField, end: end));
+
+            dates.Select(selector: date => date?.ToString()).ShouldBe(expected: [Given(date: start), Given(date: end)]);
+        }
+    }
+
+    /// <summary>A date in another form is refused on its own field and is not compared.</summary>
+    [Fact]
+    public void ReadDates_NoDate_IsInvalidOnItsField()
+    {
+        (LibraryField startField, LibraryField endField) = _datePairs[0];
+
+        ShouldBreak(
+                check: DatesOf(startField: startField, start: "2021-13", endField: endField, end: "1900"),
+                violations: Broken(field: startField, kind: RuleKind.Invalid));
+        ShouldBreak(
+                check: DatesOf(startField: startField, start: "2100", endField: endField, end: "1899"),
+                violations: Broken(field: endField, kind: RuleKind.Invalid));
+    }
+
+    /// <summary>
+    /// Every field has a path in the body of a request, and no two fields have the same one: a path is the name of the
+    /// field in camel case, but for the few that are named here.
+    /// </summary>
+    [Fact]
+    public void PathOf_EveryField_IsItsOwn()
+    {
+        LibraryField[] fields = Enum.GetValues<LibraryField>();
+
+        string[] paths = PathsOf(fields: fields);
+
+        paths.ShouldBeUnique(comparer: StringComparer.Ordinal);
+        paths.ShouldBe(expected: fields.Select(selector: NameOf));
     }
 
     /// <summary>A title and a location have at most 200 signs.</summary>
@@ -350,8 +431,8 @@ public sealed class ItemRuleTests
                         location: Signs(count: 201)),
                 violations:
                 [
-                    Broken(field: LibraryField.RoleTitle, kind: RuleKind.TooLong, limit: 200),
-                    Broken(field: LibraryField.RoleLocation, kind: RuleKind.TooLong, limit: 200),
+                    Broken(field: LibraryField.Title, kind: RuleKind.TooLong, limit: 200),
+                    Broken(field: LibraryField.Location, kind: RuleKind.TooLong, limit: 200),
                 ]);
     }
 
@@ -363,10 +444,10 @@ public sealed class ItemRuleTests
                 check: RoleValues.Check(title: null, start: "soon", end: "later", location: "a\u0000"),
                 violations:
                 [
-                    Broken(field: LibraryField.RoleTitle, kind: RuleKind.Required),
-                    Broken(field: LibraryField.RoleStart, kind: RuleKind.Invalid),
-                    Broken(field: LibraryField.RoleEnd, kind: RuleKind.Invalid),
-                    Broken(field: LibraryField.RoleLocation, kind: RuleKind.Invalid),
+                    Broken(field: LibraryField.Title, kind: RuleKind.Required),
+                    Broken(field: LibraryField.Start, kind: RuleKind.Invalid),
+                    Broken(field: LibraryField.End, kind: RuleKind.Invalid),
+                    Broken(field: LibraryField.Location, kind: RuleKind.Invalid),
                 ]);
     }
 
@@ -416,10 +497,80 @@ public sealed class ItemRuleTests
         Accepted(check: BulletRules.Check(runs: [Run(text: "site", link: LinkOf(sign: 'a', count: 1000))]));
         ShouldBreak(
                 check: BulletRules.Check(runs: [Run(text: "site", link: LinkOf(sign: 'a', count: 1001))]),
-                violations: Broken(field: LibraryField.BulletLink, kind: RuleKind.TooLong, limit: 1000));
+                violations: Broken(field: LibraryField.TextLink, kind: RuleKind.TooLong, limit: 1000));
         ShouldBreak(
                 check: BulletRules.Check(runs: [Run(text: "site", link: "javascript:alert(1)")]),
-                violations: Broken(field: LibraryField.BulletLink, kind: RuleKind.Invalid));
+                violations: Broken(field: LibraryField.TextLink, kind: RuleKind.Invalid));
+    }
+
+    private const string ApplicationAssembly = "ResumeConstructor.Core.Application";
+    private const string PathsTypeName = $"{ApplicationAssembly}.Library.LibraryFieldPaths";
+    private const string ErrorsMethodName = "ErrorsOf";
+    private const string PathPropertyName = "Path";
+
+    private static readonly (LibraryField Start, LibraryField End)[] _datePairs =
+    [
+        (LibraryField.Start, LibraryField.End),
+        (LibraryField.Issued, LibraryField.Expires),
+    ];
+
+    private static string? Given(string? date)
+    {
+        return string.IsNullOrWhiteSpace(value: date) ? null : date;
+    }
+
+    private static Checked<PartialDate?[]> DatesOf(
+            LibraryField startField,
+            string? start,
+            LibraryField endField,
+            string? end)
+    {
+        var reader = new ValueReader();
+        (PartialDate? startDate, PartialDate? endDate) = reader.ReadDates(
+                startField: startField,
+                start: start,
+                endField: endField,
+                end: end);
+        return reader.Answer<PartialDate?[]>(values: [startDate, endDate]);
+    }
+
+    /// <summary>
+    /// Asks the application layer for the path of each field. The tests do not reference that layer, so its type is
+    /// found by its name.
+    /// </summary>
+    private static string[] PathsOf(IReadOnlyList<LibraryField> fields)
+    {
+        RuleViolation[] violations =
+        [
+            .. fields.Select(selector: field => Broken(field: field, kind: RuleKind.Required)),
+        ];
+        object? errors = Assembly.Load(assemblyString: ApplicationAssembly)
+                .GetType(name: PathsTypeName, throwOnError: false)
+                .ShouldNotBeNull(customMessage: $"There is no type {PathsTypeName}.")
+                .GetMethod(name: ErrorsMethodName, bindingAttr: BindingFlags.Static | BindingFlags.NonPublic)
+                .ShouldNotBeNull(customMessage: $"There is no method {ErrorsMethodName}.")
+                .Invoke(obj: null, parameters: [violations, string.Empty]);
+        return
+        [
+            .. errors.ShouldBeAssignableTo<IEnumerable<object>>().ShouldNotBeNull()
+                    .Select(selector: error => error.GetType().GetProperty(name: PathPropertyName)
+                            .ShouldNotBeNull()
+                            .GetValue(obj: error)
+                            .ShouldBeOfType<string>()),
+        ];
+    }
+
+    private static string NameOf(LibraryField field)
+    {
+        return field switch
+        {
+            LibraryField.ContactType => "type",
+            LibraryField.ContactValue => "value",
+            LibraryField.JobDescription => "description",
+            LibraryField.Text => "runs",
+            LibraryField.TextLink => "runs.link",
+            _ => JsonNamingPolicy.CamelCase.ConvertName(name: field.ToString()),
+        };
     }
 
     private static string Signs(int count)
@@ -462,6 +613,6 @@ public sealed class ItemRuleTests
     {
         ShouldBreak(
                 check: BulletRules.Check(runs: runs),
-                violations: Broken(field: LibraryField.BulletText, kind: kind, limit: limit));
+                violations: Broken(field: LibraryField.Text, kind: kind, limit: limit));
     }
 }

@@ -110,14 +110,14 @@ public sealed class ContactValues
         if (type is ContactType.Other)
         {
             return reader.ReadRequired(
-                    field: LibraryField.ContactLabel,
+                    field: LibraryField.Label,
                     value: label,
                     limit: LibraryLimits.MaxNameLength);
         }
 
         if (type is not ContactType.Unknown && !string.IsNullOrWhiteSpace(value: label))
         {
-            reader.Refuse(field: LibraryField.ContactLabel, kind: RuleKind.Invalid);
+            reader.Refuse(field: LibraryField.Label, kind: RuleKind.Invalid);
         }
 
         return null;

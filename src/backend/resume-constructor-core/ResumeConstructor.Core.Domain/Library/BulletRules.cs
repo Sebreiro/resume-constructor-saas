@@ -38,11 +38,11 @@ public static class BulletRules
 
     private static RuleViolation OfText(RuleKind kind, int? limit)
     {
-        return new RuleViolation(field: LibraryField.BulletText, kind: kind, limit: limit);
+        return new RuleViolation(field: LibraryField.Text, kind: kind, limit: limit);
     }
 
     private static RuleViolation OfLink(RuleKind kind, int? limit)
     {
-        return new RuleViolation(field: LibraryField.BulletLink, kind: kind, limit: limit);
+        return new RuleViolation(field: LibraryField.TextLink, kind: kind, limit: limit);
     }
 }

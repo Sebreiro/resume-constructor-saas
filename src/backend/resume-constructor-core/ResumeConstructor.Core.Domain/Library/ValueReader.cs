@@ -65,6 +65,32 @@ internal sealed class ValueReader
         return date;
     }
 
+    /// <summary>
+    /// Reads two dates in their written form. An end before its start is refused on the end; the two are compared by
+    /// their years only when one of them has no month. While a date is missing nothing is compared, and neither date is
+    /// required or made up from the other one.
+    /// </summary>
+    /// <param name="startField">The field of the start.</param>
+    /// <param name="start">The start, as it was given.</param>
+    /// <param name="endField">The field of the end.</param>
+    /// <param name="end">The end, as it was given.</param>
+    /// <returns>Both dates; one that is left out or is none is nothing.</returns>
+    internal (PartialDate? Start, PartialDate? End) ReadDates(
+            LibraryField startField,
+            string? start,
+            LibraryField endField,
+            string? end)
+    {
+        PartialDate? startDate = ReadDate(field: startField, value: start);
+        PartialDate? endDate = ReadDate(field: endField, value: end);
+        if (startDate is not null && endDate is not null && endDate.IsBefore(other: startDate))
+        {
+            Refuse(field: endField, kind: RuleKind.Invalid);
+        }
+
+        return (startDate, endDate);
+    }
+
     /// <summary>Notes a broken rule.</summary>
     /// <param name="field">The field whose value broke the rule.</param>
     /// <param name="kind">The rule that is broken.</param>

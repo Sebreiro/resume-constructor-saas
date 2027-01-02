@@ -108,7 +108,7 @@ internal sealed class BulletService : IBulletService
         if (known.Length < typed.Count)
         {
             text = null;
-            return [new RuleViolation(field: LibraryField.BulletText, kind: RuleKind.Invalid, limit: null)];
+            return [new RuleViolation(field: LibraryField.Text, kind: RuleKind.Invalid, limit: null)];
         }
 
         Checked<FormattedText> bullet = BulletRules.Check(runs: known);
