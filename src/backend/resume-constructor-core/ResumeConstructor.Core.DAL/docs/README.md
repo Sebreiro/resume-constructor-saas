@@ -23,7 +23,7 @@ account.
 | `Persistence/` | The context `ResumeDbContext`, the owner of user data with the opener `OwnedContexts`, the filter `OwnerFilter` and the check on save `OwnerCheck`, the time convention `UtcTicksConverter`, the converters of a formatted text and of a date, `FormattedTextConverter` and `PartialDateConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the check `UnknownMigration`, which finds a migration of a later build, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
 | `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the mapping `AccountLoginMapping` of Identity's login row, which is a type of Identity and no entity of the product; the implementations of the five account ports, `AccountStore`, `AccountSignInStore`, `AccountLinkStore`, `AccountLoginStore` and `AccountRestartStore`; the step `AccountMailQueue`, which queues an e-mail of an account; the form of a token in a link `LinkToken`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
 | `Library/` | The store `LibraryStore`, and the mapping of the library: `ProfileMapping`, `LibraryItemMapping` for what every item has, `LibraryKindMapping`, `FlatKindMapping` and `GroupedKindMapping` for what each kind adds, and the row `LibraryCounter` with its mapping. The profile and the items are entities of the domain |
-| `ChangeLog/` | The change log of user data: the change `ChangeSet` and its entries `ChangeEntry`, each with its mapping, and the two enums `ChangeScope` and `ChangedItemKind`. `ChangeCapture` makes these rows inside a save, from the action in a `ChangeStamp`. `StateWriters` writes the states, with one `IStateWriter` for the profile and for each kind of item, and `StateText` writes a formatted text into a state |
+| `ChangeLog/` | The change log of user data: the change `ChangeSet` and its entries `ChangeEntry`, each with its mapping, and the two enums `ChangeScope` and `ChangedItemKind`. `ChangeCapture` makes these rows inside a save, from the scope and the action in a `ChangeStamp`, with the number of the counter `IChangeCounter` of that scope. `BeatenSaves` repeats a save that another one beat. `StateWriters` writes the states, with one `IStateWriter` for the profile and for each kind of item, and `StateText` writes a formatted text into a state |
 | `Outbox/` | The store of the e-mail queue `OutboxStore`, its row `OutboxMessage`, the mapping `OutboxMessageMapping` and the state `OutboxState` |
 | `Migrations/` | The migration files that EF Core scaffolds, and nothing else |
 
@@ -177,23 +177,36 @@ hosted services and of health checks.
   its context with `OwnedContexts`. `ResumeDbContext` puts the filter of `OwnerFilter` on every entity that implements
   `IOwnedEntity`, and no mapping class writes that filter; both forms of its save run `OwnerCheck` first. Contexts are
   not pooled. `OwnedContextTests`, `OwnedSaveTests` and `OwnedModelTests` in the integration tests enforce this.
-- A change of a library is stored together with its record, as
-  [decision record 0009](../../../docs/decisions/0009-library-items-and-the-change-log.md) states. Both forms of the save
-  of `ResumeDbContext` run `ChangeCapture` after `OwnerCheck`. It raises the revision of the library and adds one change
-  with one entry for each item that was touched. It throws, and nothing is stored, when nobody named an action with
-  `BeginChange`, when the context does not hold the counter of the library, when the save brings, changes or deletes
-  a row of the log, and when other code changed the revision of the counter or deletes the counter. So a context whose
-  save failed cannot be saved again. `ChangeLogTests` and `LibrarySaveTests` in the integration tests enforce this.
+- A change is stored together with its record, as
+  [decision record 0009](../../../docs/decisions/0009-library-items-and-the-change-log.md) states. It belongs to one
+  scope: a kind of scope of `ChangeScope` with an id. Today the one kind is the library, whose id is the id of the
+  account. Each scope has a counter, a row whose class implements `IChangeCounter`; for a library it is
+  `LibraryCounter`. The revision of the counter is the number of the last change of the scope.
+- Both forms of the save of `ResumeDbContext` run `ChangeCapture` after `OwnerCheck`. It finds the counter by the
+  owner, the scope and the scope id of the `ChangeStamp`, raises its revision and adds one change with one entry for
+  each row that was touched. Counters of other scopes in the same context stay as they are. It throws, and nothing is
+  stored, when nobody named an action with `BeginChange`, when the context does not hold the counter of the scope that
+  the stamp names, when a recorded row belongs to another scope, when the save brings, changes or deletes a row of the
+  log, and when other code changed the revision of a counter or deletes a counter. So a context whose save failed
+  cannot be saved again. `ChangeLogTests` and `LibrarySaveTests` in the integration tests enforce this.
   [User data](../../../docs/user-data.md#adding-a-kind-of-library-item) says what a new kind of item needs.
+- `BeatenSaves` is the one loop for a save that another save of the same scope beat. The change is then made again on
+  fresh rows, five times at most, because of saves at one moment at least one is stored. A save is beaten when the
+  counter has another revision than the one it read, when the number of its change is taken, or when another save made
+  the first counter. EF Core writes the change before the counter, so the taken number is the usual sign. Each beaten
+  try but the last writes one log line, and the error of the last one reaches the caller. Every other failure of a save
+  reaches the caller at the first try, without that line. An account that was deleted during the call ends it without
+  an answer.
+- A second scope joins without a change of the capture or of the loop. It needs a number in `ChangeScope`; a counter
+  that implements `IChangeCounter`, with `Scope` and `ScopeId` written explicitly so the mapping finds no column for
+  them, and with the revision mapped as a concurrency token; an `IStateWriter` for each kind of row, in the list of
+  `StateWriters`, that gives its own `Scope`, `ScopeIdOf` and `IsDeleted`, because the answers of the interface are
+  those of a library; and a store that hands one try, the question whether the account is stored, and its own log line
+  to `BeatenSaves`.
 - `LibraryStore` is a singleton that opens one context for each call, and one for each try of a change. A try looks for
   the account, reads the counter and then the items, runs the change of the caller, and saves. The counter comes first,
-  so a save between the two reads is noticed. A change that is refused or that changes nothing is not saved. When
-  another save beat this one, the change is made again on fresh rows, five times at most, because of saves at one moment
-  at least one is stored. A save is beaten when the counter has another revision than the one it read, when the number
-  of its change is taken, or when another save made the first counter. EF Core writes the change before the counter, so
-  the taken number is the usual sign. Each beaten try but the last writes one log line, and the error of the last one
-  reaches the caller. Every other failure of a save reaches the caller at the first try, without that line. An account
-  that is gone ends the call without an answer, also when it was deleted during the call.
+  so a save between the two reads is noticed. A change that is refused or that changes nothing is not saved. An account
+  that is gone ends the call without an answer.
 - EF Core writes a line at `Error` for every save and every command that fails (events 10000 and 20102), before the code
   around it can decide. A beaten save is then made again and stored, so these lines would report an error that is none.
   `DatabaseProvider.Configure` lowers both to `Debug`, for every context. A failure that stays is thrown on, and the

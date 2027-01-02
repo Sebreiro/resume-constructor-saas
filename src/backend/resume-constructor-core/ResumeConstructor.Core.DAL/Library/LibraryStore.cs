@@ -15,8 +15,7 @@ namespace ResumeConstructor.Core.DAL.Library;
 /// <summary>
 /// Reads and changes the library of one account, in a context that is opened for that account and closed at the end of
 /// the call. The save of the context writes the record of the change. A change that another save beat is made again
-/// from the start, in a new context on fresh rows: a context whose save failed is never saved again. Every other error
-/// of a save reaches the caller at once, because a second try would meet it again.
+/// from the start by <see cref="BeatenSaves"/>, which gets one try from this class.
 /// </summary>
 internal sealed class LibraryStore : ILibraryStore
 {
@@ -44,59 +43,26 @@ internal sealed class LibraryStore : ILibraryStore
     }
 
     /// <inheritdoc />
-    public async Task<LibraryChangeResult?> ChangeAsync(
+    public Task<LibraryChangeResult?> ChangeAsync(
             Guid accountId,
             ChangeAction action,
             Func<UserLibrary, DateTimeOffset, LibraryChangeResult> change,
             CancellationToken cancellationToken)
     {
-        for (int attempt = 1; ; attempt++)
-        {
-            try
-            {
-                return await TryAsync(
+        return BeatenSaves.RepeatAsync(
+                makeTry: token => TryAsync(
                         accountId: accountId,
                         action: action,
                         change: change,
-                        cancellationToken: cancellationToken);
-            }
-            catch (DbUpdateException error) when (attempt < Tries && IsBeaten(error: error))
-            {
-                DalLog.LibrarySaveBeaten(logger: _logger, attempt: attempt);
-            }
-            catch (DbUpdateException error) when (DatabaseProvider.IsNamedRowMissing(error: error))
-            {
-                if (await IsStoredAsync(accountId: accountId, cancellationToken: cancellationToken))
-                {
-                    throw;
-                }
-
-                return null;
-            }
-        }
+                        cancellationToken: token),
+                isAccountStored: token => IsStoredAsync(accountId: accountId, cancellationToken: token),
+                logBeaten: attempt => DalLog.LibrarySaveBeaten(logger: _logger, attempt: attempt),
+                cancellationToken: cancellationToken);
     }
-
-    /// <summary>
-    /// How often a change is made before its error is thrown. Of saves at one moment at least one is stored, so each
-    /// of five writers needs five tries at most.
-    /// </summary>
-    private const int Tries = 5;
 
     private readonly OwnedContexts _contexts;
     private readonly TimeProvider _clock;
     private readonly ILogger<LibraryStore> _logger;
-
-    /// <summary>
-    /// Tells whether a save failed because another save of the library was stored since this one read it. The counter
-    /// has another revision then, or another save made the first counter. Both saves took the same number for their
-    /// change, and EF Core writes the change before the counter, so the taken number is the usual sign.
-    /// </summary>
-    private static bool IsBeaten(DbUpdateException error)
-    {
-        return error is DbUpdateConcurrencyException
-                || (DatabaseProvider.IsKeyTaken(error: error)
-                        && error.Entries is [{ Entity: LibraryCounter or ChangeSet }]);
-    }
 
     private static Task<bool> HasAccountAsync(
             ResumeDbContext context,
