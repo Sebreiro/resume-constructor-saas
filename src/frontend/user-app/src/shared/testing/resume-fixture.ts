@@ -3,9 +3,11 @@ import type { FixedSectionName, ResolvedResume } from "@/shared/resume";
 
 const itemId = (end: string): string => `01990000-0000-7000-8000-0000000000${end}`;
 
-const stored = { version: 1, createdAt: "2026-11-03T09:15:00+00:00" };
+const storedAs = (end: string) => ({ id: itemId(end), version: 1, createdAt: "2026-11-03T09:15:00+00:00" });
 
-const addedLater = { version: 1, createdAt: "2026-12-20T18:40:00.25+00:00" };
+const from = <Start extends string | null>(start: Start, end: string | null) => ({ start, end });
+
+const plain = (text: string) => ({ text, bold: false, link: null });
 
 /**
  * For component tests only. A full library: two items or more of each of the thirteen kinds, with every field filled
@@ -19,231 +21,175 @@ export const resumeLibrary: LibraryResponseDto = {
   libraryId: itemId("01"),
   profile: { version: 1, fullName: "Ines Halloran", location: "Ghent" },
   contacts: [
-    { ...stored, id: itemId("11"), type: "Email", value: "ines@example.test", label: null },
-    { ...stored, id: itemId("12"), type: "Phone", value: "+44 1632 960123", label: null },
-    { ...stored, id: itemId("13"), type: "GitHub", value: "https://code.example.test/ines", label: null },
-    { ...stored, id: itemId("14"), type: "Other", value: "https://talks.example.test/ines", label: "Talks" },
-    { ...stored, id: itemId("15"), type: "LinkedIn", value: "https://people.example.test/ines", label: null },
-    { ...stored, id: itemId("16"), type: "Website", value: "https://ines.example.test", label: null },
+    { ...storedAs("11"), type: "Email", value: "ines@example.test", label: null },
+    { ...storedAs("12"), type: "Phone", value: "+44 1632 960123", label: null },
+    { ...storedAs("13"), type: "GitHub", value: "https://code.example.test/ines", label: null },
+    { ...storedAs("14"), type: "Other", value: "https://talks.example.test/ines", label: "Talks" },
+    { ...storedAs("15"), type: "LinkedIn", value: "https://people.example.test/ines", label: null },
+    { ...storedAs("16"), type: "Website", value: "https://ines.example.test", label: null },
   ],
   summaries: [
     {
-      ...stored,
-      id: itemId("21"),
+      ...storedAs("21"),
       label: "For platform teams",
       runs: [
-        { text: "Builds systems that ", bold: false, link: null },
+        plain("Builds systems that "),
         { text: "keep running", bold: true, link: null },
-        { text: " when a harbour is at its busiest.", bold: false, link: null },
+        plain(" when a harbour is at its busiest."),
       ],
     },
-    {
-      ...stored,
-      id: itemId("22"),
-      label: null,
-      runs: [{ text: "Writes short documents that people finish reading.", bold: false, link: null }],
-    },
-    {
-      ...stored,
-      id: itemId("23"),
-      label: "For small firms",
-      runs: [{ text: "Does a little of everything.", bold: false, link: null }],
-    },
+    { ...storedAs("22"), label: null, runs: [plain("Writes short documents that people finish reading.")] },
+    { ...storedAs("23"), label: "For small firms", runs: [plain("Does a little of everything.")] },
   ],
   jobs: [
     {
-      ...stored,
-      id: itemId("31"),
+      ...storedAs("31"),
       company: "Example Harbour Systems",
       description: "Planning software for ports",
       roles: [
         {
-          ...stored,
-          id: itemId("41"),
+          ...storedAs("41"),
           title: "Lead engineer",
-          start: "2021-03",
-          end: null,
+          ...from("2021-03", null),
           location: "Ghent",
           bullets: [
             {
-              ...stored,
-              id: itemId("51"),
+              ...storedAs("51"),
               runs: [
-                { text: "Cut the waiting time of ships by ", bold: false, link: null },
+                plain("Cut the waiting time of ships by "),
                 { text: "a third", bold: true, link: null },
-                { text: ", as the ", bold: false, link: null },
+                plain(", as the "),
                 { text: "tide report", bold: false, link: "https://tides.example.test/report" },
-                { text: " shows.", bold: false, link: null },
+                plain(" shows."),
               ],
             },
-            { ...stored, id: itemId("52"), runs: [{ text: "Led a team of four.", bold: false, link: null }] },
+            { ...storedAs("52"), runs: [plain("Led a team of four.")] },
             {
-              ...addedLater,
-              id: itemId("53"),
-              runs: [{ text: "Moved the berth plan to a new service.", bold: false, link: null }],
+              ...storedAs("53"),
+              createdAt: "2026-12-20T18:40:00.25+00:00",
+              runs: [plain("Moved the berth plan to a new service.")],
             },
           ],
         },
         {
-          ...stored,
-          id: itemId("42"),
+          ...storedAs("42"),
           title: "Engineer",
-          start: "2018-09",
-          end: "2021-02",
+          ...from("2018-09", "2021-02"),
           location: null,
-          bullets: [
-            { ...stored, id: itemId("54"), runs: [{ text: "Kept the build green.", bold: false, link: null }] },
-          ],
+          bullets: [{ ...storedAs("54"), runs: [plain("Kept the build green.")] }],
         },
       ],
     },
     {
-      ...stored,
-      id: itemId("32"),
+      ...storedAs("32"),
       company: "Example Lantern Works",
       description: null,
       roles: [
         {
-          ...stored,
-          id: itemId("43"),
+          ...storedAs("43"),
           title: "Junior developer",
-          start: "2015",
-          end: "2018-08",
+          ...from("2015", "2018-08"),
           location: "Bruges",
-          bullets: [
-            { ...stored, id: itemId("55"), runs: [{ text: "Wrote the stock list.", bold: false, link: null }] },
-          ],
+          bullets: [{ ...storedAs("55"), runs: [plain("Wrote the stock list.")] }],
         },
       ],
     },
     {
-      ...stored,
-      id: itemId("33"),
+      ...storedAs("33"),
       company: "Example Corner Bakery",
       description: null,
       roles: [
         {
-          ...stored,
-          id: itemId("44"),
+          ...storedAs("44"),
           title: "Weekend help",
-          start: "2012-04",
-          end: "2013-06",
+          ...from("2012-04", "2013-06"),
           location: null,
-          bullets: [
-            { ...stored, id: itemId("56"), runs: [{ text: "Opened the shop at five.", bold: false, link: null }] },
-          ],
+          bullets: [{ ...storedAs("56"), runs: [plain("Opened the shop at five.")] }],
         },
       ],
     },
   ],
   education: [
     {
-      ...stored,
-      id: itemId("61"),
+      ...storedAs("61"),
       qualification: "Master of Applied Computing",
       institution: "Example University",
       location: "Leuven",
-      start: "2013",
-      end: "2015-06",
-      runs: [{ text: "Thesis on tide tables.", bold: false, link: null }],
+      ...from("2013", "2015-06"),
+      runs: [plain("Thesis on tide tables.")],
     },
     {
-      ...stored,
-      id: itemId("62"),
+      ...storedAs("62"),
       qualification: "Evening course in bookkeeping",
       institution: "Example Night School",
       location: null,
-      start: null,
-      end: null,
+      ...from(null, null),
       runs: null,
     },
   ],
   skillGroups: [
     {
-      ...stored,
-      id: itemId("71"),
+      ...storedAs("71"),
       name: "Tools",
       skills: [
-        { ...stored, id: itemId("81"), name: "TypeScript" },
-        { ...stored, id: itemId("82"), name: "Fortran" },
-        { ...stored, id: itemId("83"), name: "PostgreSQL" },
+        { ...storedAs("81"), name: "TypeScript" },
+        { ...storedAs("82"), name: "Fortran" },
+        { ...storedAs("83"), name: "PostgreSQL" },
       ],
     },
-    {
-      ...stored,
-      id: itemId("72"),
-      name: "Ways of working",
-      skills: [{ ...stored, id: itemId("84"), name: "Pair programming" }],
-    },
-    {
-      ...stored,
-      id: itemId("73"),
-      name: "Crafts",
-      skills: [{ ...stored, id: itemId("85"), name: "Bookbinding" }],
-    },
+    { ...storedAs("72"), name: "Ways of working", skills: [{ ...storedAs("84"), name: "Pair programming" }] },
+    { ...storedAs("73"), name: "Crafts", skills: [{ ...storedAs("85"), name: "Bookbinding" }] },
   ],
   spokenLanguages: [
-    { ...stored, id: itemId("91"), name: "Dutch", level: "Native" },
-    { ...stored, id: itemId("92"), name: "English", level: "C1" },
-    { ...stored, id: itemId("93"), name: "Danish", level: "A2" },
+    { ...storedAs("91"), name: "Dutch", level: "Native" },
+    { ...storedAs("92"), name: "English", level: "C1" },
+    { ...storedAs("93"), name: "Danish", level: "A2" },
   ],
   projects: [
     {
-      ...stored,
-      id: itemId("a1"),
+      ...storedAs("a1"),
       name: "Open tide tables",
       link: "https://tides.example.test",
-      start: "2019-05",
-      end: "2020",
-      runs: [{ text: "Tides of forty ports in one file.", bold: false, link: null }],
+      ...from("2019-05", "2020"),
+      runs: [plain("Tides of forty ports in one file.")],
     },
-    { ...stored, id: itemId("a2"), name: "Kite log", link: null, start: null, end: null, runs: null },
+    { ...storedAs("a2"), name: "Kite log", link: null, ...from(null, null), runs: null },
   ],
   certifications: [
     {
-      ...stored,
-      id: itemId("b1"),
+      ...storedAs("b1"),
       name: "Certified Port Planner",
       issuer: "Example Harbour Board",
       issued: "2022-05",
       expires: "2027-05",
       link: "https://board.example.test/check/4711",
     },
-    { ...stored, id: itemId("b2"), name: "First aid", issuer: null, issued: null, expires: null, link: null },
+    { ...storedAs("b2"), name: "First aid", issuer: null, issued: null, expires: null, link: null },
   ],
   customSections: [
     {
-      ...stored,
-      id: itemId("c1"),
+      ...storedAs("c1"),
       title: "Volunteering",
       items: [
         {
-          ...stored,
-          id: itemId("d1"),
+          ...storedAs("d1"),
           title: "Repair evenings",
           subtitle: "Example Hall",
-          start: "2018-04",
-          end: "2019",
-          runs: [{ text: "Mended forty lamps.", bold: false, link: null }],
+          ...from("2018-04", "2019"),
+          runs: [plain("Mended forty lamps.")],
         },
-        { ...stored, id: itemId("d2"), title: "Beach clean-up", subtitle: null, start: null, end: null, runs: null },
+        { ...storedAs("d2"), title: "Beach clean-up", subtitle: null, ...from(null, null), runs: null },
       ],
     },
     {
-      ...stored,
-      id: itemId("c2"),
+      ...storedAs("c2"),
       title: "Prizes",
-      items: [
-        { ...stored, id: itemId("d3"), title: "Lantern prize", subtitle: null, start: "2017", end: null, runs: null },
-      ],
+      items: [{ ...storedAs("d3"), title: "Lantern prize", subtitle: null, ...from("2017", null), runs: null }],
     },
     {
-      ...stored,
-      id: itemId("c3"),
+      ...storedAs("c3"),
       title: "Reading",
-      items: [
-        { ...stored, id: itemId("d4"), title: "Sea stories", subtitle: null, start: null, end: null, runs: null },
-      ],
+      items: [{ ...storedAs("d4"), title: "Sea stories", subtitle: null, ...from(null, null), runs: null }],
     },
   ],
 };
@@ -357,8 +303,8 @@ export const fullResolvedResume: ResolvedResume = {
             {
               id: itemId("41"),
               title: "Lead engineer",
-              start: "2021-03",
               location: "Ghent",
+              start: "2021-03",
               bullets: [
                 { id: itemId("52"), runs: [{ text: "Led a team of four.", bold: false }] },
                 {
@@ -383,9 +329,9 @@ export const fullResolvedResume: ResolvedResume = {
             {
               id: itemId("43"),
               title: "Junior developer",
+              location: "Bruges",
               start: "2015",
               end: "2018-08",
-              location: "Bruges",
               bullets: [{ id: itemId("55"), runs: [{ text: "Wrote the stock list.", bold: false }] }],
             },
           ],
@@ -464,10 +410,10 @@ export const fullResolvedResume: ResolvedResume = {
         {
           id: itemId("b1"),
           name: "Certified Port Planner",
+          link: "https://board.example.test/check/4711",
           issuer: "Example Harbour Board",
           issued: "2022-05",
           expires: "2027-05",
-          link: "https://board.example.test/check/4711",
         },
         { id: itemId("b2"), name: "First aid" },
       ],

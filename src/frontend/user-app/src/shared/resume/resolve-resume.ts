@@ -1,25 +1,41 @@
 import type { ItemRows } from "./library-index";
 import { indexOfLibrary, inOrder, isShown } from "./library-index";
 import type {
-  LibraryBullet,
+  LibraryCertification,
+  LibraryContact,
+  LibraryDetails,
+  LibraryEducation,
   LibraryInput,
+  LibraryItem,
   LibraryJob,
+  LibraryLanguage,
+  LibraryOwnItem,
+  LibraryProject,
   LibraryRole,
   LibraryRun,
+  LibrarySkill,
+  ResolvedCertification,
+  ResolvedContact,
+  ResolvedEducation,
   ResolvedHead,
   ResolvedJob,
+  ResolvedLanguage,
+  ResolvedOwnItem,
+  ResolvedProject,
   ResolvedResume,
   ResolvedRole,
   ResolvedRun,
   ResolvedSection,
+  ResolvedSkill,
   ResolvedText,
   ResumeInput,
 } from "./resume-types";
 
 /**
- * Takes the items out of a list that the resume does not show, and puts the others into the order of the resume.
+ * Takes the items out of a list of the library that the resume does not show, and puts the others into the order of
+ * the resume.
  */
-type ShownOf = <Item extends { readonly id: string }>(items: readonly Item[]) => readonly Item[];
+type ShownOf = <Item extends LibraryItem>(items: readonly Item[]) => readonly Item[];
 
 /**
  * The members of an object that always have a value, and the others as members that can be missing.
@@ -47,23 +63,74 @@ function withoutMissing(values: object): object {
 
 const toRun = ({ text, bold, link }: LibraryRun): ResolvedRun => withoutMissing({ text, bold, link });
 
-const toText = ({ id, runs }: LibraryBullet): ResolvedText => ({ id, runs: runs.map(toRun) });
+const toText = ({ id, runs }: { readonly id: string; readonly runs: readonly LibraryRun[] }): ResolvedText => ({
+  id,
+  runs: runs.map(toRun),
+});
+
+const toContact = ({ id, type, value, label }: LibraryContact): ResolvedContact =>
+  withoutMissing({ id, type, value, label });
 
 const toRole = ({ id, title, start, end, location, bullets }: LibraryRole, shownOf: ShownOf): ResolvedRole =>
-  withoutMissing({ id, title, start, end, location, bullets: shownOf(bullets).map(toText) });
+  withoutMissing({ id, title, location, start, end, bullets: shownOf(bullets).map(toText) });
 
 const toJob = ({ id, company, description, roles }: LibraryJob, shownOf: ShownOf): ResolvedJob =>
   withoutMissing({ id, company, description, roles: shownOf(roles).map((role) => toRole(role, shownOf)) });
 
-const headOf = ({ profile }: LibraryInput): ResolvedHead =>
-  withoutMissing({ name: profile?.fullName, location: profile?.location, contacts: [] });
+const detailsOf = ({ start, end, runs }: LibraryDetails) => ({ start, end, runs: runs?.map(toRun) });
 
-const sectionsOf = (library: LibraryInput, shownOf: ShownOf): readonly ResolvedSection[] => {
-  const sections: readonly ResolvedSection[] = [
-    { kind: "WorkExperience", items: shownOf(library.jobs).map((job) => toJob(job, shownOf)) },
-  ];
-  return sections.filter(({ items }) => items.length > 0);
+const toEducation = (entry: LibraryEducation): ResolvedEducation => {
+  const { id, qualification, institution, location } = entry;
+  return withoutMissing({ id, qualification, institution, location, ...detailsOf(entry) });
 };
+
+const toSkill = ({ id, name }: LibrarySkill): ResolvedSkill => ({ id, name });
+
+const toLanguage = ({ id, name, level }: LibraryLanguage): ResolvedLanguage => ({ id, name, level });
+
+const toProject = ({ id, name, link, ...rest }: LibraryProject): ResolvedProject =>
+  withoutMissing({ id, name, link, ...detailsOf(rest) });
+
+const toCertification = (entry: LibraryCertification): ResolvedCertification => {
+  const { id, name, issuer, issued, expires, link } = entry;
+  return withoutMissing({ id, name, link, issuer, issued, expires });
+};
+
+const toOwnItem = ({ id, title, subtitle, ...rest }: LibraryOwnItem): ResolvedOwnItem =>
+  withoutMissing({ id, title, subtitle, ...detailsOf(rest) });
+
+const headOf = ({ profile, contacts }: LibraryInput, shownOf: ShownOf): ResolvedHead =>
+  withoutMissing({
+    name: profile?.fullName,
+    location: profile?.location,
+    contacts: shownOf(contacts).map(toContact),
+  });
+
+/**
+ * Gives every section of a library with what the resume shows of it, in the order of the library page.
+ */
+const everySection = (library: LibraryInput, shownOf: ShownOf): readonly ResolvedSection[] => [
+  { kind: "Summaries", items: shownOf(library.summaries).map(toText) },
+  { kind: "WorkExperience", items: shownOf(library.jobs).map((job) => toJob(job, shownOf)) },
+  { kind: "Education", items: shownOf(library.education).map(toEducation) },
+  {
+    kind: "Skills",
+    items: shownOf(library.skillGroups).map(({ id, name, skills }) => ({
+      id,
+      name,
+      skills: shownOf(skills).map(toSkill),
+    })),
+  },
+  { kind: "Languages", items: shownOf(library.spokenLanguages).map(toLanguage) },
+  { kind: "Projects", items: shownOf(library.projects).map(toProject) },
+  { kind: "Certifications", items: shownOf(library.certifications).map(toCertification) },
+  ...shownOf(library.customSections).map(({ id, title, items }) => ({
+    kind: "Own" as const,
+    id,
+    title,
+    items: shownOf(items).map(toOwnItem),
+  })),
+];
 
 const shownBy = (library: LibraryInput, rows: ItemRows): ShownOf => {
   const index = indexOfLibrary(library);
@@ -87,5 +154,14 @@ const shownBy = (library: LibraryInput, rows: ItemRows): ShownOf => {
  */
 export const resolveResume = (library: LibraryInput, resume: ResumeInput): ResolvedResume => {
   const rows: ItemRows = new Map(resume.items.map((row) => [row.itemId, row]));
-  return { format: 1, head: headOf(library), sections: sectionsOf(library, shownBy(library, rows)) };
+  const places = new Map(resume.sections.map(({ section, position }) => [section, position]));
+  const shownOf = shownBy(library, rows);
+  const sections = everySection(library, shownOf).filter(({ items }) => items.length > 0);
+  return {
+    format: 1,
+    head: headOf(library, shownOf),
+    sections: inOrder(sections, (section) =>
+      section.kind === "Own" ? rows.get(section.id)?.position : places.get(section.kind),
+    ),
+  };
 };

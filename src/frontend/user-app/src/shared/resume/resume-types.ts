@@ -18,6 +18,15 @@ export interface LibraryItem {
 }
 
 /**
+ * When something began and ended, and a text about it. Each of the three may be missing.
+ */
+export interface LibraryDetails {
+  readonly start?: string | null | undefined;
+  readonly end?: string | null | undefined;
+  readonly runs?: readonly LibraryRun[] | null | undefined;
+}
+
+/**
  * A way to reach the person.
  */
 export interface LibraryContact extends LibraryItem {
@@ -46,9 +55,9 @@ export interface LibraryBullet extends LibraryItem {
  */
 export interface LibraryRole extends LibraryItem {
   readonly title: string;
+  readonly location?: string | null | undefined;
   readonly start: string;
   readonly end?: string | null | undefined;
-  readonly location?: string | null | undefined;
   readonly bullets: readonly LibraryBullet[];
 }
 
@@ -64,13 +73,10 @@ export interface LibraryJob extends LibraryItem {
 /**
  * A qualification and where it was earned.
  */
-export interface LibraryEducation extends LibraryItem {
+export interface LibraryEducation extends LibraryItem, LibraryDetails {
   readonly qualification: string;
   readonly institution: string;
   readonly location?: string | null | undefined;
-  readonly start?: string | null | undefined;
-  readonly end?: string | null | undefined;
-  readonly runs?: readonly LibraryRun[] | null | undefined;
 }
 
 /**
@@ -99,12 +105,9 @@ export interface LibraryLanguage extends LibraryItem {
 /**
  * A project.
  */
-export interface LibraryProject extends LibraryItem {
+export interface LibraryProject extends LibraryItem, LibraryDetails {
   readonly name: string;
   readonly link?: string | null | undefined;
-  readonly start?: string | null | undefined;
-  readonly end?: string | null | undefined;
-  readonly runs?: readonly LibraryRun[] | null | undefined;
 }
 
 /**
@@ -121,12 +124,9 @@ export interface LibraryCertification extends LibraryItem {
 /**
  * An item of a section that the user made.
  */
-export interface LibraryOwnItem extends LibraryItem {
+export interface LibraryOwnItem extends LibraryItem, LibraryDetails {
   readonly title: string;
   readonly subtitle?: string | null | undefined;
-  readonly start?: string | null | undefined;
-  readonly end?: string | null | undefined;
-  readonly runs?: readonly LibraryRun[] | null | undefined;
 }
 
 /**
@@ -235,6 +235,15 @@ export interface ResolvedRun {
 }
 
 /**
+ * When something began and ended, and a text about it, as far as the library has them.
+ */
+export interface ResolvedDetails {
+  readonly start?: string;
+  readonly end?: string;
+  readonly runs?: readonly ResolvedRun[];
+}
+
+/**
  * A contact in the head of a resume. The label is the one the user gave a contact of the type `Other`.
  */
 export interface ResolvedContact {
@@ -267,9 +276,9 @@ export interface ResolvedText {
 export interface ResolvedRole {
   readonly id: string;
   readonly title: string;
+  readonly location?: string;
   readonly start: string;
   readonly end?: string;
-  readonly location?: string;
   readonly bullets: readonly ResolvedText[];
 }
 
@@ -286,14 +295,11 @@ export interface ResolvedJob {
 /**
  * An entry of the education.
  */
-export interface ResolvedEducation {
+export interface ResolvedEducation extends ResolvedDetails {
   readonly id: string;
   readonly qualification: string;
   readonly institution: string;
   readonly location?: string;
-  readonly start?: string;
-  readonly end?: string;
-  readonly runs?: readonly ResolvedRun[];
 }
 
 /**
@@ -325,13 +331,10 @@ export interface ResolvedLanguage {
 /**
  * A project.
  */
-export interface ResolvedProject {
+export interface ResolvedProject extends ResolvedDetails {
   readonly id: string;
   readonly name: string;
   readonly link?: string;
-  readonly start?: string;
-  readonly end?: string;
-  readonly runs?: readonly ResolvedRun[];
 }
 
 /**
@@ -340,22 +343,19 @@ export interface ResolvedProject {
 export interface ResolvedCertification {
   readonly id: string;
   readonly name: string;
+  readonly link?: string;
   readonly issuer?: string;
   readonly issued?: string;
   readonly expires?: string;
-  readonly link?: string;
 }
 
 /**
  * An item of an own section.
  */
-export interface ResolvedOwnItem {
+export interface ResolvedOwnItem extends ResolvedDetails {
   readonly id: string;
   readonly title: string;
   readonly subtitle?: string;
-  readonly start?: string;
-  readonly end?: string;
-  readonly runs?: readonly ResolvedRun[];
 }
 
 /**
