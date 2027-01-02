@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { mockFilledLibrary, sentLibraryRequests } from "@/api";
 import type { CertificationResponseDto, LibraryMock } from "@/api";
+import { isolatedName } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import {
   tooLongText,
@@ -16,7 +17,10 @@ import {
   phoneWidth,
   resizePage,
   rightmostIn,
+  languageRows,
+  showLanguage,
 } from "./library-test-page";
+import { wholeQuestion } from "./section-cases";
 
 const care: CertificationResponseDto = testItem(61, {
   name: "Certificate of Care",
@@ -106,12 +110,74 @@ kindCases<CertificationResponseDto>({
     order: "orderCertifications",
     remove: "deleteCertification",
     addName: "Add a certification",
-    movedText: (position, total) => `Certificate of Care: now ${String(position)} of ${String(total)}.`,
-    questionOf: (name) => `Delete “${name}”? You cannot undo this.`,
+    movedText: (position, total) =>
+      `${isolatedName("Certificate of Care")}: now ${String(position)} of ${String(total)}.`,
+    questionOf: (name) => `Delete “${isolatedName(name)}”? You cannot undo this.`,
     confirmText: "Delete the certification",
     heading: certificationsHeading,
   },
 });
+
+const arabicName = "سلامة!";
+
+const inSentences = {
+  en: {
+    remove: `Delete ${arabicName}`,
+    question: wholeQuestion(`Delete “\u2068${arabicName}\u2069”? You cannot undo this.`),
+    down: `Move down ${arabicName}`,
+    moved: `\u2068${arabicName}\u2069: now 2 of 2.`,
+    keep: "Keep it",
+  },
+  es: {
+    remove: `Eliminar ${arabicName}`,
+    question: wholeQuestion(`¿Eliminar «\u2068${arabicName}\u2069»? No podrás deshacerlo.`, "es"),
+    down: `Bajar ${arabicName}`,
+    moved: `\u2068${arabicName}\u2069: ahora en el lugar 2 de 2.`,
+    keep: "Conservar",
+  },
+} as const;
+
+/**
+ * Measures where some signs of a text stand on the page.
+ *
+ * @param text - The text, one node of the page.
+ * @param part - The signs, which stand in the text once.
+ * @returns The box around them.
+ */
+const boxOf = (text: Node | null | undefined, part: string): DOMRect => {
+  const start = text?.textContent?.indexOf(part) ?? -1;
+  const range = document.createRange();
+  if (text != null && start >= 0) {
+    range.setStart(text, start);
+    range.setEnd(text, start + part.length);
+  }
+  return range.getBoundingClientRect();
+};
+
+test.for(languageRows)(
+  "a name of Arabic letters ends where it is read to its end, in the question and the announcement: $language",
+  async (row) => {
+    const arabic = testItem(64, { name: arabicName });
+    const { announced, container } = await renderLibraryScreen({ library: withCertifications(arabic, bare) });
+    await showLanguage(row);
+    const { remove, question, down, moved, keep } = inSentences[row.language];
+
+    await button(remove).click();
+
+    const text = page.getByRole("group").element().querySelector("p")?.firstChild;
+    const [letters, mark] = [boxOf(text, arabicName.slice(0, -1)), boxOf(text, "!")];
+    expect(letters.width).toBeGreaterThan(0);
+    expect(mark.width).toBeGreaterThan(0);
+    expect(mark.right).toBeLessThanOrEqual(letters.left + 0.5);
+    expect(text?.textContent).toBe(question);
+    await button(down).click();
+    await expect.poll(announced).toBe(moved);
+    await button(keep).click();
+    expect(announced()).toBe("");
+    expect(container.innerHTML).toContain(arabicName);
+    expect(container.innerHTML).not.toMatch(/[\u2066-\u2069]/u);
+  },
+);
 
 /**
  * Renders the library page with the certification "Certificate of Care" and opens its form.
