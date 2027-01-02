@@ -236,6 +236,35 @@ test.for([
   expect(area.element().textContent).toBe(`${text}.!`);
 });
 
+/**
+ * Waits for the area to get focus, and reads the cursor at the end of that same step, before a timer of the editor or a
+ * new picture of the page can come.
+ *
+ * @returns How many characters stand before the cursor, and whether the cursor is in the window.
+ */
+const cursorAtFocus = () =>
+  new Promise<readonly [number | undefined, boolean]>((resolve) => {
+    const read = ({ target }: FocusEvent): void => {
+      if (target === area.query()) {
+        document.removeEventListener("focusin", read);
+        queueMicrotask(() => {
+          resolve([document.getSelection()?.anchorOffset, isCursorInSight()]);
+        });
+      }
+    };
+    document.addEventListener("focusin", read);
+  });
+
+test("a long bullet has its cursor at the end and in the window from the first moment", async () => {
+  await makeTallPage(300);
+  await renderBullets(testBullet(1, "a ".repeat(999).concat("b.")), second);
+  const cursor = cursorAtFocus();
+
+  await button("Edit Bullet 1").click();
+
+  expect(await cursor).toEqual([2000, true]);
+});
+
 test("the form of a new bullet opens with its buttons in the window from an add button at the lower edge", async () => {
   await makeTallPage(667);
   await renderBullets(first);
