@@ -18,6 +18,7 @@ import {
   testBullet,
   withBullets,
 } from "./library-test-page";
+import { wholeQuestion } from "./section-cases";
 
 const emptyText = "No bullets yet. Say what you did in this role and what came of it.";
 
@@ -113,7 +114,7 @@ test("moves and deletes a bullet", async () => {
   expect(bulletsNow()).toEqual(["Wrote it", "Led a team", "Cut the cost"]);
   await button("Delete Bullet 2").click();
   await expect
-    .element(page.getByRole("group", { name: "Delete this bullet? You cannot undo this.", exact: true }))
+    .element(page.getByRole("group", { name: wholeQuestion("Delete this bullet? You cannot undo this."), exact: true }))
     .toHaveFocus();
   await button("Delete the bullet").click();
 

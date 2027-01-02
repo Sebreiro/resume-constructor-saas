@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { isolatedName } from "../src/shared/i18n/isolated-name.ts";
 import { expectFocusOn, tabThrough } from "./account.ts";
 import type { FocusStop } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
@@ -76,9 +77,9 @@ test("a user moves a contact twice with the keyboard, and reads the order after 
   const name = "Website https://olena.example.test/";
   const moveUp = itemNamed(page, name).button(libraryTexts.moveUp);
 
-  for (const place of ["Website: now 2 of 3.", "Website: now 1 of 3."]) {
+  for (const place of ["now 2 of 3.", "now 1 of 3."]) {
     await moveUp.press("Enter");
-    await expect(page.getByRole("status").filter({ hasText: place })).toHaveCount(1);
+    await expect(page.getByRole("status").filter({ hasText: `${isolatedName("Website")}: ${place}` })).toHaveCount(1);
     await expectFocusOn(page, { landmark: "main", role: "button", name: `${libraryTexts.moveUp} ${name}` });
   }
 

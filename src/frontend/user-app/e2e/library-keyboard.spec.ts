@@ -200,7 +200,10 @@ test("with the keyboard alone a user moves a bullet twice, and focus stays on th
 
 test("with the keyboard alone a user deletes a contact", async ({ page }) => {
   const { keyboard } = page;
-  const question = inMain("group", "Delete this contact? You cannot undo this.");
+  const question = inMain(
+    "group",
+    "Delete this contact? You cannot undo this. It also disappears from every resume that shows it.",
+  );
   const remove = inMain("button", `${libraryTexts.delete} Website ${site}`);
   const contacts = [
     { type: "Email", value: email },

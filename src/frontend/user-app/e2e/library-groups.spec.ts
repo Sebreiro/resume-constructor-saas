@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { isolatedName } from "../src/shared/i18n/isolated-name.ts";
 import { expectFocusOn, tabThrough } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
 import { openFilledLibrary } from "./library-content.ts";
@@ -62,7 +63,7 @@ test("a group takes one skill after another, one is moved and one deleted, and t
   await expectGroup(name, ["C#", "SQL", "Мова 🚀"]);
 
   await itemNamed(page, "SQL").button(libraryTexts.moveUp).press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: "SQL: now 1 of 3." })).toHaveCount(1);
+  await expect(page.getByRole("status").filter({ hasText: `${isolatedName("SQL")}: now 1 of 3.` })).toHaveCount(1);
   await expectGroup(name, ["SQL", "C#", "Мова 🚀"]);
   await deleteItem(page, "C#", "Delete the skill");
   await expectFocusOn(page, inMain("heading", name));
@@ -73,8 +74,9 @@ test("a group takes one skill after another, one is moved and one deleted, and t
   await saveForm(page);
   await expectFocusOn(page, inMain("button", `${libraryTexts.edit} ${newName}`));
   await expectGroup(newName, ["SQL", "Мова 🚀"]);
+  const deleteText = `Delete “${isolatedName(newName)}” with 2 skills? You cannot undo this.`;
   await itemNamed(page, newName).button(libraryTexts.delete).press("Enter");
-  await expectFocusOn(page, inMain("group", `Delete “${newName}” with 2 skills? You cannot undo this.`));
+  await expectFocusOn(page, inMain("group", `${deleteText} It also disappears from every resume that shows it.`));
   await page.getByRole("button", { name: "Delete the group", exact: true }).press("Enter");
   await expectFocusOn(page, inMain("heading", libraryTexts.skills));
   await expectAlsoAfterReload(page, async () => {
@@ -131,7 +133,7 @@ test("an own section keeps two items with one title apart, and stays when its la
   await saveForm(page);
   await expect(buttonOf(1, libraryTexts.edit)).toBeFocused();
   await buttonOf(1, libraryTexts.moveUp).press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: `${title}: now 1 of 2.` })).toHaveCount(1);
+  await expect(page.getByRole("status").filter({ hasText: `${isolatedName(title)}: now 1 of 2.` })).toHaveCount(1);
   await expect(buttonOf(0, libraryTexts.moveUp)).toBeFocused();
   await expectItems([
     [title, "2024", "Held the door"],
@@ -172,9 +174,9 @@ const expectCards = (
 /**
  * Moves a card with one of its buttons, and sees that the move is announced and focus stays on the button.
  */
-const moveCard = async (page: Page, name: string, button: string, announced: string): Promise<void> => {
+const moveCard = async (page: Page, name: string, button: string, place: string): Promise<void> => {
   await itemNamed(page, name).button(button).press("Enter");
-  await expect(page.getByRole("status").filter({ hasText: announced })).toHaveCount(1);
+  await expect(page.getByRole("status").filter({ hasText: `${isolatedName(name)}: ${place}` })).toHaveCount(1);
   await expectFocusOn(page, inMain("button", `${button} ${name}`));
 };
 
@@ -187,10 +189,10 @@ test("a group of skills is moved up and down with its skills", async ({ page }) 
   await openFilledLibrary(page, { skillGroups: [tools, languages].map(([name, skills]) => ({ name, skills })) });
   await expectCards(page, libraryTexts.skills, skillsIn, [tools, languages]);
 
-  await moveCard(page, languages[0], libraryTexts.moveUp, `${languages[0]}: now 1 of 2.`);
+  await moveCard(page, languages[0], libraryTexts.moveUp, "now 1 of 2.");
   await expectCards(page, libraryTexts.skills, skillsIn, [languages, tools]);
 
-  await moveCard(page, languages[0], libraryTexts.moveDown, `${languages[0]}: now 2 of 2.`);
+  await moveCard(page, languages[0], libraryTexts.moveDown, "now 2 of 2.");
   await expectCards(page, libraryTexts.skills, skillsIn, [tools, languages]);
 });
 
@@ -209,7 +211,7 @@ test("an own section is moved and gets another title, and its items stay in it",
   });
   await expectCards(page, libraryTexts.ownSections, titlesIn, [volunteering, awards]);
 
-  await moveCard(page, volunteering[0], libraryTexts.moveDown, `${volunteering[0]}: now 2 of 2.`);
+  await moveCard(page, volunteering[0], libraryTexts.moveDown, "now 2 of 2.");
   await expectCards(page, libraryTexts.ownSections, titlesIn, [awards, volunteering]);
 
   await openItem(page, volunteering[0], inMain("textbox", "Title of the section"));
@@ -218,6 +220,6 @@ test("an own section is moved and gets another title, and its items stay in it",
   await expectFocusOn(page, inMain("button", `${libraryTexts.edit} ${newTitle}`));
   await expectCards(page, libraryTexts.ownSections, titlesIn, [awards, [newTitle, volunteering[1]]]);
 
-  await moveCard(page, newTitle, libraryTexts.moveUp, `${newTitle}: now 1 of 2.`);
+  await moveCard(page, newTitle, libraryTexts.moveUp, "now 1 of 2.");
   await expectCards(page, libraryTexts.ownSections, titlesIn, [[newTitle, volunteering[1]], awards]);
 });

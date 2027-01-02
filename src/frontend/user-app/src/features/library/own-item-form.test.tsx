@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyLibraryMock, sentLibraryRequests } from "@/api";
 import type { CustomItemResponseDto, LibraryMock, LibraryResponseDto } from "@/api";
+import { isolatedName } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import {
   renderLibraryScreen,
@@ -97,8 +98,8 @@ kindCases({
     remove: "deleteCustomItem",
     ownerId: testItemId(1),
     addName: "Add an item Volunteering",
-    movedText: (position, total) => `Street festival: now ${String(position)} of ${String(total)}.`,
-    questionOf: (name) => `Delete “${name}”? You cannot undo this.`,
+    movedText: (position, total) => `${isolatedName("Street festival")}: now ${String(position)} of ${String(total)}.`,
+    questionOf: (name) => `Delete “${isolatedName(name)}”? You cannot undo this.`,
     confirmText: "Delete the item",
     heading: volunteering,
   },

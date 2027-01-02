@@ -2,6 +2,7 @@ import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { applyLibraryMock, mockEmptyLibrary, sentLibraryRequests } from "@/api";
 import type { CustomItemResponseDto, CustomSectionResponseDto, LibraryResponseDto } from "@/api";
+import { isolatedName } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import {
   libraryWith,
@@ -19,6 +20,7 @@ import {
   resizePage,
   rightmostIn,
 } from "./library-test-page";
+import { wholeQuestion } from "./section-cases";
 
 const emptyText = "Nothing in this section yet. Add its first item.";
 
@@ -87,8 +89,8 @@ kindCases({
     order: "orderCustomSections",
     remove: "deleteCustomSection",
     addName: "Add a section",
-    movedText: (position, total) => `Awards: now ${String(position)} of ${String(total)}.`,
-    questionOf: (title) => `Delete “${title}”? You cannot undo this.`,
+    movedText: (position, total) => `${isolatedName("Awards")}: now ${String(position)} of ${String(total)}.`,
+    questionOf: (title) => `Delete “${isolatedName(title)}”? You cannot undo this.`,
     confirmText: "Delete the section",
     heading: ownHeading,
   },
@@ -176,7 +178,7 @@ test("two items with the same title side by side are two items, also after a mov
   await expect.element(button("Edit Award").nth(1)).toHaveFocus();
   await button("Move down Award").first().click();
 
-  await expect.poll(announced).toBe("Award: now 2 of 2.");
+  await expect.poll(announced).toBe(`${isolatedName("Award")}: now 2 of 2.`);
   expect(textsIn("own-sections", itemLines)).toEqual([
     "Award",
     "Sample Guild",
@@ -206,7 +208,11 @@ test.for([
 
   await button(`${language === "en" ? "Delete" : "Eliminar"} Prizes`).click();
 
-  await expect.element(page.getByRole("group", { name: text, exact: true })).toHaveFocus();
+  await expect
+    .element(
+      page.getByRole("group", { name: wholeQuestion(text.replace("Prizes", isolatedName), language), exact: true }),
+    )
+    .toHaveFocus();
   expect(sentLibraryRequests()).toEqual([]);
 });
 
@@ -276,7 +282,7 @@ test.for([
     await expect.element(button(`${add} ${long}`)).toBeVisible();
     for (const name of [longItem, long]) {
       await button(`${remove} ${name}`).click();
-      await expect.element(page.getByText(new RegExp(`[“«]${name}[”»]`, "u"))).toBeVisible();
+      await expect.element(page.getByText(new RegExp(`[“«]${isolatedName(name)}[”»]`, "u"))).toBeVisible();
       expect(reachOver(container)).toBeLessThanOrEqual(0);
     }
     expect(button(confirm).element().getBoundingClientRect().height).toBeLessThan(50);

@@ -208,7 +208,10 @@ test("'Library' in the header goes to the top, its title and the address without
 });
 
 test("'Library' in the header leaves the question before a delete open and asks nothing", async ({ page }) => {
-  const question = inMain("group", "Delete this contact? You cannot undo this.");
+  const question = inMain(
+    "group",
+    "Delete this contact? You cannot undo this. It also disappears from every resume that shows it.",
+  );
   const main = page.getByRole("main");
   await openFilledLibrary(page, longLibrary);
   await page.setViewportSize(lowWindow);

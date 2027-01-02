@@ -5,6 +5,8 @@ import type { CertificationResponseDto, LibraryMock } from "@/api";
 import { isolatedName } from "@/shared/i18n";
 import { waitForArrival } from "@/shared/testing";
 import {
+  showLanguage,
+  languageRows,
   tooLongText,
   wrongCharacterText,
   renderLibraryScreen,
@@ -17,8 +19,6 @@ import {
   phoneWidth,
   resizePage,
   rightmostIn,
-  languageRows,
-  showLanguage,
 } from "./library-test-page";
 import { wholeQuestion } from "./section-cases";
 

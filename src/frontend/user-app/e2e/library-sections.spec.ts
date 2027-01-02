@@ -1,4 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
+import { isolatedName } from "../src/shared/i18n/isolated-name.ts";
 import { expectFocusOn } from "./account.ts";
 import type { FocusStop } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
@@ -381,7 +382,9 @@ for (const section of [summaries, education, languages, projects, certifications
     await saveForm(page);
     await expectFocusOn(page, inMain("button", `${libraryTexts.edit} ${edited.name}`));
     await itemNamed(page, edited.name).button(libraryTexts.moveDown).press("Enter");
-    await expect(page.getByRole("status").filter({ hasText: `${edited.name}: now 2 of 2.` })).toHaveCount(1);
+    await expect(page.getByRole("status").filter({ hasText: `${isolatedName(edited.name)}: now 2 of 2.` })).toHaveCount(
+      1,
+    );
     await expectFocusOn(page, inMain("button", `${libraryTexts.moveDown} ${edited.name}`));
     await expectStored(page, section, [other, edited]);
 
