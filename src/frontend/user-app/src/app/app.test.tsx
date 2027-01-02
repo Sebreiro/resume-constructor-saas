@@ -262,8 +262,13 @@ test.for([
   {
     address: "/resumes",
     title: "Your resumes",
-    content: ["Your experience stays whole in your library. A resume is a selection from it."],
-    links: [],
+    content: [
+      "Your experience stays whole in your library. A resume is a selection from it.",
+      "Your library is empty, so a resume has nothing to show yet. Enter your experience there first.",
+      "Go to your library",
+      "New resume",
+    ],
+    links: [["/library", null]],
   },
   {
     address: `/resumes/${firstResume}`,
@@ -279,7 +284,7 @@ test.for([
   const { main } = await renderShellAt(address);
 
   await expect.element(main.getByRole("heading", { level: 1, name: title, exact: true })).toBeVisible();
-  expect(main.element().textContent).toBe([title, ...content].join(""));
+  await expect.poll(() => main.element().textContent).toBe([title, ...content].join(""));
   expect(
     [...main.element().querySelectorAll("a")].map((link) => [
       link.getAttribute("href"),
