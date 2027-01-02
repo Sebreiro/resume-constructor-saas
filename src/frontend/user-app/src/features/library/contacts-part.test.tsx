@@ -16,6 +16,7 @@ import { waitForArrival } from "@/shared/testing";
 import { changedSinceText, isInSight, itemFormCases, makeTallPage, putAtLowerEdge } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 import { button, languageRows, listChangedText, renderWithLibrary, testEmail, testPhone } from "./library-test-page";
+import { sectionCases, watchSteps } from "./section-cases";
 
 const emptyText = "No contacts yet. Add an e-mail address, a phone number or a link.";
 
@@ -117,6 +118,32 @@ itemFormCases({
     edit: editTyped,
     gone: { library: mockFilledLibrary, focus: contactsHeading },
   },
+});
+
+const marked: ContactResponseDto = {
+  id: "01980000-0000-7000-8000-000000000014",
+  version: 1,
+  type: "Other",
+  value: "https://ada.example.test/talks",
+  label: "<b>Talks</b>",
+};
+
+sectionCases({
+  name: "the contacts",
+  page: <LibraryScreen />,
+  items: [
+    { item: testEmail, name: "E-mail ada@example.test" },
+    { item: testPhone, name: "Phone +351 900 000 000" },
+    { item: marked, name: "<b>Talks</b> https://ada.example.test/talks" },
+  ],
+  libraryWith: withContacts,
+  order: "orderContacts",
+  remove: "deleteContact",
+  addName: "Add a contact",
+  movedText: (position, total) => `E-mail: now ${String(position)} of ${String(total)}.`,
+  questionOf: () => "Delete this contact? You cannot undo this.",
+  confirmText: "Delete the contact",
+  heading: contactsHeading,
 });
 
 test("shows the empty text and the add button", async () => {
@@ -402,8 +429,6 @@ const names = {
   phone: "Phone +351 900 000 000",
 };
 
-const moveButtons = page.getByRole("button", { name: /^Move (?:up|down) /u });
-
 const alert = page.getByRole("alert");
 
 const failedText = "The server failed to answer. Try again.";
@@ -426,53 +451,8 @@ const startMove = async (answer: LibraryCallAnswer = "loading") => {
   return { ...rendered, kindsNow };
 };
 
-/**
- * Writes down what the page shows after each of its changes: the kinds of the list, and whether an alert stands.
- */
-const watchSteps = (kindsNow: () => readonly unknown[]): readonly string[] => {
-  const steps: string[] = [];
-  const observer = new MutationObserver(() => {
-    steps.push(`${kindsNow().join()} ${String(alert.elements().length)}`);
-  });
-  observer.observe(document.body, { childList: true, subtree: true });
-  onTestFinished(() => {
-    observer.disconnect();
-  });
-  return steps;
-};
-
 const gapUnder = (upper: Locator): number =>
   Math.round(alert.element().getBoundingClientRect().top - upper.element().getBoundingClientRect().bottom);
-
-test("a move shows the new order at once, sends the whole list, and then follows the library again", async () => {
-  const { queryClient, kindsNow } = await startMove();
-
-  expect(sentLibraryRequests()).toEqual([
-    { operation: "orderContacts", body: { ids: [talks.id, testEmail.id, testPhone.id] } },
-  ]);
-  releaseHeldLibraryRequests();
-
-  await expect.element(button(`Move down ${names.email}`)).toHaveAttribute("aria-disabled", "false");
-  expect(kindsNow()).toEqual(["Talks", "E-mail", "Phone"]);
-  await expect.element(alert).not.toBeInTheDocument();
-  await applyLibraryMock({ library: withContacts([testPhone, talks, testEmail]) });
-  await queryClient.refetchQueries();
-  await expect.poll(kindsNow).toEqual(["Phone", "Talks", "E-mail"]);
-});
-
-test("a move lets the move buttons of this list wait and nothing else", async () => {
-  await startMove();
-
-  await expect.poll(() => moveButtons.elements()).toHaveLength(6);
-  const waiting = moveButtons.elements().map((element) => element.getAttribute("aria-disabled"));
-  await button(`Move up ${names.phone}`).click({ force: true });
-
-  expect(waiting).toEqual(Array.from({ length: 6 }, () => "true"));
-  await expect.element(button(`Edit ${names.email}`)).toHaveAttribute("aria-disabled", "false");
-  await expect.element(addButton).toHaveAttribute("aria-disabled", "false");
-  await waitForArrival();
-  expect(sentLibraryRequests()).toHaveLength(1);
-});
 
 test("two presses in one moment move the item once", async () => {
   await renderContacts({ library: threeContacts, calls: { orderContacts: "loading" } });
@@ -494,23 +474,6 @@ test("a move announces the place, with the label of a contact of the kind Other"
   await button(`Move up ${names.talks}`).click();
 
   await expect.poll(announced).toBe("Talks: now 2 of 3.");
-});
-
-test("a move keeps focus on the pressed button, also when it has become unavailable", async () => {
-  const { announced } = await renderContacts({ library: threeContacts });
-  const moveUp = button(`Move up ${names.phone}`);
-
-  await moveUp.click();
-  await expect.poll(announced).toBe("Phone: now 2 of 3.");
-  await expect.element(moveUp).toHaveFocus();
-  await userEvent.keyboard("{Enter}");
-  await expect.poll(announced).toBe("Phone: now 1 of 3.");
-
-  await expect.element(moveUp).toHaveFocus();
-  await expect.element(moveUp).toHaveAttribute("aria-disabled", "true");
-  await userEvent.keyboard("{Enter}");
-  await waitForArrival();
-  expect(sentLibraryRequests()).toHaveLength(2);
 });
 
 test("a move leaves focus where the user put it meanwhile", async () => {
@@ -560,39 +523,6 @@ test("after a move without an answer the page shows the order the server holds",
   await expect.element(button(`Move down ${names.email}`)).toHaveFocus();
   await expect.element(alert).toHaveTextContent(failedText);
 });
-
-test.for(["OrderChanged", "NotFound"] as const)(
-  "a move refused with %s shows the stored order and says that the list changed",
-  async (answer) => {
-    const { kindsNow, items, announced } = await startMove({ late: answer });
-    await applyLibraryMock({ library: withContacts([testPhone, testEmail]) });
-    const steps = watchSteps(kindsNow);
-
-    releaseHeldLibraryRequests();
-
-    await expect.element(alert).toHaveTextContent(listChangedText);
-    expect(new Set(steps)).toEqual(new Set(["Phone,E-mail 1"]));
-    expect(items()[1]?.contains(alert.element())).toBe(true);
-    await expect.element(button(`Move down ${names.email}`)).toHaveFocus();
-    expect(announced()).toBe("");
-  },
-);
-
-test.for(["OrderChanged", "NotFound"] as const)(
-  "a move refused with %s of a contact that is gone says so under the heading, which gets focus",
-  async (answer) => {
-    const { kindsNow } = await startMove({ late: answer });
-    await applyLibraryMock({ library: withContacts([testPhone]) });
-
-    releaseHeldLibraryRequests();
-
-    await expect.element(alert).toHaveTextContent(listChangedText);
-    expect(kindsNow()).toEqual(["Phone"]);
-    expect(gapUnder(contactsHeading)).toBe(16);
-    await expect.element(contactsHeading).toHaveFocus();
-    expect(moveButtons.elements()).toEqual([]);
-  },
-);
 
 test("a refused move whose read fails puts the old order back and shows that failure", async () => {
   const { kindsNow } = await startMove({ late: "OrderChanged" });
