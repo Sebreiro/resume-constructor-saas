@@ -245,6 +245,23 @@ test("holds no move inside the page while the form is changed, and still holds t
   await expectHeld();
 });
 
+test("a section typed into the address counts as a press on its link, and 'Back' moves no focus", async () => {
+  await renderForm("Ada Lovelace");
+
+  window.location.hash = "experience";
+
+  const work = page.getByRole("heading", { name: "Work experience", exact: true });
+  await expect.element(work).toHaveFocus();
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  await page.getByRole("link", { name: "Work experience", exact: true }).click();
+  await nameField.click();
+  window.history.back();
+  await expect.poll(() => window.location.hash).toBe("#profile");
+  await waitForArrival();
+  await expect.element(nameField).toHaveFocus();
+  await expect.element(alert).not.toBeInTheDocument();
+});
+
 test("holds a link while the save of a changed form runs, and keeps the progress text", async () => {
   await renderForm("Ada Lovelace", "loading");
   await save.click();

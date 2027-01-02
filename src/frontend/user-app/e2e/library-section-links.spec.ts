@@ -58,7 +58,7 @@ const expectFocusOnHeading = (page: Page, name: string): Promise<void> =>
  * Opens a long library in a low window and types another address into the form of a contact.
  *
  * @param page - The page of the test.
- * @returns The check that the form is still open with the typed text, and that nothing was asked.
+ * @returns The field, and the check that the form is still open with the typed text, and that nothing was asked.
  */
 const openChangedForm = async (page: Page) => {
   await openFilledLibrary(page, longLibrary);
@@ -68,6 +68,7 @@ const openChangedForm = async (page: Page) => {
   await field.fill("grace@example.test");
 
   return {
+    field,
     expectFormKept: async (): Promise<void> => {
       await expect(field).toHaveValue("grace@example.test");
       await expect(page.getByRole("main").getByRole("alert")).toHaveCount(0);
@@ -105,4 +106,68 @@ test("a second press on the same link does the same again", async ({ page }) => 
       window.scrollTo({ top: 0, behavior: "instant" });
     });
   }
+});
+
+test("'Back' and 'Forward' bring the place up again, move no focus and ask nothing about a changed form", async ({
+  page,
+}) => {
+  const { field, expectFormKept } = await openChangedForm(page);
+  await linkTo(page, libraryTexts.profile).click();
+  await expectAtTop(page, libraryTexts.profile);
+  await linkTo(page, libraryTexts.work).click();
+  await expectAtTop(page, libraryTexts.work);
+  await field.focus();
+
+  await page.goBack();
+  await expect(page).toHaveURL(`${libraryPath}#profile`);
+  await expectAtTop(page, libraryTexts.profile);
+  await expect(field).toBeFocused();
+
+  await page.goForward();
+  await expect(page).toHaveURL(`${libraryPath}#experience`);
+  await expectAtTop(page, libraryTexts.work);
+  await expect(field).toBeFocused();
+
+  await page.goBack();
+  await page.goBack();
+  await expect(page).toHaveURL(libraryPath);
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(field).toBeFocused();
+  await expectFormKept();
+});
+
+test("an address with a section opens the page there, and a typed section counts as a press", async ({ page }) => {
+  await openFilledLibrary(page, longLibrary);
+  await page.setViewportSize(lowWindow);
+
+  await page.goto("about:blank");
+  await page.goto(`${libraryPath}#experience`);
+  await expectFocusOnHeading(page, libraryTexts.work);
+  await expectAtTop(page, libraryTexts.work);
+
+  await page.goto(`${libraryPath}#profile`);
+  await expectFocusOnHeading(page, libraryTexts.profile);
+  await expectAtTop(page, libraryTexts.profile);
+
+  await page.reload();
+  await expectFocusOnHeading(page, libraryTexts.profile);
+  await expectAtTop(page, libraryTexts.profile);
+});
+
+test("'Library' in the header goes to the top, its title and the address without a section", async ({ page }) => {
+  const { expectFormKept } = await openChangedForm(page);
+  await linkTo(page, libraryTexts.work).click();
+  await expectAtTop(page, libraryTexts.work);
+
+  for (let press = 0; press < 2; press += 1) {
+    await page.getByRole("banner").getByRole("link", { name: "Library", exact: true }).press("Enter");
+
+    await expectFocusOn(page, { landmark: "main", role: "heading", name: libraryTexts.title });
+    await expect(page).toHaveURL(libraryPath);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await page.evaluate(() => {
+      window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" });
+    });
+  }
+  await expectFormKept();
 });

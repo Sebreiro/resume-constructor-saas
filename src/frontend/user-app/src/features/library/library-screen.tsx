@@ -21,7 +21,9 @@ import { OpenForm } from "./open-form";
 import type { PagePartProps } from "./library-page";
 import { SectionLinks } from "./section-links";
 import { useLeavingGuard } from "./use-leaving-guard";
+import { isFocusWith } from "./use-library-focus";
 import { useLibraryPage } from "./use-library-page";
+import { useSectionAddress } from "./use-section-address";
 import { WorkPart } from "./work-part";
 
 /**
@@ -206,7 +208,9 @@ const useOwnLibrary = () => {
  * "Try again" asks only what failed. When everything is there after it, keyboard focus goes to the title of the page,
  * because the button has left; a first load moves no focus. A read that failed after a stored change says so until a
  * library was read, however often that is tried again. Focus also goes to the title when a library leaves the
- * page, because an open form or a button that had it is gone.
+ * page, because an open form or a button that had it is gone. An address with a section has a place of its own for the
+ * first library of a visit: see {@link useSectionAddress}. Focus that the user put into something else, such as the
+ * header, is left there.
  *
  * @returns The library and what the load block gets.
  */
@@ -217,6 +221,7 @@ const useLibraryLoad = (): LibraryLoadState => {
   const [savedAfter, setSavedAfter] = useState<number>();
   const waitsForTitleRef = useRef(false);
   const wasShownRef = useRef(false);
+  const openAtSection = useSectionAddress();
 
   const requests = isSignedIn ? [library, editor] : [session];
   const isAsking = requests.some(({ fetchStatus }) => fetchStatus !== "idle");
@@ -226,12 +231,14 @@ const useLibraryLoad = (): LibraryLoadState => {
   const isShown = shown !== undefined;
 
   useEffect(() => {
-    if (isShown ? waitsForTitleRef.current : wasShownRef.current) {
+    const isAtSection = isShown && openAtSection();
+    const needsTitle = isShown ? waitsForTitleRef.current : wasShownRef.current;
+    if (needsTitle && !isAtSection && isFocusWith()) {
       focusPageTitle();
     }
     waitsForTitleRef.current &&= !isShown;
     wasShownRef.current = isShown;
-  }, [isShown]);
+  }, [isShown, openAtSection]);
 
   const onTryAgain = (): void => {
     if (isAsking) {
