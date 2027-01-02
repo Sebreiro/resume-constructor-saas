@@ -157,6 +157,14 @@ const expectReplacedEntry = async (main: Main, title: string, address: string, c
  */
 const googleRowOf = (main: Main) => main.getByRole("group", { name: "Google" });
 
+/**
+ * Finds the button that is on the page of the resumes once the list is there.
+ *
+ * @param main - The `main` landmark of the page.
+ * @returns The button.
+ */
+const newResumeOf = (main: Main): Locator => main.getByRole("button", { name: "New resume", exact: true });
+
 const pageTitleOf =
   (name: string) =>
   (main: Main): Locator =>
@@ -238,7 +246,7 @@ test.for([
     name: "to the list of the resumes",
     address: "/sign-in?google=failed",
     lands: "/resumes",
-    contentOf: pageTitleOf(resumesTitle),
+    contentOf: newResumeOf,
   },
   {
     name: "to the page to return to",
@@ -268,6 +276,7 @@ test("while the session is not known no result is shown, and a user who is signe
   await markSessionStale(queryClient);
 
   await expectPage(resumesTitle);
+  await expect.element(newResumeOf(main)).toBeVisible();
   await expectNoResult(main);
   expect(addressNow()).toBe("/resumes");
 });

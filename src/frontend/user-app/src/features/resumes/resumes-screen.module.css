@@ -1,0 +1,73 @@
+.sentence {
+  max-width: 560px;
+  margin: 8px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.line {
+  max-width: 560px;
+  margin: 16px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.card {
+  margin: 16px 0 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  list-style: none;
+}
+
+.item + .item {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+
+.text {
+  max-width: 560px;
+}
+
+.name {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.moment {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.form {
+  max-width: 400px;
+}
+
+.title {
+  margin: 0 0 24px;
+  color: var(--bright);
+  font-weight: 700;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 24px;
+}
+
+@media (width >= 960px) {
+  .row {
+    grid-template-columns: minmax(0, 560px) 320px;
+    gap: 24px;
+    align-items: baseline;
+    justify-content: space-between;
+  }
+}
