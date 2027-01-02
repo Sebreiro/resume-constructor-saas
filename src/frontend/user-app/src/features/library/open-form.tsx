@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { BulletForm } from "./bullet-form";
-import { ContactForm } from "./contact-item";
+import { ContactForm } from "./contact-form";
 import { PlacedForm } from "./form-place";
 import { JobForm, NewJobForm } from "./job-form";
 import { ProfileForm } from "./profile-part";
