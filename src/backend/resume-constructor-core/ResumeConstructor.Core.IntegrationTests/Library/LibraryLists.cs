@@ -1,0 +1,140 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using ResumeConstructor.Core.API.Abstractions;
+using ResumeConstructor.Core.IntegrationTests.Infrastructure;
+using Shouldly;
+
+namespace ResumeConstructor.Core.IntegrationTests.Library;
+
+/// <summary>
+/// The table with one entry for each list of the library whose order a user can change. <see cref="LibraryOrderTests"/>
+/// run every proof for each entry, so a new list joins them by its entry here.
+/// </summary>
+internal static class LibraryLists
+{
+    /// <summary>Gets the entries.</summary>
+    internal static IReadOnlyList<Entry> All
+    {
+        get { return _all; }
+    }
+
+    /// <summary>Finds the entry of a list.</summary>
+    /// <param name="name">The name of the list.</param>
+    /// <returns>The entry.</returns>
+    internal static Entry Find(string name)
+    {
+        return _all.Single(predicate: list => string.Equals(
+                a: list.Name,
+                b: name,
+                comparisonType: StringComparison.Ordinal));
+    }
+
+    private static readonly Entry[] _all =
+    [
+        new Entry
+        {
+            Name = "contacts",
+            AddressOf = _ => ApiRoutes.LibraryContacts,
+            AddressOfItems = ApiRoutes.LibraryContacts,
+            PathInAnswer = ["contacts"],
+            IdsOf = filled => filled.ContactIds,
+            IdsOfOtherListsOf = filled => [filled.RoleIds[0]],
+            NewItemOf = libraryId => LibraryCalls.AddContactBody(
+                    libraryId: libraryId,
+                    type: "Phone",
+                    value: "+34 600 000 000"),
+        },
+        new Entry
+        {
+            Name = "jobs",
+            AddressOf = _ => ApiRoutes.LibraryJobs,
+            AddressOfItems = ApiRoutes.LibraryJobs,
+            PathInAnswer = ["jobs"],
+            IdsOf = filled => filled.JobIds,
+            IdsOfOtherListsOf = filled => [filled.RoleIds[0]],
+            NewItemOf = libraryId => LibraryCalls.AddJobBody(
+                    libraryId: libraryId,
+                    company: "Third Ltd",
+                    role: LibraryCalls.RoleBody(title: "Engineer", start: "2022")),
+        },
+        new Entry
+        {
+            Name = "roles",
+            AddressOf = filled => LibraryCalls.RolesOf(jobId: filled.JobIds[0]),
+            AddressOfItems = LibraryCalls.Roles,
+            PathInAnswer = ["jobs", "roles"],
+            IdsOf = filled => [.. filled.RoleIds.Take(count: 2)],
+            IdsOfOtherListsOf = filled => [filled.RoleIds[2], filled.BulletIds[0]],
+            NewItemOf = _ => LibraryCalls.RoleBody(title: "Architect", start: "2022"),
+        },
+        new Entry
+        {
+            Name = "bullets",
+            AddressOf = filled => LibraryCalls.BulletsOf(roleId: filled.RoleIds[0]),
+            AddressOfItems = LibraryCalls.Bullets,
+            PathInAnswer = ["jobs", "roles", "bullets"],
+            IdsOf = filled => filled.BulletIds,
+            IdsOfOtherListsOf = filled => [filled.RoleIds[0]],
+            EmptyListOfTheSameKindOf = filled => LibraryCalls.BulletsOf(roleId: filled.RoleIds[1]),
+            NewItemOf = _ => LibraryCalls.AddBulletBody(runs: LibraryCalls.Run(text: "Added it")),
+        },
+    ];
+
+    /// <summary>
+    /// One list of the library. The ids are those of a library that <see cref="LibraryFiller"/> filled. A list under a
+    /// parent is the one of the first parent.
+    /// </summary>
+    internal sealed record Entry
+    {
+        /// <summary>Gets the name of the list, by which a test case calls it. No address is made from it.</summary>
+        internal required string Name { get; init; }
+
+        /// <summary>Gets what gives the address of the list, under which an item is added.</summary>
+        internal required Func<LibraryFiller.Filled, string> AddressOf { get; init; }
+
+        /// <summary>
+        /// Gets the address under which an item of the list is edited and deleted, without the id of the item.
+        /// </summary>
+        internal required string AddressOfItems { get; init; }
+
+        /// <summary>
+        /// Gets the names of the lists in the answer of the library that lead to this one, its own name last. Each
+        /// list before it is entered at its first item.
+        /// </summary>
+        internal required IReadOnlyList<string> PathInAnswer { get; init; }
+
+        /// <summary>Gets what gives the ids of the two items of the list, in their order.</summary>
+        internal required Func<LibraryFiller.Filled, IReadOnlyList<Guid>> IdsOf { get; init; }
+
+        /// <summary>
+        /// Gets what gives the ids of stored items of the same library that do not stand in the list: one of another
+        /// kind, and for a list under a parent one of the same kind under another parent, when there is one.
+        /// </summary>
+        internal required Func<LibraryFiller.Filled, IReadOnlyList<Guid>> IdsOfOtherListsOf { get; init; }
+
+        /// <summary>
+        /// Gets what gives the address of the list under another parent, for a kind that has no item there. The test
+        /// then adds one, so an item of the same kind under another parent is tried for this list too.
+        /// </summary>
+        internal Func<LibraryFiller.Filled, string>? EmptyListOfTheSameKindOf { get; init; }
+
+        /// <summary>Gets what makes the body that adds an item, from the id of the library.</summary>
+        internal required Func<Guid, JsonObject> NewItemOf { get; init; }
+
+        /// <summary>Finds the items of the list in the answer of the library.</summary>
+        /// <param name="library">The body of the answer.</param>
+        /// <returns>The items.</returns>
+        internal JsonArray ReadFrom(JsonNode library)
+        {
+            JsonNode? found = library[PathInAnswer[0]];
+            foreach (string name in PathInAnswer.Skip(count: 1))
+            {
+                found = found?[0]?[name];
+            }
+
+            return found.ShouldNotBeNull(customMessage: $"The library does not show the list {Name}.").AsArray();
+        }
+    }
+}

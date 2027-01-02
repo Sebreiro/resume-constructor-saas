@@ -2,7 +2,6 @@ using System;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authentication;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Routing;
@@ -35,24 +34,25 @@ internal static class BulletEndpoints
     /// <summary>The name of the operation that puts the bullets of a role into another order.</summary>
     internal const string OrderOperationName = "orderBullets";
 
-    /// <summary>
-    /// Maps the four routes, each with its operation name and a ProblemDetails answer for 400, 404 and 409.
-    /// </summary>
+    /// <summary>Maps the four routes.</summary>
     /// <param name="app">The group of the library routes that change something.</param>
     internal static void Map(IEndpointRouteBuilder app)
     {
-        RouteGroupBuilder bullets = app.MapGroup(prefix: string.Empty);
-        bullets.ProducesProblem(statusCode: StatusCodes.Status400BadRequest)
-                .ProducesProblem(statusCode: StatusCodes.Status404NotFound)
-                .ProducesProblem(statusCode: StatusCodes.Status409Conflict);
-        bullets.MapPost(pattern: ApiRoutes.LibraryRoleBullets, handler: AddAsync)
-                .WithName(endpointName: AddOperationName);
-        bullets.MapPut(pattern: ApiRoutes.LibraryBullet, handler: EditAsync)
-                .WithName(endpointName: EditOperationName);
-        bullets.MapDelete(pattern: ApiRoutes.LibraryBullet, handler: DeleteAsync)
-                .WithName(endpointName: DeleteOperationName);
-        bullets.MapPut(pattern: ApiRoutes.LibraryRoleBulletsOrder, handler: OrderAsync)
-                .WithName(endpointName: OrderOperationName);
+        var routes = new KindRoutes
+        {
+            ListPattern = ApiRoutes.LibraryRoleBullets,
+            ItemPattern = ApiRoutes.LibraryBullet,
+            OrderPattern = ApiRoutes.LibraryRoleBulletsOrder,
+            AddOperationName = AddOperationName,
+            EditOperationName = EditOperationName,
+            DeleteOperationName = DeleteOperationName,
+            OrderOperationName = OrderOperationName,
+            AddHandler = AddAsync,
+            EditHandler = EditAsync,
+            DeleteHandler = DeleteAsync,
+            OrderHandler = OrderAsync,
+        };
+        routes.Map(app: app);
     }
 
     /// <summary>
