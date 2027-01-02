@@ -2,16 +2,9 @@ import type { Page } from "@playwright/test";
 import { libraryLimits } from "../src/features/library/library-limits.ts";
 import { expectFocusOn } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
-import {
-  bulletArea,
-  bulletField,
-  itemNamed,
-  libraryTexts,
-  openFilledLibrary,
-  openLibrary,
-  partOf,
-  saveForm,
-} from "./library.ts";
+import { openFilledLibrary } from "./library-content.ts";
+import type { LibraryContent } from "./library-content.ts";
+import { bulletArea, bulletField, itemNamed, libraryTexts, openLibrary, partOf, saveForm } from "./library.ts";
 
 /**
  * The narrow window of the design contract: 320 px wide.
@@ -75,7 +68,7 @@ const longestLibrary = {
       ],
     },
   ],
-} as const satisfies Parameters<typeof openFilledLibrary>[1];
+} as const satisfies LibraryContent;
 
 /**
  * Reads what does not fit the window: the width of the page when it scrolls sideways, every element that stands

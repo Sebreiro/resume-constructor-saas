@@ -1,8 +1,9 @@
 import type { Locator, Page, Route } from "@playwright/test";
 import { expectFocusOn } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
-import { itemNamed, libraryPath, libraryTexts, openFilledLibrary, partOf } from "./library.ts";
-import type { LibraryContent } from "./library.ts";
+import { openFilledLibrary } from "./library-content.ts";
+import type { LibraryContent } from "./library-content.ts";
+import { itemNamed, libraryPath, libraryTexts, partOf } from "./library.ts";
 
 const email = "olena@example.test";
 

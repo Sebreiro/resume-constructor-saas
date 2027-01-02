@@ -2,13 +2,15 @@ import type { Page } from "@playwright/test";
 import { expectFocusOn, reachableStops, stopsThrough, tabReachesLinks } from "./account.ts";
 import type { FocusStop } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
+import { openFilledLibrary } from "./library-content.ts";
+import type { LibraryContent } from "./library-content.ts";
 import {
   bulletArea,
   bulletField,
   bulletsOf,
   expectText,
+  inMain,
   libraryTexts,
-  openFilledLibrary,
   openLibrary,
   partOf,
   pressCommand,
@@ -16,9 +18,6 @@ import {
   sectionLinkStops,
   selectBack,
 } from "./library.ts";
-import type { LibraryContent } from "./library.ts";
-
-const inMain = (role: FocusStop["role"], name: string): FocusStop => ({ landmark: "main", role, name });
 
 const headerStops: readonly FocusStop[] = [
   { landmark: "banner", role: "link", name: "Resume Constructor" },

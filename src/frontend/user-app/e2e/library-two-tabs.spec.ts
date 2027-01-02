@@ -1,20 +1,23 @@
 import type { Locator, Page } from "@playwright/test";
 import { expectFocusOn, makeVerifiedAccount, signOut, submitSignInForm, testPassword } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
+import { openFilledLibrary } from "./library-content.ts";
+import type { LibraryContent } from "./library-content.ts";
 import {
   addBullet,
   addContact,
   bulletArea,
   bulletField,
   bulletsOf,
+  deleteItem,
   expectText,
   itemNamed,
   libraryPath,
   libraryTexts,
-  openFilledLibrary,
   openLibrary,
   openNewBullet,
   partOf,
+  pressDelete,
   saveForm,
 } from "./library.ts";
 import type { ReadText } from "./library.ts";
@@ -84,7 +87,7 @@ const contactsOf = (page: Page): Locator => partOf(page, libraryTexts.contacts).
  * @param content - What the library holds.
  * @returns The second tab.
  */
-const openInTwoTabs = async (page: Page, content: Parameters<typeof openFilledLibrary>[1]): Promise<Page> => {
+const openInTwoTabs = async (page: Page, content: LibraryContent): Promise<Page> => {
   await openFilledLibrary(page, content);
   const otherPage = await page.context().newPage();
   await openLibrary(otherPage);
@@ -115,24 +118,6 @@ const typeAtBullet = async (page: Page, more: string): Promise<void> => {
   await itemNamed(page, "Bullet 1").button(libraryTexts.edit).press("Enter");
   await expectFocusOn(page, bulletField.area);
   await page.keyboard.type(more);
-};
-
-/**
- * Presses "Delete" of an item and the red button of its question, and says nothing about the answer.
- *
- * @param page - The page of the test.
- * @param item - The name of the item.
- * @param confirm - The text of the red button.
- */
-const pressDelete = async (page: Page, item: string, confirm: string): Promise<void> => {
-  await itemNamed(page, item).button(libraryTexts.delete).press("Enter");
-  await page.getByRole("button", { name: confirm, exact: true }).press("Enter");
-};
-
-const deleteItem = async (page: Page, item: string, confirm: string): Promise<void> => {
-  await pressDelete(page, item, confirm);
-
-  await expect(page.getByRole("button", { name: confirm, exact: true })).toHaveCount(0);
 };
 
 /**
