@@ -1,6 +1,7 @@
 export { showContrastTheme } from "./contrast-theme";
 export { fullResolvedResume, fullResume, resumeLibrary } from "./resume-fixture";
 export type { StoredResume } from "./resume-fixture";
+export { libraryItems, libraryOf, resumeOf, ticked } from "./resume-generator";
 export {
   expectRetryStaysInPlace,
   pressByKey,
