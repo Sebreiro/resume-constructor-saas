@@ -23,7 +23,7 @@ const unknownText = "This value is not accepted.";
 
 const characterText = "This text holds a character that cannot be saved. Delete the text and type it again.";
 
-const mixedText = "This bullet has too many bold parts and links. Use fewer of them.";
+const mixedText = "This text has too many bold parts and links. Use fewer of them.";
 
 const emailText = "Enter a valid e-mail address, such as name@example.com.";
 

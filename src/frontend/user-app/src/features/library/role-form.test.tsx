@@ -19,7 +19,7 @@ const works = testJob(1, "Example Works", seniorRole, juniorRole);
 const labs = testJob(2, "Sample Labs", testRole(3, "Analyst"));
 
 const goneText =
-  "The job or the role this belongs to is no longer in your library, so your text cannot be saved. " +
+  "This belongs to something that is no longer in your library, so your text cannot be saved. " +
   "Copy what you still need, then press Cancel.";
 
 const addButton = button("Add a role Example Works");

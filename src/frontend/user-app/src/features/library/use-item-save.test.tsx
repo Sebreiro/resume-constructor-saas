@@ -42,7 +42,7 @@ const itemGone =
   "This is no longer in your library, so your text cannot be saved. Copy what you still need, then press Cancel.";
 
 const parentGone =
-  "The job or the role this belongs to is no longer in your library, so your text cannot be saved. " +
+  "This belongs to something that is no longer in your library, so your text cannot be saved. " +
   "Copy what you still need, then press Cancel.";
 
 const changedText =
@@ -62,7 +62,7 @@ const longTexts = {
   },
   es: {
     "gone.parent":
-      "El empleo o el puesto al que pertenece ya no está en tu biblioteca, así que tu texto no se puede guardar. " +
+      "Esto pertenece a algo que ya no está en tu biblioteca, así que tu texto no se puede guardar. " +
       "Copia lo que aún necesites y después pulsa Cancelar.",
     "conflict.changed":
       "Esto se cambió en otra pestaña o en otro dispositivo después de que lo abrieras. " +

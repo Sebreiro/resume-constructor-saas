@@ -106,7 +106,7 @@ export interface ItemFormKind {
 const goneTexts = {
   item: "This is no longer in your library, so your text cannot be saved. Copy what you still need, then press Cancel.",
   parent:
-    "The job or the role this belongs to is no longer in your library, so your text cannot be saved. " +
+    "This belongs to something that is no longer in your library, so your text cannot be saved. " +
     "Copy what you still need, then press Cancel.",
 } as const;
 
