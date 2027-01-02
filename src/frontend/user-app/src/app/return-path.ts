@@ -1,7 +1,7 @@
 /**
  * The paths a return address may name: every page of the app that a signed-in user may see, which is every route
- * but the two visitor pages, `/sign-in` and `/sign-up`. A test compares the list with the routes of the router, so a
- * new page is added here or the test fails.
+ * but the three visitor pages, `/sign-in`, `/sign-up` and `/sign-up/google`. A test compares the list with the routes
+ * of the router, so a new page is added here or the test fails.
  */
 export const returnPaths = [
   "/",
@@ -11,6 +11,7 @@ export const returnPaths = [
   "/reset-password",
   "/verify-email",
   "/account",
+  "/library",
 ] as const;
 
 /**

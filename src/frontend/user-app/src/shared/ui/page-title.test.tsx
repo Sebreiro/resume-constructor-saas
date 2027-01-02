@@ -20,6 +20,42 @@ test("PageTitle has the page-title style: 32 px, weight 700, line height 1.25, -
   expect(style.marginTop).toBe("0px");
 });
 
+test("a title of 200 characters with no space breaks inside its box", async () => {
+  const name = "a".repeat(200);
+  const screen = await render(
+    <div style={{ width: "400px" }}>
+      <PageTitle>{name}</PageTitle>
+    </div>,
+  );
+  const title = screen.getByRole("heading", { level: 1, name }).element();
+
+  expect(title.clientWidth).toBe(400);
+  expect(title.scrollWidth).toBe(400);
+  expect(title.clientHeight).toBeGreaterThan(40);
+});
+
+test("the box of a title is as wide as its text, and a long title takes the lines it needs", async () => {
+  const screen = await render(
+    <div style={{ width: "272px" }}>
+      <PageTitle>Library</PageTitle>
+      <PageTitle>Your e-mail address is confirmed</PageTitle>
+    </div>,
+  );
+  const boxOf = (name: string) => {
+    const title = screen.getByRole("heading", { level: 1, name }).element();
+    const text = document.createRange();
+    text.selectNodeContents(title);
+    return { box: title.getBoundingClientRect(), text: text.getBoundingClientRect() };
+  };
+
+  const short = boxOf("Library");
+  expect(short.box.width).toBeCloseTo(short.text.width, 0);
+  expect(short.box.left).toBe(short.text.left);
+  const long = boxOf("Your e-mail address is confirmed");
+  expect(long.box.width).toBeLessThanOrEqual(272);
+  expect(long.box.height).toBeGreaterThan(40);
+});
+
 test("the title is not a tab stop", async () => {
   const screen = await render(
     <>

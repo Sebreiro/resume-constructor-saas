@@ -38,8 +38,10 @@ test("the start screen centres its 1120 px page box and keeps the 24 px gutter b
     await page.setViewportSize({ width, height: 900 });
     const mainBox = await main.boundingBox();
     const titleBox = await title.boundingBox();
+    const pageBox = await title.locator("xpath=..").boundingBox();
 
-    expect(titleBox).toMatchObject({ x, width: contentWidth });
+    expect(pageBox).toMatchObject({ x, width: contentWidth });
+    expect(titleBox?.x).toBe(x);
     expect((titleBox?.y ?? Number.NaN) - (mainBox?.y ?? Number.NaN)).toBe(16);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
   }

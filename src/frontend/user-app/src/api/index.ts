@@ -45,7 +45,59 @@ export type { GooglePendingSignUpResponseDto } from "./google-sign-up-query";
 export { leaveForProvider, LeaveForProviderContext, useLeaveForProvider } from "./leave-for-provider";
 export type { LeaveForProvider } from "./leave-for-provider";
 export {
+  ContactType,
+  readPageLibrary,
+  readStoredLibrary,
+  showStoredLibrary,
+  useAddBullet,
+  useAddContact,
+  useAddJob,
+  useAddRole,
+  useDeleteBullet,
+  useDeleteContact,
+  useDeleteJob,
+  useDeleteRole,
+  useEditBullet,
+  useEditContact,
+  useEditJob,
+  useEditRole,
+  useOrderBullets,
+  useOrderContacts,
+  useOrderJobs,
+  useOrderRoles,
+  useSaveProfile,
+} from "./library-calls";
+export type {
+  BulletResponseDto,
+  ContactResponseDto,
+  JobResponseDto,
+  LibraryChange,
+  ProfileResponseDto,
+  RoleResponseDto,
+  SaveProfileRequestDto,
+  TextRunRequestDto,
+  TextRunResponseDto,
+} from "./library-calls";
+export {
+  libraryReads,
+  mockEmptyLibrary,
+  mockFilledLibrary,
+  releaseHeldLibraryRequests,
+  sentLibraryRequests,
+} from "./library-mock-scenarios";
+export type {
+  LibraryCallAnswer,
+  LibraryMock,
+  LibraryMockAnswer,
+  LibraryOperationName,
+  SentLibraryRequest,
+} from "./library-mock-scenarios";
+export { libraryQueryOptions } from "./library-query";
+export type { LibraryResponseDto } from "./library-query";
+export {
   applyAccountMock,
+  applyLibraryMock,
+  endConnectionWithTheAnswer,
   applyMockScenario,
   resetMockScenarios,
   sentAccountRequests,
@@ -53,10 +105,19 @@ export {
   stopMockWorker,
 } from "./mock-worker";
 export type { MockScenarioName } from "./mock-scenarios";
+export { requestDefaults } from "./request-defaults";
 export { toRequestDisplayState } from "./request-display-state";
 export type { AbortDisplay, RequestDisplayState } from "./request-display-state";
 export { serviceStatusQueryOptions } from "./service-status-query";
-export { isSessionLostError, markSessionStale, SessionState, sessionQueryOptions } from "./session-query";
+export {
+  askSessionAnew,
+  isSessionLostError,
+  lastSessionOf,
+  markSessionStale,
+  SessionState,
+  sessionQueryOptions,
+} from "./session-query";
 export type { SessionResponseDto } from "./session-query";
 export { askSignInMethodsAgain, signInMethodsQueryOptions } from "./sign-in-methods-query";
 export type { SignInMethodsResponseDto } from "./sign-in-methods-query";
+export { dropUserData, userDataKey } from "./user-data";

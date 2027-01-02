@@ -23,6 +23,7 @@
   "header": {
     "signIn": "Sign in",
     "signUp": "Sign up",
+    "library": "Library",
     "account": "Account",
     "signOut": "Sign out"
   }

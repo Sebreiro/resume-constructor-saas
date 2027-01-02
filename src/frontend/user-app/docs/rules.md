@@ -172,6 +172,25 @@ name or by sub-path and in every form: an `import`, an `import type`, an `export
 `@/shared/i18n`, so the keys stay typed, the app has one translation instance, and a change of the library touches
 one module.
 
+### Only the formatted text module imports the editor packages
+
+Enforcement: [F-39](rule-matrix.md#f-39)
+
+Only the files of `src/shared/formatted-text/` import the packages of the text editor, `@tiptap/*` and the packages
+under them, `prosemirror-*`, by name or by sub-path and in every form: an `import`, an `import type`, an
+`export … from` re-export and a dynamic `import()`. Every other file under `src/` edits and shows a formatted text
+through the exports of `@/shared/formatted-text` and knows a text as a list of runs. So every editor has the same
+closed schema and the same paste rule, and a change of the packages touches one module.
+
+### Only files for the tests import the test helpers
+
+Enforcement: [F-41](rule-matrix.md#f-41)
+
+The files of `src/shared/testing/` are for the component tests only. A test and a harness that tests share import them;
+a production file under `src/` does not, by the alias or by a relative path and in every form: an `import`, an
+`import type`, an `export … from` re-export and a dynamic `import()`. The production type check and the coverage leave
+the helpers out, so an import from production code would ship code that neither of them looks at.
+
 ## Components and functions
 
 The backend's member-body rules translate to TypeScript functions: function declarations, function expressions (class
@@ -223,6 +242,17 @@ reports a copied block whose last line is at least 6 lines after its first line,
 starts and ends part-way, so its report shows such a block as 7 lines. A copied block is fixed by moving it into one
 shared function or component, never by an ignore marker. The generated client is not checked. Copies the check
 cannot see, such as the same logic written in other words, are caught in PR review.
+
+### No raw HTML
+
+Enforcement: [F-40](rule-matrix.md#f-40)
+
+No file under `src/` writes a text into the page as HTML, because a text a user typed or pasted could then run code. A
+text is shown as React elements, and React escapes it. The rule reports the React prop `dangerouslySetInnerHTML`, as an
+attribute and as an object key, an assignment to `innerHTML` or `outerHTML`, and a call of `insertAdjacentHTML`, each
+with a dot and with brackets. It holds in every module, also in the two that may import a library no other module
+imports. The rule reads names: it does not see a name the code builds at run time, nor another way to parse HTML, such
+as `setHTMLUnsafe`; review checks those.
 
 ## Toolchain
 
@@ -291,8 +321,8 @@ Enforcement: [F-13](rule-matrix.md#f-13)
 
 The backend monitoring route is for backend monitoring only, so no frontend source file names it. No page in the e2e
 tests requests an origin other than the app's own; every API call there goes to the real backend through the app's
-own origin. The dev server forwards two paths to that backend, `/api/` and `/dev/google-stand-in/`, so the page of
-the local stand-in for Google sign-in opens on the app's own origin too.
+own origin. The server of the built app, as the dev server, forwards two paths to that backend, `/api/` and
+`/dev/google-stand-in/`, so the page of the local stand-in for Google sign-in opens on the app's own origin too.
 
 ## Requests and errors
 
@@ -346,7 +376,8 @@ Enforcement: [F-37](rule-matrix.md#f-37)
 The interface texts are JSON files under `src/shared/i18n/locales/<language>/`, one folder per interface language,
 and English (`en`) is the reference. Every language has the same translation files and the same keys; a nested object
 counts as dotted keys. Every value is a text, no text is empty or whitespace only, and a text carries the same
-`{{name}}` placeholders in every language. A new text goes into every language in the same change.
+`{{name}}` placeholders in every language. A new text goes into every language in the same change. A text with a
+number has one key for each plural form, such as `roles_one` and `roles_other`, and these are keys like any other.
 
 ## Tests
 
@@ -356,7 +387,9 @@ Enforcement: [F-15](rule-matrix.md#f-15)
 
 The component tests run in Vitest Browser Mode on Chromium, beside the files they test, and cover at least 90% of the
 lines and 80% of the branches of the hand-written source under `src/`. A run below either threshold fails. Generated
-code, the tests themselves and the browser entry are outside the measure, each as an exemption row.
+code, the tests themselves, the harnesses and helpers that only tests use and the browser entry are outside the
+measure, each as an exemption row. To run component tests on another browser by hand, set the variable
+`COMPONENT_BROWSER` to `webkit` or `firefox`; CI does not set it.
 
 ### Every generated mock passes its schema
 
@@ -371,9 +404,11 @@ factory needs a matching schema in the test before the test passes.
 Enforcement: [F-21](rule-matrix.md#f-21)
 
 The colocated component tests, the e2e tests and the tooling tests are linted and formatted with the same rules as
-the production source, as in the backend. No lint or format rule has a test-only exception but one, which the rule
-matrix records as [FX-33](rule-matrix.md#fx-33): the rule that keeps screen text in the translation files covers
-production components only, because a test asserts the visible texts by their literal values. Only the proof samples
+the production source, as in the backend. No lint or format rule has a test-only exception but two, which the rule
+matrix records. The rule that keeps screen text in the translation files covers production components only, because a
+test asserts the visible texts by their literal values ([FX-33](rule-matrix.md#fx-33)), and the rule that keeps the
+test helpers out of production code leaves out the files for the tests, because the helpers are for them
+([FX-38](rule-matrix.md#fx-38)). Only the proof samples
 under `proofs/` are left out: all of them from the normal lint run, which the proofs replace by linting each sample in
 a copy of the app, and the known-bad ones from the format run, because they break the rules on purpose.
 

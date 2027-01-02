@@ -29,7 +29,8 @@
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
     "src/app/app-harness.tsx",
-    "src/features/account/screen-harness.tsx",
-    "src/features/account/screen-cases.tsx"
+    "src/features/library/item-form-cases.tsx",
+    "src/features/library/library-test-page.tsx",
+    "src/shared/testing/**/*"
   ]
 }

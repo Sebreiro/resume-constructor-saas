@@ -1,0 +1,22 @@
+.form {
+  max-width: 400px;
+}
+
+.wide {
+  max-width: 560px;
+}
+
+.title {
+  margin: 0 0 24px;
+  color: var(--bright);
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 24px;
+}

@@ -3,8 +3,7 @@ import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyAccountMock, sentAccountRequests, sessionQueryOptions } from "@/api";
 import type { AccountCallAnswer, ApiFieldError } from "@/api";
-import { expectRunningRequest, requestTests } from "./screen-cases";
-import { renderScreen } from "./screen-harness";
+import { expectRunningRequest, renderScreen, requestTests } from "@/shared/testing";
 import { SignInScreen } from "./sign-in-screen";
 
 const emailLabel = "E-mail address";

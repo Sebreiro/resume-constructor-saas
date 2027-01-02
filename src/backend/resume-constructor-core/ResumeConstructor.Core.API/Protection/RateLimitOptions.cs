@@ -3,9 +3,10 @@ using System;
 namespace ResumeConstructor.Core.API.Protection;
 
 /// <summary>
-/// The numbers of the seven limits per client address, bound from the section <c>RateLimits</c> of the settings,
-/// and the time an account stays locked, bound from the setting <c>Account:LockoutDuration</c>: the sign-in
-/// window is checked against it when the host starts. The setters are private; the binder writes them.
+/// The numbers of the limits, bound from the section <c>RateLimits</c> of the settings: eight entries, seven of
+/// limits per client address and one, <see cref="LibraryChange"/>, of a limit per account. It also holds the time
+/// an account stays locked, bound from the setting <c>Account:LockoutDuration</c>: the sign-in window is checked
+/// against it when the host starts. The setters are private; the binder writes them.
 /// <see cref="RateLimitOptionsValidator"/> refuses a host whose numbers are not positive, or whose sign-in window
 /// does not outlast the lockout.
 /// </summary>
@@ -42,13 +43,19 @@ internal sealed class RateLimitOptions
     public RateLimitEntryOptions GoogleSignUp { get; private set; } = new();
 
     /// <summary>
+    /// Gets the limit of library changes, which counts the changes of one account over every route that changes
+    /// something in the library.
+    /// </summary>
+    public RateLimitEntryOptions LibraryChange { get; private set; } = new();
+
+    /// <summary>
     /// Gets how long an account stays locked after too many wrong passwords, from the setting
     /// <c>Account:LockoutDuration</c>. The data access layer owns the lockout; this layer reads the time only to
     /// check the sign-in window against it.
     /// </summary>
     public TimeSpan LockoutDuration { get; private set; }
 
-    /// <summary>The name of the section of the settings that holds the seven limits.</summary>
+    /// <summary>The name of the section of the settings that holds the eight entries of the limits.</summary>
     internal const string SectionName = "RateLimits";
 
     /// <summary>The name of the section of the settings that holds the lockout time.</summary>

@@ -6,7 +6,9 @@ using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using ResumeConstructor.Core.DAL.Abstractions.Account;
+using ResumeConstructor.Core.DAL.Accounts;
 using ResumeConstructor.Core.DAL.Persistence;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
@@ -337,6 +339,89 @@ public sealed class AccountLoginStoreTests
     }
 
     /// <summary>
+    /// A try that the database refuses leaves one line, at <c>Information</c>, with its number and the result code of
+    /// the engine. The line holds neither the account nor the address, the subject or the security stamp.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task AddLoginAsync_TryRefusedByTheDatabase_WritesOneLineWithTheCode()
+    {
+        using var logs = new EveryLogEntry();
+        var seam = new WriteSeam();
+        await using ResumeApiFactory factory = CreateFactory(seam: seam, logs: logs);
+        Guid accountId = await AddAccountAsync(factory: factory, email: Email, withPassword: false);
+        string stamp = await TestAccounts.SecurityStampOfAsync(factory: factory, accountId: accountId);
+        seam.BeforeWrite = () =>
+        {
+            seam.BeforeWrite = null;
+            return AddLinkAsync(factory: factory, accountId: accountId);
+        };
+
+        await AddLoginAsync(factory: factory, accountId: accountId, subject: OtherSubject, securityStamp: stamp);
+
+        LoggedEntry line = BeatenLines(logs: logs).ShouldHaveSingleItem();
+        line.Category.ShouldBe(expected: typeof(AccountLoginStore).FullName);
+        line.Level.ShouldBe(expected: LogLevel.Information);
+        line.Text.ShouldContain(expected: "The try 1 to change an account was not stored: SqliteException 2067");
+        EveryLogEntry.ShouldHoldNone(
+                entries: [line],
+                secrets:
+                [
+                    new LoggedSecret(name: "the account", value: accountId.ToString(), ignoresCase: true),
+                    new LoggedSecret(name: "the address", value: Email, ignoresCase: true),
+                    new LoggedSecret(name: "the stored subject", value: Subject),
+                    new LoggedSecret(name: "the refused subject", value: OtherSubject),
+                    new LoggedSecret(name: "the security stamp", value: stamp),
+                ]);
+    }
+
+    /// <summary>
+    /// Five tries that end in different ways leave five lines, each with its number and its own cause: four times the
+    /// insert fails, and the last time another request changes the account. The exception names the conflict, as
+    /// before, and holds the last error of the database as its inner one.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task AddLoginAsync_FourFailuresAndAConflict_NamesEveryCause()
+    {
+        using var logs = new EveryLogEntry();
+        var seam = new WriteSeam();
+        var failing = new FailingInsertInterceptor(table: "account_login", failures: 4);
+        await using ResumeApiFactory factory = CreateFactory(seam: seam, logs: logs, failing: failing);
+        Guid accountId = await AddAccountAsync(factory: factory, email: Email, withPassword: false);
+        string stamp = await TestAccounts.SecurityStampOfAsync(factory: factory, accountId: accountId);
+        int writes = 0;
+        seam.BeforeWrite = () =>
+        {
+            writes++;
+            if (writes < 5)
+            {
+                return Task.CompletedTask;
+            }
+
+            seam.BeforeWrite = null;
+            return ChangeLanguageAsync(factory: factory, accountId: accountId);
+        };
+
+        InvalidOperationException error = await Should.ThrowAsync<InvalidOperationException>(
+                actual: () => AddLoginAsync(
+                        factory: factory,
+                        accountId: accountId,
+                        subject: Subject,
+                        securityStamp: stamp));
+
+        error.Message.ShouldContain(expected: "ConcurrencyFailure");
+        error.InnerException.ShouldBeOfType<DbUpdateException>();
+        string[] causes = [.. BeatenLines(logs: logs).Select(selector: line => line.Text.Split(separator: " | ")[1])];
+        causes.ShouldBe(expected:
+        [
+            .. Enumerable.Range(start: 1, count: 4).Select(selector: attempt =>
+                    $"The try {attempt} to change an account was not stored: InvalidOperationException"),
+            "The try 5 to change an account was not stored: ConcurrencyFailure",
+        ]);
+    }
+
+    /// <summary>
     /// The link of an account that has a password is removed: the row is gone, the answer is done with a stamp
     /// that differs from the old one and equals the stored one, and the password of the account stays.
     /// </summary>
@@ -421,9 +506,34 @@ public sealed class AccountLoginStoreTests
         get { return TestContext.Current.CancellationToken; }
     }
 
-    private static ResumeApiFactory CreateFactory(WriteSeam seam)
+    private static ResumeApiFactory CreateFactory(
+            WriteSeam seam,
+            EveryLogEntry? logs = null,
+            FailingInsertInterceptor? failing = null)
     {
-        return new ResumeApiFactory(testServices: seam.AddTo);
+        return new ResumeApiFactory(testServices: services =>
+        {
+            seam.AddTo(services: services);
+            failing?.AddTo(services: services);
+            if (logs is not null)
+            {
+                services.AddSingleton<ILoggerProvider>(implementationInstance: logs);
+            }
+        });
+    }
+
+    /// <summary>Gives the lines of the tries to change an account that were not stored.</summary>
+    private static LoggedEntry[] BeatenLines(EveryLogEntry logs)
+    {
+        return [.. logs.Entries.Where(predicate: entry => entry.EventId == DalLog.AccountWriteBeatenEventId)];
+    }
+
+    private static async Task ChangeLanguageAsync(ResumeApiFactory factory, Guid accountId)
+    {
+        await using AsyncServiceScope scope = factory.Services.CreateAsyncScope();
+        bool changed = await scope.ServiceProvider.GetRequiredService<IAccountStore>()
+                .SetLanguageAsync(accountId: accountId, language: "de", cancellationToken: Token);
+        changed.ShouldBeTrue();
     }
 
     private static async Task<Guid> AddAccountAsync(ResumeApiFactory factory, string email, bool withPassword)

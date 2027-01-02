@@ -35,7 +35,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Infrastructure;
 /// that proves the header check removes it from its own request. In every environment the HTTP client of the
 /// identity adapter gets the handler of the in-process server, so a call of the adapter to its provider reaches
 /// the host itself and never leaves the process: in Development it finds the stand-in, and elsewhere an unknown
-/// path. One method hands that handler over, and it is the one exemption of the ban on the test server.
+/// path. One method hands that handler over, and it is the one exemption of the ban on the test server. A host
+/// starts only when the factory listens for the outcome (<see cref="HeldHost"/>), so a test of a refused start
+/// gets the error of the host at every speed of the machine.
 /// </summary>
 internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
 {
@@ -87,6 +89,17 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
         {
             builder.ConfigureTestServices(servicesConfiguration: _testServices);
         }
+    }
+
+    /// <inheritdoc />
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        var hold = new StartHold();
+        builder.ConfigureServices(configureDelegate: services => services.AddSingleton<IHostLifetime>(
+                implementationInstance: hold));
+        IHost host = new HeldHost(host: builder.Build(), hold: hold);
+        host.Start();
+        return host;
     }
 
     /// <inheritdoc />
@@ -155,6 +168,7 @@ internal sealed class ResumeApiFactory : WebApplicationFactory<Program>
         "GoogleStart",
         "GoogleCallback",
         "GoogleSignUp",
+        "LibraryChange",
     ];
 
     private readonly string _environment;

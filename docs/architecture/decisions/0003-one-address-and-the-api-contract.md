@@ -122,7 +122,7 @@ Nothing but review keeps it.
   somebody outside holds such an address, as a payment callback or a link in an e-mail does.
 - A developer runs two programs to see one page, and the page fails its first request when the backend is not
   running.
-- The forward exists in the dev server only. How the built web app and the backend share one address in
+- The forward exists in the dev server, and in the server of the browser tests that takes it over. How the built web app and the backend share one address in
   production is decided with the production run.
 - A message of the backend can reach a user only as a code that the web app has a text for. A new code needs a
   new text in every language before a screen can show it.

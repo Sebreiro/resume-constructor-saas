@@ -12,8 +12,11 @@ using Microsoft.Extensions.DependencyInjection;
 using ResumeConstructor.Core.DAL.Abstractions.Account;
 using ResumeConstructor.Core.DAL.Abstractions.Outbox;
 using ResumeConstructor.Core.DAL.Accounts;
+using ResumeConstructor.Core.DAL.ChangeLog;
+using ResumeConstructor.Core.DAL.Library;
 using ResumeConstructor.Core.DAL.Outbox;
 using ResumeConstructor.Core.DAL.Persistence;
+using ResumeConstructor.Core.Domain.Library;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
 using Xunit;
@@ -84,7 +87,7 @@ public sealed class AccountStoreTests
         madeFirst.ShouldBeTrue();
         made.ShouldBeFalse();
         after.ShouldBe(expected: before);
-        before.ShouldBe(expected: [1, 2, 1, 1, 1, 0]);
+        before.ShouldBe(expected: [1, 2, 1, 1, 1, 0, .. _noLibrary]);
     }
 
     /// <summary>
@@ -140,9 +143,9 @@ public sealed class AccountStoreTests
         exception.ToString().ShouldNotContain(expected: Email, caseSensitivity: Case.Insensitive);
         exception.ToString().ShouldNotContain(expected: TestAccounts.Password, caseSensitivity: Case.Insensitive);
         afterFailure.ShouldBe(expected: before);
-        before.ShouldBe(expected: [0, 0, 0, 0, 1, 0]);
+        before.ShouldBe(expected: [0, 0, 0, 0, 1, 0, .. _noLibrary]);
         madeNext.ShouldBeTrue();
-        afterNext.ShouldBe(expected: [1, 2, 1, 1, 1, 0]);
+        afterNext.ShouldBe(expected: [1, 2, 1, 1, 1, 0, .. _noLibrary]);
         (await ReadAsync<StoredAccount>(factory: factory)).ShouldHaveSingleItem().Email.ShouldBe(expected: OtherEmail);
     }
 
@@ -174,7 +177,7 @@ public sealed class AccountStoreTests
 
         exception.Message.ShouldBe(expected: $"Identity did not make the account: {codes}.");
         after.ShouldBe(expected: before);
-        before.ShouldBe(expected: [0, 0, 0, 0, 1, 0]);
+        before.ShouldBe(expected: [0, 0, 0, 0, 1, 0, .. _noLibrary]);
     }
 
     /// <summary>
@@ -199,7 +202,7 @@ public sealed class AccountStoreTests
         int[] rows = await CountRowsAsync(factory: factory);
 
         made.Count(predicate: answer => answer).ShouldBe(expected: 1);
-        rows.ShouldBe(expected: [1, 2, 1, 1, 1, 0]);
+        rows.ShouldBe(expected: [1, 2, 1, 1, 1, 0, .. _noLibrary]);
     }
 
     /// <summary>
@@ -663,7 +666,7 @@ public sealed class AccountStoreTests
     private const string UrlSafePattern = "^[A-Za-z0-9_-]+$";
     private const string TermsVersion = "terms-of-the-test";
     private const string PrivacyVersion = "privacy-of-the-test";
-    private const int CountedTables = 6;
+    private const int CountedEntities = 15;
 
     private static readonly DateTimeOffset _createdAt = new(
             year: 2027,
@@ -674,6 +677,9 @@ public sealed class AccountStoreTests
             second: 7,
             millisecond: 100,
             offset: TimeSpan.Zero);
+
+    /// <summary>The counts of the nine entities of a library, which a sign-up leaves without a row.</summary>
+    private static readonly int[] _noLibrary = [0, 0, 0, 0, 0, 0, 0, 0, 0];
 
     private static readonly TimeSpan _clockLead = TimeSpan.FromMilliseconds(milliseconds: 900);
 
@@ -817,12 +823,16 @@ public sealed class AccountStoreTests
         return await context.Set<TEntity>().AsNoTracking().ToArrayAsync(cancellationToken: Token);
     }
 
+    /// <summary>
+    /// Counts the rows of every entity of the model. The rows of a library are counted with the query filters
+    /// lifted: the context has no owner, so it would count none of them, whatever is stored.
+    /// </summary>
     private static async Task<int[]> CountRowsAsync(ResumeApiFactory factory)
     {
         IDbContextFactory<ResumeDbContext> contexts =
                 factory.Services.GetRequiredService<IDbContextFactory<ResumeDbContext>>();
         await using ResumeDbContext context = await contexts.CreateDbContextAsync(cancellationToken: Token);
-        context.Model.GetEntityTypes().Count().ShouldBe(expected: CountedTables);
+        context.Model.GetEntityTypes().Count().ShouldBe(expected: CountedEntities);
         return
         [
             await context.Set<StoredAccount>().CountAsync(cancellationToken: Token),
@@ -831,7 +841,22 @@ public sealed class AccountStoreTests
             await context.Set<AccountMailStamp>().CountAsync(cancellationToken: Token),
             await context.Set<DataProtectionKey>().CountAsync(cancellationToken: Token),
             await context.Set<IdentityUserLogin<Guid>>().CountAsync(cancellationToken: Token),
+            await CountOfEveryOwnerAsync(rows: context.Set<LibraryCounter>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<Profile>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<LibraryItem>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<Contact>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<Job>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<Role>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<Bullet>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<ChangeSet>()),
+            await CountOfEveryOwnerAsync(rows: context.Set<ChangeEntry>()),
         ];
+    }
+
+    private static async Task<int> CountOfEveryOwnerAsync<TEntity>(IQueryable<TEntity> rows)
+            where TEntity : class
+    {
+        return await rows.IgnoreQueryFilters().CountAsync(cancellationToken: Token);
     }
 
     private static void ShouldBeConsent(

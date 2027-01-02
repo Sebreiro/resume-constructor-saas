@@ -102,4 +102,51 @@ public static class ApiRoutes
     /// password as the way to sign in.
     /// </summary>
     public const string AccountGoogleUnlink = "/api/account/google/unlink";
+
+    /// <summary>
+    /// The route of the endpoint that answers the whole library of the signed-in account: the profile, the contacts
+    /// and the jobs with their roles and bullets.
+    /// </summary>
+    public const string Library = "/api/library";
+
+    /// <summary>The route of the endpoint that saves the profile of the signed-in account.</summary>
+    public const string LibraryProfile = "/api/library/profile";
+
+    /// <summary>The route of the endpoint that adds a contact at the end of the contacts.</summary>
+    public const string LibraryContacts = "/api/library/contacts";
+
+    /// <summary>The route of the endpoints that edit and delete one contact.</summary>
+    public const string LibraryContact = "/api/library/contacts/{contactId:guid}";
+
+    /// <summary>The route of the endpoint that puts the contacts into another order.</summary>
+    public const string LibraryContactsOrder = "/api/library/contacts/order";
+
+    /// <summary>
+    /// The route of the endpoint that adds a job, together with its first role, at the end of the jobs.
+    /// </summary>
+    public const string LibraryJobs = "/api/library/jobs";
+
+    /// <summary>The route of the endpoints that edit and delete one job.</summary>
+    public const string LibraryJob = "/api/library/jobs/{jobId:guid}";
+
+    /// <summary>The route of the endpoint that puts the jobs into another order.</summary>
+    public const string LibraryJobsOrder = "/api/library/jobs/order";
+
+    /// <summary>The route of the endpoint that adds a role at the end of the roles of a job.</summary>
+    public const string LibraryJobRoles = "/api/library/jobs/{jobId:guid}/roles";
+
+    /// <summary>The route of the endpoint that puts the roles of a job into another order.</summary>
+    public const string LibraryJobRolesOrder = "/api/library/jobs/{jobId:guid}/roles/order";
+
+    /// <summary>The route of the endpoints that edit and delete one role.</summary>
+    public const string LibraryRole = "/api/library/roles/{roleId:guid}";
+
+    /// <summary>The route of the endpoint that adds a bullet at the end of the bullets of a role.</summary>
+    public const string LibraryRoleBullets = "/api/library/roles/{roleId:guid}/bullets";
+
+    /// <summary>The route of the endpoint that puts the bullets of a role into another order.</summary>
+    public const string LibraryRoleBulletsOrder = "/api/library/roles/{roleId:guid}/bullets/order";
+
+    /// <summary>The route of the endpoints that edit and delete one bullet.</summary>
+    public const string LibraryBullet = "/api/library/bullets/{bulletId:guid}";
 }

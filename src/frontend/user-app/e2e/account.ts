@@ -32,8 +32,8 @@ export interface OpenMailLinkOptions {
 export const continueWithGoogle = "Continue with Google";
 
 /**
- * The page of the local stand-in for Google sign-in, which the backend of a run serves and the dev server forwards,
- * so it opens on the app's own origin: the start of its path, and its texts, which are in English only.
+ * The page of the local stand-in for Google sign-in, which the backend of a run serves and the server of the app
+ * forwards, so it opens on the app's own origin: the start of its path, and its texts, which are in English only.
  */
 export const standInPage = {
   pathStart: "/dev/google-stand-in/",
@@ -524,7 +524,7 @@ export interface FocusStop {
   /** The landmark the element sits in: the header, the main part or the footer of the page. */
   readonly landmark: "banner" | "main" | "contentinfo";
   /** The role of the element. A password input counts as a `textbox`. */
-  readonly role: "link" | "button" | "textbox" | "checkbox" | "combobox" | "heading";
+  readonly role: "link" | "button" | "textbox" | "checkbox" | "combobox" | "group" | "heading";
   /** The accessible name of the element. */
   readonly name: string;
 }

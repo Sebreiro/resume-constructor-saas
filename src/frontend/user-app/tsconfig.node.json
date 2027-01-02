@@ -22,5 +22,5 @@
     "noUnusedParameters": true
   },
   "include": ["*.config.ts", "e2e/**/*", "tooling/**/*"],
-  "exclude": ["tooling/vitest-browser-setup.ts"]
+  "exclude": ["tooling/open-calls.ts", "tooling/vitest-browser-setup.ts"]
 }

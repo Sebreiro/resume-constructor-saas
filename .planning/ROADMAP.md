@@ -113,7 +113,7 @@ Part 1, the main features:
 - [x] **Phase 1: Local run and interface languages** - First screen on the real backend, in English and Spanish (completed 2026-12-30)
 - [x] **Phase 2: Accounts** - Sign-up, e-mail verification, sign-in, sign-out and password reset (completed 2026-12-31)
 - [x] **Phase 3: Google sign-in** - Sign-up and sign-in with Google; a password, a Google link or both (completed 2027-01-01)
-- [ ] **Phase 4: Library core** - Profile, jobs, roles and bullets, private to the user, every change recorded
+- [x] **Phase 4: Library core** - Profile, jobs, roles and bullets, private to the user, every change recorded (completed 2027-01-02)
 - [ ] **Phase 5: Library sections** - The other library kinds, from summaries to a custom section
 - [ ] **Phase 6: Resume selection** - A resume ticks and orders library items; the browser resolves it
 - [ ] **Phase 7: PDF and live preview** - The preview beside the composer is the PDF, and the browser builds it
@@ -393,7 +393,57 @@ with PostgreSQL in Phase 33.
      or no query filter.
   5. Every change to the library is written to the change log in the same save, and an item keeps its identity
      when it is edited or moved. The screen that shows the history comes with the history and undo phase.
-**Plans**: TBD
+**Plans**: 24/24 plans complete
+
+Plans:
+**Wave 1**
+- [x] 04-01-PLAN.md — The Domain project with the rules for an address, a text, formatted text and a date (wave 1)
+- [x] 04-02-PLAN.md — The general parts of the account forms and of the screen tests move to shared modules (wave 1)
+- [x] 04-03-PLAN.md — Every text of the phase in both languages, the select field, the red button (wave 1)
+- [x] 04-04-PLAN.md — The editor package proved, the core of the formatted text module, two lint rules (wave 1)
+
+**Wave 2** *(blocked on Wave 1 completion)*
+- [x] 04-05-PLAN.md — The library as domain classes, with the port of its store (wave 2)
+- [x] 04-06-PLAN.md — The ways around the isolation are banned; six problem codes and record 0008 (wave 2)
+- [x] 04-07-PLAN.md — The display of formatted text and the bullet field; app record 0004 (wave 2)
+- [x] 04-08-PLAN.md — The privacy policy texts and their new version name (wave 2)
+
+**Wave 3** *(blocked on Wave 2 completion)*
+- [x] 04-09-PLAN.md — The owned tables, the owner filter, the check on save and the check over the whole model (wave 3)
+- [x] 04-10-PLAN.md — The use cases of the library for every kind of item (wave 3)
+- [x] 04-11-PLAN.md — The fields of the five library forms, their checks and their texts (wave 3)
+
+**Wave 4** *(blocked on Wave 3 completion)*
+- [x] 04-12-PLAN.md — The change log inside the save, the store with its tries, record 0009 (wave 4)
+- [x] 04-22-PLAN.md — The limit of library changes for each account (wave 4)
+
+**Wave 5** *(blocked on Wave 4 completion)*
+- [x] 04-13-PLAN.md — The library and the profile over HTTP, with the limit and a second user at these routes (wave 5)
+
+**Wave 6** *(blocked on Wave 5 completion)*
+- [x] 04-15-PLAN.md — The page `/library` with its link, its query and the rule that drops user data (wave 6)
+- [x] 04-23-PLAN.md — The walk over every route: a second user, the change record, the limit (wave 6)
+
+**Wave 7** *(blocked on Wave 6 completion)*
+- [x] 04-14-PLAN.md — The routes of contacts and jobs (wave 7)
+- [x] 04-17-PLAN.md — The profile on the page, with the frame of every form (wave 7)
+
+**Wave 8** *(blocked on Wave 7 completion)*
+- [x] 04-16-PLAN.md — The routes of roles and bullets; no content of a library in a log (wave 8)
+- [x] 04-24-PLAN.md — Refused and failed saves, with the conflict of two tabs (wave 8)
+
+**Wave 9** *(blocked on Wave 8 completion)*
+- [x] 04-18-PLAN.md — Contacts on the page: actions, moves, the delete question; two users on one browser (wave 9)
+
+**Wave 10** *(blocked on Wave 9 completion)*
+- [x] 04-19-PLAN.md — Jobs, roles and bullets on the page (wave 10)
+
+**Wave 11** *(blocked on Wave 10 completion)*
+- [x] 04-20-PLAN.md — Browser proofs: the bullet editor, the keyboard, a narrow window, two tabs (wave 11)
+
+**Wave 12** *(blocked on Wave 11 completion)*
+- [x] 04-21-PLAN.md — Every document read against the code of the phase (wave 12)
+
 **UI hint**: yes
 
 ### Phase 5: Library sections
@@ -998,7 +1048,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | 1. Local run and interface languages | 15/15 | Complete    | 2026-12-30 |
 | 2. Accounts | 35/35 | Complete    | 2026-12-31 |
 | 3. Google sign-in | 25/25 | Complete    | 2027-01-01 |
-| 4. Library core | 0/TBD | Not started | - |
+| 4. Library core | 24/24 | Complete    | 2027-01-02 |
 | 5. Library sections | 0/TBD | Not started | - |
 | 6. Resume selection | 0/TBD | Not started | - |
 | 7. PDF and live preview | 0/TBD | Not started | - |

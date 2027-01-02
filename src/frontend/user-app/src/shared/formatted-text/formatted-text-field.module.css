@@ -1,0 +1,80 @@
+.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.waiting {
+  min-height: 140px;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.toggle[aria-pressed="true"] {
+  background: var(--chip);
+  color: var(--on-chip);
+}
+
+/*
+ * A contrast theme of the system takes the background of the pressed button away, so a thick border says it. A
+ * background would hide the label, because such a theme puts a plate of its own behind every text.
+ */
+@media (forced-colors: active) {
+  .toggle[aria-pressed="true"] {
+    padding: 0 6px;
+    border: 3px solid Highlight;
+  }
+}
+
+.area [role="textbox"] {
+  box-sizing: border-box;
+  min-height: 96px;
+  padding: 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.area [role="textbox"]:hover {
+  border-color: var(--blue);
+}
+
+.area [role="textbox"][aria-invalid="true"] {
+  border-color: var(--red);
+}
+
+.area a {
+  color: var(--blue);
+  text-decoration: underline;
+}
+
+.link {
+  margin: 16px 0 4px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-top: 16px;
+}
+
+.hint {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}

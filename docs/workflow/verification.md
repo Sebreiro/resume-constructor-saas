@@ -36,9 +36,9 @@ From `src/frontend/user-app/`.
 `pnpm run fix` formats the files and applies the lint fixes that are safe. The
 [app docs](../../src/frontend/user-app/docs/README.md#commands) list the single checks.
 
-The e2e tests start the backend and the dev server themselves, on ports 5081 and 5174, with a new SQLite file in
-the temp folder. So `pnpm run test:e2e` and `pnpm check:full` need the .NET SDK and both ports free, and they
-never use a backend, a dev server or a database that a developer has running.
+The e2e tests start the backend themselves, build the web app and serve the build, on ports 5081 and 5174, with a new
+SQLite file in the temp folder. So `pnpm run test:e2e` and `pnpm check:full` need the .NET SDK and both ports free,
+and they never use a backend, a dev server or a database that a developer has running.
 
 The backend of a run also gets a mail folder of its own, the folder `mail` beside that database file. The
 tests read the e-mails the backend catches from that folder and open their links, so a test verifies an address
@@ -103,7 +103,8 @@ In place of `generate:check`, run `pnpm run generate` and see that git shows no 
 
 The browser tests run on the engines the machine can start. Name them with
 `pnpm run test:e2e --project=chromium --project=webkit`; CI runs every test on Chromium, Firefox and WebKit, so
-an engine that is left out locally is still proved there.
+an engine that is left out locally is still proved there. When other work runs on the machine, add `--workers=4`: a
+browser that gets too little processor time runs into the time limit of a test.
 
 The WebKit build that the browser tests use on Windows does not move focus to a link with the Tab key, as Safari
 does not unless its user turns that on. This is a setting of the browser and not a defect of the app. A keyboard

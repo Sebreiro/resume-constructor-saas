@@ -15,6 +15,7 @@ starts the API on `http://localhost:5080` in the Development environment.
 - `ResumeConstructor.Core.Application.Abstractions`
 - `ResumeConstructor.Core.DAL`
 - `ResumeConstructor.Core.DAL.Abstractions`
+- `ResumeConstructor.Core.Domain`
 - `ResumeConstructor.Core.Integration.Abstractions`
 - `ResumeConstructor.Core.Integration.Google`
 - `ResumeConstructor.Core.Integration.GoogleStandIn`
@@ -82,7 +83,7 @@ Development has to be given the value. `HostSettingsTests` in the integration te
 split.
 
 In the table, "base" is `appsettings.json` and "Development" is `appsettings.Development.json`. A time is written
-as `days.hours:minutes:seconds`. Each of the seven entries of `RateLimits` has the members `PermitLimit` and
+as `days.hours:minutes:seconds`. Each of the eight entries of `RateLimits` has the members `PermitLimit` and
 `Window`. The last column says what a host outside the Development environment has to do: "given" means that
 the setting has no default there and the host does not start without it.
 
@@ -103,7 +104,7 @@ the setting has no default there and the host does not start without it.
 | `Account` | `ResetLinkLifetime` | `01:00:00` | base | DAL | How long a reset link can be used | Default |
 | `Account` | `MailInterval` | `00:01:00` | base | Application | The least time between two e-mails of one kind to one account | Default |
 | `Documents` | `TermsVersion` | `2026-12-draft` | base | Application | The version name of the terms a sign-up has to carry | Default |
-| `Documents` | `PrivacyVersion` | `2026-12-draft-2` | base | Application | The version name of the privacy policy a sign-up has to carry | Default |
+| `Documents` | `PrivacyVersion` | `2027-01-draft` | base | Application | The version name of the privacy policy a sign-up has to carry | Default |
 | `Google` | `Provider` | `Google` | base | The Google sign-in | Which identity provider a Google sign-in asks: Google itself | Stays `Google` |
 | `Google` | `Provider` | `StandIn` | Development | The Google sign-in | The same, for the local run: the stand-in that the backend serves itself | Never `StandIn` |
 | `Google` | `Authority` | `https://accounts.google.com` | base | The Google sign-in | The address of the identity provider, under which its discovery document is read | Default |
@@ -119,6 +120,7 @@ the setting has no default there and the host does not start without it.
 | `RateLimits` | `GoogleStart` | `20` in `00:10:00` | base | API | The starts of a Google sign-in by one client address | Default |
 | `RateLimits` | `GoogleCallback` | `20` in `00:10:00` | base | API | The returns of one client address from the identity provider to the callback of a Google sign-in | Default |
 | `RateLimits` | `GoogleSignUp` | `5` in `00:10:00` | base | API | The sign-ups with Google of one client address | Default |
+| `RateLimits` | `LibraryChange` | `600` in `00:10:00` | base | API | The changes of the library by one account, from every client address together | Default |
 | `Mail` | `Adapter` | `LocalCatcher` | Development | The mail catcher | Which mail adapter the host uses | Given |
 | `Mail` | `SenderName` | `Resume Constructor` | Development | Application | The name the e-mails are sent under | Given |
 | `Mail` | `SenderAddress` | `no-reply@resume-constructor.localhost` | Development | Application | The address the e-mails are sent from | Given |

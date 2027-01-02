@@ -1,11 +1,13 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
+using Microsoft.Extensions.Logging;
 using ResumeConstructor.Core.DAL.Abstractions.Account;
 using ResumeConstructor.Core.DAL.Abstractions.Outbox;
 using ResumeConstructor.Core.DAL.Outbox;
@@ -19,18 +21,24 @@ namespace ResumeConstructor.Core.DAL.Accounts;
 /// is read, judged on what was read and written through the user manager, which stores a change only on the
 /// version of the account row that was read. A try that does not end with what it was asked for commits
 /// nothing and leaves nothing in the context of the request. A try that another request beat is made again, so
-/// the answer is always judged on the stored state. The class hashes nothing and writes no log entry, so no
-/// address, no subject and no password can reach a log through it.
+/// the answer is always judged on the stored state. The class hashes nothing. It writes one log line for a try that
+/// was not stored, with the number of the try and the kind of the error, so no address, no subject and no password
+/// can reach a log through it.
 /// </summary>
 internal sealed class AccountRestartStore : IAccountRestartStore
 {
     /// <summary>Initializes a new instance of the <see cref="AccountRestartStore"/> class.</summary>
     /// <param name="context">The EF Core context of the request, shared with the user manager's store.</param>
     /// <param name="userManager">Identity's user manager for an account.</param>
-    public AccountRestartStore(ResumeDbContext context, UserManager<Account> userManager)
+    /// <param name="logger">Takes the line of a try that was not stored.</param>
+    public AccountRestartStore(
+            ResumeDbContext context,
+            UserManager<Account> userManager,
+            ILogger<AccountRestartStore> logger)
     {
         _context = context;
         _userManager = userManager;
+        _logger = logger;
     }
 
     /// <inheritdoc />
@@ -88,6 +96,7 @@ internal sealed class AccountRestartStore : IAccountRestartStore
 
     private readonly ResumeDbContext _context;
     private readonly UserManager<Account> _userManager;
+    private readonly ILogger<AccountRestartStore> _logger;
 
     private static bool IsConcurrencyFailure(IdentityError error)
     {
@@ -105,10 +114,13 @@ internal sealed class AccountRestartStore : IAccountRestartStore
         return error.Code is nameof(IdentityErrorDescriber.LoginAlreadyAssociated);
     }
 
-    private static InvalidOperationException Refused(string action, IdentityResult result)
+    private static InvalidOperationException Refused(
+            string action,
+            IdentityResult result,
+            DbUpdateException? cause = null)
     {
         string codes = string.Join(separator: ", ", values: result.Errors.Select(selector: error => error.Code));
-        return new InvalidOperationException(message: $"Identity did not {action}: {codes}.");
+        return new InvalidOperationException(message: $"Identity did not {action}: {codes}.", innerException: cause);
     }
 
     /// <summary>
@@ -135,7 +147,9 @@ internal sealed class AccountRestartStore : IAccountRestartStore
     /// answers nothing when another request beat it: the user manager found the account row changed, or the
     /// database refused a row because of what another request stored in between. The transaction is committed
     /// only when the try answers the given value; every other try is rolled back when its transaction is
-    /// disposed, and leaves nothing in the context of the request.
+    /// disposed, and leaves nothing in the context of the request. Each try that was beaten writes one log line with
+    /// its cause. The error of a last try that the database refused is thrown on; when another request beat the last
+    /// try, the exception holds the last error of the database, if there was one.
     /// </summary>
     private async Task<TAnswer> StoreAsync<TAnswer>(
             Func<Task<TAnswer?>> attempt,
@@ -145,11 +159,13 @@ internal sealed class AccountRestartStore : IAccountRestartStore
             where TAnswer : struct
     {
         cancellationToken.ThrowIfCancellationRequested();
+        DbUpdateException? refusal = null;
         for (int tries = 1; tries <= StoreAttempts; tries++)
         {
             await using IDbContextTransaction transaction = await _context.Database.BeginTransactionAsync(
                     cancellationToken: cancellationToken);
             TAnswer? answer = null;
+            string cause = nameof(IdentityErrorDescriber.ConcurrencyFailure);
             bool committed = false;
             try
             {
@@ -160,9 +176,11 @@ internal sealed class AccountRestartStore : IAccountRestartStore
                     committed = true;
                 }
             }
-            catch (DbUpdateException) when (tries < StoreAttempts)
+            catch (DbUpdateException error) when (tries < StoreAttempts)
             {
                 answer = null;
+                refusal = error;
+                cause = DatabaseProvider.CauseOf(error: error);
             }
             finally
             {
@@ -176,10 +194,12 @@ internal sealed class AccountRestartStore : IAccountRestartStore
             {
                 return answer.Value;
             }
+
+            DalLog.AccountWriteBeaten(logger: _logger, attempt: tries, cause: cause);
         }
 
         var beaten = IdentityResult.Failed(errors: _userManager.ErrorDescriber.ConcurrencyFailure());
-        throw Refused(action: action, result: beaten);
+        throw Refused(action: action, result: beaten, cause: refusal);
     }
 
     /// <summary>
@@ -220,6 +240,10 @@ internal sealed class AccountRestartStore : IAccountRestartStore
         return true;
     }
 
+    [SuppressMessage(
+            category: "ApiDesign",
+            checkId: "RS0030:Do not use banned APIs",
+            Justification = "It writes only account_consent, which holds no data of a library (record 0008).")]
     private async Task ReplaceConsentsAsync(RestartSignUpDto restart, CancellationToken cancellationToken)
     {
         Guid accountId = restart.AccountId;
@@ -235,6 +259,10 @@ internal sealed class AccountRestartStore : IAccountRestartStore
     /// restart when it is at least the interval old, or is added when the account has none; a younger stamp
     /// holds the e-mail back. An interval of zero or less always queues.
     /// </summary>
+    [SuppressMessage(
+            category: "ApiDesign",
+            checkId: "RS0030:Do not use banned APIs",
+            Justification = "It writes only account_mail_stamp, which holds no data of a library (record 0008).")]
     private async Task<bool> TakeMailStampAsync(RestartSignUpDto restart, CancellationToken cancellationToken)
     {
         Guid accountId = restart.AccountId;

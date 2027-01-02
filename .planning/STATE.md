@@ -1,19 +1,19 @@
 ---
 gsd_state_version: "1.0"
-current_phase: 4
-current_phase_name: Library core
+current_phase: 5
+current_phase_name: Library sections
 status: planning
-stopped_at: Phase 3 complete, ready to plan Phase 4
-last_updated: "2027-01-01T06:49:35.856Z"
-last_activity: 2027-01-01
-last_activity_desc: Phase 3 complete, transitioned to Phase 4
-state_head: e9f9cc7343f5c21af15630e16b86b8a86349df10
+stopped_at: Phase 4 complete, ready to plan Phase 5
+last_updated: "2027-01-02T00:05:59.222Z"
+last_activity: 2027-01-02
+last_activity_desc: Phase 4 complete, transitioned to Phase 5
+state_head: e551894964f064e63a5d855c160c94173ff063e0
 progress:
   total_phases: 34
-  completed_phases: 3
-  total_plans: 75
-  completed_plans: 75
-  percent: 9
+  completed_phases: 4
+  total_plans: 99
+  completed_plans: 99
+  percent: 12
 ---
 
 # Project State
@@ -23,21 +23,21 @@ progress:
 See: .planning/PROJECT.md (updated 2026-12-30)
 
 **Core value:** One library, many resumes: a person keeps their experience once and gets a tailored resume per position or per job in minutes, with no copy-paste and no drift between copies.
-**Current focus:** Phase 4: Library core
+**Current focus:** Phase 5 — Library sections
 
 ## Current Position
 
-Phase: 4 — Library core
+Phase: 5 — Library sections
 Plan: Not started
 Status: Ready to plan
-Last activity: 2027-01-01 — Phase 3 complete, transitioned to Phase 4
+Last activity: 2027-01-02 — Phase 4 complete, transitioned to Phase 5
 
-Progress: [█░░░░░░░░░] 9%
+Progress: [█░░░░░░░░░] 12%
 
 ## Performance Metrics
 
 **Velocity:**
-- Total plans completed: 75
+- Total plans completed: 99
 - Average duration: - min
 - Total execution time: 0.0 hours
 
@@ -48,6 +48,7 @@ Progress: [█░░░░░░░░░] 9%
 | 1 | 15 | - | - |
 | 2 | 35 | - | - |
 | 3 | 25 | - | - |
+| 4 | 24 | - | - |
 
 **Recent Trend:**
 - Last 5 plans: -
@@ -83,7 +84,7 @@ None yet.
 
 - [Phase 1]: The backend's accepted record 0002 and its testing doc say that the integration tests start PostgreSQL in a container, "never a shared server and never an in-memory substitute", and that this needs Docker. With SQLite first the tests run on SQLite. Whoever does Phase 1 writes a new decision record that replaces that part of record 0002 and brings the testing doc in line with it. The record also says how each test run gets a clean SQLite database, and that the tests move to PostgreSQL in Phase 33.
 - [Phases 1-32]: The differences between SQLite and PostgreSQL are found late, in Phase 33, after every feature is built: text comparison and case, date and time types, decimal numbers, concurrency and locking, transactions under load. The rule "nothing that only one database has" lowers this risk and does not remove it. Open: CI runs on Linux and has Docker, so it could run the test suite on PostgreSQL before Phase 33 as an early warning; this is not planned, because the owner placed the move in Phase 33.
-- [Phases 1-32]: SQLite allows one writer at a time, which hides concurrency bugs: two saves of one item, a payment event that arrives twice, two requests at a limit, two workers on one job. Phase 33 adds these tests on PostgreSQL.
+- [Phases 1-32]: SQLite allows one writer at a time, which hides concurrency bugs: two saves of one item, a payment event that arrives twice, two requests at a limit, two workers on one job. Phase 33 adds these tests on PostgreSQL. The retry of a beaten library save (`LibraryStore`) knows the conflicts as SQLite reports them: on PostgreSQL two saves that wait for each other end with another exception, and the read of a library in several statements can mix two moments (review of Phase 4, I-07).
 - [Phases 4-32]: Row-level security is absent until Phase 33. Until then one missed query filter shows another user's data, and only the two-user tests and the check on owner columns and query filters stand against it. A host set up by hand before Phase 33 would run on SQLite with this one layer. The research advised to add row-level security with the first table; adding it to every table at once in Phase 33 is part of the price.
 - [Phase 2]: The terms and the privacy policy need a lawyer before the public launch; the minimum age is not set. Where the sign-in code sits in the layer graph needs a decision record. With no compose run, decide how e-mail is caught on the local run. If e-mails go through a stored job queue, it must work on both databases, with no row locks of PostgreSQL.
 - [Phase 3]: The owner creates the Google OAuth client; the account-linking rule is settled in the discussion.
@@ -96,6 +97,7 @@ None yet.
 - [Phase 12]: The Spanish variant (Spain or Latin America) and the words on screen are not chosen.
 - [Phase 14]: Open: does a stale rewording block a release or only warn. Built files live in the database, as plain bytes through EF Core: in SQLite until Phase 33, in PostgreSQL after it. The server cannot tell that an uploaded file matches its frozen content.
 - [Phase 16]: Undo rules and conflicts are product design; how long history is kept is not set.
+- [Phase 16]: The size of the history of one account has to be bounded there, by size and not only by age. The limit of Phase 4 counts changes (600 in ten minutes) and not what they store: an order writes the whole state of every moved item before and after, so reversing a list of 200 greatest bullets stores about 1.6 MB a call and about 1 GB in ten minutes (calculated in the review of the routes of Phase 4, not measured). Nobody but the developers can reach the product before the production host of Phase 34.
 - [Phase 18]: The ATS check runs on files the server never saw. The JavaScript spelling library is not full Hunspell and is not maintained: test it on Spanish.
 - [Phase 21]: The AI provider and the model tier are not chosen; measure the real cost per action here. Decide how the AI gets its text: sent by the browser, or read from the stored data.
 - [Phase 22]: Limits and blocks that run in the browser (the final download here, paid outputs in Phase 27) are not enforced against a changed client; the owner accepts this. Decide how the server sees unconfirmed content in a release without a resolver.
@@ -116,5 +118,5 @@ Items acknowledged and deferred at milestone close, most recent first:
 ## Session Continuity
 
 Last session: 2026-12-30 01:26
-Stopped at: Phase 3 complete, ready to plan Phase 4
+Stopped at: Phase 4 complete, ready to plan Phase 5
 Resume file: None

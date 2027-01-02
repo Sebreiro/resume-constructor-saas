@@ -1,0 +1,179 @@
+{
+  "page": {
+    "title": "Your library",
+    "sentence": "Enter your experience here once. Each item has its own Save button, and nothing is saved before you press it."
+  },
+  "load": {
+    "loading": "Loading your library…",
+    "savedNotShown": "Your change is saved, but your library could not be loaded again. Try again."
+  },
+  "profile": {
+    "heading": "Profile",
+    "empty": "No name yet. Your name and your location stand at the top of every resume.",
+    "add": "Add your profile",
+    "edit": "Edit profile"
+  },
+  "contacts": {
+    "heading": "Contacts",
+    "empty": "No contacts yet. Add an e-mail address, a phone number or a link.",
+    "add": "Add a contact",
+    "new": "New contact",
+    "edit": "Edit contact"
+  },
+  "contactKind": {
+    "email": "E-mail",
+    "phone": "Phone",
+    "linkedIn": "LinkedIn",
+    "gitHub": "GitHub",
+    "website": "Website",
+    "other": "Other"
+  },
+  "work": {
+    "heading": "Work experience",
+    "empty": "No jobs yet. Add a job with its first role, and then the bullets that say what you did.",
+    "add": "Add a job"
+  },
+  "job": {
+    "new": "New job",
+    "edit": "Edit job",
+    "firstRole": "First role"
+  },
+  "role": {
+    "add": "Add a role",
+    "new": "New role",
+    "edit": "Edit role"
+  },
+  "bullet": {
+    "empty": "No bullets yet. Say what you did in this role and what came of it.",
+    "add": "Add a bullet",
+    "new": "New bullet",
+    "edit": "Edit bullet",
+    "name": "Bullet {{number}}"
+  },
+  "field": {
+    "fullName": "Full name",
+    "location": "Location",
+    "locationOptional": "Location (optional)",
+    "contactKind": "Kind",
+    "contactLabel": "Label",
+    "phone": "Phone number",
+    "link": "Link address",
+    "company": "Company",
+    "description": "One-line description (optional)",
+    "roleTitle": "Role title",
+    "startMonth": "Start month",
+    "startYear": "Start year",
+    "worksHere": "I work here now",
+    "endMonth": "End month",
+    "endYear": "End year",
+    "bulletText": "Text of the bullet"
+  },
+  "month": {
+    "none": "No month",
+    "january": "January",
+    "february": "February",
+    "march": "March",
+    "april": "April",
+    "may": "May",
+    "june": "June",
+    "july": "July",
+    "august": "August",
+    "september": "September",
+    "october": "October",
+    "november": "November",
+    "december": "December"
+  },
+  "date": {
+    "monthYear": "{{month}} {{year}}",
+    "range": "{{start}} – {{end}}",
+    "present": "present"
+  },
+  "format": {
+    "group": "Text format",
+    "bold": "Bold",
+    "link": "Link",
+    "hint": "Select words, then press Bold or Link. A bullet is one paragraph of at most {{max}} characters."
+  },
+  "link": {
+    "hint": "Without https:// at the start, the app adds it.",
+    "set": "Set the link",
+    "remove": "Remove the link",
+    "back": "Back to the text"
+  },
+  "action": {
+    "edit": "Edit",
+    "moveUp": "Move up",
+    "moveDown": "Move down",
+    "delete": "Delete",
+    "save": "Save",
+    "cancel": "Cancel",
+    "keep": "Keep it"
+  },
+  "form": {
+    "saving": "Saving…",
+    "deleting": "Deleting…",
+    "finishFirst": "This text is not saved yet. Save it or press Cancel first.",
+    "changedSince": "What you wrote first is saved. What you changed after that is not saved yet."
+  },
+  "count": {
+    "roles_one": "{{count}} role",
+    "roles_other": "{{count}} roles",
+    "bullets_one": "{{count}} bullet",
+    "bullets_other": "{{count}} bullets"
+  },
+  "delete": {
+    "jobWithBullets": "Delete “{{name}}” with {{roles}} and {{bullets}}? You cannot undo this.",
+    "job": "Delete “{{name}}” with {{roles}}? You cannot undo this.",
+    "roleWithBullets": "Delete “{{name}}” with {{bullets}}? You cannot undo this.",
+    "role": "Delete “{{name}}”? You cannot undo this.",
+    "contact": "Delete this contact? You cannot undo this.",
+    "bullet": "Delete this bullet? You cannot undo this.",
+    "confirmJob": "Delete the job",
+    "confirmRole": "Delete the role",
+    "confirmContact": "Delete the contact",
+    "confirmBullet": "Delete the bullet"
+  },
+  "conflict": {
+    "changed": "This was changed in another tab or on another device after you opened it. Your text is not saved yet. Choose which one to keep.",
+    "savedNow": "Saved now",
+    "useSaved": "Use the saved text",
+    "saveMine": "Save mine over it",
+    "deleteChanged": "This was changed in another tab or on another device. Read it again above before you delete it.",
+    "listChanged": "This list was changed in another tab or on another device. It is now shown as it is saved. Move the item again if you still want to."
+  },
+  "gone": {
+    "item": "This is no longer in your library, so your text cannot be saved. Copy what you still need, then press Cancel.",
+    "parent": "The job or the role this belongs to is no longer in your library, so your text cannot be saved. Copy what you still need, then press Cancel."
+  },
+  "problem": {
+    "lastRole": "This is the only role of the job, so it cannot be deleted. Delete the whole job, or add another role first.",
+    "full": "There is no room for another item. A list can hold {{list}} items and the library {{library}}. Delete something you no longer need first."
+  },
+  "fieldError": {
+    "nameRequired": "Enter your name.",
+    "companyRequired": "Enter the company.",
+    "titleRequired": "Enter the title of the role.",
+    "labelRequired": "Enter a label, such as Portfolio.",
+    "emailRequired": "Enter an e-mail address.",
+    "phoneRequired": "Enter a phone number.",
+    "linkRequired": "Enter a link address.",
+    "contactLinkInvalid": "Enter a web address, such as https://example.com.",
+    "bulletLinkInvalid": "Enter a web address or an e-mail link, such as https://example.com or mailto:name@example.com.",
+    "bulletRequired": "Enter the text of the bullet.",
+    "bulletTooMixed": "This bullet has too many bold parts and links. Use fewer of them.",
+    "tooLong": "This can have {{max}} characters at most.",
+    "character": "This text holds a character that cannot be saved. Delete the text and type it again.",
+    "startRequired": "Enter the year you started.",
+    "endRequired": "Enter the year you finished, or tick “I work here now”.",
+    "yearInvalid": "Enter a year from {{min}} to {{max}}.",
+    "endBeforeStart": "The end is before the start. Check both dates."
+  },
+  "announce": {
+    "added": "Added.",
+    "saved": "Saved.",
+    "deleted": "Deleted.",
+    "moved": "{{name}}: now {{position}} of {{total}}.",
+    "movedBullet": "Bullet: now {{position}} of {{total}}.",
+    "savedTextKept": "The saved text is kept."
+  }
+}

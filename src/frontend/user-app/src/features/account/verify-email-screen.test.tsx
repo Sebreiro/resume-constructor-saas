@@ -5,8 +5,8 @@ import { page, userEvent } from "vitest/browser";
 import { applyAccountMock, sentAccountRequests } from "@/api";
 import type { AccountCallAnswer } from "@/api";
 import { setLanguage } from "@/shared/i18n";
-import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases, requestTests } from "./screen-cases";
-import { expectRetryStaysInPlace, renderScreen } from "./screen-harness";
+import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases, requestTests } from "@/shared/testing";
+import { expectRetryStaysInPlace, renderScreen } from "@/shared/testing";
 import { VerifyEmailScreen } from "./verify-email-screen";
 
 const accountId = "0b9d7e52-4a1f-4f6e-9c38-5d2a7e1b6f04";

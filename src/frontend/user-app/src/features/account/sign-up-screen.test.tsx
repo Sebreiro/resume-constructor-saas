@@ -4,8 +4,7 @@ import { applyAccountMock, sentAccountRequests } from "@/api";
 import type { AccountCallAnswer } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { documentVersions } from "@/shared/legal";
-import { expectRunningRequest, mockedRequestKindCases, requestTests } from "./screen-cases";
-import { renderScreen } from "./screen-harness";
+import { expectRunningRequest, mockedRequestKindCases, renderScreen, requestTests } from "@/shared/testing";
 import { SignUpForm } from "./sign-up-form";
 import { SignUpScreen } from "./sign-up-screen";
 

@@ -27,6 +27,10 @@
   <ItemGroup Condition="'$(IsTestProject)' == 'true'">
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)build/BannedSymbols.Tests.txt" />
   </ItemGroup>
+  <!-- The ways around the isolation of user data are banned in every production project, the host included. -->
+  <ItemGroup Condition="'$(IsTestProject)' != 'true'">
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)build/BannedSymbols.Isolation.txt" />
+  </ItemGroup>
   <!-- Service location is banned in every production project except the host. -->
   <ItemGroup Condition="'$(IsTestProject)' != 'true' And '$(MSBuildProjectName)' != 'ResumeConstructor.Core.CompositionRoot'">
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)build/BannedSymbols.Layers.txt" />

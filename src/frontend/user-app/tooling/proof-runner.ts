@@ -50,15 +50,22 @@ const typeScriptDiagnosticPattern = /^(?:(.+?)\(\d+,\d+\): )?error (TS\d+):/gm;
 
 /**
  * Runs a command to completion without a shell. A command that cannot start throws; a command killed by a signal
- * counts as exit code 1.
+ * counts as exit code 1. The run blocks the thread, so the time limit of a test cannot end it: a command that may hang
+ * gets its own limit, and throws when it is over.
  *
  * @param command - The executable to run.
  * @param args - Its arguments.
  * @param cwd - The folder to run it in.
+ * @param timeLimit - After how many milliseconds the command is ended; it has no limit when absent.
  * @returns The exit code, standard output and standard error.
  */
-export const runCommand = (command: string, args: readonly string[], cwd: string): CommandResult => {
-  const result = spawnSync(command, args, { cwd, encoding: "utf8" });
+export const runCommand = (
+  command: string,
+  args: readonly string[],
+  cwd: string,
+  timeLimit?: number,
+): CommandResult => {
+  const result = spawnSync(command, args, { cwd, encoding: "utf8", timeout: timeLimit });
   if (result.error !== undefined) {
     throw result.error;
   }

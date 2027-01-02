@@ -1,5 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach } from "vitest";
+import { cleanup } from "vitest-browser-react";
 import { page, userEvent } from "vitest/browser";
+import { callsEnded } from "./open-calls";
 import { resetMockScenarios, startMockWorker, stopMockWorker } from "@/api";
 import "@/app/global.css";
 import { initI18n } from "@/shared/i18n";
@@ -22,11 +24,18 @@ beforeEach(async () => {
 });
 
 /**
- * After each test the mocks answer as at the start, the browser's storage is empty and the interface is English
- * again. A signed-in session saves the language of its account, and a language choice is saved too, so a test
- * that left the storage as it was would change the test after it.
+ * After each test its page leaves, and the test ends only when no call of it runs. A request of a call that still runs
+ * would be counted in the next test, and at the end of a file it would reach the test server. The first reset answers
+ * the requests that a mock holds, and the second one forgets what came after it.
+ *
+ * Then the mocks answer as at the start, the browser's storage is empty and the interface is English again. A
+ * signed-in session saves the language of its account, and a language choice is saved too, so a test that left the
+ * storage as it was would change the test after it.
  */
 afterEach(async () => {
+  await cleanup();
+  resetMockScenarios();
+  await callsEnded();
   resetMockScenarios();
   window.localStorage.clear();
   await initI18n("en");

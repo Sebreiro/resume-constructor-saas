@@ -54,3 +54,7 @@ M:Microsoft.EntityFrameworkCore.RelationalQueryableExtensions.FromSqlInterpolate
 M:Microsoft.EntityFrameworkCore.RelationalQueryableExtensions.FromSqlRaw``1(Microsoft.EntityFrameworkCore.DbSet{``0},System.String,System.Object[]);Data access goes through EF Core queries and committed migrations only
 M:Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade.EnsureCreated;Data access goes through EF Core queries and committed migrations only
 M:Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade.EnsureCreatedAsync(System.Threading.CancellationToken);Data access goes through EF Core queries and committed migrations only
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.GetDbConnection(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade);Data access goes through EF Core queries and committed migrations only
+M:Microsoft.EntityFrameworkCore.RelationalDatabaseFacadeExtensions.SetDbConnection(Microsoft.EntityFrameworkCore.Infrastructure.DatabaseFacade,System.Data.Common.DbConnection,System.Boolean);Data access goes through EF Core queries and committed migrations only
+M:Microsoft.EntityFrameworkCore.RelationalQueryableExtensions.CreateDbCommand(System.Linq.IQueryable);Data access goes through EF Core queries and committed migrations only
+M:Microsoft.EntityFrameworkCore.Storage.DbContextTransactionExtensions.GetDbTransaction(Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction);Data access goes through EF Core queries and committed migrations only

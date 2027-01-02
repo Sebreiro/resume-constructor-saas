@@ -18,6 +18,7 @@ sit in `resume-constructor-core/`, reusable packages in `resume-constructor-core
 | [ResumeConstructor.Core.Application.Abstractions](resume-constructor-core/ResumeConstructor.Core.Application.Abstractions/docs/README.md) | The ports of the application layer: the interfaces of the use cases, with their DTOs and enums |
 | [ResumeConstructor.Core.DAL](resume-constructor-core/ResumeConstructor.Core.DAL/docs/README.md) | The data access layer: the EF Core context, the migrations and the implementations of its ports |
 | [ResumeConstructor.Core.DAL.Abstractions](resume-constructor-core/ResumeConstructor.Core.DAL.Abstractions/docs/README.md) | The ports of the data access layer: the interfaces through which stored data is read and written |
+| [ResumeConstructor.Core.Domain](resume-constructor-core/ResumeConstructor.Core.Domain/docs/README.md) | The domain: the rules of the values the product stores, on the base class library only |
 | [ResumeConstructor.Core.Integration.Abstractions](resume-constructor-core/ResumeConstructor.Core.Integration.Abstractions/docs/README.md) | The ports of the integrations: the interfaces through which the application layer reaches a service outside the product; today the mail port and the identity port |
 | [ResumeConstructor.Core.Integration.Google](resume-constructor-core/ResumeConstructor.Core.Integration.Google/docs/README.md) | The client of the identity provider: an OpenID Connect client that asks Google, or its stand-in, who a person is |
 | [ResumeConstructor.Core.Integration.GoogleStandIn](resume-constructor-core/ResumeConstructor.Core.Integration.GoogleStandIn/docs/README.md) | The identity provider of local runs and tests: a small OpenID Connect provider inside the host that stands in for Google and calls nothing over a network |
@@ -27,9 +28,6 @@ sit in `resume-constructor-core/`, reusable packages in `resume-constructor-core
 | [Sebreiro.CodeRules.Analyzers](resume-constructor-core/packages/Sebreiro.CodeRules.Analyzers/docs/README.md) | The reusable Roslyn analyzers with the custom `SCR` code rules |
 | [Sebreiro.CodeRules.Analyzers.Tests](resume-constructor-core/packages/Sebreiro.CodeRules.Analyzers.Tests/docs/README.md) | In-memory tests of every analyzer rule |
 
-The one layer that is not created yet is Domain. It is part of the
-[layer graph](docs/code-architecture.md#layer-graph) and is created by the first feature that needs it.
-
 ## Dependency rules
 
 - CompositionRoot is the only host and the only production project that references implementation projects.
@@ -38,7 +36,7 @@ The one layer that is not created yet is Domain. It is part of the
 - No production code outside CompositionRoot resolves services from `IServiceProvider`; test projects may.
 - Only DAL references an EF Core package and names the database provider.
 - Data access goes through EF Core queries and committed migrations. Raw SQL through EF Core and `EnsureCreated`
-  are a build error.
+  are a build error, and so are lifting a query filter and the bulk writes of EF Core.
 - Packages under `packages/` are product-agnostic: nothing in them names `ResumeConstructor`.
 
 ## Code rules
@@ -47,6 +45,8 @@ The one layer that is not created yet is Domain. It is part of the
   banned APIs and how to record an exemption.
 - [Code architecture](docs/code-architecture.md): the layer graph, the dependency rules, the type rules, the JSON
   contract, the published contract, enums, time and health checks.
+- [User data](docs/user-data.md): the steps for a new kind of library item, and what a table, a use case, a port, a job
+  and a test need so that the data of one account stays with it.
 - [Testing](docs/testing.md): the three test projects, how an integration test is written, the database tests,
   the account tests and the coverage gate.
 - [Build policy files](resume-constructor-core/build/README.md): the banned-API lists and where each applies.
@@ -67,6 +67,10 @@ The one layer that is not created yet is Domain. It is part of the
 - [0007 Google sign-in through an identity port](docs/decisions/0007-google-sign-in-through-an-identity-port.md):
   one port and one OpenID Connect adapter reach the identity provider, a stand-in serves local runs and tests,
   and a stored link decides which account a sign-in opens.
+- [0008 User data belongs to one account](docs/decisions/0008-user-data-belongs-to-one-account.md): every row of
+  user data names its account, the context filters and checks the owner, and the ways around both do not compile.
+- [0009 Library items and the change log](docs/decisions/0009-library-items-and-the-change-log.md): every item is a row
+  of one table with an id that never changes, and each save writes the record of its change in the same transaction.
 
 ## Commands
 

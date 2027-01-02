@@ -10,7 +10,8 @@ namespace ResumeConstructor.Core.API.Json;
 /// Reads and writes an enum only as the exact names pinned with <see cref="JsonStringEnumMemberNameAttribute"/>,
 /// as a value and as the key of a dictionary. Reading accepts a JSON string that equals a pinned name, compared
 /// ordinally: no numbers, no case folding, no trimming and no comma-joined values. The member with value 0,
-/// <c>Unknown</c>, is never read and never written.
+/// <c>Unknown</c>, is never read and never written. The message of a refused text names the enum and not the text,
+/// because a log can hold the message and the text can be anything a client sent.
 /// </summary>
 /// <typeparam name="TEnum">The enum type.</typeparam>
 internal sealed class ExactStringEnumConverter<TEnum> : JsonConverter<TEnum>
@@ -68,7 +69,7 @@ internal sealed class ExactStringEnumConverter<TEnum> : JsonConverter<TEnum>
     {
         if (name is null || !_membersByName.TryGetValue(key: name, value: out TEnum member))
         {
-            throw new JsonException(message: $"'{name}' is not a {typeof(TEnum).Name} value.");
+            throw new JsonException(message: $"The text is not a {typeof(TEnum).Name} value.");
         }
 
         return member;

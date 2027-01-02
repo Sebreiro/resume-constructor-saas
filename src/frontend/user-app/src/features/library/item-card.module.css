@@ -1,0 +1,56 @@
+.add {
+  margin-top: 16px;
+}
+
+.card {
+  margin: 16px 0 0;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--surface);
+  list-style: none;
+}
+
+.item + .item {
+  margin-top: 24px;
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  max-width: 560px;
+  margin: 0;
+}
+
+.label {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 400;
+  overflow-wrap: anywhere;
+}
+
+.value {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+
+@media (width >= 960px) {
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 560px) 320px;
+    gap: 24px;
+    align-items: start;
+    justify-content: space-between;
+  }
+}

@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useGoogleStart } from "@/api";
 import type { GoogleStartRequestDto, LeaveForProvider } from "@/api";
-import { useIsOnPage } from "./use-is-on-page";
+import { useIsOnPage } from "@/shared/forms";
 
 /**
  * How long a page waits at most for the move to the provider, in milliseconds. A move that is given up, by Escape or

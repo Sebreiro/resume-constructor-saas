@@ -3,9 +3,9 @@ import styles from "./button.module.css";
 
 /**
  * The look of a button: `filled` for the one primary action of a view, `tonal` for a secondary action beside it,
- * `outlined` for an in-content action.
+ * `outlined` for an in-content action, `danger` for the one button that confirms a delete.
  */
-export type ButtonVariant = "filled" | "tonal" | "outlined";
+export type ButtonVariant = "filled" | "tonal" | "outlined" | "danger";
 
 /**
  * The height of a button: `default` is 40 px, `compact` is 36 px.

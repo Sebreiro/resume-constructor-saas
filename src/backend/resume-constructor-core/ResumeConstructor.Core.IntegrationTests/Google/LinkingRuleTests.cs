@@ -9,6 +9,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Primitives;
@@ -370,8 +371,9 @@ public sealed class LinkingRuleTests
 
     /// <summary>
     /// An interceptor of the context of the host that runs a step of the test once, between the two reads by
-    /// which an account is found by its link: after the link was read, and before the account is. It changes
-    /// nothing else.
+    /// which an account is found by its link: after the link was read, and before the account is. Both reads are
+    /// those of one context: the mail worker of the host reads accounts too, in a context of its own. The
+    /// interceptor changes nothing else.
     /// </summary>
     private sealed class LookUpSeam : DbCommandInterceptor
     {
@@ -384,9 +386,10 @@ public sealed class LinkingRuleTests
         {
             if (command.CommandText.Contains(value: LinkTable, comparisonType: StringComparison.Ordinal))
             {
-                _linkWasRead = true;
+                _linkReader = eventData.Context;
             }
-            else if (_linkWasRead
+            else if (_linkReader is not null
+                    && ReferenceEquals(objA: _linkReader, objB: eventData.Context)
                     && command.CommandText.Contains(value: AccountTable, comparisonType: StringComparison.Ordinal)
                     && Interlocked.Exchange(location1: ref _step, value: null) is Func<Task> step)
             {
@@ -403,7 +406,7 @@ public sealed class LinkingRuleTests
         /// <summary>Sets the step for the next look-up, which takes it away.</summary>
         internal void Arm(Func<Task> step)
         {
-            _linkWasRead = false;
+            _linkReader = null;
             _step = step;
         }
 
@@ -418,6 +421,6 @@ public sealed class LinkingRuleTests
         private const string AccountTable = "FROM \"account\"";
 
         private Func<Task>? _step;
-        private bool _linkWasRead;
+        private DbContext? _linkReader;
     }
 }

@@ -85,6 +85,20 @@ const signInMethodCodes = ["GoogleSignUpExpired"] as const satisfies readonly Pr
 
 const signInMethodCases = pages.flatMap((page) => signInMethodCodes.map((code) => ({ page, code })));
 
+/**
+ * The problem codes of the library. No account route answers them, so no account page has a text for one.
+ */
+const libraryCodes = [
+  "NotFound",
+  "ItemChanged",
+  "OrderChanged",
+  "LastRole",
+  "ListFull",
+  "LibraryFull",
+] as const satisfies readonly ProblemCode[];
+
+const libraryCases = pages.flatMap((page) => libraryCodes.map((code) => ({ page, code })));
+
 const traceId = "00-form-texts-trace-03";
 
 /**
@@ -217,6 +231,14 @@ test.for(signInMethodCases)(
     expect(toFormProblem(problemOf(code), page)).toStrictEqual(failedWithLine);
   },
 );
+
+test.for(libraryCases)("the page $page gives no text of its own for a code of the library: $code", ({ page, code }) => {
+  const state = problemOf(code);
+
+  expect(state).toMatchObject({ kind: "problem", code });
+  expect(problemTextKey(code, page)).toBeUndefined();
+  expect(toFormProblem(state, page)).toStrictEqual(failedWithLine);
+});
 
 test.for([
   ["RateLimited", "signIn", "problem.rateLimited"],

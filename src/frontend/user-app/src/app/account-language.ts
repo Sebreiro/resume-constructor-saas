@@ -1,8 +1,8 @@
-import { useQuery } from "@tanstack/react-query";
 import { useEffect } from "react";
-import { sessionQueryOptions, useSetLanguage } from "@/api";
+import { useSetLanguage } from "@/api";
 import { adoptLanguage } from "@/shared/i18n";
 import type { Language } from "@/shared/i18n";
+import { useShownSession } from "./shown-session";
 
 /**
  * Joins the interface language to the account. The join lives in the app shell, because the shared translation
@@ -22,7 +22,7 @@ import type { Language } from "@/shared/i18n";
  * @returns The callback to pass to the language select as `onChoose`.
  */
 export const useAccountLanguage = (): ((language: Language) => void) => {
-  const { data: session } = useQuery(sessionQueryOptions());
+  const { session } = useShownSession();
   const { mutate: saveToAccount } = useSetLanguage();
   const isSignedIn = session?.state === "SignedIn";
   const accountLanguage = isSignedIn ? session.language : undefined;

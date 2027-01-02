@@ -272,9 +272,9 @@ public sealed class SignUpRulesTests
     }
 
     /// <summary>
-    /// The privacy policy changed when Google sign-in arrived, so its version name is newer than the one it had
-    /// before. A sign-up that names the earlier version of the privacy policy answers 409 with the code
-    /// <c>DocumentsChanged</c> and stores no account, and the same sign-up with the current name is accepted.
+    /// The privacy policy changed when Google sign-in arrived and again with the library, so its version name is newer
+    /// than the one it had first. A sign-up that names the earlier version of the privacy policy answers 409 with the
+    /// code <c>DocumentsChanged</c> and stores no account, and the same sign-up with the current name is accepted.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]

@@ -1,0 +1,621 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json;
+using System.Threading;
+using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.Extensions.DependencyInjection;
+using ResumeConstructor.Core.DAL.Abstractions.Library;
+using ResumeConstructor.Core.DAL.ChangeLog;
+using ResumeConstructor.Core.DAL.Library;
+using ResumeConstructor.Core.DAL.Persistence;
+using ResumeConstructor.Core.Domain.Library;
+using ResumeConstructor.Core.Domain.Text;
+using ResumeConstructor.Core.IntegrationTests.Infrastructure;
+using Shouldly;
+using Xunit;
+
+namespace ResumeConstructor.Core.IntegrationTests.Library;
+
+/// <summary>
+/// Proofs of what the change log holds after a change of a library through its port: one change with one entry for
+/// each item that was touched, and in each entry the whole item before and after. They read the log with a context of
+/// their own, because no port gives it out.
+/// </summary>
+public sealed class ChangeLogTests : IAsyncDisposable
+{
+    /// <summary>Initializes a new instance of the <see cref="ChangeLogTests"/> class.</summary>
+    public ChangeLogTests()
+    {
+        _host = new ResumeApiFactory(testServices: services => services.AddSingleton<TimeProvider>(
+                implementationInstance: new TestClock(now: _now)));
+    }
+
+    /// <summary>
+    /// A new job is stored with its role and with one change, which names the action, the library, the number 1 and
+    /// the moment. Its two entries have no state before and every field after.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_AddAJob_WritesOneSetWithTwoEntries()
+    {
+        Guid accountId = await AddAccountAsync();
+
+        Guid jobId = await LibraryFiller.AddJobAsync(factory: _host, accountId: accountId, company: "José Ltd");
+
+        ChangeSet change = (await ReadChangesAsync(accountId: accountId)).ShouldHaveSingleItem();
+        change.Action.ShouldBe(expected: ChangeAction.JobAdded);
+        change.Scope.ShouldBe(expected: ChangeScope.Library);
+        change.ScopeId.ShouldBe(expected: accountId);
+        change.Number.ShouldBe(expected: 1);
+        change.CreatedAt.ShouldBe(expected: _now);
+        change.Entries.Count.ShouldBe(expected: 2);
+        change.Entries.ShouldAllBe(elementPredicate: entry => entry.Before == null);
+        EntryOf(change: change, itemId: jobId).After.ShouldBe(
+                expected: """{"format":1,"parent_id":null,"position":1,"version":1,"""
+                        + "\"created_at\":\"2027-01-02T03:04:05+00:00\",\"language\":null,"
+                        + "\"company\":\"José Ltd\",\"job_description\":\"Makes examples\"}");
+        change.Entries.Single(predicate: entry => entry.Kind is ChangedItemKind.Role).After.ShouldBe(
+                expected: $$"""{"format":1,"parent_id":"{{jobId}}","position":1,"version":1,"""
+                        + "\"created_at\":\"2027-01-02T03:04:05+00:00\",\"language\":null,"
+                        + "\"role_title\":\"Engineer\",\"role_start\":\"2020\",\"role_end\":\"2021-03\","
+                        + "\"role_location\":\"Example City\"}");
+        (await ReadRevisionAsync(accountId: accountId)).ShouldBe(expected: 1);
+    }
+
+    /// <summary>An edit has one entry, with the values and the version before and after.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_EditAJob_HoldsBothStates()
+    {
+        Guid accountId = await AddAccountAsync();
+        Guid jobId = await LibraryFiller.AddJobAsync(factory: _host, accountId: accountId, company: "First Ltd");
+
+        await EditJobAsync(accountId: accountId, jobId: jobId, version: 1, company: "Second Ltd");
+
+        ChangeSet change = (await ReadChangesAsync(accountId: accountId))[^1];
+        change.Number.ShouldBe(expected: 2);
+        change.Action.ShouldBe(expected: ChangeAction.JobEdited);
+        ChangeEntry entry = change.Entries.ShouldHaveSingleItem();
+        entry.ItemId.ShouldBe(expected: jobId);
+        Field(state: entry.Before, name: "company").GetString().ShouldBe(expected: "First Ltd");
+        Field(state: entry.Before, name: "version").GetInt32().ShouldBe(expected: 1);
+        Field(state: entry.After, name: "company").GetString().ShouldBe(expected: "Second Ltd");
+        Field(state: entry.After, name: "version").GetInt32().ShouldBe(expected: 2);
+    }
+
+    /// <summary>
+    /// Another order records the two jobs that changed places and not the third, which kept its place. The versions
+    /// stay, because no text changed.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_MoveAJob_RecordsEachItemWhosePositionChanged()
+    {
+        Guid accountId = await AddAccountAsync();
+        Guid first = await LibraryFiller.AddJobAsync(factory: _host, accountId: accountId, company: "First Ltd");
+        Guid second = await LibraryFiller.AddJobAsync(factory: _host, accountId: accountId, company: "Second Ltd");
+        Guid third = await LibraryFiller.AddJobAsync(factory: _host, accountId: accountId, company: "Third Ltd");
+
+        await OrderJobsAsync(accountId: accountId, ids: [second, first, third]);
+
+        ChangeSet change = (await ReadChangesAsync(accountId: accountId))[^1];
+        change.Action.ShouldBe(expected: ChangeAction.JobsReordered);
+        change.Entries.Select(selector: entry => entry.ItemId).ShouldBe(expected: [first, second], ignoreOrder: true);
+        PositionsOf(entry: EntryOf(change: change, itemId: first)).ShouldBe(expected: (1, 2));
+        PositionsOf(entry: EntryOf(change: change, itemId: second)).ShouldBe(expected: (2, 1));
+        change.Entries.ShouldAllBe(elementPredicate: entry =>
+                Field(state: entry.Before, name: "version").GetInt32() == 1
+                        && Field(state: entry.After, name: "version").GetInt32() == 1);
+    }
+
+    /// <summary>
+    /// The deletion of a job has an entry for the job, for each role and for each bullet under it, each with its last
+    /// state and none after. The rows stay, marked with the moment of the change.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_DeleteAJob_RecordsEverythingUnderIt()
+    {
+        Guid accountId = await AddAccountAsync();
+        LibraryFiller.Filled filled = await LibraryFiller.FillAsync(factory: _host, accountId: accountId);
+
+        LibraryChangeResult? result = await Store.ChangeAsync(
+                accountId: accountId,
+                action: ChangeAction.JobDeleted,
+                change: (library, now) => library.Delete<Job>(id: filled.JobIds[0], version: 1, deletedAt: now),
+                cancellationToken: Token);
+
+        result.ShouldNotBeNull().Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
+        Guid[] deleted = [filled.JobIds[0], .. filled.RoleIds.Take(count: 2), .. filled.BulletIds];
+        ChangeSet change = (await ReadChangesAsync(accountId: accountId))[^1];
+        change.Entries.Select(selector: entry => entry.ItemId).ShouldBe(expected: deleted, ignoreOrder: true);
+        change.Entries.ShouldAllBe(elementPredicate: entry => entry.Before != null && entry.After == null);
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        LibraryItem[] marked = await context.Set<LibraryItem>()
+                .IgnoreQueryFilters(filterKeys: [LibraryItemMapping.DeletedFilterName])
+                .Where(predicate: item => item.DeletedAt != null)
+                .ToArrayAsync(cancellationToken: Token);
+        marked.Select(selector: item => item.Id).ShouldBe(expected: deleted, ignoreOrder: true);
+        marked.ShouldAllBe(elementPredicate: item => item.DeletedAt == _now);
+    }
+
+    /// <summary>
+    /// A change that asks for what is stored already is done, writes no record and raises no number: the same values
+    /// of a job, and the same order of the jobs.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_TheSameValues_WritesNothingAndAnswersDone()
+    {
+        Guid accountId = await AddAccountAsync();
+        Guid jobId = await LibraryFiller.AddJobAsync(factory: _host, accountId: accountId, company: "First Ltd");
+
+        LibraryChangeResult edit = await EditJobAsync(
+                accountId: accountId,
+                jobId: jobId,
+                version: 1,
+                company: "First Ltd");
+        LibraryChangeResult order = await OrderJobsAsync(accountId: accountId, ids: [jobId]);
+
+        edit.Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
+        edit.Item.ShouldNotBeNull().Version.ShouldBe(expected: 1);
+        order.Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
+        _ = (await ReadChangesAsync(accountId: accountId)).ShouldHaveSingleItem();
+        (await ReadRevisionAsync(accountId: accountId)).ShouldBe(expected: 1);
+    }
+
+    /// <summary>
+    /// A change that an empty library has nothing for leaves no row at all, not even the counter of the library.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_NothingInAnEmptyLibrary_MakesNoCounter()
+    {
+        Guid accountId = await AddAccountAsync();
+
+        LibraryChangeResult order = await OrderJobsAsync(accountId: accountId, ids: []);
+
+        order.Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
+        (await ReadRevisionAsync(accountId: accountId)).ShouldBeNull();
+    }
+
+    /// <summary>A refused change writes no record and raises no number, whatever the reason is.</summary>
+    /// <param name="outcome">The reason.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData(LibraryChangeOutcome.NotFound)]
+    [InlineData(LibraryChangeOutcome.VersionChanged)]
+    [InlineData(LibraryChangeOutcome.LastRole)]
+    [InlineData(LibraryChangeOutcome.OrderChanged)]
+    [InlineData(LibraryChangeOutcome.ListFull)]
+    [InlineData(LibraryChangeOutcome.LibraryFull)]
+    public async Task Change_RefusedByTheLibrary_WritesNothing(LibraryChangeOutcome outcome)
+    {
+        Guid accountId = await AddAccountAsync();
+        LibraryFiller.Filled filled = await LibraryFiller.FillAsync(factory: _host, accountId: accountId);
+        int changes = await MakeRoomFullAsync(accountId: accountId, outcome: outcome);
+        ItemSeed[] seeds = LibraryFiller.NewSeeds(count: 2);
+
+        LibraryChangeResult result = await LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: ChangeAction.JobEdited,
+                change: library => outcome switch
+                {
+                    LibraryChangeOutcome.NotFound => library.EditJob(
+                            id: seeds[0].Id,
+                            version: 1,
+                            values: LibraryFiller.JobOf(company: "Other Ltd")),
+                    LibraryChangeOutcome.VersionChanged => library.EditJob(
+                            id: filled.JobIds[0],
+                            version: 2,
+                            values: LibraryFiller.JobOf(company: "Other Ltd")),
+                    LibraryChangeOutcome.LastRole => library.Delete<Role>(
+                            id: filled.RoleIds[2],
+                            version: 1,
+                            deletedAt: _now),
+                    LibraryChangeOutcome.OrderChanged => library.Order<Job>(parentId: null, ids: [filled.JobIds[1]]),
+                    _ => LibraryFiller.AddJob(library: library, job: seeds[0], role: seeds[1], company: "One Ltd"),
+                });
+
+        result.Outcome.ShouldBe(expected: outcome);
+        (await ReadChangesAsync(accountId: accountId)).Length.ShouldBe(expected: changes);
+        (await ReadRevisionAsync(accountId: accountId)).ShouldBe(expected: changes);
+    }
+
+    /// <summary>
+    /// A state of every kind holds the value of every column of its table, by the name of the column. Only the four
+    /// columns are left out that the entry holds itself, or that say that there is no state. So a column that is added
+    /// later cannot be forgotten.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task State_EveryKind_HoldsEveryStoredField()
+    {
+        Guid accountId = await AddAccountAsync();
+        await LibraryFiller.FillAsync(factory: _host, accountId: accountId);
+        ChangeSet change = (await ReadChangesAsync(accountId: accountId)).ShouldHaveSingleItem();
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        object[] rows =
+        [
+            .. await context.Set<LibraryItem>().ToArrayAsync(cancellationToken: Token),
+            await context.Set<Profile>().SingleAsync(cancellationToken: Token),
+        ];
+
+        change.Entries.Count.ShouldBe(expected: rows.Length);
+        change.Entries.Select(selector: entry => entry.Kind).Distinct().Order()
+                .ShouldBe(expected: Enum.GetValues<ChangedItemKind>());
+        foreach (object row in rows)
+        {
+            Guid itemId = row is LibraryItem item ? item.Id : accountId;
+            Dictionary<string, string> state = FieldsOf(state: EntryOf(change: change, itemId: itemId).After);
+
+            state.Remove(key: "format", value: out string? format).ShouldBeTrue();
+            format.ShouldBe(expected: "1");
+            state.ShouldBe(expected: ColumnsOf(context: context, row: row), ignoreOrder: true);
+        }
+    }
+
+    /// <summary>
+    /// The state before an edit is the row as it was stored before, in every column, for every kind: a profile, a
+    /// contact, a job, a role and a bullet. Every value that a user can edit gets another one here, so a state that
+    /// holds a new value in the place of the old one is found.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task State_BeforeAnEditOfEveryKind_IsTheRowAsItWasStored()
+    {
+        Guid accountId = await AddAccountAsync();
+        LibraryFiller.Filled filled = await LibraryFiller.FillAsync(factory: _host, accountId: accountId);
+        Dictionary<Guid, Dictionary<string, string>> before = await ReadStoredAsync(accountId: accountId);
+
+        await LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: ChangeAction.JobEdited,
+                change: library => EditOneOfEveryKind(library: library, filled: filled));
+
+        Dictionary<Guid, Dictionary<string, string>> after = await ReadStoredAsync(accountId: accountId);
+        ChangeSet change = (await ReadChangesAsync(accountId: accountId))[^1];
+        change.Entries.Select(selector: entry => entry.Kind).ShouldBe(
+                expected: Enum.GetValues<ChangedItemKind>(),
+                ignoreOrder: true);
+        foreach (ChangeEntry entry in change.Entries)
+        {
+            StoredFieldsOf(state: entry.Before).ShouldBe(expected: before[entry.ItemId], ignoreOrder: true);
+            StoredFieldsOf(state: entry.After).ShouldBe(expected: after[entry.ItemId], ignoreOrder: true);
+            before[entry.ItemId].Intersect(second: after[entry.ItemId]).Select(selector: column => column.Key)
+                    .Except(second: _columnsNoEditChanges, comparer: StringComparer.Ordinal)
+                    .ShouldBeEmpty();
+        }
+    }
+
+    /// <summary>
+    /// The state before a deletion is the row as it was stored before, in every column, for every kind that can be
+    /// deleted and for everything that is deleted with it: a contact, a bullet, a role with a bullet, and a job with
+    /// a role.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task State_BeforeADeletionOfEveryKind_IsTheRowAsItWasStored()
+    {
+        Guid accountId = await AddAccountAsync();
+        LibraryFiller.Filled filled = await LibraryFiller.FillAsync(factory: _host, accountId: accountId);
+
+        await ShouldRecordTheDeletionAsync<Contact>(
+                accountId: accountId,
+                id: filled.ContactIds[1],
+                deleted: [filled.ContactIds[1]]);
+        await ShouldRecordTheDeletionAsync<Bullet>(
+                accountId: accountId,
+                id: filled.BulletIds[0],
+                deleted: [filled.BulletIds[0]]);
+        await ShouldRecordTheDeletionAsync<Role>(
+                accountId: accountId,
+                id: filled.RoleIds[0],
+                deleted: [filled.RoleIds[0], filled.BulletIds[1]]);
+        await ShouldRecordTheDeletionAsync<Job>(
+                accountId: accountId,
+                id: filled.JobIds[0],
+                deleted: [filled.JobIds[0], filled.RoleIds[1]]);
+    }
+
+    /// <summary>An item keeps its id after an edit and a move, and the library is read in its new order.</summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_ItemKeepsItsId_AfterAnEditAndAMove()
+    {
+        Guid accountId = await AddAccountAsync();
+        LibraryFiller.Filled filled = await LibraryFiller.FillAsync(factory: _host, accountId: accountId);
+        Guid moved = filled.JobIds[1];
+
+        await EditJobAsync(accountId: accountId, jobId: moved, version: 1, company: "Edited Ltd");
+        await OrderJobsAsync(accountId: accountId, ids: [moved, filled.JobIds[0]]);
+
+        UserLibrary? read = await Store.ReadAsync(accountId: accountId, cancellationToken: Token);
+        UserLibrary library = read.ShouldNotBeNull();
+        IReadOnlyList<Job> jobs = library.ListOf<Job>(parentId: null);
+        jobs.Select(selector: job => job.Id).ShouldBe(expected: [moved, filled.JobIds[0]]);
+        jobs[0].Company.ShouldBe(expected: "Edited Ltd");
+        library.ListOf<Role>(parentId: moved).ShouldHaveSingleItem().Id.ShouldBe(expected: filled.RoleIds[2]);
+        library.ListOf<Bullet>(parentId: filled.RoleIds[0]).Select(selector: bullet => bullet.Id)
+                .ShouldBe(expected: filled.BulletIds);
+        library.Profile.ShouldNotBeNull().FullName.ShouldBe(expected: "Ada Example");
+    }
+
+    /// <inheritdoc />
+    public ValueTask DisposeAsync()
+    {
+        return _host.DisposeAsync();
+    }
+
+    private static readonly DateTimeOffset _now = new(
+            year: 2027,
+            month: 3,
+            day: 4,
+            hour: 5,
+            minute: 6,
+            second: 7,
+            offset: TimeSpan.Zero);
+
+    /// <summary>
+    /// The columns that a state leaves out: the entry has the owner, the kind and the id, and a row that is marked as
+    /// deleted has no state.
+    /// </summary>
+    private static readonly string[] _columnsOutsideAState = ["account_id", "kind", "id", "deleted_at"];
+
+    /// <summary>The columns of a row that stay as they are when a user edits it.</summary>
+    private static readonly string[] _columnsNoEditChanges = ["parent_id", "position", "created_at", "language"];
+
+    private readonly ResumeApiFactory _host;
+
+    private static CancellationToken Token
+    {
+        get { return TestContext.Current.CancellationToken; }
+    }
+
+    private ILibraryStore Store
+    {
+        get { return _host.Services.GetRequiredService<ILibraryStore>(); }
+    }
+
+    private static ChangeEntry EntryOf(ChangeSet change, Guid itemId)
+    {
+        return change.Entries.Where(predicate: entry => entry.ItemId == itemId).ShouldHaveSingleItem();
+    }
+
+    private static JsonElement Field(string? state, string name)
+    {
+        return JsonElement.Parse(json: state.ShouldNotBeNull()).GetProperty(propertyName: name);
+    }
+
+    private static (int Before, int After) PositionsOf(ChangeEntry entry)
+    {
+        return (
+                Field(state: entry.Before, name: "position").GetInt32(),
+                Field(state: entry.After, name: "position").GetInt32());
+    }
+
+    private static Dictionary<string, string> FieldsOf(string? state)
+    {
+        return JsonElement.Parse(json: state.ShouldNotBeNull()).EnumerateObject().ToDictionary(
+                keySelector: field => field.Name,
+                elementSelector: field => field.Value.ValueKind is JsonValueKind.String
+                        ? field.Value.GetString().ShouldNotBeNull()
+                        : field.Value.GetRawText(),
+                comparer: StringComparer.Ordinal);
+    }
+
+    /// <summary>Reads the fields of a state that are columns of the row, so without the number of its format.</summary>
+    private static Dictionary<string, string> StoredFieldsOf(string? state)
+    {
+        Dictionary<string, string> fields = FieldsOf(state: state);
+        fields.Remove(key: "format").ShouldBeTrue();
+        return fields;
+    }
+
+    /// <summary>Edits one item of every kind and the profile, and gives each of their fields another value.</summary>
+    private static LibraryChangeResult EditOneOfEveryKind(UserLibrary library, LibraryFiller.Filled filled)
+    {
+        LibraryChangeResult[] results =
+        [
+            library.SaveProfile(
+                    version: 1,
+                    values: ProfileValues.Check(fullName: "Ada Byron", location: "Example City")
+                            .Values.ShouldNotBeNull()),
+            library.EditContact(
+                    id: filled.ContactIds[1],
+                    version: 1,
+                    values: ContactValues.Check(type: ContactType.Phone, value: "+00 555 0100", label: null)
+                            .Values.ShouldNotBeNull()),
+            library.EditJob(
+                    id: filled.JobIds[0],
+                    version: 1,
+                    values: JobValues.Check(company: "Other Ltd", description: "Sells examples")
+                            .Values.ShouldNotBeNull()),
+            library.EditRole(
+                    id: filled.RoleIds[0],
+                    version: 1,
+                    values: RoleValues.Check(title: "Architect", start: "2019-02", end: null, location: "Madrid")
+                            .Values.ShouldNotBeNull()),
+            library.EditBullet(
+                    id: filled.BulletIds[0],
+                    version: 1,
+                    text: BulletRules.Check(runs: [new TextRun(text: "Rewrote it", isBold: true, link: null)])
+                            .Values.ShouldNotBeNull()),
+        ];
+        results.ShouldAllBe(elementPredicate: result => result.HasChanged);
+        return results[^1];
+    }
+
+    /// <summary>Reads the columns of a row with their stored values, without the ones a state leaves out.</summary>
+    private static Dictionary<string, string> ColumnsOf(ResumeDbContext context, object row)
+    {
+        return context.Entry(entity: row).Properties
+                .Where(predicate: property => !_columnsOutsideAState.Contains(
+                        value: property.Metadata.GetColumnName(),
+                        comparer: StringComparer.Ordinal))
+                .ToDictionary(
+                        keySelector: property => property.Metadata.GetColumnName(),
+                        elementSelector: property => TextOf(property: property.Metadata, value: property.CurrentValue),
+                        comparer: StringComparer.Ordinal);
+    }
+
+    private static string TextOf(IProperty property, object? value)
+    {
+        return value switch
+        {
+            null => "null",
+            DateTimeOffset moment => moment.ToString(
+                    format: "yyyy-MM-ddTHH:mm:sszzz",
+                    formatProvider: CultureInfo.InvariantCulture),
+            Enum number => number.ToString(format: "D"),
+            _ => Convert.ToString(
+                    value: property.GetTypeMapping().Converter?.ConvertToProvider(arg: value) ?? value,
+                    provider: CultureInfo.InvariantCulture).ShouldNotBeNull(),
+        };
+    }
+
+    private async Task<Guid> AddAccountAsync()
+    {
+        return await TestAccounts.AddStoredAsync(factory: _host, email: "ada.lovelace@example.test");
+    }
+
+    private async Task<ResumeDbContext> OpenAsync(Guid accountId)
+    {
+        return await _host.Services.GetRequiredService<OwnedContexts>().OpenAsync(
+                accountId: accountId,
+                cancellationToken: Token);
+    }
+
+    private async Task<ChangeSet[]> ReadChangesAsync(Guid accountId)
+    {
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        return await context.Set<ChangeSet>()
+                .Include(navigationPropertyPath: change => change.Entries)
+                .OrderBy(keySelector: change => change.Number)
+                .ToArrayAsync(cancellationToken: Token);
+    }
+
+    /// <summary>Reads the columns of every item and of the profile, by the id that an entry gives the row.</summary>
+    private async Task<Dictionary<Guid, Dictionary<string, string>>> ReadStoredAsync(Guid accountId)
+    {
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        LibraryItem[] items = await context.Set<LibraryItem>().ToArrayAsync(cancellationToken: Token);
+        Profile profile = await context.Set<Profile>().SingleAsync(cancellationToken: Token);
+        Dictionary<Guid, Dictionary<string, string>> stored = items.ToDictionary(
+                keySelector: item => item.Id,
+                elementSelector: item => ColumnsOf(context: context, row: item));
+        stored.Add(key: accountId, value: ColumnsOf(context: context, row: profile));
+        return stored;
+    }
+
+    /// <summary>
+    /// Deletes an item and expects one entry for each row that goes with it, with the row as it was stored before and
+    /// with no state after.
+    /// </summary>
+    private async Task ShouldRecordTheDeletionAsync<TItem>(Guid accountId, Guid id, Guid[] deleted)
+            where TItem : LibraryItem
+    {
+        Dictionary<Guid, Dictionary<string, string>> before = await ReadStoredAsync(accountId: accountId);
+
+        LibraryChangeResult result = await LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: ChangeAction.JobDeleted,
+                change: library => library.Delete<TItem>(id: id, version: 1, deletedAt: _now));
+
+        result.Outcome.ShouldBe(expected: LibraryChangeOutcome.Done);
+        ChangeSet change = (await ReadChangesAsync(accountId: accountId))[^1];
+        change.Entries.Select(selector: entry => entry.ItemId).ShouldBe(expected: deleted, ignoreOrder: true);
+        foreach (ChangeEntry entry in change.Entries)
+        {
+            StoredFieldsOf(state: entry.Before).ShouldBe(expected: before[entry.ItemId], ignoreOrder: true);
+            entry.After.ShouldBeNull();
+        }
+    }
+
+    private async Task<int?> ReadRevisionAsync(Guid accountId)
+    {
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        LibraryCounter? counter = await context.Set<LibraryCounter>()
+                .SingleOrDefaultAsync(cancellationToken: Token);
+        return counter?.Revision;
+    }
+
+    private async Task<LibraryChangeResult> EditJobAsync(Guid accountId, Guid jobId, int version, string company)
+    {
+        return await LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: ChangeAction.JobEdited,
+                change: library => library.EditJob(
+                        id: jobId,
+                        version: version,
+                        values: LibraryFiller.JobOf(company: company)));
+    }
+
+    private async Task<LibraryChangeResult> OrderJobsAsync(Guid accountId, Guid[] ids)
+    {
+        return await LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: ChangeAction.JobsReordered,
+                change: library => library.Order<Job>(parentId: null, ids: ids));
+    }
+
+    /// <summary>
+    /// Fills the list of the jobs, or the library with bullets, when the refusal needs it, and tells how many changes
+    /// the library has.
+    /// </summary>
+    private async Task<int> MakeRoomFullAsync(Guid accountId, LibraryChangeOutcome outcome)
+    {
+        if (outcome is not (LibraryChangeOutcome.ListFull or LibraryChangeOutcome.LibraryFull))
+        {
+            return 1;
+        }
+
+        int rolesOfAJob = outcome is LibraryChangeOutcome.ListFull ? 1 : 19;
+        ItemSeed[][] parts = [.. LibraryFiller.NewSeeds(count: 2000).Chunk(size: rolesOfAJob + 1)];
+        await LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: ChangeAction.JobAdded,
+                change: library => FillWithJobs(library: library, parts: parts));
+        return 2;
+    }
+
+    /// <summary>Adds jobs of one size for as long as the library takes them, and gives the last one it took.</summary>
+    private static LibraryChangeResult FillWithJobs(UserLibrary library, ItemSeed[][] parts)
+    {
+        LibraryChangeResult? last = null;
+        foreach (ItemSeed[] part in parts)
+        {
+            LibraryChangeResult result = LibraryFiller.AddJob(
+                    library: library,
+                    job: part[0],
+                    role: part[1],
+                    company: "Full Ltd");
+            if (!result.HasChanged)
+            {
+                break;
+            }
+
+            last = result;
+            foreach (ItemSeed seed in part.Skip(count: 2))
+            {
+                library.AddRole(
+                        jobId: part[0].Id,
+                        seed: seed,
+                        values: RoleValues.Check(title: "Lead", start: "2020", end: null, location: null)
+                                .Values.ShouldNotBeNull());
+            }
+        }
+
+        return last.ShouldNotBeNull();
+    }
+}

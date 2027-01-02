@@ -1,8 +1,15 @@
 import { QueryClient, QueryObserver } from "@tanstack/react-query";
-import { afterEach, expect, expectTypeOf, test, vi } from "vitest";
+import { afterEach, expect, expectTypeOf, onTestFinished, test, vi } from "vitest";
 import { ApiHttpError, ApiNetworkError, ApiValidationError } from "./errors";
-import { isSessionLostError, markSessionStale, sessionQueryOptions } from "./session-query";
+import {
+  askSessionAnew,
+  isSessionLostError,
+  lastSessionOf,
+  markSessionStale,
+  sessionQueryOptions,
+} from "./session-query";
 import type { SessionResponseDto, SessionState } from "./session-query";
+import { dropUserData } from "./user-data";
 
 const sessionPath = "/api/account/session";
 
@@ -79,9 +86,9 @@ test("a signed-out answer with only the state is valid data", async () => {
   await expect(newQueryClient().query(sessionQueryOptions())).resolves.toEqual(signedOut);
 });
 
-test("the options turn the refetch on focus and on reconnect off and never go stale by time", () => {
+test("the options ask again when the tab is shown, not on reconnect, and never go stale by time", () => {
   expect(sessionQueryOptions()).toMatchObject({
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: "always",
     refetchOnReconnect: false,
     staleTime: Infinity,
   });
@@ -131,6 +138,59 @@ test("markSessionStale keeps the last answer while the new request runs", async 
   expect(whileAsking).toEqual(signedIn);
   expect(client.getQueryData(queryKey)).toEqual(signedOut);
   expect(pathsOf(fetchSpy)).toEqual([sessionPath, sessionPath]);
+});
+
+test("askSessionAnew takes the answer away, asks once and keeps the last answer aside for the header", async () => {
+  const fetchSpy = answerInTurn(signedIn, signedOut);
+  const client = newQueryClient();
+  const { queryKey } = sessionQueryOptions();
+  await client.query(sessionQueryOptions());
+  onTestFinished(new QueryObserver(client, sessionQueryOptions()).subscribe(() => undefined));
+  expect(lastSessionOf(client)).toBeUndefined();
+
+  askSessionAnew(client);
+
+  expect(client.getQueryState(queryKey)).toMatchObject({ status: "pending", fetchStatus: "fetching" });
+  expect(client.getQueryData(queryKey)).toBeUndefined();
+  expect(lastSessionOf(client)).toEqual(signedIn);
+  await expect.poll(() => client.getQueryData(queryKey)).toEqual(signedOut);
+  expect(pathsOf(fetchSpy)).toEqual([sessionPath, sessionPath]);
+
+  dropUserData(client);
+
+  expect(lastSessionOf(client)).toBeUndefined();
+});
+
+test("askSessionAnew asks nothing before the first answer, so a first load sends one request", async () => {
+  const fetchSpy = answerInTurn(signedIn);
+  const client = newQueryClient();
+  const first = client.query(sessionQueryOptions());
+
+  askSessionAnew(client);
+
+  await expect(first).resolves.toEqual(signedIn);
+  expect(pathsOf(fetchSpy)).toEqual([sessionPath]);
+});
+
+test("askSessionAnew gives up a request that was sent before the page opened", async () => {
+  const fetchSpy = answerInTurn(signedIn);
+  const client = newQueryClient();
+  const { queryKey } = sessionQueryOptions();
+  await client.query(sessionQueryOptions());
+  onTestFinished(new QueryObserver(client, sessionQueryOptions()).subscribe(() => undefined));
+  const [early, late] = [heldAnswer(), heldAnswer()];
+  fetchSpy.mockImplementationOnce(() => early.answer).mockImplementationOnce(() => late.answer);
+  void markSessionStale(client);
+  await expect.poll(() => pathsOf(fetchSpy)).toHaveLength(2);
+
+  askSessionAnew(client);
+  await expect.poll(() => pathsOf(fetchSpy)).toHaveLength(3);
+  early.give(signedIn);
+  await new Promise<void>((resolve) => void setTimeout(resolve, 50));
+
+  expect(client.getQueryData(queryKey)).toBeUndefined();
+  late.give(signedOut);
+  await expect.poll(() => client.getQueryData(queryKey)).toEqual(signedOut);
 });
 
 test.each([

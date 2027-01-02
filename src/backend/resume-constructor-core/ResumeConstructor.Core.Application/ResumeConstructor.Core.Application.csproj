@@ -6,6 +6,7 @@
   <ItemGroup>
     <ProjectReference Include="..\ResumeConstructor.Core.Application.Abstractions\ResumeConstructor.Core.Application.Abstractions.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.DAL.Abstractions\ResumeConstructor.Core.DAL.Abstractions.csproj" />
+    <ProjectReference Include="..\ResumeConstructor.Core.Domain\ResumeConstructor.Core.Domain.csproj" />
     <ProjectReference Include="..\ResumeConstructor.Core.Integration.Abstractions\ResumeConstructor.Core.Integration.Abstractions.csproj" />
   </ItemGroup>
 

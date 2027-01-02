@@ -1,8 +1,8 @@
-import { expect, onTestFinished, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import { page } from "vitest/browser";
 import { applyAccountMock } from "@/api";
 import type { AccountMock } from "@/api";
-import { openAppAt } from "./app-harness";
+import { holdAnswersOf, openAppAt } from "./app-harness";
 
 const termsTitle = "Terms of Service";
 
@@ -77,38 +77,6 @@ const cases: readonly PressCase[] = [
     press: () => tryAgain.click(),
   },
 ];
-
-/**
- * Holds every answer of one path from now on, until the test lets it through.
- *
- * @param route - The path.
- * @returns The count of the answers that are held, and the function that lets them through.
- */
-const holdAnswersOf = (route: string) => {
-  const send = window.fetch.bind(window);
-  const held: (() => void)[] = [];
-  const spy = vi.spyOn(window, "fetch").mockImplementation(async (input, init) => {
-    const answer = await send(input, init);
-    if (input instanceof Request && new URL(input.url).pathname === route) {
-      await new Promise<void>((letThrough) => {
-        held.push(letThrough);
-      });
-    }
-    return answer;
-  });
-  onTestFinished(() => {
-    spy.mockRestore();
-  });
-
-  return {
-    heldCount: () => held.length,
-    letThrough: () => {
-      held.forEach((letOne) => {
-        letOne();
-      });
-    },
-  };
-};
 
 test.for(cases)("the late answer to $name moves no focus on the page the user went to", async (row) => {
   await applyAccountMock(row.before);

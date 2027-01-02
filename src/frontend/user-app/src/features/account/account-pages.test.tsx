@@ -2,8 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { expect, test } from "vitest";
 import { userEvent } from "vitest/browser";
 import { setLanguage } from "@/shared/i18n";
+import { renderScreen } from "@/shared/testing";
 import * as accountFeature from "./index";
-import { renderScreen } from "./screen-harness";
 
 /**
  * The fragment of a link of an e-mail: the account id and the token, as the reset page and the verification page

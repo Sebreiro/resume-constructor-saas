@@ -370,7 +370,11 @@ test("an unlisted suppression fails the check with its path, line and subject", 
   expect(result.exempted).toHaveLength(1);
 });
 
-test("the real app has an exempted suppression and no unlisted one", () => {
+/**
+ * It reads and parses every file of the app, so its time grows with the app and is no sign of a fault. The limit only
+ * ends a run that hangs.
+ */
+test("the real app has an exempted suppression and no unlisted one", { timeout: 60_000 }, () => {
   const input = collectSuppressionInput();
   const result = checkSuppressions(input.files, input.exemptions);
   expect(result.violations).toEqual([]);

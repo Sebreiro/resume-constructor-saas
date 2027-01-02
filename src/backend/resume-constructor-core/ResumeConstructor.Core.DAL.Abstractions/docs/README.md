@@ -10,6 +10,7 @@ data, with the DTOs and the enums they speak. A port sits in the folder of its f
 | `Persistence/` | The port `IDatabaseStatusReader`, which tells whether the database opens and every migration is applied in it |
 | `Account/` | The five account ports: `IAccountStore` with the values it takes and the enum `DocumentKind` of the documents an account accepts; the sign-in port `IAccountSignInStore` with its answer `PasswordCheckResultDto` and the enum `PasswordCheckOutcome`; the link port `IAccountLinkStore` with the enum `LinkOutcome`; the login port `IAccountLoginStore` with its answers `SignInMethodsDto` and `LoginChangeResultDto`, the enum `LoginChangeOutcome` and the provider names `AccountLoginProviders`; and the restart port `IAccountRestartStore` with the values it takes, `RestartSignUpDto` and `NewLinkedAccountDto`, and the enum `LinkedAccountOutcome` |
 | `Outbox/` | The queue port `IOutboxStore` of the e-mail queue with its row `OutboxMessageDto`, and the enum `MailKind` of the e-mails that are queued |
+| `Library/` | The library port `ILibraryStore`, which reads and changes the library of one account |
 
 The queue port `IOutboxStore` is what the sender of the e-mails works through. It lists the pending rows that are
 due, takes one row, gives back the rows whose taker did not finish, and ends a row as sent (deleted), failed
@@ -88,10 +89,23 @@ address sets the password through the reset link.
 The lifetimes of the two tokens and the time of a lock are counted on the system clock, as the
 [time rule](../../../docs/code-architecture.md#time) of the code architecture states.
 
+The library port `ILibraryStore` takes and returns types of the domain, and no DTO: a `UserLibrary`, and for a change
+the `LibraryChangeResult` that the domain gave. It has two members, `ReadAsync` and `ChangeAsync`, and it promises:
+
+- The caller names the owner in each call, and nothing of another account is read or written. Both members answer
+  nothing when the account is gone. An account that never saved anything has an empty library.
+- `ChangeAsync` reads the library, hands it with the moment of the save to the change function of the caller, and
+  stores what changed together with the record of the change, or nothing at all.
+- The function can run several times, each time on a library that was read again, because another save can come in
+  between. So it has no effect outside the library it is given, and the caller makes the ids of new items before the
+  call.
+- A refused change stores nothing. A change that changed nothing stores nothing either and still answers `Done`.
+
 ## Allowed dependencies
 
-None. The project references no other project and no package. The layer graph allows the domain project; it joins
-this section as a list item in the change that creates the project.
+- `ResumeConstructor.Core.Domain`
+
+The project references no package.
 
 ## Rules
 

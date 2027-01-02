@@ -68,4 +68,28 @@ public enum ProblemCode
     /// <summary>The Google sign-up cannot be finished, because the pending sign-up is missing or too old.</summary>
     [JsonStringEnumMemberName("GoogleSignUpExpired")]
     GoogleSignUpExpired = 12,
+
+    /// <summary>The item does not exist, is deleted or is not the caller's; the answer does not say which.</summary>
+    [JsonStringEnumMemberName("NotFound")]
+    NotFound = 13,
+
+    /// <summary>The item was changed after the caller read it, so nothing was saved.</summary>
+    [JsonStringEnumMemberName("ItemChanged")]
+    ItemChanged = 14,
+
+    /// <summary>The new order of a list leaves out an item the list has, so nothing was saved.</summary>
+    [JsonStringEnumMemberName("OrderChanged")]
+    OrderChanged = 15,
+
+    /// <summary>A role cannot be deleted, because it is the last role of its job.</summary>
+    [JsonStringEnumMemberName("LastRole")]
+    LastRole = 16,
+
+    /// <summary>An item cannot be added, because its list holds as many items as a list may have.</summary>
+    [JsonStringEnumMemberName("ListFull")]
+    ListFull = 17,
+
+    /// <summary>An item cannot be added, because the library holds as many items as a library may have.</summary>
+    [JsonStringEnumMemberName("LibraryFull")]
+    LibraryFull = 18,
 }

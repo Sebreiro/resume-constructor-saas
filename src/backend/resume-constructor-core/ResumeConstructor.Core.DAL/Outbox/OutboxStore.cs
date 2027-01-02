@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -42,6 +43,10 @@ internal sealed class OutboxStore : IOutboxStore
     }
 
     /// <inheritdoc />
+    [SuppressMessage(
+            category: "ApiDesign",
+            checkId: "RS0030:Do not use banned APIs",
+            Justification = "It writes only outbox_message, which holds no data of a library (record 0008).")]
     public async Task<bool> TryTakeAsync(Guid id, DateTimeOffset now, CancellationToken cancellationToken)
     {
         await using ResumeDbContext context = await _contexts.CreateDbContextAsync(
@@ -62,6 +67,10 @@ internal sealed class OutboxStore : IOutboxStore
     }
 
     /// <inheritdoc />
+    [SuppressMessage(
+            category: "ApiDesign",
+            checkId: "RS0030:Do not use banned APIs",
+            Justification = "It writes only outbox_message, which holds no data of a library (record 0008).")]
     public async Task<int> ReleaseExpiredAsync(DateTimeOffset takenAtOrBefore, CancellationToken cancellationToken)
     {
         await using ResumeDbContext context = await _contexts.CreateDbContextAsync(
@@ -84,6 +93,10 @@ internal sealed class OutboxStore : IOutboxStore
     }
 
     /// <inheritdoc />
+    [SuppressMessage(
+            category: "ApiDesign",
+            checkId: "RS0030:Do not use banned APIs",
+            Justification = "It writes only outbox_message, which holds no data of a library (record 0008).")]
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken)
     {
         await using ResumeDbContext context = await _contexts.CreateDbContextAsync(
@@ -94,6 +107,10 @@ internal sealed class OutboxStore : IOutboxStore
     }
 
     /// <inheritdoc />
+    [SuppressMessage(
+            category: "ApiDesign",
+            checkId: "RS0030:Do not use banned APIs",
+            Justification = "It writes only outbox_message, which holds no data of a library (record 0008).")]
     public async Task RescheduleAsync(Guid id, DateTimeOffset dueAt, CancellationToken cancellationToken)
     {
         await using ResumeDbContext context = await _contexts.CreateDbContextAsync(
@@ -113,6 +130,10 @@ internal sealed class OutboxStore : IOutboxStore
     }
 
     /// <inheritdoc />
+    [SuppressMessage(
+            category: "ApiDesign",
+            checkId: "RS0030:Do not use banned APIs",
+            Justification = "It writes only outbox_message, which holds no data of a library (record 0008).")]
     public async Task ParkAsync(Guid id, CancellationToken cancellationToken)
     {
         await using ResumeDbContext context = await _contexts.CreateDbContextAsync(

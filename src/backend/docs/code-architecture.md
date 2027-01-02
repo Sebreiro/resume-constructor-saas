@@ -6,12 +6,12 @@ what enforces it; the rules that no tool checks are listed once more under [Revi
 ## Layer graph
 
 A project is created by the first feature that needs it, with its `docs/README.md`. Today the solution holds the
-host, the HTTP layer, the application layer, the data access layer and the integrations, each layer with its
-abstractions project. The integration projects are the local mail catcher, `Integration.MailCatcher`, the
-client of the identity provider, `Integration.Google`, and the identity provider of local runs and tests,
-`Integration.GoogleStandIn`; the adapter of a later vendor is a project of its own with the same rule. Like
-every implementation project, an integration project is referenced only by CompositionRoot and the test
-projects. The domain project does not exist yet.
+host, the HTTP layer, the application layer, the domain, the data access layer and the integrations. Each layer
+has its abstractions project, except the domain, which the other layers reference directly. The integration
+projects are the local mail catcher, `Integration.MailCatcher`, the client of the identity provider,
+`Integration.Google`, and the identity provider of local runs and tests, `Integration.GoogleStandIn`; the adapter
+of a later vendor is a project of its own with the same rule. Like every implementation project, an integration
+project is referenced only by CompositionRoot and the test projects.
 
 | Project | May reference |
 |---------|---------------|
@@ -57,15 +57,28 @@ into the compiler and adds no assembly reference, so no project lists it.
   of the database engine; the test host factory is the one other file that names it. Every other layer reaches
   stored data through the ports of `DAL.Abstractions`. Enforced by `PackageReferenceTests`.
 - Data access goes through EF Core queries and the migration chain. Raw SQL through EF Core and schema creation
-  without migrations are banned (`RS0030`), by the seventeen EF Core entries of
+  without migrations are banned (`RS0030`), by the twenty-one EF Core entries of
   [`BannedSymbols.txt`](../resume-constructor-core/build/BannedSymbols.txt): the raw SQL method of the migration
-  builder, the `ExecuteSql…`, `SqlQuery…` and `FromSql…` methods, and `EnsureCreated`. `RawSqlBanTests` proves
+  builder, the `ExecuteSql…`, `SqlQuery…` and `FromSql…` methods, `EnsureCreated`, and the four methods that hand
+  out or set the raw connection (`GetDbConnection`, `SetDbConnection`, `CreateDbCommand` and `GetDbTransaction`),
+  because a command on it passes the filter, the check on save and the change log. `RawSqlBanTests` proves
   that every entry names a member that exists and that no overload on those types is left out. SQL text given
-  another way is not in the list: through the model builder, as with `HasDefaultValueSql` and
-  `HasComputedColumnSql`, or through the connection of the context. That is a review item.
+  through the model builder, as with `HasDefaultValueSql` and `HasComputedColumnSql`, is not in the list, and
+  neither is the connection service of EF Core resolved from the context. That is a review item.
+- No production code lifts a query filter or writes in bulk, CompositionRoot included. Both forms of
+  `IgnoreQueryFilters`, and `ExecuteUpdate`, `ExecuteDelete` and their async forms, are banned (`RS0030`) by the
+  six entries of [`BannedSymbols.Isolation.txt`](../resume-constructor-core/build/BannedSymbols.Isolation.txt),
+  because they go around the filter and the check on save that keep the data of one account from another
+  ([record 0008](decisions/0008-user-data-belongs-to-one-account.md)). `IsolationBanTests` proves that every entry
+  names a method that exists and that no overload is left out. Test projects may use both. An exemption is never
+  given for a table with user data, and `BulkWriteExemptionTests` fails on one that is not among the eight it names.
+- Every table of user data names its account, and a context reads and saves only the rows of the account it was
+  opened for. [User data](user-data.md) says what a new table needs. Enforced by the filter and the check on save of
+  `ResumeDbContext`, which `OwnedContextTests` and `OwnedSaveTests` prove, and by `OwnedModelTests`, which fail on a
+  table that has no owner and is not on their list. That a use case and a port take the account id as an argument
+  is a review item.
 - The layers stay pure: Domain uses only the base class library, and Application uses no infrastructure type,
-  such as a database, HTTP or file-system type. Application exists and Domain does not yet; this is a review
-  item.
+  such as a database, HTTP or file-system type. This is a review item.
 - Packages under `packages/` name nothing of the product.
 
 ## Type rules
@@ -142,6 +155,8 @@ rules below, unless a rule says that it is a review item.
   value of the contract enum `ProblemCode`. `errors` is a list of `FieldErrorResponseDto`, each with `field`,
   `code`, a value of the contract enum `FieldErrorCode`, and `limit`. Every answer with a status from `400` on is
   described so. Enforced by `ProblemDocumentTests`.
+- A field error names a nested member by its path with dots: the JSON names from the body down, such as `role.start`. A
+  path through a list names the list and no position in it, such as `runs.link`. A review item.
 - Every operation declares its success answer, an answer whose status starts with `2`, so a generated call has
   the type of its answer. Enforced by `ProblemDocumentTests`.
 - A nullable member of a response DTO is not required in the document, because the JSON contract leaves a null
@@ -190,9 +205,9 @@ rules below, unless a rule says that it is a review item.
 - A client decides by the member `code` of an error answer, a value of the contract enum `ProblemCode`, and
   never by its `title` or its `detail`. The server sends no sentence for a user: an answer that an endpoint
   writes has no `detail`, and the client shows its own text for a code.
-- What is wrong with a field of a request travels in the member `errors`: one item for a field, with `field`,
-  the JSON name of the member of the request, `code`, a value of the contract enum `FieldErrorCode`, and an
-  optional `limit`, the least or the greatest length.
+- What is wrong with a field of a request travels in the member `errors`: one item for a field, with `field`, the JSON
+  name of the member of the request or [its path with dots](#published-contract), `code`, a value of the contract enum
+  `FieldErrorCode`, and an optional `limit`, the least or the greatest length.
 - An endpoint writes an error answer only through `ProblemResults`: `Problem` for a status with a code,
   `Validation` for `400` with the code `ValidationFailed` and the field errors, and `Unavailable` for `503`
   without a code, which only the start of a Google sign-in answers, when the identity provider cannot be
@@ -211,10 +226,10 @@ rules below, unless a rule says that it is a review item.
 
 The browser sends the session cookie by itself, so a page of another site can make a signed-in browser call the
 service. The request header and the JSON-only rule stand against that, the limits per client address stand
-against guessing a password and flooding an inbox, and the greatest size of a request body stands against a
-request that makes the service read and keep more than it needs. `RequestHeaderTests`, `RateLimitTests` and
-`RequestBodyLimitTests` in `IntegrationTests/Protection/` enforce the rules below, unless a rule says that it
-is a review item.
+against guessing a password and flooding an inbox, the limit per account slows how fast one account makes the
+database grow, and the greatest size of a request body stands against a request that makes the service read and keep
+more than it needs. `RequestHeaderTests`, `RateLimitTests`, `LibraryChangeLimitTests` and `RequestBodyLimitTests` in
+`IntegrationTests/Protection/` enforce the rules below, unless a rule says that it is a review item.
 [0004 Error codes and request protection](../../../docs/architecture/decisions/0004-error-codes-and-request-protection.md)
 records the decision.
 
@@ -252,8 +267,9 @@ records the decision.
   routes that use a link, verify-email and reset-password, and the three routes of Google sign-in that cost
   something, the start, the callback and the sign-up. Each is a policy class with a `Name` constant
   (`SignInLimitPolicy.Name`), with a permit limit and a window from the section `RateLimits` of the settings.
-  The section has seven entries: the limit of a route that uses a link takes the numbers of the route that
-  sends that link, `ResendVerification` for verify-email and `ForgotPassword` for reset-password, and counts on
+  The section has eight entries, and seven of them belong to these nine limits; the eighth, `LibraryChange`, is
+  the limit per account below. The limit of a route that uses a link takes the numbers of the route that sends
+  that link, `ResendVerification` for verify-email and `ForgotPassword` for reset-password, and counts on
   its own, so the two routes do not share their permits. A route takes a limit with `RequireRateLimiting` and
   the name of the policy. A limit counts every request that passed the header check, whether it succeeds or
   not, and has no queue. `VerifyEmailTests` and `ResetPasswordTests` in `IntegrationTests/Account/` enforce the
@@ -263,6 +279,24 @@ records the decision.
 - The route that adds a password takes the limit of reset-password, `ResetPasswordLimitPolicy`, and shares its
   count, because both cost one password hash. `PasswordWayInTests` enforce that it is limited. The two routes that
   remove a way in take no limit: each needs a session, sends nothing and checks no secret.
+- One limit counts the changes of one account: the changes of the library, 600 in ten minutes by
+  `RateLimits:LibraryChange`. A person who types cannot reach the number. The limit is the endpoint filter
+  `LibraryChangeLimit` on the group of the routes that change something in the library, once for the whole group. All
+  routes under it share one count, whichever client of the account sends the change, and no change is counted for
+  another account.
+- The limit per account bounds how many changes an account makes in a time, and so it slows the growth of the
+  database. It does not bound how much is stored. Each change stores a record that is kept, and the records differ in
+  size: an order records every item that moved, each with its whole state before and after. The history of an account
+  gets its bound with the history screen in Phase 16, which decides how long history is kept.
+- The limit per account stands at the endpoint and not at the rate limiter. The rate limiter runs before
+  authentication, where no request has an account yet, so a policy there would count all accounts together and
+  one account could lock out every other. An endpoint filter runs after authorization, when the account of the
+  session is known.
+- A request that is refused for its header, its missing session or a body that cannot be read as the JSON of the
+  route takes no permit of an account. A body of another media type than JSON is one of those. A request that
+  reaches the filter takes one, also when it is refused after that: a change that a rule refuses, an empty body,
+  the JSON value `null`, and an id in the path that is no id.
+- `GET /api/library` takes no limit: a read stores nothing. `LibraryChangeLimitTests` enforce it.
 - The client address is the remote address of the connection. An IPv4 address counts whole, also when it
   arrives in its IPv6-mapped form. An IPv6 address counts by its network, the first 64 bits: one subscriber
   holds a whole such network, so a client that changes the rest of its address stays one client. A host behind
@@ -294,6 +328,8 @@ records the decision.
   so no limit is switched off by a setting. A test raises or lowers a limit with a setting of its own host.
 - A new route that sends an e-mail or checks a secret, such as a password or the token of a link, takes a limit
   policy: one of the existing ones, or a new class that derives from `ClientAddressLimitPolicy`. A review item.
+- A new route that changes something in the library stands in the group with `LibraryChangeLimit`. `ChangeLogRouteTests`
+  fail for such a route without a row in `RouteSamples`, and `LibraryChangeLimitTests` for a row without the limit.
 - A request body has at most 16384 bytes (`RequestBodyLimitMiddleware.MaxBodyBytes`). A larger one answers
   `413` as a problem body without a code and reaches no route, whether the request says its length or not. The
   check stands after the header check and the rate limiter, so no body of a request they refuse is read. A new
@@ -400,7 +436,9 @@ why the session is built this way.
   the error names the setting. So no such host issues a session cookie that a browser would send over plain
   HTTP. Only the Development settings file lets the cookie follow the request, because the local run is on
   plain HTTP. `SessionStartupTests` prove it.
-- A new route that reads or changes something of one account requires authorization. A review item.
+- A new route that reads or changes something of one account requires authorization. `WrongUserTests` fail for a route
+  under `/api/` that asks for no session and is not on their list of public routes. That the reason on the list is a
+  good one is a review item.
 
 ## The linking rule
 
@@ -520,6 +558,8 @@ No tool checks these rules yet, so a reviewer does:
 - the layer graph table matches the Allowed dependencies sections of the projects;
 - Domain uses only the base class library, and Application uses no infrastructure type;
 - no code gives SQL text to the model builder or to the connection of the context;
+- no exemption allows a bulk write or a lifted filter on a table with user data;
+- a use case, a port and a job that touch user data take the account id as an argument;
 - an `.Abstractions` project other than the HTTP contract holds no behaviour;
 - an implementation project has exactly one public type, its registration class, besides the scaffolded
   migration classes of DAL;
@@ -534,7 +574,7 @@ No tool checks these rules yet, so a reviewer does:
   exception;
 - a new route that sends an e-mail or checks a secret takes a limit policy;
 - no type of ASP.NET Core Identity is named above DAL;
-- a new route that reads or changes something of one account requires authorization;
+- a route on the list of public routes in `WrongUserTests` has a good reason to ask for no session;
 - no code uses the `DateTime` type or the static `TimeProvider.System`;
 - mapping is written by hand;
 - a domain enum does not appear in the HTTP contract;

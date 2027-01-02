@@ -16,9 +16,9 @@ const databasePath = join(runDatabaseFolder(), "resume-constructor.db");
  * The account settings of the backend of a run. The e-mails go into the mail folder of the run and their links point
  * at the app under test. The worker looks for an e-mail to send every 200 ms, so a test that waits for a caught
  * e-mail gets it at once. The password hash has few iterations, the same kind of e-mail may go to one account again
- * without a wait, and no limit by client address is reached: every test of every engine calls from one address. These
- * weak values are fit only for a test, so they exist only here, as environment variables of the backend this run
- * starts, and in no settings file of the backend.
+ * without a wait, and no limit by client address is reached: every test of every engine calls from one address. No
+ * test reaches the limit of library changes of one account either. These weak values are fit only for a test, so they
+ * exist only here, as environment variables of the backend this run starts, and in no settings file of the backend.
  */
 const accountSettings = {
   App__PublicAddress: appUrl,
@@ -30,6 +30,7 @@ const accountSettings = {
   RateLimits__SignIn__PermitLimit: "100000",
   RateLimits__ResendVerification__PermitLimit: "100000",
   RateLimits__ForgotPassword__PermitLimit: "100000",
+  RateLimits__LibraryChange__PermitLimit: "100000",
 };
 
 /**
@@ -106,7 +107,7 @@ export default defineConfig({
     },
     {
       name: "app",
-      command: "vite --port 5174 --strictPort",
+      command: "vite build && vite preview --port 5174 --strictPort",
       url: appUrl,
       env: {
         BACKEND_URL: backendUrl,

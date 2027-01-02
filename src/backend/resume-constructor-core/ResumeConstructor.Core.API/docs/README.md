@@ -4,7 +4,7 @@
 
 The HTTP layer: middleware, endpoints, the JSON contract and the published contract. `ApiRegistration.AddApi`
 registers health checks, ProblemDetails, the shared JSON settings, request logging, the generator of the OpenAPI
-document, the limits per client address, the [session](#session) and the
+document, the [limits](#request-protection) per client address and per account, the [session](#session) and the
 [cookies of a sign-in with Google](#cookies-of-a-sign-in-with-google), and `ApiRegistration.UseApi` adds the
 middleware in the [pipeline order](#pipeline-order) and maps the endpoints. Endpoints answer with
 the DTOs of `API.Abstractions`, and a product endpoint reaches its use case through a port of
@@ -14,7 +14,8 @@ verification e-mail, sign-in, sign-out, the session, the request for a reset e-m
 the language of the account, the start of a sign-in with Google or of a connect, the callback of both, the
 question whose sign-up with Google is pending, the sign-up with Google, the question which ways to sign in the
 account has, the two routes that add and remove the password of the account, and the route that disconnects
-Google) and, in the Development environment only, the OpenAPI document.
+Google), the [library routes](#library-routes) (the whole library, the save of the profile, and the changes of the
+contacts, the jobs, the roles and the bullets) and, in the Development environment only, the OpenAPI document.
 
 ## Folders
 
@@ -23,9 +24,10 @@ Google) and, in the Development environment only, the OpenAPI document.
 | `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each of the seventeen routes is one class (`SignUpEndpoint`, `VerifyEmailEndpoint`, `ResendVerificationEndpoint`, `SignInEndpoint`, `SignOutEndpoint`, `SessionEndpoint`, `ForgotPasswordEndpoint`, `ResetPasswordEndpoint`, `LanguageEndpoint`, `GoogleStartEndpoint`, `GoogleCallbackEndpoint`, `GooglePendingSignUpEndpoint`, `GoogleSignUpEndpoint`, `SignInMethodsEndpoint`, `SetPasswordEndpoint`, `RemovePasswordEndpoint`, `GoogleUnlinkEndpoint`), `FieldErrorMapping` maps the field errors of a use case to the contract, `WayInAnswers` maps the outcome of a change of the ways to sign in to its answer, `GoogleCallbackLog` holds the error line of a callback that failed, and the cookies of a sign-in with Google have their helper (`GoogleCookies`), the payloads of the flow cookie and of the cookie of a pending sign-up (`GoogleFlowState`, `GooglePendingSignUp`), the builder of the addresses a sign-in sends the browser to (`GoogleRedirects`) and their settings with their check (`GoogleFlowOptions`, `GoogleFlowOptionsValidator`) |
 | `Health/` | The writer of the health answer |
 | `Json/` | The shared JSON settings and the enum converter |
+| `Library/` | The library routes under `/api/library`: `LibraryEndpoints` maps them in one group, with the routes that change something in a group of their own inside it, `GetLibraryEndpoint` and `SaveProfileEndpoint` hold one route each, `ContactEndpoints`, `JobEndpoints`, `RoleEndpoints` and `BulletEndpoints` the four routes of their kind, `LibraryAnswers` maps the outcome of a use case to its answer, and `LibraryResponses` maps between the types of the contract and those of the use cases |
 | `OpenApi/` | The shape of the published OpenAPI document |
 | `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer: with a code, with field errors, or the one answer `503` without a code |
-| `Protection/` | The request header check, the limit policies per client address with their settings, the answer of a request over a limit, and the greatest size of a request body |
+| `Protection/` | The request header check, the limit policies per client address and the limit of library changes per account with their settings, the answer of a request over a limit, and the greatest size of a request body |
 | `ServiceStatus/` | The service status endpoint |
 | `Session/` | The session: the names of the scheme, the cookie and the claims with the maker of the principal (`SessionAuthentication`), the settings with their check (`SessionOptions`, `SessionOptionsValidator`), the attributes of the cookie (`SessionCookieSetup`) and the events that answer `401` and `403` in place of a redirect and check the security stamp at an interval (`SessionCookieEvents`) |
 
@@ -123,7 +125,8 @@ Some error answers carry no code, and the app shows its general failure text for
    check, the rate limiter and the body limit, so a request they refuse never has its cookie read.
 10. `UseAuthorization`: answers a request to a route that needs a session and has none; it needs the user that
     authentication set.
-11. The endpoints.
+11. The endpoints. An endpoint filter runs here, so `LibraryChangeLimit` knows the account of the session: it
+    counts the library changes of one account, which the rate limiter of step 7 could not tell apart.
 
 Request logging follows routing and precedes every step that can refuse a request: the request header check,
 the rate limiter, the body limit and authorization. So a request refused for the missing header, for a limit,
@@ -542,6 +545,104 @@ account ends at its next stamp check. `SignInMethodsTests` and `PasswordWayInTes
 `IntegrationTests/Account/`, `GoogleUnlinkTests` in `IntegrationTests/Google/`, and `WayInStampTests` and
 `OutdatedSessionTests` in `IntegrationTests/Session/` prove this part.
 
+## Library routes
+
+`LibraryEndpoints.MapLibrary` maps the routes under `/api/library` in one group. The group gives each route the tag
+`library`, the need of a session, the header `Cache-Control: no-store`, and the declared answers `401` and `500`.
+The read and the save of the profile are one class each, and the four routes of one kind of item share a class. Each
+route reaches its use case through a port of `Application.Abstractions`.
+
+| Route | Operation | Answers |
+|-------|-----------|---------|
+| `GET /api/library` | `getLibrary` | `200` with the id of the library, the profile, the contacts and the jobs with their roles and bullets, each list in its order; a user who saved nothing gets two empty lists and no profile; `401` `NotSignedIn` |
+| `PUT /api/library/profile` | `saveProfile` | `200` with the stored profile and its version; `400` `ValidationFailed` with field errors on `fullName` and `location`; `401` `NotSignedIn`; `404` `NotFound` for a library that is not the one of the session; `409` `ItemChanged` for a version that is not the stored one; `429` `RateLimited` |
+| `POST /api/library/contacts` | `addContact` | `200` with the stored contact, which stands last; `400` `ValidationFailed` with field errors on `value` and `label`; `401` `NotSignedIn`; `404` `NotFound` for a library that is not the one of the session; `409` `ListFull` or `LibraryFull`; `429` `RateLimited` |
+| `PUT /api/library/contacts/{contactId}` | `editContact` | `200` with the stored contact; `400` `ValidationFailed` with the same field errors; `401` `NotSignedIn`; `404` `NotFound`; `409` `ItemChanged`; `429` `RateLimited` |
+| `DELETE /api/library/contacts/{contactId}?version=` | `deleteContact` | `204`; `400` without a code when `version` is missing or is no number; `401` `NotSignedIn`; `404` `NotFound`; `409` `ItemChanged`; `429` `RateLimited` |
+| `PUT /api/library/contacts/order` | `orderContacts` | `204`; `400` `ValidationFailed` with a field error on `ids`; `401` `NotSignedIn`; `404` `NotFound` for an id that is not in the list; `409` `OrderChanged` for a list that leaves out an item; `429` `RateLimited` |
+| `POST /api/library/jobs` | `addJob` | `200` with the stored job and its first role, which are made in one save; `400` `ValidationFailed` with field errors on `company`, `description`, `role.title`, `role.start`, `role.end` and `role.location`; the rest as `addContact` |
+| `PUT /api/library/jobs/{jobId}` | `editJob` | `200` with the stored job, its roles and their bullets, which an edit leaves as they are; `400` `ValidationFailed` with field errors on `company` and `description`; the rest as `editContact` |
+| `DELETE /api/library/jobs/{jobId}?version=` | `deleteJob` | `204`; the roles of the job and their bullets go with it; the rest as `deleteContact` |
+| `PUT /api/library/jobs/order` | `orderJobs` | as `orderContacts` |
+| `POST /api/library/jobs/{jobId}/roles` | `addRole` | `200` with the stored role, which stands last and has no bullet; `400` `ValidationFailed` with field errors on `title`, `start`, `end` and `location`; `401` `NotSignedIn`; `404` `NotFound` for a job that is not in the library; `409` `ListFull` or `LibraryFull`; `429` `RateLimited` |
+| `PUT /api/library/roles/{roleId}` | `editRole` | `200` with the stored role and its bullets, which an edit leaves as they are; `400` `ValidationFailed` with the field errors of `addRole`; the rest as `editContact` |
+| `DELETE /api/library/roles/{roleId}?version=` | `deleteRole` | `204`; the bullets of the role go with it; `409` `LastRole` for the only role of its job, which stays; the rest as `deleteContact` |
+| `PUT /api/library/jobs/{jobId}/roles/order` | `orderRoles` | as `orderContacts`, and `404` `NotFound` for a job that is not in the library |
+| `POST /api/library/roles/{roleId}/bullets` | `addBullet` | `200` with the stored bullet, which stands last; `400` `ValidationFailed` with a field error on `runs` or `runs.link`; `404` `NotFound` for a role that is not in the library; the rest as `addRole` |
+| `PUT /api/library/bullets/{bulletId}` | `editBullet` | `200` with the stored bullet; `400` `ValidationFailed` with the field errors of `addBullet`; the rest as `editContact` |
+| `DELETE /api/library/bullets/{bulletId}?version=` | `deleteBullet` | as `deleteContact` |
+| `PUT /api/library/roles/{roleId}/bullets/order` | `orderBullets` | as `orderContacts`, and `404` `NotFound` for a role that is not in the library |
+
+**An item in a request.** An edit sends every own value of the item and the `version` the user saw. Values that the
+item already has answer `200` with the same version, and nothing is stored. A deletion carries the version in the query
+of its address. An order carries none: it names every item of the list once, and the order the list already has is a
+success that stores nothing. An id in the address that is no id is an unknown path, so it answers `404` without a code.
+
+**A role** is added under its job and is edited and deleted under its own id. An edit that leaves out `end` makes the
+role the one the person still holds. A start and an end are `YYYY-MM` or `YYYY`, from 1900 to 2100, and are answered as
+they were sent.
+
+**The text of a bullet** is a list of runs. The answer holds the stored form, which can differ from what was sent:
+neighbours with the same marks are one run, an empty run is gone, and every stretch of white space, a line break too,
+is one blank. The signs themselves come back as they were typed, because no part of the text is read as markup. The
+limits count the stored form: a field error `TooLong` on `runs` names the limit that was passed, 2000 characters, 80
+runs or 4000 characters together with the addresses. The greatest bullet fits into the
+[limit of a body](#request-protection). A run that is `null` has the field error `Invalid` on `runs`, and a run without
+`text` or `bold` cannot be read.
+
+**A link of a bullet** is an address that starts with `https://`, `http://` or `mailto:`, and a mail address names one
+person. Everything else has the field error `Invalid` on `runs.link`.
+
+**A link of a contact** is the address of a web page: it starts with `https://` or `http://`. Everything else, such as
+`javascript:`, `data:` and `mailto:`, is refused with the field error `Invalid` on `value`.
+
+**Whose library it is** comes from the session alone. `GET /api/library` takes no id. The `libraryId` in the body of a
+save is only compared with the library of the session. So a form that was opened for one account saves nothing after
+another user signed in on the same browser.
+
+**The routes that change something** stand in a group of their own inside the first one. That group has the limit
+[`LibraryChangeLimit`](#request-protection) and declares its `429`. No endpoint class names the limit, so a new route is
+added to that group and has it. The read stands outside and has no limit.
+
+**The order of the checks.** The first one that refuses gives the answer, and nothing is stored:
+
+1. The [request header](#request-protection): `400` `RequestHeaderMissing`. A `GET` needs none.
+2. The session: `401` `NotSignedIn`.
+3. A body that can be read as the JSON of the route: `400` without a code, or `415` for another media type. A body
+   without `libraryId`, a job without a `role`, a contact with a `type` the contract does not name, a run without
+   `text` or `bold`, a number in place of a text and half of a surrogate pair end here.
+4. The limit: `429` `RateLimited`.
+5. The rules of the values: `400` `ValidationFailed` with every broken rule. A name that is missing ends here, as a
+   blank one does, and so does an order that names an id twice, none, or more than 200.
+6. The library of the body: `404` `NotFound`.
+7. The account still exists: `401` `NotSignedIn`, and the answer ends the session.
+8. The items the request names, in the address and in an order: `404` `NotFound`.
+9. The version: `409` `ItemChanged`; the list of an order: `409` `OrderChanged`; the room for a new item: `409`
+   `ListFull` or `LibraryFull`; the last role of a job: `409` `LastRole`.
+
+An empty body, the JSON value `null` and a deletion without a version pass the third step and are refused after the
+limit, with `400` without a code.
+The rules come before the library and the items, so wrong values get one answer, whoever owns what the request names.
+
+**One mapping of the refusals.** `LibraryAnswers` turns the outcome of every library use case into its answer, so all
+routes refuse alike. Something that does not exist, that is deleted or that belongs to another account has the one
+outcome `NotFound` and so one answer, which differs in its `traceId` only. Only an account that is gone ends the
+session. An outcome that the mapping does not know throws, which answers `500` and ends no session.
+
+**No cache keeps an answer.** A filter of the group sets `Cache-Control: no-store` before the limit and the endpoint
+run, so every answer from the fourth step on carries it. An answer of an earlier step, and the `500` of an unhandled
+exception, are not written by the group; they hold no data of a user.
+
+A session whose principal names no account passes the limit without a count, and the endpoint answers `401`
+`NotSignedIn` and ends it.
+
+**No log holds what a user wrote.** The line of a request holds its address with the ids of the items, and never its
+body.
+
+`LibraryReadTests`, `ProfileTests`, `ContactTests`, `JobTests`, `RoleTests`, `BulletTests`, `LibraryOrderTests` and
+`LibrarySecretLogTests` in `IntegrationTests/Library/`, and `LibraryChangeLimitTests` and `WrongUserTests` in
+`IntegrationTests/Protection/`, prove this part.
+
 ## Request protection
 
 `Protection/` holds what stands between a request and an endpoint. The
@@ -552,9 +653,10 @@ states the rules in full and names what enforces each.
   unless it carries the header `ApiHeaders.Request` with the value `ApiHeaders.RequestValue`. The answer is
   `400` with the code `RequestHeaderMissing`. The check reads the path and the method only, and compares the
   path without regard to letter case, as routing does.
-- `RateLimitOptions` holds the numbers of the seven limits from the section `RateLimits`, each a
-  `RateLimitEntryOptions` with `PermitLimit` and `Window`, and the lockout time from the setting
-  `Account:LockoutDuration`. `RateLimitOptionsValidator` checks them when the host starts.
+- `RateLimitOptions` holds the numbers of the limits from the section `RateLimits`, and the lockout time from the
+  setting `Account:LockoutDuration`. The section has eight entries, seven for the limits per client address and
+  one for the limit per account, each a `RateLimitEntryOptions` with `PermitLimit` and `Window`.
+  `RateLimitOptionsValidator` checks them when the host starts.
 - `ClientAddressLimitPolicy` is the base of a limit per client address, a fixed window with no queue. It counts
   an IPv4 client by its whole address, also in the IPv6-mapped form, and an IPv6 client by the first 64 bits of
   its address, the network one subscriber holds.
@@ -579,10 +681,18 @@ states the rules in full and names what enforces each.
   is, so the answer is not `429`: the browser is sent to the sign-in page with the result `failed`, and the
   flow cookie is deleted (`GoogleCookies.DeleteFlow`). The policy reads nothing of the request. Every other
   policy keeps the answer of `RateLimitRejection`.
+- `LibraryChangeLimit` is the limit of library changes, an endpoint filter that counts the changes of one account with
+  the numbers of `RateLimits:LibraryChange`. The group of the [library routes](#library-routes) that change something
+  takes it with `AddEndpointFilter<LibraryChangeLimit>()`. It reads the account through
+  `SessionAuthentication.TryGetAccountId`. A request whose principal names no account passes without a count, and the
+  endpoint ends its session. The framework makes the filter anew for each request, so the filter keeps no state: the
+  count is `LibraryChangeCount`, one instance for the host, a fixed window for each account with no queue. The count
+  lives in the memory of the host, as that of every other limit does.
 - `RateLimitRejection` writes the answer of a request over a limit: `429` as a problem body, which gets the code
   `RateLimited` by its status, with a `Retry-After` header in whole seconds. The header holds the time the
   limiter names; the limiter of a sliding window names none, so the header then holds the window of the limit.
-  Each policy passes its window, so the answer does not depend on the kind of limiter.
+  Each policy passes its window, so the answer does not depend on the kind of limiter. `LibraryChangeLimit` writes
+  its answer through it too, so a change over the limit is answered as a request over any other limit.
 - `RequestBodyLimitMiddleware` refuses a request whose body has more than
   `RequestBodyLimitMiddleware.MaxBodyBytes` bytes, 16384, with `413`, which the status-code pages turn into a
   problem body without a code. A request that says a greater length is refused before anything of its body is

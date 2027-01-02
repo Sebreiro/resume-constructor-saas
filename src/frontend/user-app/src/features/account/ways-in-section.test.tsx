@@ -6,8 +6,8 @@ import type { Locator } from "vitest/browser";
 import { applyAccountMock, mockProviderAddress, resetMockScenarios, sentAccountRequests } from "@/api";
 import type { AccountMock, AccountWaysInMock } from "@/api";
 import { setLanguage } from "@/shared/i18n";
-import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases, requestTests } from "./screen-cases";
-import { expectRetryStaysInPlace, renderScreen, renderScreenOfTrip } from "./screen-harness";
+import { expectRequestProblem, expectRunningRequest, mockedRequestKindCases, requestTests } from "@/shared/testing";
+import { expectRetryStaysInPlace, renderScreen, renderScreenOfTrip } from "@/shared/testing";
 import { WaysInSection } from "./ways-in-section";
 
 /**

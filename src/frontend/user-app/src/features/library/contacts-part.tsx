@@ -1,0 +1,44 @@
+import { useOrderContacts } from "@/api";
+import { useTranslation } from "@/shared/i18n";
+import { AddItem } from "./add-item";
+import { ContactItem } from "./contact-item";
+import { useContactName } from "./contact-kinds";
+import styles from "./item-card.module.css";
+import { useItemOrder } from "./use-item-order";
+import type { PagePartProps } from "./library-page";
+import type { OpenPart } from "./use-open-part";
+
+const addContact: OpenPart = { spot: "add", kind: "contact" };
+
+/**
+ * What stands under the heading "Contacts": one card with every contact in the order of the user, and after it "Add a
+ * contact", where the new one will be. The form of a new contact takes the place of that button, in a card of its own.
+ *
+ * @param props - The page.
+ * @returns The list, and the button or the form.
+ */
+export const ContactsPart = ({ page }: PagePartProps) => {
+  const { t } = useTranslation("library");
+  const nameOf = useContactName();
+  const orderContacts = useOrderContacts();
+  const { items: contacts, movesOf } = useItemOrder({
+    page,
+    list: addContact,
+    items: page.library.contacts,
+    send: (ids) => orderContacts({ data: { ids: [...ids] } }),
+    announcementOf: (contact, position, total) => t("announce.moved", { name: nameOf(contact), position, total }),
+  });
+
+  return (
+    <>
+      {contacts.length === 0 ? null : (
+        <ul className={styles["card"]} role="list">
+          {contacts.map((contact) => (
+            <ContactItem key={contact.id} page={page} contact={contact} moves={movesOf(contact)} />
+          ))}
+        </ul>
+      )}
+      <AddItem page={page} part={addContact} text={t("contacts.add")} />
+    </>
+  );
+};
