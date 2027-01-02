@@ -127,7 +127,7 @@ public sealed class OwnedContextTests
                 new TextRun(text: "<b>\"Café\" & {\"t\":1} \\n ", isBold: false, link: null),
                 new TextRun(text: "grün 🚀", isBold: true, link: null),
                 new TextRun(text: "see", isBold: false, link: "https://example.test/a?b=1&c=%22"));
-        library.AddBullet(roleId: role.Id, seed: NewSeed(), text: text).Outcome.ShouldBe(
+        library.Add(parentId: role.Id, seed: NewSeed(), values: BulletOf(runs: [.. text.Runs])).Outcome.ShouldBe(
                 expected: LibraryChangeOutcome.Done);
         await using (ResumeDbContext writing = await OpenAsync(factory: factory, accountId: accountId))
         {
@@ -267,6 +267,11 @@ public sealed class OwnedContextTests
         return text.ShouldNotBeNull();
     }
 
+    private static BulletValues BulletOf(params TextRun[] runs)
+    {
+        return BulletValues.Check(runs: runs).Values.ShouldNotBeNull();
+    }
+
     private static void AddContact(UserLibrary library, string phone)
     {
         ContactValues values = ContactValues.Check(type: ContactType.Phone, value: phone, label: null)
@@ -293,10 +298,10 @@ public sealed class OwnedContextTests
 
     private static LibraryChangeResult AddBullet(UserLibrary library, Guid roleId, string text)
     {
-        return library.AddBullet(
-                roleId: roleId,
+        return library.Add(
+                parentId: roleId,
                 seed: NewSeed(),
-                text: TextOf(new TextRun(text: text, isBold: false, link: null)));
+                values: BulletOf(new TextRun(text: text, isBold: false, link: null)));
     }
 
     /// <summary>
@@ -338,8 +343,8 @@ public sealed class OwnedContextTests
         AddContact(library: library, phone: "+00 2");
         Job job = AddJob(library: library, start: "2020-01", end: null);
         Guid firstRoleId = library.ListOf<Role>(parentId: job.Id).ShouldHaveSingleItem().Id;
-        Guid secondRoleId = library.AddRole(
-                jobId: job.Id,
+        Guid secondRoleId = library.Add(
+                parentId: job.Id,
                 seed: NewSeed(),
                 values: RoleOf(title: "Lead", start: "2022", end: null)).Item.ShouldNotBeNull().Id;
         AddBullet(library: library, roleId: firstRoleId, text: "Kept");

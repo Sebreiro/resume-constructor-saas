@@ -54,8 +54,8 @@ public sealed class UserLibraryTests
         Job job = AddJob(library: earlier);
         var library = new UserLibrary(accountId: _accountId, profile: null, items: earlier.AddedItems);
 
-        LibraryChangeResult result = library.AddRole(
-                jobId: job.Id,
+        LibraryChangeResult result = library.Add(
+                parentId: job.Id,
                 seed: NewSeed(),
                 values: RoleOf(title: "Lead"));
 
@@ -73,7 +73,7 @@ public sealed class UserLibraryTests
         var seed = new ItemSeed(id: job.Id, createdAt: _createdAt);
 
         Should.Throw<ArgumentException>(
-                actual: () => library.AddRole(jobId: job.Id, seed: seed, values: RoleOf(title: "Lead")));
+                actual: () => library.Add(parentId: job.Id, seed: seed, values: RoleOf(title: "Lead")));
 
         library.ListOf<Role>(parentId: job.Id).Count.ShouldBe(expected: 1);
     }
@@ -112,7 +112,7 @@ public sealed class UserLibraryTests
         Guid id = job.Id;
         int position = job.Position;
 
-        LibraryChangeResult result = library.EditJob(id: id, version: 1, values: JobOf(company: "Other Ltd"));
+        LibraryChangeResult result = library.Edit(id: id, version: 1, values: JobOf(company: "Other Ltd"));
 
         ShouldBeDone(result: result, hasChanged: true);
         result.Item.ShouldBeSameAs(expected: job);
@@ -122,6 +122,21 @@ public sealed class UserLibraryTests
         job.Version.ShouldBe(expected: 2);
     }
 
+    /// <summary>An edit of a job leaves its roles as they are.</summary>
+    [Fact]
+    public void EditJob_OtherValues_LeavesItsRoles()
+    {
+        UserLibrary library = NewLibrary();
+        Job job = AddJob(library: library);
+        Role role = library.ListOf<Role>(parentId: job.Id)[0];
+
+        library.Edit(id: job.Id, version: 1, values: JobOf(company: "Other Ltd"));
+
+        library.ListOf<Role>(parentId: job.Id).ShouldBe(expected: [role]);
+        role.Version.ShouldBe(expected: 1);
+        role.Title.ShouldBe(expected: "Engineer");
+    }
+
     /// <summary>Each field of a job counts as a change, also when an optional one is taken away.</summary>
     [Fact]
     public void EditJob_OnlyTheDescription_RaisesTheVersion()
@@ -129,7 +144,7 @@ public sealed class UserLibraryTests
         UserLibrary library = NewLibrary();
         Job job = AddJob(library: library, company: "First Ltd");
 
-        LibraryChangeResult result = library.EditJob(
+        LibraryChangeResult result = library.Edit(
                 id: job.Id,
                 version: 1,
                 values: JobValues.Check(company: "First Ltd", description: null).Values.ShouldNotBeNull());
@@ -146,7 +161,7 @@ public sealed class UserLibraryTests
         UserLibrary library = NewLibrary();
         Job job = AddJob(library: library, company: "First Ltd");
 
-        LibraryChangeResult result = library.EditJob(
+        LibraryChangeResult result = library.Edit(
                 id: job.Id,
                 version: 1,
                 values: JobOf(company: "  First   Ltd "));
@@ -166,9 +181,9 @@ public sealed class UserLibraryTests
     {
         UserLibrary library = NewLibrary();
         Job job = AddJob(library: library);
-        library.EditJob(id: job.Id, version: 1, values: JobOf(company: "Second Ltd"));
+        library.Edit(id: job.Id, version: 1, values: JobOf(company: "Second Ltd"));
 
-        LibraryChangeResult result = library.EditJob(
+        LibraryChangeResult result = library.Edit(
                 id: job.Id,
                 version: version,
                 values: JobOf(company: "Third Ltd"));
@@ -187,10 +202,10 @@ public sealed class UserLibraryTests
         Role role = library.ListOf<Role>(parentId: job.Id)[0];
 
         ShouldBeRefused(
-                result: library.EditJob(id: NewSeed().Id, version: 1, values: JobOf(company: "Other Ltd")),
+                result: library.Edit(id: NewSeed().Id, version: 1, values: JobOf(company: "Other Ltd")),
                 outcome: LibraryChangeOutcome.NotFound);
         ShouldBeRefused(
-                result: library.EditJob(id: role.Id, version: 1, values: JobOf(company: "Other Ltd")),
+                result: library.Edit(id: role.Id, version: 1, values: JobOf(company: "Other Ltd")),
                 outcome: LibraryChangeOutcome.NotFound);
     }
 
@@ -217,7 +232,7 @@ public sealed class UserLibraryTests
         Job job = AddJob(library: library);
         Role role = library.ListOf<Role>(parentId: job.Id)[0];
 
-        LibraryChangeResult result = library.EditRole(
+        LibraryChangeResult result = library.Edit(
                 id: role.Id,
                 version: 1,
                 values: RoleValues.Check(title: title, start: start, end: end, location: location)
@@ -510,22 +525,22 @@ public sealed class UserLibraryTests
         Role role = library.ListOf<Role>(parentId: AddJob(library: library).Id)[0];
         Bullet first = AddBullet(library: library, role: role);
         ItemSeed seed = NewSeed();
-        Bullet bullet = library.AddBullet(roleId: role.Id, seed: seed, text: TextOf(text: "Led a team", isBold: false))
+        Bullet bullet = library.Add(parentId: role.Id, seed: seed, values: BulletOf(text: "Led a team", isBold: false))
                 .Item.ShouldBeOfType<Bullet>();
 
         ShouldBeNew(item: bullet, kind: LibraryItemKind.Bullet, seed: seed, parentId: role.Id);
         library.ListOf<Bullet>(parentId: role.Id).ShouldBe(expected: [first, bullet]);
         ShouldBeDone(
-                result: library.EditBullet(
+                result: library.Edit(
                         id: bullet.Id,
                         version: 1,
-                        text: TextOf(text: " Led  a team ", isBold: false)),
+                        values: BulletOf(text: " Led  a team ", isBold: false)),
                 hasChanged: false);
         ShouldBeDone(
-                result: library.EditBullet(id: bullet.Id, version: 1, text: TextOf(text: "Led a team", isBold: true)),
+                result: library.Edit(id: bullet.Id, version: 1, values: BulletOf(text: "Led a team", isBold: true)),
                 hasChanged: true);
         bullet.Version.ShouldBe(expected: 2);
-        bullet.Text.ShouldBe(expected: TextOf(text: "Led a team", isBold: true));
+        bullet.Text.ShouldBe(expected: BulletOf(text: "Led a team", isBold: true).Text);
     }
 
     /// <summary>A bullet stands under a role only.</summary>
@@ -537,11 +552,37 @@ public sealed class UserLibraryTests
         Contact contact = AddContact(library: library);
 
         ShouldBeRefused(
-                result: library.AddBullet(roleId: job.Id, seed: NewSeed(), text: TextOf(text: "x", isBold: false)),
+                result: library.Add(parentId: job.Id, seed: NewSeed(), values: BulletOf(text: "x", isBold: false)),
                 outcome: LibraryChangeOutcome.NotFound);
         ShouldBeRefused(
-                result: library.AddBullet(roleId: contact.Id, seed: NewSeed(), text: TextOf(text: "x", isBold: false)),
+                result: library.Add(parentId: contact.Id, seed: NewSeed(), values: BulletOf(text: "x", isBold: false)),
                 outcome: LibraryChangeOutcome.NotFound);
+    }
+
+    /// <summary>
+    /// A parent of another kind, and one that no item is, is not found before the room is counted: a full library gives
+    /// the same answer as one with room.
+    /// </summary>
+    /// <param name="parent">What the id of the parent names.</param>
+    [Theory]
+    [InlineData("a job")]
+    [InlineData("a contact")]
+    [InlineData("nothing")]
+    public void AddBullet_WrongParentInAFullLibrary_AnswersNotFound(string parent)
+    {
+        UserLibrary library = LibraryWithBullets(count: 1997);
+        Contact contact = AddContact(library: library);
+        Guid parentId = parent switch
+        {
+            "a job" => library.ListOf<Job>(parentId: null)[0].Id,
+            "a contact" => contact.Id,
+            _ => NewSeed().Id,
+        };
+
+        ShouldBeRefused(
+                result: library.Add(parentId: parentId, seed: NewSeed(), values: BulletOf(text: "x", isBold: false)),
+                outcome: LibraryChangeOutcome.NotFound);
+        library.ListOf<Bullet>(parentId: parentId).ShouldBeEmpty();
     }
 
     /// <summary>A role stands under a job only.</summary>
@@ -552,7 +593,7 @@ public sealed class UserLibraryTests
         Role role = library.ListOf<Role>(parentId: AddJob(library: library).Id)[0];
 
         ShouldBeRefused(
-                result: library.AddRole(jobId: role.Id, seed: NewSeed(), values: RoleOf(title: "Lead")),
+                result: library.Add(parentId: role.Id, seed: NewSeed(), values: RoleOf(title: "Lead")),
                 outcome: LibraryChangeOutcome.NotFound);
     }
 
@@ -566,10 +607,10 @@ public sealed class UserLibraryTests
         library.Delete<Job>(id: job.Id, version: 1, deletedAt: _deletedAt);
 
         ShouldBeRefused(
-                result: library.AddRole(jobId: job.Id, seed: NewSeed(), values: RoleOf(title: "Lead")),
+                result: library.Add(parentId: job.Id, seed: NewSeed(), values: RoleOf(title: "Lead")),
                 outcome: LibraryChangeOutcome.NotFound);
         ShouldBeRefused(
-                result: library.AddBullet(roleId: role.Id, seed: NewSeed(), text: TextOf(text: "x", isBold: false)),
+                result: library.Add(parentId: role.Id, seed: NewSeed(), values: BulletOf(text: "x", isBold: false)),
                 outcome: LibraryChangeOutcome.NotFound);
     }
 
@@ -612,6 +653,38 @@ public sealed class UserLibraryTests
 
         ShouldBeRefused(
                 result: library.Add(seed: NewSeed(), values: PhoneOf(number: "1")),
+                outcome: LibraryChangeOutcome.LibraryFull);
+    }
+
+    /// <summary>The roles of one job are a list of their own, which takes 200 and no more.</summary>
+    [Fact]
+    public void AddRole_JobWith200Roles_AnswersListFull()
+    {
+        UserLibrary library = NewLibrary();
+        Job job = AddJob(library: library);
+        Job other = AddJob(library: library);
+        for (int index = 1; index < 200; index++)
+        {
+            AddRole(library: library, job: job);
+        }
+
+        ShouldBeRefused(
+                result: library.Add(parentId: job.Id, seed: NewSeed(), values: RoleOf(title: "Lead")),
+                outcome: LibraryChangeOutcome.ListFull);
+        library.ListOf<Role>(parentId: job.Id).Count.ShouldBe(expected: 200);
+        AddRole(library: library, job: other).ParentId.ShouldBe(expected: other.Id);
+    }
+
+    /// <summary>An item under a parent counts for the library too, which takes 2000 and no more.</summary>
+    [Fact]
+    public void AddRole_LibraryWith2000Items_AnswersLibraryFull()
+    {
+        UserLibrary library = LibraryWithBullets(count: 1997);
+        Job job = library.ListOf<Job>(parentId: null)[0];
+        AddRole(library: library, job: job);
+
+        ShouldBeRefused(
+                result: library.Add(parentId: job.Id, seed: NewSeed(), values: RoleOf(title: "Lead")),
                 outcome: LibraryChangeOutcome.LibraryFull);
     }
 
@@ -683,9 +756,9 @@ public sealed class UserLibraryTests
                 .Values.ShouldNotBeNull();
     }
 
-    private static FormattedText TextOf(string text, bool isBold)
+    private static BulletValues BulletOf(string text, bool isBold)
     {
-        return BulletRules.Check(runs: [new TextRun(text: text, isBold: isBold, link: null)])
+        return BulletValues.Check(runs: [new TextRun(text: text, isBold: isBold, link: null)])
                 .Values.ShouldNotBeNull();
     }
 
@@ -720,7 +793,7 @@ public sealed class UserLibraryTests
 
     private static Role AddRole(UserLibrary library, Job job)
     {
-        return library.AddRole(jobId: job.Id, seed: NewSeed(), values: RoleOf(title: "Lead"))
+        return library.Add(parentId: job.Id, seed: NewSeed(), values: RoleOf(title: "Lead"))
                 .Item.ShouldBeOfType<Role>();
     }
 
@@ -747,7 +820,7 @@ public sealed class UserLibraryTests
 
     private static Bullet AddBullet(UserLibrary library, Role role)
     {
-        return library.AddBullet(roleId: role.Id, seed: NewSeed(), text: TextOf(text: "Built it", isBold: false))
+        return library.Add(parentId: role.Id, seed: NewSeed(), values: BulletOf(text: "Built it", isBold: false))
                 .Item.ShouldBeOfType<Bullet>();
     }
 
@@ -759,7 +832,7 @@ public sealed class UserLibraryTests
                 seed: NewSeed(),
                 role: role,
                 position: position,
-                text: TextOf(text: "Built it", isBold: false)));
+                values: BulletOf(text: "Built it", isBold: false)));
         return new UserLibrary(accountId: _accountId, profile: null, items: [job, role, .. bullets]);
     }
 

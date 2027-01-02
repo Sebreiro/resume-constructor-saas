@@ -103,6 +103,46 @@ internal sealed class LibraryChangeRunner
                 cancellationToken: cancellationToken);
     }
 
+    /// <summary>
+    /// Adds an item under another one. The library is the one of the account, so the request names only the parent.
+    /// </summary>
+    /// <typeparam name="TItem">The kind of the item.</typeparam>
+    /// <typeparam name="TParent">The kind of the item it stands under.</typeparam>
+    /// <typeparam name="TValues">The type of its values.</typeparam>
+    /// <typeparam name="TDto">The type of what the use case answers.</typeparam>
+    /// <param name="accountId">The id of the account that owns the library.</param>
+    /// <param name="parentId">The id of the parent.</param>
+    /// <param name="action">What the user does.</param>
+    /// <param name="values">The checked values.</param>
+    /// <param name="answer">Gives the stored item for the answer, read from the library after the change.</param>
+    /// <param name="cancellationToken">A token that cancels the call before the change is stored.</param>
+    /// <returns>A task whose result is the added item, or why nothing was stored.</returns>
+    internal async Task<LibraryResultDto<TDto>> AddUnderAsync<TItem, TParent, TValues, TDto>(
+            Guid accountId,
+            Guid parentId,
+            ChangeAction action,
+            Checked<TValues> values,
+            Func<UserLibrary, TItem, TDto> answer,
+            CancellationToken cancellationToken)
+            where TItem : LibraryItem
+            where TParent : LibraryItem
+            where TValues : ChildValues<TItem, TParent>
+            where TDto : class
+    {
+        if (values.Values is not TValues accepted)
+        {
+            return Refused<TValues, TDto>(values: values);
+        }
+
+        ItemSeed seed = NewSeed();
+        return await ChangeItemAsync(
+                accountId: accountId,
+                action: action,
+                change: library => library.Add<TItem, TParent>(parentId: parentId, seed: seed, values: accepted),
+                answer: answer,
+                cancellationToken: cancellationToken);
+    }
+
     /// <summary>Gives an item of any kind other values.</summary>
     /// <typeparam name="TItem">The kind of the item.</typeparam>
     /// <typeparam name="TValues">The type of its values.</typeparam>
@@ -202,7 +242,7 @@ internal sealed class LibraryChangeRunner
     /// <typeparam name="TDto">The type of what the other use cases of the kind answer.</typeparam>
     /// <param name="accountId">The id of the account that owns the library.</param>
     /// <param name="action">What the user does.</param>
-    /// <param name="parentId">The id of the item the list stands under, or nothing for contacts and jobs.</param>
+    /// <param name="parentId">The id of the item the list stands under, or nothing for a kind without a parent.</param>
     /// <param name="ids">The ids of the whole list in the new order.</param>
     /// <param name="cancellationToken">A token that cancels the call before the change is stored.</param>
     /// <returns>A task whose result holds no item: that the list has the order, or why it has not.</returns>

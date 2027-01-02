@@ -3,7 +3,7 @@ using ResumeConstructor.Core.Domain.Dates;
 namespace ResumeConstructor.Core.Domain.Library;
 
 /// <summary>The checked values of a role. They are made by <see cref="Check"/> only.</summary>
-public sealed class RoleValues
+public sealed class RoleValues : ChildValues<Role, Job>
 {
     /// <summary>Gets the title of the role.</summary>
     public string Title { get; }
@@ -52,6 +52,18 @@ public sealed class RoleValues
                 start: startDate ?? _earliest,
                 end: endDate,
                 location: locationLine));
+    }
+
+    /// <inheritdoc/>
+    internal override Role Make(ItemSeed seed, Job parent, int position)
+    {
+        return new Role(seed: seed, job: parent, position: position, values: this);
+    }
+
+    /// <inheritdoc/>
+    internal override bool ApplyTo(Role item)
+    {
+        return item.Edit(values: this);
     }
 
     private static readonly PartialDate _earliest = new(year: PartialDate.MinYear, month: null);

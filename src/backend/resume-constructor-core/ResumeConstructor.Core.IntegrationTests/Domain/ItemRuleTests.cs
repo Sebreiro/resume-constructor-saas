@@ -455,8 +455,8 @@ public sealed class ItemRuleTests
     [Fact]
     public void CheckBullet_Text_IsStoredInItsOneForm()
     {
-        Accepted(check: BulletRules.Check(runs: [Run(text: " Led  a team ")]))
-                .Runs.ShouldBe(expected: [Run(text: "Led a team")]);
+        Accepted(check: BulletValues.Check(runs: [Run(text: " Led  a team ")]))
+                .Text.Runs.ShouldBe(expected: [Run(text: "Led a team")]);
     }
 
     /// <summary>A bullet without a sign is missing, and one with a control character is refused.</summary>
@@ -466,6 +466,18 @@ public sealed class ItemRuleTests
         ShouldBreakBullet(kind: RuleKind.Required, limit: null, runs: []);
         ShouldBreakBullet(kind: RuleKind.Required, limit: null, runs: [Run(text: " \n")]);
         ShouldBreakBullet(kind: RuleKind.Invalid, limit: null, runs: [Run(text: "a\u0000")]);
+    }
+
+    /// <summary>A list that holds a missing run is refused, never read without it; no list is a missing text.</summary>
+    [Fact]
+    public void CheckBullet_MissingRunOrNoList_NamesTheText()
+    {
+        ShouldBreak(
+                check: BulletValues.Check(runs: [Run(text: "Led"), null]),
+                violations: Broken(field: LibraryField.Text, kind: RuleKind.Invalid));
+        ShouldBreak(
+                check: BulletValues.Check(runs: null),
+                violations: Broken(field: LibraryField.Text, kind: RuleKind.Required));
     }
 
     /// <summary>A bullet has at most 2000 signs, 80 runs, and 4000 signs with its addresses.</summary>
@@ -482,11 +494,11 @@ public sealed class ItemRuleTests
             .. "abcd".Select(selector: sign => Run(text: $"{sign}", link: LinkOf(sign: sign, count: 999))),
         ];
 
-        Accepted(check: BulletRules.Check(runs: [Run(text: Signs(count: 2000))]));
+        Accepted(check: BulletValues.Check(runs: [Run(text: Signs(count: 2000))]));
         ShouldBreakBullet(kind: RuleKind.TooLong, limit: 2000, runs: [Run(text: Signs(count: 2001))]);
-        Accepted(check: BulletRules.Check(runs: runs[..80]));
+        Accepted(check: BulletValues.Check(runs: runs[..80]));
         ShouldBreakBullet(kind: RuleKind.TooLong, limit: 80, runs: runs);
-        Accepted(check: BulletRules.Check(runs: links));
+        Accepted(check: BulletValues.Check(runs: links));
         ShouldBreakBullet(kind: RuleKind.TooLong, limit: 4000, runs: [.. links, Run(text: "x")]);
     }
 
@@ -494,12 +506,12 @@ public sealed class ItemRuleTests
     [Fact]
     public void CheckBullet_Link_NamesTheLink()
     {
-        Accepted(check: BulletRules.Check(runs: [Run(text: "site", link: LinkOf(sign: 'a', count: 1000))]));
+        Accepted(check: BulletValues.Check(runs: [Run(text: "site", link: LinkOf(sign: 'a', count: 1000))]));
         ShouldBreak(
-                check: BulletRules.Check(runs: [Run(text: "site", link: LinkOf(sign: 'a', count: 1001))]),
+                check: BulletValues.Check(runs: [Run(text: "site", link: LinkOf(sign: 'a', count: 1001))]),
                 violations: Broken(field: LibraryField.TextLink, kind: RuleKind.TooLong, limit: 1000));
         ShouldBreak(
-                check: BulletRules.Check(runs: [Run(text: "site", link: "javascript:alert(1)")]),
+                check: BulletValues.Check(runs: [Run(text: "site", link: "javascript:alert(1)")]),
                 violations: Broken(field: LibraryField.TextLink, kind: RuleKind.Invalid));
     }
 
@@ -612,7 +624,7 @@ public sealed class ItemRuleTests
     private static void ShouldBreakBullet(RuleKind kind, int? limit, TextRun[] runs)
     {
         ShouldBreak(
-                check: BulletRules.Check(runs: runs),
+                check: BulletValues.Check(runs: runs),
                 violations: Broken(field: LibraryField.Text, kind: kind, limit: limit));
     }
 }

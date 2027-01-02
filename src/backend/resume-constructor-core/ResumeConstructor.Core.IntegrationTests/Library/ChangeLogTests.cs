@@ -206,11 +206,11 @@ public sealed class ChangeLogTests : IAsyncDisposable
                 action: ChangeAction.JobEdited,
                 change: library => outcome switch
                 {
-                    LibraryChangeOutcome.NotFound => library.EditJob(
+                    LibraryChangeOutcome.NotFound => library.Edit(
                             id: seeds[0].Id,
                             version: 1,
                             values: LibraryFiller.JobOf(company: "Other Ltd")),
-                    LibraryChangeOutcome.VersionChanged => library.EditJob(
+                    LibraryChangeOutcome.VersionChanged => library.Edit(
                             id: filled.JobIds[0],
                             version: 2,
                             values: LibraryFiller.JobOf(company: "Other Ltd")),
@@ -432,20 +432,20 @@ public sealed class ChangeLogTests : IAsyncDisposable
                     version: 1,
                     values: ContactValues.Check(type: ContactType.Phone, value: "+00 555 0100", label: null)
                             .Values.ShouldNotBeNull()),
-            library.EditJob(
+            library.Edit(
                     id: filled.JobIds[0],
                     version: 1,
                     values: JobValues.Check(company: "Other Ltd", description: "Sells examples")
                             .Values.ShouldNotBeNull()),
-            library.EditRole(
+            library.Edit(
                     id: filled.RoleIds[0],
                     version: 1,
                     values: RoleValues.Check(title: "Architect", start: "2019-02", end: null, location: "Madrid")
                             .Values.ShouldNotBeNull()),
-            library.EditBullet(
+            library.Edit(
                     id: filled.BulletIds[0],
                     version: 1,
-                    text: BulletRules.Check(runs: [new TextRun(text: "Rewrote it", isBold: true, link: null)])
+                    values: BulletValues.Check(runs: [new TextRun(text: "Rewrote it", isBold: true, link: null)])
                             .Values.ShouldNotBeNull()),
         ];
         results.ShouldAllBe(elementPredicate: result => result.HasChanged);
@@ -553,7 +553,7 @@ public sealed class ChangeLogTests : IAsyncDisposable
                 factory: _host,
                 accountId: accountId,
                 action: ChangeAction.JobEdited,
-                change: library => library.EditJob(
+                change: library => library.Edit(
                         id: jobId,
                         version: version,
                         values: LibraryFiller.JobOf(company: company)));
@@ -608,8 +608,8 @@ public sealed class ChangeLogTests : IAsyncDisposable
             last = result;
             foreach (ItemSeed seed in part.Skip(count: 2))
             {
-                library.AddRole(
-                        jobId: part[0].Id,
+                library.Add(
+                        parentId: part[0].Id,
                         seed: seed,
                         values: RoleValues.Check(title: "Lead", start: "2020", end: null, location: null)
                                 .Values.ShouldNotBeNull());

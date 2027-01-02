@@ -212,8 +212,8 @@ public sealed class LibrarySaveTests : IAsyncDisposable
                 factory: _host,
                 accountId: accountId,
                 action: ChangeAction.RoleAdded,
-                change: library => library.AddRole(
-                        jobId: jobId,
+                change: library => library.Add(
+                        parentId: jobId,
                         seed: seed,
                         values: RoleValues.Check(title: "Lead", start: "2020", end: null, location: null)
                                 .Values.ShouldNotBeNull())));
@@ -788,7 +788,7 @@ public sealed class LibrarySaveTests : IAsyncDisposable
                 factory: _host,
                 accountId: accountId,
                 action: ChangeAction.JobEdited,
-                change: library => library.EditJob(
+                change: library => library.Edit(
                         id: jobId,
                         version: 1,
                         values: LibraryFiller.JobOf(company: company)));

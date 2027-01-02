@@ -601,7 +601,7 @@ public sealed class ContactTests
                 .Values.ShouldNotBeNull();
         LibraryFiller.AddJob(library: library, job: seeds[0], role: seeds[1], company: "Full Ltd");
         return seeds.Skip(count: 2)
-                .Select(selector: seed => library.AddRole(jobId: seeds[0].Id, seed: seed, values: role))
+                .Select(selector: seed => library.Add(parentId: seeds[0].Id, seed: seed, values: role))
                 .ToArray()[^1];
     }
 

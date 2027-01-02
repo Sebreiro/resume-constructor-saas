@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using ResumeConstructor.Core.Domain.Text;
 
 namespace ResumeConstructor.Core.Domain.Library;
 
@@ -55,7 +54,7 @@ public sealed class UserLibrary
     /// <summary>Reads a list: the items of one kind under one parent, in their order.</summary>
     /// <typeparam name="TItem">The kind of the items.</typeparam>
     /// <param name="parentId">
-    /// The id of the job for roles and of the role for bullets; nothing for contacts and jobs.
+    /// The id of the item the list stands under, or nothing for a kind that stands directly in the library.
     /// </param>
     /// <returns>The items; none for an unknown parent.</returns>
     public IReadOnlyList<TItem> ListOf<TItem>(Guid? parentId)
@@ -100,6 +99,27 @@ public sealed class UserLibrary
                 make: position => values.Make(seed: seed, accountId: AccountId, position: position));
     }
 
+    /// <summary>
+    /// Adds an item at the end of the items of its kind under its parent. The parent is looked up before the room is
+    /// counted: an id that no item has, or one of another kind, is not found, also in a full library.
+    /// </summary>
+    /// <typeparam name="TItem">The kind of the item.</typeparam>
+    /// <typeparam name="TParent">The kind of the item it stands under.</typeparam>
+    /// <param name="parentId">The id of the parent.</param>
+    /// <param name="seed">The id and the time of creation.</param>
+    /// <param name="values">The values of the item.</param>
+    /// <returns>The item, or why it was not added.</returns>
+    public LibraryChangeResult Add<TItem, TParent>(Guid parentId, ItemSeed seed, ChildValues<TItem, TParent> values)
+            where TItem : LibraryItem
+            where TParent : LibraryItem
+    {
+        return _list.Find<TParent>(id: parentId) is TParent parent
+                ? AddTo(
+                        parentId: parentId,
+                        make: position => values.Make(seed: seed, parent: parent, position: position))
+                : Refuse(outcome: LibraryChangeOutcome.NotFound);
+    }
+
     /// <summary>Adds a job with its first role at the end of the jobs.</summary>
     /// <param name="jobSeed">The id and the time of creation of the job.</param>
     /// <param name="jobValues">The values of the job.</param>
@@ -125,36 +145,8 @@ public sealed class UserLibrary
                         accountId: AccountId,
                         position: position,
                         values: jobValues));
-        AddRole(jobId: jobSeed.Id, seed: roleSeed, values: roleValues);
+        Add(parentId: jobSeed.Id, seed: roleSeed, values: roleValues);
         return result;
-    }
-
-    /// <summary>Adds a role at the end of the roles of a job.</summary>
-    /// <param name="jobId">The id of the job.</param>
-    /// <param name="seed">The id and the time of creation.</param>
-    /// <param name="values">The values of the role.</param>
-    /// <returns>The role, or why it was not added.</returns>
-    public LibraryChangeResult AddRole(Guid jobId, ItemSeed seed, RoleValues values)
-    {
-        return _list.Find<Job>(id: jobId) is Job job
-                ? AddTo(
-                        parentId: jobId,
-                        make: position => new Role(seed: seed, job: job, position: position, values: values))
-                : Refuse(outcome: LibraryChangeOutcome.NotFound);
-    }
-
-    /// <summary>Adds a bullet at the end of the bullets of a role.</summary>
-    /// <param name="roleId">The id of the role.</param>
-    /// <param name="seed">The id and the time of creation.</param>
-    /// <param name="text">The text of the bullet.</param>
-    /// <returns>The bullet, or why it was not added.</returns>
-    public LibraryChangeResult AddBullet(Guid roleId, ItemSeed seed, FormattedText text)
-    {
-        return _list.Find<Role>(id: roleId) is Role role
-                ? AddTo(
-                        parentId: roleId,
-                        make: position => new Bullet(seed: seed, role: role, position: position, text: text))
-                : Refuse(outcome: LibraryChangeOutcome.NotFound);
     }
 
     /// <summary>Gives an item other values.</summary>
@@ -166,37 +158,14 @@ public sealed class UserLibrary
     public LibraryChangeResult Edit<TItem>(Guid id, int version, ItemValues<TItem> values)
             where TItem : LibraryItem
     {
-        return Edit<TItem>(id: id, version: version, edit: values.ApplyTo);
-    }
+        if (_list.Find<TItem>(id: id) is not TItem item)
+        {
+            return Refuse(outcome: LibraryChangeOutcome.NotFound);
+        }
 
-    /// <summary>Gives a job other values.</summary>
-    /// <param name="id">The id of the job.</param>
-    /// <param name="version">The version the user saw.</param>
-    /// <param name="values">The values, all of them.</param>
-    /// <returns>The job, or why it was not changed.</returns>
-    public LibraryChangeResult EditJob(Guid id, int version, JobValues values)
-    {
-        return Edit<Job>(id: id, version: version, edit: job => job.Edit(values: values));
-    }
-
-    /// <summary>Gives a role other values.</summary>
-    /// <param name="id">The id of the role.</param>
-    /// <param name="version">The version the user saw.</param>
-    /// <param name="values">The values, all of them.</param>
-    /// <returns>The role, or why it was not changed.</returns>
-    public LibraryChangeResult EditRole(Guid id, int version, RoleValues values)
-    {
-        return Edit<Role>(id: id, version: version, edit: role => role.Edit(values: values));
-    }
-
-    /// <summary>Gives a bullet another text.</summary>
-    /// <param name="id">The id of the bullet.</param>
-    /// <param name="version">The version the user saw.</param>
-    /// <param name="text">The text, as a whole.</param>
-    /// <returns>The bullet, or why it was not changed.</returns>
-    public LibraryChangeResult EditBullet(Guid id, int version, FormattedText text)
-    {
-        return Edit<Bullet>(id: id, version: version, edit: bullet => bullet.Edit(text: text));
+        return item.Version == version
+                ? Done(hasChanged: values.ApplyTo(item: item), item: item)
+                : Refuse(outcome: LibraryChangeOutcome.VersionChanged);
     }
 
     /// <summary>
@@ -236,7 +205,7 @@ public sealed class UserLibrary
     /// </summary>
     /// <typeparam name="TItem">The kind of the items.</typeparam>
     /// <param name="parentId">
-    /// The id of the job for roles and of the role for bullets; nothing for contacts and jobs.
+    /// The id of the item the list stands under, or nothing for a kind that stands directly in the library.
     /// </param>
     /// <param name="ids">The ids of the whole list in the new order, each once.</param>
     /// <returns>That the list has the order, or why it has not.</returns>
@@ -272,19 +241,6 @@ public sealed class UserLibrary
         TItem item = make(_list.NextPosition<TItem>(parentId: parentId));
         _list.Add(item: item);
         return Done(hasChanged: true, item: item);
-    }
-
-    private LibraryChangeResult Edit<TItem>(Guid id, int version, Func<TItem, bool> edit)
-            where TItem : LibraryItem
-    {
-        if (_list.Find<TItem>(id: id) is not TItem item)
-        {
-            return Refuse(outcome: LibraryChangeOutcome.NotFound);
-        }
-
-        return item.Version == version
-                ? Done(hasChanged: edit(item), item: item)
-                : Refuse(outcome: LibraryChangeOutcome.VersionChanged);
     }
 
     private LibraryChangeResult Done(bool hasChanged, LibraryItem? item)

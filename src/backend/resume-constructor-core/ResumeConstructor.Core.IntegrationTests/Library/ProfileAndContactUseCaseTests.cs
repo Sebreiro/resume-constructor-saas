@@ -476,7 +476,7 @@ public sealed class ProfileAndContactUseCaseTests : IAsyncDisposable
     /// <summary>Adds a job, its first role and bullets under it, one item for each seed.</summary>
     private static LibraryChangeResult AddFullJob(UserLibrary library, ItemSeed[] part)
     {
-        FormattedText text = BulletRules.Check(runs: [new TextRun(text: "a", isBold: false, link: null)])
+        BulletValues values = BulletValues.Check(runs: [new TextRun(text: "a", isBold: false, link: null)])
                 .Values.ShouldNotBeNull();
         LibraryChangeResult result = library.AddJob(
                 jobSeed: part[0],
@@ -486,7 +486,7 @@ public sealed class ProfileAndContactUseCaseTests : IAsyncDisposable
                         .Values.ShouldNotBeNull());
         foreach (ItemSeed seed in part.Skip(count: 2))
         {
-            result = library.AddBullet(roleId: part[1].Id, seed: seed, text: text);
+            result = library.Add(parentId: part[1].Id, seed: seed, values: values);
         }
 
         return result;

@@ -223,12 +223,12 @@ public sealed class LibraryUseCaseTests
         AddContact(library: library, seed: _seeds[5], type: ContactType.Website, value: "https://example.test");
         AddJob(library: library, job: _seeds[6], company: "First Ltd", role: _seeds[7]);
         AddJob(library: library, job: _seeds[8], company: "Second Ltd", role: _seeds[9]);
-        library.AddRole(jobId: _seeds[6].Id, seed: _seeds[10], values: RoleNamed(title: "Lead"));
-        library.AddBullet(roleId: _seeds[7].Id, seed: _seeds[11], text: TextOf(new TextRun(
+        library.Add(parentId: _seeds[6].Id, seed: _seeds[10], values: RoleNamed(title: "Lead"));
+        library.Add(parentId: _seeds[7].Id, seed: _seeds[11], values: BulletOf(new TextRun(
                 text: "Built it",
                 isBold: false,
                 link: null)));
-        library.AddBullet(roleId: _seeds[7].Id, seed: _seeds[12], text: TextOf(
+        library.Add(parentId: _seeds[7].Id, seed: _seeds[12], values: BulletOf(
                 new TextRun(text: "Led ", isBold: false, link: null),
                 new TextRun(text: "it", isBold: true, link: "https://example.test")));
         library.Order<Contact>(
@@ -261,9 +261,9 @@ public sealed class LibraryUseCaseTests
         return RoleValues.Check(title: title, start: "2020", end: null, location: null).Values.ShouldNotBeNull();
     }
 
-    private static FormattedText TextOf(params TextRun[] runs)
+    private static BulletValues BulletOf(params TextRun[] runs)
     {
-        return BulletRules.Check(runs: runs).Values.ShouldNotBeNull();
+        return BulletValues.Check(runs: runs).Values.ShouldNotBeNull();
     }
 
     private static object JobOf(string? company)
