@@ -24,6 +24,9 @@ internal static partial class DalLog
     /// <summary>The event id of the line that tells of a try to change an account that was not stored.</summary>
     internal const int AccountWriteBeatenEventId = 2005;
 
+    /// <summary>The event id of the error line of a database that holds a migration this build does not know.</summary>
+    internal const int MigrationUnknownEventId = 2006;
+
     /// <summary>
     /// Logs that the database file cannot be made or opened, with its full path. The path goes to the log only,
     /// for the operator; no HTTP response holds it.
@@ -92,4 +95,17 @@ internal static partial class DalLog
             Level = LogLevel.Information,
             Message = "The try {Attempt} to change an account was not stored: {Cause}")]
     internal static partial void AccountWriteBeaten(ILogger logger, int attempt, string cause);
+
+    /// <summary>
+    /// Logs that the database is not ready because a later build changed it. The name of the migration says which one,
+    /// and it holds nothing of a user.
+    /// </summary>
+    /// <param name="logger">The logger to write to.</param>
+    /// <param name="migration">The newest migration in the database that this build does not know.</param>
+    [LoggerMessage(
+            EventId = MigrationUnknownEventId,
+            Level = LogLevel.Error,
+            Message = "The database holds the migration {Migration}, which this build does not know, "
+                    + "so it is not ready")]
+    internal static partial void MigrationUnknown(ILogger logger, string migration);
 }

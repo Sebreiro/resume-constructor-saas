@@ -54,7 +54,8 @@ internal static class SectionProofs
         added.Body["id"].ShouldNotBeNull().GetValue<Guid>().Version.ShouldBe(expected: 7);
         ShouldHold(answer: edited, version: 2, values: ofTheFirst);
         edited.Body["id"].ShouldNotBeNull().GetValue<Guid>().ShouldBe(expected: first);
-        edited.Body["createdAt"]?.GetValue<string>().ShouldBe(expected: LibraryCalls.MomentOfTheFiller);
+        edited.Body["createdAt"].ShouldNotBeNull().GetValue<string>()
+                .ShouldBe(expected: LibraryCalls.MomentOfTheFiller);
         again.Text.ShouldBe(expected: edited.Text);
         (await StoredLibraryRows.ReadAsync(factory: factory, accountId: filled.LibraryId)).ShouldBe(expected: rows);
         JsonArray items = entry.ReadFrom(library: library.Body);

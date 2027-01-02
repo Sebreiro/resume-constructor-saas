@@ -263,8 +263,8 @@ public sealed class LibraryOrderTests
     }
 
     /// <summary>
-    /// Gives items of the same library that do not stand in a list: for the roles and the bullets one of the same kind
-    /// under another parent, and for every list one of another kind.
+    /// Gives items of the same library that do not stand in a list: for a list under an item one of the same kind under
+    /// another parent, and for every list one of another kind.
     /// </summary>
     private static async Task<Guid[]> IdsOfOtherListsAsync(HttpClient client, LibraryFiller.Filled filled, string list)
     {

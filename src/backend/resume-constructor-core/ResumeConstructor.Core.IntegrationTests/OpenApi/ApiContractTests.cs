@@ -77,7 +77,8 @@ public sealed class ApiContractTests
         JsonObject document = await GetDocumentAsync();
 
         document["servers"].ShouldBeNull();
-        Descend(root: document, names: ["info"])["title"]?.GetValue<string>().ShouldBe(expected: DocumentTitle);
+        Descend(root: document, names: ["info"])["title"].ShouldNotBeNull().GetValue<string>()
+                .ShouldBe(expected: DocumentTitle);
     }
 
     /// <summary>
@@ -93,7 +94,7 @@ public sealed class ApiContractTests
         JsonObject readiness = Descend(root: document, names: ["components", "schemas", "ServiceReadiness"]);
         string[] offered = [.. Objects(node: document).SelectMany(selector: EnumValues)];
 
-        readiness["type"]?.GetValue<string>().ShouldBe(expected: "string");
+        readiness["type"].ShouldNotBeNull().GetValue<string>().ShouldBe(expected: "string");
         EnumValues(schema: readiness).ShouldBe(expected: ["Ready", "NotReady"]);
         offered.ShouldNotBeEmpty();
         offered.ShouldNotContain(expected: "Unknown", comparer: StringComparer.Ordinal);
@@ -112,7 +113,7 @@ public sealed class ApiContractTests
         JsonObject operation = Descend(root: document, names: ["paths", ApiRoutes.ServiceStatus, "get"]);
         JsonObject responses = Descend(root: operation, names: ["responses"]);
 
-        operation["operationId"]?.GetValue<string>().ShouldBe(expected: "getServiceStatus");
+        operation["operationId"].ShouldNotBeNull().GetValue<string>().ShouldBe(expected: "getServiceStatus");
         Strings(node: operation["tags"]).ShouldBe(expected: ["service-status"]);
         SchemaReference(responses: responses, statusCode: "200", mediaType: "application/json")
                 .ShouldBe(expected: "#/components/schemas/ServiceStatusResponseDto");

@@ -222,6 +222,66 @@ public sealed class LibrarySaveTests : IAsyncDisposable
     }
 
     /// <summary>
+    /// A skill is added to a group that another request deletes between the read and the write. The add is made again
+    /// on the fresh library, where the group is gone: it answers <c>NotFound</c>, and no skill and no change is stored.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_SkillGroupDeletedMeanwhile_AnswersNotFoundAndStoresNothing()
+    {
+        ItemSeed[] seeds = LibraryFiller.NewSeeds(count: 2);
+
+        await ShouldNotAddUnderADeletedParentAsync(
+                addParent: library => library.Add(
+                        seed: seeds[0],
+                        values: SkillGroupValues.Check(name: "Tools").Values.ShouldNotBeNull()),
+                deleteParent: library => library.Delete<SkillGroup>(
+                        id: seeds[0].Id,
+                        version: 1,
+                        deletedAt: _changedAt),
+                addChild: library => library.Add(
+                        parentId: seeds[0].Id,
+                        seed: seeds[1],
+                        values: SkillValues.Check(name: "Lathe").Values.ShouldNotBeNull()),
+                actions: [ChangeAction.SkillGroupAdded, ChangeAction.SkillGroupDeleted, ChangeAction.SkillAdded]);
+    }
+
+    /// <summary>
+    /// An item is added to a custom section that another request deletes between the read and the write. The answer is
+    /// <c>NotFound</c>, and no item and no change is stored, as for a skill.
+    /// </summary>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Fact]
+    public async Task Change_CustomSectionDeletedMeanwhile_AnswersNotFoundAndStoresNothing()
+    {
+        ItemSeed[] seeds = LibraryFiller.NewSeeds(count: 2);
+
+        await ShouldNotAddUnderADeletedParentAsync(
+                addParent: library => library.Add(
+                        seed: seeds[0],
+                        values: CustomSectionValues.Check(title: "Talks").Values.ShouldNotBeNull()),
+                deleteParent: library => library.Delete<CustomSection>(
+                        id: seeds[0].Id,
+                        version: 1,
+                        deletedAt: _changedAt),
+                addChild: library => library.Add(
+                        parentId: seeds[0].Id,
+                        seed: seeds[1],
+                        values: CustomItemValues.Check(
+                                title: "On lathes",
+                                subtitle: null,
+                                start: null,
+                                end: null,
+                                runs: null).Values.ShouldNotBeNull()),
+                actions:
+                [
+                    ChangeAction.CustomSectionAdded,
+                    ChangeAction.CustomSectionDeleted,
+                    ChangeAction.CustomItemAdded,
+                ]);
+    }
+
+    /// <summary>
     /// A new item with the id of a stored one is no beaten save, although the database refuses it for a key as well: a
     /// second try could not store it either, so the error is thrown at the first one.
     /// </summary>
@@ -718,6 +778,55 @@ public sealed class LibrarySaveTests : IAsyncDisposable
             await act();
             DoBeforeEveryWrite(act: act);
         });
+    }
+
+    /// <summary>
+    /// Stores a parent, deletes it just before an add under it writes, and expects that the add was made twice, found
+    /// no parent and left only the deleted parent with its two changes.
+    /// </summary>
+    private async Task ShouldNotAddUnderADeletedParentAsync(
+            Func<UserLibrary, LibraryChangeResult> addParent,
+            Func<UserLibrary, LibraryChangeResult> deleteParent,
+            Func<UserLibrary, LibraryChangeResult> addChild,
+            ChangeAction[] actions)
+    {
+        Guid accountId = await AddAccountAsync();
+        await LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: actions[0],
+                change: addParent);
+        DoBeforeTheNextWrite(act: () => LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: actions[1],
+                change: deleteParent));
+        int runs = 0;
+
+        LibraryChangeResult result = await LibraryFiller.ChangeAsync(
+                factory: _host,
+                accountId: accountId,
+                action: actions[2],
+                change: library =>
+                {
+                    runs++;
+                    return addChild(library);
+                });
+
+        result.Outcome.ShouldBe(expected: LibraryChangeOutcome.NotFound);
+        runs.ShouldBe(expected: 2);
+        await using ResumeDbContext context = await OpenAsync(accountId: accountId);
+        LibraryItem item = (await context.Set<LibraryItem>()
+                .IgnoreQueryFilters(filterKeys: [LibraryItemMapping.DeletedFilterName])
+                .ToArrayAsync(cancellationToken: Token)).ShouldHaveSingleItem();
+        item.ParentId.ShouldBeNull();
+        item.DeletedAt.ShouldBe(expected: _changedAt);
+        ChangeAction[] stored = await context.Set<ChangeSet>()
+                .OrderBy(keySelector: change => change.Number)
+                .Select(selector: change => change.Action)
+                .ToArrayAsync(cancellationToken: Token);
+        stored.ShouldBe(expected: actions[..2]);
+        (await context.Set<ChangeEntry>().CountAsync(cancellationToken: Token)).ShouldBe(expected: 2);
     }
 
     private async Task<Guid> AddAccountAsync()

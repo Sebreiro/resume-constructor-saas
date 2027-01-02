@@ -63,7 +63,7 @@ public sealed class CreationMomentTests
         added.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: added.Text);
         MomentOf(item: added.Body).ShouldBe(expected: made);
         edited.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: edited.Text);
-        edited.Body["version"]?.GetValue<int>().ShouldBe(expected: 2);
+        edited.Body["version"].ShouldNotBeNull().GetValue<int>().ShouldBe(expected: 2);
         MomentOf(item: edited.Body).ShouldBe(expected: made);
         entry.ReadFrom(library: library.Body)[2].ShouldNotBeNull().ToJsonString()
                 .ShouldBe(expected: edited.Body.ToJsonString());

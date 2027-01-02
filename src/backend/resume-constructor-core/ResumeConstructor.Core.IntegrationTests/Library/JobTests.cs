@@ -191,8 +191,8 @@ public sealed class JobTests
         foreach (JsonObject role in (JsonObject[])
                 [FirstRoleOf(job: added.Body), FirstRoleOf(job: JobsOf(library: library)[0])])
         {
-            role["start"]?.GetValue<string>().ShouldBe(expected: start);
-            role["end"]?.GetValue<string>().ShouldBe(expected: end);
+            role["start"].ShouldNotBeNull().GetValue<string>().ShouldBe(expected: start);
+            (role["end"]?.GetValue<string>()).ShouldBe(expected: end);
             role.ContainsKey(propertyName: "end").ShouldBe(expected: end is not null);
         }
     }
@@ -355,7 +355,7 @@ public sealed class JobTests
         LibraryAnswer library = await LibraryCalls.GetLibraryAsync(client: client);
 
         edited.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: edited.Text);
-        edited.Body["version"]?.GetValue<int>().ShouldBe(expected: 2);
+        edited.Body["version"].ShouldNotBeNull().GetValue<int>().ShouldBe(expected: 2);
         edited.Body.ContainsKey(propertyName: "description").ShouldBeFalse();
         JobsOf(library: library)[0].ContainsKey(propertyName: "description").ShouldBeFalse();
     }
@@ -378,7 +378,7 @@ public sealed class JobTests
                 body: LibraryCalls.EditJobBody(version: 1, company: "First Ltd", description: "Makes examples"));
 
         answer.StatusCode.ShouldBe(expected: HttpStatusCode.OK, customMessage: answer.Text);
-        answer.Body["version"]?.GetValue<int>().ShouldBe(expected: 1);
+        answer.Body["version"].ShouldNotBeNull().GetValue<int>().ShouldBe(expected: 1);
         (await ReadRowsAsync(factory: factory, filled: filled)).ShouldBe(expected: before);
     }
 

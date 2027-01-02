@@ -2,9 +2,13 @@ using System;
 using System.Collections.Generic;
 using System.Data.Common;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Text.Json;
 using System.Threading.Tasks;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -20,8 +24,9 @@ namespace ResumeConstructor.Core.IntegrationTests.Persistence;
 
 /// <summary>
 /// Proofs of what the host does with its database file at its start: it makes the file and a missing folder,
-/// applies the migrations in every environment, gives every test host a file of its own, and does not start when
-/// the file cannot be made or opened, after one error entry that names the full path.
+/// applies the migrations in every environment, leaves a database of a later build as it is, gives every test host a
+/// file of its own, and does not start when the file cannot be made or opened, after one error entry that names the
+/// full path.
 /// </summary>
 public sealed class DatabaseStartupTests
 {
@@ -109,6 +114,41 @@ public sealed class DatabaseStartupTests
 
         using var document = JsonDocument.Parse(json: body);
         document.RootElement.GetProperty(propertyName: "status").GetString().ShouldBe(expected: "Ready");
+    }
+
+    /// <summary>
+    /// A host that starts on a database which a later build changed applies no migration to it, also when the database
+    /// lacks one of its own. It starts all the same, so the status route can answer <c>NotReady</c>, and the start
+    /// writes one entry, at error level, with the event id 2006 and the name of the migration it does not know.
+    /// </summary>
+    /// <param name="lacksOne">Whether the database also lacks the newest migration of the host.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task CreateClient_DatabaseOfALaterBuild_ChangesNothingAndAnswersNotReady(bool lacksOne)
+    {
+        using var folder = new TempFolder();
+        string databasePath = Path.Combine(path1: folder.FullPath, path2: "resume-constructor.db");
+        string[] before = await MakeTheDatabaseOfALaterBuildAsync(databasePath: databasePath, lacksOne: lacksOne);
+        using var logs = new CapturedLogs();
+        await using var factory = new ResumeApiFactory(
+                testServices: services => services.AddSingleton<ILoggerProvider>(implementationInstance: logs),
+                databasePath: databasePath);
+
+        using HttpClient client = factory.CreateClient();
+        CapturedLogEntry entry = logs.InNamespace(rootNamespace: DalNamespace).ShouldHaveSingleItem();
+        string body = await client.GetStringAsync(
+                requestUri: ApiRoutes.ServiceStatus,
+                cancellationToken: TestContext.Current.CancellationToken);
+
+        (await ReadHistoryAsync(factory: factory)).ShouldBe(expected: before);
+        entry.Category.ShouldBe(expected: typeof(DatabaseMigrator).FullName);
+        entry.Level.ShouldBe(expected: LogLevel.Error);
+        entry.EventId.ShouldBe(expected: MigrationUnknownEventId);
+        entry.Value(name: "Migration").ShouldBe(expected: LaterMigration.Name);
+        using var document = JsonDocument.Parse(json: body);
+        document.RootElement.GetProperty(propertyName: "status").GetString().ShouldBe(expected: "NotReady");
     }
 
     /// <summary>
@@ -235,6 +275,39 @@ public sealed class DatabaseStartupTests
     private const string DalNamespace = "ResumeConstructor.Core.DAL";
     private const string LocalDatabasePath = ".local/data/resume-constructor.db";
     private const int DatabaseUnavailableEventId = 2000;
+    private const int MigrationUnknownEventId = 2006;
+
+    /// <summary>Makes a database that a later build changed, and gives the migrations in its history.</summary>
+    private static async Task<string[]> MakeTheDatabaseOfALaterBuildAsync(string databasePath, bool lacksOne)
+    {
+        await using var factory = new ResumeApiFactory(databasePath: databasePath);
+        await using ResumeDbContext context = await OpenAsync(factory: factory);
+        if (lacksOne)
+        {
+            await context.GetService<IMigrator>().MigrateAsync(
+                    targetMigration: context.Database.GetMigrations().SkipLast(count: 1).Last(),
+                    cancellationToken: TestContext.Current.CancellationToken);
+        }
+
+        await LaterMigration.AddAsync(factory: factory);
+        return await ReadHistoryAsync(factory: factory);
+    }
+
+    private static async Task<string[]> ReadHistoryAsync(ResumeApiFactory factory)
+    {
+        await using ResumeDbContext context = await OpenAsync(factory: factory);
+        return
+        [
+            .. await context.Database.GetAppliedMigrationsAsync(
+                    cancellationToken: TestContext.Current.CancellationToken),
+        ];
+    }
+
+    private static async Task<ResumeDbContext> OpenAsync(ResumeApiFactory factory)
+    {
+        return await factory.Services.GetRequiredService<IDbContextFactory<ResumeDbContext>>().CreateDbContextAsync(
+                cancellationToken: TestContext.Current.CancellationToken);
+    }
 
     private sealed class TempFolder : IDisposable
     {
