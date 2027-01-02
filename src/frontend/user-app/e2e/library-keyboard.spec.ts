@@ -1,9 +1,15 @@
-import type { Page } from "@playwright/test";
-import { expectFocusOn, reachableStops, stopsThrough, tabReachesLinks } from "./account.ts";
 import type { FocusStop } from "./account.ts";
 import { expect, test } from "./fixtures.ts";
-import { openFilledLibrary } from "./library-content.ts";
 import type { LibraryContent } from "./library-content.ts";
+import {
+  actionsOf,
+  actionsOfOnly,
+  buttonStop,
+  expectSeenFocusOn,
+  footerStops,
+  startJourney,
+  stopsOfSections,
+} from "./library-journey.ts";
 import {
   bulletArea,
   bulletField,
@@ -11,26 +17,11 @@ import {
   expectText,
   inMain,
   libraryTexts,
-  openLibrary,
   partOf,
   pressCommand,
   saveForm,
-  sectionLinkStops,
   selectBack,
 } from "./library.ts";
-
-const headerStops: readonly FocusStop[] = [
-  { landmark: "banner", role: "link", name: "Resume Constructor" },
-  { landmark: "banner", role: "link", name: "Library" },
-  { landmark: "banner", role: "link", name: "Account" },
-  { landmark: "banner", role: "button", name: "Sign out" },
-  { landmark: "banner", role: "combobox", name: "Language" },
-];
-
-const footerStops: readonly FocusStop[] = [
-  { landmark: "contentinfo", role: "link", name: "Terms of Service" },
-  { landmark: "contentinfo", role: "link", name: "Privacy Policy" },
-];
 
 const [company, title, earlierTitle] = ["Example Works", "Senior engineer", "Engineer"] as const;
 
@@ -57,119 +48,13 @@ const roleRest: readonly FocusStop[] = [
 
 const endFields: readonly FocusStop[] = [inMain("combobox", "End month"), inMain("textbox", "End year")];
 
-const addProfile = inMain("button", "Add your profile");
-
 const addContactButton = inMain("button", libraryTexts.addContact);
 
 const addJobButton = inMain("button", libraryTexts.addJob);
 
-const addRoleButton = inMain("button", `${libraryTexts.addRole} ${company}`);
+const addRoleButton = buttonStop(libraryTexts.addRole, company);
 
-const addBulletButton = inMain("button", `${libraryTexts.addBullet} ${title}`);
-
-/**
- * Gives the stops of the action row of an item, in their order.
- *
- * @param name - The name of the item in the names of its buttons.
- * @param buttons - The texts of the buttons the item has; all four when absent.
- * @returns The stops.
- */
-const actionsOf = (
-  name: string,
-  buttons: readonly string[] = [libraryTexts.edit, libraryTexts.moveUp, libraryTexts.moveDown, libraryTexts.delete],
-): readonly FocusStop[] => buttons.map((text) => inMain("button", `${text} ${name}`));
-
-/**
- * Sees that keyboard focus is on one element, and that a person sees it there: the element has the focus ring and some
- * of it stands inside the window.
- *
- * @param page - The page of the test.
- * @param stop - The element.
- */
-const expectSeenFocusOn = async (page: Page, stop: FocusStop): Promise<void> => {
-  await expectFocusOn(page, stop);
-  const readRing = () =>
-    page.locator(":focus").evaluate((element) => {
-      const { outlineStyle, outlineWidth, outlineColor } = getComputedStyle(element);
-      const { top, bottom, left, right } = element.getBoundingClientRect();
-      const isInWindow = bottom > 0 && right > 0 && top < window.innerHeight && left < window.innerWidth;
-      return { outlineStyle, outlineWidth, outlineColor, isInWindow };
-    });
-
-  await expect.poll(readRing, `the focus ring of the ${stop.role} "${stop.name}"`).toEqual({
-    outlineStyle: "solid",
-    outlineWidth: "2px",
-    outlineColor: "rgb(11, 98, 196)",
-    isInWindow: true,
-  });
-};
-
-/**
- * Presses Tab once for each stop and sees focus arrive on it with its ring.
- *
- * @param page - The page of the test.
- * @param stops - The stops, in order, from where focus is.
- */
-const walk = async (page: Page, stops: readonly FocusStop[]): Promise<void> => {
-  for (const stop of stops) {
-    await page.keyboard.press("Tab");
-
-    await expectSeenFocusOn(page, stop);
-  }
-};
-
-/**
- * What {@link startJourney} gives a test.
- */
-interface Journey {
-  /** Walks with Tab to a stop of the page at rest, over every stop before it, from its top or from another stop. */
-  readonly walkTo: (stop: FocusStop, after?: FocusStop) => Promise<void>;
-
-  /** Walks with Tab over these stops from where focus is, without the links a browser does not stop on. */
-  readonly walkOn: (stops: readonly FocusStop[]) => Promise<void>;
-
-  /** Sees that no pointer touched the page since the journey began. */
-  readonly expectNoPointer: () => Promise<void>;
-}
-
-/**
- * Opens a filled library for a test that uses nothing but keys from then on, with focus at the top of the page.
- *
- * @param page - The page of the test.
- * @param content - What the library holds.
- * @param stops - The stops of the sections at rest, in order. The links to the sections stand before them.
- * @returns The walks of the journey.
- */
-const startJourney = async (page: Page, content: LibraryContent, stops: readonly FocusStop[]): Promise<Journey> => {
-  const reachesLinks = await tabReachesLinks(page);
-  await openFilledLibrary(page, content);
-  await openLibrary(page);
-  const all = [...headerStops, ...sectionLinkStops, ...stops, ...footerStops];
-  const own = (stop: FocusStop): FocusStop =>
-    all.find(({ role, name }) => role === stop.role && name === stop.name) ?? stop;
-  await page.evaluate(() => {
-    const presses: string[] = [];
-    Object.assign(window, { pointerPresses: presses });
-    for (const type of ["pointerdown", "mousedown", "touchstart"]) {
-      document.addEventListener(type, () => presses.push(type), true);
-    }
-  });
-
-  return {
-    walkTo: (stop, after) =>
-      walk(
-        page,
-        reachableStops(stopsThrough(all, own(stop), after === undefined ? undefined : own(after)), reachesLinks),
-      ),
-    walkOn: (part) => walk(page, reachableStops(part, reachesLinks)),
-    expectNoPointer: async () => {
-      const presses = await page.evaluate(
-        () => (window as unknown as { readonly pointerPresses: readonly string[] }).pointerPresses,
-      );
-      expect(presses).toEqual([]);
-    },
-  };
-};
+const addBulletButton = buttonStop(libraryTexts.addBullet, title);
 
 const bulletOf = (text: string) => [{ text, bold: false }];
 
@@ -177,13 +62,25 @@ const jobWithBullets = (...bullets: readonly string[]): LibraryContent => ({
   jobs: [{ company, roles: [{ title, start: "2020", bullets: bullets.map(bulletOf) }] }],
 });
 
+/**
+ * Gives the stops of a library with nothing but the job of {@link jobWithBullets}.
+ *
+ * @param bullets - The stops of its bullets.
+ */
+const jobStops = (...bullets: readonly FocusStop[]): readonly FocusStop[] =>
+  stopsOfSections({
+    work: [
+      ...actionsOfOnly(company),
+      ...actionsOf(title, [libraryTexts.edit]),
+      ...bullets,
+      addBulletButton,
+      addRoleButton,
+    ],
+  });
+
 test("with the keyboard alone a user adds a job with its first role", async ({ page }) => {
   const { keyboard } = page;
-  const { walkTo, walkOn, expectNoPointer } = await startJourney(page, {}, [
-    addProfile,
-    addContactButton,
-    addJobButton,
-  ]);
+  const { walkTo, walkOn, expectNoPointer } = await startJourney(page, {}, stopsOfSections({}));
 
   await walkTo(addJobButton);
   await keyboard.press("Enter");
@@ -216,11 +113,7 @@ test("with the keyboard alone a user adds a job with its first role", async ({ p
   await expect(card.getByText("A maker of everything", { exact: true })).toBeVisible();
   await expect(card.getByRole("heading", { level: 4 })).toHaveText([title]);
   await expect(card.getByText("March 2021 – present", { exact: true })).toBeVisible();
-  await walkOn([
-    ...actionsOf(company, [libraryTexts.edit, libraryTexts.delete]),
-    ...actionsOf(title, [libraryTexts.edit]),
-    addBulletButton,
-  ]);
+  await walkOn([...actionsOfOnly(company), ...actionsOf(title, [libraryTexts.edit]), addBulletButton]);
   await expectNoPointer();
 });
 
@@ -228,15 +121,7 @@ test("with the keyboard alone a user adds a bullet with a bold word and a link",
   const { keyboard } = page;
   const address = inMain("textbox", "Link address");
   const back = inMain("button", "Back to the text");
-  const { walkTo, walkOn, expectNoPointer } = await startJourney(page, jobWithBullets(), [
-    addProfile,
-    addContactButton,
-    ...actionsOf(company, [libraryTexts.edit, libraryTexts.delete]),
-    ...actionsOf(title, [libraryTexts.edit]),
-    addBulletButton,
-    addRoleButton,
-    addJobButton,
-  ]);
+  const { walkTo, walkOn, expectNoPointer } = await startJourney(page, jobWithBullets(), jobStops());
 
   await walkTo(addBulletButton);
   await keyboard.press("Enter");
@@ -282,16 +167,11 @@ test("with the keyboard alone a user adds a bullet with a bold word and a link",
 test("with the keyboard alone a user moves a bullet twice, and focus stays on the button", async ({ page }) => {
   const { keyboard } = page;
   const texts = bulletsOf(page).getByRole("paragraph");
-  const { walkTo, walkOn, expectNoPointer } = await startJourney(page, jobWithBullets("First", "Second", "Third"), [
-    addProfile,
-    addContactButton,
-    ...actionsOf(company, [libraryTexts.edit, libraryTexts.delete]),
-    ...actionsOf(title, [libraryTexts.edit]),
-    ...actionsOf("Bullet 1"),
-    ...actionsOf("Bullet 2"),
-    ...actionsOf("Bullet 3"),
-    addBulletButton,
-  ]);
+  const { walkTo, walkOn, expectNoPointer } = await startJourney(
+    page,
+    jobWithBullets("First", "Second", "Third"),
+    jobStops(...[1, 2, 3].flatMap((number) => actionsOf(`Bullet ${String(number)}`))),
+  );
   const moveUp = (number: number): FocusStop => inMain("button", `${libraryTexts.moveUp} Bullet ${String(number)}`);
 
   await walkTo(moveUp(3));
@@ -326,14 +206,13 @@ test("with the keyboard alone a user deletes a contact", async ({ page }) => {
     { type: "Email", value: email },
     { type: "Website", value: site },
   ];
-  const { walkTo, walkOn, expectNoPointer } = await startJourney(page, { contacts }, [
-    addProfile,
-    ...actionsOf(`E-mail ${email}`),
-    inMain("link", site),
-    ...actionsOf(`Website ${site}`),
-    addContactButton,
-    addJobButton,
-  ]);
+  const { walkTo, walkOn, expectNoPointer } = await startJourney(
+    page,
+    { contacts },
+    stopsOfSections({
+      contacts: [...actionsOf(`E-mail ${email}`), inMain("link", site), ...actionsOf(`Website ${site}`)],
+    }),
+  );
 
   await walkTo(remove);
   await keyboard.press("Enter");
@@ -350,9 +229,13 @@ test("with the keyboard alone a user deletes a contact", async ({ page }) => {
   const items = partOf(page, libraryTexts.contacts).getByRole("listitem");
   await expect(items).toHaveCount(1);
   await expect(items).toContainText(email);
-  await walkOn([...actionsOf(`E-mail ${email}`, [libraryTexts.edit, libraryTexts.delete]), addContactButton]);
+  await walkOn([...actionsOfOnly(`E-mail ${email}`), addContactButton]);
   await expectNoPointer();
 });
+
+const work = "https://example.test/work";
+
+const planner = "https://planner.example.test/about";
 
 /**
  * A library with one item of each kind at least, and a list with two items for each kind that can be moved but a job.
@@ -370,36 +253,76 @@ const fullLibrary: LibraryContent = {
         {
           title,
           start: "2021-03",
-          bullets: [bulletOf("Led a team"), [{ text: "the work", bold: false, link: "https://example.test/work" }]],
+          bullets: [bulletOf("Led a team"), [{ text: "the work", bold: false, link: work }]],
         },
         { title: earlierTitle, start: "2018", end: "2021-02" },
       ],
     },
   ],
+  summaries: [
+    { label: "Backend roles", runs: bulletOf("Builds quiet systems") },
+    { runs: [{ text: "my talk", bold: true, link: work }] },
+  ],
+  education: [
+    { qualification: "BSc in Physics", institution: "Example University", start: "2015", end: "2018" },
+    { qualification: "MSc in Statistics", institution: "Sample Institute" },
+  ],
+  skillGroups: [{ name: "Design tools", skills: ["Drawing", "Sketching"] }, { name: "Databases" }],
+  languages: [
+    { name: "Portuguese", level: "B2" },
+    { name: "Ukrainian", level: "Native" },
+  ],
+  projects: [{ name: "Route planner", link: planner }, { name: "Seed library" }],
+  certifications: [{ name: "First aid" }, { name: "Forklift license", link: work }],
+  ownSections: [
+    { title: "Volunteering", items: [{ title: "Festival" }, { title: "Food bank" }] },
+    { title: "Awards", items: [{ title: "Best talk", runs: [{ text: "the prize", bold: false, link: work }] }] },
+  ],
 };
 
-const fullLibraryStops: readonly FocusStop[] = [
-  ...actionsOf("Profile", [libraryTexts.edit]),
-  ...actionsOf(`E-mail ${email}`),
-  inMain("link", site),
-  ...actionsOf(`Talks ${site}`),
-  addContactButton,
-  ...actionsOf(company, [libraryTexts.edit, libraryTexts.delete]),
-  ...actionsOf(title),
-  ...actionsOf("Bullet 1"),
-  inMain("link", "the work"),
-  ...actionsOf("Bullet 2"),
-  addBulletButton,
-  ...actionsOf(earlierTitle),
-  inMain("button", `${libraryTexts.addBullet} ${earlierTitle}`),
-  addRoleButton,
-  addJobButton,
-];
+const fullLibraryStops = stopsOfSections({
+  profile: actionsOf("Profile", [libraryTexts.edit]),
+  contacts: [...actionsOf(`E-mail ${email}`), inMain("link", site), ...actionsOf(`Talks ${site}`)],
+  summaries: [...actionsOf("Backend roles"), inMain("link", "my talk"), ...actionsOf("Summary 2")],
+  work: [
+    ...actionsOfOnly(company),
+    ...actionsOf(title),
+    ...actionsOf("Bullet 1"),
+    inMain("link", "the work"),
+    ...actionsOf("Bullet 2"),
+    addBulletButton,
+    ...actionsOf(earlierTitle),
+    buttonStop(libraryTexts.addBullet, earlierTitle),
+    addRoleButton,
+  ],
+  education: [...actionsOf("BSc in Physics"), ...actionsOf("MSc in Statistics")],
+  skills: [
+    ...actionsOf("Design tools"),
+    ...actionsOf("Drawing"),
+    ...actionsOf("Sketching"),
+    buttonStop(libraryTexts.addSkill, "Design tools"),
+    ...actionsOf("Databases"),
+    buttonStop(libraryTexts.addSkill, "Databases"),
+  ],
+  languages: [...actionsOf("Portuguese"), ...actionsOf("Ukrainian")],
+  projects: [inMain("link", planner), ...actionsOf("Route planner"), ...actionsOf("Seed library")],
+  certifications: [...actionsOf("First aid"), inMain("link", work), ...actionsOf("Forklift license")],
+  ownSections: [
+    ...actionsOf("Volunteering"),
+    ...actionsOf("Festival"),
+    ...actionsOf("Food bank"),
+    buttonStop(libraryTexts.addOwnItem, "Volunteering"),
+    ...actionsOf("Awards"),
+    inMain("link", "the prize"),
+    ...actionsOfOnly("Best talk"),
+    buttonStop(libraryTexts.addOwnItem, "Awards"),
+  ],
+});
 
 test("Tab reads every item of a full library in the order of the page, and no heading is a stop", async ({ page }) => {
   const { walkTo, walkOn } = await startJourney(page, fullLibrary, fullLibraryStops);
 
-  await walkTo(addJobButton);
+  await walkTo(inMain("button", libraryTexts.addOwnSection));
   await walkOn(footerStops);
 });
 
@@ -443,16 +366,11 @@ test("a changed item gives focus to its Edit button, and a closed form of a new 
   page,
 }) => {
   const { keyboard } = page;
-  const { walkTo, walkOn, expectNoPointer } = await startJourney(page, jobWithBullets("Led a team"), [
-    addProfile,
-    addContactButton,
-    ...actionsOf(company, [libraryTexts.edit, libraryTexts.delete]),
-    ...actionsOf(title, [libraryTexts.edit]),
-    ...actionsOf("Bullet 1", [libraryTexts.edit, libraryTexts.delete]),
-    addBulletButton,
-    addRoleButton,
-    addJobButton,
-  ]);
+  const { walkTo, walkOn, expectNoPointer } = await startJourney(
+    page,
+    jobWithBullets("Led a team"),
+    jobStops(...actionsOfOnly("Bullet 1")),
+  );
   const edit = inMain("button", `${libraryTexts.edit} Bullet 1`);
 
   await walkTo(edit);
