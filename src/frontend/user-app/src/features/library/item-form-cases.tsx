@@ -15,7 +15,7 @@ import {
   sessionQueryOptions,
 } from "@/api";
 import type { LibraryOperationName, LibraryResponseDto } from "@/api";
-import { renderScreen } from "@/shared/testing";
+import { pressByKey, renderScreen } from "@/shared/testing";
 
 /**
  * For component tests only. The stored item of a form after another tab changed it.
@@ -147,9 +147,15 @@ const PageOfAccount = ({ children }: { readonly children: ReactElement }) => {
 };
 
 /**
+ * Makes the page a strict one, as in the app: in development React takes each new part off the page once and puts it
+ * back. WebKit cannot move a form without taking it out of the page. When React does so in the step of a key, the key
+ * stands in its place and the cursor goes to the end. That is so in development only, so the page is none there.
+ */
+const AppMode = "moveBefore" in Element.prototype ? StrictMode : Fragment;
+
+/**
  * For component tests only. Renders the page of a form for a signed-in user, as the app does for each account, opens
- * the form and types the text of its kind. As in the app the page is a strict one: in development React takes each new
- * part off the page once and puts it back.
+ * the form and types the text of its kind.
  *
  * @param kind - The form.
  * @returns What the rendered screen gives, and what the field held when the form opened.
@@ -158,9 +164,9 @@ export const renderTypedForm = async (kind: ItemFormKind) => {
   await applyAccountMock({ session: "signed-in" });
   await applyLibraryMock({ library: kind.library });
   const strictPage = (
-    <StrictMode>
+    <AppMode>
       <PageOfAccount>{kind.page}</PageOfAccount>
-    </StrictMode>
+    </AppMode>
   );
   const rendered = await renderScreen(strictPage, { path: "/library" });
   await kind.open();
@@ -177,15 +183,6 @@ export const renderTypedForm = async (kind: ItemFormKind) => {
 const refuse = async ({ operation }: ItemFormKind, press: () => Promise<void> = () => save.click()): Promise<void> => {
   await applyLibraryMock({ calls: { [operation]: "NotFound" } });
   await press();
-};
-
-/**
- * Presses "Save" with the keyboard, for a case whose point is the focus after it. Safari gives a button that is pressed
- * with the pointer no focus. Nothing is lost by that: the next Tab goes on from the pressed button.
- */
-const pressSaveByKey = async (): Promise<void> => {
-  save.element().focus();
-  await userEvent.keyboard("{Enter}");
 };
 
 const accountCases = (kind: ItemFormKind): void => {
@@ -210,7 +207,7 @@ const accountCases = (kind: ItemFormKind): void => {
       await applyAccountMock({ session });
       const isGone = kind.gone !== undefined;
 
-      await refuse(kind, pressSaveByKey);
+      await refuse(kind, () => pressByKey(save));
 
       await expect.element(message).toHaveTextContent(isGone ? goneTexts[kind.gone.what] : failedText);
       expect(form.getByText("Trace ID: 00-mock-trace-02", { exact: true }).elements()).toHaveLength(isGone ? 0 : 1);

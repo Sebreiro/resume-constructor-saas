@@ -223,13 +223,14 @@ test("a later load that fails without a change before it does not say that one i
 });
 
 test("asks once when it opens and again on the next visit, and shows nothing of the first answer", async () => {
-  const { router, title, headingsNow, paragraphs } = await renderLibrary();
+  const { queryClient, router, title, headingsNow, paragraphs } = await renderLibrary();
   await expect.poll(headingsNow).toEqual(sectionHeadings.en);
   await waitForArrival();
   expect(libraryReads()).toBe(1);
 
   await router.navigate({ to: "/terms" });
   await expect.element(title).not.toBeInTheDocument();
+  await expect.poll(() => queryClient.getQueryData(libraryQueryOptions().queryKey)).toBeUndefined();
   await applyLibraryMock({ library: "loading" });
   await router.navigate({ to: "/library" });
 

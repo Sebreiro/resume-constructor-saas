@@ -4,7 +4,7 @@ import { expect, test, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { mockCreatedAt, mockEmptyLibrary, mockFilledLibrary } from "@/api";
 import type { LibraryChange, LibraryResponseDto } from "@/api";
-import { renderScreen, waitForArrival } from "@/shared/testing";
+import { pressByKey, renderScreen, waitForArrival } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
 import { ItemForm, PageButton } from "./item-form";
 import { useItemSave } from "./use-item-save";
@@ -255,7 +255,7 @@ test("the library of another account after a save is not announced and moves no 
   await renderOpen(save);
   await field.fill("typed");
 
-  await button("Save").click();
+  await pressByKey(button("Save"));
 
   await expect.poll(() => save.mock.calls).toEqual([["typed"]]);
   await waitForArrival();

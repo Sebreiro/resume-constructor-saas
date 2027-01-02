@@ -25,7 +25,7 @@ import type {
   RoleResponseDto,
 } from "@/api";
 import { setLanguage } from "@/shared/i18n";
-import { expectRequestProblem, requestKindCases, waitForArrival } from "@/shared/testing";
+import { expectRequestProblem, pressByKey, requestKindCases, waitForArrival } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
 import { AnnouncementRegion, useAnnouncement } from "./announcement-region";
 import { ItemForm, PageButton } from "./item-form";
@@ -538,7 +538,7 @@ test.for(requestKindCases)("shows a failed save with its text, and Save tries ag
   await renderTypedForm(editKind);
   failSave.mockReturnValueOnce(row.error);
 
-  await save.click();
+  await pressByKey(save);
 
   await expectRequestProblem(form, row);
   await expectTyped();

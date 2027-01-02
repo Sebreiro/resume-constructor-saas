@@ -591,6 +591,9 @@ const makeRoomToScroll = async (): Promise<void> => {
   onTestFinished(() => page.viewport(414, 896));
 };
 
+/**
+ * A browser scrolls by whole pixels, so the lower edge of the button can be half a pixel under the one of the window.
+ */
 test("scrolls the pressed button into view when its item leaves the window", async () => {
   await makeRoomToScroll();
   await renderContacts({ library: threeContacts });
@@ -603,7 +606,7 @@ test("scrolls the pressed button into view when its item leaves the window", asy
 
   await expect.poll(sentLibraryRequests).toHaveLength(1);
   await expect.element(moveDown).toHaveFocus();
-  expect(bottomNow()).toBeLessThanOrEqual(window.innerHeight);
+  expect(bottomNow()).toBeLessThanOrEqual(window.innerHeight + 0.5);
 });
 
 test("brings the text of a failed move into the window, with the pressed button", async () => {

@@ -12,7 +12,7 @@ import {
 } from "@/api";
 import type { LibraryMockAnswer } from "@/api";
 import { renderScreen, waitForArrival } from "@/shared/testing";
-import { makeTallPage } from "./item-form-cases";
+import { isInSight, makeTallPage } from "./item-form-cases";
 import { LibraryScreen } from "./library-screen";
 import { button, heading } from "./library-test-page";
 
@@ -83,10 +83,20 @@ const expectNothingMovesDuring = async (step: () => Promise<unknown>): Promise<v
   expect(placeNow()).toEqual(before);
 };
 
+/**
+ * Gives a button focus and waits until the view is at it: WebKit brings it into the window after the call only.
+ *
+ * @param place - The button.
+ */
+const goTo = async (place: typeof elsewhere): Promise<void> => {
+  place.element().focus();
+  await expect.poll(() => isInSight(place)).toBe(true);
+};
+
 test("opens the page at the section of the address, once", async () => {
   const { readAgain } = await openAt("/library#experience");
   await expectAtWork();
-  elsewhere.element().focus();
+  await goTo(elsewhere);
 
   await expectNothingMovesDuring(readAgain);
 
@@ -121,7 +131,7 @@ test("leaves the user alone who put focus somewhere else while the library was l
  * @param path - The address.
  * @param meanwhile - What the user does before the library is there.
  */
-const tryAgainAt = async (path: string, meanwhile?: () => void): Promise<void> => {
+const tryAgainAt = async (path: string, meanwhile?: () => Promise<void>): Promise<void> => {
   await openAt(path, "failed");
   await expect.element(page.getByRole("alert")).toBeVisible();
   const readsBefore = libraryReads();
@@ -129,7 +139,7 @@ const tryAgainAt = async (path: string, meanwhile?: () => void): Promise<void> =
   await button("Try again").click();
   await expect.poll(() => button("Try again").element().getAttribute("aria-disabled")).toBe("true");
   await expect.poll(libraryReads).toBe(readsBefore + 1);
-  meanwhile?.();
+  await meanwhile?.();
   releaseHeldLibraryRequests();
 };
 
@@ -147,8 +157,8 @@ test.for(["/library#experience", "/library"])(
   "after 'Try again' on %s the user stays in the header who went there meanwhile",
   async (address) => {
     let scrolled = 0;
-    await tryAgainAt(address, () => {
-      elsewhere.element().focus();
+    await tryAgainAt(address, async () => {
+      await goTo(elsewhere);
       scrolled = window.scrollY;
     });
 
@@ -222,7 +232,7 @@ test("the next visit opens the page at the section again", async () => {
 test("a tab that is shown again asks the session and moves neither focus nor the view", async () => {
   const { queryClient } = await openAt("/library#experience");
   await expectAtWork();
-  button("Edit Profile").element().focus();
+  await goTo(button("Edit Profile"));
   const answersBefore = queryClient.getQueryState(sessionKey)?.dataUpdateCount ?? 0;
 
   await expectNothingMovesDuring(async () => {

@@ -12,11 +12,13 @@ const library: LibraryResponseDto = mockFilledLibrary;
 const nothing = (): void => undefined;
 
 /**
- * A form that another part of the page takes over at a press of F2, as an item does when it was just made.
+ * A form that another part of the page takes over at a press of F2, as an item does when it was just made, and at the
+ * first key in the field "Name", whose text the page holds as the forms of the library do.
  */
 const TestPage = () => {
   const libraryPage = useLibraryPage(library, { announce: nothing, onSavedNotRead: nothing });
   const [isTaken, setIsTaken] = useState(false);
+  const [name, setName] = useState("one name");
 
   return (
     <>
@@ -38,6 +40,14 @@ const TestPage = () => {
             setIsTaken((was) => was || key === "F2");
           }}
         >
+          <input
+            aria-label="Name"
+            value={name}
+            onChange={({ target }) => {
+              setName(target.value);
+              setIsTaken(true);
+            }}
+          />
           <input aria-label="Line" defaultValue="one line" />
           <input aria-label="Address" type="email" defaultValue="ada@example.test" />
           <div role="textbox" aria-label="Area" contentEditable suppressContentEditableWarning>
@@ -96,6 +106,23 @@ test.for(
     expect(textNow()).toBe(`${before.slice(0, -2)}x${before.slice(-2)}`);
   },
 );
+
+test.for([
+  { browser: "as it is", prepare: nothing },
+  { browser: "without moveBefore", prepare: withoutMove },
+])("a key whose own step gives the form another place leaves the cursor after it: $browser", async ({ prepare }) => {
+  prepare();
+  await renderScreen(strictPage, { path: "/library" });
+  const field = page.getByRole("textbox", { name: "Name", exact: true });
+  await field.click();
+  await userEvent.keyboard("{End}{ArrowLeft}{ArrowLeft}");
+
+  await userEvent.keyboard("xy");
+
+  await expect.element(page.getByRole("listitem")).toBeInTheDocument();
+  await expect.element(field).toHaveFocus();
+  await expect.element(field).toHaveValue("one naxyme");
+});
 
 test("the element of a form leaves the document with the form", async () => {
   const { screen } = await renderScreen(strictPage, { path: "/library" });

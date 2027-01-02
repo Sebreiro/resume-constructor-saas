@@ -3,6 +3,7 @@ import { page } from "vitest/browser";
 import { applyLibraryMock, sentLibraryRequests } from "@/api";
 import type { RoleResponseDto } from "@/api";
 import { setLanguage } from "@/shared/i18n";
+import { pressByKey } from "@/shared/testing";
 import {
   button,
   heading,
@@ -108,7 +109,7 @@ test("shows that the role is the only one when another tab deleted the others, a
   const question = page.getByRole("group", { name: /^Delete “Senior engineer”/u });
   await applyLibraryMock({ library: withRoles(seniorRole), calls: { deleteRole: "LastRole" } });
 
-  await confirm.click();
+  await pressByKey(confirm);
 
   await expect.element(question.getByRole("alert")).toHaveTextContent(lastRoleText);
   await expect.element(confirm).toHaveAttribute("aria-disabled", "true");

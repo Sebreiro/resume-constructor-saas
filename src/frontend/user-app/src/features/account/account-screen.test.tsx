@@ -436,7 +436,7 @@ test("signed out: the title only", async () => {
 
   await expect.poll(() => queryClient.getQueryData(sessionKey)).toEqual({ state: "SignedOut" });
   await expect.element(title).toBeVisible();
-  expect(pageText()).toBe(titleText);
+  await expect.poll(pageText).toBe(titleText);
   expect(pairParts()).toEqual([]);
   expect(screen.getByRole("status").elements()).toHaveLength(0);
   expect(screen.getByRole("button").elements()).toHaveLength(0);
