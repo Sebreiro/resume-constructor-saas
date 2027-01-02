@@ -5,6 +5,7 @@ using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Routing.Patterns;
+using ResumeConstructor.Core.DAL.ChangeLog;
 using ResumeConstructor.Core.Domain.Library;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 using Shouldly;
@@ -46,9 +47,16 @@ internal sealed class RouteSample
     internal string? ReasonWithoutIds { get; init; }
 
     /// <summary>
-    /// Gets the action of the change set that the call writes; nothing for a route that does not change the library.
+    /// Gets the action of the change set that the call writes; nothing for a route that changes neither the library nor
+    /// a resume.
     /// </summary>
     internal ChangeAction? Action { get; init; }
+
+    /// <summary>
+    /// Gets what the change set of the <see cref="Action"/> belongs to. It is the library unless the row names another
+    /// one.
+    /// </summary>
+    internal ChangeScope Scope { get; init; } = ChangeScope.Library;
 
     /// <summary>Gets the query of the address without its question mark; nothing for a route without one.</summary>
     internal string? Query { get; init; }

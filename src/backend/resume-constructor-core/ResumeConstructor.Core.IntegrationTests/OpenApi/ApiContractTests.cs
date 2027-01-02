@@ -101,6 +101,56 @@ public sealed class ApiContractTests
     }
 
     /// <summary>
+    /// Each operation of the resumes has its name under the tag <c>resumes</c>, answers with the type of its success,
+    /// and answers every refusal it can give with ProblemDetails.
+    /// </summary>
+    /// <param name="path">The path in the document.</param>
+    /// <param name="method">The method.</param>
+    /// <param name="name">The name of the operation.</param>
+    /// <param name="response">The type of the answer 200; nothing for an operation that answers 204.</param>
+    /// <param name="refusals">The status codes of its refusals.</param>
+    /// <returns>A task that completes when the test has run.</returns>
+    [Theory]
+    [InlineData(ResumesPath, "get", "listResumes", "ResumesResponseDto", "401 500")]
+    [InlineData(ResumesPath, "post", "createResume", ResumeType, RefusalsOfAChange)]
+    [InlineData(ResumePath, "get", "getResume", ResumeType, "401 404 500")]
+    [InlineData(ResumePath, "put", "renameResume", ResumeType, RefusalsOfAChange)]
+    [InlineData(ResumePath, "delete", "deleteResume", null, RefusalsOfAChange)]
+    [InlineData($"{ResumePath}/items/shown", "put", "showResumeItems", ResumeType, RefusalsOfAChange)]
+    [InlineData($"{ResumePath}/items/order", "put", "orderResumeItems", ResumeType, RefusalsOfAChange)]
+    [InlineData($"{ResumePath}/sections/order", "put", "orderResumeSections", ResumeType, RefusalsOfAChange)]
+    public async Task GetOpenApiDocument_Development_DescribesEachOperationOfTheResumes(
+            string path,
+            string method,
+            string name,
+            string? response,
+            string refusals)
+    {
+        JsonObject document = await GetDocumentAsync();
+
+        JsonObject operation = Descend(root: document, names: ["paths", path, method]);
+        JsonObject responses = Descend(root: operation, names: ["responses"]);
+
+        operation["operationId"].ShouldNotBeNull().GetValue<string>().ShouldBe(expected: name);
+        Strings(node: operation["tags"]).ShouldBe(expected: ["resumes"]);
+        string[] problems = refusals.Split(separator: ' ');
+        responses.Select(selector: member => member.Key).ShouldBe(
+                expected: [response is null ? "204" : "200", .. problems],
+                ignoreOrder: true);
+        foreach (string statusCode in problems)
+        {
+            SchemaReference(responses: responses, statusCode: statusCode, mediaType: "application/problem+json")
+                    .ShouldBe(expected: "#/components/schemas/ProblemDetails");
+        }
+
+        if (response is not null)
+        {
+            SchemaReference(responses: responses, statusCode: "200", mediaType: "application/json")
+                    .ShouldBe(expected: $"#/components/schemas/{response}");
+        }
+    }
+
+    /// <summary>
     /// The status operation is named <c>getServiceStatus</c> under the tag <c>service-status</c>, answers the
     /// status DTO for 200 and ProblemDetails for 500.
     /// </summary>
@@ -256,6 +306,10 @@ public sealed class ApiContractTests
 
     private const string DocumentPath = "/openapi/v1.json";
     private const string DocumentTitle = "Resume Constructor API";
+    private const string ResumesPath = "/api/resumes";
+    private const string ResumePath = "/api/resumes/{resumeId}";
+    private const string ResumeType = "ResumeResponseDto";
+    private const string RefusalsOfAChange = "400 401 404 409 429 500";
     private const string ProductPathPrefix = "/api/";
     private const string CommittedCopyPath = "src/frontend/user-app/contract/api.json";
 

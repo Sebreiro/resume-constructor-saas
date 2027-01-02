@@ -3,6 +3,7 @@ import { expect, test } from "vitest";
 import type { ZodMiniType } from "zod/mini";
 import * as accountMocks from "./generated/mocks/account/account.msw";
 import * as libraryMocks from "./generated/mocks/library/library.faker";
+import * as resumesMocks from "./generated/mocks/resumes/resumes.faker";
 import * as serviceStatusMocks from "./generated/mocks/service-status/service-status.faker";
 import { BulletResponseDto } from "./generated/model/bullet-response-dto.zod";
 import { CertificationResponseDto } from "./generated/model/certification-response-dto.zod";
@@ -16,6 +17,8 @@ import { JobResponseDto } from "./generated/model/job-response-dto.zod";
 import { LibraryResponseDto } from "./generated/model/library-response-dto.zod";
 import { ProfileResponseDto } from "./generated/model/profile-response-dto.zod";
 import { ProjectResponseDto } from "./generated/model/project-response-dto.zod";
+import { ResumeResponseDto } from "./generated/model/resume-response-dto.zod";
+import { ResumesResponseDto } from "./generated/model/resumes-response-dto.zod";
 import { RoleResponseDto } from "./generated/model/role-response-dto.zod";
 import { ServiceStatusResponseDto } from "./generated/model/service-status-response-dto.zod";
 import { SessionResponseDto } from "./generated/model/session-response-dto.zod";
@@ -41,6 +44,7 @@ const schemaOfMock: Readonly<Record<string, ZodMiniType>> = {
   getAddSkillResponseMock: SkillResponseDto,
   getAddSpokenLanguageResponseMock: SpokenLanguageResponseDto,
   getAddSummaryResponseMock: SummaryResponseDto,
+  getCreateResumeResponseMock: ResumeResponseDto,
   getEditBulletResponseMock: BulletResponseDto,
   getEditCertificationResponseMock: CertificationResponseDto,
   getEditContactResponseMock: ContactResponseDto,
@@ -56,16 +60,23 @@ const schemaOfMock: Readonly<Record<string, ZodMiniType>> = {
   getEditSummaryResponseMock: SummaryResponseDto,
   getGetGooglePendingSignUpResponseMock: GooglePendingSignUpResponseDto,
   getGetLibraryResponseMock: LibraryResponseDto,
+  getGetResumeResponseMock: ResumeResponseDto,
   getGetServiceStatusResponseMock: ServiceStatusResponseDto,
   getGetSessionResponseMock: SessionResponseDto,
   getGetSignInMethodsResponseMock: SignInMethodsResponseDto,
   getGoogleStartResponseMock: GoogleStartResponseDto,
+  getListResumesResponseMock: ResumesResponseDto,
+  getOrderResumeItemsResponseMock: ResumeResponseDto,
+  getOrderResumeSectionsResponseMock: ResumeResponseDto,
+  getRenameResumeResponseMock: ResumeResponseDto,
   getSaveProfileResponseMock: ProfileResponseDto,
+  getShowResumeItemsResponseMock: ResumeResponseDto,
 };
 
 const mockModules: readonly Readonly<Record<string, () => unknown>>[] = [
   accountMocks,
   libraryMocks,
+  resumesMocks,
   serviceStatusMocks,
 ];
 

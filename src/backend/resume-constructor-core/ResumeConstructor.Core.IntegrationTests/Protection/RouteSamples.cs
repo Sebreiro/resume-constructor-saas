@@ -4,6 +4,7 @@ using System.Linq;
 using System.Net.Http;
 using System.Text.Json.Nodes;
 using ResumeConstructor.Core.API.Abstractions;
+using ResumeConstructor.Core.DAL.ChangeLog;
 using ResumeConstructor.Core.Domain.Library;
 using ResumeConstructor.Core.IntegrationTests.Infrastructure;
 
@@ -11,8 +12,8 @@ namespace ResumeConstructor.Core.IntegrationTests.Protection;
 
 /// <summary>
 /// The table with one row for each mapped route that needs a session. A new route gets its row here, with the ids it
-/// takes by name and, when it changes the library, the action of its change set. A route without a row fails
-/// <see cref="WrongUserTests"/>.
+/// takes by name and, when it changes the library or a resume, the action of its change set. A route without a row
+/// fails <see cref="WrongUserTests"/>.
 /// </summary>
 internal static class RouteSamples
 {
@@ -20,12 +21,12 @@ internal static class RouteSamples
     internal const string HowToAddARow =
             "Each route named here needs a session and has no row. Add one to RouteSamples: the ids it takes by name, "
                     + "or the reason why it takes none, its body, and the action of its change set when it changes "
-                    + "the library.";
+                    + "the library or a resume.";
 
-    /// <summary>What a failed walk says about a changing route of the library without an action.</summary>
+    /// <summary>What a failed walk says about a changing route of user data without an action.</summary>
     internal const string HowToAddAnAction =
-            "Each route named here changes the library, and its row in RouteSamples names no action. Add the "
-                    + "ChangeAction of the change set that it writes.";
+            "Each route named here changes the library or a resume, and its row in RouteSamples names no action. Add "
+                    + "the ChangeAction of the change set that it writes.";
 
     /// <summary>The name of the id of the library, which is the id of its account.</summary>
     internal const string LibraryId = "libraryId";
@@ -108,6 +109,9 @@ internal static class RouteSamples
     /// <summary>The name of the id of the second item of the first custom section.</summary>
     internal const string SecondCustomItemId = "secondCustomItemId";
 
+    /// <summary>The name of the id of the resume, which selects from the library.</summary>
+    internal const string ResumeId = "resumeId";
+
     /// <summary>Gets the rows.</summary>
     internal static IReadOnlyList<RouteSample> All
     {
@@ -122,13 +126,15 @@ internal static class RouteSamples
         return _all.Single(predicate: sample => IsOf(sample: sample, route: route));
     }
 
-    /// <summary>Gives the ids of a full library by the names that the rows use.</summary>
-    /// <param name="filled">The library.</param>
+    /// <summary>Gives the ids of a filled resume and of its full library by the names that the rows use.</summary>
+    /// <param name="resume">The resume, which names its library.</param>
     /// <returns>The ids.</returns>
-    internal static IReadOnlyDictionary<string, Guid> IdsOf(LibraryFiller.Filled filled)
+    internal static IReadOnlyDictionary<string, Guid> IdsOf(ResumeFiller.Filled resume)
     {
+        LibraryFiller.Filled filled = resume.Library;
         return new Dictionary<string, Guid>(comparer: StringComparer.Ordinal)
         {
+            [ResumeId] = resume.ResumeId,
             [LibraryId] = filled.LibraryId,
             [ContactId] = filled.ContactIds[0],
             [SecondContactId] = filled.ContactIds[1],
@@ -172,14 +178,22 @@ internal static class RouteSamples
         ];
     }
 
-    /// <summary>Finds the routes that change the library and have no row with an action.</summary>
+    /// <summary>Tells whether a route reads or changes what a user wrote or chose: the library or a resume.</summary>
+    /// <param name="route">A mapped route.</param>
+    /// <returns>Whether it is under one of the addresses of user data.</returns>
+    internal static bool IsOfUserData(MappedRoutes.MappedRoute route)
+    {
+        return route.IsUnder(address: ApiRoutes.Library) || route.IsUnder(address: ApiRoutes.Resumes);
+    }
+
+    /// <summary>Finds the routes that change the library or a resume and have no row with an action.</summary>
     /// <param name="routes">The mapped routes of a host.</param>
     /// <returns>The names of the routes.</returns>
     internal static IReadOnlyList<string> ChangesWithoutAnAction(IReadOnlyList<MappedRoutes.MappedRoute> routes)
     {
         return
         [
-            .. routes.Where(predicate: route => route.ChangesSomething && route.IsUnder(address: ApiRoutes.Library))
+            .. routes.Where(predicate: route => route.ChangesSomething && IsOfUserData(route: route))
                     .Select(selector: route => route.ToString())
                     .Where(predicate: route => !_all.Any(predicate: sample =>
                             sample.Action is not null && IsOf(sample: sample, route: route))),
@@ -444,6 +458,61 @@ internal static class RouteSamples
                 editBody: _ => LibraryBodies.Edit(
                         version: 1,
                         values: LibraryBodies.CustomItem(title: "Prize", start: "2023"))),
+        new RouteSample(method: HttpMethod.Get, pattern: ApiRoutes.Resumes)
+        {
+            ReasonWithoutIds = "It answers the list of the resumes of the account of the session.",
+        },
+        new RouteSample(method: HttpMethod.Post, pattern: ApiRoutes.Resumes)
+        {
+            Ids = [LibraryId],
+            Action = ChangeAction.ResumeCreated,
+            Scope = ChangeScope.Resume,
+            Body = ids => ResumeCalls.CreateBody(libraryId: ids[LibraryId], name: "Night shift lead"),
+        },
+        new RouteSample(method: HttpMethod.Get, pattern: ApiRoutes.Resume)
+        {
+            Ids = [ResumeId],
+        },
+        new RouteSample(method: HttpMethod.Delete, pattern: ApiRoutes.Resume)
+        {
+            Ids = [ResumeId],
+            Action = ChangeAction.ResumeDeleted,
+            Scope = ChangeScope.Resume,
+            Query = SeenVersion,
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.Resume)
+        {
+            Ids = [ResumeId],
+            Action = ChangeAction.ResumeRenamed,
+            Scope = ChangeScope.Resume,
+            Body = _ => ResumeCalls.RenameBody(version: 1, name: "Night shift lead"),
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.ResumeItemsShown)
+        {
+            Ids = [ResumeId, SecondContactId, RoleId],
+            Action = ChangeAction.ResumeItemsTicked,
+            Scope = ChangeScope.Resume,
+            Body = ids => ResumeCalls.ShowBody(isShown: true, itemIds: [ids[SecondContactId], ids[RoleId]]),
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.ResumeItemsOrder)
+        {
+            Ids = [ResumeId, JobId, SecondJobId],
+            Action = ChangeAction.ResumeItemsOrdered,
+            Scope = ChangeScope.Resume,
+            Body = ids => ResumeCalls.OrderBody(itemIds: [ids[SecondJobId], ids[JobId]]),
+        },
+        new RouteSample(method: HttpMethod.Put, pattern: ApiRoutes.ResumeSectionsOrder)
+        {
+            Ids = [ResumeId, CustomSectionId, SecondCustomSectionId],
+            Action = ChangeAction.ResumeSectionsOrdered,
+            Scope = ChangeScope.Resume,
+            Body = ids => ResumeCalls.OrderSectionsBody(places:
+            [
+                ResumeCalls.OwnPlace(itemId: ids[SecondCustomSectionId]),
+                .. ResumeCalls.FixedSections.Select(selector: ResumeCalls.FixedPlace),
+                ResumeCalls.OwnPlace(itemId: ids[CustomSectionId]),
+            ]),
+        },
     ];
 
     /// <summary>

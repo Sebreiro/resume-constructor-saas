@@ -16,8 +16,8 @@ question whose sign-up with Google is pending, the sign-up with Google, the ques
 account has, the two routes that add and remove the password of the account, and the route that disconnects
 Google), the [library routes](#library-routes) (the whole library, the save of the profile, and the changes of the
 contacts, the jobs, the roles, the bullets, the summaries, the education entries, the spoken languages, the projects,
-the certifications, the skill groups, the skills, the custom sections and their items) and, in the Development
-environment only, the OpenAPI document.
+the certifications, the skill groups, the skills, the custom sections and their items), the eight
+[resume routes](#resume-routes) and, in the Development environment only, the OpenAPI document.
 
 ## Folders
 
@@ -29,7 +29,8 @@ environment only, the OpenAPI document.
 | `Library/` | The library routes under `/api/library`: `LibraryEndpoints` maps them in one group, with the routes that change something in a group of their own inside it, `GetLibraryEndpoint` and `SaveProfileEndpoint` hold one route each, `ContactEndpoints`, `JobEndpoints`, `RoleEndpoints`, `BulletEndpoints`, `SummaryEndpoints`, `EducationEndpoints`, `SpokenLanguageEndpoints`, `ProjectEndpoints`, `CertificationEndpoints`, `SkillGroupEndpoints`, `SkillEndpoints`, `CustomSectionEndpoints` and `CustomItemEndpoints` the four routes of their kind, which `KindRoutes` maps for each of them, `LibraryAnswers` maps the outcome of a use case to its answer, and `LibraryResponses` maps between the types of the contract and those of the use cases, with `FlatItemResponses` and `GroupedItemResponses` for the sections beside the contacts and the jobs and `LanguageLevelNames` for the level of a spoken language |
 | `OpenApi/` | The shape of the published OpenAPI document |
 | `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer: with a code, with field errors, or the one answer `503` without a code |
-| `Protection/` | The request header check, the limit policies per client address and the limit of content changes per account with their settings, the answer of a request over a limit, and the greatest size of a request body |
+| `Protection/` | The request header check, the limit policies per client address and the limit of content changes per account with their settings, the answer of a request over a limit, the filter that keeps an answer out of every cache (`NoStoreAnswers`), and the greatest size of a request body |
+| `Resumes/` | The resume routes under `/api/resumes`: `ResumesEndpoints` maps them in one group, with the routes that change something in a group of their own inside it, and holds the list and the creation, `ResumeEndpoints` holds the read, the rename and the deletion of one resume, `ResumeOrderEndpoints` its ticks and its two orders, and `ResumeResponses` maps between the types of the contract and those of the use cases |
 | `ServiceStatus/` | The service status endpoint |
 | `Session/` | The session: the names of the scheme, the cookie and the claims with the maker of the principal (`SessionAuthentication`), the settings with their check (`SessionOptions`, `SessionOptionsValidator`), the attributes of the cookie (`SessionCookieSetup`) and the events that answer `401` and `403` in place of a redirect and check the security stamp at an interval (`SessionCookieEvents`) |
 
@@ -705,9 +706,9 @@ routes refuse alike. Something that does not exist, that is deleted or that belo
 outcome `NotFound` and so one answer, which differs in its `traceId` only. Only an account that is gone ends the
 session. An outcome that the mapping does not know throws, which answers `500` and ends no session.
 
-**No cache keeps an answer.** A filter of the group sets `Cache-Control: no-store` before the limit and the endpoint
-run, so every answer from the fourth step on carries it. An answer of an earlier step, and the `500` of an unhandled
-exception, are not written by the group; they hold no data of a user.
+**No cache keeps an answer.** A filter of the group, `NoStoreAnswers`, sets `Cache-Control: no-store` before the limit
+and the endpoint run, so every answer from the fourth step on carries it. An answer of an earlier step, and the `500`
+of an unhandled exception, are not written by the group; they hold no data of a user.
 
 A session whose principal names no account passes the limit without a count, and the endpoint answers `401`
 `NotSignedIn` and ends it.
@@ -719,6 +720,51 @@ body.
 `EducationTests`, `SpokenLanguageTests`, `ProjectTests`, `CertificationTests`, `SkillTests`, `CustomSectionTests`,
 `LibraryOrderTests` and `LibrarySecretLogTests` in `IntegrationTests/Library/`, and `ContentChangeLimitTests` and
 `WrongUserTests` in `IntegrationTests/Protection/`, prove this part.
+
+## Resume routes
+
+`ResumesEndpoints.MapResumes` maps the routes under `/api/resumes` in one group, in the form of the
+[library routes](#library-routes): the group gives each route the tag `resumes`, the need of a session, the header
+`Cache-Control: no-store`, and the declared answers `401` and `500`. The routes that change something stand in a group
+inside it, which has the limit [`ContentChangeLimit`](#request-protection) and declares `400`, `404`, `409` and `429`.
+Each route reaches its use case through `IResumeService`, and `LibraryAnswers` turns the outcome into the answer, so a
+resume is refused as an item of the library is.
+
+| Route | Operation | Answers |
+|-------|-----------|---------|
+| `GET /api/resumes` | `listResumes` | `200` with the id of the library and the resumes, each with its name, version and moment, the newest first; `401` `NotSignedIn` |
+| `POST /api/resumes` | `createResume` | `200` with the whole new resume, which has the version 1, the revision 1 and no row; `400` `ValidationFailed` with a field error on `name`; `401` `NotSignedIn`; `404` `NotFound` for a library that is not the one of the session; `409` `ListFull`; `429` `RateLimited` |
+| `GET /api/resumes/{resumeId}` | `getResume` | `200` with the whole resume; `401` `NotSignedIn`; `404` `NotFound` |
+| `PUT /api/resumes/{resumeId}` | `renameResume` | `200` with the whole resume; `400` `ValidationFailed` with a field error on `name`; `401` `NotSignedIn`; `404` `NotFound`; `409` `ItemChanged` for a version that is not the stored one; `429` `RateLimited` |
+| `DELETE /api/resumes/{resumeId}?version=` | `deleteResume` | `204`; `400` without a code when `version` is missing or is no number; the rest as `renameResume` |
+| `PUT /api/resumes/{resumeId}/items/shown` | `showResumeItems` | `200` with the whole resume; `400` `ValidationFailed` with a field error on `itemIds`; `401` `NotSignedIn`; `404` `NotFound` for a resume or an item that is not there; `429` `RateLimited` |
+| `PUT /api/resumes/{resumeId}/items/order` | `orderResumeItems` | as `showResumeItems`, and `409` `OrderChanged` for a list that leaves out an item |
+| `PUT /api/resumes/{resumeId}/sections/order` | `orderResumeSections` | as `orderResumeItems`, with the field error on `sections` |
+
+**A resume holds what was said about it, and no content.** An answer names items of the library by their ids. A row of
+`items` says whether the item is in (`isShown`), which place it has (`position`), or both, and leaves out what it does
+not say. An item without a row was never spoken of in this resume. A row of `sections` has the place of one fixed
+section; the place of a custom section is in its row of `items`, because a custom section is an item. Nothing is
+worked out or sorted here: the reader of the answer puts the library and the rows together.
+
+**Version and revision.** `version` belongs to the resume itself. A rename and a deletion send the one the user saw, and
+only a rename raises it. Ticks and orders send none and raise none, so a rename that began before a tick is not refused.
+`revision` grows with every stored change of the resume. A change that changes nothing stores nothing and raises
+neither.
+
+**An order of the sections** names every section once, a fixed one by its name in `section` and a custom one by its id
+in `itemId`. The places go to the use case as they came. A place that is `null`, names nothing or names two sections is
+refused with the field error `Invalid` on `sections`; it is never left out of the order.
+
+**One count for the library and the resumes.** The limit counts the changes of an account, whatever they change. Ticks
+in a resume and edits in the library use up one number together.
+
+**What is not there** has one answer. A resume of another account, a deleted one and one that never existed answer the
+same `404` `NotFound`, which differs in its `traceId` only, and so does an item of another account in a list or in a
+place.
+
+`ResumeTests` in `IntegrationTests/Resumes/`, `ChangeLogRouteTests` in `IntegrationTests/Library/`, and
+`ContentChangeLimitTests` and `WrongUserTests` in `IntegrationTests/Protection/` prove this part.
 
 ## Request protection
 
@@ -761,7 +807,8 @@ states the rules in full and names what enforces each.
 - `ContentChangeLimit` is the limit of content changes, an endpoint filter that counts the changes of one account to
   everything the user wrote or chose, with the numbers of `RateLimits:ContentChange`. The group of the
   [library routes](#library-routes) that change something takes it with `AddEndpointFilter<ContentChangeLimit>()`, and
-  so does the group of every later route of this kind, so all of them share one count. It reads the account through
+  so do the group of the [resume routes](#resume-routes) that change something and the group of every later route of
+  this kind, so all of them share one count. It reads the account through
   `SessionAuthentication.TryGetAccountId`. A request whose principal names no account passes without a count, and the
   endpoint ends its session. The framework makes the filter anew for each request, so the filter keeps no state: the
   count is `ContentChangeCount`, one instance for the host, a fixed window for each account with no queue. The count
