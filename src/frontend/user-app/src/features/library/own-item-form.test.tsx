@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { sentLibraryRequests } from "@/api";
+import { applyLibraryMock, sentLibraryRequests } from "@/api";
 import type { CustomItemResponseDto, LibraryMock, LibraryResponseDto } from "@/api";
 import { waitForArrival } from "@/shared/testing";
 import {
@@ -273,4 +273,28 @@ test("the one-line fields keep 400 pixels, and the description is as wide as the
   expect([title, place].map((field) => widthOf(field.element()))).toEqual([400, 400]);
   expect(widthOf(form.element())).toBe(560);
   expect(widthOf(description.element().closest("[class*='paragraph']"))).toBe(560);
+});
+
+/**
+ * The width a page of 320 pixels leaves for the library: a test draws it without the gutters of 24 pixels beside it.
+ */
+const phoneWidth = 320 - 2 * 24;
+
+test("the saved item in the choice after a conflict shows its lines inside the card at 320 pixels", async () => {
+  await resizePage(phoneWidth);
+  const long = { ...festival, title: "T".repeat(200), subtitle: "P".repeat(200) };
+  await renderLibraryScreen({ library: withItems(festival) });
+  await button("Edit Street festival").click();
+  await title.fill("Festival");
+  await applyLibraryMock({ library: withItems({ ...long, version: 2 }), calls: { editCustomItem: "ItemChanged" } });
+
+  await button("Save").click();
+
+  const saved = page.getByRole("group", { name: "Saved now", exact: true });
+  for (const text of [long.title, long.subtitle, "April 2018 – 2019", "Led the lights"]) {
+    await expect.element(saved.getByText(text, { exact: true })).toBeVisible();
+  }
+  const rights = [...saved.element().querySelectorAll("*")].map((part) => part.getBoundingClientRect().right);
+  expect(Math.max(...rights)).toBeLessThanOrEqual(saved.element().getBoundingClientRect().right);
+  expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
 });

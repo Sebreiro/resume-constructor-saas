@@ -4,15 +4,16 @@ import { applyLibraryMock, mockEmptyLibrary, sentLibraryRequests } from "@/api";
 import type { CustomItemResponseDto, CustomSectionResponseDto, LibraryResponseDto } from "@/api";
 import { waitForArrival } from "@/shared/testing";
 import {
-  button,
-  formField,
-  heading,
+  testItem,
+  libraryWith,
   kindCases,
   languageRows,
-  libraryWith,
-  renderLibraryScreen,
   showLanguage,
-  testItem,
+  renderLibraryScreen,
+  resizePage,
+  heading,
+  formField,
+  button,
 } from "./library-test-page";
 
 const emptyText = "Nothing in this section yet. Add its first item.";
@@ -223,10 +224,15 @@ test("the form of a section leaves its items on the page, and a conflict shows t
 });
 
 test.for([
-  { title: " ", text: "Enter the title of the section." },
-  { title: "W".repeat(201), text: "This can have 200 characters at most." },
-])("refuses a section and sends nothing: $text", async ({ title, text }) => {
-  await renderLibraryScreen({});
+  { title: " ", text: "Enter the title of the section.", requests: 0 },
+  { title: "W".repeat(201), text: "This can have 200 characters at most.", requests: 0 },
+  {
+    title: "Talks",
+    text: "This text holds a character that cannot be saved. Delete the text and type it again.",
+    requests: 1,
+  },
+])("refuses a section: $text", async ({ title, text, requests }) => {
+  await renderLibraryScreen({ calls: { addCustomSection: [{ field: "title", code: "Invalid" }] } });
   await addSection.click();
   await sectionTitle.fill(title);
 
@@ -235,5 +241,64 @@ test.for([
   await expect.element(page.getByText(text, { exact: true })).toBeVisible();
   await expect.element(sectionTitle).toHaveFocus();
   await waitForArrival();
-  expect(sentLibraryRequests()).toEqual([]);
+  expect(sentLibraryRequests()).toHaveLength(requests);
 });
+
+/**
+ * The width a page of 320 pixels leaves for the library: a test draws it without the gutters of 24 pixels beside it.
+ */
+const phoneWidth = 320 - 2 * 24;
+
+/**
+ * Tells how far the widest part of the own sections reaches over the room inside their card, in whole pixels.
+ */
+const reachOver = (container: Element): number => {
+  const box = container.querySelector("#own-sections [role='group']");
+  const rights = [...(box?.querySelectorAll("*") ?? [])].map((part) => part.getBoundingClientRect().right);
+  return Math.ceil(Math.max(...rights) - (box?.getBoundingClientRect().right ?? 0) + 16);
+};
+
+test.for([
+  { ...languageRows[0], add: "Add an item", remove: "Delete", confirm: "Delete the section" },
+  { ...languageRows[1], add: "Añadir un elemento", remove: "Eliminar", confirm: "Eliminar la sección" },
+])(
+  "titles of 200 characters break inside the card at 320 pixels: $language",
+  async ({ add, remove, confirm, ...row }) => {
+    await resizePage(phoneWidth);
+    const [long, longItem] = ["T".repeat(200), "I".repeat(200)];
+    const item = testItem(11, {
+      title: longItem,
+      subtitle: "P".repeat(200),
+      runs: [{ text: "D".repeat(300), bold: true }],
+    });
+    const { container } = await renderLibraryScreen({ library: withSections(sectionOf(1, long, item)) });
+    await showLanguage(row);
+
+    expect(reachOver(container)).toBeLessThanOrEqual(0);
+    await expect.element(button(`${add} ${long}`)).toBeVisible();
+    for (const name of [longItem, long]) {
+      await button(`${remove} ${name}`).click();
+      await expect.element(page.getByText(new RegExp(`[“«]${name}[”»]`, "u"))).toBeVisible();
+      expect(reachOver(container)).toBeLessThanOrEqual(0);
+    }
+    expect(button(confirm).element().getBoundingClientRect().height).toBeLessThan(50);
+    expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(phoneWidth);
+  },
+);
+
+test.for([1200, phoneWidth])(
+  "the items stay in the card while the form of their section is open at %i pixels",
+  async (width) => {
+    await resizePage(width);
+    const { container, textsIn } = await renderLibraryScreen({ library: withSections(awards, volunteering) });
+
+    await button("Edit Awards").click();
+
+    await expect.element(sectionTitle).toBeVisible();
+    expect(textsIn("own-sections", "[role='group']:has(form) h4")).toEqual(["Award", "Award"]);
+    await expect.element(button("Move down Award").first()).toBeEnabled();
+    await expect.element(button("Delete Award").nth(1)).toBeEnabled();
+    await expect.element(button("Add an item Awards")).toBeEnabled();
+    expect(reachOver(container)).toBeLessThanOrEqual(0);
+  },
+);
