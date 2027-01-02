@@ -11,7 +11,7 @@ one answer to "may this be stored".
 | `Text/` | The rules of a text: `EmailAddress`, the one rule for an e-mail address; `SingleLineText`, a text on one line; `FormattedText` with its `TextRun` and the enum `TextProblem`, a text with bold parts and links; `LinkAddress`, the one rule for a link address |
 | `Dates/` | `PartialDate`, a year with an optional month, such as the start of a role |
 | `Ownership/` | `IOwnedEntity`, the interface by which a stored row names the account that owns it |
-| `Library/` | `UserLibrary`, the library of one account with every change it allows, and its answer `LibraryChangeResult`; the items `Contact`, `Job`, `Role` and `Bullet` with their shared class `LibraryItem`; the `Profile`; the checks `ProfileValues`, `ContactValues`, `JobValues`, `RoleValues` and `BulletRules`; `TextRules`, which tells the problem of a formatted text as a broken rule; the bounds `LibraryLimits`; and `ChangeAction`, the names of the changes |
+| `Library/` | `UserLibrary`, the library of one account with every change it allows, and its answer `LibraryChangeResult`; the items `Contact`, `Job`, `Role` and `Bullet` with their shared class `LibraryItem`; the `Profile`; the checks `ProfileValues`, `ContactValues`, `JobValues`, `RoleValues` and `BulletValues`, where those of an item derive from `RootValues`, `ChildValues` or `ItemValues`; `TextRules`, which tells the problem of a formatted text as a broken rule; the bounds `LibraryLimits`; and `ChangeAction`, the names of the changes |
 
 ### Texts
 
@@ -61,6 +61,12 @@ without a month, with a year from 1900 to 2100. `IsBefore` compares the months o
   one, and the items of one account that are not deleted. A change does what it was asked for or answers why not, and
   a refusal leaves everything as it was. `HasChanged` is false when the library already was as the change asked. The
   constructors and the changing methods of an item are internal, so a use case cannot go past this class.
+- **Adding and editing.** Every kind is added and edited in one way, by the type of its checked values, so
+  `UserLibrary` gets no method for a new kind. Values that derive from `RootValues` add an item directly to the library.
+  Values that derive from `ChildValues` add one under a parent, whose kind is part of their type. Both, and values that
+  derive from `ItemValues` only, edit an item. `JobValues` are the one case of the last: no general method takes them
+  for an add, so a job without its first role does not compile, and `AddJob` adds both. The parent is looked up
+  before the room of the list and of the library is counted.
 - **Identity.** An item has an id, which the caller makes and gives in an `ItemSeed`. The id, the owner, the kind and
   the parent of an item never change, and an id is never given to another item. A resume can therefore refer to an
   item by its id. The profile has no id: an account has one profile, and its owner is its key.
@@ -103,9 +109,9 @@ These numbers are stored. A number is only added, and never changed or used agai
 
 | Enum | Numbers |
 |------|---------|
-| `LibraryItemKind` | Contact 1, Job 2, Role 3, Bullet 4 |
+| `LibraryItemKind` | Contact 1, Job 2, Role 3, Bullet 4, Summary 5, SkillGroup 6, Skill 7, Education 8, SpokenLanguage 9, Project 10, Certification 11, CustomSection 12, CustomItem 13 |
 | `ContactType` | Unknown 0, which is never stored; Email 1, Phone 2, LinkedIn 3, GitHub 4, Website 5, Other 6 |
-| `ChangeAction` | ProfileSaved 1; added, edited, deleted and reordered from 10 for a contact, from 20 for a job, from 30 for a role and from 40 for a bullet |
+| `ChangeAction` | ProfileSaved 1; for each kind of item ten times its number, plus 0 for added, 1 for edited, 2 for deleted and 3 for reordered: 10 to 13 for a contact, and so on to 130 to 133 for a custom item |
 
 ## Allowed dependencies
 

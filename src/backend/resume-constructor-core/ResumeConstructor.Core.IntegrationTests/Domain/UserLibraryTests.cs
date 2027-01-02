@@ -14,6 +14,86 @@ namespace ResumeConstructor.Core.IntegrationTests.Domain;
 /// </summary>
 public sealed class UserLibraryTests
 {
+    /// <summary>
+    /// Gets the number and the name of every kind, with the names of its four actions: added, edited, deleted and
+    /// reordered.
+    /// </summary>
+    public static TheoryData<int, string, string[]> KindsWithTheirActions
+    {
+        get
+        {
+            return new TheoryData<int, string, string[]>
+            {
+                { 1, "Contact", ["ContactAdded", "ContactEdited", "ContactDeleted", "ContactsReordered"] },
+                { 2, "Job", ["JobAdded", "JobEdited", "JobDeleted", "JobsReordered"] },
+                { 3, "Role", ["RoleAdded", "RoleEdited", "RoleDeleted", "RolesReordered"] },
+                { 4, "Bullet", ["BulletAdded", "BulletEdited", "BulletDeleted", "BulletsReordered"] },
+                { 5, "Summary", ["SummaryAdded", "SummaryEdited", "SummaryDeleted", "SummariesReordered"] },
+                {
+                    6,
+                    "SkillGroup",
+                    ["SkillGroupAdded", "SkillGroupEdited", "SkillGroupDeleted", "SkillGroupsReordered"]
+                },
+                { 7, "Skill", ["SkillAdded", "SkillEdited", "SkillDeleted", "SkillsReordered"] },
+                { 8, "Education", ["EducationAdded", "EducationEdited", "EducationDeleted", "EducationReordered"] },
+                {
+                    9,
+                    "SpokenLanguage",
+                    ["SpokenLanguageAdded", "SpokenLanguageEdited", "SpokenLanguageDeleted", "SpokenLanguagesReordered"]
+                },
+                { 10, "Project", ["ProjectAdded", "ProjectEdited", "ProjectDeleted", "ProjectsReordered"] },
+                {
+                    11,
+                    "Certification",
+                    ["CertificationAdded", "CertificationEdited", "CertificationDeleted", "CertificationsReordered"]
+                },
+                {
+                    12,
+                    "CustomSection",
+                    ["CustomSectionAdded", "CustomSectionEdited", "CustomSectionDeleted", "CustomSectionsReordered"]
+                },
+                {
+                    13,
+                    "CustomItem",
+                    ["CustomItemAdded", "CustomItemEdited", "CustomItemDeleted", "CustomItemsReordered"]
+                },
+            };
+        }
+    }
+
+    /// <summary>
+    /// The number of each kind and of its four actions is stored in the rows and in the history of changes, so it
+    /// never changes: an action has ten times the number of its kind, plus 0 to 3.
+    /// </summary>
+    /// <param name="number">The number of the kind.</param>
+    /// <param name="kind">The name of the kind.</param>
+    /// <param name="actions">The names of its actions, in the order of their numbers.</param>
+    [Theory]
+    [MemberData(nameof(KindsWithTheirActions))]
+    public void KindAndActions_StoredNumber_NamesTheSame(int number, string kind, string[] actions)
+    {
+        ((LibraryItemKind)number).ToString().ShouldBe(expected: kind);
+        Enumerable.Range(start: number * 10, count: 4)
+                .Select(selector: action => ((ChangeAction)action).ToString())
+                .ShouldBe(expected: actions);
+    }
+
+    /// <summary>There is no other kind and no other action than the pinned ones and the save of the profile.</summary>
+    [Fact]
+    public void KindAndActions_All_AreThePinnedOnes()
+    {
+        int[] kinds = [.. Enum.GetValues<LibraryItemKind>().Select(selector: kind => (int)kind)];
+        int[] actions = [.. Enum.GetValues<ChangeAction>().Select(selector: action => (int)action)];
+
+        ((int)ChangeAction.ProfileSaved).ShouldBe(expected: 1);
+        kinds.ShouldBe(expected: Enumerable.Range(start: 1, count: 13));
+        actions.ShouldBe(expected:
+        [
+            1,
+            .. kinds.SelectMany(selector: kind => Enumerable.Range(start: kind * 10, count: 4)),
+        ]);
+    }
+
     /// <summary>A new job is the last of the jobs, and its first role is the only one under it.</summary>
     [Fact]
     public void AddJob_WithItsFirstRole_HoldsBothAtTheEndOfTheirLists()
