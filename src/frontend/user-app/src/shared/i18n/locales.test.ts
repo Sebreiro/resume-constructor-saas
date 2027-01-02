@@ -308,6 +308,7 @@ const libraryKeys = [
   "delete.confirmCertification",
   "delete.confirmOwnSection",
   "delete.confirmOwnItem",
+  "delete.leavesResumes",
   "conflict.changed",
   "conflict.savedNow",
   "conflict.useSaved",
@@ -359,7 +360,14 @@ const libraryKeys = [
   "announce.movedSummary",
 ];
 
-const headerKeys = ["header.signIn", "header.signUp", "header.library", "header.account", "header.signOut"];
+const headerKeys = [
+  "header.signIn",
+  "header.signUp",
+  "header.library",
+  "header.resumes",
+  "header.account",
+  "header.signOut",
+];
 
 const marksWithText = {
   "account:signUp.consent": ["privacy", "terms"],
@@ -448,7 +456,7 @@ test("the library namespace holds the keys of the design contract", () => {
   const keysByLanguage = languages.map((language) => keysOf(language, "library"));
 
   expect(keysByLanguage).toEqual(languages.map(() => libraryKeys.toSorted()));
-  expect(libraryKeys).toHaveLength(249);
+  expect(libraryKeys).toHaveLength(250);
 });
 
 test("no library text holds a tag or asks for another text, so a typed name inside it stays plain text", () => {
