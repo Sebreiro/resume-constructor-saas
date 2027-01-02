@@ -4,16 +4,16 @@
 
 The integration tests of the backend, an xUnit v3 test executable. They run the real host in process and prove the
 HTTP behaviour: the health endpoint, the service status endpoint, the seventeen account routes, the library routes,
-the session, the request protection, the JSON contract, the published contract, the error responses and the request
-log. They also prove what the host does with its database: the start-up step, the migration chain, the ban on raw SQL,
-the stored key ring, the ports of the account, of the library, of the resumes and of the e-mail queue, and the user
-data that stays with its account. They prove the e-mail too: the worker that sends the queue, its retries, and the
-local mail catcher with the file it writes and the start it refuses when a host does not name it. They prove the
-Google stand-in as well, over HTTP only: the provider a Development host serves when its settings name it. They
-prove the client of the identity provider against that stand-in, in process: what it answers, every token it refuses
-and the cache of the provider's keys. They prove the flows with Google through the routes too: the sign-in with its
-linking rule, the sign-up, the connect and the disconnect. Their run also measures the coverage gate of the product
-assemblies.
+the routes of the resumes, the session, the request protection, the JSON contract, the published contract, the error
+responses and the request log. They also prove what the host does with its database: the start-up step, the migration
+chain, the ban on raw SQL, the stored key ring, the ports of the account, of the library, of the resumes and of the
+e-mail queue, and the user data that stays with its account. They prove the e-mail too: the worker that sends the
+queue, its retries, and the local mail catcher with the file it writes and the start it refuses when a host does not
+name it. They prove the Google stand-in as well, over HTTP only: the provider a Development host serves when its
+settings name it. They prove the client of the identity provider against that stand-in, in process: what it answers,
+every token it refuses and the cache of the provider's keys. They prove the flows with Google through the routes too:
+the sign-in with its linking rule, the sign-up, the connect and the disconnect. Their run also measures the coverage
+gate of the product assemblies.
 
 | Folder | What its tests prove |
 |--------|----------------------|
@@ -30,7 +30,7 @@ assemblies.
 | `Outbox/` | The queue port of the data access layer: which rows are due, one taker per row, and the end of a row (`OutboxStoreTests`) |
 | `Persistence/` | The database: the start-up step, the exit code of the real process, a start on a database of a later build, the migration chain (with `EarlierBuild`, the model from before the sections), the ban on raw SQL (`RawSqlBanTests`), the ban on lifting a query filter and on bulk writes (`IsolationBanTests`), the key ring that is stored in the database (`KeyRingTests`), the time convention of every stored moment (`TimeConventionTests`), what a context of one account reads (`OwnedContextTests`) and saves (`OwnedSaveTests`), the check that every table has an owner or a reason (`OwnedModelTests` with `OwnedModelCheck` and its bad samples `SampleWithoutOwnerContext` and `SampleWithoutFilterContext`) and the table of the links to Google accounts with its two unique rules (`AccountLoginTableTests`) |
 | `Protection/` | The request protection: the request header check (`RequestHeaderTests`), the limits per client address (`RateLimitTests`), the limit of content changes per account, on every changing route (`ContentChangeLimitTests`), that every mapped route needs a session or is on a list with its reason, that a user gets nothing from another user through any route and any id, and that the id of a deleted item is answered as an unknown one (`WrongUserTests`, a walk over the mapped routes, which `MappedRoutes` reads, with the sample calls of `RouteSamples`, whose ids `ContractIds` compares with the published document), the redirect of a Google callback over its limit (`GoogleLimitTests`), the settings of the three Google limits (`GoogleLimitSettingsTests`) and the greatest size of a request body (`RequestBodyLimitTests`) |
-| `Resumes/` | The JSON form of the types of the contract (`ResumeContractTests`); the use cases of a resume on a store in memory, `InMemoryResumeStore` (`ResumeUseCaseTests`); the same use cases on the store of the product: what another host reads, the record of each change, a resume of another account and a deleted one, and the library that stays as it is (`ResumeStoreTests`); and the saves that meet another one, that fail, or that touch the counter or a row of another resume (`ResumeSaveTests`) |
+| `Resumes/` | The JSON form of the types of the contract (`ResumeContractTests`); the routes of the resumes: a new resume, its names, the list, the rename and the deletion (`ResumeTests`), the items that are put in and left out, stored as they were sent, up to 500 at once, with every refusal (`ResumeItemTests`), and the order of a list and of the sections, with two tabs of one session and a table of the order routes that a later one cannot miss (`ResumeOrderTests`); that no name of a resume and no id of a body reaches a log, with every changing route refused and stored (`ResumeSecretLogTests`); the use cases of a resume on a store in memory, `InMemoryResumeStore` (`ResumeUseCaseTests`); the same use cases on the store of the product: what another host reads, the record of each change, a resume of another account and a deleted one, and the library that stays as it is (`ResumeStoreTests`); and the saves that meet another one, that fail, or that touch the counter or a row of another resume (`ResumeSaveTests`) |
 | `ServiceStatus/` | The service status endpoint |
 | `Session/` | The life of a session on a test clock: the sliding lifetime of the cookie (`SessionLifetimeTests`) and the stamp check that ends a session after a password reset (`SessionStampTests`) and after a password is added or removed, while the browser that made the change stays signed in (`WayInStampTests`); and, with two browsers and a reset between them, that a session the reset ended changes no way in before its stamp check (`OutdatedSessionTests`) |
 | `Infrastructure/` | Nothing: it holds what the tests share |
@@ -96,7 +96,9 @@ The project file also copies two banned-API lists beside the test assembly, the 
   holds the tests of the pipeline as a whole, and `Infrastructure/` holds what the tests share: the factory
   `ResumeApiFactory`, the captured log (`CapturedLogs`, with its entry `CapturedLogEntry`), the capture of the secrecy
   tests, which keeps every entry whole at every level (`EveryLogEntry`, with its entry `LoggedEntry` and the value that
-  no entry may hold, `LoggedSecret`), the test-only route that throws (`ThrowingRoute`), the test-only middleware that
+  no entry may hold, `LoggedSecret`), the steps of a flow over every changing route under one address, the host that
+  writes every level for it and the check that no route was forgotten (`SecretLogFlow`, which the secrecy tests of the
+  library and of the resumes use), the test-only route that throws (`ThrowingRoute`), the test-only middleware that
   gives a request a client address (`ClientAddress`), the repository root (`RepositoryRoot`), the settings files of the
   host without the environment variables of the machine (`HostSettingsFiles`), the login port that runs a step of a test
   inside a use case (`HookedLoginStore` with `LoginStoreHooks`), the gate at which two calls meet (`PairGate`), a
@@ -104,10 +106,11 @@ The project file also copies two banned-API lists beside the test assembly, the 
   `HeldTransactionInterceptor`), the failing write of a record (`FailingLogInterceptor`), the inserts into one table
   that fail a given number of times (`FailingInsertInterceptor`), the full library of an account (`LibraryFiller`), a
   resume with every form of a row on such a library (`ResumeFiller`), the calls of the library routes with their
-  bodies and answers (`LibraryCalls`, `LibraryBodies`, `LibraryAnswer`), every stored row of user data of an account
-  (`StoredLibraryRows`), a session that names no account (`SessionWithoutAccount`), the two helpers of the Google
-  sign-in, `GoogleFlow` and `StandInPage`, and the helpers of the account tests, `TestAccounts`, `CaughtMail`,
-  `MailLink`, `TestClock` and `ScriptedMailSender`.
+  bodies and answers (`LibraryCalls`, `LibraryBodies`, `LibraryAnswer`), the calls of the routes of the resumes with
+  their bodies, the rows an answer has to hold and a library as great as a bound (`ResumeCalls`), every stored row of
+  user data of an account (`StoredLibraryRows`), a session that names no account (`SessionWithoutAccount`), the two
+  helpers of the Google sign-in, `GoogleFlow` and `StandInPage`, and the helpers of the account tests, `TestAccounts`,
+  `CaughtMail`, `MailLink`, `TestClock` and `ScriptedMailSender`.
   [Account tests](../../../docs/testing.md#account-tests) says how each is used.
 - Every host of a `ResumeApiFactory` gets the test values of the settings, in every environment: a public
   address, the local mail catcher with a sender and the mail folder of the factory, a low password hash iteration
