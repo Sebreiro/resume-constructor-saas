@@ -67,11 +67,11 @@ const openChoices = async (library: LibraryInput = resumeLibrary, stored: Resume
 const spaced = (text: string | null | undefined): string => (text ?? "").replaceAll(/\s+/gu, " ").trim();
 
 /**
- * Gives every heading, sentence and box of the choices in the order of the page. A box stands with its state and with
- * everything its label shows.
+ * Gives every heading, sentence and box of the choices in the order of the page, without what is said beside a box.
+ * A box stands with its state and with everything its label shows.
  */
 const readChoices = (): readonly string[] =>
-  Array.from(region.element().querySelectorAll("h2, h3:not(label h3), p, input"), (element) =>
+  Array.from(region.element().querySelectorAll("h2, h3:not(label h3), p:not([id]), input"), (element) =>
     element instanceof HTMLInputElement
       ? `[${element.checked ? "x" : " "}] ${spaced(element.labels?.[0]?.textContent)}`
       : `${element.tagName.toLowerCase()} ${spaced(element.textContent)}`,
@@ -356,7 +356,7 @@ test("only a shown item beside another shown one has move buttons, and at an end
     .toHaveAttribute("aria-disabled", "true");
 });
 
-test("a move goes past the next shown item, and the button that reaches the end keeps focus and does no more", async () => {
+test("a move goes past the next shown item, and a button at the end keeps focus and does no more", async () => {
   await openChoices();
   const moveDown = button("Move down TypeScript");
 
@@ -382,7 +382,7 @@ test("a key that is held down moves once", async () => {
   expect(contactOrder().slice(0, 4)).toEqual(["[x] E-mail", "[x] Phone", "[x] Talks", "[x] LinkedIn"]);
 });
 
-test("a section is moved from its heading row, a fixed one past an own one and an own one past a fixed one", async () => {
+test("a section is moved from its heading row, past an own one and past a fixed one", async () => {
   await openChoices();
   const sectionOrder = (): readonly (string | null)[] =>
     region

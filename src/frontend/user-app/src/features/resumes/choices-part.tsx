@@ -1,14 +1,15 @@
 import { Link } from "@tanstack/react-router";
-import { useId } from "react";
+import { useId, useMemo } from "react";
 import type { ReactNode } from "react";
 import { useTranslation } from "@/shared/i18n";
 import { useNewest } from "@/shared/page-parts";
 import type { ResolvedHead, ResumeChoices, ResumePress } from "@/shared/resume";
 import { textLinkClassName } from "@/shared/ui";
+import type { ActionWords } from "./choice-actions";
 import { ChoiceList } from "./choice-list";
 import type { ChoiceDrawing } from "./choice-list";
 import { ChoiceSection, HeadedSection } from "./choice-section";
-import { useChoiceTexts } from "./choice-texts";
+import { notShownKeys, useChoiceTexts } from "./choice-texts";
 import styles from "./choices-part.module.css";
 import { contactsName } from "./section-names";
 
@@ -76,7 +77,7 @@ const HeadChoices = ({ choices: { contacts }, person, drawing }: HeadChoicesProp
   const { t } = useTranslation("resumes");
 
   return (
-    <HeadedSection address={contactsName.address} heading={t("head.heading")}>
+    <HeadedSection address={contactsName.address} heading={t("head.heading")} actions={undefined}>
       <p className={styles["line"]}>{t("head.text")}</p>
       <div className={styles["card"]}>
         <PersonText {...person} />
@@ -87,6 +88,25 @@ const HeadChoices = ({ choices: { contacts }, person, drawing }: HeadChoicesProp
         )}
       </div>
     </HeadedSection>
+  );
+};
+
+/**
+ * Gives the words of the place for actions. They are another object only when the language is another one, so a row
+ * that gets them is not drawn again for them.
+ */
+const useActionWords = (): ActionWords => {
+  const { t } = useTranslation("resumes");
+  const { t: libraryText } = useTranslation("library");
+
+  return useMemo(
+    () => ({
+      moveUp: libraryText("action.moveUp"),
+      moveDown: libraryText("action.moveDown"),
+      leaveOut: t("new.leaveOut"),
+      mark: t("new.mark"),
+    }),
+    [t, libraryText],
   );
 };
 
@@ -108,8 +128,14 @@ export const ChoicesPart = ({ choices, person, sectionLinks, onPress }: ChoicesP
   const { t } = useTranslation("resumes");
   const headingId = useId();
   const texts = useChoiceTexts();
+  const words = useActionWords();
   const press = useNewest(onPress);
-  const drawing: ChoiceDrawing = { texts, onPress: press };
+  const drawing = {
+    texts,
+    sentenceOf: (reason) => t(notShownKeys[reason]),
+    words,
+    onPress: press,
+  } satisfies ChoiceDrawing;
 
   return (
     <section id="choices" className={styles["region"]} aria-labelledby={headingId}>

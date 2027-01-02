@@ -1,4 +1,5 @@
-import type { ItemChoice, ItemKind, ResumePress } from "@/shared/resume";
+import type { ItemChoice, ItemKind, NotShownReason, ResumePress, SectionMoves } from "@/shared/resume";
+import type { ActionWords, ChoiceMoves } from "./choice-actions";
 import styles from "./choice-row.module.css";
 import { ChoiceRow } from "./choice-row";
 import type { ChoiceLook } from "./choice-row";
@@ -11,9 +12,34 @@ export interface ChoiceDrawing {
   /** The texts of the choices. */
   readonly texts: ChoiceTexts;
 
+  /** Gives the sentence of a reason that keeps a ticked item out. */
+  readonly sentenceOf: (reason: NotShownReason) => string;
+
+  /** The words of the place for actions. It is the same object at each drawing. */
+  readonly words: ActionWords;
+
   /** Takes a press. It is the same function at each drawing. */
   readonly onPress: (press: ResumePress) => void;
 }
+
+/**
+ * What a choice or a section says about its moves.
+ */
+export type ListedMoves = Pick<SectionMoves, "hasMoves" | "canMoveUp" | "canMoveDown">;
+
+/**
+ * Puts what a choice or a section says about its moves into one word.
+ *
+ * @param moves - What it says.
+ * @returns The ways it can move.
+ */
+export const movesOf = ({ hasMoves, canMoveUp, canMoveDown }: ListedMoves): ChoiceMoves => {
+  if (!hasMoves) {
+    return "none";
+  }
+  const oneWay = canMoveUp ? "up" : "down";
+  return canMoveUp && canMoveDown ? "both" : oneWay;
+};
 
 /**
  * The props of {@link Choice}.
@@ -24,6 +50,9 @@ export interface ChoiceProps {
 
   /** How its name looks. */
   readonly look: ChoiceLook;
+
+  /** What it says about its moves: the choice itself, or the section for the choice of an own section. */
+  readonly movesFrom: ListedMoves;
 
   /** What it is drawn with. */
   readonly drawing: ChoiceDrawing;
@@ -37,11 +66,21 @@ const blockKinds: ReadonlySet<ItemKind> = new Set(["job", "skillGroup"]);
 /**
  * One choice without the ones under it: it turns the choice into the finished texts of a {@link ChoiceRow}.
  *
- * @param props - The choice, its look and what it is drawn with.
+ * @param props - The choice, its look, what says how it can move, and what it is drawn with.
  * @returns The row.
  */
-export const Choice = ({ choice, look, drawing: { texts, onPress } }: ChoiceProps) => (
-  <ChoiceRow {...texts.linesOf(choice)} itemId={choice.id} look={look} isTicked={choice.isTicked} onPress={onPress} />
+export const Choice = ({ choice, look, movesFrom, drawing }: ChoiceProps) => (
+  <ChoiceRow
+    {...drawing.texts.linesOf(choice)}
+    itemId={choice.id}
+    look={look}
+    isTicked={choice.isTicked}
+    isNew={choice.isNew}
+    notShown={choice.notShown && drawing.sentenceOf(choice.notShown)}
+    moves={movesOf(movesFrom)}
+    words={drawing.words}
+    onPress={drawing.onPress}
+  />
 );
 
 /**
@@ -58,12 +97,12 @@ export interface ChoiceListProps {
   readonly drawing: ChoiceDrawing;
 }
 
-const ChoiceEntry = ({ choice, drawing }: Omit<ChoiceProps, "look">) => {
+const ChoiceEntry = ({ choice, drawing }: Pick<ChoiceProps, "choice" | "drawing">) => {
   const isBlock = blockKinds.has(choice.kind);
 
   return (
     <li className={styles[isBlock ? "block" : "entry"]}>
-      <Choice choice={choice} look={isBlock ? "bold" : "plain"} drawing={drawing} />
+      <Choice choice={choice} look={isBlock ? "bold" : "plain"} movesFrom={choice} drawing={drawing} />
       {choice.children.length === 0 ? null : (
         <div className={styles["under"]}>
           <ChoiceList

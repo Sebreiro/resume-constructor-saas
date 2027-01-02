@@ -1,6 +1,14 @@
 import { useTranslation } from "@/shared/i18n";
 import { levelOf, useContactName, useDateTexts, useLevelText } from "@/shared/library-view";
-import type { ItemChoice, ItemKind, KindedItem, LibraryItems, LibraryRun, SectionChoice } from "@/shared/resume";
+import type {
+  ItemChoice,
+  ItemKind,
+  KindedItem,
+  LibraryItems,
+  LibraryRun,
+  NotShownReason,
+  SectionChoice,
+} from "@/shared/resume";
 import { sectionNames } from "./section-names";
 
 /**
@@ -167,6 +175,21 @@ export const useChoiceTexts = (): ChoiceTexts => {
       section.kind === "Own" ? linesOf(section.own).name : t(sectionNames[section.kind].headingKey),
   };
 };
+
+/**
+ * The sentence for each reason that keeps a ticked item out, by its key in the texts of the resumes. A reason without
+ * an entry does not compile.
+ */
+export const notShownKeys = {
+  job: "notShown.job",
+  role: "notShown.role",
+  group: "notShown.group",
+  section: "notShown.section",
+  needsRole: "notShown.needsRole",
+  needsSkill: "notShown.needsSkill",
+  needsItem: "notShown.needsItem",
+  empty: "notShown.empty",
+} as const satisfies Readonly<Record<NotShownReason, string>>;
 
 /**
  * Gives the id of the checkbox of an item, so a part of the page can put keyboard focus on it.
