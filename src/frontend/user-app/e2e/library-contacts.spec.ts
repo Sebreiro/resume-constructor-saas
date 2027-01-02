@@ -41,7 +41,7 @@ test("a user deletes a contact with the keyboard, and it stays away after a relo
   const question: FocusStop = {
     landmark: "main",
     role: "group",
-    name: "Delete this contact? You cannot undo this.",
+    name: "Delete this contact? You cannot undo this. It also disappears from every resume that shows it.",
   };
   const confirm: FocusStop = { landmark: "main", role: "button", name: "Delete the contact" };
   const keep: FocusStop = { landmark: "main", role: "button", name: "Keep it" };

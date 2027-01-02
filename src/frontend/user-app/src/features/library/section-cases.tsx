@@ -2,6 +2,7 @@ import type { ReactElement } from "react";
 import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { Locator } from "vitest/browser";
+import type { Language } from "@/shared/i18n";
 import { renderScreen, waitForArrival } from "@/shared/testing";
 import { applyAccountMock, applyLibraryMock, releaseHeldLibraryRequests, sentLibraryRequests } from "@/api";
 import type { LibraryCallAnswer, LibraryOperationName, LibraryResponseDto } from "@/api";
@@ -53,7 +54,7 @@ export interface ListSection<Item> {
   /** Gives the text that says the new place of the first item. */
   readonly movedText: (position: number, total: number) => string;
 
-  /** Gives the question before the delete of an item with a name. */
+  /** Gives the question of the kind before the delete of an item with a name; {@link wholeQuestion} adds the rest. */
   readonly questionOf: (name: string) => string;
 
   /** The text of the red button. */
@@ -62,6 +63,22 @@ export interface ListSection<Item> {
   /** The heading of the list, which has focus after a delete. */
   readonly heading: Locator;
 }
+
+const leavesResumes: Readonly<Record<Language, string>> = {
+  en: "It also disappears from every resume that shows it.",
+  es: "También desaparece de los currículums que incluyen este elemento.",
+};
+
+/**
+ * For component tests only. Gives the whole text of a delete question, which every kind of item ends with the same
+ * sentence: that the item also leaves the resumes.
+ *
+ * @param question - The question of the kind.
+ * @param language - The language of the question; English when left out.
+ * @returns The text, which is also the name of the question.
+ */
+export const wholeQuestion = (question: string, language: Language = "en"): string =>
+  `${question} ${leavesResumes[language]}`;
 
 /**
  * A stored item as the cases need it.
@@ -80,6 +97,9 @@ const button = (name: string): Locator => page.getByRole("button", { name, exact
 const moveButtons = page.getByRole("button", { name: /^Move (?:up|down) /u });
 
 const alert = page.getByRole("alert");
+
+const questionOn = <Item extends TestItem>({ questionOf }: ListSection<Item>, { name }: NamedItem<Item>): Locator =>
+  page.getByRole("group", { name: wholeQuestion(questionOf(name)), exact: true });
 
 /**
  * Renders the page of a list for a signed-in user and waits for its add button.
@@ -176,7 +196,7 @@ const listCases = <Item extends TestItem>(section: ListSection<Item>): void => {
 
     await button(`Delete ${third.name}`).click();
 
-    await expect.element(page.getByRole("group", { name: section.questionOf(third.name), exact: true })).toHaveFocus();
+    await expect.element(questionOn(section, third)).toHaveFocus();
     expect(container.textContent).toContain("<b>");
     expect(container.querySelector("b")).toBeNull();
   });
@@ -283,7 +303,7 @@ const refusedMoveCases = <Item extends TestItem>(section: ListSection<Item>): vo
  */
 const deleteCases = <Item extends TestItem>(section: ListSection<Item>): void => {
   const [first, second] = section.items;
-  const question = page.getByRole("group", { name: section.questionOf(first.name), exact: true });
+  const question = questionOn(section, first);
   const confirm = button(section.confirmText);
   const sent = { operation: section.remove, id: first.item.id, version: first.item.version };
 

@@ -16,6 +16,8 @@ export { FieldErrorLine } from "./field-error-line";
 export type { FieldErrorLineProps } from "./field-error-line";
 export { FormMessage } from "./form-message";
 export type { FormMessageProps } from "./form-message";
+export { QuestionBox } from "./question-box";
+export type { QuestionBoxProps } from "./question-box";
 export { TextLink, textLinkClassName } from "./text-link";
 export type { TextLinkProps } from "./text-link";
 export { SelectField } from "./select-field";
