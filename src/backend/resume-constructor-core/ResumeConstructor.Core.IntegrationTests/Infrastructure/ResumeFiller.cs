@@ -117,7 +117,12 @@ internal static class ResumeFiller
         return new ResumeItem(id: LibraryFiller.NewSeeds(count: 1)[0].Id, resume: resume, itemId: itemId);
     }
 
-    private static ResumeSection NewSection(Resume resume, FixedSection section, int position)
+    /// <summary>Makes a row with the place of a fixed section.</summary>
+    /// <param name="resume">The resume the place belongs to.</param>
+    /// <param name="section">The section.</param>
+    /// <param name="position">Its place.</param>
+    /// <returns>The row, which is not stored yet.</returns>
+    internal static ResumeSection NewSection(Resume resume, FixedSection section, int position)
     {
         var row = new ResumeSection(id: LibraryFiller.NewSeeds(count: 1)[0].Id, resume: resume, section: section);
         row.MoveTo(position: position);

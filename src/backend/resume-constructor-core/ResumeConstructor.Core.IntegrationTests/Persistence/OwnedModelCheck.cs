@@ -36,6 +36,7 @@ internal static class OwnedModelCheck
             comparer: StringComparer.Ordinal)
     {
         ["library"] = "It only counts the changes, and each change holds its number already.",
+        ["resume_revision"] = "It only counts, and the log would otherwise record the counter at every tick.",
         ["change_set"] = "It is the log itself, and a record of the log would need a record of its own.",
         ["change_entry"] = "It is the log itself, and a record of the log would need a record of its own.",
     };
