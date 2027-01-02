@@ -39,6 +39,16 @@ public sealed class ResumeSection : IOwnedEntity
         Section = section;
     }
 
+    /// <summary>Puts the section at a place.</summary>
+    /// <param name="position">The place, from 1 on.</param>
+    /// <returns>True when the section had another place or none before.</returns>
+    internal bool MoveTo(int position)
+    {
+        bool isMoved = Position != position;
+        Position = position;
+        return isMoved;
+    }
+
     [Obsolete(message: "For EF Core only.")]
     private ResumeSection()
     {

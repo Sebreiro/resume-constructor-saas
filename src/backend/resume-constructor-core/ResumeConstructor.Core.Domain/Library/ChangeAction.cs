@@ -4,6 +4,12 @@ namespace ResumeConstructor.Core.Domain.Library;
 /// What a user did in one change, as the history of changes names it. The numbers are stored: a number is only
 /// added, and never changed or used again. Each kind of item has ten numbers of its own, from ten times the number of
 /// its <see cref="LibraryItemKind"/> on.
+/// <para>
+/// A resume has three kinds of rows with ten numbers each, in the same way: the resume itself is kind 101, what it
+/// says about an item is kind 102, and the place of a fixed section is kind 103. These kinds are no
+/// <see cref="LibraryItemKind"/>. An action has the number of the kind it is about, also when it changes rows of
+/// another one, as an order of the sections does.
+/// </para>
 /// </summary>
 public enum ChangeAction
 {
@@ -165,4 +171,25 @@ public enum ChangeAction
 
     /// <summary>The items of a custom section were put into another order.</summary>
     CustomItemsReordered = 133,
+
+    /// <summary>A resume was made.</summary>
+    ResumeCreated = 1010,
+
+    /// <summary>A resume got another name.</summary>
+    ResumeRenamed = 1011,
+
+    /// <summary>A resume was deleted.</summary>
+    ResumeDeleted = 1012,
+
+    /// <summary>Items were put into a resume.</summary>
+    ResumeItemsTicked = 1020,
+
+    /// <summary>Items were left out of a resume.</summary>
+    ResumeItemsLeftOut = 1021,
+
+    /// <summary>A list of items was put into another order for one resume.</summary>
+    ResumeItemsOrdered = 1022,
+
+    /// <summary>The sections of a resume were put into another order.</summary>
+    ResumeSectionsOrdered = 1030,
 }

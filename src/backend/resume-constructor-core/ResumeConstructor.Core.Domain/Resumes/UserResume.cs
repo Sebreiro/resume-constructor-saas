@@ -140,7 +140,10 @@ public sealed class UserResume
     /// <exception cref="ArgumentException">There are not as many row ids as items.</exception>
     public ResumeChangeResult OrderItems(IReadOnlyList<Guid> itemIds, IReadOnlyList<Guid> rowIds)
     {
-        return Refuse(outcome: ResumeChangeOutcome.Unknown);
+        ResumeChangeOutcome outcome = _places.CheckItemOrder(itemIds: itemIds);
+        return outcome is ResumeChangeOutcome.Done
+                ? Done(hasChanged: _places.PlaceItems(itemIds: itemIds, rowIds: rowIds))
+                : Refuse(outcome: outcome);
     }
 
     /// <summary>
@@ -155,7 +158,10 @@ public sealed class UserResume
     /// <exception cref="ArgumentException">There are not as many row ids as sections.</exception>
     public ResumeChangeResult OrderSections(IReadOnlyList<SectionPlace> places, IReadOnlyList<Guid> rowIds)
     {
-        return Refuse(outcome: ResumeChangeOutcome.Unknown);
+        ResumeChangeOutcome outcome = _places.CheckSectionOrder(places: places);
+        return outcome is ResumeChangeOutcome.Done
+                ? Done(hasChanged: _places.PlaceSections(places: places, rowIds: rowIds))
+                : Refuse(outcome: outcome);
     }
 
     /// <summary>Gives the resume another name. The name it has changes nothing and raises no version.</summary>
@@ -164,7 +170,10 @@ public sealed class UserResume
     /// <returns>That the resume has the name, or why it has not.</returns>
     public ResumeChangeResult Rename(int version, ResumeNameValues values)
     {
-        return Refuse(outcome: ResumeChangeOutcome.Unknown);
+        ResumeChangeOutcome outcome = CheckVersion(version: version);
+        return outcome is ResumeChangeOutcome.Done
+                ? Done(hasChanged: Resume.Rename(values: values))
+                : Refuse(outcome: outcome);
     }
 
     /// <summary>
@@ -176,10 +185,28 @@ public sealed class UserResume
     /// <returns>That the resume is deleted, or why it is not.</returns>
     public ResumeChangeResult Delete(int version, DateTimeOffset deletedAt)
     {
-        return Refuse(outcome: ResumeChangeOutcome.Unknown);
+        ResumeChangeOutcome outcome = CheckVersion(version: version);
+        if (outcome is not ResumeChangeOutcome.Done)
+        {
+            return Refuse(outcome: outcome);
+        }
+
+        Resume.MarkDeleted(deletedAt: deletedAt);
+        return Done(hasChanged: true);
     }
 
     private readonly ResumePlaces _places;
+
+    /// <summary>Tells why a change of this version is refused, or that it is not.</summary>
+    private ResumeChangeOutcome CheckVersion(int version)
+    {
+        if (Resume.DeletedAt is not null)
+        {
+            return ResumeChangeOutcome.NotFound;
+        }
+
+        return Resume.Version == version ? ResumeChangeOutcome.Done : ResumeChangeOutcome.VersionChanged;
+    }
 
     private ResumeChangeResult Done(bool hasChanged)
     {
