@@ -172,7 +172,7 @@ internal sealed class InMemoryResumeStore : IResumeStore
             string useCase,
             params object?[] arguments)
     {
-        Type port = TypeOf(assembly: PortAssembly, name: "IResumeService");
+        Type port = TypeOf(name: "IResumeService");
         MethodInfo method = port.GetMethod(name: useCase)
                 .ShouldNotBeNull(customMessage: $"There is no use case {useCase}.");
         await using AsyncServiceScope scope = host.Services.CreateAsyncScope();
@@ -192,8 +192,8 @@ internal sealed class InMemoryResumeStore : IResumeStore
     /// <returns>The list.</returns>
     internal static object Places(params (string? Section, Guid? ItemId)?[] places)
     {
-        Type type = TypeOf(assembly: PortAssembly, name: "SectionPlaceDto");
-        Type section = TypeOf(assembly: PortAssembly, name: "FixedSection");
+        Type type = TypeOf(name: "SectionPlaceDto");
+        Type section = TypeOf(name: "FixedSection");
         ConstructorInfo constructor = type.GetConstructors().ShouldHaveSingleItem();
         object?[] made =
         [
@@ -219,8 +219,8 @@ internal sealed class InMemoryResumeStore : IResumeStore
     }
 
     /// <summary>
-    /// Starts a host with this store behind the use cases of the resumes, and with its clock. It adds the class of the
-    /// use cases too, which it finds by its name in the application assembly.
+    /// Starts a host with this store behind the use cases of the resumes, in place of the one of the product, and with
+    /// its clock.
     /// </summary>
     /// <returns>The host, which the test disposes.</returns>
     internal ResumeApiFactory CreateHost()
@@ -229,13 +229,9 @@ internal sealed class InMemoryResumeStore : IResumeStore
         {
             services.AddSingleton<IResumeStore>(implementationInstance: this);
             services.AddSingleton<TimeProvider>(implementationInstance: Clock);
-            services.AddScoped(
-                    serviceType: TypeOf(assembly: PortAssembly, name: "IResumeService"),
-                    implementationType: TypeOf(assembly: ApplicationAssembly, name: "ResumeService"));
         });
     }
 
-    private const string ApplicationAssembly = "ResumeConstructor.Core.Application";
     private const string PortAssembly = "ResumeConstructor.Core.Application.Abstractions";
 
     private static readonly JsonSerializerOptions _json = new() { Converters = { new JsonStringEnumConverter() } };
@@ -244,10 +240,10 @@ internal sealed class InMemoryResumeStore : IResumeStore
     private readonly Dictionary<Guid, IReadOnlyList<OutlineItem>> _outlines = [];
     private readonly Dictionary<Guid, List<KeptResume>> _resumes;
 
-    private static Type TypeOf(string assembly, string name)
+    private static Type TypeOf(string name)
     {
-        return Assembly.Load(assemblyString: assembly)
-                .GetType(name: $"{assembly}.Resumes.{name}", throwOnError: false)
+        return Assembly.Load(assemblyString: PortAssembly)
+                .GetType(name: $"{PortAssembly}.Resumes.{name}", throwOnError: false)
                 .ShouldNotBeNull(customMessage: $"There is no type {name}.");
     }
 

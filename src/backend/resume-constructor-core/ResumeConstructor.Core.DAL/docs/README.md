@@ -14,7 +14,8 @@ account ports on Identity's user manager: `AccountStore` implements `IAccountSto
 the sign-in port `IAccountSignInStore`, `AccountLinkStore` implements the link port `IAccountLinkStore`,
 `AccountLoginStore` implements the login port `IAccountLoginStore`, and `AccountRestartStore` implements the restart
 port `IAccountRestartStore`. `OutboxStore` implements the port of the e-mail queue, `IOutboxStore`. `LibraryStore`
-implements the port `ILibraryStore`, which reads and changes the library of one account. The model is the fifteen
+implements the port `ILibraryStore`, which reads and changes the library of one account, and `ResumeStore` implements
+the port `IResumeStore`, which lists, reads, makes and changes the resumes of one account. The model is the fifteen
 tables that [Tables](#tables) lists. Nine of them hold user data, and `OwnedContexts` opens a context on them for one
 account.
 
@@ -23,7 +24,7 @@ account.
 | `Persistence/` | The context `ResumeDbContext`, the owner of user data with the opener `OwnedContexts`, the filter `OwnerFilter` and the check on save `OwnerCheck`, the time convention `UtcTicksConverter`, the converters of a formatted text and of a date, `FormattedTextConverter` and `PartialDateConverter`, the mapping of the key ring `DataProtectionKeyMapping`, the database file, the provider class, the start-up step, the check `UnknownMigration`, which finds a migration of a later build, the context factory for the `dotnet ef` commands, the reader `DatabaseStatusReader`, the health check `DatabaseHealthCheck` and the log messages `DalLog` |
 | `Accounts/` | The account entity `Account`, which derives from Identity's user type, the consent row `AccountConsent` and the mail stamp `AccountMailStamp`, each with its mapping class; the mapping `AccountLoginMapping` of Identity's login row, which is a type of Identity and no entity of the product; the implementations of the five account ports, `AccountStore`, `AccountSignInStore`, `AccountLinkStore`, `AccountLoginStore` and `AccountRestartStore`; the step `AccountMailQueue`, which queues an e-mail of an account; the form of a token in a link `LinkToken`; the numbers of the account store `AccountStoreOptions` and their check `AccountStoreOptionsValidator`; `AccountIdentitySetup`, which sets Identity's options from those numbers; and the token provider of the reset link `PasswordResetTokenProvider` with its options type |
 | `Library/` | The store `LibraryStore`, and the mapping of the library: `ProfileMapping`, `LibraryItemMapping` for what every item has, `LibraryKindMapping`, `FlatKindMapping` and `GroupedKindMapping` for what each kind adds, and the row `LibraryCounter` with its mapping. The profile and the items are entities of the domain |
-| `Resumes/` | The mapping of a resume: `ResumeMapping`, `ResumeItemMapping` and `ResumeSectionMapping`; the counter `ResumeRevision` with its mapping; and the writers of the three states, `ResumeStateWriter`, `ResumeItemStateWriter` and `ResumeSectionStateWriter`. The resume and its rows are entities of the domain |
+| `Resumes/` | The store `ResumeStore`; the mapping of a resume: `ResumeMapping`, `ResumeItemMapping` and `ResumeSectionMapping`; the counter `ResumeRevision` with its mapping; and the writers of the three states, `ResumeStateWriter`, `ResumeItemStateWriter` and `ResumeSectionStateWriter`. The resume and its rows are entities of the domain |
 | `ChangeLog/` | The change log of user data: the change `ChangeSet` and its entries `ChangeEntry`, each with its mapping, and the two enums `ChangeScope` and `ChangedItemKind`. `ChangeCapture` makes these rows inside a save, from the scope and the action in a `ChangeStamp`, with the number of the counter `IChangeCounter` of that scope. `BeatenSaves` repeats a save that another one beat. `StateWriters` writes the states, with one `IStateWriter` for the profile, for each kind of item and for each row of a resume, and `StateText` writes a formatted text into a state |
 | `Outbox/` | The store of the e-mail queue `OutboxStore`, its row `OutboxMessage`, the mapping `OutboxMessageMapping` and the state `OutboxState` |
 | `Migrations/` | The migration files that EF Core scaffolds, and nothing else |
@@ -222,7 +223,8 @@ hosted services and of health checks.
   stored, when nobody named an action with `BeginChange`, when the context does not hold the counter of the scope that
   the stamp names, when a recorded row belongs to another scope, when the save brings, changes or deletes a row of the
   log, and when other code changed the revision of a counter or deletes a counter. So a context whose save failed
-  cannot be saved again. `ChangeLogTests` and `LibrarySaveTests` in the integration tests enforce this.
+  cannot be saved again. `ChangeLogTests`, `LibrarySaveTests` and `ResumeSaveTests` in the integration tests enforce
+  this.
   [User data](../../../docs/user-data.md#adding-a-kind-of-library-item) says what a new kind of item needs.
 - `BeatenSaves` is the one loop for a save that another save of the same scope beat. The change is then made again on
   fresh rows, five times at most, because of saves at one moment at least one is stored. A save is beaten when the
@@ -241,16 +243,34 @@ hosted services and of health checks.
   the account, reads the counter and then the items, runs the change of the caller, and saves. The counter comes first,
   so a save between the two reads is noticed. A change that is refused or that changes nothing is not saved. An account
   that is gone ends the call without an answer.
+- `ResumeStore` works as `LibraryStore` does: it is a singleton with one context for each call and one for each try of a
+  creation or a change, which it hands to `BeatenSaves`. A try reads the account, the counter of the resume, the resume,
+  its rows about items, its rows about sections and then the outline of the library. The counter comes first, so a save
+  between two reads is noticed. The rows come after the resume, because they have no filter for deleted rows: for a
+  resume that is deleted, unknown or of another account nothing more is read, and the answer is that it is not found.
+  The outline is the id, the kind and the parent of each item that is not deleted. The query makes its entries, so the
+  context holds no item, and the save of a resume cannot change the library. The list is one query over the resumes
+  only, the newest first and then the higher id.
+- Only the creation of a resume makes its counter, with the resume in one save, as its first change. A resume without a
+  counter is a fault: its read and its change end with an error, and nobody adds the counter later. The deletion of a
+  resume marks the resume and leaves its counter and its rows as they are.
+- Two saves of one resume at one moment both hold, because the one that is beaten is made again on the fresh rows. Two
+  ticks of one item leave one row with the word of the later one. A tick raises no version, so it refuses no rename. A
+  resume and the library have counters of their own, so they do not beat each other: a tick is stored also when its
+  library item is deleted in between. Two creations do not beat each other either, so an account that has 199 resumes
+  and makes two at one moment has 201, one more than the limit. The next creation is refused. `ResumeStoreTests` and
+  `ResumeSaveTests` in the integration tests enforce this.
 - EF Core writes a line at `Error` for every save and every command that fails (events 10000 and 20102), before the code
   around it can decide. A beaten save is then made again and stored, so these lines would report an error that is none.
   `DatabaseProvider.Configure` lowers both to `Debug`, for every context. A failure that stays is thrown on, and the
   exception handler of the host or the worker that catches it writes the line with the exception. The classes that
   keep an error of the database from their caller write a line of their own. `DatabaseStatusReader` answers only that
-  the database is not ready, so it writes the reason. `LibraryStore`, `AccountLoginStore` and `AccountRestartStore`
-  make a beaten try again, so they write one line for it. The two account stores take every refusal of the database as
-  a beaten try, whatever its cause, so their line names the cause. An account that is gone when `LibraryStore` saves
-  is an answer of the port and no failure, so it has no line. `LibrarySecretLogTests`, `AccountLoginStoreTests`,
-  `AccountRestartStoreTests` and `ServiceStatusEndpointTests` in the integration tests prove this.
+  the database is not ready, so it writes the reason. `LibraryStore`, `ResumeStore`, `AccountLoginStore` and
+  `AccountRestartStore` make a beaten try again, so they write one line for it. The two account stores take every
+  refusal of the database as a beaten try, whatever its cause, so their line names the cause. An account that is gone
+  when `LibraryStore` or `ResumeStore` saves is an answer of the port and no failure, so it has no line.
+  `LibrarySecretLogTests`, `ResumeSaveTests`, `AccountLoginStoreTests`, `AccountRestartStoreTests` and
+  `ServiceStatusEndpointTests` in the integration tests prove this.
 - Time has one convention: every `DateTimeOffset` of the model is stored as its UTC ticks, in a whole-number
   column, by `UtcTicksConverter`. The convention is set once, in `ResumeDbContext`, for every property of that
   type, so the database compares and orders moments, and no mapping sets a conversion of its own for a time.
@@ -282,6 +302,8 @@ hosted services and of health checks.
   build does not know, with the name of that migration. The line of a try to change an account that was not stored has
   the event id `2005` and the level Information. It holds the number of the try and the kind of the error, which is a
   code of Identity, the result code of the engine or the type of the error, and no account, no address and no exception.
+  The line of a beaten try to save a resume has the event id `2007` and the level Information. It holds the number of
+  the try and no account, no resume and no exception.
 - A class that reads or writes data takes the factory of the context and makes a short-lived context for each
   call.
 - The database has a health check, `DatabaseHealthCheck`, which `AddDal` registers by hand under the name

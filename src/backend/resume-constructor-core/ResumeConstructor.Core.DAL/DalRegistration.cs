@@ -8,10 +8,12 @@ using ResumeConstructor.Core.DAL.Abstractions.Account;
 using ResumeConstructor.Core.DAL.Abstractions.Library;
 using ResumeConstructor.Core.DAL.Abstractions.Outbox;
 using ResumeConstructor.Core.DAL.Abstractions.Persistence;
+using ResumeConstructor.Core.DAL.Abstractions.Resumes;
 using ResumeConstructor.Core.DAL.Accounts;
 using ResumeConstructor.Core.DAL.Library;
 using ResumeConstructor.Core.DAL.Outbox;
 using ResumeConstructor.Core.DAL.Persistence;
+using ResumeConstructor.Core.DAL.Resumes;
 
 namespace ResumeConstructor.Core.DAL;
 
@@ -22,10 +24,10 @@ public static class DalRegistration
     /// Adds the services of the data access layer: the factory of the EF Core context on the database file that
     /// the setting <c>Database:Path</c> names, the type that opens such a context for the owner of user data,
     /// the step that makes and migrates that file when the host starts, the reader that tells
-    /// whether the database can be used, the e-mail queue, the store of the libraries, the health check named
-    /// <c>database</c>, tagged <c>critical</c>, which asks that reader, the accounts and the key ring. The e-mail
-    /// queue is the queue port on the factory of the context, one for the whole host, and the store of the
-    /// libraries is the library port on the opener for an owner, also one. The accounts are
+    /// whether the database can be used, the e-mail queue, the store of the libraries, the store of the resumes, the
+    /// health check named <c>database</c>, tagged <c>critical</c>, which asks that reader, the accounts and the key
+    /// ring. The e-mail queue is the queue port on the factory of the context, one for the whole host, and the two
+    /// stores are the library port and the resume port on the opener for an owner, also one each. The accounts are
     /// Identity's user manager with its EF Core stores on that context, its default token providers and the
     /// token provider of the reset link, with the numbers of the section <c>Account</c> of the settings, which
     /// are checked when the host starts, and the five account ports on that user manager, each one per request:
@@ -68,6 +70,7 @@ public static class DalRegistration
         services.AddSingleton<IDatabaseStatusReader, DatabaseStatusReader>();
         services.AddSingleton<IOutboxStore, OutboxStore>();
         services.AddSingleton<ILibraryStore, LibraryStore>();
+        services.AddSingleton<IResumeStore, ResumeStore>();
         services.AddHealthChecks().AddCheck<DatabaseHealthCheck>(
                 name: DatabaseHealthCheck.Name,
                 tags: [DatabaseHealthCheck.Tag]);

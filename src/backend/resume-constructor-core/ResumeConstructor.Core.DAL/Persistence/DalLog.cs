@@ -27,6 +27,9 @@ internal static partial class DalLog
     /// <summary>The event id of the error line of a database that holds a migration this build does not know.</summary>
     internal const int MigrationUnknownEventId = 2006;
 
+    /// <summary>The event id of the line that tells of a save of a resume that another save beat.</summary>
+    internal const int ResumeSaveBeatenEventId = 2007;
+
     /// <summary>
     /// Logs that the database file cannot be made or opened, with its full path. The path goes to the log only,
     /// for the operator; no HTTP response holds it.
@@ -108,4 +111,16 @@ internal static partial class DalLog
             Message = "The database holds the migration {Migration}, which this build does not know, "
                     + "so it is not ready")]
     internal static partial void MigrationUnknown(ILogger logger, string migration);
+
+    /// <summary>
+    /// Logs that a save of a resume was not stored and is made again, because another save came in between. The line
+    /// names neither the account nor the resume, and it holds no exception.
+    /// </summary>
+    /// <param name="logger">The logger to write to.</param>
+    /// <param name="attempt">The number of the try that was beaten.</param>
+    [LoggerMessage(
+            EventId = ResumeSaveBeatenEventId,
+            Level = LogLevel.Information,
+            Message = "The try {Attempt} to save a resume was beaten and is made again")]
+    internal static partial void ResumeSaveBeaten(ILogger logger, int attempt);
 }
