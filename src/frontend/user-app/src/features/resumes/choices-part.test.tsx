@@ -82,6 +82,7 @@ const readChoices = (): readonly string[] =>
  */
 const fullChoices = [
   "h2 Choose items",
+  "p 1 item is new since this resume was made. It is shown only when you tick it.",
   "h3 Name and contacts",
   "p Your name and your location always stand at the top. A contact is shown only when you tick it.",
   "p Ines Halloran",
@@ -160,8 +161,9 @@ test("in Spanish the words of the page are Spanish and the texts of the user sta
 
   await openChoices();
 
-  expect(readChoices().slice(0, 7)).toEqual([
+  expect(readChoices().slice(0, 8)).toEqual([
     "h2 Elige elementos",
+    "p 1 elemento es nuevo desde que creaste este currículum. Solo se muestra si lo marcas.",
     "h3 Nombre y contactos",
     "p Tu nombre y tu ubicación siempre van al principio. Un contacto solo se muestra si lo marcas.",
     "p Ines Halloran",
@@ -365,10 +367,10 @@ test("a move goes past the next shown item, and a button at the end keeps focus 
   await expect.element(moveDown).toHaveAttribute("aria-disabled", "true");
   await expect.element(moveDown).toHaveFocus();
   const moved = ["[ ] Fortran", "[x] PostgreSQL", "[x] TypeScript"];
-  expect(readChoices().slice(34, 37)).toEqual(moved);
+  expect(readChoices().slice(35, 38)).toEqual(moved);
   await userEvent.keyboard("{Enter}");
   await expect.element(moveDown).toHaveFocus();
-  expect(readChoices().slice(34, 37)).toEqual(moved);
+  expect(readChoices().slice(35, 38)).toEqual(moved);
 });
 
 test("a key that is held down moves once", async () => {
@@ -431,6 +433,15 @@ test("a new own section has the mark and its button in its heading row", async (
   await expect.element(box("The s")).not.toHaveAccessibleDescription();
   await box("The s").click();
   await expect.element(box("The s")).toHaveAccessibleDescription(reasonSentences.empty);
+});
+
+test("the line on new items follows a tick, and says when none is left", async () => {
+  await openChoices();
+  await expect.element(region.getByText(/^1 item is new since/u)).toBeVisible();
+
+  await box("Moved the berth plan to a new service.").click();
+
+  await expect.element(region.getByText("No new items are left.", { exact: true })).toBeVisible();
 });
 
 /**
