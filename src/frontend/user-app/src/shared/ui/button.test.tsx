@@ -294,22 +294,59 @@ test.for([
   },
 );
 
+/**
+ * Renders a button that can be used and two that cannot with the colors of a contrast theme of the system, and beside
+ * them a text in the gray of that theme.
+ *
+ * @param variant - The variant of the three buttons.
+ * @returns The finder of a button by its name, and the gray.
+ */
+const renderInContrastTheme = async (variant: ButtonVariant) => {
+  await showContrastTheme();
+  const screen = await render(
+    <>
+      <Button variant={variant}>At rest</Button>
+      <Button variant={variant} disabled>
+        Disabled
+      </Button>
+      <Button variant={variant} aria-disabled="true">
+        Waiting
+      </Button>
+      <span style={{ color: "GrayText" }}>Gray</span>
+    </>,
+  );
+  return {
+    buttonOf: (name: string) => screen.getByRole("button", { name }),
+    gray: getComputedStyle(screen.getByText("Gray").element()).color,
+  };
+};
+
 if (server.browser === "chromium") {
+  test.for(["filled", "tonal", "outlined", "danger"] as const)(
+    "an unavailable button is gray with a contrast theme of the system: %s",
+    async (variant) => {
+      const { buttonOf, gray } = await renderInContrastTheme(variant);
+      const colorsOf = (name: string) => {
+        const { color, borderTopColor } = getComputedStyle(buttonOf(name).element());
+        return [color, borderTopColor];
+      };
+
+      expect(colorsOf("At rest")).not.toContain(gray);
+      for (const name of ["Disabled", "Waiting"]) {
+        expect(colorsOf(name)).toEqual([gray, gray]);
+        await userEvent.hover(buttonOf(name), { force: true });
+        expect(colorsOf(name)).toEqual([gray, gray]);
+      }
+    },
+  );
+
   test.for(["filled", "tonal", "outlined", "danger"] as const)(
     "a button keeps its shape with a contrast theme of the system: %s",
     async (variant) => {
-      await showContrastTheme();
-      const screen = await render(
-        <>
-          <Button variant={variant}>At rest</Button>
-          <Button variant={variant} aria-disabled="true">
-            Waiting
-          </Button>
-        </>,
-      );
+      const { buttonOf } = await renderInContrastTheme(variant);
 
-      for (const name of ["At rest", "Waiting"]) {
-        const style = getComputedStyle(screen.getByRole("button", { name }).element());
+      for (const name of ["At rest", "Disabled", "Waiting"]) {
+        const style = getComputedStyle(buttonOf(name).element());
         expect([style.borderTopWidth, style.borderTopStyle]).toEqual(["1px", "solid"]);
         expect(luminanceOf(style.borderTopColor)).not.toBeCloseTo(
           luminanceOf(getComputedStyle(document.body).backgroundColor),
