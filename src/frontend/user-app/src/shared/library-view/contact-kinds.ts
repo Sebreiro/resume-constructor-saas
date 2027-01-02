@@ -1,8 +1,35 @@
+import { ContactType } from "@/api";
 import type { ContactResponseDto } from "@/api";
 import { isSafeWebLink } from "@/shared/formatted-text";
 import { useTranslation } from "@/shared/i18n";
-import { contactValueKinds } from "./item-values";
-import type { ContactKind } from "./item-values";
+
+/**
+ * The kind of a contact, by its name in the contract.
+ */
+export type ContactKind = ContactType;
+
+/**
+ * The kinds of a contact in the order of the select. They are the values of the contract in its order, so a new one is
+ * in the select and fails the type check where it has no text and no rule.
+ */
+export const contactKinds: readonly ContactKind[] = ContactType.options;
+
+/**
+ * What the value of a contact has to be.
+ */
+export type ContactValueKind = "email" | "phone" | "link";
+
+/**
+ * What the value of each kind of contact has to be: an e-mail address, a phone number or a link address.
+ */
+export const contactValueKinds: Readonly<Record<ContactKind, ContactValueKind>> = {
+  Email: "email",
+  Phone: "phone",
+  LinkedIn: "link",
+  GitHub: "link",
+  Website: "link",
+  Other: "link",
+};
 
 /**
  * The name of each kind of contact, by the last part of its key `contactKind` in the `library` texts. Every kind of the

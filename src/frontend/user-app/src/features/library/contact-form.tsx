@@ -2,8 +2,8 @@ import { useRef } from "react";
 import type { RefObject } from "react";
 import { useAddContact, useEditContact } from "@/api";
 import type { ContactResponseDto } from "@/api";
+import { contactLookOf, StoredLink, useContactName } from "@/shared/library-view";
 import { ContactFields } from "./contact-fields";
-import { contactLookOf, useContactName } from "./contact-kinds";
 import { useFieldErrorText } from "./field-texts";
 import styles from "./item-card.module.css";
 import type { ItemKind } from "./item-kind";
@@ -14,7 +14,6 @@ import { checkContact } from "./library-field-checks";
 import { libraryKinds } from "./library-kinds";
 import { contactTexts } from "./library-texts";
 import type { OpenItemProps } from "./library-page";
-import { StoredLink } from "./web-link";
 
 /**
  * The props of {@link ContactText}.

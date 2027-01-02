@@ -1,8 +1,8 @@
 import { useDeleteContact, useOrderContacts } from "@/api";
 import type { ContactResponseDto } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import { useContactName } from "@/shared/library-view";
 import { ContactText } from "./contact-form";
-import { useContactName } from "./contact-kinds";
 import { ItemSection } from "./item-section";
 import type { PagePartProps } from "./library-page";
 import type { ListKind } from "./list-kind";

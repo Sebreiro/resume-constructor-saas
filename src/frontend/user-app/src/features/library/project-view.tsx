@@ -1,6 +1,5 @@
 import type { ProjectResponseDto } from "@/api";
-import { DatedTextLines } from "./dated-text";
-import { StoredLink } from "./web-link";
+import { DatedTextLines, StoredLink } from "@/shared/library-view";
 import styles from "./item-text.module.css";
 
 /**

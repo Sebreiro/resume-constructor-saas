@@ -3,6 +3,7 @@ import type { ReactNode, RefObject } from "react";
 import type { ErrorLineProps } from "@/shared/forms";
 import { useTranslation } from "@/shared/i18n";
 import { monthNames } from "@/shared/library-view";
+import type { StoredDates } from "@/shared/library-view";
 import { CheckboxField, FieldErrorLine, NarrowTextField, SelectField } from "@/shared/ui";
 import { writtenDateOf } from "./field-rules";
 import type { FieldGroupProps } from "./item-values";
@@ -198,17 +199,6 @@ export const EdgeDateField = ({ edge, isRequired, values, inputs, lineOf, onChan
 export interface DateRangeValues extends StartAndEndValues {
   /** Whether the box is ticked: it still goes on. The two end fields keep what they hold, and it does not count. */
   readonly goesOn: boolean;
-}
-
-/**
- * Two dates as an answer of the server carries them and as a request does. A missing one is left out or null.
- */
-export interface StoredDates {
-  /** The written form of the start. */
-  readonly start?: string | null | undefined;
-
-  /** The written form of the end. */
-  readonly end?: string | null | undefined;
 }
 
 /**

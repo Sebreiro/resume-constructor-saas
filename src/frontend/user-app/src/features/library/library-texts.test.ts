@@ -5,13 +5,13 @@ import type { RequestDisplayState } from "@/api";
 import { toFormProblem } from "@/shared/forms";
 import type { FieldError } from "@/shared/forms";
 import { I18nProvider, languages, setLanguage } from "@/shared/i18n";
+import { contactKinds, contactValueKinds } from "@/shared/library-view";
+import type { ContactKind } from "@/shared/library-view";
 import { formattedTexts, lineTexts, useFieldErrorText } from "./field-texts";
 import type { FieldTexts } from "./field-texts";
 import {
   bulletFields,
   contactFields,
-  contactKinds,
-  contactValueKinds,
   jobFields,
   newJobFields,
   newJobFormValues,
@@ -19,7 +19,6 @@ import {
   roleFields,
   roleFormValues,
 } from "./item-values";
-import type { ContactKind } from "./item-values";
 import {
   bulletTexts,
   contactTexts,

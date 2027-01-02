@@ -1,5 +1,5 @@
-import { DatedTextLines } from "./dated-text";
-import type { StoredDatedText } from "./dated-text";
+import { DatedTextLines } from "@/shared/library-view";
+import type { StoredDatedText } from "@/shared/library-view";
 import styles from "./item-text.module.css";
 
 /**

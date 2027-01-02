@@ -1,6 +1,7 @@
 import { checkEmail } from "@/shared/forms";
 import type { FieldError, FieldErrorsOf } from "@/shared/forms";
-import { isBefore } from "@/shared/library-view";
+import { contactValueKinds, isBefore } from "@/shared/library-view";
+import type { ContactValueKind } from "@/shared/library-view";
 import {
   checkOptionalLine,
   checkRequiredDate,
@@ -11,13 +12,12 @@ import {
   hasRefusedCharacter,
   invalidError,
 } from "./field-rules";
-import { contactValueKinds, toContactRequest, toRoleRequest } from "./item-values";
+import { toContactRequest, toRoleRequest } from "./item-values";
 import type {
   BulletField,
   BulletFormValues,
   ContactField,
   ContactFormValues,
-  ContactValueKind,
   JobField,
   JobFormValues,
   NewJobField,

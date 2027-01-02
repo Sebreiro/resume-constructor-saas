@@ -5,9 +5,11 @@ import { userEvent } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import type { ErrorLineProps } from "@/shared/forms";
 import { I18nProvider } from "@/shared/i18n";
+import { contactKinds } from "@/shared/library-view";
+import type { ContactKind } from "@/shared/library-view";
 import { ContactFields } from "./contact-fields";
-import { contactFormValues, contactKinds, jobFormValues, newJobFormValues, profileFormValues } from "./item-values";
-import type { ContactKind, FieldGroupProps } from "./item-values";
+import { contactFormValues, jobFormValues, newJobFormValues, profileFormValues } from "./item-values";
+import type { FieldGroupProps } from "./item-values";
 import { JobFields, NewJobFields } from "./job-fields";
 import { ProfileFields } from "./profile-fields";
 

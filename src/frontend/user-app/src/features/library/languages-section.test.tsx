@@ -2,8 +2,8 @@ import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LanguageLevel, applyLibraryMock, libraryQueryOptions, mockFilledLibrary, sentLibraryRequests } from "@/api";
 import type { SpokenLanguageResponseDto } from "@/api";
+import { languageLevels } from "@/shared/library-view";
 import { waitForArrival } from "@/shared/testing";
-import { languageLevels } from "./language-levels";
 import {
   phoneWidth,
   resizePage,

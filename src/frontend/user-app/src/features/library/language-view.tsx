@@ -1,4 +1,4 @@
-import { levelOf, useLevelText } from "./language-levels";
+import { levelOf, useLevelText } from "@/shared/library-view";
 import styles from "./item-text.module.css";
 
 /**

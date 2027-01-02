@@ -1,13 +1,13 @@
 import type { ProblemCode } from "@/api";
 import { useTranslation } from "@/shared/i18n";
+import { contactValueKinds } from "@/shared/library-view";
+import type { ContactValueKind } from "@/shared/library-view";
 import { dateTexts, formattedTexts, generalTexts, lineTexts, linkTexts } from "./field-texts";
 import type { FieldTexts, TextsOfField } from "./field-texts";
-import { contactValueKinds } from "./item-values";
 import type {
   BulletField,
   ContactField,
   ContactFormValues,
-  ContactValueKind,
   JobField,
   NewJobField,
   NewJobFormValues,

@@ -1,5 +1,4 @@
-import { useDateTexts } from "@/shared/library-view";
-import { StoredLink } from "./web-link";
+import { StoredLink, useDateTexts } from "@/shared/library-view";
 import styles from "./item-text.module.css";
 
 /**

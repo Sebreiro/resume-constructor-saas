@@ -1,5 +1,5 @@
 import type { EducationResponseDto } from "@/api";
-import { DatedTextLines } from "./dated-text";
+import { DatedTextLines } from "@/shared/library-view";
 import styles from "./item-text.module.css";
 
 /**
