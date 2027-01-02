@@ -314,8 +314,10 @@ covered_files:
   - src/frontend/user-app/e2e/library-section-links.spec.ts
   - src/frontend/user-app/e2e/library-sections.spec.ts
   - src/frontend/user-app/e2e/library-two-tabs.spec.ts
+  - src/frontend/user-app/e2e/library-wrong-field.spec.ts
   - src/frontend/user-app/e2e/library.ts
   - src/frontend/user-app/e2e/sign-up.spec.ts
+  - src/frontend/user-app/e2e/window.ts
   - src/frontend/user-app/eslint.config.ts
   - src/frontend/user-app/src/api/account-calls.test.ts
   - src/frontend/user-app/src/api/generated-mocks.test.ts
@@ -495,6 +497,7 @@ covered_files:
   - src/frontend/user-app/src/features/library/headed-item.tsx
   - src/frontend/user-app/src/features/library/item-actions.test.tsx
   - src/frontend/user-app/src/features/library/item-actions.tsx
+  - src/frontend/user-app/src/features/library/item-card.module.css
   - src/frontend/user-app/src/features/library/item-form-cases.tsx
   - src/frontend/user-app/src/features/library/item-form.tsx
   - src/frontend/user-app/src/features/library/item-group-card.tsx
@@ -609,6 +612,8 @@ covered_files:
   - src/frontend/user-app/src/shared/formatted-text/formatted-text-field.tsx
   - src/frontend/user-app/src/shared/formatted-text/join-blocks.test.tsx
   - src/frontend/user-app/src/shared/formatted-text/link-part.test.tsx
+  - src/frontend/user-app/src/shared/forms/use-error-lines.test.tsx
+  - src/frontend/user-app/src/shared/forms/use-error-lines.ts
   - src/frontend/user-app/src/shared/i18n/locales.test.ts
   - src/frontend/user-app/src/shared/i18n/locales/en/legal.json
   - src/frontend/user-app/src/shared/i18n/locales/en/library.json
@@ -617,11 +622,13 @@ covered_files:
   - src/frontend/user-app/src/shared/legal/document-versions.ts
   - src/frontend/user-app/src/shared/testing/index.ts
   - src/frontend/user-app/src/shared/testing/screen-harness.tsx
+  - src/frontend/user-app/src/shared/ui/button.module.css
+  - src/frontend/user-app/src/shared/ui/button.test.tsx
   - src/frontend/user-app/tooling/vitest-browser-setup.ts
   - src/frontend/user-app/tsconfig.app.json
   - src/frontend/user-app/tsconfig.test.json
   - src/frontend/user-app/vitest.config.ts
-covered_digest: "v4:sha256:065e88ac5ec93abe9c584a6a77ece99b2ce714a3a5dd9ad97e8cf821bb4f5ae8"
+covered_digest: "v4:sha256:7a5c7be40a3366898d0ad97bb51d4fea1f345287037d06a836dd045ecb23345b"
 behavior_unverified: 0
 overrides_applied: 0
 deferred:

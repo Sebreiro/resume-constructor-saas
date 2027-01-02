@@ -26,7 +26,7 @@
     {
       "number": "5",
       "name": "Library sections",
-      "status": "pending"
+      "status": "complete"
     },
     {
       "number": "6",
@@ -176,8 +176,8 @@
   ],
   "next": {
     "command": "/gsd-progress --next",
-    "label": "Advance to the next step",
-    "reason": "Phase 5 of 34 · 12% · executing"
+    "label": "Advance to the next step (plan phase 6)",
+    "reason": "Phase 6 of 34 — needs a plan"
   },
-  "updated_at": "2027-01-02T00:14:04.095Z"
+  "updated_at": "2027-01-02T10:25:54.887Z"
 }

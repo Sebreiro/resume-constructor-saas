@@ -114,7 +114,7 @@ Part 1, the main features:
 - [x] **Phase 2: Accounts** - Sign-up, e-mail verification, sign-in, sign-out and password reset (completed 2026-12-31)
 - [x] **Phase 3: Google sign-in** - Sign-up and sign-in with Google; a password, a Google link or both (completed 2027-01-01)
 - [x] **Phase 4: Library core** - Profile, jobs, roles and bullets, private to the user, every change recorded (completed 2027-01-02)
-- [ ] **Phase 5: Library sections** - The other library kinds, from summaries to a custom section
+- [x] **Phase 5: Library sections** - The other library kinds, from summaries to a custom section (completed 2027-01-02)
 - [ ] **Phase 6: Resume selection** - A resume ticks and orders library items; the browser resolves it
 - [ ] **Phase 7: PDF and live preview** - The preview beside the composer is the PDF, and the browser builds it
 - [ ] **Phase 8: Rewording** - Reword library text for one resume; a notice when the library text changes
@@ -458,7 +458,7 @@ languages, projects, certifications and a custom section.
   4. User adds a custom section with a title of their own and items in it.
   5. User reorders the items of every section, and every change is private to the user and recorded, as in the
      library core.
-**Plans**: 23/23 plans executed
+**Plans**: 23/23 plans complete
 
 Plans:
 **Wave 1**
@@ -1098,7 +1098,7 @@ Phases execute in numeric order: 1 → 2 → 3 → … → 34. A decimal phase r
 | 2. Accounts | 35/35 | Complete    | 2026-12-31 |
 | 3. Google sign-in | 25/25 | Complete    | 2027-01-01 |
 | 4. Library core | 24/24 | Complete    | 2027-01-02 |
-| 5. Library sections | 23/23 | In Progress | - |
+| 5. Library sections | 23/23 | Complete    | 2027-01-02 |
 | 6. Resume selection | 0/TBD | Not started | - |
 | 7. PDF and live preview | 0/TBD | Not started | - |
 | 8. Rewording | 0/TBD | Not started | - |

@@ -57,13 +57,13 @@ Requirements for the first public version. Each maps to roadmap phases.
 - [x] **LIB-03**: User can add, edit, reorder and delete jobs; a job has a company, an optional one-line
       description, and one or more roles with a title, dates and a location
 - [x] **LIB-04**: User can add, edit, reorder and delete the bullets of a role, with bold text and links
-- [ ] **LIB-05**: User can keep several summaries
-- [ ] **LIB-06**: User can keep skills in named groups
-- [ ] **LIB-07**: User can add education entries
-- [ ] **LIB-08**: User can add spoken languages with a level
-- [ ] **LIB-09**: User can add projects
-- [ ] **LIB-10**: User can add certifications
-- [ ] **LIB-11**: User can add a custom section with a title of their own and items in it
+- [x] **LIB-05**: User can keep several summaries
+- [x] **LIB-06**: User can keep skills in named groups
+- [x] **LIB-07**: User can add education entries
+- [x] **LIB-08**: User can add spoken languages with a level
+- [x] **LIB-09**: User can add projects
+- [x] **LIB-10**: User can add certifications
+- [x] **LIB-11**: User can add a custom section with a title of their own and items in it
 - [ ] **LIB-12**: User can switch on advanced features; fragments and computed values are hidden until then
 - [ ] **LIB-13**: User can group bullets into a fragment and include that fragment in several roles
 - [ ] **LIB-14**: User can put a computed value into a summary or a bullet: the total years of experience, counted
@@ -265,13 +265,13 @@ Which phases cover which requirements. Filled during roadmap creation.
 | LIB-02 | Phase 11 | Pending |
 | LIB-03 | Phase 4 | Complete |
 | LIB-04 | Phase 4 | Complete |
-| LIB-05 | Phase 5 | Pending |
-| LIB-06 | Phase 5 | Pending |
-| LIB-07 | Phase 5 | Pending |
-| LIB-08 | Phase 5 | Pending |
-| LIB-09 | Phase 5 | Pending |
-| LIB-10 | Phase 5 | Pending |
-| LIB-11 | Phase 5 | Pending |
+| LIB-05 | Phase 5 | Complete |
+| LIB-06 | Phase 5 | Complete |
+| LIB-07 | Phase 5 | Complete |
+| LIB-08 | Phase 5 | Complete |
+| LIB-09 | Phase 5 | Complete |
+| LIB-10 | Phase 5 | Complete |
+| LIB-11 | Phase 5 | Complete |
 | LIB-12 | Phase 19 | Pending |
 | LIB-13 | Phase 19 | Pending |
 | LIB-14 | Phase 19 | Pending |
