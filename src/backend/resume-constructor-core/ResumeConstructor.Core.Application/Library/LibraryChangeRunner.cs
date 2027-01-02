@@ -1,9 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
-using ResumeConstructor.Core.Application.Abstractions.Account;
 using ResumeConstructor.Core.Application.Abstractions.Library;
 using ResumeConstructor.Core.DAL.Abstractions.Library;
 using ResumeConstructor.Core.Domain.Library;
@@ -255,7 +253,11 @@ internal sealed class LibraryChangeRunner
             where TItem : LibraryItem
             where TDto : class
     {
-        if (CheckIds(ids: ids) is LibraryFieldErrorDto error)
+        LibraryFieldErrorDto? error = IdListCheck.Check(
+                ids: ids,
+                limit: LibraryLimits.MaxItemsInList,
+                path: LibraryFieldPaths.Ids);
+        if (error is not null)
         {
             return Invalid<TDto>(errors: [error]);
         }
@@ -307,22 +309,6 @@ internal sealed class LibraryChangeRunner
             where TDto : class
     {
         return Invalid<TDto>(errors: LibraryFieldPaths.ErrorsOf(violations: values.Violations));
-    }
-
-    private static LibraryFieldErrorDto? CheckIds(IReadOnlyList<Guid> ids)
-    {
-        if (ids.Count > LibraryLimits.MaxItemsInList)
-        {
-            return new LibraryFieldErrorDto(
-                    path: LibraryFieldPaths.Ids,
-                    kind: FieldErrorKind.TooLong,
-                    limit: LibraryLimits.MaxItemsInList);
-        }
-
-        bool isOrder = ids.Count > 0 && ids.Distinct().Count() == ids.Count;
-        return isOrder
-                ? null
-                : new LibraryFieldErrorDto(path: LibraryFieldPaths.Ids, kind: FieldErrorKind.Invalid, limit: null);
     }
 
     private static LibraryOutcome OutcomeOf(LibraryChangeOutcome outcome)
