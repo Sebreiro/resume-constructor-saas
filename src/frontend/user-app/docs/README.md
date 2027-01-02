@@ -64,18 +64,27 @@ imports only that file.
   reads data only through the api module. `src/features/legal/` holds the document pages, the terms at `/terms`
   and the privacy policy at `/privacy`; they make no request.
   - `src/features/library/` holds the library page at `/library`, which the router shows only to a signed-in user. It
-    is the title, a sentence, links to the sections and the sections: Profile with Contacts inside it, and Work
-    experience, each with a text of its own while the library has nothing for it. A user adds and edits the profile, the contacts and the jobs
-    with their roles and bullets in place, and moves and deletes all of them but the profile.
+    is the title, a sentence, links to the sections and the nine sections: Profile with Contacts inside it, Summaries,
+    Work experience, Education, Skills, Languages, Projects, Certifications and Your own sections. They stand in this
+    order for every user, whatever they hold, and none is hidden or folded. Each one has a text that says what belongs
+    there while the library has nothing for it. A user adds and edits the profile, the contacts and the jobs with their
+    roles and bullets in place, and moves and deletes all of them but the profile.
     - `library-screen.tsx` loads what the page needs: the session, and for a signed-in user the library
       (`libraryQueryOptions`) together with the code of the editor, so a form opens without a wait. The parts are on
       the page only when all of it is there, so an empty text always means an empty library, and a library whose last
       read failed is not shown. The parts are keyed by the id of the library. When an answer carries the id of another
       library, another account signed in elsewhere in the browser: the page drops everything of the first one, asks the
       session again and then loads the library of that account.
-    - `library-sections.ts` is the one list of the sections, each with its id, its kind and the key of its heading. The
-      links, the addresses and the order of the page come from it, and it holds only the sections that are on the page.
-      `library-screen.tsx` says beside it what stands in each one, and `library-part.tsx` draws a section with its id.
+    - `library-sections.ts` is the one list of the sections. Each entry has the id, the kind, the key of the heading,
+      the key of the text of an empty section (`emptyKey`) and the test for it (`hasItems`). The links, the addresses
+      and the order of the page come from this list alone. `library-screen.tsx` says beside it what stands in each
+      section, and `library-part.tsx` draws a section with its id.
+      - A section after the profile has two kinds of files. `<name>-section.tsx` is what stands under its heading, such
+        as `languages-section.tsx`, and `<kind>-form.tsx` is the form of an item, such as `language-form.tsx`. Skills
+        and the own sections have two forms, one for the group or the section and one for what stands in it. The work
+        experience has older names: `work-part.tsx`, with the forms of a job, a role and a bullet.
+      - A file of a kind that a user cannot keep on the page yet draws nothing, and no button opens its form. Its
+        section then shows the heading, and the text of an empty section while the library has no item of the kind.
       - `section-links.tsx` has the links. A press brings the heading to the top of the window with 16 px above it and
         puts focus on it, also the second time. A link is no button of the page: it closes, saves and asks nothing, so
         an open form stays as it is.
@@ -92,7 +101,9 @@ imports only that file.
     - `use-library-page.ts` builds what every part of the page works with (`library-page.ts`). It holds a library back
       that no longer has the item of the open form, or the job or the role a new item belongs to, until that form is
       closed. A question before a delete holds nothing back: it closes when its item is gone.
-    - `library-kinds.ts` is the table of the kinds: what each kind stands under, and where its items are in a library.
+    - `library-kinds.ts` is the table of the thirteen kinds of item: what each kind stands under, and where its items
+      are in a library. A skill stands under a group (`skillGroup`) and an item of the user's own (`ownItem`) under an
+      own section (`ownSection`), as a role stands under a job. Every other new kind has one list on the page.
       `library-rows.ts` reads it to find an item in a library, and to name the headings that can take focus after
       something has left the page. A kind without an entry does not compile.
     - One thing is open on the page at a time, a form or a question (`use-open-part.ts`). Every button of the page is a
@@ -175,11 +186,16 @@ imports only that file.
       `sectionCases` once for its list, with three stored items, their names and what the list says. Items that are
       named by their number, as bullets are, do not fit it.
     - `library-test-page.tsx` is for the component tests only too. `renderLibraryScreen` renders the real page for a
-      signed-in user. The test file of a kind calls `formCases` once for each of its forms, which runs the shared cases
-      on that page. `testJob`, `testRole` and `testBullet` make stored items, and `LibraryTestPage` is a page with the
-      parts of a test in place of the real ones.
+      signed-in user, and its `textsIn` reads the texts of one section. The test file of a kind calls `kindCases` once,
+      with its form for a stored item, its form for a new one and its list; that runs all shared cases on the real page.
+      A kind whose list does not fit calls `formCases` for each of its forms. `libraryWith` makes a library from the
+      lists it is given, `testItem` a stored item of any kind, `testJob`, `testRole` and `testBullet` those of the work
+      experience, and `formField` finds a field of the open form. `sectionHeadings` is the one list of the headings of
+      the page in both languages. `LibraryTestPage` is a page with the parts of a test in place of the real ones.
+    - `large-library.test.tsx` is the guard for a full library: with 2,000 items on the page a form has focus within two
+      seconds of the press.
     - `use-library-focus.ts` names the places of the page that take focus, the buttons and the headings. It moves focus
-      after the next drawing and scrolls that place into the window. `announcement-region.tsx` is the one hidden text
+      after the next drawing and scrolls that place into the window, a heading with its focus ring. `announcement-region.tsx` is the one hidden text
       after the title that says how a change ended; the next press of a button empties it.
     - `profile-part.tsx` is the profile, its text and its form. `contacts-part.tsx` is the list of the contacts; the
       text and the form of one are in `contact-form.tsx`. `contact-kinds.ts` says how each kind of contact looks: a
@@ -608,7 +624,10 @@ otherwise.
    an item of the kind, and list the new mocks in `generated-mocks.test.ts`.
 2. **The place on the page.** Add the kind to `LibraryItemKind` in `use-library-focus.ts`. The type check then asks for
    its line in the table of the kinds (`library-kinds.ts`) and for its line in the table of forms (`open-form.tsx`). Add
-   it to the kinds that `library-rows.test.ts` walks.
+   its row to `library-rows.test.ts`: its parent, its list and the headings around it. A kind with a list of the page
+   also gets its section in `library-sections.ts`; the type check then asks for what stands in it in
+   `library-screen.tsx`. Add the heading to `sectionHeadings` in `library-test-page.tsx`, and the heading and the empty
+   text to `sectionNames` and `emptyParts` in `e2e/library.ts`.
 3. **The values.** Write the fields, the values of the form, the request and the check, with the rules of
    `field-rules.ts`. The values, the check and the request of dates, a text or both come from `date-fields.tsx`,
    `text-part.tsx` and `dated-text.tsx`. A new bound in `library-limits.ts` is a copy of the one of the backend. Write
@@ -616,11 +635,9 @@ otherwise.
    every language and its key to `field-texts.ts`.
 4. **The parts.** Write the group of fields from the ready ones that [the structure](#structure) names, and in `<kind>-form.tsx` the `ItemKind` and the component that hands it to
    `KindForm`. Write the `ListKind` and give it to an `ItemSection`, as [the structure](#structure) describes: in
-   `library-screen.tsx` for a list of the page, with the section in `library-sections.ts`, or in the `listOf` of the
-   kind it stands under. The browser tests have the links to the sections once, as `sectionLinkStops` in
-   `e2e/library.ts`.
-5. **The tests.** Call `formCases` once for each form and `sectionCases` once for the list, and write a browser test
-   that adds, edits, moves and deletes an item and reads it after a reload.
+   `<name>-section.tsx` for a list of the page, or in the `listOf` of the kind it stands under.
+5. **The tests.** Call `kindCases` once with both forms and the list, and write a browser test that adds, edits, moves
+   and deletes an item and reads it after a reload.
 
 ## Commands
 

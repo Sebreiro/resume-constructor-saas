@@ -72,11 +72,11 @@ export const headingsIn = (container: Element) =>
 /**
  * Makes the id of an item of {@link testItem}.
  *
- * @param number - The number of the item, from 1 to 999; no two items of a test share it.
+ * @param number - The number of the item, from 1 to 99,999; no two items of a test share it.
  * @returns The id.
  */
 export const testItemId = (number: number): string =>
-  `01980000-0000-7000-8000-000000009${String(number).padStart(3, "0")}`;
+  `01980000-0000-7000-8000-0000009${String(number).padStart(5, "0")}`;
 
 /**
  * Makes a stored item of any kind from the values that only its kind has.

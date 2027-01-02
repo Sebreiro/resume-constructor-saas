@@ -6,4 +6,5 @@
   font-size: 15px;
   font-weight: 700;
   overflow-wrap: anywhere;
+  scroll-margin-block: 4px;
 }

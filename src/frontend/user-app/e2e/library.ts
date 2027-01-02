@@ -22,14 +22,31 @@ export const libraryTexts = {
   title: "Your library",
   profile: "Profile",
   contacts: "Contacts",
+  summaries: "Summaries",
   work: "Work experience",
+  education: "Education",
+  skills: "Skills",
+  languages: "Languages",
+  projects: "Projects",
+  certifications: "Certifications",
+  ownSections: "Your own sections",
   addContact: "Add a contact",
   addJob: "Add a job",
   addRole: "Add a role",
   addBullet: "Add a bullet",
   noName: "No name yet. Your name and your location stand at the top of every resume.",
   noContacts: "No contacts yet. Add an e-mail address, a phone number or a link.",
+  noSummaries:
+    "No summaries yet. A summary says in a few lines who you are; keep one for each kind of job you look for.",
   noJobs: "No jobs yet. Add a job with its first role, and then the bullets that say what you did.",
+  noEducation: "No education yet. Add a degree, a diploma or a course of study.",
+  noSkills: "No skills yet. Make a group, such as Design tools, and then add the skills in it.",
+  noLanguages: "No languages yet. Add each language you speak, with your level.",
+  noProjects: "No projects yet. Add work you want to show that is not part of a job.",
+  noCertifications:
+    "No certifications yet. Add a certificate or a license, with its dates and its link if it has them.",
+  noOwnSections:
+    "No sections of your own yet. Add one for anything else, such as volunteering, awards or publications.",
   save: "Save",
   cancel: "Cancel",
   edit: "Edit",
@@ -56,9 +73,41 @@ export interface LibraryItem {
 }
 
 /**
+ * The sections of the library page, in the order of the page: the texts of the headings of level 2, which are the texts
+ * of the links to them too.
+ */
+export const sectionNames = [
+  libraryTexts.profile,
+  libraryTexts.summaries,
+  libraryTexts.work,
+  libraryTexts.education,
+  libraryTexts.skills,
+  libraryTexts.languages,
+  libraryTexts.projects,
+  libraryTexts.certifications,
+  libraryTexts.ownSections,
+] as const;
+
+/**
+ * What each part of an empty library says, by its heading.
+ */
+export const emptyParts = [
+  [libraryTexts.profile, libraryTexts.noName],
+  [libraryTexts.contacts, libraryTexts.noContacts],
+  [libraryTexts.summaries, libraryTexts.noSummaries],
+  [libraryTexts.work, libraryTexts.noJobs],
+  [libraryTexts.education, libraryTexts.noEducation],
+  [libraryTexts.skills, libraryTexts.noSkills],
+  [libraryTexts.languages, libraryTexts.noLanguages],
+  [libraryTexts.projects, libraryTexts.noProjects],
+  [libraryTexts.certifications, libraryTexts.noCertifications],
+  [libraryTexts.ownSections, libraryTexts.noOwnSections],
+] as const;
+
+/**
  * The stops of the Tab key on the links to the sections, in the order of the page. They stand above the first section.
  */
-export const sectionLinkStops: readonly FocusStop[] = [libraryTexts.profile, libraryTexts.work].map((name) => ({
+export const sectionLinkStops: readonly FocusStop[] = sectionNames.map((name) => ({
   landmark: "main",
   role: "link",
   name,

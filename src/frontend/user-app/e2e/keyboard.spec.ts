@@ -18,6 +18,7 @@ import {
 import type { FocusStop } from "./account.ts";
 import { waitForMail } from "./caught-mail.ts";
 import { expect, test } from "./fixtures.ts";
+import { sectionNames } from "./library.ts";
 
 const startPath = "/";
 const signUpPath = "/sign-up";
@@ -296,7 +297,7 @@ test("a signed-in user opens the library from the header with the keyboard, and 
   await expect(page).toHaveURL(libraryPath);
   await expectFocusOn(page, libraryTitle);
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 2 })).toHaveText(["Profile", "Work experience"]);
+  await expect(main.getByRole("heading", { level: 2 })).toHaveText([...sectionNames]);
   await expect(main.getByText("No contacts yet.")).toBeVisible();
   await expect(
     page.getByRole("banner").getByRole(libraryLink.role, { name: libraryLink.name, exact: true }),
