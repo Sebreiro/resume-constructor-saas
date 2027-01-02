@@ -11,6 +11,7 @@ import { composerSections } from "./composer-sections";
 import { ContentArea } from "./content-area";
 import { SaveBar } from "./save-bar";
 import type { SaveState } from "./save-bar";
+import { usePressInPlace } from "./use-press-in-place";
 
 /**
  * What the composer shows of a resume that is there.
@@ -74,6 +75,11 @@ const LoadedBody = ({
 }: ComposerValues & { readonly resumeId: string }) => {
   const { t } = useTranslation("resumes");
   const { headingOf } = useChoiceTexts();
+  const { onClickCapture, notePress, keeper } = usePressInPlace(choices);
+  const press: ComposerValues["onPress"] = (given) => {
+    notePress();
+    onPress(given);
+  };
   const links = (
     <SectionLinks
       sections={composerSections(choices, { head: t("head.heading"), headingOf })}
@@ -86,9 +92,12 @@ const LoadedBody = ({
     <>
       <SaveBar resumeId={resumeId} save={save} {...buttons} />
       <div className={styles["columns"]}>
-        <ChoicesPart choices={choices} person={content.head} sectionLinks={links} onPress={onPress} />
+        <div onClickCapture={onClickCapture}>
+          <ChoicesPart choices={choices} person={content.head} sectionLinks={links} onPress={press} />
+        </div>
         <ContentArea resume={content} />
       </div>
+      {keeper}
     </>
   );
 };

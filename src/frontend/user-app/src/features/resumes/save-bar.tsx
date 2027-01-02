@@ -7,6 +7,7 @@ import { useTranslation } from "@/shared/i18n";
 import { showSection } from "@/shared/page-parts";
 import { Button, TextLink } from "@/shared/ui";
 import styles from "./save-bar.module.css";
+import { useBarInPlace } from "./use-bar-in-place";
 
 /**
  * What the changes of the resume are doing: the phases of their queue, `ResumeChangePhase`.
@@ -207,20 +208,26 @@ const RegionLink = ({
  * Its calm texts are no live region, because a screen reader would say them after every tick. A failure and the word of
  * a change elsewhere are an alert, a new element each time.
  *
+ * {@link useBarInPlace} holds the page under it in place when its text gets longer or shorter.
+ *
  * @param props - The id of the resume, the state of its changes and the functions of the two buttons.
  * @returns The bar.
  */
-export const SaveBar = ({ resumeId, ...saving }: SaveBarProps) => (
-  <div className={styles["bar"]}>
-    <div className={styles["inside"]}>
-      <div className={styles["save"]}>
-        <SaveLine save={saving.save} />
-        <SaveButton {...saving} />
+export const SaveBar = ({ resumeId, ...saving }: SaveBarProps) => {
+  const barRef = useBarInPlace();
+
+  return (
+    <div ref={barRef} className={styles["bar"]}>
+      <div className={styles["inside"]}>
+        <div className={styles["save"]}>
+          <SaveLine save={saving.save} />
+          <SaveButton {...saving} />
+        </div>
+        <p className={styles["links"]}>
+          <RegionLink resumeId={resumeId} region="choices" />
+          <RegionLink resumeId={resumeId} region="content" />
+        </p>
       </div>
-      <p className={styles["links"]}>
-        <RegionLink resumeId={resumeId} region="choices" />
-        <RegionLink resumeId={resumeId} region="content" />
-      </p>
     </div>
-  </div>
-);
+  );
+};
