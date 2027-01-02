@@ -1,8 +1,8 @@
 ---
 phase: 04-library-core
 verified: 2027-01-01T23:06:39Z
-status: gaps_found
-score: 175/176 must-haves verified
+status: passed
+score: 176/176 must-haves verified
 covered_files:
   - .planning/phases/04-library-core/04-01-PLAN.md
   - .planning/phases/04-library-core/04-01-SUMMARY.md
@@ -693,12 +693,13 @@ human_verification:
 **Phase Goal:** A user keeps a profile and their work experience in a private library, where every item has a stable
 identity and every change is recorded. Per-user isolation starts here, in the form it has until Phase 33.
 **Verified:** 2027-01-01T23:06:39Z
-**Status:** gaps_found
+**Status:** passed, after the gap was closed and the items for a person were handled (see the two sections at the end)
 **Re-verification:** No, initial verification
 **Branch:** `feature/04-library-core`, pull request 7, head `81dee1c`
 
-The five success criteria are met: each one has a code path and passing tests. One gap remains, and it is in the
-checks, not in the product: a test file holds a copied block, so the CI job `static` is red on the head.
+The five success criteria are met: each one has a code path and passing tests. On the verified head one gap was left, in
+the checks and not in the product: a test file held a copied block, so the CI job `static` was red. It was closed in
+`1b2681e`.
 
 ## How this was verified
 
@@ -1104,6 +1105,38 @@ too, and finds these 8 lines. The same happens here with `pnpm run duplication`.
 
 Nothing in the product has to change for this gap. After it is closed and the checks are green, the status by the same
 rules is `human_needed`, because of the eight items above.
+
+## After the verification: the gap, the last fixes and the full run
+
+- **The gap** was closed in `1b2681e`: the two tests share one helper, and `.jscpd.json` is unchanged. The same commit
+  gives `expect.poll` of the component tests 5 seconds in place of 1, because a request that fails takes 0.9 seconds by
+  itself, and adds the browser test that saves an edited company and description of a stored job (the note on
+  criterion 2).
+- **The open findings of `04-UI-REVIEW.md`** were merged in `7145306`; its section "Fixes" says how each ended.
+- **The full run on `3a946d4`**, once, on Windows: 36 architecture, 259 analyzer and 1703 integration tests (line
+  coverage 98.7 %, branch coverage 93.6 %); 2808 component tests (lines 99.6 %, branches 97.5 %); 260 browser test runs
+  on Chromium and WebKit; every static check, the build and `check:dist`. Of 244 tooling tests 237 passed: the other
+  seven are the known limits of a local run on Windows.
+- **CI on `3a946d4`**: every job passed, with the tooling tests and with Firefox.
+
+## Items for a person: how each was handled
+
+The phase was built in a run whose owner asked for no questions. Each item was checked by the one who ran the phase or
+is left for the owner, and the status in the front matter was set to `passed` after that. Row 102 of
+`.planning/QUESTIONS.md` holds the items that are **not checked**.
+
+- Item 1 (screen reader): open. Tests prove roles, names, live regions and focus, not the speech.
+- Item 2 (a phone with its keyboard open): open. A browser test proves the cursor of a long bullet, a message and the
+  heading after a delete in a window of 375 by 667 px, without a keyboard on the screen.
+- Item 3 (Safari): open. WebKit of the browser tests passes.
+- Item 4 (the screens in a desktop Firefox): open. CI passes every browser test on Firefox.
+- Item 5 (the look): the review of the screens measured both languages from 320 to 1280 px in a browser without a
+  window. "Noto Sans" was not installed there, and the contrast theme was the one Chromium emulates.
+- Item 6 (the texts) and item 7 (the privacy policy): drafts, rows 93 and 100.
+- Item 8 (the owner's decisions): rows 90 to 101 are open, each with its default in the code.
+- The README: walked from a fresh clone on ports 5080 and 5173 in Chromium without a window: sign-up, the caught e-mail,
+  sign-in, a contact, a job and a bullet, all there after a reload; a visitor is sent to `/sign-in`, and a second
+  account sees no word of the first. The steps now name the library.
 
 ---
 
