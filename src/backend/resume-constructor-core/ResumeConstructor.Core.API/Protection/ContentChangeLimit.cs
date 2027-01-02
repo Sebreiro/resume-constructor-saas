@@ -8,20 +8,20 @@ using ResumeConstructor.Core.API.Session;
 namespace ResumeConstructor.Core.API.Protection;
 
 /// <summary>
-/// The limit of library changes, an endpoint filter for the routes that change something in the library. It
-/// counts the changes of one account, over every route it stands on and whichever client sends them. An endpoint
-/// filter runs after authentication and authorization, so the account of the session is known; the rate limiter
-/// of the pipeline runs before both, and a policy there would count all accounts together. A change over the
-/// limit never reaches the endpoint and is answered by <see cref="RateLimitRejection"/>, as a request over any
-/// other limit. A request whose principal names no account passes without a count: the endpoint ends such a
-/// session. The filter keeps no state; <see cref="LibraryChangeCount"/> holds the count of the host. It writes no
-/// log entry.
+/// The limit of content changes, an endpoint filter for the routes that change what the user wrote or chose: the
+/// library or a resume. It counts the changes of one account in one count, over every route it stands on and
+/// whichever client sends them. An endpoint filter runs after authentication and authorization, so the account of
+/// the session is known; the rate limiter of the pipeline runs before both, and a policy there would count all
+/// accounts together. A change over the limit never reaches the endpoint and is answered by
+/// <see cref="RateLimitRejection"/>, as a request over any other limit. A request whose principal names no
+/// account passes without a count: the endpoint ends such a session. The filter keeps no state;
+/// <see cref="ContentChangeCount"/> holds the count of the host. It writes no log entry.
 /// </summary>
-internal sealed class LibraryChangeLimit : IEndpointFilter
+internal sealed class ContentChangeLimit : IEndpointFilter
 {
-    /// <summary>Initializes a new instance of the <see cref="LibraryChangeLimit"/> class.</summary>
+    /// <summary>Initializes a new instance of the <see cref="ContentChangeLimit"/> class.</summary>
     /// <param name="count">The one count of the host.</param>
-    public LibraryChangeLimit(LibraryChangeCount count)
+    public ContentChangeLimit(ContentChangeCount count)
     {
         _count = count;
     }
@@ -48,5 +48,5 @@ internal sealed class LibraryChangeLimit : IEndpointFilter
         return TypedResults.Empty;
     }
 
-    private readonly LibraryChangeCount _count;
+    private readonly ContentChangeCount _count;
 }

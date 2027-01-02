@@ -18,7 +18,7 @@ internal static class LibraryEndpoints
     /// <summary>
     /// Maps the routes of the library in one group, which gives each of them the tag, the need of a session, the
     /// header that keeps an answer out of every cache, and a ProblemDetails answer for 401 and 500. The routes that
-    /// change something stand in a group of their own inside it, which has the limit of library changes.
+    /// change something stand in a group of their own inside it, which has the limit of content changes.
     /// </summary>
     /// <param name="app">The route builder to map the routes on.</param>
     /// <returns>The same route builder, so that calls can be chained.</returns>
@@ -44,7 +44,7 @@ internal static class LibraryEndpoints
     private static void MapChanges(RouteGroupBuilder library)
     {
         RouteGroupBuilder changes = library.MapGroup(prefix: string.Empty);
-        changes.AddEndpointFilter<LibraryChangeLimit>()
+        changes.AddEndpointFilter<ContentChangeLimit>()
                 .ProducesProblem(statusCode: StatusCodes.Status429TooManyRequests);
         SaveProfileEndpoint.Map(app: changes);
         ContactEndpoints.Map(app: changes);
