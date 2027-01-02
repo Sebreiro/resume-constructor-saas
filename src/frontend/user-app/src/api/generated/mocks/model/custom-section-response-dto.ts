@@ -9,6 +9,7 @@ import type { CustomItemResponseDto } from "./custom-item-response-dto";
 export interface CustomSectionResponseDto {
   id: string;
   version: number;
+  createdAt: string;
   title: string;
   items: CustomItemResponseDto[];
 }

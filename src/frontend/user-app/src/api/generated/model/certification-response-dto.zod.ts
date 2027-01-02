@@ -9,6 +9,7 @@ import * as zod from "zod/mini";
 export const CertificationResponseDto = /*#__PURE__*/ zod.object({
   id: /*#__PURE__*/ zod.uuid(),
   version: /*#__PURE__*/ zod.int(),
+  createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
   name: /*#__PURE__*/ zod.string(),
   issuer: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
   issued: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),

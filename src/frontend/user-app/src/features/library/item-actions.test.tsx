@@ -1,6 +1,6 @@
 import { expect, onTestFinished, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { applyAccountMock, applyLibraryMock, mockFilledLibrary, sentLibraryRequests } from "@/api";
+import { applyAccountMock, applyLibraryMock, mockCreatedAt, mockFilledLibrary, sentLibraryRequests } from "@/api";
 import type { ContactResponseDto } from "@/api";
 import { setLanguage } from "@/shared/i18n";
 import { renderScreen, waitForArrival } from "@/shared/testing";
@@ -13,6 +13,7 @@ const numbers = [first, second, third];
 const contactOf = (value: string): ContactResponseDto => ({
   id: `01980000-0000-7000-8000-00000000000${value.slice(-1)}`,
   version: 1,
+  createdAt: mockCreatedAt,
   type: "Phone",
   value,
 });

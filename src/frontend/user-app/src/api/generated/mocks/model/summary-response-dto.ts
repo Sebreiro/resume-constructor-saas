@@ -9,6 +9,7 @@ import type { TextRunResponseDto } from "./text-run-response-dto";
 export interface SummaryResponseDto {
   id: string;
   version: number;
+  createdAt: string;
   /** @nullable */
   label?: string | null;
   runs: TextRunResponseDto[];

@@ -9,6 +9,7 @@ public sealed class EducationResponseDto
     /// <summary>Initializes a new instance of the <see cref="EducationResponseDto"/> class.</summary>
     /// <param name="id">The id of the education entry.</param>
     /// <param name="version">The version of the education entry.</param>
+    /// <param name="createdAt">The moment the education entry was made.</param>
     /// <param name="qualification">The qualification.</param>
     /// <param name="institution">The institution.</param>
     /// <param name="location">The place of study; <see langword="null"/> when there is none.</param>
@@ -22,6 +23,7 @@ public sealed class EducationResponseDto
     public EducationResponseDto(
             Guid id,
             int version,
+            DateTimeOffset createdAt,
             string qualification,
             string institution,
             string? location,
@@ -31,6 +33,7 @@ public sealed class EducationResponseDto
     {
         Id = id;
         Version = version;
+        CreatedAt = createdAt;
         Qualification = qualification;
         Institution = institution;
         Location = location;
@@ -44,6 +47,9 @@ public sealed class EducationResponseDto
 
     /// <summary>Gets the version of the education entry, which the next edit or deletion names.</summary>
     public int Version { get; private set; }
+
+    /// <summary>Gets the moment the education entry was made. An edit never changes it.</summary>
+    public DateTimeOffset CreatedAt { get; private set; }
 
     /// <summary>Gets the qualification.</summary>
     public string Qualification { get; private set; }

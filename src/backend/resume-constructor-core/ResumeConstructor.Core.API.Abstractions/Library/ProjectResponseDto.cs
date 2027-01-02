@@ -9,6 +9,7 @@ public sealed class ProjectResponseDto
     /// <summary>Initializes a new instance of the <see cref="ProjectResponseDto"/> class.</summary>
     /// <param name="id">The id of the project.</param>
     /// <param name="version">The version of the project.</param>
+    /// <param name="createdAt">The moment the project was made.</param>
     /// <param name="name">The name of the project.</param>
     /// <param name="link">The address of the project; <see langword="null"/> when there is none.</param>
     /// <param name="start">
@@ -21,6 +22,7 @@ public sealed class ProjectResponseDto
     public ProjectResponseDto(
             Guid id,
             int version,
+            DateTimeOffset createdAt,
             string name,
             string? link,
             string? start,
@@ -29,6 +31,7 @@ public sealed class ProjectResponseDto
     {
         Id = id;
         Version = version;
+        CreatedAt = createdAt;
         Name = name;
         Link = link;
         Start = start;
@@ -41,6 +44,9 @@ public sealed class ProjectResponseDto
 
     /// <summary>Gets the version of the project, which the next edit or deletion names.</summary>
     public int Version { get; private set; }
+
+    /// <summary>Gets the moment the project was made. An edit never changes it.</summary>
+    public DateTimeOffset CreatedAt { get; private set; }
 
     /// <summary>Gets the name of the project.</summary>
     public string Name { get; private set; }

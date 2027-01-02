@@ -9,6 +9,7 @@ import * as zod from "zod/mini";
 export const EducationResponseDto = /*#__PURE__*/ zod.object({
   id: /*#__PURE__*/ zod.uuid(),
   version: /*#__PURE__*/ zod.int(),
+  createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
   qualification: /*#__PURE__*/ zod.string(),
   institution: /*#__PURE__*/ zod.string(),
   location: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),

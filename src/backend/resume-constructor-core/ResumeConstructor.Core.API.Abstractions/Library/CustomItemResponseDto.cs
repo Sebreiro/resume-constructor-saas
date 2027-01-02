@@ -9,6 +9,7 @@ public sealed class CustomItemResponseDto
     /// <summary>Initializes a new instance of the <see cref="CustomItemResponseDto"/> class.</summary>
     /// <param name="id">The id of the custom item.</param>
     /// <param name="version">The version of the custom item.</param>
+    /// <param name="createdAt">The moment the custom item was made.</param>
     /// <param name="title">The title.</param>
     /// <param name="subtitle">The subtitle; <see langword="null"/> when there is none.</param>
     /// <param name="start">
@@ -21,6 +22,7 @@ public sealed class CustomItemResponseDto
     public CustomItemResponseDto(
             Guid id,
             int version,
+            DateTimeOffset createdAt,
             string title,
             string? subtitle,
             string? start,
@@ -29,6 +31,7 @@ public sealed class CustomItemResponseDto
     {
         Id = id;
         Version = version;
+        CreatedAt = createdAt;
         Title = title;
         Subtitle = subtitle;
         Start = start;
@@ -41,6 +44,9 @@ public sealed class CustomItemResponseDto
 
     /// <summary>Gets the version of the custom item, which the next edit or deletion names.</summary>
     public int Version { get; private set; }
+
+    /// <summary>Gets the moment the custom item was made. An edit never changes it.</summary>
+    public DateTimeOffset CreatedAt { get; private set; }
 
     /// <summary>Gets the title.</summary>
     public string Title { get; private set; }

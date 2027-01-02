@@ -8,6 +8,7 @@
 export interface CertificationResponseDto {
   id: string;
   version: number;
+  createdAt: string;
   name: string;
   /** @nullable */
   issuer?: string | null;

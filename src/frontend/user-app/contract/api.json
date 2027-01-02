@@ -2478,7 +2478,7 @@
         }
       },
       "BulletResponseDto": {
-        "required": ["id", "version", "runs"],
+        "required": ["id", "version", "createdAt", "runs"],
         "type": "object",
         "properties": {
           "id": {
@@ -2488,6 +2488,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "runs": {
             "type": "array",
@@ -2498,7 +2502,7 @@
         }
       },
       "CertificationResponseDto": {
-        "required": ["id", "version", "name"],
+        "required": ["id", "version", "createdAt", "name"],
         "type": "object",
         "properties": {
           "id": {
@@ -2508,6 +2512,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "name": {
             "type": "string"
@@ -2527,7 +2535,7 @@
         }
       },
       "ContactResponseDto": {
-        "required": ["id", "version", "type", "value"],
+        "required": ["id", "version", "createdAt", "type", "value"],
         "type": "object",
         "properties": {
           "id": {
@@ -2537,6 +2545,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "type": {
             "$ref": "#/components/schemas/ContactType"
@@ -2554,7 +2566,7 @@
         "type": "string"
       },
       "CustomItemResponseDto": {
-        "required": ["id", "version", "title"],
+        "required": ["id", "version", "createdAt", "title"],
         "type": "object",
         "properties": {
           "id": {
@@ -2564,6 +2576,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "title": {
             "type": "string"
@@ -2586,7 +2602,7 @@
         }
       },
       "CustomSectionResponseDto": {
-        "required": ["id", "version", "title", "items"],
+        "required": ["id", "version", "createdAt", "title", "items"],
         "type": "object",
         "properties": {
           "id": {
@@ -2596,6 +2612,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "title": {
             "type": "string"
@@ -2682,7 +2702,7 @@
         }
       },
       "EducationResponseDto": {
-        "required": ["id", "version", "qualification", "institution"],
+        "required": ["id", "version", "createdAt", "qualification", "institution"],
         "type": "object",
         "properties": {
           "id": {
@@ -2692,6 +2712,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "qualification": {
             "type": "string"
@@ -2805,7 +2829,7 @@
         }
       },
       "JobResponseDto": {
-        "required": ["id", "version", "company", "roles"],
+        "required": ["id", "version", "createdAt", "company", "roles"],
         "type": "object",
         "properties": {
           "id": {
@@ -2815,6 +2839,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "company": {
             "type": "string"
@@ -3038,7 +3066,7 @@
         }
       },
       "ProjectResponseDto": {
-        "required": ["id", "version", "name"],
+        "required": ["id", "version", "createdAt", "name"],
         "type": "object",
         "properties": {
           "id": {
@@ -3048,6 +3076,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "name": {
             "type": "string"
@@ -3111,7 +3143,7 @@
         }
       },
       "RoleResponseDto": {
-        "required": ["id", "version", "title", "start", "bullets"],
+        "required": ["id", "version", "createdAt", "title", "start", "bullets"],
         "type": "object",
         "properties": {
           "id": {
@@ -3121,6 +3153,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "title": {
             "type": "string"
@@ -3261,7 +3297,7 @@
         }
       },
       "SkillGroupResponseDto": {
-        "required": ["id", "version", "name", "skills"],
+        "required": ["id", "version", "createdAt", "name", "skills"],
         "type": "object",
         "properties": {
           "id": {
@@ -3271,6 +3307,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "name": {
             "type": "string"
@@ -3284,7 +3324,7 @@
         }
       },
       "SkillResponseDto": {
-        "required": ["id", "version", "name"],
+        "required": ["id", "version", "createdAt", "name"],
         "type": "object",
         "properties": {
           "id": {
@@ -3294,6 +3334,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "name": {
             "type": "string"
@@ -3301,7 +3345,7 @@
         }
       },
       "SpokenLanguageResponseDto": {
-        "required": ["id", "version", "name", "level"],
+        "required": ["id", "version", "createdAt", "name", "level"],
         "type": "object",
         "properties": {
           "id": {
@@ -3311,6 +3355,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "name": {
             "type": "string"
@@ -3321,7 +3369,7 @@
         }
       },
       "SummaryResponseDto": {
-        "required": ["id", "version", "runs"],
+        "required": ["id", "version", "createdAt", "runs"],
         "type": "object",
         "properties": {
           "id": {
@@ -3331,6 +3379,10 @@
           "version": {
             "type": "integer",
             "format": "int32"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
           },
           "label": {
             "type": ["null", "string"]

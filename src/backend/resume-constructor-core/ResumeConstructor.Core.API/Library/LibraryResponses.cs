@@ -54,6 +54,7 @@ internal static class LibraryResponses
         return new ContactResponseDto(
                 id: contact.Id,
                 version: contact.Version,
+                createdAt: contact.CreatedAt,
                 type: TypeOf(type: contact.Type),
                 value: contact.Value,
                 label: contact.Label);
@@ -67,6 +68,7 @@ internal static class LibraryResponses
         return new JobResponseDto(
                 id: job.Id,
                 version: job.Version,
+                createdAt: job.CreatedAt,
                 company: job.Company,
                 description: job.Description,
                 roles: [.. job.Roles.Select(selector: RoleOf)]);
@@ -80,6 +82,7 @@ internal static class LibraryResponses
         return new RoleResponseDto(
                 id: role.Id,
                 version: role.Version,
+                createdAt: role.CreatedAt,
                 title: role.Title,
                 start: role.Start,
                 end: role.End,
@@ -95,6 +98,7 @@ internal static class LibraryResponses
         return new BulletResponseDto(
                 id: bullet.Id,
                 version: bullet.Version,
+                createdAt: bullet.CreatedAt,
                 runs: AnswerRunsOf(runs: bullet.Runs));
     }
 

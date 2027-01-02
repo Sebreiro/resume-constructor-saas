@@ -17,6 +17,7 @@ internal static class FlatItemResponses
         return new SummaryResponseDto(
                 id: summary.Id,
                 version: summary.Version,
+                createdAt: summary.CreatedAt,
                 label: summary.Label,
                 runs: LibraryResponses.AnswerRunsOf(runs: summary.Runs));
     }
@@ -29,6 +30,7 @@ internal static class FlatItemResponses
         return new EducationResponseDto(
                 id: education.Id,
                 version: education.Version,
+                createdAt: education.CreatedAt,
                 qualification: education.Qualification,
                 institution: education.Institution,
                 location: education.Location,
@@ -45,6 +47,7 @@ internal static class FlatItemResponses
         return new SpokenLanguageResponseDto(
                 id: spokenLanguage.Id,
                 version: spokenLanguage.Version,
+                createdAt: spokenLanguage.CreatedAt,
                 name: spokenLanguage.Name,
                 level: LanguageLevelNames.LevelOf(level: spokenLanguage.Level));
     }
@@ -57,6 +60,7 @@ internal static class FlatItemResponses
         return new ProjectResponseDto(
                 id: project.Id,
                 version: project.Version,
+                createdAt: project.CreatedAt,
                 name: project.Name,
                 link: project.Link,
                 start: project.Start,
@@ -72,6 +76,7 @@ internal static class FlatItemResponses
         return new CertificationResponseDto(
                 id: certification.Id,
                 version: certification.Version,
+                createdAt: certification.CreatedAt,
                 name: certification.Name,
                 issuer: certification.Issuer,
                 issued: certification.Issued,

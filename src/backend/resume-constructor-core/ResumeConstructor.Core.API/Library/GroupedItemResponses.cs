@@ -18,6 +18,7 @@ internal static class GroupedItemResponses
         return new SkillGroupResponseDto(
                 id: skillGroup.Id,
                 version: skillGroup.Version,
+                createdAt: skillGroup.CreatedAt,
                 name: skillGroup.Name,
                 skills: [.. skillGroup.Skills.Select(selector: SkillOf)]);
     }
@@ -27,7 +28,11 @@ internal static class GroupedItemResponses
     /// <returns>The skill of the contract.</returns>
     internal static SkillResponseDto SkillOf(SkillDto skill)
     {
-        return new SkillResponseDto(id: skill.Id, version: skill.Version, name: skill.Name);
+        return new SkillResponseDto(
+                id: skill.Id,
+                version: skill.Version,
+                createdAt: skill.CreatedAt,
+                name: skill.Name);
     }
 
     /// <summary>Maps a custom section with its items.</summary>
@@ -38,6 +43,7 @@ internal static class GroupedItemResponses
         return new CustomSectionResponseDto(
                 id: customSection.Id,
                 version: customSection.Version,
+                createdAt: customSection.CreatedAt,
                 title: customSection.Title,
                 items: [.. customSection.Items.Select(selector: CustomItemOf)]);
     }
@@ -50,6 +56,7 @@ internal static class GroupedItemResponses
         return new CustomItemResponseDto(
                 id: customItem.Id,
                 version: customItem.Version,
+                createdAt: customItem.CreatedAt,
                 title: customItem.Title,
                 subtitle: customItem.Subtitle,
                 start: customItem.Start,

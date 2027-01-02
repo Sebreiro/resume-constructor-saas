@@ -8,5 +8,6 @@
 export interface SkillResponseDto {
   id: string;
   version: number;
+  createdAt: string;
   name: string;
 }

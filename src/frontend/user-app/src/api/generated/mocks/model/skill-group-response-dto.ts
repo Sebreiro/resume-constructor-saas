@@ -9,6 +9,7 @@ import type { SkillResponseDto } from "./skill-response-dto";
 export interface SkillGroupResponseDto {
   id: string;
   version: number;
+  createdAt: string;
   name: string;
   skills: SkillResponseDto[];
 }

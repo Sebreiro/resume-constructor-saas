@@ -9,6 +9,7 @@ import * as zod from "zod/mini";
 export const SkillResponseDto = /*#__PURE__*/ zod.object({
   id: /*#__PURE__*/ zod.uuid(),
   version: /*#__PURE__*/ zod.int(),
+  createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
   name: /*#__PURE__*/ zod.string(),
 });
 

@@ -99,6 +99,11 @@ export interface LibraryMock {
 }
 
 /**
+ * For component tests only. The moment at which every item of a mocked library was made, as the server writes it.
+ */
+export const mockCreatedAt = "2027-01-02T08:30:00+00:00";
+
+/**
  * For component tests only. The library of the `signed-in` session while nothing was added to it.
  */
 export const mockEmptyLibrary: LibraryResponseDto = {
@@ -129,10 +134,18 @@ export const mockFilledLibrary: LibraryResponseDto = {
   libraryId: mockEmptyLibrary.libraryId,
   profile: { version: 1, fullName: "Ada Pérez", location: "Lisbon" },
   contacts: [
-    { id: "01980000-0000-7000-8000-000000000011", version: 1, type: "Email", value: "ada@example.test", label: null },
+    {
+      id: "01980000-0000-7000-8000-000000000011",
+      version: 1,
+      createdAt: mockCreatedAt,
+      type: "Email",
+      value: "ada@example.test",
+      label: null,
+    },
     {
       id: "01980000-0000-7000-8000-000000000012",
       version: 1,
+      createdAt: mockCreatedAt,
       type: "Other",
       value: "https://ada.example.test/talks",
       label: "Talks",
@@ -142,12 +155,14 @@ export const mockFilledLibrary: LibraryResponseDto = {
     {
       id: "01980000-0000-7000-8000-000000000021",
       version: 1,
+      createdAt: mockCreatedAt,
       company: "Example Works",
       description: "A maker of everything",
       roles: [
         {
           id: "01980000-0000-7000-8000-000000000031",
           version: 1,
+          createdAt: mockCreatedAt,
           title: "Senior engineer",
           start: "2021-03",
           end: null,
@@ -156,6 +171,7 @@ export const mockFilledLibrary: LibraryResponseDto = {
             {
               id: "01980000-0000-7000-8000-000000000041",
               version: 1,
+              createdAt: mockCreatedAt,
               runs: [
                 { text: "Cut the build time by ", bold: false, link: null },
                 { text: "half", bold: true, link: null },
@@ -327,6 +343,23 @@ interface StoredRow {
   readonly id: string;
 }
 
+/**
+ * An item a call can name, with its version and the moment it was made.
+ */
+interface VersionedRow extends StoredRow {
+  /** Its version. */
+  readonly version: number;
+
+  /** The moment it was made. */
+  readonly createdAt: string;
+}
+
+const rowsNow = (): readonly VersionedRow[] => {
+  const roles = jobsNow().flatMap((job) => job.roles);
+  const contacts = isLibrary(libraryNow) ? libraryNow.contacts : [];
+  return [...contacts, ...jobsNow(), ...roles, ...roles.flatMap(({ bullets }) => bullets)];
+};
+
 const replacedBy =
   <Item extends StoredRow>(item: Item) =>
   (items: readonly Item[]): Item[] =>
@@ -343,9 +376,18 @@ const inOrderOf = (body: unknown) => {
     items.toSorted((one, other) => ids.indexOf(one.id) - ids.indexOf(other.id));
 };
 
+/**
+ * What the server gives every new item: an id, the first version and the moment it is made.
+ */
+const newItem = () => ({ id: crypto.randomUUID(), version: 1, createdAt: new Date().toISOString() });
+
+/**
+ * Reads the moment an item was made, which an edit keeps.
+ */
+const createdAtOf = (id: string): string => rowsNow().find((stored) => stored.id === id)?.createdAt ?? mockCreatedAt;
+
 const newRoleOf = ({ title, start, end, location }: RoleRequestDto): RoleResponseDto => ({
-  id: crypto.randomUUID(),
-  version: 1,
+  ...newItem(),
   title: title ?? "",
   start: start ?? "",
   end: end ?? null,
@@ -367,13 +409,20 @@ const acceptedCalls: Readonly<Record<LibraryOperationName, (sent: SentLibraryReq
   },
   addContact: ({ body }) => {
     const { libraryId, type, value, label } = AddContactRequestDto.parse(body);
-    const contact = { id: crypto.randomUUID(), version: 1, type, value: value ?? "", label: label ?? null };
+    const contact = { ...newItem(), type, value: value ?? "", label: label ?? null };
     changeContacts((contacts) => [...contacts, contact], libraryId);
     return contact;
   },
   editContact: ({ id = "", body }) => {
     const { version, type, value, label } = EditContactRequestDto.parse(body);
-    const contact: ContactResponseDto = { id, version: version + 1, type, value: value ?? "", label: label ?? null };
+    const contact: ContactResponseDto = {
+      id,
+      version: version + 1,
+      createdAt: createdAtOf(id),
+      type,
+      value: value ?? "",
+      label: label ?? null,
+    };
     changeContacts(replacedBy(contact));
     return contact;
   },
@@ -388,7 +437,7 @@ const acceptedCalls: Readonly<Record<LibraryOperationName, (sent: SentLibraryReq
   addJob: ({ body }) => {
     const { libraryId, company, description, role } = AddJobRequestDto.parse(body);
     const values = { company: company ?? "", description: description ?? null };
-    const job = { id: crypto.randomUUID(), version: 1, ...values, roles: [newRoleOf(role)] };
+    const job = { ...newItem(), ...values, roles: [newRoleOf(role)] };
     changeJobs((jobs) => [...jobs, job], libraryId);
     return job;
   },
@@ -398,6 +447,7 @@ const acceptedCalls: Readonly<Record<LibraryOperationName, (sent: SentLibraryReq
     const job: JobResponseDto = {
       id,
       version: version + 1,
+      createdAt: createdAtOf(id),
       company: company ?? "",
       description: description ?? null,
       roles,
@@ -422,7 +472,7 @@ const acceptedCalls: Readonly<Record<LibraryOperationName, (sent: SentLibraryReq
     const { version, ...values } = EditRoleRequestDto.parse(body);
     const roles = jobsNow().flatMap((job) => job.roles);
     const bullets = roles.find((role) => role.id === id)?.bullets ?? [];
-    const role = { ...newRoleOf(values), id, version: version + 1, bullets };
+    const role = { ...newRoleOf(values), id, version: version + 1, createdAt: createdAtOf(id), bullets };
     changeRoles(replacedBy(role));
     return role;
   },
@@ -435,13 +485,13 @@ const acceptedCalls: Readonly<Record<LibraryOperationName, (sent: SentLibraryReq
     return undefined;
   },
   addBullet: ({ id, body }) => {
-    const bullet = { id: crypto.randomUUID(), version: 1, runs: AddBulletRequestDto.parse(body).runs ?? [] };
+    const bullet = { ...newItem(), runs: AddBulletRequestDto.parse(body).runs ?? [] };
     changeBullets((bullets, roleId) => (roleId === id ? [...bullets, bullet] : [...bullets]));
     return bullet;
   },
   editBullet: ({ id = "", body }) => {
     const { version, runs } = EditBulletRequestDto.parse(body);
-    const bullet: BulletResponseDto = { id, version: version + 1, runs: runs ?? [] };
+    const bullet: BulletResponseDto = { id, version: version + 1, createdAt: createdAtOf(id), runs: runs ?? [] };
     changeBullets(replacedBy(bullet));
     return bullet;
   },
@@ -453,20 +503,6 @@ const acceptedCalls: Readonly<Record<LibraryOperationName, (sent: SentLibraryReq
     changeBullets(inOrderOf(body));
     return undefined;
   },
-};
-
-/**
- * An item a call can name, with its version.
- */
-interface VersionedRow extends StoredRow {
-  /** Its version. */
-  readonly version: number;
-}
-
-const rowsNow = (): readonly VersionedRow[] => {
-  const roles = jobsNow().flatMap((job) => job.roles);
-  const contacts = isLibrary(libraryNow) ? libraryNow.contacts : [];
-  return [...contacts, ...jobsNow(), ...roles, ...roles.flatMap(({ bullets }) => bullets)];
 };
 
 const isProfileChanged = (body: unknown): boolean => {

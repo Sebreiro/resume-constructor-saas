@@ -2,7 +2,7 @@ import { useRef, useState } from "react";
 import type { RefObject } from "react";
 import { expect, test, vi } from "vitest";
 import { page } from "vitest/browser";
-import { mockEmptyLibrary, mockFilledLibrary } from "@/api";
+import { mockCreatedAt, mockEmptyLibrary, mockFilledLibrary } from "@/api";
 import type { LibraryChange, LibraryResponseDto } from "@/api";
 import { renderScreen, waitForArrival } from "@/shared/testing";
 import { TextField } from "@/shared/ui";
@@ -36,7 +36,14 @@ const second = { spot: "edit", kind: "contact", id: "second" } as const;
 
 const library: LibraryResponseDto = {
   ...mockEmptyLibrary,
-  contacts: [first, second].map(({ id }) => ({ id, version: 1, type: "Email", value: id, label: null })),
+  contacts: [first, second].map(({ id }) => ({
+    id,
+    version: 1,
+    createdAt: mockCreatedAt,
+    type: "Email",
+    value: id,
+    label: null,
+  })),
 };
 
 /**

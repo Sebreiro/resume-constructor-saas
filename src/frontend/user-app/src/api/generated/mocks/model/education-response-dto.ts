@@ -9,6 +9,7 @@ import type { TextRunResponseDto } from "./text-run-response-dto";
 export interface EducationResponseDto {
   id: string;
   version: number;
+  createdAt: string;
   qualification: string;
   institution: string;
   /** @nullable */

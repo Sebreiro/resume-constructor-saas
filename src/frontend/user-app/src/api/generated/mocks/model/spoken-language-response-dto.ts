@@ -9,6 +9,7 @@ import type { LanguageLevel } from "./language-level";
 export interface SpokenLanguageResponseDto {
   id: string;
   version: number;
+  createdAt: string;
   name: string;
   level: LanguageLevel;
 }

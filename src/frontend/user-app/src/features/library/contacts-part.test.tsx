@@ -5,6 +5,7 @@ import {
   applyAccountMock,
   applyLibraryMock,
   libraryReads,
+  mockCreatedAt,
   mockEmptyLibrary,
   mockFilledLibrary,
   releaseHeldLibraryRequests,
@@ -88,7 +89,14 @@ itemFormCases({
   },
   changed: {
     library: withContacts([
-      { id: testEmail.id, version: 6, type: "Email", value: "byron@example.test", label: null },
+      {
+        id: testEmail.id,
+        version: 6,
+        createdAt: mockCreatedAt,
+        type: "Email",
+        value: "byron@example.test",
+        label: null,
+      },
       ...mockFilledLibrary.contacts.slice(1),
     ]),
     savedText: "byron@example.test",
@@ -147,7 +155,13 @@ test("shows kind, value and the actions in the order of the user, with links in 
 
 test("a stored address that is no web address, and a label without a text, are shown as plain text", async () => {
   const stored = ["javascript:alert(1)", "data:text/html,x"].map((value, index): ContactResponseDto => {
-    return { id: `01980000-0000-7000-8000-00000000001${String(index)}`, version: 1, type: "Other", value };
+    return {
+      id: `01980000-0000-7000-8000-00000000001${String(index)}`,
+      version: 1,
+      createdAt: mockCreatedAt,
+      type: "Other",
+      value,
+    };
   });
   const { listNow, linksNow } = await renderContacts({ library: withContacts(stored) });
 
@@ -359,7 +373,14 @@ test.for(languageRows)(
     await setLanguage(row.language);
     await page.viewport(320, 800);
     const value = `https://ada.example.test/${"a".repeat(975)}`;
-    const long: ContactResponseDto = { id: testEmail.id, version: 1, type: "Other", value, label: "L".repeat(200) };
+    const long: ContactResponseDto = {
+      id: testEmail.id,
+      version: 1,
+      createdAt: mockCreatedAt,
+      type: "Other",
+      value,
+      label: "L".repeat(200),
+    };
     const { items } = await renderContacts({ library: withContacts([long]) });
     await expect.element(page.getByText(row.edit, { exact: true }).first()).toBeVisible();
 
@@ -377,7 +398,13 @@ test.for(languageRows)(
 test("shows 200 contacts on the page, in their order and with no paging", async () => {
   const many = Array.from({ length: 200 }, (_, index): ContactResponseDto => {
     const number = String(index).padStart(3, "0");
-    return { id: `01980000-0000-7000-8000-000000000${number}`, version: 1, type: "Phone", value: number };
+    return {
+      id: `01980000-0000-7000-8000-000000000${number}`,
+      version: 1,
+      createdAt: mockCreatedAt,
+      type: "Phone",
+      value: number,
+    };
   });
   const { listNow } = await renderContacts({ library: withContacts(many) });
 
@@ -389,6 +416,7 @@ test("shows 200 contacts on the page, in their order and with no paging", async 
 const talks: ContactResponseDto = {
   id: "01980000-0000-7000-8000-000000000012",
   version: 1,
+  createdAt: mockCreatedAt,
   type: "Other",
   value: "https://ada.example.test/talks",
   label: "Talks",

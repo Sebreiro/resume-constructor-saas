@@ -9,6 +9,7 @@ import type { TextRunResponseDto } from "./text-run-response-dto";
 export interface ProjectResponseDto {
   id: string;
   version: number;
+  createdAt: string;
   name: string;
   /** @nullable */
   link?: string | null;

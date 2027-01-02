@@ -9,6 +9,7 @@ import type { TextRunResponseDto } from "./text-run-response-dto";
 export interface CustomItemResponseDto {
   id: string;
   version: number;
+  createdAt: string;
   title: string;
   /** @nullable */
   subtitle?: string | null;

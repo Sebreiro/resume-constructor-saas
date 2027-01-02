@@ -22,6 +22,7 @@ export const LibraryResponseDto = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.object({
       id: /*#__PURE__*/ zod.uuid(),
       version: /*#__PURE__*/ zod.int(),
+      createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
       type: /*#__PURE__*/ zod.enum(["Email", "Phone", "LinkedIn", "GitHub", "Website", "Other"]),
       value: /*#__PURE__*/ zod.string(),
       label: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
@@ -31,12 +32,14 @@ export const LibraryResponseDto = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.object({
       id: /*#__PURE__*/ zod.uuid(),
       version: /*#__PURE__*/ zod.int(),
+      createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
       company: /*#__PURE__*/ zod.string(),
       description: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
       roles: /*#__PURE__*/ zod.array(
         /*#__PURE__*/ zod.object({
           id: /*#__PURE__*/ zod.uuid(),
           version: /*#__PURE__*/ zod.int(),
+          createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
           title: /*#__PURE__*/ zod.string(),
           start: /*#__PURE__*/ zod.string(),
           end: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
@@ -45,6 +48,7 @@ export const LibraryResponseDto = /*#__PURE__*/ zod.object({
             /*#__PURE__*/ zod.object({
               id: /*#__PURE__*/ zod.uuid(),
               version: /*#__PURE__*/ zod.int(),
+              createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
               runs: /*#__PURE__*/ zod.array(
                 /*#__PURE__*/ zod.object({
                   text: /*#__PURE__*/ zod.string(),
@@ -62,6 +66,7 @@ export const LibraryResponseDto = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.object({
       id: /*#__PURE__*/ zod.uuid(),
       version: /*#__PURE__*/ zod.int(),
+      createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
       label: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
       runs: /*#__PURE__*/ zod.array(
         /*#__PURE__*/ zod.object({
@@ -76,6 +81,7 @@ export const LibraryResponseDto = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.object({
       id: /*#__PURE__*/ zod.uuid(),
       version: /*#__PURE__*/ zod.int(),
+      createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
       qualification: /*#__PURE__*/ zod.string(),
       institution: /*#__PURE__*/ zod.string(),
       location: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
@@ -96,11 +102,13 @@ export const LibraryResponseDto = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.object({
       id: /*#__PURE__*/ zod.uuid(),
       version: /*#__PURE__*/ zod.int(),
+      createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
       name: /*#__PURE__*/ zod.string(),
       skills: /*#__PURE__*/ zod.array(
         /*#__PURE__*/ zod.object({
           id: /*#__PURE__*/ zod.uuid(),
           version: /*#__PURE__*/ zod.int(),
+          createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
           name: /*#__PURE__*/ zod.string(),
         }),
       ),
@@ -110,6 +118,7 @@ export const LibraryResponseDto = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.object({
       id: /*#__PURE__*/ zod.uuid(),
       version: /*#__PURE__*/ zod.int(),
+      createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
       name: /*#__PURE__*/ zod.string(),
       level: /*#__PURE__*/ zod.enum(["A1", "A2", "B1", "B2", "C1", "C2", "Native"]),
     }),
@@ -118,6 +127,7 @@ export const LibraryResponseDto = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.object({
       id: /*#__PURE__*/ zod.uuid(),
       version: /*#__PURE__*/ zod.int(),
+      createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
       name: /*#__PURE__*/ zod.string(),
       link: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
       start: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
@@ -137,6 +147,7 @@ export const LibraryResponseDto = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.object({
       id: /*#__PURE__*/ zod.uuid(),
       version: /*#__PURE__*/ zod.int(),
+      createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
       name: /*#__PURE__*/ zod.string(),
       issuer: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
       issued: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
@@ -148,11 +159,13 @@ export const LibraryResponseDto = /*#__PURE__*/ zod.object({
     /*#__PURE__*/ zod.object({
       id: /*#__PURE__*/ zod.uuid(),
       version: /*#__PURE__*/ zod.int(),
+      createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
       title: /*#__PURE__*/ zod.string(),
       items: /*#__PURE__*/ zod.array(
         /*#__PURE__*/ zod.object({
           id: /*#__PURE__*/ zod.uuid(),
           version: /*#__PURE__*/ zod.int(),
+          createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
           title: /*#__PURE__*/ zod.string(),
           subtitle: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
           start: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),

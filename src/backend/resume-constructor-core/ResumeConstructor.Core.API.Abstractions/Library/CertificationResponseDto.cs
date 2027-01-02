@@ -8,6 +8,7 @@ public sealed class CertificationResponseDto
     /// <summary>Initializes a new instance of the <see cref="CertificationResponseDto"/> class.</summary>
     /// <param name="id">The id of the certification.</param>
     /// <param name="version">The version of the certification.</param>
+    /// <param name="createdAt">The moment the certification was made.</param>
     /// <param name="name">The name of the certification.</param>
     /// <param name="issuer">The issuer; <see langword="null"/> when there is none.</param>
     /// <param name="issued">
@@ -18,6 +19,7 @@ public sealed class CertificationResponseDto
     public CertificationResponseDto(
             Guid id,
             int version,
+            DateTimeOffset createdAt,
             string name,
             string? issuer,
             string? issued,
@@ -26,6 +28,7 @@ public sealed class CertificationResponseDto
     {
         Id = id;
         Version = version;
+        CreatedAt = createdAt;
         Name = name;
         Issuer = issuer;
         Issued = issued;
@@ -38,6 +41,9 @@ public sealed class CertificationResponseDto
 
     /// <summary>Gets the version of the certification, which the next edit or deletion names.</summary>
     public int Version { get; private set; }
+
+    /// <summary>Gets the moment the certification was made. An edit never changes it.</summary>
+    public DateTimeOffset CreatedAt { get; private set; }
 
     /// <summary>Gets the name of the certification.</summary>
     public string Name { get; private set; }

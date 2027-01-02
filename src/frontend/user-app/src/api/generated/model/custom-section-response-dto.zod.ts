@@ -9,11 +9,13 @@ import * as zod from "zod/mini";
 export const CustomSectionResponseDto = /*#__PURE__*/ zod.object({
   id: /*#__PURE__*/ zod.uuid(),
   version: /*#__PURE__*/ zod.int(),
+  createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
   title: /*#__PURE__*/ zod.string(),
   items: /*#__PURE__*/ zod.array(
     /*#__PURE__*/ zod.object({
       id: /*#__PURE__*/ zod.uuid(),
       version: /*#__PURE__*/ zod.int(),
+      createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
       title: /*#__PURE__*/ zod.string(),
       subtitle: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),
       start: /*#__PURE__*/ zod.nullish(/*#__PURE__*/ zod.string()),

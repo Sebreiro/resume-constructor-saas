@@ -18,8 +18,8 @@ namespace ResumeConstructor.Core.IntegrationTests.Library;
 /// <summary>
 /// Proofs of the contract of the library that need no route: the numbers and the names of the levels of a spoken
 /// language, how a level passes to and from the use cases, how a request with a level is read, that nothing rates a
-/// skill, and the names of the ids in the addresses. The levels, the types of a skill and the
-/// addresses are read by reflection, so one that no test names is seen too.
+/// skill, which types name the moment an item was made, and the names of the ids in the addresses. The levels, the
+/// types of a skill and the addresses are read by reflection, so one that no test names is seen too.
 /// </summary>
 public sealed class LibraryContractTests
 {
@@ -138,14 +138,37 @@ public sealed class LibraryContractTests
         types.ShouldBe(
                 expected:
                 [
-                    "SkillResponseDto: Id, Version, Name",
+                    "SkillResponseDto: Id, Version, CreatedAt, Name",
                     "AddSkillRequestDto: Name",
                     "EditSkillRequestDto: Version, Name",
-                    "SkillGroupResponseDto: Id, Version, Name, Skills",
+                    "SkillGroupResponseDto: Id, Version, CreatedAt, Name, Skills",
                     "AddSkillGroupRequestDto: LibraryId, Name",
                     "EditSkillGroupRequestDto: Version, Name",
                 ],
                 ignoreOrder: true);
+    }
+
+    /// <summary>
+    /// The answer of each of the 13 kinds of items names the moment the item was made, after its id and its version,
+    /// and it is never missing. No request names it, so nobody but the service sets it.
+    /// </summary>
+    [Fact]
+    public void LibraryTypes_MomentOfCreation_IsInEveryItemAndInNoRequest()
+    {
+        Type[] items =
+        [
+            .. LibraryTypes().Where(predicate: type => type.Name.EndsWith(
+                    value: "ResponseDto",
+                    comparisonType: StringComparison.Ordinal) && type.GetProperty(name: "Id") is not null),
+        ];
+        IEnumerable<Type> others = LibraryTypes().Except(second: items);
+
+        items.Length.ShouldBe(expected: 13);
+        items.Select(selector: type => MembersOf(type: type)).ShouldAllBe(elementPredicate: members =>
+                members.StartsWith(value: "Id, Version, CreatedAt, ", comparisonType: StringComparison.Ordinal));
+        items.Select(selector: type => type.GetProperty(name: "CreatedAt")?.PropertyType)
+                .ShouldAllBe(elementPredicate: type => type == typeof(DateTimeOffset));
+        others.Where(predicate: type => type.GetProperty(name: "CreatedAt") is not null).ShouldBeEmpty();
     }
 
     /// <summary>

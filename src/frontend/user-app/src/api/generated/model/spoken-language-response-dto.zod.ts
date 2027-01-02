@@ -9,6 +9,7 @@ import * as zod from "zod/mini";
 export const SpokenLanguageResponseDto = /*#__PURE__*/ zod.object({
   id: /*#__PURE__*/ zod.uuid(),
   version: /*#__PURE__*/ zod.int(),
+  createdAt: /*#__PURE__*/ zod.iso.datetime({ offset: true }),
   name: /*#__PURE__*/ zod.string(),
   level: /*#__PURE__*/ zod.enum(["A1", "A2", "B1", "B2", "C1", "C2", "Native"]),
 });

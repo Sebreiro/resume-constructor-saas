@@ -42,8 +42,9 @@ public sealed class LibraryReadTests
 
     /// <summary>
     /// A full library is answered whole, with every kind in the order its user gave it and not in the order in which
-    /// the items were made, and a second read gives the same answer. Each item has its id and its version, and a value
-    /// that is not there is left out. A group without skills and a section without items have an empty list.
+    /// the items were made, and a second read gives the same answer. Each item has its id, its version and the moment
+    /// it was made, and a value that is not there is left out. A group without skills and a section without items have
+    /// an empty list.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
@@ -227,6 +228,11 @@ public sealed class LibraryReadTests
 
     private const string Email = "ada.lovelace@example.test";
 
+    /// <summary>What an answer says of an item of the filler that nobody edited, as members of its JSON.</summary>
+    private const string FirstVersion = $$"""
+            "version": 1, "createdAt": "{{LibraryCalls.MomentOfTheFiller}}"
+            """;
+
     private static async Task AddLanguageAsync(ResumeApiFactory factory, Guid accountId, LanguageLevel level)
     {
         ItemSeed seed = LibraryFiller.NewSeeds(count: 1)[0];
@@ -296,10 +302,10 @@ public sealed class LibraryReadTests
         return $$"""
                 [
                   {
-                    "id": "{{ids.ContactIds[1]}}", "version": 1,
+                    "id": "{{ids.ContactIds[1]}}", {{FirstVersion}},
                     "type": "Other", "value": "https://blog.example.test", "label": "Blog"
                   },
-                  {"id": "{{ids.ContactIds[0]}}", "version": 1, "type": "Email", "value": "ada@example.test"}
+                  {"id": "{{ids.ContactIds[0]}}", {{FirstVersion}}, "type": "Email", "value": "ada@example.test"}
                 ]
                 """;
     }
@@ -309,25 +315,25 @@ public sealed class LibraryReadTests
         return $$"""
                 [
                   {
-                    "id": "{{ids.JobIds[1]}}", "version": 1,
+                    "id": "{{ids.JobIds[1]}}", {{FirstVersion}},
                     "company": "Second Ltd", "description": "Makes examples",
                     "roles": [
                       {
-                        "id": "{{ids.RoleIds[2]}}", "version": 1, "title": "Engineer",
+                        "id": "{{ids.RoleIds[2]}}", {{FirstVersion}}, "title": "Engineer",
                         "start": "2020", "end": "2021-03", "location": "Example City", "bullets": []
                       }
                     ]
                   },
                   {
-                    "id": "{{ids.JobIds[0]}}", "version": 1,
+                    "id": "{{ids.JobIds[0]}}", {{FirstVersion}},
                     "company": "First Ltd", "description": "Makes examples",
                     "roles": [
                       {
-                        "id": "{{ids.RoleIds[1]}}", "version": 1, "title": "Lead",
+                        "id": "{{ids.RoleIds[1]}}", {{FirstVersion}}, "title": "Lead",
                         "start": "2020", "end": "2021-03", "location": "Example City", "bullets": []
                       },
                       {
-                        "id": "{{ids.RoleIds[0]}}", "version": 1, "title": "Engineer",
+                        "id": "{{ids.RoleIds[0]}}", {{FirstVersion}}, "title": "Engineer",
                         "start": "2020", "end": "2021-03", "location": "Example City",
                         "bullets": {{TurnedBullets(ids: ids)}}
                       }
@@ -342,11 +348,11 @@ public sealed class LibraryReadTests
         return $$"""
                 [
                   {
-                    "id": "{{ids.BulletIds[1]}}", "version": 1,
+                    "id": "{{ids.BulletIds[1]}}", {{FirstVersion}},
                     "runs": [{"text": "Kept it", "bold": false}]
                   },
                   {
-                    "id": "{{ids.BulletIds[0]}}", "version": 1,
+                    "id": "{{ids.BulletIds[0]}}", {{FirstVersion}},
                     "runs": [
                       {"text": "Built \"it\" with ", "bold": false},
                       {"text": "José", "bold": true, "link": "https://example.test/it"}
@@ -361,11 +367,11 @@ public sealed class LibraryReadTests
         return $$"""
                 [
                   {
-                    "id": "{{ids.SummaryIds[1]}}", "version": 1,
+                    "id": "{{ids.SummaryIds[1]}}", {{FirstVersion}},
                     "runs": [{"text": "Calm teacher of crafts", "bold": false}]
                   },
                   {
-                    "id": "{{ids.SummaryIds[0]}}", "version": 1, "label": "For a workshop",
+                    "id": "{{ids.SummaryIds[0]}}", {{FirstVersion}}, "label": "For a workshop",
                     "runs": [
                       {"text": "Steady workshop builder, ", "bold": false},
                       {"text": "tidy by habit", "bold": true}
@@ -380,11 +386,11 @@ public sealed class LibraryReadTests
         return $$"""
                 [
                   {
-                    "id": "{{ids.EducationIds[1]}}", "version": 1,
+                    "id": "{{ids.EducationIds[1]}}", {{FirstVersion}},
                     "qualification": "Course in glazing", "institution": "Example Evening School"
                   },
                   {
-                    "id": "{{ids.EducationIds[0]}}", "version": 1,
+                    "id": "{{ids.EducationIds[0]}}", {{FirstVersion}},
                     "qualification": "Diploma in Joinery", "institution": "Example Polytechnic",
                     "location": "Toledo", "start": "2011-09", "end": "2014",
                     "runs": [
@@ -400,12 +406,12 @@ public sealed class LibraryReadTests
     {
         return $$"""
                 [
-                  {"id": "{{ids.SkillGroupIds[1]}}", "version": 1, "name": "Measuring", "skills": []},
+                  {"id": "{{ids.SkillGroupIds[1]}}", {{FirstVersion}}, "name": "Measuring", "skills": []},
                   {
-                    "id": "{{ids.SkillGroupIds[0]}}", "version": 1, "name": "Hand tools",
+                    "id": "{{ids.SkillGroupIds[0]}}", {{FirstVersion}}, "name": "Hand tools",
                     "skills": [
-                      {"id": "{{ids.SkillIds[1]}}", "version": 1, "name": "Block plane"},
-                      {"id": "{{ids.SkillIds[0]}}", "version": 1, "name": "Japanese saw"}
+                      {"id": "{{ids.SkillIds[1]}}", {{FirstVersion}}, "name": "Block plane"},
+                      {"id": "{{ids.SkillIds[0]}}", {{FirstVersion}}, "name": "Japanese saw"}
                     ]
                   }
                 ]
@@ -416,8 +422,8 @@ public sealed class LibraryReadTests
     {
         return $$"""
                 [
-                  {"id": "{{ids.SpokenLanguageIds[1]}}", "version": 1, "name": "Esperanto", "level": "A2"},
-                  {"id": "{{ids.SpokenLanguageIds[0]}}", "version": 1, "name": "Castilian", "level": "Native"}
+                  {"id": "{{ids.SpokenLanguageIds[1]}}", {{FirstVersion}}, "name": "Esperanto", "level": "A2"},
+                  {"id": "{{ids.SpokenLanguageIds[0]}}", {{FirstVersion}}, "name": "Castilian", "level": "Native"}
                 ]
                 """;
     }
@@ -426,9 +432,9 @@ public sealed class LibraryReadTests
     {
         return $$"""
                 [
-                  {"id": "{{ids.ProjectIds[1]}}", "version": 1, "name": "Reading lamp"},
+                  {"id": "{{ids.ProjectIds[1]}}", {{FirstVersion}}, "name": "Reading lamp"},
                   {
-                    "id": "{{ids.ProjectIds[0]}}", "version": 1,
+                    "id": "{{ids.ProjectIds[0]}}", {{FirstVersion}},
                     "name": "Garden shed", "link": "https://example.test/shed",
                     "start": "2022-04", "end": "2022-10",
                     "runs": [{"text": "Raised the roof alone", "bold": true}]
@@ -441,9 +447,9 @@ public sealed class LibraryReadTests
     {
         return $$"""
                 [
-                  {"id": "{{ids.CertificationIds[1]}}", "version": 1, "name": "Basic first aid"},
+                  {"id": "{{ids.CertificationIds[1]}}", {{FirstVersion}}, "name": "Basic first aid"},
                   {
-                    "id": "{{ids.CertificationIds[0]}}", "version": 1,
+                    "id": "{{ids.CertificationIds[0]}}", {{FirstVersion}},
                     "name": "Safe lifting", "issuer": "Example Guild",
                     "issued": "2020-05", "expires": "2025", "link": "https://example.test/lifting"
                   }
@@ -455,13 +461,13 @@ public sealed class LibraryReadTests
     {
         return $$"""
                 [
-                  {"id": "{{ids.CustomSectionIds[1]}}", "version": 1, "title": "Exhibitions", "items": []},
+                  {"id": "{{ids.CustomSectionIds[1]}}", {{FirstVersion}}, "title": "Exhibitions", "items": []},
                   {
-                    "id": "{{ids.CustomSectionIds[0]}}", "version": 1, "title": "Volunteer work",
+                    "id": "{{ids.CustomSectionIds[0]}}", {{FirstVersion}}, "title": "Volunteer work",
                     "items": [
-                      {"id": "{{ids.CustomItemIds[1]}}", "version": 1, "title": "Toy collection"},
+                      {"id": "{{ids.CustomItemIds[1]}}", {{FirstVersion}}, "title": "Toy collection"},
                       {
-                        "id": "{{ids.CustomItemIds[0]}}", "version": 1,
+                        "id": "{{ids.CustomItemIds[0]}}", {{FirstVersion}},
                         "title": "Repair evening host", "subtitle": "Example Neighbourhood",
                         "start": "2018", "end": "2019-11",
                         "runs": [{"text": "Mended forty radios", "bold": false}]

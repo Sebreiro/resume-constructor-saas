@@ -32,6 +32,9 @@ internal static class LibraryCalls
     /// </summary>
     internal const string Bullets = ApiRoutes.Library + "/bullets";
 
+    /// <summary>The moment every item of <see cref="LibraryFiller"/> was made, as an answer names it.</summary>
+    internal const string MomentOfTheFiller = "2027-01-02T03:04:05+00:00";
+
     /// <summary>Makes an account with a verified address and signs the client in to it.</summary>
     /// <param name="factory">The host under test: the factory itself, or a host derived from it.</param>
     /// <param name="client">A client of the same host, which keeps cookies.</param>

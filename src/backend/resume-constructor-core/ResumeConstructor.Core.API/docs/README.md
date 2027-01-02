@@ -583,6 +583,11 @@ item already has answer `200` with the same version, and nothing is stored. A de
 of its address. An order carries none: it names every item of the list once, and the order the list already has is a
 success that stores nothing. An id in the address that is no id is an unknown path, so it answers `404` without a code.
 
+**The moment an item was made.** Every item in an answer has `createdAt`, the time of its add in UTC by the clock of
+the service. An edit answers the same moment beside the next version, and no request sends one. A reader of the library
+tells by it whether an item is newer than something else. The profile is no item and has none. `CreationMomentTests`
+in `IntegrationTests/Library/` prove it for every list a user can add to.
+
 **A role** is added under its job and is edited and deleted under its own id. An edit that leaves out `end` makes the
 role the one the person still holds. A start and an end are `YYYY-MM` or `YYYY`, from 1900 to 2100, and are answered as
 they were sent.
