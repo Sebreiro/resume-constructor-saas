@@ -24,7 +24,7 @@ contacts, the jobs, the roles and the bullets) and, in the Development environme
 | `Account/` | The account routes under `/api/account/`: `AccountEndpoints` maps them, each of the seventeen routes is one class (`SignUpEndpoint`, `VerifyEmailEndpoint`, `ResendVerificationEndpoint`, `SignInEndpoint`, `SignOutEndpoint`, `SessionEndpoint`, `ForgotPasswordEndpoint`, `ResetPasswordEndpoint`, `LanguageEndpoint`, `GoogleStartEndpoint`, `GoogleCallbackEndpoint`, `GooglePendingSignUpEndpoint`, `GoogleSignUpEndpoint`, `SignInMethodsEndpoint`, `SetPasswordEndpoint`, `RemovePasswordEndpoint`, `GoogleUnlinkEndpoint`), `FieldErrorMapping` maps the field errors of a use case to the contract, `WayInAnswers` maps the outcome of a change of the ways to sign in to its answer, `GoogleCallbackLog` holds the error line of a callback that failed, and the cookies of a sign-in with Google have their helper (`GoogleCookies`), the payloads of the flow cookie and of the cookie of a pending sign-up (`GoogleFlowState`, `GooglePendingSignUp`), the builder of the addresses a sign-in sends the browser to (`GoogleRedirects`) and their settings with their check (`GoogleFlowOptions`, `GoogleFlowOptionsValidator`) |
 | `Health/` | The writer of the health answer |
 | `Json/` | The shared JSON settings and the enum converter |
-| `Library/` | The library routes under `/api/library`: `LibraryEndpoints` maps them in one group, with the routes that change something in a group of their own inside it, `GetLibraryEndpoint` and `SaveProfileEndpoint` hold one route each, `ContactEndpoints`, `JobEndpoints`, `RoleEndpoints` and `BulletEndpoints` the four routes of their kind, `LibraryAnswers` maps the outcome of a use case to its answer, and `LibraryResponses` maps between the types of the contract and those of the use cases |
+| `Library/` | The library routes under `/api/library`: `LibraryEndpoints` maps them in one group, with the routes that change something in a group of their own inside it, `GetLibraryEndpoint` and `SaveProfileEndpoint` hold one route each, `ContactEndpoints`, `JobEndpoints`, `RoleEndpoints` and `BulletEndpoints` the four routes of their kind, which `KindRoutes` maps for each of them, `LibraryAnswers` maps the outcome of a use case to its answer, and `LibraryResponses` maps between the types of the contract and those of the use cases |
 | `OpenApi/` | The shape of the published OpenAPI document |
 | `Problems/` | `ProblemResults`, the one way an endpoint writes an error answer: with a code, with field errors, or the one answer `503` without a code |
 | `Protection/` | The request header check, the limit policies per client address and the limit of library changes per account with their settings, the answer of a request over a limit, and the greatest size of a request body |
@@ -551,6 +551,11 @@ account ends at its next stamp check. `SignInMethodsTests` and `PasswordWayInTes
 `library`, the need of a session, the header `Cache-Control: no-store`, and the declared answers `401` and `500`.
 The read and the save of the profile are one class each, and the four routes of one kind of item share a class. Each
 route reaches its use case through a port of `Application.Abstractions`.
+
+The four routes of a kind come from one declaration, `KindRoutes`: the addresses of the list, of an item and of the
+order, the four operation names and the four handlers. It maps them and gives them their declared answers `400`, `404`
+and `409`, so no class of a kind declares an answer itself. The handlers keep their types, which the published contract
+is made from.
 
 | Route | Operation | Answers |
 |-------|-----------|---------|
