@@ -9,7 +9,7 @@ return. It is what the HTTP layer depends on to reach a use case. A port sits in
 |--------|---------------|
 | `ServiceStatus/` | The port `IServiceStatusService` and its enum `ServiceState` |
 | `Account/` | The nine ports of the account use cases, each with its result DTOs and the enums of its outcomes, and the types of a broken field rule that they share |
-| `Library/` | The five ports of the library use cases, the DTOs of what a library holds, the DTOs of the values a user typed, and the result with its outcomes |
+| `Library/` | The ten ports of the library use cases, the DTOs of what a library holds, the DTOs of the values a user typed, the enums of the type of a contact (`ContactType`) and of the level of a spoken language (`LanguageLevel`), and the result with its outcomes |
 
 The ports of `Account/`:
 
@@ -47,6 +47,17 @@ id of the library the form was opened for:
 | `IJobService` | `AddAsync` (library id) makes a job with its first role; `EditAsync`, `DeleteAsync`, `ReorderAsync` | `JobDto` with its roles and their bullets |
 | `IRoleService` | `AddAsync` under a job, `EditAsync`, `DeleteAsync`, `ReorderAsync` under a job | `RoleDto` with its bullets |
 | `IBulletService` | `AddAsync` under a role, `EditAsync`, `DeleteAsync`, `ReorderAsync` under a role | `BulletDto` |
+| `ISummaryService` | `AddAsync` (library id), `EditAsync`, `DeleteAsync`, `ReorderAsync` | `SummaryDto` |
+| `IEducationService` | `AddAsync` (library id), `EditAsync`, `DeleteAsync`, `ReorderAsync` | `EducationDto` |
+| `ISpokenLanguageService` | `AddAsync` (library id), `EditAsync`, `DeleteAsync`, `ReorderAsync` | `SpokenLanguageDto` |
+| `IProjectService` | `AddAsync` (library id), `EditAsync`, `DeleteAsync`, `ReorderAsync` | `ProjectDto` |
+| `ICertificationService` | `AddAsync` (library id), `EditAsync`, `DeleteAsync`, `ReorderAsync` | `CertificationDto` |
+
+The values of an add and of an edit are a `…ValuesDto` of the kind, and for a bullet the list of its runs. A value
+that is missing is nothing there, also the level of a spoken language, and the use case refuses the ones the kind
+needs. In an answer a text, a date, a link or a label that the item has not is nothing. The DTOs of a summary, an
+education entry, a spoken language, a project and a certification carry `CreatedAt`, the moment the item was made,
+which no edit changes.
 
 Every one answers a `LibraryResultDto<T>`. It holds an item only when a read, an addition or an edit is `Done`; a
 deletion and an order hold none. `LibraryOutcome` says how the use case ended:
