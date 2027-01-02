@@ -25,8 +25,8 @@ public abstract class LibraryItem : IOwnedEntity
     public LibraryItemKind Kind { get; private set; }
 
     /// <summary>
-    /// Gets the id of the item this one stands under: a job for a role and a role for a bullet. A contact and a job
-    /// have none.
+    /// Gets the id of the item this one stands under: a job for a role, a role for a bullet, a skill group for a skill
+    /// and a custom section for a custom item. Every other kind has none.
     /// </summary>
     public Guid? ParentId { get; private set; }
 

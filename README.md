@@ -203,6 +203,8 @@ the stand-in, which are no secrets.
 - When a start was killed during a migration, the next start can wait on the migration lock that the killed one
   left in the file, and never begins to listen. Stop the backend and delete the file, with the `-shm` and `-wal`
   files beside it. The next start makes a new one. The file holds only the data of this machine's local run.
+- An older build of the backend cannot read a file that holds items it does not know, such as the skills, the education
+  or the projects of the library. To go back to a build from before them, delete the file in the same way.
 - The backend writes every e-mail of the local run into the folder `.local/mail/` under the repository root, and
   makes the folder when it is missing. One e-mail is one UTF-8 text file with the extension `.txt` that a person
   can read: the lines `To`, `From`, `Subject` and `Language`, an empty line and the body, which holds the link of
