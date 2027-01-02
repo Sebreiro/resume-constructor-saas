@@ -228,6 +228,7 @@ test("Save mine over it, while it runs: says Saving, lets both buttons wait and 
   await expect.element(saveMine).toHaveAttribute("aria-disabled", "true");
   await expect.element(useSaved).toHaveAttribute("aria-disabled", "true");
   expect(saveMine.element().getBoundingClientRect().top).toBe(topBefore);
+  await expect.poll(sentLibraryRequests).toHaveLength(2);
   await userEvent.keyboard("{Enter}");
   await useSaved.click({ force: true });
   await waitForArrival();

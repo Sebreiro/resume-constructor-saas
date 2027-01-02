@@ -215,6 +215,7 @@ test("two presses on 'Try again' in one tick send one request, and so does a pre
   ["first", "second"].forEach(() => tryAgain.element().dispatchEvent(new MouseEvent("click", { bubbles: true })));
   await expect.element(tryAgain).toHaveAttribute("aria-disabled", "true");
   await expectRunningRequest({ block: busyBlock(), button: tryAgain, text: loadingText });
+  await expect.poll(readsAgain).toBe(1);
   await tryAgain.click({ force: true });
   await waitForArrival();
 
@@ -261,10 +262,12 @@ test("a library that could not be read again is not shown any more", async () =>
 test("a signed-out answer shows the title and the sentence only, and no library is asked", async () => {
   const { screen, queryClient, statusTexts } = await renderLoad("signed-out");
 
+  const textNow = () => screen.container.querySelector("section")?.textContent;
   await expect.poll(() => queryClient.getQueryData(sessionKey)).toEqual({ state: "SignedOut" });
+  await expect.poll(textNow).toBe(`Your library${sentence}`);
   await waitForArrival();
 
-  expect(screen.container.querySelector("section")?.textContent).toBe(`Your library${sentence}`);
+  expect(textNow()).toBe(`Your library${sentence}`);
   expect(statusTexts()).toEqual([""]);
   expect(libraryReads()).toBe(0);
 });

@@ -492,6 +492,7 @@ test.for([
     await applyAccountMock({ calls: { verifyEmail: "loading" } });
 
     await expectRetryStaysInPlace(retry, english.checking);
+    await expect.poll(sentAccountRequests).toHaveLength(2);
     expect(await arrivedRequests()).toEqual([verifyRequest, verifyRequest]);
   },
 );

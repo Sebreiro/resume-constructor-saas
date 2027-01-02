@@ -517,6 +517,9 @@ const pressTwice = async <TVariables>(
   const { result } = await rendered(useCall, clientWith(grace));
 
   const presses = [result.current.mutateAsync(variables), result.current.mutateAsync(variables)];
+  await vi.waitFor(() => {
+    expect(waiting).toHaveLength(1);
+  });
   await new Promise((resolve) => {
     setTimeout(resolve, 50);
   });

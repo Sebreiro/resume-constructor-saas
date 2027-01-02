@@ -134,14 +134,14 @@ const signOutAndInAsAda = async (): Promise<void> => {
 };
 
 /**
- * Gives the page time to ask for the library of the second user, then answers the request of the first one, and gives
- * that late answer time to arrive. The second user has to have a request of her own: one that joined the open request
- * of the first would get her answer.
+ * Waits until the page has asked for the library of the second user, then answers the request of the first one, and
+ * gives that late answer time to arrive. The second user has to have a request of her own: one that joined the open
+ * request of the first would get her answer.
  *
  * @returns A promise that settles after both waits.
  */
 const answerLinLate = async (): Promise<void> => {
-  await waitForArrival();
+  await expect.poll(libraryReads).toBe(2);
   releaseHeldLibraryRequests();
   await waitForArrival();
 

@@ -136,6 +136,7 @@ test.for([
 
     await expect.element(titleOf(title)).toHaveFocus();
     await readData();
+    await expect.poll(session.heldCount).toBe(1);
     await waitForArrival();
     const waitingStates = states.filter((text) => text.startsWith(title));
     expect(new Set(waitingStates.map((text) => text.endsWith(waiting)))).toEqual(new Set([true]));

@@ -147,6 +147,7 @@ test("the question is asked in the words of the kind, and the page waits while i
   await applyLibraryMock({ calls: { deleteContact: "ok" } });
   await button("Delete the contact").click();
   await expect.poll(announced).toBe("Deleted.");
+  await expect.poll(buttonsNow).toEqual(["Edit", "Delete", "Add one"]);
   await waitForArrival();
   expect(buttonsNow()).toEqual(["Edit", "Delete", "Add one"]);
 });

@@ -1,6 +1,7 @@
 import { createMemoryHistory } from "@tanstack/react-router";
 import { expect, test } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import type { Locator } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { applyAccountMock, markSessionStale, resetMockScenarios } from "@/api";
 import { App } from "./app";
@@ -107,7 +108,8 @@ const waitForArrival = async (): Promise<void> => {
 
 /**
  * Expects a page that shows no result of a trip to Google, after a short wait: no alert, every status element
- * empty, and no text of a result code anywhere on the page.
+ * empty, and no text of a result code anywhere on the page. The account page says in a status element that it checks
+ * the ways in, so a test waits for its Google row first.
  *
  * @param main - The `main` landmark of the page.
  * @returns A promise that settles when the page was read.
@@ -128,9 +130,10 @@ const expectNoResult = async (main: Main): Promise<void> => {
  * @param main - The `main` landmark of the page.
  * @param title - The title of the page.
  * @param address - The address of the page without the value.
+ * @param content - A part of the page that is there once the page has all it asks the server for.
  * @returns A promise that settles when the page was read again.
  */
-const expectReplacedEntry = async (main: Main, title: string, address: string): Promise<void> => {
+const expectReplacedEntry = async (main: Main, title: string, address: string, content: Locator): Promise<void> => {
   expect(router.history.length).toBe(2);
   router.history.back();
 
@@ -141,6 +144,7 @@ const expectReplacedEntry = async (main: Main, title: string, address: string): 
   router.history.forward();
 
   await expectPage(title);
+  await expect.element(content).toBeVisible();
   expect(addressNow()).toBe(address);
   await expectNoResult(main);
 };
@@ -152,6 +156,11 @@ const expectReplacedEntry = async (main: Main, title: string, address: string): 
  * @returns The group of the row.
  */
 const googleRowOf = (main: Main) => main.getByRole("group", { name: "Google" });
+
+const pageTitleOf =
+  (name: string) =>
+  (main: Main): Locator =>
+    main.getByRole("heading", { level: 1, name, exact: true });
 
 test("a refusal in the address is an alert above the first field, and the value leaves the address", async () => {
   const main = await openApp("/sign-in?google=account-exists");
@@ -197,7 +206,7 @@ test("the value is removed with a replacing move: Back leaves the page, and no e
   await expect.element(main.getByRole("alert")).toHaveTextContent(resultTexts.failed);
   await expect.poll(addressNow).toBe("/sign-in");
 
-  await expectReplacedEntry(main, signInTitle, "/sign-in");
+  await expectReplacedEntry(main, signInTitle, "/sign-in", main.getByRole("textbox", { name: emailLabel }));
 });
 
 test.for([
@@ -225,13 +234,24 @@ test("an unknown value beside a return address leaves the return address alone",
 });
 
 test.for([
-  { name: "to the list of the resumes", address: "/sign-in?google=failed", lands: "/resumes" },
-  { name: "to the page to return to", address: "/sign-in?returnTo=%2Fterms&google=failed", lands: "/terms" },
+  {
+    name: "to the list of the resumes",
+    address: "/sign-in?google=failed",
+    lands: "/resumes",
+    contentOf: pageTitleOf(resumesTitle),
+  },
+  {
+    name: "to the page to return to",
+    address: "/sign-in?returnTo=%2Fterms&google=failed",
+    lands: "/terms",
+    contentOf: pageTitleOf(termsTitle),
+  },
 ])("a signed-in user with a result in the address is moved on $name, and no text is shown", async (row) => {
   const main = await openApp(row.address, "signed-in");
 
   await expect.poll(addressNow).toBe(row.lands);
   await expect.element(main.getByRole("heading", { level: 1 })).not.toHaveTextContent(signInTitle);
+  await expect.element(row.contentOf(main)).toBeVisible();
   await expectNoResult(main);
   expect(addressNow()).toBe(row.lands);
 });
@@ -306,7 +326,7 @@ test("back from a connect the Google row holds the connected text, and the value
   expect(main.getByRole("alert").elements()).toHaveLength(0);
   expect(document.activeElement).toBe(document.body);
 
-  await expectReplacedEntry(main, accountTitle, "/account");
+  await expectReplacedEntry(main, accountTitle, "/account", googleRowOf(main));
   await expect.element(googleRowOf(main).getByText("Connected", { exact: true })).toBeVisible();
 });
 
