@@ -33,9 +33,12 @@ the folder `Library/`, unless a step says otherwise.
    stands directly in the library, and from `ChildValues`, which names the kind of the parent, when it stands under
    another one. `UserLibrary` gets no method: the add, the edit, the deletion, the order and the room of a list work for
    every kind.
-2. **DAL.** Name the kind in `LibraryItemMapping`. Give each field a column in `LibraryKindMapping`, named after the
-   kind and allowed to be empty, because the other kinds share the table. Add what
-   [records a change](#recording-a-change), then scaffold the migration.
+2. **DAL.** Name the kind in `LibraryItemMapping`. Give each field a column, named after the kind and allowed to be
+   empty, because the other kinds share the table. A kind without a parent and without children goes into
+   `FlatKindMapping`, and a kind of a group with what stands under it into `GroupedKindMapping`. Add what
+   [records a change](#recording-a-change), then scaffold the migration. It holds one `AddColumn` for each field and
+   nothing else. Anything else in it means that the mapping of an older kind changed: correct the mapping, remove the
+   migration and scaffold it again.
 3. **Application and its abstractions.** Write the DTOs, the port and its use case, and register it in
    `LibraryRegistration`. Add the list to `LibraryDto` and `LibraryMapping`, and the path of each field to
    `LibraryFieldPaths`. Only the use case that adds an item without a parent takes the library id.
@@ -46,13 +49,15 @@ the folder `Library/`, unless a step says otherwise.
    [its copy](../resume-constructor-core/ResumeConstructor.Core.API/docs/README.md#the-copy-in-the-web-app) and generate
    the client of the app. [The steps of the app](../../frontend/user-app/docs/README.md#adding-a-kind-of-library-item)
    follow there.
-6. **The tests.** Fill two items of the kind in `LibraryFiller`, and add the rows that [a new route](#a-new-route) needs.
-   Each route gets a `Step` in `LibrarySecretLogTests`, as [testing](testing.md#database-tests) describes.
+6. **The tests.** Fill two items of the kind in `LibraryFiller`, the first with a value in every field and the second
+   with as few as the kind allows, and add the rows that [a new route](#a-new-route) needs. Each route gets a `Step`
+   in `LibrarySecretLogTests`, as [testing](testing.md#database-tests) describes.
 
 Tests fail while the record, a row, a deletion or a `Step` is missing. No test notices when these are forgotten, so a
-reviewer looks for them: the rules of the values (`ItemRuleTests`, `UserLibraryTests`), the use cases on both stores
-(`LibraryUseCaseStoreTests`), what the routes do (a class like `ContactTests`) and the order of the list
-(`LibraryOrderTests`).
+reviewer looks for them: the rules of the values (`ItemRuleTests`, `UserLibraryTests`), the deletion and the order
+of the kind in `ChangeLogTests`, its rows in `OwnedContextTests` and `AccountStoreTests`, a parent of another account
+in `OwnedSaveTests`, the use cases on both stores (`LibraryUseCaseStoreTests`), what the routes do (a class like
+`ContactTests`) and the order of the list (`LibraryOrderTests`).
 
 ## Adding a table
 
@@ -89,7 +94,8 @@ each item, with its state before and after. No feature writes one by itself.
 1. Add a value to `ChangedItemKind`, and the actions of the user to `ChangeAction`. A kind of item has the number of its
    `LibraryItemKind`, and everything else a number from 100 on. A number is never changed or used again.
 2. Write a class that implements `IStateWriter`, beside the others in `ChangeLog/` of DAL. It writes each field of the
-   kind under the name of its column, also when the field is empty. What every item has is written for it.
+   kind under the name of its column, also when the field is empty. `StateText.Write` writes a formatted text, and
+   `null` for one that is missing. What every item has is written for it.
 3. Add the class to the list in `StateWriters`.
 
 `ChangeLogTests` fail until `LibraryFiller` fills the new kind, and while the state of a kind lacks one of its

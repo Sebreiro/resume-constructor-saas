@@ -11,6 +11,7 @@ using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using ResumeConstructor.Core.API.Abstractions;
 using ResumeConstructor.Core.DAL.ChangeLog;
 using ResumeConstructor.Core.DAL.Library;
@@ -86,13 +87,21 @@ public sealed class MigrationChainTests
     /// again, and keeps every row with every value: the ids, positions, versions and texts, a deleted item, the
     /// counter, the changes and their entries. The table of the items keeps its key, both foreign keys and its index,
     /// gets columns that may be empty and have no default, and no other table changes. The library then takes items of
-    /// new kinds.
+    /// new kinds. No log entry of any level holds what the user typed.
     /// </summary>
     /// <returns>A task that completes when the test has run.</returns>
     [Fact]
     public async Task Migrate_LibraryStoredBeforeTheSections_KeepsEveryRowAndKey()
     {
-        await using var factory = new ResumeApiFactory();
+        using var logs = new EveryLogEntry();
+        await using var factory = new ResumeApiFactory(testServices: services => services
+                .AddSingleton<ILoggerProvider>(implementationInstance: logs)
+                .PostConfigure<LoggerFilterOptions>(configureOptions: options => options.Rules.Add(
+                        item: new LoggerFilterRule(
+                                providerName: typeof(EveryLogEntry).FullName,
+                                categoryName: null,
+                                logLevel: LogLevel.Trace,
+                                filter: null))));
         Guid accountId = await TestAccounts.AddStoredAsync(factory: factory, email: "ada.lovelace@example.test");
         await using ResumeDbContext context = await OpenAsync(factory: factory, accountId: accountId);
         IMigrator migrator = context.GetService<IMigrator>();
@@ -117,10 +126,34 @@ public sealed class MigrationChainTests
         ShouldOnlyHaveNewColumns(schema: await ReadSchemaAsync(factory: factory), before: schema);
         (await AddASkillAsync(factory: factory, accountId: accountId)).Outcome.ShouldBe(
                 expected: LibraryChangeOutcome.Done);
+        logs.Entries.ShouldContain(elementPredicate: entry => entry.Text.Contains(
+                value: RebuiltTable,
+                comparisonType: StringComparison.Ordinal));
+        EveryLogEntry.ShouldHoldNone(
+                entries: logs.Entries,
+                secrets:
+                [
+                    .. _typedTexts.Select(selector: text => new LoggedSecret(name: "a typed text", value: text)),
+                ]);
     }
 
     private const string BeforeTheSections = "20270101110349_Library";
     private const string ItemTable = "library_item";
+
+    /// <summary>The table into which the way down copies every row, so the log shows that it ran.</summary>
+    private const string RebuiltTable = "ef_temp_library_item";
+
+    /// <summary>Texts of the library that the test stores, from before and from after its edits.</summary>
+    private static readonly string[] _typedTexts =
+    [
+        "Ada Byron",
+        "First Ltd",
+        "José Ltd",
+        "Built \"it\"",
+        "Rewrote it",
+        "https://example.test/it",
+        "Lathe",
+    ];
 
     private static readonly DateTimeOffset _changedAt = new(
             year: 2027,
